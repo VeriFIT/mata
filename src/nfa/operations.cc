@@ -2036,7 +2036,7 @@ Nfa mata::nfa::reduce(
 	StateRenaming reduced_state_map;
 	switch (algorithm) {
 		case ReductionAlgorithm::Simulation:
-			result = algorithms::reduce_simulation(aut, reduced_state_map);
+			result = algorithms::reduce_simulation(aut, reduced_state_map, direction);
 			break;
 		case ReductionAlgorithm::ResidualAfter:
 		case ReductionAlgorithm::ResidualWith:
@@ -2843,7 +2843,12 @@ Nfa quotient_by(
 );
 } // namespace
 
-Nfa mata::nfa::algorithms::reduce_simulation(const Nfa& aut, StateRenaming& state_renaming) {
+Nfa mata::nfa::algorithms::reduce_simulation(
+	const Nfa& aut, StateRenaming& state_renaming, const ReductionDirection direction
+) {
+	if (direction != ReductionDirection::Forward) {
+		throw std::runtime_error(std::string{__func__} + " can only reduce by forward simulation (for now)");
+	}
 	const auto reduce_by_simulation = [](const Nfa& nfa, StateRenaming& renaming) {
 		// The simulation engine costs the product of the numbers of states and transitions even when it finds no
 		//  pair to merge; Hopcroft's refinement gives the same quotient in O(m log n) here.

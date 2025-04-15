@@ -1600,8 +1600,8 @@ enum class ReductionAlgorithm : std::uint8_t {
 
 /// Direction of @c reduce(const Nfa&, StateRenaming*, ReductionAlgorithm, ReductionDirection).
 enum class ReductionDirection : std::uint8_t {
-	Forward, ///< Forward canonical residual automaton.
-	Backward, ///< Backward canonical residual automaton.
+	Forward, ///< Forward simulation, or forward canonical residual automaton.
+	Backward, ///< Backward simulation, or backward canonical residual automaton.
 };
 
 /**
@@ -1614,8 +1614,9 @@ enum class ReductionDirection : std::uint8_t {
  * @param[out] state_renaming Mapping of original states to reduced states; must be nullptr for the residual
  *  algorithms.
  * @param[in] algorithm Reduction algorithm.
- * @param[in] direction Direction of the residual construction; ignored by @c ReductionAlgorithm::Simulation.
- * @throw std::runtime_error if @p algorithm is a residual one and @p state_renaming is not nullptr.
+ * @param[in] direction Direction of the simulation or of the residual construction.
+ * @throw std::runtime_error if @p algorithm is a residual one and @p state_renaming is not nullptr, or if
+ *  @p algorithm is @c ReductionAlgorithm::Simulation and @p direction is not @c ReductionDirection::Forward.
  * @return Reduced automaton.
  */
 Nfa reduce(
