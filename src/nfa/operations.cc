@@ -2026,6 +2026,43 @@ Simlib::Util::PartitionRelation
 	return compute_relation_as<Simlib::Util::PartitionRelation>(aut, params, __func__);
 }
 
+Nfa mata::nfa::reduce(
+	const Nfa& aut,
+	StateRenaming* state_renaming,
+	const ReductionAlgorithm algorithm,
+	const ReductionDirection direction
+) {
+	Nfa result;
+	StateRenaming reduced_state_map;
+	switch (algorithm) {
+		case ReductionAlgorithm::Simulation:
+			result = algorithms::reduce_simulation(aut, reduced_state_map);
+			break;
+		case ReductionAlgorithm::ResidualAfter:
+		case ReductionAlgorithm::ResidualWith:
+			// Throw early before any work if state_renaming is requested: residual reduces by prime residuals
+			// (double-determinized macrostates), not by equivalence classes, so no original→reduced mapping exists.
+			if (state_renaming != nullptr) {
+				throw std::runtime_error(
+					"mata::nfa::reduce() with residual reduction does not support state_renaming; "
+					"the result states are prime residuals, not equivalence classes of input states. "
+					"Call reduce() without requesting a state_renaming, or use simulation reduction instead."
+				);
+			}
+			result = algorithms::reduce_residual(
+				aut, reduced_state_map, algorithm == ReductionAlgorithm::ResidualAfter ? "after" : "with",
+				direction == ReductionDirection::Forward ? "forward" : "backward"
+			);
+			break;
+	}
+
+	if (state_renaming) {
+		state_renaming->clear();
+		*state_renaming = std::move(reduced_state_map);
+	}
+	return result;
+}
+
 Nfa mata::nfa::reduce(const Nfa& aut, StateRenaming* state_renaming, const ParameterMap& params) {
 	if (!haskey(params, "algorithm")) {
 		throw std::runtime_error(
@@ -2036,21 +2073,9 @@ Nfa mata::nfa::reduce(const Nfa& aut, StateRenaming* state_renaming, const Param
 		);
 	}
 
-	Nfa result;
-	std::unordered_map<State, State> reduced_state_map;
-	if (const std::string& algorithm = params.at("algorithm"); "simulation" == algorithm) {
-		result = algorithms::reduce_simulation(aut, reduced_state_map);
-	} else if ("residual" == algorithm) {
-		// Throw early before any work if state_renaming is requested: residual reduces by prime residuals
-		// (double-determinized macrostates), not by equivalence classes, so no original→reduced mapping exists.
-		if (state_renaming != nullptr) {
-			throw std::runtime_error(
-				"mata::nfa::reduce() with algorithm=\"residual\" does not support state_renaming; "
-				"the result states are prime residuals, not equivalence classes of input states. "
-				"Call reduce() without requesting a state_renaming, or use algorithm=\"simulation\" instead."
-			);
-		}
-
+	const std::string& algorithm = params.at("algorithm");
+	if ("simulation" == algorithm) { return reduce(aut, state_renaming, ReductionAlgorithm::Simulation); }
+	if ("residual" == algorithm) {
 		// reduce type either 'after' or 'with' creation of residual automaton
 		if (!haskey(params, "type")) {
 			throw std::runtime_error(
@@ -2070,21 +2095,35 @@ Nfa mata::nfa::reduce(const Nfa& aut, StateRenaming* state_renaming, const Param
 			);
 		}
 
-		const std::string& residual_type = params.at("type");
 		const std::string& residual_direction = params.at("direction");
+		if (residual_direction != "forward" && residual_direction != "backward") {
+			throw std::runtime_error(
+				std::string{__func__} + " received an unknown value of the \"direction\" key: " + residual_direction
+			);
+		}
+		const std::string& residual_type = params.at("type");
+		if (residual_type != "after" && residual_type != "with") {
+			throw std::runtime_error(
+				std::string{__func__} + " received an unknown value of the \"type\" key: " + residual_type
+			);
+		}
+		return reduce(
+			aut, state_renaming,
+			residual_type == "after" ? ReductionAlgorithm::ResidualAfter : ReductionAlgorithm::ResidualWith,
+			residual_direction == "forward" ? ReductionDirection::Forward : ReductionDirection::Backward
+		);
+	}
 
-		// Use a dummy map since reduce_residual requires one but we won't use it.
-		std::unordered_map<State, State> dummy_map;
-		result = algorithms::reduce_residual(aut, dummy_map, residual_type, residual_direction);
-	} else if ("sat" == algorithm) {
-		// The result is constructed anew, its states do not correspond to the states of the original automaton.
+	// The result of "sat" and "qbf" is constructed anew, its states do not correspond to the states of the original
+	//  automaton.
+	Nfa result;
+	if ("sat" == algorithm) {
 		result = algorithms::reduce_sat(
 			aut, haskey(params, "type") ? params.at("type") : "nfa",
 			haskey(params, "solver") ? params.at("solver") : "",
 			haskey(params, "epsilon") ? params.at("epsilon") : std::string{"letter"}
 		);
 	} else if ("qbf" == algorithm) {
-		// The result is constructed anew, its states do not correspond to the states of the original automaton.
 		if (const std::string type{haskey(params, "type") ? params.at("type") : "nfa"}; type != "nfa") {
 			throw std::runtime_error(
 				std::string{__func__} + " received an unknown type of automaton for the \"qbf\" algorithm: " + type
@@ -2100,10 +2139,7 @@ Nfa mata::nfa::reduce(const Nfa& aut, StateRenaming* state_renaming, const Param
 		);
 	}
 
-	if (state_renaming) {
-		state_renaming->clear();
-		*state_renaming = std::move(reduced_state_map);
-	}
+	if (state_renaming) { state_renaming->clear(); }
 	return result;
 }
 

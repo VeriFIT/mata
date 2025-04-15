@@ -75,6 +75,16 @@ inline void reduce(
 	*result = reduce(aut, state_renaming, params);
 }
 
+inline void reduce(
+	Nfa* result,
+	const Nfa& aut,
+	StateRenaming* state_renaming,
+	const ReductionAlgorithm algorithm,
+	const ReductionDirection direction = ReductionDirection::Forward
+) {
+	*result = reduce(aut, state_renaming, algorithm, direction);
+}
+
 inline void revert(Nfa* result, const Nfa& aut) { *result = revert(aut); }
 
 inline void remove_epsilon(Nfa* result, const Nfa& aut, const Symbol epsilon = EPSILON) {
