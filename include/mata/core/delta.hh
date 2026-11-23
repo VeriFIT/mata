@@ -13,7 +13,6 @@
 #include <functional>
 #include <limits>
 #include <optional>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -31,7 +30,6 @@
 #include "mata/core/visits.hh"
 #include "mata/utils/assert.hh"
 #include "mata/utils/ord-vector.hh"
-#include "mata/utils/sparse-set.hh"
 #include "mata/utils/utils.hh"
 
 namespace mata {
@@ -633,22 +631,6 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	 */
 	utils::OrdVector<typename P::Key> get_used_keys() const
 		requires std::totally_ordered<typename P::Key>;
-	utils::OrdVector<typename P::Key> get_used_keys_vec() const
-		requires std::totally_ordered<typename P::Key>;
-	std::set<typename P::Key> get_used_keys_set() const
-		requires std::totally_ordered<typename P::Key>;
-	utils::SparseSet<typename P::Key> get_used_keys_sps() const
-		requires std::unsigned_integral<typename P::Key>;
-	/// @note Indexed *by* key, so it allocates up to the largest key used. Already unusable when the automaton has
-	/// epsilons.
-	/// @throws std::length_error if a key is too large to index a vector.
-	std::vector<bool> get_used_keys_bv() const
-		requires std::unsigned_integral<typename P::Key>;
-	/// @note Indexed *by* key, so it allocates up to the largest key used. Already unusable when the automaton has
-	/// epsilons.
-	/// @throws std::length_error if a key is too large to index a vector.
-	BoolVector get_used_keys_chv() const
-		requires std::unsigned_integral<typename P::Key>;
 
 	/**
 	 * @brief The greatest key used, or nothing when there are no transitions.

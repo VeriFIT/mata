@@ -116,11 +116,6 @@ template <typename D> struct Exposing : D {
 	using D::D;
 	using D::get_max_key;
 	using D::get_used_keys;
-	using D::get_used_keys_bv;
-	using D::get_used_keys_chv;
-	using D::get_used_keys_set;
-	using D::get_used_keys_sps;
-	using D::get_used_keys_vec;
 };
 
 // Ordinary keys run past the reserved ones. Not a ReservedKeys, whose static_assert would reject it.
@@ -141,15 +136,7 @@ concept HasSymbolMembers = requires(const D d) {
 template <typename D>
 concept HasKeyMembers = requires(const D d) {
 	d.get_used_keys();
-	d.get_used_keys_set();
 	d.get_max_key();
-};
-// Only an unsigned integral key has these.
-template <typename D>
-concept HasIndexedKeyMembers = requires(const D d) {
-	d.get_used_keys_sps();
-	d.get_used_keys_bv();
-	d.get_used_keys_chv();
 };
 template <typename D, typename A>
 concept CanAddKeysTo = requires(const D d, A& a) { d.add_keys_to(a); };
@@ -177,9 +164,6 @@ static_assert(!HasKeyMembers<IntervalDelta>); // protected
 static_assert(HasKeyMembers<Exposing<IntervalDelta>>);
 static_assert(HasKeyMembers<Exposing<WeightDelta>>);
 static_assert(HasKeyMembers<Exposing<NarrowDelta>>);
-static_assert(HasIndexedKeyMembers<Exposing<NarrowDelta>>);
-static_assert(!HasIndexedKeyMembers<Exposing<IntervalDelta>>);
-static_assert(!HasIndexedKeyMembers<Exposing<WeightDelta>>);
 static_assert(HasSymbolMembers<Delta>);
 static_assert(!HasSymbolMembers<Exposing<IntervalDelta>>);
 static_assert(
@@ -283,39 +267,17 @@ TEST_CASE("mata::Delta's used-key queries do not carry state between calls") {
 	second.add(0, 2, 1);
 
 	(void) first.get_used_symbols();
-	(void) first.get_used_symbols_vec();
-	(void) first.get_used_symbols_set();
-	(void) first.get_used_symbols_sps();
-	(void) first.get_used_symbols_bv();
-
 	CHECK(second.get_used_symbols() == utils::OrdVector<Symbol>{2});
-	CHECK(second.get_used_symbols_vec() == utils::OrdVector<Symbol>{2});
-	CHECK(second.get_used_symbols_set() == std::set<Symbol>{2});
-	CHECK(utils::OrdVector<Symbol>{second.get_used_symbols_sps()} == utils::OrdVector<Symbol>{2});
-	const std::vector<bool> bv{second.get_used_symbols_bv()};
-	REQUIRE(bv.size() >= 3);
-	CHECK_FALSE(bv[0]);
-	CHECK_FALSE(bv[1]);
-	CHECK(bv[2]);
 }
 
 TEST_CASE("mata::Delta's symbol members are the key members under the NFA's names") {
-	SECTION("the used symbols are the keys, once each, in every container") {
+	SECTION("the used symbols are the keys, once each, in order") {
 		Delta delta{};
 		delta.add(0, 1, 1);
 		delta.add(0, 4, 1);
 		delta.add(1, 4, 2);
 		CHECK(delta.get_used_symbols() == utils::OrdVector<Symbol>{1, 4});
 		CHECK(delta.get_max_symbol() == 4);
-		CHECK(delta.get_used_symbols_set() == std::set<Symbol>{1, 4});
-		CHECK(utils::OrdVector<Symbol>{delta.get_used_symbols_sps()} == delta.get_used_symbols());
-		const std::vector<bool> bv{delta.get_used_symbols_bv()};
-		REQUIRE(bv.size() >= 5); // It starts at a fixed capacity, so only the bits are specified.
-		CHECK_FALSE(bv[0]);
-		CHECK(bv[1]);
-		CHECK_FALSE(bv[2]);
-		CHECK_FALSE(bv[3]);
-		CHECK(bv[4]);
 		static_assert(std::same_as<decltype(delta.get_used_symbols()), utils::OrdVector<Symbol>>);
 		static_assert(std::same_as<decltype(delta.get_max_symbol()), Symbol>);
 	}
@@ -336,8 +298,6 @@ TEST_CASE("mata::Delta's symbol members are the key members under the NFA's name
 		REQUIRE(expected.size() == 64 + 3);
 		const utils::OrdVector<Symbol> expected_symbols(expected);
 		CHECK(delta.get_used_symbols() == expected_symbols);
-		CHECK(delta.get_used_symbols_set() == expected);
-		CHECK(utils::OrdVector<Symbol>{delta.get_used_symbols_sps()} == expected_symbols);
 	}
 
 	SECTION("an empty relation has no symbols, and its maximum is still zero") {
@@ -355,7 +315,6 @@ TEST_CASE("an interval-keyed relation reports the intervals it uses") {
 
 	SECTION("as keys, in the key's own order") {
 		CHECK(delta.get_used_keys() == utils::OrdVector<Interval>{{1, 3}, {3, 4}, {7, 8}});
-		CHECK(delta.get_used_keys_set() == std::set<Interval>{{1, 3}, {3, 4}, {7, 8}});
 		CHECK(delta.get_max_key() == Interval{7, 8});
 	}
 
