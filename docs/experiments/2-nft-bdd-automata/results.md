@@ -198,3 +198,956 @@ Distinct instances on which both completed builds printed different results; zer
 
 All 399 email-filter differences are `old=false`, `new=true`. The record describes the current backends that agree with
 those new answers; it does not identify the change that fixed the September implementation.
+
+## Fair follow-up (construction-inclusive)
+
+Baseline pairs as in the record's follow-up commands; every build is compared against each other build on both `operation` and `solve`. The analysis output follows verbatim.
+
+## Pairwise `operation` ratios
+
+`build / baseline` on instances where both finished with positive times: the geometric mean of the per-instance ratios and the ratio of the summed times. A row with no such pair has no ratio.
+
+| family                      | comparison                   | timed pairs | geomean   | sum       |
+| --------------------------- | ---------------------------- | ----------- | --------- | --------- |
+| armc-incl                   | mata-bdd-devel / cudd-3.0.0  | 135         | 10.12x    | 3.39x     |
+| b-smt                       | mata-bdd-devel / cudd-3.0.0  | 384         | 7.39x     | 8.17x     |
+| bits-wide-exists-compl      | mata-bdd-devel / cudd-3.0.0  | 30          | 0.38x     | 0.25x     |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.70x     | 0.68x     |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / cudd-3.0.0  | 10          | 0.35x     | 0.33x     |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / cudd-3.0.0  | 9           | 0.24x     | 0.23x     |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / cudd-3.0.0  | 1           | 0.19x     | 0.19x     |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / cudd-3.0.0  | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / cudd-3.0.0  | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / cudd-3.0.0  | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / cudd-3.0.0  | 0           | —         | —         |
+| bits-wide-exists-incl       | mata-bdd-devel / cudd-3.0.0  | 80          | 1.23x     | 1.24x     |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / cudd-3.0.0  | 10          | 1.25x     | 1.25x     |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / cudd-3.0.0  | 10          | 1.12x     | 1.12x     |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / cudd-3.0.0  | 10          | 1.04x     | 1.04x     |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / cudd-3.0.0  | 10          | 1.03x     | 1.02x     |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / cudd-3.0.0  | 10          | 1.19x     | 1.18x     |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / cudd-3.0.0  | 10          | 1.20x     | 1.19x     |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / cudd-3.0.0  | 10          | 1.42x     | 1.41x     |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / cudd-3.0.0  | 10          | 1.68x     | 1.66x     |
+| bits-wide-incl              | mata-bdd-devel / cudd-3.0.0  | 80          | 1.10x     | 1.09x     |
+| bits-wide-incl k=8          | mata-bdd-devel / cudd-3.0.0  | 10          | 1.21x     | 1.20x     |
+| bits-wide-incl k=10         | mata-bdd-devel / cudd-3.0.0  | 10          | 1.00x     | 1.00x     |
+| bits-wide-incl k=12         | mata-bdd-devel / cudd-3.0.0  | 10          | 1.05x     | 1.04x     |
+| bits-wide-incl k=14         | mata-bdd-devel / cudd-3.0.0  | 10          | 1.12x     | 1.12x     |
+| bits-wide-incl k=16         | mata-bdd-devel / cudd-3.0.0  | 10          | 1.07x     | 1.06x     |
+| bits-wide-incl k=20         | mata-bdd-devel / cudd-3.0.0  | 10          | 1.07x     | 1.06x     |
+| bits-wide-incl k=24         | mata-bdd-devel / cudd-3.0.0  | 10          | 1.10x     | 1.10x     |
+| bits-wide-incl k=32         | mata-bdd-devel / cudd-3.0.0  | 10          | 1.17x     | 1.16x     |
+| bits-wide-inter             | mata-bdd-devel / cudd-3.0.0  | 80          | 2.15x     | 2.11x     |
+| bits-wide-inter k=8         | mata-bdd-devel / cudd-3.0.0  | 10          | 2.38x     | 2.39x     |
+| bits-wide-inter k=10        | mata-bdd-devel / cudd-3.0.0  | 10          | 2.30x     | 2.30x     |
+| bits-wide-inter k=12        | mata-bdd-devel / cudd-3.0.0  | 10          | 2.36x     | 2.35x     |
+| bits-wide-inter k=14        | mata-bdd-devel / cudd-3.0.0  | 10          | 2.32x     | 2.33x     |
+| bits-wide-inter k=16        | mata-bdd-devel / cudd-3.0.0  | 10          | 2.25x     | 2.25x     |
+| bits-wide-inter k=20        | mata-bdd-devel / cudd-3.0.0  | 10          | 1.99x     | 1.97x     |
+| bits-wide-inter k=24        | mata-bdd-devel / cudd-3.0.0  | 10          | 1.91x     | 1.91x     |
+| bits-wide-inter k=32        | mata-bdd-devel / cudd-3.0.0  | 10          | 1.81x     | 1.81x     |
+| email-filter                | mata-bdd-devel / cudd-3.0.0  | 500         | 13.04x    | 24.82x    |
+| lia-exists-compl            | mata-bdd-devel / cudd-3.0.0  | 169         | 1.59x     | 1.87x     |
+| lia-exists-incl             | mata-bdd-devel / cudd-3.0.0  | 169         | 2.53x     | 4.60x     |
+| lia-symbolic                | mata-bdd-devel / cudd-3.0.0  | 169         | 1.58x     | 1.88x     |
+| param-inter                 | mata-bdd-devel / cudd-3.0.0  | 56          | 21.61x    | 20.01x    |
+| param-inter-variadic        | mata-bdd-devel / cudd-3.0.0  | 28          | 13.18x    | 14.89x    |
+| param-union                 | mata-bdd-devel / cudd-3.0.0  | 80          | 5.85x     | 6.13x     |
+| param-union-variadic        | mata-bdd-devel / cudd-3.0.0  | 187         | 2.95x     | 4.60x     |
+| **total**                   | mata-bdd-devel / cudd-3.0.0  | 2147        | 4.70x     | 1.98x     |
+| armc-incl                   | mata-bdd-devel / mona-1.4-18 | 126         | 13.21x    | 187x      |
+| b-smt                       | mata-bdd-devel / mona-1.4-18 | 381         | 10.63x    | 5.07x     |
+| bits-wide-exists-compl      | mata-bdd-devel / mona-1.4-18 | 3           | 0.00531x  | 0.00438x  |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / mona-1.4-18 | 3           | 0.00531x  | 0.00438x  |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl       | mata-bdd-devel / mona-1.4-18 | 3           | 2.07e-05x | 1.71e-05x |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / mona-1.4-18 | 3           | 2.07e-05x | 1.71e-05x |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl              | mata-bdd-devel / mona-1.4-18 | 1           | 0.00117x  | 0.00117x  |
+| bits-wide-incl k=8          | mata-bdd-devel / mona-1.4-18 | 1           | 0.00117x  | 0.00117x  |
+| bits-wide-incl k=10         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=12         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=14         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=16         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=20         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=24         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=32         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter             | mata-bdd-devel / mona-1.4-18 | 10          | 0.002x    | 0.00183x  |
+| bits-wide-inter k=8         | mata-bdd-devel / mona-1.4-18 | 10          | 0.002x    | 0.00183x  |
+| bits-wide-inter k=10        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=12        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=14        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=16        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=20        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=24        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=32        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| email-filter                | mata-bdd-devel / mona-1.4-18 | 460         | 1.78x     | 0.20x     |
+| lia-exists-compl            | mata-bdd-devel / mona-1.4-18 | 150         | 21.31x    | 29.98x    |
+| lia-exists-incl             | mata-bdd-devel / mona-1.4-18 | 150         | 93.05x    | 188x      |
+| lia-symbolic                | mata-bdd-devel / mona-1.4-18 | 150         | 10.65x    | 9.05x     |
+| param-inter                 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| param-inter-variadic        | mata-bdd-devel / mona-1.4-18 | 16          | 10.20x    | 7.74x     |
+| param-union                 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| param-union-variadic        | mata-bdd-devel / mona-1.4-18 | 73          | 0.39x     | 0.10x     |
+| **total**                   | mata-bdd-devel / mona-1.4-18 | 1523        | 6.45x     | 0.63x     |
+| armc-incl                   | mata-bdd-devel / mata-devel  | 135         | 10.13x    | 20.10x    |
+| b-smt                       | mata-bdd-devel / mata-devel  | 384         | 15.90x    | 19.70x    |
+| bits-wide-exists-compl      | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl       | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-incl              | mata-bdd-devel / mata-devel  | 50          | 0.15x     | 0.04x     |
+| bits-wide-incl k=8          | mata-bdd-devel / mata-devel  | 10          | 1.60x     | 1.60x     |
+| bits-wide-incl k=10         | mata-bdd-devel / mata-devel  | 10          | 0.56x     | 0.56x     |
+| bits-wide-incl k=12         | mata-bdd-devel / mata-devel  | 10          | 0.15x     | 0.15x     |
+| bits-wide-incl k=14         | mata-bdd-devel / mata-devel  | 10          | 0.04x     | 0.04x     |
+| bits-wide-incl k=16         | mata-bdd-devel / mata-devel  | 10          | 0.01x     | 0.01x     |
+| bits-wide-incl k=20         | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-incl k=24         | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-incl k=32         | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-inter             | mata-bdd-devel / mata-devel  | 59          | 0.12x     | 0.00881x  |
+| bits-wide-inter k=8         | mata-bdd-devel / mata-devel  | 10          | 2.60x     | 2.60x     |
+| bits-wide-inter k=10        | mata-bdd-devel / mata-devel  | 10          | 0.96x     | 0.96x     |
+| bits-wide-inter k=12        | mata-bdd-devel / mata-devel  | 10          | 0.29x     | 0.29x     |
+| bits-wide-inter k=14        | mata-bdd-devel / mata-devel  | 10          | 0.08x     | 0.08x     |
+| bits-wide-inter k=16        | mata-bdd-devel / mata-devel  | 10          | 0.02x     | 0.02x     |
+| bits-wide-inter k=20        | mata-bdd-devel / mata-devel  | 9           | 0.00168x  | 0.00168x  |
+| bits-wide-inter k=24        | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-inter k=32        | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| email-filter                | mata-bdd-devel / mata-devel  | 500         | 6.82x     | 12.16x    |
+| lia-exists-compl            | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| lia-exists-incl             | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| lia-symbolic                | mata-bdd-devel / mata-devel  | 169         | 7.79x     | 14.37x    |
+| param-inter                 | mata-bdd-devel / mata-devel  | 56          | 65.55x    | 69.92x    |
+| param-inter-variadic        | mata-bdd-devel / mata-devel  | 28          | 17.87x    | 28.75x    |
+| param-union                 | mata-bdd-devel / mata-devel  | 80          | 16.83x    | 18.74x    |
+| param-union-variadic        | mata-bdd-devel / mata-devel  | 187         | 3.69x     | 2.43x     |
+| **total**                   | mata-bdd-devel / mata-devel  | 1648        | 7.18x     | 13.66x    |
+| armc-incl                   | mata-devel / cudd-3.0.0      | 136         | 0.99x     | 0.19x     |
+| b-smt                       | mata-devel / cudd-3.0.0      | 384         | 0.46x     | 0.41x     |
+| bits-wide-exists-compl      | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=8  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=10 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=12 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=14 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=16 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl       | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=8   | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=10  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=12  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=14  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=16  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=20  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=24  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=32  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-incl              | mata-devel / cudd-3.0.0      | 50          | 7.30x     | 27.70x    |
+| bits-wide-incl k=8          | mata-devel / cudd-3.0.0      | 10          | 0.75x     | 0.75x     |
+| bits-wide-incl k=10         | mata-devel / cudd-3.0.0      | 10          | 1.81x     | 1.80x     |
+| bits-wide-incl k=12         | mata-devel / cudd-3.0.0      | 10          | 6.93x     | 6.89x     |
+| bits-wide-incl k=14         | mata-devel / cudd-3.0.0      | 10          | 25.38x    | 25.26x    |
+| bits-wide-incl k=16         | mata-devel / cudd-3.0.0      | 10          | 86.64x    | 85.60x    |
+| bits-wide-incl k=20         | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-incl k=24         | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-incl k=32         | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-inter             | mata-devel / cudd-3.0.0      | 59          | 18.53x    | 256x      |
+| bits-wide-inter k=8         | mata-devel / cudd-3.0.0      | 10          | 0.91x     | 0.92x     |
+| bits-wide-inter k=10        | mata-devel / cudd-3.0.0      | 10          | 2.39x     | 2.39x     |
+| bits-wide-inter k=12        | mata-devel / cudd-3.0.0      | 10          | 8.15x     | 8.13x     |
+| bits-wide-inter k=14        | mata-devel / cudd-3.0.0      | 10          | 28.49x    | 28.58x    |
+| bits-wide-inter k=16        | mata-devel / cudd-3.0.0      | 10          | 102x      | 102x      |
+| bits-wide-inter k=20        | mata-devel / cudd-3.0.0      | 9           | 1.19e+03x | 1.18e+03x |
+| bits-wide-inter k=24        | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-inter k=32        | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| email-filter                | mata-devel / cudd-3.0.0      | 500         | 1.91x     | 2.04x     |
+| lia-exists-compl            | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| lia-exists-incl             | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| lia-symbolic                | mata-devel / cudd-3.0.0      | 169         | 0.20x     | 0.13x     |
+| param-inter                 | mata-devel / cudd-3.0.0      | 80          | 0.31x     | 0.28x     |
+| param-inter-variadic        | mata-devel / cudd-3.0.0      | 31          | 0.69x     | 0.35x     |
+| param-union                 | mata-devel / cudd-3.0.0      | 80          | 0.35x     | 0.33x     |
+| param-union-variadic        | mata-devel / cudd-3.0.0      | 187         | 0.80x     | 1.89x     |
+| **total**                   | mata-devel / cudd-3.0.0      | 1676        | 0.89x     | 0.44x     |
+| armc-incl                   | mona-1.4-18 / cudd-3.0.0     | 126         | 0.83x     | 0.02x     |
+| b-smt                       | mona-1.4-18 / cudd-3.0.0     | 381         | 0.71x     | 1.62x     |
+| bits-wide-exists-compl      | mona-1.4-18 / cudd-3.0.0     | 3           | 138x      | 161x      |
+| bits-wide-exists-compl k=8  | mona-1.4-18 / cudd-3.0.0     | 3           | 138x      | 161x      |
+| bits-wide-exists-compl k=10 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=12 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=14 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=16 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl       | mona-1.4-18 / cudd-3.0.0     | 3           | 6.28e+04x | 7.59e+04x |
+| bits-wide-exists-incl k=8   | mona-1.4-18 / cudd-3.0.0     | 3           | 6.28e+04x | 7.59e+04x |
+| bits-wide-exists-incl k=10  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=12  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=14  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=16  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=20  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=24  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=32  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl              | mona-1.4-18 / cudd-3.0.0     | 1           | 956x      | 956x      |
+| bits-wide-incl k=8          | mona-1.4-18 / cudd-3.0.0     | 1           | 956x      | 956x      |
+| bits-wide-incl k=10         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=12         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=14         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=16         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=20         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=24         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=32         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter             | mona-1.4-18 / cudd-3.0.0     | 10          | 1.19e+03x | 1.31e+03x |
+| bits-wide-inter k=8         | mona-1.4-18 / cudd-3.0.0     | 10          | 1.19e+03x | 1.31e+03x |
+| bits-wide-inter k=10        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=12        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=14        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=16        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=20        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=24        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=32        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| email-filter                | mona-1.4-18 / cudd-3.0.0     | 460         | 7.29x     | 134x      |
+| lia-exists-compl            | mona-1.4-18 / cudd-3.0.0     | 150         | 0.07x     | 0.04x     |
+| lia-exists-incl             | mona-1.4-18 / cudd-3.0.0     | 150         | 0.03x     | 0.01x     |
+| lia-symbolic                | mona-1.4-18 / cudd-3.0.0     | 150         | 0.13x     | 0.14x     |
+| param-inter                 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| param-inter-variadic        | mona-1.4-18 / cudd-3.0.0     | 17          | 1.66x     | 2.28x     |
+| param-union                 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| param-union-variadic        | mona-1.4-18 / cudd-3.0.0     | 73          | 5.03x     | 18.04x    |
+| **total**                   | mona-1.4-18 / cudd-3.0.0     | 1524        | 0.85x     | 6.64x     |
+
+## Pairwise `solve` ratios
+
+`build / baseline` on instances where both finished with positive times: the geometric mean of the per-instance ratios and the ratio of the summed times. A row with no such pair has no ratio.
+
+| family                      | comparison                   | timed pairs | geomean   | sum       |
+| --------------------------- | ---------------------------- | ----------- | --------- | --------- |
+| armc-incl                   | mata-bdd-devel / cudd-3.0.0  | 135         | 1.33x     | 3.28x     |
+| b-smt                       | mata-bdd-devel / cudd-3.0.0  | 384         | 1.14x     | 1.62x     |
+| bits-wide-exists-compl      | mata-bdd-devel / cudd-3.0.0  | 30          | 0.38x     | 0.25x     |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.69x     | 0.68x     |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / cudd-3.0.0  | 10          | 0.35x     | 0.33x     |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / cudd-3.0.0  | 9           | 0.24x     | 0.23x     |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / cudd-3.0.0  | 1           | 0.19x     | 0.19x     |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / cudd-3.0.0  | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / cudd-3.0.0  | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / cudd-3.0.0  | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / cudd-3.0.0  | 0           | —         | —         |
+| bits-wide-exists-incl       | mata-bdd-devel / cudd-3.0.0  | 80          | 0.14x     | 0.15x     |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / cudd-3.0.0  | 10          | 0.11x     | 0.11x     |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.12x     | 0.12x     |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.13x     | 0.13x     |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.12x     | 0.12x     |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.15x     | 0.15x     |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.16x     | 0.15x     |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.18x     | 0.18x     |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / cudd-3.0.0  | 10          | 0.21x     | 0.21x     |
+| bits-wide-incl              | mata-bdd-devel / cudd-3.0.0  | 80          | 0.18x     | 0.18x     |
+| bits-wide-incl k=8          | mata-bdd-devel / cudd-3.0.0  | 10          | 0.14x     | 0.14x     |
+| bits-wide-incl k=10         | mata-bdd-devel / cudd-3.0.0  | 10          | 0.16x     | 0.16x     |
+| bits-wide-incl k=12         | mata-bdd-devel / cudd-3.0.0  | 10          | 0.17x     | 0.17x     |
+| bits-wide-incl k=14         | mata-bdd-devel / cudd-3.0.0  | 10          | 0.18x     | 0.18x     |
+| bits-wide-incl k=16         | mata-bdd-devel / cudd-3.0.0  | 10          | 0.18x     | 0.18x     |
+| bits-wide-incl k=20         | mata-bdd-devel / cudd-3.0.0  | 10          | 0.20x     | 0.20x     |
+| bits-wide-incl k=24         | mata-bdd-devel / cudd-3.0.0  | 10          | 0.21x     | 0.21x     |
+| bits-wide-incl k=32         | mata-bdd-devel / cudd-3.0.0  | 10          | 0.22x     | 0.22x     |
+| bits-wide-inter             | mata-bdd-devel / cudd-3.0.0  | 80          | 0.60x     | 0.60x     |
+| bits-wide-inter k=8         | mata-bdd-devel / cudd-3.0.0  | 10          | 0.48x     | 0.48x     |
+| bits-wide-inter k=10        | mata-bdd-devel / cudd-3.0.0  | 10          | 0.61x     | 0.61x     |
+| bits-wide-inter k=12        | mata-bdd-devel / cudd-3.0.0  | 10          | 0.59x     | 0.59x     |
+| bits-wide-inter k=14        | mata-bdd-devel / cudd-3.0.0  | 10          | 0.62x     | 0.62x     |
+| bits-wide-inter k=16        | mata-bdd-devel / cudd-3.0.0  | 10          | 0.63x     | 0.63x     |
+| bits-wide-inter k=20        | mata-bdd-devel / cudd-3.0.0  | 10          | 0.60x     | 0.60x     |
+| bits-wide-inter k=24        | mata-bdd-devel / cudd-3.0.0  | 10          | 0.64x     | 0.64x     |
+| bits-wide-inter k=32        | mata-bdd-devel / cudd-3.0.0  | 10          | 0.62x     | 0.62x     |
+| email-filter                | mata-bdd-devel / cudd-3.0.0  | 500         | 0.69x     | 1.63x     |
+| lia-exists-compl            | mata-bdd-devel / cudd-3.0.0  | 169         | 0.36x     | 0.63x     |
+| lia-exists-incl             | mata-bdd-devel / cudd-3.0.0  | 169         | 0.88x     | 2.80x     |
+| lia-symbolic                | mata-bdd-devel / cudd-3.0.0  | 169         | 0.35x     | 0.62x     |
+| param-inter                 | mata-bdd-devel / cudd-3.0.0  | 56          | 18.03x    | 19.51x    |
+| param-inter-variadic        | mata-bdd-devel / cudd-3.0.0  | 28          | 4.53x     | 14.36x    |
+| param-union                 | mata-bdd-devel / cudd-3.0.0  | 80          | 1.00x     | 1.19x     |
+| param-union-variadic        | mata-bdd-devel / cudd-3.0.0  | 187         | 1.37x     | 3.60x     |
+| **total**                   | mata-bdd-devel / cudd-3.0.0  | 2147        | 0.77x     | 1.89x     |
+| armc-incl                   | mata-bdd-devel / mona-1.4-18 | 126         | 0.13x     | 0.35x     |
+| b-smt                       | mata-bdd-devel / mona-1.4-18 | 381         | 5.35x     | 3.00x     |
+| bits-wide-exists-compl      | mata-bdd-devel / mona-1.4-18 | 3           | 0.00523x  | 0.00431x  |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / mona-1.4-18 | 3           | 0.00523x  | 0.00431x  |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl       | mata-bdd-devel / mona-1.4-18 | 3           | 2.79e-05x | 2.3e-05x  |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / mona-1.4-18 | 3           | 2.79e-05x | 2.3e-05x  |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl              | mata-bdd-devel / mona-1.4-18 | 1           | 2.32e-05x | 2.32e-05x |
+| bits-wide-incl k=8          | mata-bdd-devel / mona-1.4-18 | 1           | 2.32e-05x | 2.32e-05x |
+| bits-wide-incl k=10         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=12         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=14         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=16         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=20         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=24         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-incl k=32         | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter             | mata-bdd-devel / mona-1.4-18 | 10          | 0.000379x | 0.00027x  |
+| bits-wide-inter k=8         | mata-bdd-devel / mona-1.4-18 | 10          | 0.000379x | 0.00027x  |
+| bits-wide-inter k=10        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=12        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=14        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=16        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=20        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=24        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| bits-wide-inter k=32        | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| email-filter                | mata-bdd-devel / mona-1.4-18 | 460         | 0.17x     | 0.06x     |
+| lia-exists-compl            | mata-bdd-devel / mona-1.4-18 | 150         | 0.02x     | 0.00638x  |
+| lia-exists-incl             | mata-bdd-devel / mona-1.4-18 | 150         | 0.07x     | 0.03x     |
+| lia-symbolic                | mata-bdd-devel / mona-1.4-18 | 150         | 0.02x     | 0.00571x  |
+| param-inter                 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| param-inter-variadic        | mata-bdd-devel / mona-1.4-18 | 16          | 3.99x     | 7.37x     |
+| param-union                 | mata-bdd-devel / mona-1.4-18 | 0           | —         | —         |
+| param-union-variadic        | mata-bdd-devel / mona-1.4-18 | 73          | 0.07x     | 0.05x     |
+| **total**                   | mata-bdd-devel / mona-1.4-18 | 1523        | 0.21x     | 0.14x     |
+| armc-incl                   | mata-bdd-devel / mata-devel  | 135         | 2.12x     | 13.07x    |
+| b-smt                       | mata-bdd-devel / mata-devel  | 384         | 3.44x     | 4.83x     |
+| bits-wide-exists-compl      | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl       | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-incl              | mata-bdd-devel / mata-devel  | 50          | 0.00585x  | 0.0011x   |
+| bits-wide-incl k=8          | mata-bdd-devel / mata-devel  | 10          | 0.08x     | 0.08x     |
+| bits-wide-incl k=10         | mata-bdd-devel / mata-devel  | 10          | 0.03x     | 0.03x     |
+| bits-wide-incl k=12         | mata-bdd-devel / mata-devel  | 10          | 0.00665x  | 0.00665x  |
+| bits-wide-incl k=14         | mata-bdd-devel / mata-devel  | 10          | 0.00164x  | 0.00164x  |
+| bits-wide-incl k=16         | mata-bdd-devel / mata-devel  | 10          | 0.000307x | 0.000307x |
+| bits-wide-incl k=20         | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-incl k=24         | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-incl k=32         | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-inter             | mata-bdd-devel / mata-devel  | 59          | 0.00965x  | 0.000277x |
+| bits-wide-inter k=8         | mata-bdd-devel / mata-devel  | 10          | 0.33x     | 0.33x     |
+| bits-wide-inter k=10        | mata-bdd-devel / mata-devel  | 10          | 0.12x     | 0.12x     |
+| bits-wide-inter k=12        | mata-bdd-devel / mata-devel  | 10          | 0.03x     | 0.03x     |
+| bits-wide-inter k=14        | mata-bdd-devel / mata-devel  | 10          | 0.00715x  | 0.00719x  |
+| bits-wide-inter k=16        | mata-bdd-devel / mata-devel  | 10          | 0.00124x  | 0.00124x  |
+| bits-wide-inter k=20        | mata-bdd-devel / mata-devel  | 9           | 4.98e-05x | 5e-05x    |
+| bits-wide-inter k=24        | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| bits-wide-inter k=32        | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| email-filter                | mata-bdd-devel / mata-devel  | 500         | 1.39x     | 2.86x     |
+| lia-exists-compl            | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| lia-exists-incl             | mata-bdd-devel / mata-devel  | 0           | —         | —         |
+| lia-symbolic                | mata-bdd-devel / mata-devel  | 169         | 1.22x     | 2.27x     |
+| param-inter                 | mata-bdd-devel / mata-devel  | 56          | 56.03x    | 67.91x    |
+| param-inter-variadic        | mata-bdd-devel / mata-devel  | 28          | 9.03x     | 28.03x    |
+| param-union                 | mata-bdd-devel / mata-devel  | 80          | 2.79x     | 3.27x     |
+| param-union-variadic        | mata-bdd-devel / mata-devel  | 187         | 1.13x     | 1.31x     |
+| **total**                   | mata-bdd-devel / mata-devel  | 1648        | 1.47x     | 0.83x     |
+| armc-incl                   | mata-devel / cudd-3.0.0      | 136         | 0.62x     | 0.23x     |
+| b-smt                       | mata-devel / cudd-3.0.0      | 384         | 0.33x     | 0.34x     |
+| bits-wide-exists-compl      | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=8  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=10 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=12 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=14 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=16 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl       | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=8   | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=10  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=12  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=14  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=16  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=20  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=24  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-exists-incl k=32  | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-incl              | mata-devel / cudd-3.0.0      | 50          | 28.29x    | 151x      |
+| bits-wide-incl k=8          | mata-devel / cudd-3.0.0      | 10          | 1.78x     | 1.78x     |
+| bits-wide-incl k=10         | mata-devel / cudd-3.0.0      | 10          | 6.43x     | 6.42x     |
+| bits-wide-incl k=12         | mata-devel / cudd-3.0.0      | 10          | 24.98x    | 24.93x    |
+| bits-wide-incl k=14         | mata-devel / cudd-3.0.0      | 10          | 109x      | 109x      |
+| bits-wide-incl k=16         | mata-devel / cudd-3.0.0      | 10          | 579x      | 580x      |
+| bits-wide-incl k=20         | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-incl k=24         | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-incl k=32         | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-inter             | mata-devel / cudd-3.0.0      | 59          | 60.60x    | 2.13e+03x |
+| bits-wide-inter k=8         | mata-devel / cudd-3.0.0      | 10          | 1.45x     | 1.45x     |
+| bits-wide-inter k=10        | mata-devel / cudd-3.0.0      | 10          | 5.25x     | 5.25x     |
+| bits-wide-inter k=12        | mata-devel / cudd-3.0.0      | 10          | 20.69x    | 20.65x    |
+| bits-wide-inter k=14        | mata-devel / cudd-3.0.0      | 10          | 86.24x    | 86.14x    |
+| bits-wide-inter k=16        | mata-devel / cudd-3.0.0      | 10          | 510x      | 511x      |
+| bits-wide-inter k=20        | mata-devel / cudd-3.0.0      | 9           | 1.21e+04x | 1.21e+04x |
+| bits-wide-inter k=24        | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| bits-wide-inter k=32        | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| email-filter                | mata-devel / cudd-3.0.0      | 500         | 0.50x     | 0.57x     |
+| lia-exists-compl            | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| lia-exists-incl             | mata-devel / cudd-3.0.0      | 0           | —         | —         |
+| lia-symbolic                | mata-devel / cudd-3.0.0      | 169         | 0.29x     | 0.27x     |
+| param-inter                 | mata-devel / cudd-3.0.0      | 80          | 0.31x     | 0.28x     |
+| param-inter-variadic        | mata-devel / cudd-3.0.0      | 31          | 0.48x     | 0.35x     |
+| param-union                 | mata-devel / cudd-3.0.0      | 80          | 0.36x     | 0.37x     |
+| param-union-variadic        | mata-devel / cudd-3.0.0      | 187         | 1.21x     | 2.75x     |
+| **total**                   | mata-devel / cudd-3.0.0      | 1676        | 0.62x     | 3.88x     |
+| armc-incl                   | mona-1.4-18 / cudd-3.0.0     | 126         | 9.74x     | 8.46x     |
+| b-smt                       | mona-1.4-18 / cudd-3.0.0     | 381         | 0.22x     | 0.54x     |
+| bits-wide-exists-compl      | mona-1.4-18 / cudd-3.0.0     | 3           | 136x      | 159x      |
+| bits-wide-exists-compl k=8  | mona-1.4-18 / cudd-3.0.0     | 3           | 136x      | 159x      |
+| bits-wide-exists-compl k=10 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=12 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=14 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=16 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=20 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=24 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-compl k=32 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl       | mona-1.4-18 / cudd-3.0.0     | 3           | 3.75e+03x | 4.55e+03x |
+| bits-wide-exists-incl k=8   | mona-1.4-18 / cudd-3.0.0     | 3           | 3.75e+03x | 4.55e+03x |
+| bits-wide-exists-incl k=10  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=12  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=14  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=16  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=20  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=24  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-exists-incl k=32  | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl              | mona-1.4-18 / cudd-3.0.0     | 1           | 6.38e+03x | 6.38e+03x |
+| bits-wide-incl k=8          | mona-1.4-18 / cudd-3.0.0     | 1           | 6.38e+03x | 6.38e+03x |
+| bits-wide-incl k=10         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=12         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=14         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=16         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=20         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=24         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-incl k=32         | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter             | mona-1.4-18 / cudd-3.0.0     | 10          | 1.25e+03x | 1.77e+03x |
+| bits-wide-inter k=8         | mona-1.4-18 / cudd-3.0.0     | 10          | 1.25e+03x | 1.77e+03x |
+| bits-wide-inter k=10        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=12        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=14        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=16        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=20        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=24        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| bits-wide-inter k=32        | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| email-filter                | mona-1.4-18 / cudd-3.0.0     | 460         | 4.03x     | 25.65x    |
+| lia-exists-compl            | mona-1.4-18 / cudd-3.0.0     | 150         | 18.99x    | 79.60x    |
+| lia-exists-incl             | mona-1.4-18 / cudd-3.0.0     | 150         | 11.32x    | 42.01x    |
+| lia-symbolic                | mona-1.4-18 / cudd-3.0.0     | 150         | 19.85x    | 86.75x    |
+| param-inter                 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| param-inter-variadic        | mona-1.4-18 / cudd-3.0.0     | 17          | 0.97x     | 2.31x     |
+| param-union                 | mona-1.4-18 / cudd-3.0.0     | 0           | —         | —         |
+| param-union-variadic        | mona-1.4-18 / cudd-3.0.0     | 73          | 12.35x    | 33.40x    |
+| **total**                   | mona-1.4-18 / cudd-3.0.0     | 1524        | 3.48x     | 22.76x    |
+
+## Completed instances and failures
+
+Unmeasured rows are pycobench's `MISSING`, not a completed run or a measured failure.
+
+| family                      | build          | solved | instances | timeouts | memouts | errors | unmeasured |
+| --------------------------- | -------------- | ------ | --------- | -------- | ------- | ------ | ---------- |
+| armc-incl                   | cudd-3.0.0     | 136    | 136       | 0        | 0       | 0      | 0          |
+| armc-incl                   | mata-bdd-devel | 135    | 136       | 1        | 0       | 0      | 0          |
+| armc-incl                   | mata-devel     | 136    | 136       | 0        | 0       | 0      | 0          |
+| armc-incl                   | mona-1.4-18    | 126    | 136       | 0        | 0       | 10     | 0          |
+| b-smt                       | cudd-3.0.0     | 384    | 384       | 0        | 0       | 0      | 0          |
+| b-smt                       | mata-bdd-devel | 384    | 384       | 0        | 0       | 0      | 0          |
+| b-smt                       | mata-devel     | 384    | 384       | 0        | 0       | 0      | 0          |
+| b-smt                       | mona-1.4-18    | 381    | 384       | 0        | 0       | 3      | 0          |
+| bits-wide-exists-compl      | cudd-3.0.0     | 30     | 80        | 50       | 0       | 0      | 0          |
+| bits-wide-exists-compl      | mata-bdd-devel | 43     | 80        | 0        | 35      | 2      | 0          |
+| bits-wide-exists-compl      | mata-devel     | 0      | 80        | 0        | 0       | 80     | 0          |
+| bits-wide-exists-compl      | mona-1.4-18    | 3      | 80        | 0        | 0       | 77     | 0          |
+| bits-wide-exists-compl k=8  | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-compl k=8  | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-compl k=8  | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=8  | mona-1.4-18    | 3      | 10        | 0        | 0       | 7      | 0          |
+| bits-wide-exists-compl k=10 | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-compl k=10 | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-compl k=10 | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=10 | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=12 | cudd-3.0.0     | 9      | 10        | 1        | 0       | 0      | 0          |
+| bits-wide-exists-compl k=12 | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-compl k=12 | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=12 | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=14 | cudd-3.0.0     | 1      | 10        | 9        | 0       | 0      | 0          |
+| bits-wide-exists-compl k=14 | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-compl k=14 | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=14 | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=16 | cudd-3.0.0     | 0      | 10        | 10       | 0       | 0      | 0          |
+| bits-wide-exists-compl k=16 | mata-bdd-devel | 3      | 10        | 0        | 7       | 0      | 0          |
+| bits-wide-exists-compl k=16 | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=16 | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=20 | cudd-3.0.0     | 0      | 10        | 10       | 0       | 0      | 0          |
+| bits-wide-exists-compl k=20 | mata-bdd-devel | 0      | 10        | 0        | 10      | 0      | 0          |
+| bits-wide-exists-compl k=20 | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=20 | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=24 | cudd-3.0.0     | 0      | 10        | 10       | 0       | 0      | 0          |
+| bits-wide-exists-compl k=24 | mata-bdd-devel | 0      | 10        | 0        | 9       | 1      | 0          |
+| bits-wide-exists-compl k=24 | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=24 | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=32 | cudd-3.0.0     | 0      | 10        | 10       | 0       | 0      | 0          |
+| bits-wide-exists-compl k=32 | mata-bdd-devel | 0      | 10        | 0        | 9       | 1      | 0          |
+| bits-wide-exists-compl k=32 | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-compl k=32 | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl       | cudd-3.0.0     | 80     | 80        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl       | mata-bdd-devel | 80     | 80        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl       | mata-devel     | 0      | 80        | 0        | 0       | 80     | 0          |
+| bits-wide-exists-incl       | mona-1.4-18    | 3      | 80        | 0        | 0       | 77     | 0          |
+| bits-wide-exists-incl k=8   | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=8   | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=8   | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=8   | mona-1.4-18    | 3      | 10        | 0        | 0       | 7      | 0          |
+| bits-wide-exists-incl k=10  | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=10  | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=10  | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=10  | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=12  | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=12  | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=12  | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=12  | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=14  | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=14  | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=14  | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=14  | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=16  | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=16  | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=16  | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=16  | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=20  | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=20  | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=20  | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=20  | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=24  | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=24  | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=24  | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=24  | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=32  | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=32  | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-exists-incl k=32  | mata-devel     | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-exists-incl k=32  | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-incl              | cudd-3.0.0     | 80     | 80        | 0        | 0       | 0      | 0          |
+| bits-wide-incl              | mata-bdd-devel | 80     | 80        | 0        | 0       | 0      | 0          |
+| bits-wide-incl              | mata-devel     | 50     | 80        | 20       | 10      | 0      | 0          |
+| bits-wide-incl              | mona-1.4-18    | 1      | 80        | 0        | 1       | 78     | 0          |
+| bits-wide-incl k=8          | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=8          | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=8          | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=8          | mona-1.4-18    | 1      | 10        | 0        | 0       | 9      | 0          |
+| bits-wide-incl k=10         | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=10         | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=10         | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=10         | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-incl k=12         | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=12         | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=12         | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=12         | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-incl k=14         | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=14         | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=14         | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=14         | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-incl k=16         | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=16         | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=16         | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=16         | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-incl k=20         | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=20         | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=20         | mata-devel     | 0      | 10        | 0        | 10      | 0      | 0          |
+| bits-wide-incl k=20         | mona-1.4-18    | 0      | 10        | 0        | 1       | 9      | 0          |
+| bits-wide-incl k=24         | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=24         | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=24         | mata-devel     | 0      | 10        | 10       | 0       | 0      | 0          |
+| bits-wide-incl k=24         | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-incl k=32         | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=32         | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-incl k=32         | mata-devel     | 0      | 10        | 10       | 0       | 0      | 0          |
+| bits-wide-incl k=32         | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-inter             | cudd-3.0.0     | 80     | 80        | 0        | 0       | 0      | 0          |
+| bits-wide-inter             | mata-bdd-devel | 80     | 80        | 0        | 0       | 0      | 0          |
+| bits-wide-inter             | mata-devel     | 59     | 80        | 21       | 0       | 0      | 0          |
+| bits-wide-inter             | mona-1.4-18    | 10     | 80        | 0        | 0       | 70     | 0          |
+| bits-wide-inter k=8         | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=8         | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=8         | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=8         | mona-1.4-18    | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=10        | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=10        | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=10        | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=10        | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-inter k=12        | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=12        | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=12        | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=12        | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-inter k=14        | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=14        | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=14        | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=14        | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-inter k=16        | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=16        | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=16        | mata-devel     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=16        | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-inter k=20        | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=20        | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=20        | mata-devel     | 9      | 10        | 1        | 0       | 0      | 0          |
+| bits-wide-inter k=20        | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-inter k=24        | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=24        | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=24        | mata-devel     | 0      | 10        | 10       | 0       | 0      | 0          |
+| bits-wide-inter k=24        | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| bits-wide-inter k=32        | cudd-3.0.0     | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=32        | mata-bdd-devel | 10     | 10        | 0        | 0       | 0      | 0          |
+| bits-wide-inter k=32        | mata-devel     | 0      | 10        | 10       | 0       | 0      | 0          |
+| bits-wide-inter k=32        | mona-1.4-18    | 0      | 10        | 0        | 0       | 10     | 0          |
+| email-filter                | cudd-3.0.0     | 500    | 500       | 0        | 0       | 0      | 0          |
+| email-filter                | mata-bdd-devel | 500    | 500       | 0        | 0       | 0      | 0          |
+| email-filter                | mata-devel     | 500    | 500       | 0        | 0       | 0      | 0          |
+| email-filter                | mona-1.4-18    | 460    | 500       | 0        | 0       | 40     | 0          |
+| lia-exists-compl            | cudd-3.0.0     | 169    | 169       | 0        | 0       | 0      | 0          |
+| lia-exists-compl            | mata-bdd-devel | 169    | 169       | 0        | 0       | 0      | 0          |
+| lia-exists-compl            | mata-devel     | 0      | 169       | 0        | 0       | 169    | 0          |
+| lia-exists-compl            | mona-1.4-18    | 150    | 169       | 0        | 8       | 11     | 0          |
+| lia-exists-incl             | cudd-3.0.0     | 169    | 169       | 0        | 0       | 0      | 0          |
+| lia-exists-incl             | mata-bdd-devel | 169    | 169       | 0        | 0       | 0      | 0          |
+| lia-exists-incl             | mata-devel     | 0      | 169       | 0        | 0       | 169    | 0          |
+| lia-exists-incl             | mona-1.4-18    | 150    | 169       | 0        | 8       | 11     | 0          |
+| lia-symbolic                | cudd-3.0.0     | 169    | 169       | 0        | 0       | 0      | 0          |
+| lia-symbolic                | mata-bdd-devel | 169    | 169       | 0        | 0       | 0      | 0          |
+| lia-symbolic                | mata-devel     | 169    | 169       | 0        | 0       | 0      | 0          |
+| lia-symbolic                | mona-1.4-18    | 150    | 169       | 0        | 8       | 11     | 0          |
+| param-inter                 | cudd-3.0.0     | 80     | 80        | 0        | 0       | 0      | 0          |
+| param-inter                 | mata-bdd-devel | 56     | 80        | 0        | 7       | 17     | 0          |
+| param-inter                 | mata-devel     | 80     | 80        | 0        | 0       | 0      | 0          |
+| param-inter                 | mona-1.4-18    | 0      | 80        | 0        | 0       | 80     | 0          |
+| param-inter-variadic        | cudd-3.0.0     | 31     | 187       | 37       | 98      | 21     | 0          |
+| param-inter-variadic        | mata-bdd-devel | 28     | 187       | 0        | 93      | 66     | 0          |
+| param-inter-variadic        | mata-devel     | 32     | 187       | 0        | 138     | 17     | 0          |
+| param-inter-variadic        | mona-1.4-18    | 74     | 187       | 0        | 0       | 113    | 0          |
+| param-union                 | cudd-3.0.0     | 80     | 80        | 0        | 0       | 0      | 0          |
+| param-union                 | mata-bdd-devel | 80     | 80        | 0        | 0       | 0      | 0          |
+| param-union                 | mata-devel     | 80     | 80        | 0        | 0       | 0      | 0          |
+| param-union                 | mona-1.4-18    | 0      | 80        | 0        | 0       | 80     | 0          |
+| param-union-variadic        | cudd-3.0.0     | 187    | 187       | 0        | 0       | 0      | 0          |
+| param-union-variadic        | mata-bdd-devel | 187    | 187       | 0        | 0       | 0      | 0          |
+| param-union-variadic        | mata-devel     | 187    | 187       | 0        | 0       | 0      | 0          |
+| param-union-variadic        | mona-1.4-18    | 73     | 187       | 0        | 0       | 114    | 0          |
+| **total**                   | cudd-3.0.0     | 2175   | 2381      | 87       | 98      | 21     | 0          |
+| **total**                   | mata-bdd-devel | 2160   | 2381      | 1        | 135     | 85     | 0          |
+| **total**                   | mata-devel     | 1677   | 2381      | 41       | 148     | 515    | 0          |
+| **total**                   | mona-1.4-18    | 1581   | 2381      | 0        | 25      | 775    | 0          |
+
+## Minterms of explicit-alphabet builds
+
+Number of minterms of the shared alphabet, over the instances the build solved.
+
+| family               | build      | solved | median | max     |
+| -------------------- | ---------- | ------ | ------ | ------- |
+| armc-incl            | mata-devel | 136    | 19     | 35      |
+| b-smt                | mata-devel | 384    | 4      | 47      |
+| bits-wide-incl       | mata-devel | 50     | 4090   | 65027   |
+| bits-wide-incl k=8   | mata-devel | 10     | 256    | 256     |
+| bits-wide-incl k=10  | mata-devel | 10     | 1024   | 1024    |
+| bits-wide-incl k=12  | mata-devel | 10     | 4090   | 4095    |
+| bits-wide-incl k=14  | mata-devel | 10     | 16338  | 16368   |
+| bits-wide-incl k=16  | mata-devel | 10     | 64780  | 65027   |
+| bits-wide-inter      | mata-devel | 59     | 4095   | 1006084 |
+| bits-wide-inter k=8  | mata-devel | 10     | 256    | 256     |
+| bits-wide-inter k=10 | mata-devel | 10     | 1024   | 1024    |
+| bits-wide-inter k=12 | mata-devel | 10     | 4090   | 4095    |
+| bits-wide-inter k=14 | mata-devel | 10     | 16338  | 16368   |
+| bits-wide-inter k=16 | mata-devel | 10     | 64780  | 65027   |
+| bits-wide-inter k=20 | mata-devel | 9      | 985665 | 1006084 |
+| email-filter         | mata-devel | 500    | 37     | 79      |
+| lia-symbolic         | mata-devel | 169    | 8      | 30      |
+| param-inter          | mata-devel | 80     | 4      | 4       |
+| param-inter-variadic | mata-devel | 32     | 5      | 21      |
+| param-union          | mata-devel | 80     | 4      | 4       |
+| param-union-variadic | mata-devel | 187    | 31     | 62      |
+
+## Answer disagreements
+
+Distinct instances on which both completed builds printed different results; zero denotes none.
+
+| family                      | comparison                   | disagreements |
+| --------------------------- | ---------------------------- | ------------- |
+| armc-incl                   | mata-bdd-devel / cudd-3.0.0  | 0             |
+| b-smt                       | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl      | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl       | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl              | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl k=8          | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl k=10         | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl k=12         | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl k=14         | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl k=16         | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl k=20         | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl k=24         | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-incl k=32         | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter             | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter k=8         | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter k=10        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter k=12        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter k=14        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter k=16        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter k=20        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter k=24        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| bits-wide-inter k=32        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| email-filter                | mata-bdd-devel / cudd-3.0.0  | 0             |
+| lia-exists-compl            | mata-bdd-devel / cudd-3.0.0  | 0             |
+| lia-exists-incl             | mata-bdd-devel / cudd-3.0.0  | 0             |
+| lia-symbolic                | mata-bdd-devel / cudd-3.0.0  | 0             |
+| param-inter                 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| param-inter-variadic        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| param-union                 | mata-bdd-devel / cudd-3.0.0  | 0             |
+| param-union-variadic        | mata-bdd-devel / cudd-3.0.0  | 0             |
+| **total**                   | mata-bdd-devel / cudd-3.0.0  | 0             |
+| armc-incl                   | mata-bdd-devel / mona-1.4-18 | 0             |
+| b-smt                       | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl      | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl       | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl              | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl k=8          | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl k=10         | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl k=12         | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl k=14         | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl k=16         | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl k=20         | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl k=24         | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-incl k=32         | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter             | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter k=8         | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter k=10        | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter k=12        | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter k=14        | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter k=16        | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter k=20        | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter k=24        | mata-bdd-devel / mona-1.4-18 | 0             |
+| bits-wide-inter k=32        | mata-bdd-devel / mona-1.4-18 | 0             |
+| email-filter                | mata-bdd-devel / mona-1.4-18 | 0             |
+| lia-exists-compl            | mata-bdd-devel / mona-1.4-18 | 0             |
+| lia-exists-incl             | mata-bdd-devel / mona-1.4-18 | 0             |
+| lia-symbolic                | mata-bdd-devel / mona-1.4-18 | 0             |
+| param-inter                 | mata-bdd-devel / mona-1.4-18 | 0             |
+| param-inter-variadic        | mata-bdd-devel / mona-1.4-18 | 0             |
+| param-union                 | mata-bdd-devel / mona-1.4-18 | 0             |
+| param-union-variadic        | mata-bdd-devel / mona-1.4-18 | 0             |
+| **total**                   | mata-bdd-devel / mona-1.4-18 | 0             |
+| armc-incl                   | mata-bdd-devel / mata-devel  | 0             |
+| b-smt                       | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl      | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl k=8  | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl k=10 | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl k=12 | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl k=14 | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl k=16 | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl k=20 | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl k=24 | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-compl k=32 | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl       | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl k=8   | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl k=10  | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl k=12  | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl k=14  | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl k=16  | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl k=20  | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl k=24  | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-exists-incl k=32  | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl              | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl k=8          | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl k=10         | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl k=12         | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl k=14         | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl k=16         | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl k=20         | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl k=24         | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-incl k=32         | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter             | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter k=8         | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter k=10        | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter k=12        | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter k=14        | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter k=16        | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter k=20        | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter k=24        | mata-bdd-devel / mata-devel  | 0             |
+| bits-wide-inter k=32        | mata-bdd-devel / mata-devel  | 0             |
+| email-filter                | mata-bdd-devel / mata-devel  | 0             |
+| lia-exists-compl            | mata-bdd-devel / mata-devel  | 0             |
+| lia-exists-incl             | mata-bdd-devel / mata-devel  | 0             |
+| lia-symbolic                | mata-bdd-devel / mata-devel  | 0             |
+| param-inter                 | mata-bdd-devel / mata-devel  | 0             |
+| param-inter-variadic        | mata-bdd-devel / mata-devel  | 0             |
+| param-union                 | mata-bdd-devel / mata-devel  | 0             |
+| param-union-variadic        | mata-bdd-devel / mata-devel  | 0             |
+| **total**                   | mata-bdd-devel / mata-devel  | 0             |
+| armc-incl                   | mata-devel / cudd-3.0.0      | 0             |
+| b-smt                       | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl      | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl k=8  | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl k=10 | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl k=12 | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl k=14 | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl k=16 | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl k=20 | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl k=24 | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-compl k=32 | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl       | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl k=8   | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl k=10  | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl k=12  | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl k=14  | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl k=16  | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl k=20  | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl k=24  | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-exists-incl k=32  | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl              | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl k=8          | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl k=10         | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl k=12         | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl k=14         | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl k=16         | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl k=20         | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl k=24         | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-incl k=32         | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter             | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter k=8         | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter k=10        | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter k=12        | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter k=14        | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter k=16        | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter k=20        | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter k=24        | mata-devel / cudd-3.0.0      | 0             |
+| bits-wide-inter k=32        | mata-devel / cudd-3.0.0      | 0             |
+| email-filter                | mata-devel / cudd-3.0.0      | 0             |
+| lia-exists-compl            | mata-devel / cudd-3.0.0      | 0             |
+| lia-exists-incl             | mata-devel / cudd-3.0.0      | 0             |
+| lia-symbolic                | mata-devel / cudd-3.0.0      | 0             |
+| param-inter                 | mata-devel / cudd-3.0.0      | 0             |
+| param-inter-variadic        | mata-devel / cudd-3.0.0      | 0             |
+| param-union                 | mata-devel / cudd-3.0.0      | 0             |
+| param-union-variadic        | mata-devel / cudd-3.0.0      | 0             |
+| **total**                   | mata-devel / cudd-3.0.0      | 0             |
+| armc-incl                   | mona-1.4-18 / cudd-3.0.0     | 0             |
+| b-smt                       | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl      | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl k=8  | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl k=10 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl k=12 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl k=14 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl k=16 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl k=20 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl k=24 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-compl k=32 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl       | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl k=8   | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl k=10  | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl k=12  | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl k=14  | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl k=16  | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl k=20  | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl k=24  | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-exists-incl k=32  | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl              | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl k=8          | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl k=10         | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl k=12         | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl k=14         | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl k=16         | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl k=20         | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl k=24         | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-incl k=32         | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter             | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter k=8         | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter k=10        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter k=12        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter k=14        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter k=16        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter k=20        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter k=24        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| bits-wide-inter k=32        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| email-filter                | mona-1.4-18 / cudd-3.0.0     | 0             |
+| lia-exists-compl            | mona-1.4-18 / cudd-3.0.0     | 0             |
+| lia-exists-incl             | mona-1.4-18 / cudd-3.0.0     | 0             |
+| lia-symbolic                | mona-1.4-18 / cudd-3.0.0     | 0             |
+| param-inter                 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| param-inter-variadic        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| param-union                 | mona-1.4-18 / cudd-3.0.0     | 0             |
+| param-union-variadic        | mona-1.4-18 / cudd-3.0.0     | 0             |
+| **total**                   | mona-1.4-18 / cudd-3.0.0     | 0             |
