@@ -156,7 +156,10 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 		expanded_nodes[smaller_state].push_back(node_idx);
 		const std::span<const size_t> earlier_nodes{same_state_nodes.data(), same_state_nodes.size() - 1};
 
+		// A visit during this expansion can prune the node itself; its dominating replacement is queued and covers
+		// every remaining tuple, so stop expanding rather than walking tuples the leaf check would all skip.
 		for (const Rule smaller_rule : rules_by_child[smaller_state]) {
+			if (nodes[node_idx].dominated) { break; }
 			const size_t arity{smaller_rule->children.size()};
 			choices.resize(arity);
 			bool has_all_children{true};
@@ -171,18 +174,22 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 			}
 			if (!has_all_children) { continue; }
 
+			enum class Step { Continue, StopNode, Reject };
 			selected.resize(arity);
-			for (size_t new_position{0}; new_position < arity; ++new_position) {
+			for (size_t new_position{0}; new_position < arity && !nodes[node_idx].dominated; ++new_position) {
 				if (smaller_rule->children[new_position] != smaller_state) { continue; }
-				const auto instantiate = [&](auto&& self, const size_t position) -> bool {
+				const auto instantiate = [&](auto&& self, const size_t position) -> Step {
 					if (position == arity) {
 						for (const size_t child : selected) {
-							if (nodes[child].dominated) { return true; }
+							if (nodes[child].dominated) { return Step::Continue; }
 						}
-						return visit(
-							smaller_rule->target, bigger_post(smaller_rule->symbol, selected), smaller_rule->symbol,
-							selected
-						);
+						if (!visit(
+								smaller_rule->target, bigger_post(smaller_rule->symbol, selected), smaller_rule->symbol,
+								selected
+							)) {
+							return Step::Reject;
+						}
+						return nodes[node_idx].dominated ? Step::StopNode : Step::Continue;
 					}
 					if (position == new_position) {
 						selected[position] = node_idx;
@@ -194,11 +201,11 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 					}
 					for (const size_t child_node : options) {
 						selected[position] = child_node;
-						if (!self(self, position + 1)) { return false; }
+						if (const Step step{self(self, position + 1)}; step != Step::Continue) { return step; }
 					}
-					return true;
+					return Step::Continue;
 				};
-				if (!instantiate(instantiate, 0)) { return false; }
+				if (instantiate(instantiate, 0) == Step::Reject) { return false; }
 			}
 		}
 	}

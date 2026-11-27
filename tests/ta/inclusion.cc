@@ -340,3 +340,37 @@ TEST_CASE("mata::ta::is_included replaces a node dominated after its expansion")
 	bigger.add_transition(f, {p1, p1}, good);
 	CHECK(is_included(smaller, bigger));
 }
+
+TEST_CASE("mata::ta::is_included stops expanding a node its own expansion prunes") {
+	constexpr Symbol a{0};
+	constexpr Symbol b{1};
+	constexpr Symbol f{2};
+	constexpr Symbol g{3};
+	constexpr size_t arity{40};
+	Ta smaller{};
+	const State leaf{smaller.add_state()};
+	const State root{smaller.add_state()};
+	smaller.final.insert(root);
+	smaller.add_transition(a, leaf);
+	smaller.add_transition(b, leaf);
+	smaller.add_transition(f, std::vector<State>(arity, leaf), leaf);
+	smaller.add_transition(g, {leaf}, root);
+
+	// b's node {p2} is expanded first and f(p2,...,p2) is subsumed. Expanding a's node {p1}, the first mixed tuple
+	// has an empty post-image, which prunes {p1} itself. Walking the remaining 2^40 tuples, which all contain the
+	// pruned node, would not finish.
+	Ta bigger{};
+	const State p1{bigger.add_state()};
+	const State p2{bigger.add_state()};
+	const State ok{bigger.add_state()};
+	bigger.final.insert(ok);
+	bigger.add_transition(a, p1);
+	bigger.add_transition(b, p2);
+	bigger.add_transition(f, std::vector<State>(arity, p2), p2);
+	bigger.add_transition(g, {p1}, ok);
+	bigger.add_transition(g, {p2}, ok);
+
+	Tree counterexample{99};
+	REQUIRE_FALSE(is_included(smaller, bigger, &counterexample));
+	check_counterexample(smaller, bigger, counterexample);
+}
