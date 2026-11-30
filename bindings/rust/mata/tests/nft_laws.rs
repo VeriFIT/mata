@@ -528,9 +528,8 @@ proptest! {
 	) {
 		let (x, y) = (a.to_nft(), b.to_nft());
 		let both = x.intersection(&y)?;
-		// The product synchronizes the encodings, so in general it accepts a subset of the intersection.
+		// Cross-level epsilon stays unpaired, so in general the product accepts a subset of the intersection.
 		assert_relation_within(&both, |t| a.accepts(t) && b.accepts(t), "intersection");
-		prop_assert!(both.is_included_in(&x)? && both.is_included_in(&y)?);
 	}
 
 	#[test]
@@ -538,7 +537,11 @@ proptest! {
 		(a, b) in (1usize..=2).prop_flat_map(|levels| (model_with(levels, false, false, false), model_with(levels, false, false, false)))
 	) {
 		let (x, y) = (a.to_nft(), b.to_nft());
-		assert_relation(&x.intersection(&y)?, |t| a.accepts(t) && b.accepts(t), "intersection");
+		let both = x.intersection(&y)?;
+		assert_relation(&both, |t| a.accepts(t) && b.accepts(t), "intersection");
+		// Without epsilon, the product synchronizes the encodings, so the inclusion of the encodings holds too. With
+		// epsilon it need not: a one-sided same-level epsilon round reads an epsilon the other encoding lacks.
+		prop_assert!(both.is_included_in(&x)? && both.is_included_in(&y)?);
 	}
 
 	#[test]

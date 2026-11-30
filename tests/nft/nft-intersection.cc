@@ -199,11 +199,12 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::AppendDontCares
 			b.delta.add(1, 'b', 3);
 			b.delta.add(2, 'a', 3);
 
-			expected = Nft::with_levels({2, {0, 1, 1, 0}}, 4, {0}, {3});
+			expected = Nft::with_levels({2, {0, 1, 1, 0, 0}}, 5, {0}, {3, 4});
 			expected.delta.add(0, EPSILON, 1);
 			expected.delta.add(0, 'b', 2);
 			expected.delta.add(1, 'a', 3);
-			expected.delta.add(2, 'a', 3);
+			expected.delta.add(2, 'a', 4);
+			expected.delta.add(4, EPSILON, 4);
 
 			res = intersection(a, b, nullptr, JumpMode::AppendDontCares);
 
@@ -296,21 +297,28 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::AppendDontCares
 		b.delta.add(3, 'c', 3);
 		b.delta.add(4, EPSILON, 4);
 
-		expected = Nft::with_levels({3, {0, 1, 1, 2, 0, 0, 2, 1, 2, 0, 2, 0}}, 12, {0}, {4, 5, 9, 11});
-		expected.delta.add(0, 'b', 1);
+		expected = Nft::with_levels({3, {0, 1, 1, 1, 2, 1, 2, 0, 0, 2, 0, 2, 0, 2, 0}}, 15, {0}, {7, 8, 10, 12, 14});
+		expected.delta.add(0, 'a', 1);
 		expected.delta.add(0, 'a', 2);
-		expected.delta.add(0, 'a', 7);
-		expected.delta.add(0, 'a', 10);
-		expected.delta.add(1, 'a', 3);
-		expected.delta.add(1, 'c', 4);
-		expected.delta.add(2, 'a', 3);
-		expected.delta.add(2, 'c', 6);
-		expected.delta.add(3, 'b', 5);
-		expected.delta.add(5, EPSILON, 6);
-		expected.delta.add(6, 'b', 5);
-		expected.delta.add(7, 'c', 8);
-		expected.delta.add(8, 'a', 9);
-		expected.delta.add(10, 'b', 11);
+		expected.delta.add(0, 'a', 3);
+		expected.delta.add(0, 'a', 4);
+		expected.delta.add(0, 'b', 5);
+		expected.delta.add(1, 'c', 13);
+		expected.delta.add(2, 'c', 11);
+		expected.delta.add(3, 'a', 6);
+		expected.delta.add(3, 'c', 9);
+		expected.delta.add(4, 'b', 10);
+		expected.delta.add(5, 'a', 6);
+		expected.delta.add(5, 'c', 7);
+		expected.delta.add(6, 'b', 8);
+		expected.delta.add(7, EPSILON, 7);
+		expected.delta.add(8, EPSILON, 8);
+		expected.delta.add(8, EPSILON, 9);
+		expected.delta.add(9, 'b', 8);
+		expected.delta.add(11, 'a', 12);
+		expected.delta.add(12, EPSILON, 12);
+		expected.delta.add(13, 'a', 14);
+		expected.delta.add(14, EPSILON, 14);
 
 		res = intersection(a, b, nullptr, JumpMode::AppendDontCares);
 
@@ -568,11 +576,12 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::RepeatSymbol") 
 			b.delta.add(1, 'b', 3);
 			b.delta.add(2, 'a', 3);
 
-			expected = Nft::with_levels({2, {0, 1, 1, 0}}, 4, {0}, {3});
+			expected = Nft::with_levels({2, {0, 1, 1, 0, 0}}, 5, {0}, {3, 4});
 			expected.delta.add(0, EPSILON, 1);
 			expected.delta.add(0, 'b', 2);
 			expected.delta.add(1, 'a', 3);
-			expected.delta.add(2, 'a', 3);
+			expected.delta.add(2, 'a', 4);
+			expected.delta.add(4, EPSILON, 4);
 
 			res = intersection(a, b);
 
@@ -1116,4 +1125,42 @@ TEST_CASE("mata::nft::algorithms::product() takes a named final-state predicate 
 	const Nft result{algorithms::product(lhs, rhs, both_final)};
 	CHECK(result.final.size() == 1);
 	CHECK(result.delta.num_of_transitions() == 1);
+}
+
+TEST_CASE("mata::nft::intersection() pairs one-sided same-level EPSILON moves") {
+	// A one-sided EPSILON transition to a target of the same level reads nothing on any tape, so
+	//  the other side may stay in its source state for that round. The two-pointer symbol merge
+	//  used to pair a symbol only when both sides had it, so such an EPSILON SymbolPost vanished
+	//  and the product lost the words accepted by taking the EPSILON move.
+	// The empty word: rhs moves 0-EPS->1 at level 0 (a same-level move), lhs stays in its initial
+	//  final state. Without the fix, the product of two empty-word automata rejects the empty word.
+	Nft lhs{Nft::with_levels({2, {0}}, 1, {0}, {0})};
+	Nft rhs{Nft::with_levels({2, {0, 0}}, 2, {0}, {1})};
+	rhs.delta.add(0, EPSILON, 1);
+
+	const Nft result{intersection(lhs, rhs)};
+	CHECK(result.is_in_lang_by_levels({mata::Word{}, mata::Word{}}));
+
+	// The same at level 1, where the round is observable: after lhs reads 'a' on both tapes
+	//  (a level-0-to-level-0 transition), lhs takes a same-level EPSILON to a state reading 'b'
+	//  while rhs reads 'b' directly. Without the fix the EPSILON round is dropped and the 'b'
+	//  round has nothing to pair with, so ('a', 'b') is lost.
+	Nft eps_side{Nft::with_levels({2, {0, 1, 1, 0}}, 4, {0}, {3})};
+	eps_side.delta.add(0, 'a', 1);
+	eps_side.delta.add(1, EPSILON, 2);
+	eps_side.delta.add(2, 'b', 3);
+	Nft plain_side{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	plain_side.delta.add(0, 'a', 1);
+	plain_side.delta.add(1, 'b', 2);
+
+	const Nft level_result{intersection(eps_side, plain_side)};
+	CHECK(level_result.is_in_lang_by_levels({mata::Word{'a'}, mata::Word{'b'}}));
+
+	// A one-sided EPSILON crossing levels stays dropped: pairing it would read one tape against
+	//  a side that does not move.
+	Nft cross_level{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	cross_level.delta.add(0, EPSILON, 1);
+	cross_level.delta.add(1, 'b', 2);
+	const Nft cross_result{intersection(cross_level, plain_side)};
+	CHECK(!cross_result.is_in_lang_by_levels({mata::Word{'a'}, mata::Word{'b'}}));
 }

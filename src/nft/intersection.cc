@@ -59,7 +59,8 @@ static Nft product_impl(
 	State lhs_first_aux_state,
 	State rhs_first_aux_state,
 	bool dont_care_matches_epsilon,
-	bool pending_symbol_restrictions
+	bool pending_symbol_restrictions,
+	bool pair_one_sided_epsilon
 );
 
 // TODO: move this method to nft.hh? It is something one might want to use (e.g. for union, inclusion, equivalence of
@@ -74,7 +75,7 @@ Nft mata::nft::algorithms::product(
 	const State rhs_first_aux_state
 ) {
 	return product_impl(
-		lhs, rhs, final_condition, product_map, jump_mode, lhs_first_aux_state, rhs_first_aux_state, false, true
+		lhs, rhs, final_condition, product_map, jump_mode, lhs_first_aux_state, rhs_first_aux_state, false, true, true
 	);
 }
 
@@ -87,7 +88,7 @@ Nft mata::nft::algorithms::composition_product(
 	const State rhs_first_aux_state
 ) {
 	return product_impl(
-		lhs, rhs, final_condition, nullptr, jump_mode, lhs_first_aux_state, rhs_first_aux_state, true, false
+		lhs, rhs, final_condition, nullptr, jump_mode, lhs_first_aux_state, rhs_first_aux_state, true, false, false
 	);
 }
 
@@ -100,7 +101,8 @@ static Nft product_impl(
 	const State lhs_first_aux_state,
 	const State rhs_first_aux_state,
 	const bool dont_care_matches_epsilon,
-	const bool pending_symbol_restrictions
+	const bool pending_symbol_restrictions,
+	const bool pair_one_sided_epsilon
 ) {
 	MATA_ASSERT(lhs.levels.num_of_levels == rhs.levels.num_of_levels);
 
@@ -407,6 +409,50 @@ static Nft product_impl(
 				// the symbol posts of the lhs and rhs in order. So we can just push_back (not insert).
 				product.delta.mutable_state_post(product_source)
 					.push_back(SymbolPost{symbol, std::span<const State>{product_targets}});
+			}
+
+			// One-sided same-level EPSILON rounds. EPSILON matches only EPSILON, so the two-pointer merge
+			//  above pairs the sides only when BOTH have an EPSILON transition. But an EPSILON transition
+			//  to a target of the SAME level reads nothing on any tape, so the pair stays synchronized when
+			//  only one side takes it and the other stays in its source state: the round consumes nothing
+			//  for both sides. Losing it loses words of the intersection (an operand changes state silently).
+			//  A cross-level EPSILON must NOT be paired one-sidedly: the moving side leaves its level, and the
+			//  staying side would later read on both tapes against a side that reads on only one of them.
+			// The composition pipeline lets a side wait by the whole-round EPSILON self-loops it inserts, which
+			//  the direct composition reproduces; pairing here too would add EPSILON chains to its result.
+			if (pair_one_sided_epsilon && pending_symbol == Limits::max_symbol) {
+				// A pending product state owes its waiting side's continuation of the pending symbol: bind
+				//  every round to it and skip the non-consuming EPSILON rounds here.
+				for (const bool lhs_moves : {true, false}) {
+					const StatePost& moving_state_post{lhs_moves ? lhs.delta[lhs_source] : rhs.delta[rhs_source]};
+					const State staying_state{lhs_moves ? rhs_source : lhs_source};
+					const auto epsilon_post_it = moving_state_post.find(EPSILON);
+					if (epsilon_post_it == moving_state_post.end()) { continue; }
+					product_targets.clear();
+					for (const State moving_target : epsilon_post_it->targets) {
+						// Only a same-level EPSILON target keeps the pair on a synchronized round.
+						if (lhs.levels[lhs_moves ? moving_target : staying_state] !=
+							rhs.levels[lhs_moves ? staying_state : moving_target]) {
+							continue;
+						}
+						if (lhs_moves) {
+							create_product_state_and_symbol_post(moving_target, staying_state);
+						} else {
+							create_product_state_and_symbol_post(staying_state, moving_target);
+						}
+					}
+					utils::sort_and_rmdupl(product_targets);
+					if (product_targets.empty()) { continue; }
+					// The two-sided merge above may already have created the EPSILON post: merge into it
+					//  instead of appending a duplicate post, which would hide targets from the lookups.
+					StatePost& product_state_post{product.delta.mutable_state_post(product_source)};
+					const auto product_eps_post_it = product_state_post.find(EPSILON);
+					if (product_eps_post_it == product_state_post.end()) {
+						product_state_post.push_back(SymbolPost{EPSILON, std::span<const State>{product_targets}});
+					} else {
+						product_eps_post_it->targets.insert(std::span<const State>{product_targets});
+					}
+				}
 			}
 
 			process_dont_care(lhs_source, rhs_source, true, product_source, pending_symbol);
