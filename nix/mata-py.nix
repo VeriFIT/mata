@@ -87,7 +87,12 @@ in
 
   preBuild = ''
     mkdir -p "$TMPDIR/mata-build/src"
-    ln -sf ${mata}/lib/libmata.so* "$TMPDIR/mata-build/src/"
+    ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+      ln -sf ${mata}/lib/libmata.*.dylib "$TMPDIR/mata-build/src/"
+    ''}
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      ln -sf ${mata}/lib/libmata.so* "$TMPDIR/mata-build/src/"
+    ''}
     export MATA_SKIP_BUILD=1
     export MATA_VERSION="${pep440Version}"
     export MATA_BUILD_DIR="$TMPDIR/mata-build"

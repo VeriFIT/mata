@@ -43,7 +43,9 @@ pkgs.rustPlatform.buildRustPackage {
 
   postInstall = ''
     find target/${pkgs.stdenv.hostPlatform.config}/release/examples -maxdepth 1 -type f -executable \
-      ! -name '*-*' -exec install -Dm555 -t $out/bin {} +
+      ! -name '*.d' ! -name '*.o' ! -name '*.so' ! -name '*.dylib' \
+      ! -name '*.dSYM' \
+      -exec install -Dm555 -t $out/bin {} +
     mkdir -p $doc/share/doc/mata-rust
     cp -r target/doc $doc/share/doc/mata-rust/html
   '';

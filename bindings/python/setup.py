@@ -61,6 +61,11 @@ def _runtime_path_args(module: str) -> list[str]:
 
     All modules share one libmata, so they share its state too (e.g. the selected allocator of `Delta`), and an
     automaton made by one module is safe to change and free in another.
+
+    Assumes the library lives in the `libmata` package root (where `_copy_libmata` stages it), and every named
+    module sits at `libmata.<...>`: one rpath `..` hop for `libmata.<pkg>` (depth 0), two for `libmata.<sub>.<pkg>`
+    (depth 1), and so on. A module added at a different depth stays correct as long as the library stays at the
+    `libmata` package root counted by this helper.
     """
     depth = module.count(".") - 1
     origin = "@loader_path" if platform.system() == "Darwin" else "$ORIGIN"
@@ -139,19 +144,55 @@ class sdist(_sdist):
 class build_ext(_build_ext):
     def run(self):
         self.execute(_build_mata, (), msg="Building libmata library")
+        lib_dir = os.path.join(src_dir, mata_build_dir, "src")
+        soname_pattern = re.compile(
+            r"libmata\.\d+\.\d+\.dylib" if platform.system() == "Darwin" else r"libmata\.so\.\d+\.\d+"
+        )
+        staged = [os.path.join(lib_dir, n) for n in os.listdir(lib_dir) if soname_pattern.fullmatch(n)]
+        # distutils relinks an extension only when its sources (or anything listed in `depends`) are newer than
+        # the cached .so file. Stage every libmata soname here as extra inputs, so a new file (added by a minor
+        # version bump) is strictly newer than a previously cached extension.
+        for extension in self.extensions:
+            extension.depends = list(extension.depends) + staged
+        # Force relink: if a cached extension happens to be newer than every input, the timestamp-based decision
+        # above alone can still skip it, leaving the cached .so with a stale DT_NEEDED entry while `_copy_libmata`
+        # removes the matching library from the package. The extra link on each `build_ext -i` invocation is one
+        # shared-library relink per extension, cheap next to the `make release-lib` I just ran.
+        self.force = True
         _build_ext.run(self)
         self.execute(self._copy_libmata, (), msg="Copying libmata into the package")
 
     def _copy_libmata(self):
         """Copies the shared libmata, under its soname, next to the modules that load it through their rpath."""
         library_dir = os.path.join(src_dir, mata_build_dir, "src")
-        soname = re.compile(r"libmata\.\d+\.\d+\.dylib" if platform.system() == "Darwin" else r"libmata\.so\.\d+\.\d+")
-        names = [name for name in os.listdir(library_dir) if soname.fullmatch(name)]
-        if len(names) != 1:
-            raise RuntimeError(f"expected one shared libmata in {library_dir}, found {names}")
+        # The soname carries `<major>.<minor>` from the project VERSION. Compute it, so a stale soname from a
+        # previous minor version left in the build directory is never selected (mtime-based picks could land on
+        # the stale copy when the build system considers the current soname up-to-date).
+        version = os.environ["MATA_VERSION"] if "MATA_VERSION" in os.environ else get_version()
+        major, minor, _, *_ = *version.split("."), "", ""
+        soname = f"libmata.{major}.{minor}.dylib" if platform.system() == "Darwin" else f"libmata.so.{major}.{minor}"
+        source = os.path.join(library_dir, soname)
+        if not os.path.exists(source):
+            candidates = sorted(
+                n
+                for n in os.listdir(library_dir)
+                if re.fullmatch(
+                    r"libmata\.\d+\.\d+\.dylib" if platform.system() == "Darwin" else r"libmata\.so\.\d+\.\d+",
+                    n,
+                )
+            )
+            raise RuntimeError(f"expected shared libmata {soname} in {library_dir}, found {candidates or 'none'}")
         package_dir = os.path.dirname(self.get_ext_fullpath("libmata.utils"))
         os.makedirs(package_dir, exist_ok=True)
-        shutil.copyfile(os.path.join(library_dir, names[0]), os.path.join(package_dir, names[0]))
+        # Remove any previously staged libmata from the package so an incremental build cannot leave a stale
+        # soname beside the fresh one and pick it up at import time.
+        other_soname = re.compile(
+            r"libmata\.\d+\.\d+\.dylib" if platform.system() == "Darwin" else r"libmata\.so\.\d+\.\d+"
+        )
+        for old in os.listdir(package_dir):
+            if old != soname and other_soname.fullmatch(old):
+                os.remove(os.path.join(package_dir, old))
+        shutil.copyfile(source, os.path.join(package_dir, soname))
 
 
 def get_version():

@@ -1,3 +1,4 @@
 $ mata script run 04-transducers.matasc automata/swap.mata
-/home/ichocholaty/projects/mata/./examples/mata-script/run.sh: line 50: mata: command not found
-[exit 127]
+b*a
+swap-twice-is-identity: true
+[exit 0]

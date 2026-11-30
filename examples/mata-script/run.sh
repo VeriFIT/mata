@@ -9,8 +9,6 @@
 # them there instead. `--mata` selects the `mata` command (default: `mata` from PATH).
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")"
-
 mata=mata
 update=false
 scripts=()
@@ -25,20 +23,46 @@ while (($#)); do
 	esac
 	shift
 done
+# Resolving slash-containing `mata` paths before the script changes directory; bare names stay on PATH.
+if [[ "$mata" == */* ]]; then
+	if ! mata="$(realpath -e "$mata")"; then
+		printf 'run.sh: --mata path cannot be resolved\n' >&2
+		exit 2
+	fi
+fi
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+# Fail fast when the selected executable is not usable, so a typo under `--update` cannot replace every expected
+# output with a shell error and report success.
+if [[ "$mata" == */* ]]; then
+	if [[ ! -x "$mata" ]]; then
+		printf 'run.sh: --mata %s is not an executable file\n' "$mata" >&2
+		exit 2
+	fi
+elif ! command -v "$mata" >/dev/null 2>&1; then
+	printf 'run.sh: --mata %s was not found on PATH\n' "$mata" >&2
+	exit 2
+fi
+
 if ((${#scripts[@]} == 0)); then
 	scripts=(*.matasc)
-fi
-# An absolute path, so that the command still resolves once the runs `cd` elsewhere.
-if [[ "$mata" == */* ]]; then
-	mata="$(realpath "$mata")"
 fi
 
 # The output of every run of one script: each run's arguments, its standard output, and its exit status.
 run_all() {
 	local script="$1"
 	local -a runs=()
-	mapfile -t runs < <(sed --quiet 's/^; run: //p' "$script")
-	if ((${#runs[@]} == 0)); then
+	local declarations
+	# Capture `sed` first: process substitution (`mapfile < <(...)`) would swallow a read failure and masquerade
+	# as "no declarations", producing a golden `<script>.out` that records the CLI usage error.
+	if ! declarations="$(sed --quiet 's/^; run: //p' "$script")"; then
+		printf 'run.sh: cannot read run declarations from %s\n' "$script" >&2
+		return 2
+	fi
+	mapfile -t runs <<<"$declarations"
+	# An empty capture also marks a file with no `; run:` lines; run it once without arguments.
+	if ((${#runs[@]} == 1)) && [[ -z "${runs[0]}" ]]; then
 		runs=("")
 	fi
 	local arguments

@@ -1,6 +1,10 @@
 $ mata script run 02-inputs-and-params.matasc automata/keywords.mata automata/identifiers.mata
-/home/ichocholaty/projects/mata/./examples/mata-script/run.sh: line 50: mata: command not found
-[exit 127]
+included-antichains: true
+equivalent: false
+a word only in the bigger: a
+[exit 0]
 $ mata script run 02-inputs-and-params.matasc --param algorithm=naive --input bigger=automata/identifiers.mata automata/keywords.mata
-/home/ichocholaty/projects/mata/./examples/mata-script/run.sh: line 50: mata: command not found
-[exit 127]
+included-naive: true
+equivalent: false
+a word only in the bigger: a
+[exit 0]

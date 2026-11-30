@@ -16,10 +16,12 @@ workspace = true
 
 [features]
 default = ["mimalloc"]
-## The default feature. Makes mimalloc the Rust global allocator. The C++ side of libmata already gets mimalloc via
-## the native build (MATA_USE_MIMALLOC), so static `override` from the Rust crate is not needed — and it conflicts with
-## libstdc++ static initializers (coredumps at `std::locale` setup with versions of the `override` feature that
-## pre-allocate before `main`).
+## The default feature. Makes mimalloc the Rust global allocator (the crate's `override` is intentionally off; the
+## `mimalloc::MiMalloc` static replaces `malloc`/`free` for the whole `mata-cli` process). libmata's C++ allocations
+## flow through the same `malloc`/`free`. `mata-sys/build.rs` sets `MATA_USE_MIMALLOC=OFF` for the source build of
+## libmata so it does not link a second allocator — there would be two in one process, which crashes during
+## `libstdc++` static initialization. Builds linking an externally-installed Mata (`MATA_DIR`) inherit whatever
+## allocator that Mata was built with, so a `mata` exported with the system allocator is not upgraded either.
 mimalloc = ["dep:mimalloc"]
 ## `mata_cli::web` and the `mata-playground-script` binary: the WebAssembly module of the website
 ## playground's Script mode, built for `wasm32-unknown-emscripten` (`just site script`).

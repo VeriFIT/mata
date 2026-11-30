@@ -123,9 +123,51 @@ option (MATA_ARCH_NATIVE "Optimize for the architecture of the building machine 
 
 option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" ON)
 if (MATA_USE_MIMALLOC)
-	# On by default, so the configure fails if mimalloc cannot be found.
-	find_package (mimalloc REQUIRED)
-	message (STATUS "Using mimalloc")
+	find_package (mimalloc QUIET)
+	if (mimalloc_FOUND)
+		if (BUILD_SHARED_LIBS AND APPLE)
+			# The installed `mimalloc` target overrides `malloc`/`free`. On macOS that flips the default zone
+			# when the dylib loads, which would take over the host Python process's allocator. Only a
+			# non-overriding target is safe: prefer `mimalloc-static`, refuse the override-only layout.
+			if (TARGET mimalloc-static)
+				set (MATA_MIMALLOC_TARGET mimalloc-static)
+			else ()
+				message (
+					FATAL_ERROR
+						"mimalloc on macOS: only the override-allocating `mimalloc` target is exported. Loading a "
+						"shared libmata would then replace the host process's malloc zone. Install a mimalloc that "
+						"also exports `mimalloc-static`, or configure with -DMATA_USE_MIMALLOC=OFF to use the "
+						"system allocator."
+				)
+			endif ()
+		else ()
+			set (MATA_MIMALLOC_TARGET mimalloc)
+		endif ()
+	elseif (FETCHCONTENT_FULLY_DISCONNECTED)
+		message (FATAL_ERROR "mimalloc was not found and FetchContent is disconnected: install mimalloc, or configure "
+							 "with -DMATA_USE_MIMALLOC=OFF to use the system allocator."
+		)
+	else ()
+		include (FetchContent)
+		set (MI_BUILD_SHARED OFF)
+		set (MI_BUILD_OBJECT OFF)
+		set (MI_BUILD_TESTS OFF)
+		# A shared libmata is loaded into a running process (the Python modules), whose allocator it cannot replace;
+		#  on macOS an override would still switch the default malloc zone when the library loads.
+		if (BUILD_SHARED_LIBS)
+			set (MI_OVERRIDE OFF)
+		endif ()
+		FetchContent_Declare (
+			mimalloc
+			GIT_REPOSITORY https://github.com/microsoft/mimalloc.git
+			# The version of nixpkgs, which the Nix packages link.
+			GIT_TAG v3.5.3
+			GIT_SHALLOW ON
+		)
+		FetchContent_MakeAvailable (mimalloc)
+		set (MATA_MIMALLOC_TARGET mimalloc-static)
+	endif ()
+	message (STATUS "Using mimalloc (${MATA_MIMALLOC_TARGET})")
 else ()
 	message (STATUS "Not using mimalloc")
 endif ()

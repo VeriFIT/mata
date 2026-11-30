@@ -1,16 +1,22 @@
 # Mata Script examples
 
 Small scripts, one feature each, for the [`mata` command](../../docs/src/cli.md) and the
-[Mata Script language](../../docs/src/script-language.md). [`../rmc/`](../rmc/README.md) has larger ones: regular model
-checking.
+[Mata Script language](../../docs/src/script-language.md). [`../rmc/`](../rmc/README.md) has larger ones: regular
+model checking.
 
-| Script                                                           | Shows                                                  |
-| ---------------------------------------------------------------- | ------------------------------------------------------ |
-| [`01-first-steps.matasc`](01-first-steps.matasc)                 | automata from regular expressions, `check`, `echo`     |
-| [`02-inputs-and-params.matasc`](02-inputs-and-params.matasc)     | `declare-input`, `declare-param`, `--input`, `--param` |
-| [`03-functions-and-lists.matasc`](03-functions-and-lists.matasc) | `define` with parameters, `lambda`, `list:map`, `->`   |
-| [`04-transducers.matasc`](04-transducers.matasc)                 | applying a transducer from a file to a language        |
-| [`05-loops.matasc`](05-loops.matasc)                             | `loop` and `recur`                                     |
+| Script                            | Shows                                                  |
+| --------------------------------- | ------------------------------------------------------ |
+| [`01-first-steps.matasc`]         | automata from regular expressions, `check`, `echo`     |
+| [`02-inputs-and-params.matasc`]   | `declare-input`, `declare-param`, `--input`, `--param` |
+| [`03-functions-and-lists.matasc`] | `define` with parameters, `lambda`, `list:map`, `->`   |
+| [`04-transducers.matasc`]         | applying a transducer from a file to a language        |
+| [`05-loops.matasc`]               | `loop` and `recur`                                     |
+
+[`01-first-steps.matasc`]: 01-first-steps.matasc
+[`02-inputs-and-params.matasc`]: 02-inputs-and-params.matasc
+[`03-functions-and-lists.matasc`]: 03-functions-and-lists.matasc
+[`04-transducers.matasc`]: 04-transducers.matasc
+[`05-loops.matasc`]: 05-loops.matasc
 
 The automata the scripts read are in [`automata/`](automata). Run one from this directory:
 
@@ -32,4 +38,5 @@ examples/mata-script/run.sh --update         # writes the current outputs into t
 ```
 
 A new example is a `NAME.matasc` file, its `; run:` lines if it takes arguments, and the `NAME.out` that
-`run.sh --update NAME.matasc` writes, once its output is checked by hand.
+`examples/mata-script/run.sh --update NAME.matasc` (from the repository root) writes, once its output is checked by
+hand.

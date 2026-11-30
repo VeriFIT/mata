@@ -93,15 +93,18 @@ cd mata
 make release
 ```
 
-For C++ executables, **install [mimalloc](https://github.com/microsoft/mimalloc)**. It is linked by default; to use
-the system allocator instead, build with:
+Mata links **[mimalloc](https://github.com/microsoft/mimalloc)** as the memory allocator by default. An installed
+mimalloc is used when CMake finds one; otherwise CMake fetches it and links it statically. To use the system allocator
+instead, build with `MATA_USE_MIMALLOC=OFF`:
 
 ```shell
 make release MATA_USE_MIMALLOC=OFF
 ```
 
-The option is on by default and `cmake` fails if mimalloc cannot be found. The Nix C++ package enables it.
-The allocator applies to the final executable, so consumers linking `libmata.a` without the exported CMake target must also link mimalloc themselves.
+A build that cannot fetch (`FETCHCONTENT_FULLY_DISCONNECTED=ON`, as in Nix) needs mimalloc installed or the option
+off. The allocator applies to the final executable, so consumers linking `libmata.a` without the exported CMake target
+must also link mimalloc themselves. The `mata` command of the Rust bindings links it through the `mimalloc` crate,
+which its default `mimalloc` feature enables.
 A measurement over Mata operations on the automata-lib-bench TACAS'24 experiments and selected NFT programs reduced total runtime by 26.6%; the effect varies by workload.
 
 Independently of the global allocator, Mata chooses how it allocates the heap blocks of `Delta` (the transitions of
@@ -123,9 +126,9 @@ The variable is read on the first allocation and fixed for the rest of the proce
 `make release MATA_DELTA_ALLOCATOR=pool`.
 
 mimalloc, in contrast, replaces the allocator of the whole process, so it is chosen when the executable is linked
-(`MATA_USE_MIMALLOC=ON`) or started (`LD_PRELOAD=/path/to/libmimalloc.so ./my-program`), never while it runs. The two
-combine freely. When the memory runs out, the system allocator makes Mata throw `std::bad_alloc`, while mimalloc may
-abort the process instead.
+(the default, `MATA_USE_MIMALLOC=ON`) or started (`LD_PRELOAD=/path/to/libmimalloc.so ./my-program`), never while it
+runs. The two combine freely. When the memory runs out, the system allocator makes Mata throw `std::bad_alloc`, while
+mimalloc may abort the process instead.
 
 In order to install the library, you can run
 

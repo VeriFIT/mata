@@ -1,3 +1,5 @@
 $ mata script run 03-functions-and-lists.matasc
-/home/ichocholaty/projects/mata/./examples/mata-script/run.sh: line 50: mata: command not found
-[exit 127]
+(2 2 2 1)
+(true true true true)
+b?|a(b(ab)*)?
+[exit 0]

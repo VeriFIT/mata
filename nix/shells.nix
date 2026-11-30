@@ -39,6 +39,8 @@
                   UV_NO_SYNC = "1";
                   UV_PYTHON = pkgs.python3.interpreter;
                   UV_PYTHON_DOWNLOADS = "never";
+                  MIMALLOC_LIB_DIR = "${pkgs.mimalloc}/lib";
+                  CMAKE_PREFIX_PATH = "${pkgs.mimalloc.dev}";
                 };
 
                 # The Python packages of the Nix build inputs would shadow the locked ones in `pythonEnv`.
@@ -89,6 +91,9 @@
                     gcovr
                     just
                     valgrind
+                    mimalloc
+                    (lib.getDev mimalloc)
+                    pkg-config
 
                     # git
                     # coreutils
