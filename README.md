@@ -245,10 +245,11 @@ jupyter notebook
 
 ### Using the library {#using-the-library}
 
-The library can be used directly in the C/C++ code. The result of compilation is a static
-or dynamic library, that can be linked to ones project. Note, that the library is dependent
-on several other 3rd party libraries (e.g., `libre2` or `libsimlib`), which are included in
-the repository.
+The library can be used directly in the C/C++ code. The result of compilation is a static library `libmata.a` by
+default, or a shared library `libmata.so` when configured with `-DBUILD_SHARED_LIBS=ON` (not supported on Windows). The
+3rd party libraries it depends on (`re2`, `simlib`, and `cudd`) are included in the repository and built into
+`libmata` itself. The shared library does not export the bundled `re2`, and its soname carries the major and minor
+version, because the ABI changes between minor releases.
 
 First import the library in your code. If the library is properly installed, you can use
 the standard include.

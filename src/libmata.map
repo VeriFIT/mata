@@ -1,0 +1,8 @@
+/* Version script of the shared libmata (ELF): hides the bundled RE2, see `src/CMakeLists.txt`. Matches mangled
+ *  names, so vtables, typeinfo and standard templates instantiated over `re2::` types are hidden too. */
+{
+	global:
+		*;
+	local:
+		*N3re2*;
+};

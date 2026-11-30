@@ -278,7 +278,7 @@ function (mata_add_optimizations TARGET)
 endfunction ()
 
 # Registering the install rules unconditionally means a `FetchContent`/`add_subdirectory()` consumer
-#  installs libmata.a and the Mata, CUDD and simlib headers along with its own artefacts.
+#  installs libmata and the Mata, CUDD and simlib headers along with its own artefacts.
 if (CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
 	set (MATA_INSTALL_DEFAULT ON)
 else ()
@@ -437,6 +437,8 @@ if (MATA_INSTALL)
 		TARGETS libmata cudd_headers simlib_headers
 		EXPORT mataTargets
 		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+		LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+		RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 				FILE_SET HEADERS
 				DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 	)

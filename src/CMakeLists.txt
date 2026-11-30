@@ -22,15 +22,10 @@ file (GLOB_RECURSE MATA_HEADERS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include
 	  "${PROJECT_SOURCE_DIR}/include/*.tpp"
 )
 
-# add_library(libmata SHARED
+# Static unless `BUILD_SHARED_LIBS` is on. The third-party objects go into libmata in both cases, so libmata is the only
+#  library to install and export.
 add_library (
-	libmata STATIC
-	${MATA_SOURCES}
-	"${MATA_CONFIG_CC}"
-	# we add files from the libraries here, so we create one static library libmata.a with everything and so that we can export only libmata
-	$<TARGET_OBJECTS:cudd>
-	$<TARGET_OBJECTS:simlib>
-	$<TARGET_OBJECTS:re2>
+	libmata ${MATA_SOURCES} "${MATA_CONFIG_CC}" $<TARGET_OBJECTS:cudd> $<TARGET_OBJECTS:simlib> $<TARGET_OBJECTS:re2>
 )
 
 # Same spelling for `add_subdirectory()`/`FetchContent` consumers and for `find_package(mata)` ones.
@@ -43,6 +38,31 @@ add_dependencies (libmata mata-config-cc)
 target_compile_features (libmata PUBLIC cxx_std_23)
 
 set_target_properties (libmata PROPERTIES OUTPUT_NAME mata)
+
+get_target_property (MATA_LIBRARY_TYPE libmata TYPE)
+if (MATA_LIBRARY_TYPE STREQUAL "SHARED_LIBRARY")
+	if (WIN32)
+		message (FATAL_ERROR "A shared libmata is not supported on Windows: its API has no dllexport annotations.")
+	endif ()
+	# The ABI changes between minor releases, so the soname carries both components.
+	set_target_properties (
+		libmata PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+	)
+	# CUDD and simlib types are part of Mata's public headers; RE2 is not. Keep the bundled RE2 out of the dynamic
+	#  symbol table so that it cannot interpose on (or be interposed by) another RE2 in the same process.
+	if (APPLE)
+		set (MATA_SYMBOL_FILE "${CMAKE_CURRENT_SOURCE_DIR}/libmata.exp")
+		target_link_options (libmata PRIVATE "LINKER:-unexported_symbols_list,${MATA_SYMBOL_FILE}")
+	else ()
+		set (MATA_SYMBOL_FILE "${CMAKE_CURRENT_SOURCE_DIR}/libmata.map")
+		target_link_options (libmata PRIVATE "LINKER:--version-script=${MATA_SYMBOL_FILE}")
+	endif ()
+	set_property (
+		TARGET libmata
+		APPEND
+		PROPERTY LINK_DEPENDS "${MATA_SYMBOL_FILE}"
+	)
+endif ()
 
 # Just to be safe, RE2 might need it, for WASM it is also needed
 find_package (Threads REQUIRED)
