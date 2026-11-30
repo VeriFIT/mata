@@ -71,7 +71,7 @@ target_link_libraries (libmata PRIVATE Threads::Threads)
 target_link_libraries (libmata PUBLIC cudd_headers simlib_headers)
 
 if (MATA_USE_MIMALLOC)
-	target_link_libraries (libmata PRIVATE mimalloc)
+	target_link_libraries (libmata PRIVATE ${MATA_MIMALLOC_TARGET})
 endif ()
 
 if (MATA_DELTA_ALLOCATOR STREQUAL "pool")

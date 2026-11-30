@@ -60,9 +60,14 @@ run_all() {
 		printf 'run.sh: cannot read run declarations from %s\n' "$script" >&2
 		return 2
 	fi
-	mapfile -t runs <<<"$declarations"
-	# An empty capture also marks a file with no `; run:` lines; run it once without arguments.
-	if ((${#runs[@]} == 1)) && [[ -z "${runs[0]}" ]]; then
+	# Command substitution strips trailing newlines, which would lose a trailing empty `; run: ` declaration.
+	#  A trailing sentinel line (a byte no declaration can contain) keeps it; drop the sentinel afterwards.
+	#  An empty capture means no `; run:` lines: run once without arguments.
+	local -a runs=()
+	if [[ -n "$declarations" ]]; then
+		mapfile -t runs <<<"$declarations"$'\n\x01'
+		unset 'runs[${#runs[@]}-1]'
+	else
 		runs=("")
 	fi
 	local arguments
