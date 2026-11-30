@@ -4017,6 +4017,34 @@ fn the_regular_model_checking_examples_reach_their_verdicts() {
 			);
 		}
 	}
+	assert_eq!(
+		run_armc(
+			"burns-broken",
+			&[
+				"--param",
+				"abstraction=predicates",
+				"--param",
+				"verification-direction=backward",
+			],
+			BURNS_PARAMETERS,
+		),
+		"unsafe, steps: 10, predicate refinements 3\n",
+		"contained predicates still refine backward all-state fingerprints"
+	);
+	assert_eq!(
+		run_armc(
+			"rtl",
+			&[
+				"--param",
+				"abstraction=predicates",
+				"--param",
+				"verification-direction=backward",
+			],
+			RTL_PARAMETERS,
+		),
+		"safe, predicate refinements 2\n",
+		"contained predicates still refine to a safe backward all-state invariant"
+	);
 	let invariant = format!("{}/inductive-invariant.matasc", rmc_examples());
 	let output = mata(["script", "run", invariant.as_str()]);
 	assert_eq!(status(&output), 0, "{}", stderr(&output));

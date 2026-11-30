@@ -137,8 +137,11 @@
           (let ((refined (if (if (= predicate-seed "adaptive") (= refinements 0) false)
             (nfa:union-nondeterministic candidate-predicates (action-predicates))
             candidate-predicates)))
-          (if (measure (round-label refinements 0 "refinement-inclusion")
-              (lambda () (nfa:included? refined predicates)))
+          ; Whole-language predicates cycle when their union stops growing. Contained predicates can still add
+          ; state residuals, so their language inclusion is not evidence of fingerprint cycling.
+          (if (if (= predicate-granularity "states") false
+            (measure (round-label refinements 0 "refinement-inclusion")
+              (lambda () (nfa:included? refined predicates))))
             "unknown, abstraction cycling"
             (recur refined (+ refinements 1)))))
         (concat (list:nth result 0) ", predicate refinements " (to-string refinements))))))
