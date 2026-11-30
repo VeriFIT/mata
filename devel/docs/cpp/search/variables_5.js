@@ -1,7 +1,7 @@
 var searchData=
 [
   ['false_5fbdd_5f_0',['false_bdd_',['../classmata_1_1Mintermization.html#a29cca9cd99c567fe83ec97c172616b34',1,'mata::Mintermization']]],
-  ['final_1',['final',['../classmata_1_1AutomatonBase.html#ad7f7024bcf368b25ea66565db75eb574',1,'mata::AutomatonBase']]],
+  ['final_1',['final',['../classmata_1_1AutomatonBase.html#ad7f7024bcf368b25ea66565db75eb574',1,'mata::AutomatonBase::final'],['../classmata_1_1ta_1_1Ta.html#a86d056d2ed8987165dfa8d97c4df664a',1,'mata::ta::Ta::final'],['../classmata_1_1ta_1_1TreeTransducer.html#a86d056d2ed8987165dfa8d97c4df664a',1,'mata::ta::TreeTransducer::final']]],
   ['final_5fenumerated_2',['final_enumerated',['../classmata_1_1IntermediateAut.html#ada540035c20f6e57fc6a725b531f6a9a',1,'mata::IntermediateAut']]],
   ['final_5fformula_3',['final_formula',['../classmata_1_1IntermediateAut.html#ac9124c62a2e7d69e96223ed7a7ace39d',1,'mata::IntermediateAut']]],
   ['first_5fdim_5finverted_5f_4',['first_dim_inverted_',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a3efc27b628ea299e7cf8bf463d98fcfb',1,'mata::utils::TwoDimensionalMap']]],

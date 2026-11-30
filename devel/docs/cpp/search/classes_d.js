@@ -19,5 +19,8 @@ var searchData=
   ['postmoves_3c_20post_20_3e_16',['PostMoves&lt; Post &gt;',['../classmata_1_1posts_1_1PostMoves.html',1,'mata::posts']]],
   ['posttraits_17',['PostTraits',['../structmata_1_1posts_1_1PostTraits.html',1,'mata::posts']]],
   ['postworkspace_18',['PostWorkspace',['../structmata_1_1PostWorkspace.html',1,'mata']]],
-  ['processedantichain_19',['ProcessedAntichain',['../classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html',1,'mata::nfa::internal']]]
+  ['processedantichain_19',['ProcessedAntichain',['../classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html',1,'mata::nfa::internal']]],
+  ['productrule_20',['ProductRule',['../structmata_1_1ta_1_1detail_1_1ProductRule.html',1,'mata::ta::detail']]],
+  ['productstate_21',['ProductState',['../structmata_1_1ta_1_1detail_1_1ProductState.html',1,'mata::ta::detail']]],
+  ['productstatehash_22',['ProductStateHash',['../structmata_1_1ta_1_1detail_1_1ProductStateHash.html',1,'mata::ta::detail']]]
 ];

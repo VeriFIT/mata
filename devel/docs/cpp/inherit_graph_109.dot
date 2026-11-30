@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="TargetTraits\< T \>",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1TargetTraits.html",tooltip="A traits specifying which state a target denotes."];
+  Node0 [id="Node000000",label="StringHash",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1utils_1_1StringHash.html",tooltip="A hasher of strings given as any string type, so that a std::string_view finds a std::string key."];
 }

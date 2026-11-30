@@ -205,6 +205,11 @@ Functions</h2></td></tr>
 <tr class="memdesc:a57b322f08ef627f113a89f8aac5771d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute minimal deterministic automaton.  <br /></td></tr>
 <tr class="memitem:a1cd5568fb2084919ef82518e1d62a4e3" id="r_a1cd5568fb2084919ef82518e1d62a4e3"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a1cd5568fb2084919ef82518e1d62a4e3">collapse_by_length</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, size_t length, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;languages&quot;, &quot;words&quot;}, {&quot;direction&quot;, &quot;forward&quot;}})</td></tr>
 <tr class="memdesc:a1cd5568fb2084919ef82518e1d62a4e3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Finite-length abstraction α_n of abstract regular model checking (Bouajjani, Habermehl, Vojnar, CAV 2004).  <br /></td></tr>
+<tr class="memitem:a4fbad3c56c432056c9feba995a344e9e" id="r_a4fbad3c56c432056c9feba995a344e9e"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4fbad3c56c432056c9feba995a344e9e">collapse_by_predicates</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, std::initializer_list&lt; <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &gt; predicates, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;granularity&quot;, &quot;states&quot;}, {&quot;direction&quot;, &quot;forward&quot;}})</td></tr>
+<tr class="memdesc:a4fbad3c56c432056c9feba995a344e9e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute the predicate-state abstraction of abstract regular model checking.  <br /></td></tr>
+<tr class="memitem:a4fae9c3f7b7742f3077306bc846f05a8" id="r_a4fae9c3f7b7742f3077306bc846f05a8"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4fae9c3f7b7742f3077306bc846f05a8">collapse_by_predicates</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const std::vector&lt; <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &gt; &amp;predicates, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;granularity&quot;, &quot;states&quot;}, {&quot;direction&quot;, &quot;forward&quot;}})</td></tr>
+<tr class="memitem:acda1e61d581be66cb8843a8b3809b66a" id="r_acda1e61d581be66cb8843a8b3809b66a"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#acda1e61d581be66cb8843a8b3809b66a">collapse_by_predicates</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, std::span&lt; const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *const &gt; predicates, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;granularity&quot;, &quot;states&quot;}, {&quot;direction&quot;, &quot;forward&quot;}})</td></tr>
+<tr class="memdesc:acda1e61d581be66cb8843a8b3809b66a"><td class="mdescLeft">&#160;</td><td class="mdescRight">This is an overloaded member function, provided for convenience. It differs from the above function only in what argument(s) it accepts.  <br /></td></tr>
 <tr class="memitem:a13e51c6e5d75a5f6fd6703ed52b9e4ac" id="r_a13e51c6e5d75a5f6fd6703ed52b9e4ac"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a13e51c6e5d75a5f6fd6703ed52b9e4ac">determinize</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, std::unordered_map&lt; <a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;, <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; macrostate_discover=std::nullopt, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; *restrict_to_symbols=nullptr, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;four_russians&quot;}})</td></tr>
 <tr class="memdesc:a13e51c6e5d75a5f6fd6703ed52b9e4ac"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton.  <br /></td></tr>
 <tr class="memitem:a747a26bac24b8b466581b5f0f0ef7a50" id="r_a747a26bac24b8b466581b5f0f0ef7a50"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a747a26bac24b8b466581b5f0f0ef7a50">determinize</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params)</td></tr>
@@ -276,7 +281,7 @@ template&lt;typename T, typename... Ts&gt; </div>
 
 <p>Check that all types in a sequence of parameters <code class="param">Ts</code> are of type <code class="param">T</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01039">1039</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01041">1041</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -314,7 +319,7 @@ template&lt;typename... Ts&gt; </div>
 
 <p>Check that for all values in a pack <code class="param">Ts</code> are 'true'. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01037">1037</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01039">1039</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -916,6 +921,109 @@ template&lt;typename... Ts&gt; </div>
 
 </div>
 </div>
+<a id="a4fae9c3f7b7742f3077306bc846f05a8" name="a4fae9c3f7b7742f3077306bc846f05a8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4fae9c3f7b7742f3077306bc846f05a8">&#9670;&#160;</a></span>collapse_by_predicates() <span class="overload">[1/3]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> collapse_by_predicates </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>predicates</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>params</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{{&quot;granularity&quot;,&#160;&quot;states&quot;},&#160;{&quot;direction&quot;,&#160;&quot;forward&quot;}}</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a4fbad3c56c432056c9feba995a344e9e" name="a4fbad3c56c432056c9feba995a344e9e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4fbad3c56c432056c9feba995a344e9e">&#9670;&#160;</a></span>collapse_by_predicates() <span class="overload">[2/3]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> collapse_by_predicates </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::initializer_list&lt; <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>predicates</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>params</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{{&quot;granularity&quot;,&#160;&quot;states&quot;},&#160;{&quot;direction&quot;,&#160;&quot;forward&quot;}}</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Compute the predicate-state abstraction of abstract regular model checking. </p>
+<p>The input is trimmed and determinized. States then receive fingerprints containing the predicate states whose residual languages intersect their own residual language, and states with equal fingerprints are merged. The quotient accepts a superset of the language of <code class="param">aut</code> and may be nondeterministic. With "states" granularity, adding a bad language as a predicate preserves emptiness of its intersection with <code class="param">aut</code>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="#afb751881e44c1b7816ff936d490f3e71" title="The base every NFA derives from.">Automaton</a> to abstract. EPSILON is an ordinary symbol. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">predicates</td><td>Automata whose state residuals define the fingerprints. Their states need not be trim or deterministic. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters:<ul>
+<li>"granularity": "states" (default) records every intersecting predicate state; "languages" records only initial predicate states, thereby comparing whole predicate languages instead of individual state residuals.</li>
+<li>"direction": "forward" (default) compares suffix languages; "backward" compares prefix languages by reversing the subject and predicates and reversing the quotient back. </li>
+</ul>
+</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The abstraction; an automaton with an empty language becomes a single non-final initial state, keeping the alphabet of <code class="param">aut</code>.</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>Complexity: Determinization can exponentially increase the number of subject states. For a resulting DFA with Q states and a predicate with P states, synchronized backward reachability visits at most QP pairs and examines each shared-symbol predecessor edge pair once, using O(QP) pair storage. Fingerprint sorting and interning additionally take O(L log L + L log Q) time and O(L) space for L total label entries across all subject states. Each predicate is reversed once and no product NFA is materialized. </dd></dl>
+
+</div>
+</div>
+<a id="acda1e61d581be66cb8843a8b3809b66a" name="acda1e61d581be66cb8843a8b3809b66a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acda1e61d581be66cb8843a8b3809b66a">&#9670;&#160;</a></span>collapse_by_predicates() <span class="overload">[3/3]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> collapse_by_predicates </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *const &gt;</td>          <td class="paramname"><span class="paramname"><em>predicates</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>params</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{{&quot;granularity&quot;,&#160;&quot;states&quot;},&#160;{&quot;direction&quot;,&#160;&quot;forward&quot;}}</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>This is an overloaded member function, provided for convenience. It differs from the above function only in what argument(s) it accepts. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">predicates</td><td>Non-owning pointers to the predicate automata. Every pointer must be non-null and remain valid for the duration of the call; the pointed-to automata are not copied. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a1a008968dd2e5caa2edaee04980d5f2c" name="a1a008968dd2e5caa2edaee04980d5f2c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1a008968dd2e5caa2edaee04980d5f2c">&#9670;&#160;</a></span>complement() <span class="overload">[1/3]</span></h2>
 
@@ -1236,7 +1344,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Created alphabet. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01048">1048</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01050">1050</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1423,7 +1531,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 <p>See <code>determinize</code>(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html" title="A class representing an NFA.">Nfa</a>&amp;, std::unordered_map&lt;StateSet, State&gt;<em>, std::optional&lt;std::function&lt;bool(const Nfa&amp;,
  State, const StateSet&amp;)&gt;&gt;, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector&lt;Symbol&gt;</a></em>, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a>&amp;). </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01481">1481</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01531">1531</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1693,7 +1801,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">smaller</code> is included in <code class="param">bigger</code>, false otherwise.</dd></dl>
 <p>Epsilon transitions are removed from copies of the operands that have them, and <code>EPSILON</code> in <code class="param">alphabet</code> is ignored. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01565">1565</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01615">1615</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>

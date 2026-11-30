@@ -16,13 +16,14 @@ var searchData=
   ['unwind_5fjumps_5finplace_13',['unwind_jumps_inplace',['../classmata_1_1nft_1_1Nft.html#a2a809de4510fbaa8958028fd47ffa292',1,'mata::nft::Nft']]],
   ['unwinding_5fchanges_14',['unwinding_changes',['../namespacemata_1_1nft_1_1internal.html#a61fade24a11fc70b478f3cc86d779356',1,'mata::nft::internal']]],
   ['update_5fnext_5fsymbol_5fvalue_15',['update_next_symbol_value',['../classmata_1_1EnumAlphabet.html#aeb27901599fe497fd719a6aa5128a046',1,'mata::EnumAlphabet::update_next_symbol_value()'],['../classmata_1_1OnTheFlyAlphabet.html#aeb27901599fe497fd719a6aa5128a046',1,'mata::OnTheFlyAlphabet::update_next_symbol_value()']]],
-  ['upwardclosedset_16',['UpwardClosedSet',['../namespacemata.html#abae2e619c22853c3329748e827d9414aaf87e1d9eeec5afa7dbae75f935e991f1',1,'mata']]],
-  ['used_5f_17',['used_',['../classmata_1_1NameStore.html#a4f6f102e771f1403a3698749a5f6c4fc',1,'mata::NameStore']]],
-  ['uses_5fstate_18',['uses_state',['../classmata_1_1posts_1_1DeltaBase.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6',1,'mata::posts::DeltaBase']]],
-  ['using_20the_20library_19',['Using the library',['../index.html#using-the-library',1,'']]],
-  ['using_20the_20python_20binding_20',['Using the Python binding',['../index.html#using-the-python-binding',1,'']]],
-  ['using_20the_20rust_20binding_21',['Using the Rust binding',['../index.html#using-the-rust-binding',1,'']]],
-  ['utf_22',['Utf',['../classmata_1_1IntermediateAut.html#afb50be5f2cfe68592ed862c74fa32eb9afe4ae0da1acbaf08002e9386a705b416',1,'mata::IntermediateAut']]],
-  ['utf8_23',['Utf8',['../re2parser_8hh.html#a2b0bc3d01afe63513db0197f4105c808a81f91ccd37ce1d232cbfc1520374319d',1,'re2parser.hh']]],
-  ['utils_2ehh_24',['utils.hh',['../utils_8hh.html',1,'']]]
+  ['upward_16',['Upward',['../namespacemata_1_1ta.html#a0314c4e3727110b7543f6befde270a07a2fad4fd9e0a2737fdcac5ff87ffe403c',1,'mata::ta']]],
+  ['upwardclosedset_17',['UpwardClosedSet',['../namespacemata.html#abae2e619c22853c3329748e827d9414aaf87e1d9eeec5afa7dbae75f935e991f1',1,'mata']]],
+  ['used_5f_18',['used_',['../classmata_1_1NameStore.html#a4f6f102e771f1403a3698749a5f6c4fc',1,'mata::NameStore']]],
+  ['uses_5fstate_19',['uses_state',['../classmata_1_1posts_1_1DeltaBase.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6',1,'mata::posts::DeltaBase']]],
+  ['using_20the_20library_20',['Using the library',['../index.html#using-the-library',1,'']]],
+  ['using_20the_20python_20binding_21',['Using the Python binding',['../index.html#using-the-python-binding',1,'']]],
+  ['using_20the_20rust_20binding_22',['Using the Rust binding',['../index.html#using-the-rust-binding',1,'']]],
+  ['utf_23',['Utf',['../classmata_1_1IntermediateAut.html#afb50be5f2cfe68592ed862c74fa32eb9afe4ae0da1acbaf08002e9386a705b416',1,'mata::IntermediateAut']]],
+  ['utf8_24',['Utf8',['../re2parser_8hh.html#a2b0bc3d01afe63513db0197f4105c808a81f91ccd37ce1d232cbfc1520374319d',1,'re2parser.hh']]],
+  ['utils_2ehh_25',['utils.hh',['../utils_8hh.html',1,'']]]
 ];

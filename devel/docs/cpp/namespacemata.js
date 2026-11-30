@@ -6,6 +6,7 @@ var namespacemata =
     [ "nfa", "namespacemata_1_1nfa.html", "namespacemata_1_1nfa" ],
     [ "nft", "namespacemata_1_1nft.html", "namespacemata_1_1nft" ],
     [ "parser", "namespacemata_1_1parser.html", "namespacemata_1_1parser" ],
+    [ "ta", "namespacemata_1_1ta.html", "namespacemata_1_1ta" ],
     [ "utils", "namespacemata_1_1utils.html", "namespacemata_1_1utils" ],
     [ "Alphabet", "classmata_1_1Alphabet.html", "classmata_1_1Alphabet" ],
     [ "IntAlphabet", "classmata_1_1IntAlphabet.html", "classmata_1_1IntAlphabet" ],

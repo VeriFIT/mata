@@ -86,6 +86,26 @@ var annotated_dup =
         [ "ExplicitSectionReader", "classmata_1_1parser_1_1ExplicitSectionReader.html", "classmata_1_1parser_1_1ExplicitSectionReader" ],
         [ "MataWriter", "classmata_1_1parser_1_1MataWriter.html", "classmata_1_1parser_1_1MataWriter" ]
       ] ],
+      [ "ta", "namespacemata_1_1ta.html", [
+        [ "detail", "namespacemata_1_1ta_1_1detail.html", [
+          [ "ProductRule", "structmata_1_1ta_1_1detail_1_1ProductRule.html", "structmata_1_1ta_1_1detail_1_1ProductRule" ],
+          [ "ProductState", "structmata_1_1ta_1_1detail_1_1ProductState.html", "structmata_1_1ta_1_1detail_1_1ProductState" ],
+          [ "ProductStateHash", "structmata_1_1ta_1_1detail_1_1ProductStateHash.html", "structmata_1_1ta_1_1detail_1_1ProductStateHash" ],
+          [ "RulePair", "structmata_1_1ta_1_1detail_1_1RulePair.html", "structmata_1_1ta_1_1detail_1_1RulePair" ],
+          [ "RulePairHash", "structmata_1_1ta_1_1detail_1_1RulePairHash.html", "structmata_1_1ta_1_1detail_1_1RulePairHash" ],
+          [ "RulePosition", "structmata_1_1ta_1_1detail_1_1RulePosition.html", "structmata_1_1ta_1_1detail_1_1RulePosition" ],
+          [ "Requirement", "structmata_1_1ta_1_1detail_1_1Requirement.html", "structmata_1_1ta_1_1detail_1_1Requirement" ],
+          [ "RequirementHash", "structmata_1_1ta_1_1detail_1_1RequirementHash.html", "structmata_1_1ta_1_1detail_1_1RequirementHash" ]
+        ] ],
+        [ "RankedAlphabet", "classmata_1_1ta_1_1RankedAlphabet.html", "classmata_1_1ta_1_1RankedAlphabet" ],
+        [ "Tree", "structmata_1_1ta_1_1Tree.html", "structmata_1_1ta_1_1Tree" ],
+        [ "Transition", "structmata_1_1ta_1_1Transition.html", "structmata_1_1ta_1_1Transition" ],
+        [ "Delta", "classmata_1_1ta_1_1Delta.html", "classmata_1_1ta_1_1Delta" ],
+        [ "Ta", "classmata_1_1ta_1_1Ta.html", "classmata_1_1ta_1_1Ta" ],
+        [ "TransducerTransition", "structmata_1_1ta_1_1TransducerTransition.html", "structmata_1_1ta_1_1TransducerTransition" ],
+        [ "TransducerDelta", "classmata_1_1ta_1_1TransducerDelta.html", "classmata_1_1ta_1_1TransducerDelta" ],
+        [ "TreeTransducer", "classmata_1_1ta_1_1TreeTransducer.html", "classmata_1_1ta_1_1TreeTransducer" ]
+      ] ],
       [ "utils", "namespacemata_1_1utils.html", [
         [ "DeltaAllocator", "structmata_1_1utils_1_1DeltaAllocator.html", "structmata_1_1utils_1_1DeltaAllocator" ],
         [ "LazyGenerator", "classmata_1_1utils_1_1LazyGenerator.html", "classmata_1_1utils_1_1LazyGenerator" ],

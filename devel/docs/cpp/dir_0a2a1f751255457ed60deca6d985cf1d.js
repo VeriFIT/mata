@@ -5,6 +5,7 @@ var dir_0a2a1f751255457ed60deca6d985cf1d =
     [ "nfa", "dir_1110ee07d3313c9db4fb351116d594be.html", "dir_1110ee07d3313c9db4fb351116d594be" ],
     [ "nft", "dir_e99c6a26443b8f2f7611cfc4932749ca.html", "dir_e99c6a26443b8f2f7611cfc4932749ca" ],
     [ "parser", "dir_fcf66c3def24b16b597d3e301e816f7a.html", "dir_fcf66c3def24b16b597d3e301e816f7a" ],
+    [ "ta", "dir_febf63a7f859319a283ab5a7d144e386.html", "dir_febf63a7f859319a283ab5a7d144e386" ],
     [ "utils", "dir_040d966aabe0e2806331dd800437e339.html", "dir_040d966aabe0e2806331dd800437e339" ],
     [ "alphabet.hh", "alphabet_8hh.html", "alphabet_8hh" ],
     [ "relation.hh", "relation_8hh.html", "relation_8hh" ],

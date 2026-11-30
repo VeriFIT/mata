@@ -12,8 +12,10 @@ var searchData=
   ['inline_5f_9',['inline_',['../unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html#a1467972fd461c92ef67c7c2edc4cf1a8',1,'mata::utils::SmallOrdVector::Buffer']]],
   ['inline_5fcapacity_10',['inline_capacity',['../classmata_1_1utils_1_1SmallOrdVector.html#a52031fb1a21d610ff39d991f8d034d37',1,'mata::utils::SmallOrdVector']]],
   ['input_5f_11',['input_',['../classmata_1_1parser_1_1ExplicitSectionReader.html#a7cdf2b7064d52454d6829fe71a4878f0',1,'mata::parser::ExplicitSectionReader']]],
-  ['input_5faut_12',['input_aut',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html#aa0204e8f063bb5ff4877787569b4a26e',1,'mata::applications::strings::seg_nfa::TransducerNoodleElement']]],
-  ['input_5findex_13',['input_index',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html#a43c052099a8242b35d4b81b7b4a525f0',1,'mata::applications::strings::seg_nfa::TransducerNoodleElement']]],
-  ['is_5fend_5f_14',['is_end_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a7c3ab0e6a580aa91421f76acf462735f',1,'mata::posts::DeltaTransitions::const_iterator']]],
-  ['it_15',['it',['../structmata_1_1posts_1_1SuccessorCursor_1_1Position.html#ace2c9163c7621b87801eddaf0674b1bc',1,'mata::posts::SuccessorCursor::Position']]]
+  ['input_5falphabet_5f_12',['input_alphabet_',['../classmata_1_1ta_1_1TransducerDelta.html#ade20e78cd1fa12db2ffa718ec5716581',1,'mata::ta::TransducerDelta']]],
+  ['input_5faut_13',['input_aut',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html#aa0204e8f063bb5ff4877787569b4a26e',1,'mata::applications::strings::seg_nfa::TransducerNoodleElement']]],
+  ['input_5findex_14',['input_index',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html#a43c052099a8242b35d4b81b7b4a525f0',1,'mata::applications::strings::seg_nfa::TransducerNoodleElement']]],
+  ['input_5fsymbol_15',['input_symbol',['../structmata_1_1ta_1_1TransducerTransition.html#a95456e77d8403396580bdd71212fc31e',1,'mata::ta::TransducerTransition::input_symbol'],['../structmata_1_1ta_1_1detail_1_1ProductRule.html#a95456e77d8403396580bdd71212fc31e',1,'mata::ta::detail::ProductRule::input_symbol']]],
+  ['is_5fend_5f_16',['is_end_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a7c3ab0e6a580aa91421f76acf462735f',1,'mata::posts::DeltaTransitions::const_iterator']]],
+  ['it_17',['it',['../structmata_1_1posts_1_1SuccessorCursor_1_1Position.html#ace2c9163c7621b87801eddaf0674b1bc',1,'mata::posts::SuccessorCursor::Position']]]
 ];

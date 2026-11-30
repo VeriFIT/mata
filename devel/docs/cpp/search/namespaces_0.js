@@ -19,5 +19,9 @@ var searchData=
   ['mata_3a_3aparser_16',['parser',['../namespacemata_1_1parser.html',1,'mata']]],
   ['mata_3a_3aposts_17',['posts',['../namespacemata_1_1posts.html',1,'mata']]],
   ['mata_3a_3aposts_3a_3ainternal_18',['internal',['../namespacemata_1_1posts_1_1internal.html',1,'mata::posts']]],
-  ['mata_3a_3autils_19',['utils',['../namespacemata_1_1utils.html',1,'mata']]]
+  ['mata_3a_3ata_19',['ta',['../namespacemata_1_1ta.html',1,'mata']]],
+  ['mata_3a_3ata_3a_3abuilder_20',['builder',['../namespacemata_1_1ta_1_1builder.html',1,'mata::ta']]],
+  ['mata_3a_3ata_3a_3adetail_21',['detail',['../namespacemata_1_1ta_1_1detail.html',1,'mata::ta']]],
+  ['mata_3a_3ata_3a_3atransducer_5fbuilder_22',['transducer_builder',['../namespacemata_1_1ta_1_1transducer__builder.html',1,'mata::ta']]],
+  ['mata_3a_3autils_23',['utils',['../namespacemata_1_1utils.html',1,'mata']]]
 ];

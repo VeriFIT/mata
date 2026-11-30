@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="ExplicitSectionReader",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$classmata_1_1parser_1_1ExplicitSectionReader.html",tooltip="Reads the single section of a .mata input line by line, tokenizing every line as parse_mf() does."];
+  Node0 [id="Node000000",label="DeltaTransitions\< D\l \>::const_iterator",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html",tooltip="Iterator over transitions."];
 }

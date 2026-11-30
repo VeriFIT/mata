@@ -3,11 +3,13 @@ var searchData=
   ['cached_5ftransition_5fcount_5f_0',['cached_transition_count_',['../classmata_1_1posts_1_1DeltaBase.html#ab10ba06e41fb366733de3cd1c3377341',1,'mata::posts::DeltaBase']]],
   ['capacity_1',['capacity',['../structmata_1_1NameStore_1_1Chunk.html#aafe54ce62c738da00a7d092254ba3d88',1,'mata::NameStore::Chunk']]],
   ['cardinality_2',['cardinality',['../structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1Bucket.html#af372b4e6995f66136163861f005f10ae',1,'mata::nfa::internal::ProcessedAntichain::Bucket']]],
-  ['chunk_5fcapacity_5f_3',['chunk_capacity_',['../classmata_1_1NameStore.html#aec3276e5f67629a84dba134efc41188d',1,'mata::NameStore']]],
-  ['chunk_5fsize_4',['CHUNK_SIZE',['../classmata_1_1parser_1_1MataWriter.html#a3a82a8a05d4dee6688eb2e36ae52dd28',1,'mata::parser::MataWriter']]],
-  ['chunks_5f_5',['chunks_',['../classmata_1_1NameStore.html#a726d5f73881d9f53fe1a379cdad29c40',1,'mata::NameStore']]],
-  ['count_5fdirty_5f_6',['count_dirty_',['../classmata_1_1posts_1_1DeltaBase.html#ae1ddf5d5b129134a3733ae8f13505df8',1,'mata::posts::DeltaBase']]],
-  ['current_5fsuccessor_5fit_7',['current_successor_it',['../structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302',1,'mata::internal::TarjanNodeData']]],
-  ['currently_5fsynchronized_8',['currently_synchronized',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a79a0afcd1829ce29118115795f9b77f2',1,'mata::utils::SynchronizedExistentialIterator']]],
-  ['cursor_5f_9',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]]
+  ['child_3',['child',['../structmata_1_1ta_1_1detail_1_1Requirement.html#ae69d24dc0387932b06e0604f32854f3f',1,'mata::ta::detail::Requirement']]],
+  ['children_4',['children',['../structmata_1_1ta_1_1Tree.html#ab545c3a78d5d105d3b951490327f3b56',1,'mata::ta::Tree::children'],['../structmata_1_1ta_1_1Transition.html#ae722fb4bfc667dd16bb96f2c29a3aa70',1,'mata::ta::Transition::children'],['../structmata_1_1ta_1_1TransducerTransition.html#ae722fb4bfc667dd16bb96f2c29a3aa70',1,'mata::ta::TransducerTransition::children'],['../structmata_1_1ta_1_1detail_1_1ProductRule.html#a2fae239f3f37413d499a6c1ddcaa8fd7',1,'mata::ta::detail::ProductRule::children']]],
+  ['chunk_5fcapacity_5f_5',['chunk_capacity_',['../classmata_1_1NameStore.html#aec3276e5f67629a84dba134efc41188d',1,'mata::NameStore']]],
+  ['chunk_5fsize_6',['CHUNK_SIZE',['../classmata_1_1parser_1_1MataWriter.html#a3a82a8a05d4dee6688eb2e36ae52dd28',1,'mata::parser::MataWriter']]],
+  ['chunks_5f_7',['chunks_',['../classmata_1_1NameStore.html#a726d5f73881d9f53fe1a379cdad29c40',1,'mata::NameStore']]],
+  ['count_5fdirty_5f_8',['count_dirty_',['../classmata_1_1posts_1_1DeltaBase.html#ae1ddf5d5b129134a3733ae8f13505df8',1,'mata::posts::DeltaBase']]],
+  ['current_5fsuccessor_5fit_9',['current_successor_it',['../structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302',1,'mata::internal::TarjanNodeData']]],
+  ['currently_5fsynchronized_10',['currently_synchronized',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a79a0afcd1829ce29118115795f9b77f2',1,'mata::utils::SynchronizedExistentialIterator']]],
+  ['cursor_5f_11',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]]
 ];
