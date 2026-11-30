@@ -133,9 +133,9 @@ Building and installing from sources</h2>
 <div class="fragment"><div class="line">git clone https://github.com/VeriFIT/mata</div>
 <div class="line">cd mata</div>
 <div class="line">make release</div>
-</div><!-- fragment --><p>For C++ executables, <b>install <a href="https://github.com/microsoft/mimalloc">mimalloc</a></b> and build with <span class="tt">MATA_USE_MIMALLOC=ON</span>:</p>
-<div class="fragment"><div class="line">make release MATA_USE_MIMALLOC=ON</div>
-</div><!-- fragment --><p>The option is off by default and <span class="tt">cmake</span> fails if mimalloc cannot be found. The Nix C++ package enables it. The allocator applies to the final executable, so consumers linking <span class="tt">libmata.a</span> without the exported CMake target must also link mimalloc themselves. A measurement over Mata operations on the automata-lib-bench TACAS'24 experiments and selected NFT programs reduced total runtime by 26.6%; the effect varies by workload.</p>
+</div><!-- fragment --><p>For C++ executables, <b>install <a href="https://github.com/microsoft/mimalloc">mimalloc</a></b>. It is linked by default; to use the system allocator instead, build with:</p>
+<div class="fragment"><div class="line">make release MATA_USE_MIMALLOC=OFF</div>
+</div><!-- fragment --><p>The option is on by default and <span class="tt">cmake</span> fails if mimalloc cannot be found. The Nix C++ package enables it. The allocator applies to the final executable, so consumers linking <span class="tt">libmata.a</span> without the exported CMake target must also link mimalloc themselves. A measurement over Mata operations on the automata-lib-bench TACAS'24 experiments and selected NFT programs reduced total runtime by 26.6%; the effect varies by workload.</p>
 <p>Independently of the global allocator, Mata chooses how it allocates the heap blocks of <span class="tt">Delta</span> (the transitions of automata), with <span class="tt">MATA_DELTA_ALLOCATOR</span>:</p>
 <ul>
 <li><span class="tt">std</span> (the default) takes them from the global <span class="tt">operator new</span>/<span class="tt">delete</span>, i.e., whatever allocator the executable uses.</li>
