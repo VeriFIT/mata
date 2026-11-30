@@ -113,7 +113,23 @@ Nix</h2>
 </div><!-- fragment --><p>The flake also packages the Rust bindings with their examples (<span class="tt">mataRust</span>) and the <span class="tt"><a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span> command-line interface (<span class="tt">mataCli</span>):</p>
 <div class="fragment"><div class="line">nix build github:VeriFIT/mata#mataRust</div>
 <div class="line">nix run github:VeriFIT/mata#mataCli -- --help</div>
-</div><!-- fragment --><p>For development:</p>
+</div><!-- fragment --><p>The packages have these outputs:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Package  </th><th class="markdownTableHeadNone">Outputs  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt"><a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span>  </td><td class="markdownTableBodyNone"><span class="tt">out</span> (<span class="tt">libmata.a</span>), <span class="tt">dev</span> (headers and the CMake package), <span class="tt">doc</span> (Doxygen)  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">mataShared</span>  </td><td class="markdownTableBodyNone"><span class="tt">out</span> (<span class="tt">libmata.so</span>), <span class="tt">dev</span> (headers and the CMake package)  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">mataPy</span>  </td><td class="markdownTableBodyNone"><span class="tt">out</span> (the <span class="tt">libmata</span> module), <span class="tt">dist</span> (the wheel), <span class="tt">doc</span> (Sphinx)  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">mataRust</span>  </td><td class="markdownTableBodyNone"><span class="tt">out</span> (the examples), <span class="tt">doc</span> (rustdoc)  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">mataCli</span>  </td><td class="markdownTableBodyNone"><span class="tt">out</span> (the <span class="tt"><a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span> program and its bash completion), <span class="tt">man</span> (<span class="tt">man <a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span>, …)  </td></tr>
+</table>
+<p><span class="tt"><a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span> (also <span class="tt">mataStatic</span>) is the static library, which C++ executables, the Rust bindings, and <span class="tt">mataCli</span> link. <span class="tt">mataShared</span> is the shared library, which the Python modules load as one copy. <span class="tt">mataRust</span> and <span class="tt">mataCli</span> link the C++ library of the <span class="tt"><a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span> package instead of building their own.</p>
+<p>For development:</p>
 <div class="fragment"><div class="line">nix develop github:VeriFIT/mata</div>
 </div><!-- fragment --><p>The development shell includes Cargo, rustc, Clippy, and rustfmt from a lockfile-pinned stable Rust toolchain. The Python environment of the development shell is built from <span class="tt">uv.lock</span>, the same versions <span class="tt">uv sync</span> installs, with the bindings installed editable from the checkout. Build their extensions in place with <span class="tt">just bindings python build</span>.</p>
 <h2 class="doxsection"><a class="anchor" id="download-pre-built-binaries-from-github"></a>
@@ -133,9 +149,9 @@ Building and installing from sources</h2>
 <div class="fragment"><div class="line">git clone https://github.com/VeriFIT/mata</div>
 <div class="line">cd mata</div>
 <div class="line">make release</div>
-</div><!-- fragment --><p>For C++ executables, <b>install <a href="https://github.com/microsoft/mimalloc">mimalloc</a></b>. It is linked by default; to use the system allocator instead, build with:</p>
+</div><!-- fragment --><p>Mata links <b><a href="https://github.com/microsoft/mimalloc">mimalloc</a></b> as the memory allocator by default. An installed mimalloc is used when CMake finds one; otherwise CMake fetches it and links it statically. To use the system allocator instead, build with <span class="tt">MATA_USE_MIMALLOC=OFF</span>:</p>
 <div class="fragment"><div class="line">make release MATA_USE_MIMALLOC=OFF</div>
-</div><!-- fragment --><p>The option is on by default and <span class="tt">cmake</span> fails if mimalloc cannot be found. The Nix C++ package enables it. The allocator applies to the final executable, so consumers linking <span class="tt">libmata.a</span> without the exported CMake target must also link mimalloc themselves. A measurement over Mata operations on the automata-lib-bench TACAS'24 experiments and selected NFT programs reduced total runtime by 26.6%; the effect varies by workload.</p>
+</div><!-- fragment --><p>A build that cannot fetch (<span class="tt">FETCHCONTENT_FULLY_DISCONNECTED=ON</span>, as in Nix) needs mimalloc installed or the option off. The allocator applies to the final executable, so consumers linking <span class="tt">libmata.a</span> without the exported CMake target must also link mimalloc themselves. The Rust bindings link it themselves: statically when mimalloc's static library is installed, shared otherwise. A measurement over Mata operations on the automata-lib-bench TACAS'24 experiments and selected NFT programs reduced total runtime by 26.6%; the effect varies by workload.</p>
 <p>Independently of the global allocator, Mata chooses how it allocates the heap blocks of <span class="tt">Delta</span> (the transitions of automata), with <span class="tt">MATA_DELTA_ALLOCATOR</span>:</p>
 <ul>
 <li><span class="tt">std</span> (the default) takes them from the global <span class="tt">operator new</span>/<span class="tt">delete</span>, i.e., whatever allocator the executable uses.</li>
@@ -144,7 +160,7 @@ Building and installing from sources</h2>
 <p>Select it per process with the environment variable, without rebuilding:</p>
 <div class="fragment"><div class="line">MATA_DELTA_ALLOCATOR=pool ./my-program</div>
 </div><!-- fragment --><p>The variable is read on the first allocation and fixed for the rest of the process; an unknown value throws <span class="tt">std::invalid_argument</span>. The CMake option of the same name sets the default used when the variable is unset: <span class="tt">make release MATA_DELTA_ALLOCATOR=pool</span>.</p>
-<p>mimalloc, in contrast, replaces the allocator of the whole process, so it is chosen when the executable is linked (<span class="tt">MATA_USE_MIMALLOC=ON</span>) or started (<span class="tt">LD_PRELOAD=/path/to/libmimalloc.so ./my-program</span>), never while it runs. The two combine freely. When the memory runs out, the system allocator makes Mata throw <span class="tt">std::bad_alloc</span>, while mimalloc may abort the process instead.</p>
+<p>mimalloc, in contrast, replaces the allocator of the whole process, so it is chosen when the executable is linked (the default, <span class="tt">MATA_USE_MIMALLOC=ON</span>) or started (<span class="tt">LD_PRELOAD=/path/to/libmimalloc.so ./my-program</span>), never while it runs. The two combine freely. When the memory runs out, the system allocator makes Mata throw <span class="tt">std::bad_alloc</span>, while mimalloc may abort the process instead.</p>
 <p>In order to install the library, you can run</p>
 <div class="fragment"><div class="line">sudo make install</div>
 </div><!-- fragment --><p>In order to verify the functionality of the library, you can run the test suite:</p>
@@ -180,7 +196,8 @@ Building from sources (Python)</h2>
 <div class="fragment"><div class="line">make -C bindings/python install</div>
 </div><!-- fragment --><p>Finally, you can verify the binding woks as expected by running the test suite:</p>
 <div class="fragment"><div class="line">make -C bindings/python test</div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="rust-binding"></a>
+</div><!-- fragment --><p>The build compiles Mata as a shared library and ships it inside the <span class="tt">libmata</span> package, where all extension modules load the same copy. They therefore share Mata's process-wide state, such as the <span class="tt">MATA_DELTA_ALLOCATOR</span> selection.</p>
+<h1 class="doxsection"><a class="anchor" id="rust-binding"></a>
 Rust binding</h1>
 <p>Mata offers bindings of its library to Rust in <a href="https://github.com/VeriFIT/mata/tree/devel/bindings/rust/"><span class="tt">bindings/rust</span></a>: the crate <a href="https://crates.io/crates/mata"><span class="tt">mata</span></a> with a safe API, and the crate <a href="https://crates.io/crates/mata-sys"><span class="tt">mata-sys</span></a>, which builds the library. They need Rust 1.95 or newer besides the requirements of the library. The module <span class="tt">mata::lazy</span> (the crate <a href="https://github.com/VeriFIT/mata/tree/devel/bindings/rust/mata-lazy/"><span class="tt">mata-lazy</span></a>) checks combinations of NFAs and NFTs for emptiness lazily, and the module <span class="tt">mata::logic</span> (the crate <a href="https://github.com/VeriFIT/mata/tree/devel/bindings/rust/mata-logic/"><span class="tt">mata-logic</span></a>) decides formulas encoded in automata on top of it. The same workspace builds the <a href="https://mata.pages.fit.vutbr.cz/"><span class="tt">mata</span> command</a>, the command-line interpreter of Mata Script; see <a href="https://github.com/VeriFIT/mata/blob/devel/bindings/rust/README.md"><span class="tt">bindings/rust/README.md</span></a>.</p>
 <h2 class="doxsection"><a class="anchor" id="installation-from-cratesio"></a>
@@ -210,7 +227,7 @@ Getting started</h1>
 <div class="line">jupyter notebook</div>
 </div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="using-the-library"></a>
 Using the library</h2>
-<p>The library can be used directly in the C/C++ code. The result of compilation is a static or dynamic library, that can be linked to ones project. Note, that the library is dependent on several other 3rd party libraries (e.g., <span class="tt">libre2</span> or <span class="tt">libsimlib</span>), which are included in the repository.</p>
+<p>The library can be used directly in the C/C++ code. The result of compilation is a static library <span class="tt">libmata.a</span> by default, or a shared library <span class="tt">libmata.so</span> when configured with <span class="tt">-DBUILD_SHARED_LIBS=ON</span> (not supported on Windows). The 3rd party libraries it depends on (<span class="tt">re2</span>, <span class="tt">simlib</span>, and <span class="tt">cudd</span>) are included in the repository and built into <span class="tt">libmata</span> itself. The shared library does not export the bundled <span class="tt">re2</span>, and its soname carries the major and minor version, because the ABI changes between minor releases.</p>
 <p>First import the library in your code. If the library is properly installed, you can use the standard include.</p>
 <div class="fragment"><div class="line"><span class="preprocessor">#include &lt;<a class="code" href="nfa_8hh.html">mata/nfa/nfa.hh</a>&gt;</span></div>
 <div class="ttc" id="anfa_8hh_html"><div class="ttname"><a href="nfa_8hh.html">nfa.hh</a></div><div class="ttdoc">Nondeterministic Finite Automata including structures, transitions and algorithms.</div></div>

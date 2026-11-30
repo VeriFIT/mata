@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Exit"],"fn":["main"]};
+window.SIDEBAR_ITEMS = {"enum":["Exit"],"fn":["main","run"]};
