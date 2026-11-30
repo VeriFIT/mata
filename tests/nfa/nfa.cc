@@ -6,6 +6,7 @@
 #include <random>
 #include <sstream>
 #include <unordered_set>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -62,7 +63,7 @@ TEST_CASE("StatePost::emplace_back()") {
 
 TEST_CASE("mata::nfa::Trans::operator<<") {
 	Transition trans(1, 2, 3);
-	REQUIRE(std::to_string(trans) == "(1, 2, 3)");
+	REQUIRE(trans.to_string() == "(1, 2, 3)");
 }
 
 TEST_CASE("mata::nfa::create_alphabet()") {
@@ -7987,6 +7988,20 @@ TEST_CASE("mata::nfa::Nfa::post() with epsilon closure options") {
 		CHECK(multi.mk_epsilon_closure(StateSet{0}, {EPSILON, EPSILON - 1}) == StateSet{0, 1, 2});
 	}
 
+	SECTION("an empty epsilon list selects no epsilon, not the default one") {
+		// The shared closure treats an empty list as the relation's own smallest epsilon; the wrapper's contract
+		//  says an empty selection considers no symbols as epsilons.
+		Nfa with_epsilon(2);
+		with_epsilon.delta.add(0, EPSILON, 1);
+		CHECK(with_epsilon.mk_epsilon_closure(StateSet{0}, {}) == StateSet{0});
+		CHECK(with_epsilon.mk_epsilon_closure(StateSet{0}, std::vector<Symbol>{}) == StateSet{0});
+
+		Nfa without_epsilon(2);
+		without_epsilon.delta.add(0, 'a', 1);
+		CHECK(without_epsilon.mk_epsilon_closure(StateSet{0}, {}) == StateSet{0});
+		CHECK(without_epsilon.mk_epsilon_closure(StateSet{}, {}) == StateSet{});
+	}
+
 	SECTION("a closure from several states follows every path and the cycles back into its sources") {
 		// 0 has no epsilon post; 4 -> 6 -> {1, 5} -> 7 -> {3, 4}, and 3 -> 6 closes a second cycle.
 		Nfa paths(8);
@@ -8023,6 +8038,38 @@ TEST_CASE("mata::nfa::Nfa::post() with epsilon closure options") {
 		CHECK(empty_aut.post(StateSet{0}, 'a', EpsilonClosureOpt::BeforeAndAfter) == StateSet{});
 		CHECK(empty_aut.post(StateSet{0}, EPSILON, EpsilonClosureOpt::Before) == StateSet{0});
 		CHECK(empty_aut.post(StateSet{0}, EPSILON, EpsilonClosureOpt::None) == StateSet{});
+	}
+}
+
+TEST_CASE("mata::nfa::Nfa::mk_epsilon_closure() reuses a workspace") {
+	// 0 -eps-> 1 -a-> 2 -eps-> 3, 3 -eps-> 1 (a cycle back into the closure).
+	Nfa aut(4);
+	aut.delta.add(0, EPSILON, 1);
+	aut.delta.add(1, 'a', 2);
+	aut.delta.add(2, EPSILON, 3);
+	aut.delta.add(3, EPSILON, 1);
+
+	SECTION("the workspace overload matches the overload without one") {
+		PostWorkspace workspace{};
+		CHECK(aut.mk_epsilon_closure(StateSet{0}, {EPSILON}, workspace) == aut.mk_epsilon_closure(StateSet{0}));
+		CHECK(aut.mk_epsilon_closure(StateSet{2}, {EPSILON}, workspace) == aut.mk_epsilon_closure(StateSet{2}));
+		CHECK(aut.mk_epsilon_closure(StateSet{0}, {}, workspace) == aut.mk_epsilon_closure(StateSet{0}, {}));
+		CHECK(aut.mk_epsilon_closure(StateSet{}, {EPSILON}, workspace) == aut.mk_epsilon_closure(StateSet{}));
+		CHECK(
+			aut.mk_epsilon_closure(StateSet{0}, {EPSILON, EPSILON - 1}, workspace) ==
+			aut.mk_epsilon_closure(StateSet{0}, {EPSILON, EPSILON - 1})
+		);
+	}
+
+	SECTION("chained closures over one workspace stay correct when the input aliases the previous result") {
+		// The aliased input was the crash of #1159's fix: gathered is cleared while being read.
+		PostWorkspace workspace{};
+		StateSet current{0};
+		StateSet next{aut.mk_epsilon_closure(current, {EPSILON}, workspace)};
+		CHECK(next == StateSet{0, 1});
+		current = std::move(next);
+		current = aut.mk_epsilon_closure(current, {EPSILON}, workspace);
+		CHECK(current == StateSet{0, 1});
 	}
 }
 

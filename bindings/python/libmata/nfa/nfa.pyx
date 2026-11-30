@@ -117,12 +117,18 @@ cdef void translate_mata_exception() except *:
         raise ExternalSolverNotFound(message.decode("utf-8", "replace"))
 
 
-cdef inline void _check_delta_not_mutated(CDelta* c_delta, uint64_t epoch) except *:
-    """Raise if `c_delta` changed since `epoch` was read: iterators and posts pointing into it are dangling then."""
-    if c_delta.mutation_epoch() != epoch:
+cdef class _Version:
+    # Declared in nfa.pxd.
+    pass
+
+
+cdef inline int _check_not_modified(_Version version, uint64_t start) except -1:
+    """Raise if the automaton was modified since `start` was read: iterators and posts pointing into it may dangle."""
+    if version.value != start:
         raise RuntimeError(
             "The automaton was modified during iteration; its transitions iterator is no longer valid."
         )
+    return 0
 
 
 cdef class Run:
@@ -282,10 +288,14 @@ cdef class SymbolPost:
         return str(self)
 
 
-cdef object wrap_delta(shared_ptr[CAutomaton] automaton_ptr):
-    """Wrap the `delta` member of the automaton behind `automaton_ptr` as a Python `Delta` object."""
+cdef object wrap_delta(shared_ptr[CAutomaton] automaton_ptr, _Version version):
+    """Wrap the `delta` member of the automaton behind `automaton_ptr` as a Python `Delta` object.
+
+    `version` is the modification count of that automaton, so that the view and the automaton share it.
+    """
     result = Delta.__new__(Delta)
     (<Delta>result).automaton_ptr = automaton_ptr
+    (<Delta>result)._version = version
     return result
 
 
@@ -313,6 +323,7 @@ cdef class Delta:
         """
         cdef StateSet targets
         if isinstance(source, Transition):
+            self._version.value += 1
             self.automaton_ptr.get().delta.add((<Transition>source).thisptr)
             return
         if isinstance(symbol, str):
@@ -320,6 +331,7 @@ cdef class Delta:
             if not alphabet:
                 raise Exception(f"Cannot translate symbol '{symbol}' without specified alphabet")
             symbol = alphabet.translate_symbol(symbol)
+        self._version.value += 1
         if isinstance(target, (set, frozenset, list, tuple)):
             targets = StateSet(target)
             self.automaton_ptr.get().delta.add_targets(<State>source, <Symbol>symbol, targets)
@@ -365,6 +377,7 @@ cdef class Delta:
         
         
         # Call the C++ batched import through a helper that uses std::move
+        self._version.value += 1
         __pyx_add_transitions_batch(self.automaton_ptr.get().delta, transitions)
     
     def add_transitions_from(self, triples):
@@ -399,6 +412,7 @@ cdef class Delta:
         
         
         # Call the C++ batched import through a helper that uses std::move
+        self._version.value += 1
         __pyx_add_transitions_batch(self.automaton_ptr.get().delta, transitions)
 
     def remove(self, source, symbol=None, target=None):
@@ -409,6 +423,7 @@ cdef class Delta:
         :param symbol: Symbol of the transition to remove.
         :param target: Target state of the transition to remove.
         """
+        self._version.value += 1
         if isinstance(source, Transition):
             self.automaton_ptr.get().delta.remove((<Transition>source).thisptr)
             return
@@ -435,6 +450,7 @@ cdef class Delta:
 
     def clear(self) -> None:
         """Remove all transitions from Delta."""
+        self._version.value += 1
         self.automaton_ptr.get().delta.clear()
 
     def empty(self) -> bool:
@@ -489,7 +505,8 @@ cdef class Delta:
         :return: Generator of `Transition` instances.
         """
         cdef CDelta* c_delta = &self.automaton_ptr.get().delta
-        cdef uint64_t epoch = c_delta.mutation_epoch()
+        cdef _Version version = self._version
+        cdef uint64_t start = version.value
         cdef CTransitions c_transitions = c_delta.transitions()
         cdef CTransitions.const_iterator iterator = c_transitions.begin()
         cdef CTransitions.const_iterator end = c_transitions.end()
@@ -498,7 +515,7 @@ cdef class Delta:
             (<Transition>trans).copy_from(dereference(iterator))
             preinc(iterator)
             yield trans
-            _check_delta_not_mutated(c_delta, epoch)
+            _check_not_modified(version, start)
 
     def __iter__(self):
         return self.transitions()
@@ -512,7 +529,8 @@ cdef class Delta:
         :return: Generator of Transition instances.
         """
         cdef CDelta* c_delta = &self.automaton_ptr.get().delta
-        cdef uint64_t epoch = c_delta.mutation_epoch()
+        cdef _Version version = self._version
+        cdef uint64_t start = version.value
         cdef const CStatePost* c_state_post = &c_delta[0][source]
         cdef CStatePost.const_iterator c_state_post_it = c_state_post.cbegin()
         cdef const CSymbolPost* c_symbol_post
@@ -529,7 +547,7 @@ cdef class Delta:
                 target = dereference(c_symbol_post_it)
                 preinc(c_symbol_post_it)
                 yield Transition(source, symbol, target)
-                _check_delta_not_mutated(c_delta, epoch)
+                _check_not_modified(version, start)
             preinc(c_state_post_it)
 
     def get_transitions_from(self, State source) -> list[Transition]:
@@ -580,6 +598,56 @@ cdef class Delta:
         """
         cdef COrdVector[Symbol] symbols = self.automaton_ptr.get().delta.get_used_symbols()
         return {s for s in symbols}
+
+    def get_max_symbol(self) -> Symbol:
+        """Get the greatest symbol used on the transitions, epsilons included.
+
+        :return: The greatest symbol used, or zero when there are no transitions.
+        """
+        return self.automaton_ptr.get().delta.get_max_symbol()
+
+    def epsilon_closure(self, states, epsilons=None) -> set[State]:
+        """Compute the epsilon closure of `states` over `epsilons`.
+
+        :param states: Iterable of source states to close.
+        :param epsilons: Epsilon symbols to close over; `None` means the default epsilon symbol.
+        :return: Set of states reachable from `states` over the epsilon transitions only.
+        """
+        cdef CPostWorkspace workspace
+        cdef StateSet c_states = StateSet(states)
+        cdef vector[Symbol] c_epsilons
+        if epsilons is not None:
+            c_epsilons = epsilons
+        return {v for v in self.automaton_ptr.get().delta.epsilon_closure(c_states, c_epsilons, workspace)}
+
+    def post(self, states, Symbol symbol, str epsilon_closure_opt = "none", epsilons=None) -> set[State]:
+        """Get the successors of `states` over `symbol`, with epsilon closures applied as requested.
+
+        :param states: Iterable of source states to step from.
+        :param Symbol symbol: Symbol to step over.
+        :param str epsilon_closure_opt: One of 'none', 'before', 'after', 'before-and-after'.
+        :param epsilons: Epsilon symbols to close over; `None` means the default epsilon symbol.
+        :return: Set of successor states.
+        """
+        cdef CEpsilonClosureOpt c_opt
+        if epsilon_closure_opt == "none":
+            c_opt = CEpsilonClosureOpt_None
+        elif epsilon_closure_opt == "before":
+            c_opt = CEpsilonClosureOpt_Before
+        elif epsilon_closure_opt == "after":
+            c_opt = CEpsilonClosureOpt_After
+        elif epsilon_closure_opt == "before-and-after":
+            c_opt = CEpsilonClosureOpt_BeforeAndAfter
+        else:
+            raise ValueError(f"Unknown epsilon closure option: '{epsilon_closure_opt}'")
+        cdef CPostWorkspace workspace
+        cdef StateSet c_states = StateSet(states)
+        cdef vector[Symbol] c_epsilons
+        if epsilons is not None:
+            c_epsilons = epsilons
+        return {
+            v for v in self.automaton_ptr.get().delta.post(c_states, symbol, c_opt, c_epsilons, workspace)
+        }
 
     def __eq__(self, other) -> bool:
         if not isinstance(other, Delta):
@@ -632,6 +700,7 @@ cdef class Nfa:
             mata_nfa.CNfa(state_number, empty_default_sparse_set, empty_default_sparse_set, c_alphabet)
         )
         self.label = label
+        self._version = _Version()
 
     def deepcopy(self):
         """Deepcopy Nfa using C++ copy constructor."""
@@ -707,7 +776,7 @@ cdef class Nfa:
         Returns a live view over the automaton's transitions, allowing operations similar to the C++ interface,
         e.g. `nfa.delta.add(source, symbol, target)`, `nfa.delta.contains(...)`, or iterating `for t in nfa.delta`.
         """
-        return wrap_delta(static_pointer_cast[CAutomaton, CNfa](self.thisptr))
+        return wrap_delta(static_pointer_cast[CAutomaton, CNfa](self.thisptr), self._version)
 
     def is_state(self, state):
         """Tests if state is in the automaton
@@ -722,6 +791,7 @@ cdef class Nfa:
 
         :return: number of the state
         """
+        self._version.value += 1
         return self.thisptr.get().add_state()
 
     def add_state(self, State state):
@@ -729,6 +799,7 @@ cdef class Nfa:
 
         :return: number of the state
         """
+        self._version.value += 1
         return self.thisptr.get().add_state(state)
 
     def make_initial_state(self, State state):
@@ -802,11 +873,13 @@ cdef class Nfa:
 
     def unify_initial(self, bool force_new_state = False) -> Nfa:
         """Unify initial states into a single new initial state."""
+        self._version.value += 1
         self.thisptr.get().unify_initial(force_new_state)
         return self
 
     def unify_final(self, bool force_new_state = False) -> Nfa:
         """Unify final states into a single new final state."""
+        self._version.value += 1
         self.thisptr.get().unify_final(force_new_state)
         return self
 
@@ -815,6 +888,7 @@ cdef class Nfa:
 
         :param Transition tr: added transition
         """
+        self._version.value += 1
         self.thisptr.get().delta.add(tr.thisptr)
 
     def add_transition(self, State source, symbol, State target, alph.Alphabet alphabet = None):
@@ -829,8 +903,10 @@ cdef class Nfa:
             alphabet = alphabet or store().get('alphabet')
             if not alphabet:
                 raise Exception(f"Cannot translate symbol '{symbol}' without specified alphabet")
+            self._version.value += 1
             self.thisptr.get().delta.add(source, alphabet.translate_symbol(symbol), target)
         else:
+            self._version.value += 1
             self.thisptr.get().delta.add(source, symbol, target)
 
     def remove_trans(self, Transition tr):
@@ -838,6 +914,7 @@ cdef class Nfa:
 
         :param Transition tr: Transition to be removed.
         """
+        self._version.value += 1
         self.thisptr.get().delta.remove(tr.thisptr)
 
     def remove_trans_raw(self, State source, Symbol symbol, State target):
@@ -847,6 +924,7 @@ cdef class Nfa:
         :param Symbol symbol: Symbol of the transition to be removed.
         :param State target: Target state of the transition to be removed.
         """
+        self._version.value += 1
         self.thisptr.get().delta.remove(source, symbol, target)
 
     def has_transition(self, State source, Symbol symbol, State target):
@@ -868,6 +946,7 @@ cdef class Nfa:
 
     def clear(self):
         """Clears all of the internals in the automaton"""
+        self._version.value += 1
         self.thisptr.get().clear()
 
     def num_of_states(self) -> int:
@@ -885,7 +964,8 @@ cdef class Nfa:
         :return: Generator of transitions
         """
         cdef CDelta* c_delta = &self.thisptr.get().delta
-        cdef uint64_t epoch = c_delta.mutation_epoch()
+        cdef _Version version = self._version
+        cdef uint64_t start = version.value
         cdef CTransitions transitions = c_delta.transitions()
         cdef CTransitions.const_iterator iterator = transitions.begin()
         cdef CTransitions.const_iterator end = transitions.end()
@@ -894,7 +974,7 @@ cdef class Nfa:
             (<Transition>trans).copy_from(dereference(iterator))
             preinc(iterator)
             yield trans
-            _check_delta_not_mutated(c_delta, epoch)
+            _check_not_modified(version, start)
 
     def get_transitions_from_state(self, State state):
         """Returns list of SymbolPost for the given state
@@ -925,7 +1005,8 @@ cdef class Nfa:
         :return: Generator of Transition instances.
         """
         cdef CDelta* c_delta = &self.thisptr.get().delta
-        cdef uint64_t epoch = c_delta.mutation_epoch()
+        cdef _Version version = self._version
+        cdef uint64_t start = version.value
         cdef const CStatePost* c_state_post = &c_delta[0][source]
         cdef CStatePost.const_iterator c_state_post_it = c_state_post.cbegin()
         cdef const CSymbolPost* c_symbol_post
@@ -942,7 +1023,7 @@ cdef class Nfa:
                 target = dereference(c_symbol_post_it)
                 preinc(c_symbol_post_it)
                 yield Transition(source, symbol, target)
-                _check_delta_not_mutated(c_delta, epoch)
+                _check_not_modified(version, start)
             preinc(c_state_post_it)
 
     def get_trans_as_sequence(self):
@@ -1004,10 +1085,12 @@ cdef class Nfa:
         """Remove inaccessible (unreachable) and not co-accessible (non-terminating) states.
 
         Remove states which are not accessible (unreachable; state is accessible when the state is the endpoint of a path
-         starting from an initial state) or not co-accessible (non-terminating; state is co-accessible when the state is
-         the starting point of a path ending in a final state).
+        starting from an initial state) or not co-accessible (non-terminating; state is co-accessible when the state is
+        the starting point of a path ending in a final state).
+
         :return: Nfa.
         """
+        self._version.value += 1
         self.thisptr.get().trim(NULL)
         return self
 
@@ -1021,6 +1104,7 @@ cdef class Nfa:
         :return: Nfa, State map of original to new states.
         """
         cdef StateRenaming state_map
+        self._version.value += 1
         self.thisptr.get().trim(&state_map)
         return self, {k: v for k, v in state_map}
 
@@ -1029,6 +1113,7 @@ cdef class Nfa:
 
         :return: Nfa
         """
+        self._version.value += 1
         self.thisptr.get().concatenate(dereference(other.thisptr.get()))
         return self
 
@@ -1037,6 +1122,7 @@ cdef class Nfa:
 
         :return: Nfa
         """
+        self._version.value += 1
         self.thisptr.get().unite_nondet_with(dereference(other.thisptr.get()))
         return self
 
@@ -1056,6 +1142,25 @@ cdef class Nfa:
         :return: true if the NFA is deterministic.
         """
         return self.thisptr.get().is_deterministic()
+
+    def is_acyclic(self) -> bool:
+        """Check whether the part of the automaton graph reachable from the initial states is acyclic.
+
+        A cycle no initial state reaches does not count.
+
+        :return: True if no cycle is reachable from an initial state, False otherwise.
+        """
+        return self.thisptr.get().is_acyclic()
+
+    def is_identical(self, Nfa other) -> bool:
+        """Check whether this automaton and `other` have the same states and transitions.
+
+        Initial and final states and the transition relation are compared exactly; names and attributes are not.
+
+        :param Nfa other: Automaton to compare with.
+        :return: True if the two automata are identical, False otherwise.
+        """
+        return self.thisptr.get().is_identical(dereference(other.thisptr.get()))
 
     def is_minimal(self):
         """Tests if the NFA is a minimal deterministic automaton of its language, as returned by minimize().
@@ -1295,6 +1400,7 @@ cdef class Nfa:
 
         :param Symbol epsilon: Symbol representing the epsilon symbol.
         """
+        self._version.value += 1
         self.thisptr.get().remove_epsilon(epsilon)
 
     def epsilon_symbol_posts(self, State state, Symbol epsilon = CEPSILON) -> SymbolPost | None:
@@ -1423,6 +1529,7 @@ cdef class Nfa:
         :param OnTheFlyAlphabet alphabet: alphabet to make complete against.
         :return: True if the automaton was modified, False if already complete.
         """
+        self._version.value += 1
         return self.thisptr.get().make_complete(alphabet.as_base().get(), make_optional[State](sink_state))
 
     def get_symbols(self):
@@ -1487,15 +1594,20 @@ def determinize_with_subset_map(Nfa lhs, params = None):
 
     :param Nfa lhs: non-deterministic finite automaton
     :param Dict params: Additional parameters for the determinization:
-      - "algorithm":
-        - "four_russians": The "Four Russians" subset construction, see `determinize_four_russians()`. This is the
-          default when params is None or empty; in other params, the key "algorithm" is required.
-        - "classical": The classical subset construction.
-        With the same reduction, both give the same DFA, but they may number its states differently.
-      - "reduction":
-        - "none": No reduction. This is the default, also when the key is absent.
-        - "bisimulation", "simulation", "adaptive": A smaller DFA for the same language, not always minimal, see
-          `DeterminizationReduction`. In the subset map, merged states then appear as one of them.
+
+        - "algorithm":
+
+          - "four_russians": The "Four Russians" subset construction, see `determinize_four_russians()`. This is the
+            default when params is None or empty; in other params, the key "algorithm" is required.
+          - "classical": The classical subset construction.
+
+          With the same reduction, both give the same DFA, but they may number its states differently.
+        - "reduction":
+
+          - "none": No reduction. This is the default, also when the key is absent.
+          - "bisimulation", "simulation", "adaptive": A smaller DFA for the same language, not always minimal, see
+            `DeterminizationReduction`. In the subset map, merged states then appear as one of them.
+
     :return: deterministic finite automaton, subset map
     """
     params = params or {"algorithm": "four_russians"}
@@ -1513,15 +1625,20 @@ def determinize(Nfa lhs, params = None):
 
     :param Nfa lhs: non-deterministic finite automaton
     :param Dict params: Additional parameters for the determinization:
-      - "algorithm":
-        - "four_russians": The "Four Russians" subset construction, see `determinize_four_russians()`. This is the
-          default when params is None or empty; in other params, the key "algorithm" is required.
-        - "classical": The classical subset construction.
-        With the same reduction, both give the same DFA, but they may number its states differently.
-      - "reduction":
-        - "none": No reduction. This is the default, also when the key is absent.
-        - "bisimulation", "simulation", "adaptive": A smaller DFA for the same language, not always minimal, see
-          `DeterminizationReduction`. In the subset map, merged states then appear as one of them.
+
+        - "algorithm":
+
+          - "four_russians": The "Four Russians" subset construction, see `determinize_four_russians()`. This is the
+            default when params is None or empty; in other params, the key "algorithm" is required.
+          - "classical": The classical subset construction.
+
+          With the same reduction, both give the same DFA, but they may number its states differently.
+        - "reduction":
+
+          - "none": No reduction. This is the default, also when the key is absent.
+          - "bisimulation", "simulation", "adaptive": A smaller DFA for the same language, not always minimal, see
+            `DeterminizationReduction`. In the subset map, merged states then appear as one of them.
+
     :return: deterministic finite automaton
     """
     params = params or {"algorithm": "four_russians"}
@@ -1706,12 +1823,15 @@ def complement(Nfa nfa, alph.Alphabet alphabet, params = None):
 
     :param Nfa nfa: The automaton to complement.
     :param OnTheFlyAlphabet alphabet: The alphabet of the nfa.
-    :param dict params: Additional parameters.
-      - "algorithm":
-        - "classical": The classical algorithm determinizes the automaton, makes it complete and swaps final and
-                        non-final states.
-        - "brzozowski": The Brzozowski algorithm determinizes the automaton using Brzozowski minimization, makes it
-                         complete, and swaps final and non-final states.
+    :param dict params: Additional parameters:
+
+        - "algorithm":
+
+          - "classical": The classical algorithm determinizes the automaton, makes it complete and swaps final and
+            non-final states.
+          - "brzozowski": The Brzozowski algorithm determinizes the automaton using Brzozowski minimization, makes it
+            complete, and swaps final and non-final states.
+
     :return: The complemented automaton.
     """
     cdef Nfa result = Nfa()
@@ -1758,16 +1878,19 @@ def minimize(Nfa lhs, params = None):
 
     :param Nfa lhs: automaton to be minimized
     :param Dict params: Additional parameters for the minimization operation:
-      - "algorithm":
-        - "auto": Determinize the automaton if it is not deterministic, trim it, and minimize it with Hopcroft.
-          An automaton with an empty language is returned as a single non-final initial state. This is the default.
-        - "hopcroft": Run Hopcroft directly on a trimmed DFA. Raises an error for a nondeterministic input
-          (except a transition-free automaton without initial states); trimming is not checked, but is required
-          for minimality.
-        - "hopcroft_nondet": The same normalization as "auto", followed by the Hopcroft minimization algorithm.
-          Accepts any automaton.
-        - "brzozowski": The Brzozowski minimization algorithm. Accepts any automaton, but determinizes twice and
-          can blow up exponentially even on an input that already is a trimmed DFA.
+
+        - "algorithm":
+
+          - "auto": Determinize the automaton if it is not deterministic, trim it, and minimize it with Hopcroft.
+            An automaton with an empty language is returned as a single non-final initial state. This is the default.
+          - "hopcroft": Run Hopcroft directly on a trimmed DFA. Raises an error for a nondeterministic input
+            (except a transition-free automaton without initial states); trimming is not checked, but is required
+            for minimality.
+          - "hopcroft_nondet": The same normalization as "auto", followed by the Hopcroft minimization algorithm.
+            Accepts any automaton.
+          - "brzozowski": The Brzozowski minimization algorithm. Accepts any automaton, but determinizes twice and
+            can blow up exponentially even on an input that already is a trimmed DFA.
+
     :return: minimized automaton
     """
     params = params or {"algorithm": "auto"}
@@ -1784,8 +1907,11 @@ def reduce_with_state_map(Nfa aut, params = None):
 
     :param Nfa aut: Original automaton to reduce.
     :param Dict params: Additional parameters for the reduction algorithm:
+
         - "algorithm":
+
           - "simulation": Reduce size by simulation.
+
     :return: (Reduced automaton, state map of original to new states)
     """
     params = params or {"algorithm": "simulation"}
@@ -1803,18 +1929,25 @@ def reduce(Nfa aut, params = None):
 
     :param Nfa aut: Original automaton to reduce.
     :param Dict params: Additional parameters for the reduction algorithm:
+
         - "algorithm":
+
           - "simulation": Reduce size by simulation.
           - "residual": Reduce size by residual construction.
         - "type":
+
           - "after": (Only for "algorithm": "residual") Residual construction after the last determinization.
           - "with": (Only for "algorithm": "residual") Residual construction during the last determinization.
         - "direction":
+
           - "forward": (Only for "algorithm": "residual") Forward residual construction.
           - "backward": (Only for "algorithm": "residual") Backward residual construction.
+
         Experimental, for small automata: "algorithm": "sat" or "qbf" computes an automaton with the minimum number of
         states using an external SAT or QBF solver, optionally with:
+
         - "type":
+
           - "nfa": (Only for "algorithm": "sat" or "qbf", default) Minimal NFA.
           - "dfa": (Only for "algorithm": "sat") Minimal deterministic automaton.
         - "solver": (Only for "algorithm": "sat" or "qbf") Command running the solver. Defaults to the environment
@@ -1822,6 +1955,7 @@ def reduce(Nfa aut, params = None):
           cryptominisat5, picosat; depqbf, caqe).
         - "epsilon": (Only for "algorithm": "sat" or "qbf") "letter" (default) treats EPSILON as an ordinary letter,
           as in simulation and residual reduction. "empty" removes EPSILON before minimizing.
+
     :return: Reduced automaton.
     :raises ExternalSolverNotFound: If no solver can be found or run for "algorithm": "sat" or "qbf".
     :raises RuntimeError: If the reduction fails otherwise.
@@ -1928,16 +2062,17 @@ def is_included(Nfa lhs, Nfa rhs, alph.Alphabet alphabet = None, params = None):
 def equivalence_check(Nfa lhs, Nfa rhs, alph.Alphabet alphabet = None, params = None) -> bool:
     """Test equivalence of two automata.
 
-:param Nfa lhs: Smaller automaton.
-:param Nfa rhs: Bigger automaton.
-:param alph.Alphabet alphabet: Alphabet shared by two automata.
-:param dict params: Additional params:
-- "algorithm": "naive", "antichains" or "hkc" (bisimulation up to congruence). Default: "antichains".
+    :param Nfa lhs: Smaller automaton.
+    :param Nfa rhs: Bigger automaton.
+    :param alph.Alphabet alphabet: Alphabet shared by two automata.
+    :param dict params: Additional params:
 
-Epsilon transitions are removed from copies of the operands that have them.
+        - "algorithm": "naive", "antichains" or "hkc" (bisimulation up to congruence). Default: "antichains".
 
-:return: True if lhs is equivalent to rhs, False otherwise.
-"""
+    Epsilon transitions are removed from copies of the operands that have them.
+
+    :return: True if lhs is equivalent to rhs, False otherwise.
+    """
     params = params or {'algorithm': 'antichains'}
     cdef umap[string, string] c_params = encode_params(params)
     cdef CNfa* c_lhs = lhs.thisptr.get()

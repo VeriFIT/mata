@@ -14,12 +14,12 @@
 #include <vector>
 
 #include "mata/alphabet.hh"
+#include "mata/core/tarjan.hh"
 #include "mata/nfa/nfa.hh"
 #include "mata/utils/sparse-set.hh"
 #include <mata/simlib/explicit_lts.hh>
 #include <mata/utils/assert.hh>
 
-#include "../automaton-tarjan.hh"
 #include "../mata-writer.hh"
 
 using namespace mata::utils;
@@ -32,7 +32,7 @@ using StateBoolArray = std::vector<bool>; ///< Bool array for states in the auto
 
 const std::string mata::nfa::TYPE_NFA = "NFA";
 
-void mata::nfa::throw_state_overflow() {
+void mata::throw_state_overflow() {
 	throw std::overflow_error(
 		"mata: state numbers have to stay below Limits::max_state (" + std::to_string(Limits::max_state) +
 		"); rebuild Mata with MATA_STATE_BITS=64 for more states"
@@ -111,7 +111,7 @@ bool Nfa::is_flat() const {
 	std::vector<size_t> scc_id(num_of_states(), 0);
 	size_t current_id{0};
 
-	const mata::nfa::internal::TarjanCallbacks callbacks{
+	const mata::internal::TarjanCallbacks callbacks{
 		std::nullptr_t{}, std::nullptr_t{},
 		[this, &flat, &scc_id,
 		 &current_id](const std::span<const State> scc, const std::span<const State> remaining_stack) {
@@ -134,7 +134,7 @@ bool Nfa::is_flat() const {
 		},
 		std::nullptr_t{}
 	};
-	mata::nfa::internal::tarjan_scc_discover(this->delta, this->num_of_states(), this->initial, callbacks);
+	mata::internal::tarjan_scc_discover(this->delta, this->num_of_states(), this->initial, callbacks);
 	return flat;
 }
 
@@ -388,6 +388,12 @@ void Nfa::get_one_letter_aut(Nfa& result) const { result = get_one_letter_aut();
 
 StateSet Nfa::post(const StateSet& states, const Symbol symbol, const EpsilonClosureOpt epsilon_closure_opt) const {
 	PostWorkspace workspace{};
+	return delta.post_adopt_buffer(states, symbol, epsilon_closure_opt, {EPSILON}, workspace);
+}
+
+StateSet Nfa::post(
+	const StateSet& states, const Symbol symbol, const EpsilonClosureOpt epsilon_closure_opt, PostWorkspace& workspace
+) const {
 	return delta.post_adopt_buffer(states, symbol, epsilon_closure_opt, {EPSILON}, workspace);
 }
 
@@ -690,5 +696,14 @@ Nfa Nfa::decode_utf8() const {
 
 StateSet Nfa::mk_epsilon_closure(const StateSet& source_states, const std::vector<Symbol>& epsilons) const {
 	PostWorkspace workspace{};
+	return mk_epsilon_closure(source_states, epsilons, workspace);
+}
+
+StateSet Nfa::mk_epsilon_closure(
+	const StateSet& source_states, const std::vector<Symbol>& epsilons, PostWorkspace& workspace
+) const {
+	// An empty selection considers no symbols as epsilons; the shared closure would otherwise substitute the
+	//  relation's default epsilon and close over it.
+	if (epsilons.empty()) { return source_states; }
 	return delta.epsilon_closure(source_states, epsilons, workspace);
 }

@@ -53,7 +53,7 @@ project_includes = [
 
 extra_compile_args = ["-std=c++23"]
 if platform.system() == "Darwin":
-    extra_compile_args.append("-mmacosx-version-min=10.15")
+    extra_compile_args.append("-mmacosx-version-min=13.3")
 
 
 extensions = [
@@ -264,6 +264,8 @@ setup(
         compiler_directives={
             "language_level": "3",
             "allow_none_for_extension_args": False,
+            # Puts signatures into docstrings, where the API reference reads them.
+            "embedsignature": True,
         },
     ),
     cmdclass={"sdist": sdist, "build_ext": build_ext},

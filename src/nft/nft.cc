@@ -439,13 +439,13 @@ void Nft::print_to_mata(const std::string& filename) const {
 
 Nft Nft::get_one_letter_aut(const std::set<Level>& levels_to_keep, const Symbol abstract_symbol) const {
 	Nft one_symbol_transducer{with_levels(levels, num_of_states(), initial, final)};
-	for (nfa::State source_state = 0; source_state < delta.num_of_states(); ++source_state) {
-		nfa::StatePost& state_post_of_new_source_state = one_symbol_transducer.delta.mutable_state_post(source_state);
+	for (State source_state = 0; source_state < delta.num_of_states(); ++source_state) {
+		StatePost& state_post_of_new_source_state = one_symbol_transducer.delta.mutable_state_post(source_state);
 		if (levels_to_keep.contains(levels[source_state])) {
 			state_post_of_new_source_state = delta[source_state];
 		} else {
-			nfa::SymbolPost new_transition{abstract_symbol};
-			for (const nfa::SymbolPost& symbol_post : delta[source_state]) {
+			SymbolPost new_transition{abstract_symbol};
+			for (const SymbolPost& symbol_post : delta[source_state]) {
 				if (symbol_post.symbol == EPSILON) {
 					state_post_of_new_source_state.insert(symbol_post);
 				} else {
@@ -465,7 +465,9 @@ StateSet Nft::post(const StateSet& states, const Symbol symbol, const EpsilonClo
 	StateSet res{};
 
 	// If the symbol is EPSILON, we can stay in the same state.
-	if (symbol == EPSILON && epsilon_closure_opt != EpsilonClosureOpt::None) { res = states; }
+	if (symbol == EPSILON && (closes_before(epsilon_closure_opt) || closes_after(epsilon_closure_opt))) {
+		res = states;
+	}
 
 	if (delta.empty()) { return res; }
 
@@ -497,6 +499,51 @@ StateSet Nft::post(const StateSet& states, const Symbol symbol, const EpsilonClo
 	if (epsilon_closure_opt == EpsilonClosureOpt::After) {
 		// We need to compute the epsilon closure of the resulting states.
 		res = mk_epsilon_closure(res);
+	}
+
+	return res;
+}
+
+StateSet Nft::post(
+	const StateSet& states, const Symbol symbol, const EpsilonClosureOpt epsilon_closure_opt, PostWorkspace& workspace
+) const {
+	StateSet res{};
+
+	// If the symbol is EPSILON, we can stay in the same state.
+	if (symbol == EPSILON && (closes_before(epsilon_closure_opt) || closes_after(epsilon_closure_opt))) {
+		res = states;
+	}
+
+	if (delta.empty()) { return res; }
+
+	StateSet from_states = states;
+	if (epsilon_closure_opt == EpsilonClosureOpt::Before) {
+		// Before making the step using the symbol, we compute the epsilon closure.
+		from_states = mk_epsilon_closure(states, {EPSILON}, workspace);
+	}
+
+	// Now, we can make the step using the symbol.
+	for (const State state : from_states) {
+		if (symbol == DONT_CARE) {
+			for (const SymbolPost& symbol_post : delta[state]) {
+				if (symbol_post.symbol == EPSILON) { continue; }
+				res.insert(symbol_post.targets);
+			}
+			continue;
+		}
+
+		const StatePost& state_post{delta[state]};
+		if (const auto move_it{state_post.find(symbol)}; move_it != state_post.end()) { res.insert(move_it->targets); }
+
+		if (symbol == EPSILON) { continue; }
+		if (const auto move_it{state_post.find(DONT_CARE)}; move_it != state_post.end()) {
+			res.insert(move_it->targets);
+		}
+	}
+
+	if (epsilon_closure_opt == EpsilonClosureOpt::After) {
+		// We need to compute the epsilon closure of the resulting states.
+		res = mk_epsilon_closure(res, {EPSILON}, workspace);
 	}
 
 	return res;
@@ -699,7 +746,9 @@ StateSet Nft::post(
 
 	StateSet result{};
 	// If we want to compute the epsilon cosure and the symbol is EPSILON, we can stay in the same zero states.
-	if (symbol == EPSILON && epsilon_closure_opt != EpsilonClosureOpt::None) { result = states; }
+	if (symbol == EPSILON && (closes_before(epsilon_closure_opt) || closes_after(epsilon_closure_opt))) {
+		result = states;
+	}
 	if (delta.empty()) { return result; }
 
 	StateSet from_states = states;
@@ -1731,7 +1780,7 @@ bool Nft::is_complete(const OrdVector<Symbol>& symbols) const {
 			if (symbol_post.symbol < DONT_CARE) {
 				if (!haskey(symbols, symbol_post.symbol)) {
 					throw std::runtime_error(
-						std::to_string(__func__) + ": encountered a symbol that is not in the provided alphabet"
+						std::string{__func__} + ": encountered a symbol that is not in the provided alphabet"
 					);
 				}
 				++num_of_exact_symbols;
@@ -1761,21 +1810,19 @@ bool Nft::is_complete(const OrdVector<Symbol>& symbols) const {
 }
 
 StateSet Nft::mk_epsilon_closure(const StateSet& source_states, const std::vector<Symbol>& epsilons) const {
-	StateSet closure{source_states};
-	std::queue<State> worklist;
-	for (const State state : source_states) { worklist.push(state); }
-	while (!worklist.empty()) {
-		const State state = worklist.front();
-		worklist.pop();
-		for (const Symbol epsilon : epsilons) {
-			if (auto move_it{delta[state].find(epsilon)}; move_it != delta[state].end()) {
-				for (const State target : move_it->targets) {
-					if (closure.insert(target).second) { worklist.push(target); }
-				}
-			}
-		}
-	}
-	return closure;
+	PostWorkspace workspace{};
+	return mk_epsilon_closure(source_states, epsilons, workspace);
+}
+
+StateSet Nft::mk_epsilon_closure(
+	const StateSet& source_states, const std::vector<Symbol>& epsilons, PostWorkspace& workspace
+) const {
+	// An empty selection considers no symbols as epsilons; the shared closure would otherwise substitute the
+	//  relation's default epsilon and close over it.
+	if (epsilons.empty()) { return source_states; }
+	// The shared closure of mata::Delta reuses its buffers and keeps the visited states in a hash table sized to
+	//  the closure, so the cost follows the closure instead of the number of states of the delta.
+	return delta.epsilon_closure(source_states, epsilons, workspace);
 }
 
 void Nft::fill_alphabet(OnTheFlyAlphabet& alphabet_to_fill) const {

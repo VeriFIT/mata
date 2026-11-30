@@ -52,6 +52,15 @@ impl Automaton for Tuples {
 }
 
 impl Tuples {
+	fn one_step(tuple: [Symbol; 2]) -> Tuples {
+		Tuples {
+			arity: 2,
+			initial: vec![0],
+			finals: vec![false, true],
+			moves: vec![(0, tuple.to_vec(), 1)],
+		}
+	}
+
 	fn random(rng: &mut StdRng, arity: usize) -> Tuples {
 		let num_states = rng.random_range(1..=3u32);
 		let moves = (0..rng.random_range(0..=6))
@@ -601,6 +610,57 @@ fn plans_override_explicit_nodes_and_options() -> Result<(), Error> {
 }
 
 #[test]
+fn composition_association_preserves_noncommutative_and_padded_relations() -> Result<(), Error> {
+	let pairs = [
+		[Symbol::new(0), Symbol::new(1)],
+		[Symbol::ANY, Symbol::new(2)],
+		[Symbol::new(2), Symbol::EPSILON],
+		[Symbol::EPSILON, Symbol::new(4)],
+	];
+	for left_associated in [true, false] {
+		let mut formula = Formula::new();
+		let leaves: Vec<Term> = pairs
+			.iter()
+			.map(|&pair| {
+				formula
+					.leaf(&Tuples::one_step(pair))
+					.expect("a one-step relation")
+			})
+			.collect();
+		let mut compositions = Vec::new();
+		let root = if left_associated {
+			(1..leaves.len()).fold(leaves[0], |root, index| {
+				let root = formula
+					.compose(root, leaves[index])
+					.expect("binary compositions");
+				compositions.push(root);
+				root
+			})
+		} else {
+			let mut root = leaves[leaves.len() - 1];
+			for &leaf in leaves[..leaves.len() - 1].iter().rev() {
+				root = formula.compose(leaf, root).expect("binary compositions");
+				compositions.push(root);
+			}
+			root
+		};
+		let written = compositions.into_iter().fold(Plan::new(), |plan, term| {
+			plan.annotate(term, Annotation::lazy().order(Order::AsWritten))
+		});
+		for options in [Options::new(), Options::new().plan(written)] {
+			let outcome = formula.check(root, &options)?;
+			let witness = outcome.witness.expect("one accepted relation");
+			assert_eq!(
+				witness.steps().collect::<Vec<_>>(),
+				[vec![Symbol::new(0), Symbol::new(4)].as_slice()]
+			);
+		}
+	}
+
+	Ok(())
+}
+
+#[test]
 fn an_operand_order_needs_a_product() -> Result<(), Error> {
 	let (mut formula, [a, b, _, ab, abc]) = two_intersections()?;
 	let union = formula.union(a, b)?;
@@ -647,6 +707,52 @@ fn a_fixed_intersection_order_survives_diagonal_rewriting() -> Result<(), Error>
 	assert!(!swapped.is_empty());
 	assert_eq!(written.stats, swapped.stats);
 	assert_ne!(automatic.stats, written.stats);
+	Ok(())
+}
+
+/// Four two-state leaves; `((p ∩ q) ∩ r) ∩ s` with `p ∩ q` and `(p ∩ q) ∩ r` as terms.
+fn four_leaves_with_annotated_inner() -> Result<(Formula, [Term; 7]), Error> {
+	let mut formula = Formula::new();
+	let p = formula.leaf(&one_at(0, 2))?;
+	let q = formula.leaf(&one_at(1, 2))?;
+	let r = formula.leaf(&one_at(2, 2))?;
+	let s = formula.leaf(&one_at(3, 2))?;
+	let pq = formula.intersection(p, q)?;
+	let pqr = formula.intersection(pq, r)?;
+	let pqrs = formula.intersection(pqr, s)?;
+
+	Ok((formula, [p, q, r, s, pq, pqr, pqrs]))
+}
+
+/// An intersection annotated with an order keeps its grouping when a query intersects it with another term,
+/// although the cheaper pairwise shape of the reassociation without it would drop the annotated one.
+#[test]
+fn an_ordered_intersection_keeps_its_grouping_under_reassociation() -> Result<(), Error> {
+	let (formula, [_, _, _, _, pq, pqr, pqrs]) = four_leaves_with_annotated_inner()?;
+	let check = |order| {
+		formula.check(
+			pqrs,
+			&Options::new().plan(Plan::new().annotate(pqr, Annotation::default().order(order))),
+		)
+	};
+	let automatic = check(Order::Auto)?;
+	let written = check(Order::AsWritten)?;
+	let swapped = check(Order::Swapped)?;
+
+	assert!(!automatic.is_empty());
+	assert!(!written.is_empty());
+	assert!(!swapped.is_empty());
+	assert_eq!(written.stats, swapped.stats);
+
+	let has_node =
+		|outcome: &Outcome, term| outcome.stats.nodes.iter().any(|node| node.term == term);
+	// `Order::AsWritten` fixes `(p ∩ q) ∩ r`, so both keep a node of their own.
+	assert!(has_node(&written, pqr));
+	assert!(has_node(&written, pq));
+	// Automatic reassociation builds the cheapest pairwise shape instead, so `(p ∩ q) ∩ r` is not a node
+	// of its own there.
+	assert!(!has_node(&automatic, pqr));
+	assert!(has_node(&automatic, pq));
 	Ok(())
 }
 

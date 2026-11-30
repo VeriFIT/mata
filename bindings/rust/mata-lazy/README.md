@@ -134,7 +134,8 @@ A few things are worth knowing.
 - **Tapes move in lock step.** A relation of arity _n_ reads one symbol on each tape per step. The `EPSILON` symbol
   is padding and the `ANY` symbol matches any symbol of the tape's alphabet.
 - **A complement is taken over an alphabet**, which holds the symbols the leaves read on the tapes involved, plus
-  those added with `leaf_over` or the query options.
+  those added with `leaf_over` or the query options. Its moves read disjoint sets of symbols per tape, split only
+  where the moves of the complemented term differ, avoiding enumeration of the concrete tuple product.
 - **The antichain** skips a macrostate of the checked term that is below one found before, which costs a
   comparison with those found. On large products of deterministic automata the comparisons can cost more than they
   save; the `antichain(false)` option turns it off and still minimizes complements.
@@ -147,10 +148,16 @@ A few things are worth knowing.
 A query can run the same formula with different per-term choices, given as a `Plan` in `Options::plan`. An
 `Annotation` makes a term lazy or eager (`Eval::Lazy`, `Eval::Eager` with an optional budget, like
 `explicit_with`) and fixes the operand order of an intersection or a synchronized product (`Order::AsWritten`,
-`Order::Swapped`; by default the engine puts the operand with fewer macrostates left in an intersection). A plan
+`Order::Swapped`; by default the engine puts the operand with fewer macrostates left in an intersection, and an
+automatic `(A ∩ B) ∩ C` also reassociates to the cheapest of the three pairwise shapes). A plan
 changes the cost of a query, never its answer: only a limit of the query can turn an answer into an error, and the
 witness can differ. Plans name terms of one formula; an order on a term that is not a product, or a term of another
 formula, makes the query fail.
+
+A chain of binary compositions is re-associated to minimize the sum of the estimated state bounds of its
+inner products, without reordering the relations. The estimate uses the existing leaf-size bounds, not measured
+visited states. An explicit node or a non-default `Order` stops the rewrite at that composition, so those plan
+choices keep their written subterm boundaries.
 
 `Formula::view(term)` gives the terms below `term`, children first, with their kind, arity, operands, fan-out and
 the size of each leaf. A `Policy` turns that view into a plan:

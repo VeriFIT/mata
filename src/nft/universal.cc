@@ -47,7 +47,8 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& aut, const Alphab
 	WorklistType worklist = {StateSet(aut.initial)};
 	ProcessedType processed = {StateSet(aut.initial)};
 	const mata::utils::OrdVector<Symbol> alph_symbols = alphabet.get_alphabet_symbols();
-
+	// Reused across every post() of the loop below; a per-call workspace would allocate on each step.
+	PostWorkspace workspace{};
 	// 'paths[s] == t' denotes that state 's' was accessed from state 't',
 	// 'paths[s] == s' means that 's' is an initial state
 	std::map<StateSet, std::pair<StateSet, Symbol>> paths = {{StateSet(aut.initial), {StateSet(aut.initial), 0}}};
@@ -69,7 +70,7 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& aut, const Alphab
 
 		// process it
 		for (const Symbol symb : alph_symbols) {
-			const StateSet succ = aut.post(state, symb);
+			const StateSet succ = aut.post(state, symb, EpsilonClosureOpt::None, workspace);
 			if (!aut.final.intersects_with(succ)) {
 				if (nullptr != cex) {
 					cex->word.clear();
@@ -127,23 +128,23 @@ bool mata::nft::Nft::is_universal(const Alphabet& alphabet, Run* cex, const Para
 	// TODO(nft): Revert back to the naive algorithm when implemented for NFTs?
 	if (!haskey(params, "algorithm")) {
 		throw std::runtime_error(
-			std::to_string(__func__) +
+			std::string{__func__} +
 			" requires setting the \"algorithm\" key in the \"params\" argument; "
 			"received: " +
-			std::to_string(params)
+			mata::utils::to_string(params)
 		);
 	}
 
 	const std::string& str_algo = params.at("algorithm");
 	decltype(algorithms::is_universal_antichains)* algo;
 	if ("naive" == str_algo) {
-		throw std::runtime_error(std::to_string(__func__) + " naive algorithm is not implemented for NFTs");
+		throw std::runtime_error(std::string{__func__} + " naive algorithm is not implemented for NFTs");
 	}
 	if ("antichains" == str_algo) {
 		algo = algorithms::is_universal_antichains;
 	} else {
 		throw std::runtime_error(
-			std::to_string(__func__) + " received an unknown value of the \"algorithm\" key: " + str_algo
+			std::string{__func__} + " received an unknown value of the \"algorithm\" key: " + str_algo
 		);
 	}
 	return algo(*this, alphabet, cex);
