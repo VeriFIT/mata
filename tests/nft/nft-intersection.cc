@@ -810,6 +810,38 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::RepeatSymbol") 
 
 			CHECK(are_equivalent(res, expected));
 		}
+
+		// A waiting side must resume the SAME jump it parked: the product state for a pending jump is keyed
+		//  by the pending symbol, so a different jump from the same source state cannot hijack the run.
+		SECTION("The waiting side resumes its own pending jump") {
+			Nft lhs{Nft::with_levels(Levels{2, {0}}, 1, {0}, {0})};
+			lhs.delta.add(0, 'a', 0);
+			lhs.delta.add(0, 'b', 0);
+
+			Nft rhs{Nft::with_levels(Levels{2, {0, 1}}, 2, {0}, {0})};
+			rhs.delta.add(0, 'a', 1);
+			rhs.delta.add(1, 'b', 0);
+
+			res = intersection(lhs, rhs);
+			CHECK(!res.is_in_lang_by_levels({mata::Word{'a'}, mata::Word{'b'}}));
+			CHECK(res.is_in_lang_by_levels({mata::Word{}, mata::Word{}}));
+		}
+
+		SECTION("A pending jump is not resolved by a different symbol from the same source state") {
+			Nft lhs{Nft::with_levels(Levels{2, {0, 1}}, 2, {0}, {0})};
+			lhs.delta.add(0, 'b', 1);
+			lhs.delta.add(1, 'a', 0);
+			lhs.delta.add(1, 'b', 0);
+
+			Nft rhs{Nft::with_levels(Levels{2, {0, 1}}, 2, {0}, {0})};
+			rhs.delta.add(0, 'a', 0);
+			rhs.delta.add(0, 'b', 0);
+			rhs.delta.add(1, 'a', 0);
+
+			res = intersection(lhs, rhs);
+			CHECK(!res.is_in_lang_by_levels({mata::Word{'b'}, mata::Word{'a'}}));
+			CHECK(!res.is_in_lang_by_levels({mata::Word{'b', 'b'}, mata::Word{'a', 'a'}}));
+		}
 	}
 }
 
