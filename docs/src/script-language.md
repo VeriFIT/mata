@@ -135,9 +135,9 @@ directive   = "(" "set-option" keyword expression ")" | "(" "set-info" keyword e
 
 expression  = constant | integer | string | name | input-reference
             | "(" expression { expression } { keyword expression } ")"
-            | "(" "let" "(" { "(" name expression ")" } ")" body ")"
+            | "(" "let" "(" "(" name expression ")" { "(" name expression ")" } ")" body ")"
             | "(" "lambda" "(" { parameter } ")" body ")"
-            | "(" "loop" "(" { "(" name expression ")" } ")" body ")"
+            | "(" "loop" "(" "(" name expression ")" { "(" name expression ")" } ")" body ")"
             | "(" "recur" { expression } ")"
             | "(" "if" expression expression expression ")"
             | "(" "cond" { "(" expression expression ")" } "(" "else" expression ")" ")"
@@ -296,7 +296,8 @@ a result, and stored in a list. Given two automata `lhs` and `rhs`:
   defined before it. It cannot call itself by name, and two functions cannot call each other, while
   `:loops-and-recursion` is off; see [Loops and recursion](@ref loops-and-recursion).
 - **Own name.** Using the name of a function inside its own body is an error while the option is off, even when an
-  outer scope defines the same name. Turning the option on therefore never changes what an accepted script means.
+  outer scope defines the same name. Turning the option on therefore never changes how an accepted script resolves
+  names; a script can still observe the option value itself, e.g. with `(get-option :loops-and-recursion)`.
 - **Hiding.** An inner scope may define a name that an outer scope already has. The inner one is used inside that
   scope.
 
