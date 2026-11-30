@@ -19,18 +19,23 @@ inclusion: true
 mata <command> [arguments]
 ```
 
-| Command                      | Effect                                                                |
-| ---------------------------- | --------------------------------------------------------------------- |
-| `mata script run SCRIPT …`   | Runs a `.matasc` file and reports its results                         |
-| `mata script check SCRIPT …` | Checks a `.matasc` file without running the operations                |
-| `mata script repl`           | Starts an interactive Mata Script session reading from standard input |
-| `mata nfa <operation> …`     | Performs one NFA operation directly, with automata as files           |
-| `mata nft <operation> …`     | Performs one NFT operation directly                                   |
-| `mata strings <operation> …` | Performs one string-solving operation directly                        |
-| `mata convert …`             | Converts automata between the `.mata`, DOT and regex formats          |
-| `mata formats`               | Lists the supported formats, language features and every operation    |
-| `mata version`               | Prints the versions of the command, of Mata Script and of the library |
-| `mata help [command]`        | Prints usage; `--help` works everywhere                               |
+| Command                      | Effect                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| `mata script run SCRIPT …`   | Runs a `.matasc` file and reports its results                                   |
+| `mata script check SCRIPT …` | Checks a `.matasc` file without running the operations                          |
+| `mata script repl`           | Starts an interactive Mata Script session reading from standard input           |
+| `mata nfa <operation> …`     | Performs one NFA operation directly, with automata as files                     |
+| `mata nft <operation> …`     | Performs one NFT operation directly                                             |
+| `mata strings <operation> …` | Performs one string-solving operation directly                                  |
+| `mata convert …`             | Converts automata between the `.mata`, DOT and regex formats                    |
+| `mata formats`               | Lists the supported formats, language features and every operation              |
+| `mata version`               | Prints the versions of the command, of Mata Script and of the library           |
+| `mata completions SHELL`     | Prints the completion script of `bash`, `zsh`, `fish`, `elvish` or `powershell` |
+| `mata help [command]`        | Prints usage; `--help` works everywhere, as on `mata nfa trim --help`           |
+
+The help, the completions and the manual pages (`man mata`, `man mata-nfa`, … in the `man` output of the Nix package)
+come from one definition of the command line. A usage error (an unknown option, a missing value, a value outside its
+choices) exits with status 2 and prints the usage of the command to standard error.
 
 `mata script run` is the entry point for whole computations; `mata nfa`, `mata nft`, `mata strings` and `mata convert`
 are for one operation whose script would be a single form. They share one executable, one Rust implementation and the

@@ -2,6 +2,13 @@
 
 //! The `mata` executable: maps `cli::Exit` to the process exit code.
 
+// Rust allocations use mimalloc (the `mimalloc` feature, on by default). C++ allocations in libmata already go
+// through mimalloc via MATA_USE_MIMALLOC; the crate's `override` feature is not enabled because it conflicts with
+// libstdc++ static initializers.
+#[cfg(all(feature = "mimalloc", not(target_arch = "wasm32")))]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// The stack the interpreter runs on, off WebAssembly. The parser, the checker, the evaluator and
 /// the drop of nested values each walk the depth of a script's nesting, which the limits of
 /// `mata-cli` report as errors long before the stack runs out, but the error has to arrive before

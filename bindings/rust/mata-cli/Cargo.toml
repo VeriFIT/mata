@@ -15,15 +15,29 @@ publish = false
 workspace = true
 
 [features]
+default = ["mimalloc"]
+## The default feature. Makes mimalloc the Rust global allocator. The C++ side of libmata already gets mimalloc via
+## the native build (MATA_USE_MIMALLOC), so static `override` from the Rust crate is not needed — and it conflicts with
+## libstdc++ static initializers (coredumps at `std::locale` setup with versions of the `override` feature that
+## pre-allocate before `main`).
+mimalloc = ["dep:mimalloc"]
 ## `mata_cli::web` and the `mata-playground-script` binary: the WebAssembly module of the website
 ## playground's Script mode, built for `wasm32-unknown-emscripten` (`just site script`).
 web = []
 
 [dependencies]
+# The command line: its parser, help, shell completions (`mata completions`), and manual pages
+#  (`mata generate-manpages`) come from one definition.
+clap = { version = "4.6.7", features = ["derive", "string", "wrap_help"] }
+clap_complete = "4"
+clap_mangen = "0.3.4"
 # `mata::lazy` (the `mata-lazy` crate) with the `Nfa`/`Nft` leaves of the `mata` crate's `lazy` feature.
 mata = { path = "../mata", features = ["lazy"] }
 # The `lazy:view`, `lazy:plan`, and `:plan` script interface reads and writes JSON plans.
 mata-lazy = { workspace = true, features = ["serde"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+mimalloc = { version = "0.1.52", optional = true }
 
 [[bin]]
 name = "mata"

@@ -1,7 +1,18 @@
 // Copyright (c) 2026 VeriFIT. GNU GPL v3. See LICENSE in the project root.
 
+//! The command line of `mata`. One clap definition gives the parser, `--help`, the shell completions
+//! (`mata completions`), and the manual pages (`mata generate-manpages`). The operations of `mata nfa`, `mata nft`,
+//! and `mata strings` are subcommands built from the operation catalogue at run time.
+
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+use clap::error::ErrorKind;
+use clap::{
+	Arg, ArgAction, ArgGroup, ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand,
+};
 
 use crate::eval::{Engine, Value};
 use crate::ops::Operation;
@@ -24,9 +35,27 @@ pub enum Exit {
 /// Runs the command given as the process arguments and returns its exit status.
 #[must_use]
 pub fn main() -> Exit {
-	let arguments: Vec<String> = std::env::args().skip(1).collect();
-	let result = dispatch(&arguments);
-	match result {
+	run(std::env::args_os())
+}
+
+/// Runs the command line `arguments`, the program name first, and returns its exit status.
+pub fn run<I, T>(arguments: I) -> Exit
+where
+	I: IntoIterator<Item = T>,
+	T: Into<OsString> + Clone,
+{
+	let matches = match command().try_get_matches_from(arguments) {
+		Ok(matches) => matches,
+		Err(error) => {
+			// Help and version text go to standard output, a usage error to standard error.
+			let _ = error.print();
+			return match error.kind() {
+				ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => Exit::Success,
+				_ => Exit::Usage,
+			};
+		}
+	};
+	match dispatch(&matches) {
 		Ok(exit) => exit,
 		Err(error) => {
 			eprintln!("mata: {}", error.render());
@@ -35,27 +64,257 @@ pub fn main() -> Exit {
 	}
 }
 
-fn dispatch(arguments: &[String]) -> Result<Exit, Error> {
-	let Some(command) = arguments.first() else {
-		crate::write_stdout(&format!("{}\n", main_help()))?;
-		return Ok(Exit::Success);
+#[derive(Parser)]
+#[command(
+	name = "mata",
+	version,
+	about = "Mata Script and single operations of the Mata automata library",
+	subcommand_required = true,
+	arg_required_else_help = true
+)]
+struct Cli {
+	#[command(subcommand)]
+	command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+	/// Run, check, or interactively evaluate a Mata Script
+	#[command(subcommand, display_order = 0)]
+	Script(ScriptCommand),
+	/// Convert automata between the .mata format, DOT, and regular expressions
+	#[command(display_order = 10, long_about = crate::convert::ABOUT)]
+	Convert(crate::convert::ConvertArgs),
+	/// List the supported formats, language features, and every operation
+	#[command(
+		display_order = 11,
+		long_about = "Writes one line per supported format, `format <name>`, one line per language feature, \
+		              `feature <name> implemented|not-implemented`, and one line per operation, \
+		              `operation <name> <operands>`."
+	)]
+	Formats,
+	/// Print the versions of this command, of the Mata Script language, and of the library
+	#[command(display_order = 12)]
+	Version,
+	/// Print the completion script of SHELL
+	#[command(display_order = 13)]
+	Completions {
+		/// The shell to complete for
+		shell: clap_complete::Shell,
+	},
+	/// Write the manual pages of `mata` into DIRECTORY
+	#[command(hide = true)]
+	GenerateManpages {
+		/// The directory to write `mata.1` and the pages of the subcommands into
+		directory: PathBuf,
+	},
+}
+
+#[derive(Subcommand)]
+enum ScriptCommand {
+	/// Run a Mata Script and write its results
+	#[command(long_about = RUN_ABOUT)]
+	Run(RunArgs),
+	/// Check a Mata Script without running it
+	#[command(long_about = CHECK_ABOUT)]
+	Check(CheckArgs),
+	/// Evaluate the Mata Script forms read from standard input
+	#[command(long_about = REPL_ABOUT)]
+	Repl(ReplArgs),
+}
+
+const RUN_ABOUT: &str = "Runs SCRIPT, a .matasc file or `-` for standard input, and writes its results.
+
+INPUT operands are positional inputs: they become $1, $2, … and `inputs`. An INPUT of `-` is standard input. \
+Command-line paths are relative to the current directory; paths written in the script are relative to the script's \
+directory.";
+
+const CHECK_ABOUT: &str = "Checks SCRIPT, a .matasc file or `-` for standard input, without loading an input or \
+running an operation. It writes `checked: <path>` to standard output and the report to standard error.";
+
+const REPL_ABOUT: &str = "Evaluates the Mata Script forms read from standard input and writes the value of every \
+top-level expression to the output stream; an automaton is shown by its size, and `print` shows it in full. An error \
+ends the current form only, and makes the session end with status 2.";
+
+#[derive(Args)]
+struct RunArgs {
+	/// The script file, instead of the SCRIPT operand
+	#[arg(long, value_name = "PATH", conflicts_with = "expression")]
+	script: Option<String>,
+	/// The script text, instead of a script file
+	#[arg(short, long, value_name = "TEXT")]
+	expression: Option<String>,
+	/// Bind the input at PATH to NAME, which is $NAME in the script
+	#[arg(long = "input", value_name = "NAME=PATH")]
+	inputs: Vec<String>,
+	/// Give the parameter NAME that the script declares with declare-param
+	#[arg(long = "param", value_name = "NAME=VALUE")]
+	params: Vec<String>,
+	/// Write the output to PATH instead of standard output; `-` is standard output
+	#[arg(short, long, value_name = "PATH")]
+	output: Option<String>,
+	/// Skip the static check: run forms until one fails at run time
+	#[arg(long)]
+	no_check: bool,
+	/// The script; with --script or --expression, the first INPUT instead
+	#[arg(value_name = "SCRIPT")]
+	operand: Option<String>,
+	/// The positional inputs
+	#[arg(value_name = "INPUT")]
+	positional: Vec<String>,
+}
+
+#[derive(Args)]
+#[command(group(ArgGroup::new("source").required(true).args(["operand", "script", "expression"])))]
+struct CheckArgs {
+	/// The script file, instead of the SCRIPT operand
+	#[arg(long, value_name = "PATH")]
+	script: Option<String>,
+	/// The script text, instead of a script file
+	#[arg(short, long, value_name = "TEXT")]
+	expression: Option<String>,
+	/// The script, a .matasc file or `-` for standard input
+	#[arg(value_name = "SCRIPT")]
+	operand: Option<String>,
+}
+
+#[derive(Args)]
+struct ReplArgs {
+	/// Write the values to PATH instead of standard output; `-` is standard output
+	#[arg(short, long, value_name = "PATH")]
+	output: Option<String>,
+}
+
+/// The namespaces of the operations that run as commands, with the kind of operation they hold.
+const DIRECT_NAMESPACES: [(&str, &str); 3] = [
+	("nfa", "NFA"),
+	("nft", "NFT"),
+	("strings", "string-solving"),
+];
+
+const DIRECT_ABOUT: &str = "An automaton operand is a file in the .mata format, or `-` for standard input; a file \
+with several automata gives one operand each. A Word operand is symbol names separated by spaces, a String operand is \
+the text itself, an Int operand a number, and a (List Int) operand numbers separated by commas or spaces. A query \
+exits 0 for true and 1 for false; its name may leave out the trailing `?`.";
+
+/// The whole command line: the derived commands and the operation commands.
+fn command() -> clap::Command {
+	let mut command = Cli::command().long_version(format!(
+		"{}\nMata Script {}\nlibmata {}",
+		env!("CARGO_PKG_VERSION"),
+		crate::version::LANGUAGE,
+		mata::sys::LIBRARY_VERSION
+	));
+	for (order, (namespace, kind)) in DIRECT_NAMESPACES.into_iter().enumerate() {
+		command = command.subcommand(direct_command(namespace, kind).display_order(order + 1));
+	}
+	command
+}
+
+/// `mata nfa`, `mata nft`, or `mata strings`, with one subcommand per operation of the namespace.
+fn direct_command(namespace: &'static str, kind: &str) -> clap::Command {
+	let mut command = clap::Command::new(namespace)
+		.about(format!(
+			"Perform one {kind} operation on automata in the .mata format"
+		))
+		.long_about(format!("Performs one {kind} operation. {DIRECT_ABOUT}"))
+		.subcommand_required(true)
+		.arg_required_else_help(true)
+		.subcommand_value_name("OPERATION")
+		.subcommand_help_heading("Operations");
+	let prefix = format!("{namespace}:");
+	for operation in crate::ops::OPERATIONS {
+		if let Some(name) = operation.name.strip_prefix(&prefix) {
+			command = command.subcommand(operation_command(name, operation));
+		}
+	}
+	command
+}
+
+/// The command of one operation. An operation whose operands a command line cannot give is hidden, and running it
+/// reports that it belongs in a script.
+fn operation_command(name: &'static str, operation: &Operation) -> clap::Command {
+	let operands = Arg::new("operands")
+		.value_name("OPERAND")
+		.num_args(0..)
+		.action(ArgAction::Append);
+	let Some(sorts) = direct_operand_sorts(operation) else {
+		return clap::Command::new(name)
+			.hide(true)
+			.arg(operands.allow_hyphen_values(true).trailing_var_arg(true));
 	};
-	match command.as_str() {
-		"help" | "--help" | "-h" => help(&arguments[1..]),
-		"formats" => {
+	let signature = operand_list(&sorts, operation);
+	let hints = operation_hints(operation);
+	// The listing of the namespace shows the operands; the hints are in the help of the operation.
+	let mut hint = Arg::new("hint")
+		.long("hint")
+		.value_name("NAME=VALUE")
+		.action(ArgAction::Append)
+		.help(format!(
+			"A hint or optional parameter of the operation: {}",
+			hints.join(", ")
+		));
+	if hints.is_empty() {
+		hint = hint.hide(true);
+	}
+	let mut command = clap::Command::new(name)
+		.about(signature.trim_start().to_owned())
+		.allow_negative_numbers(true)
+		.arg(operands.help(format!("The operands:{}", operand_list(&sorts, operation))))
+		.arg(
+			Arg::new("output")
+				.short('o')
+				.long("output")
+				.value_name("PATH")
+				.help(
+					"Write the result to PATH instead of standard output; `-` is standard output",
+				),
+		)
+		.arg(hint);
+	// A shell would read the `?` of a query as a pattern.
+	if let Some(query) = name.strip_suffix('?') {
+		command = command.alias(query);
+	}
+	command
+}
+
+fn dispatch(matches: &ArgMatches) -> Result<Exit, Error> {
+	if let Some((namespace, matches)) = matches.subcommand()
+		&& DIRECT_NAMESPACES.iter().any(|(name, _)| *name == namespace)
+	{
+		return direct(namespace, matches);
+	}
+	let cli = Cli::from_arg_matches(matches).map_err(|error| Error::plain(error.to_string()))?;
+	match cli.command {
+		Command::Script(ScriptCommand::Run(arguments)) => script_run(arguments),
+		Command::Script(ScriptCommand::Check(arguments)) => {
+			let source = script_source(arguments.operand, arguments.script, arguments.expression)?;
+			crate::scripts::check(&source)
+		}
+		Command::Script(ScriptCommand::Repl(arguments)) => {
+			crate::scripts::repl(arguments.output.as_deref())
+		}
+		Command::Convert(arguments) => {
+			crate::convert::main(&crate::convert::Options::from(arguments))
+		}
+		Command::Formats => {
 			crate::write_stdout(&formats())?;
 			Ok(Exit::Success)
 		}
-		"script" => script(&arguments[1..]),
-		"nfa" => direct(&arguments[1..], "nfa"),
-		"nft" => direct(&arguments[1..], "nft"),
-		"strings" => direct(&arguments[1..], "strings"),
-		"convert" => crate::convert::main(&arguments[1..]),
-		"version" | "--version" => {
+		Command::Version => {
 			crate::write_stdout(&version())?;
 			Ok(Exit::Success)
 		}
-		_ => Err(Error::plain(format!("unknown command '{command}'"))),
+		Command::Completions { shell } => {
+			let mut text = Vec::new();
+			clap_complete::generate(shell, &mut command(), "mata", &mut text);
+			crate::write_stdout(&String::from_utf8_lossy(&text))?;
+			Ok(Exit::Success)
+		}
+		Command::GenerateManpages { directory } => {
+			generate_manpages(&directory)?;
+			Ok(Exit::Success)
+		}
 	}
 }
 
@@ -69,154 +328,163 @@ fn version() -> String {
 	)
 }
 
-fn help(arguments: &[String]) -> Result<Exit, Error> {
-	let text = match arguments.first().map(String::as_str) {
-		None | Some("help") => format!("{}\n", main_help()),
-		Some("script") => match arguments.get(1).map(String::as_str) {
-			None => format!("{}\n", script_help()),
-			Some("run") => format!("{}\n", run_help()),
-			Some("check") => format!("{}\n", check_help()),
-			Some("repl") => format!("{}\n", repl_help()),
-			Some(other) => {
-				return Err(Error::plain(format!("unknown script subcommand '{other}'")));
-			}
-		},
-		Some(namespace @ ("nfa" | "nft" | "strings")) => direct_help(namespace),
-		Some("convert") => format!("{}\n", crate::convert::help()),
-		Some("formats") => format!("{}\n", formats_help()),
-		Some("version") => version(),
-		Some(other) => {
-			return Err(Error::plain(format!("unknown command '{other}'")));
-		}
-	};
-	crate::write_stdout(&text)?;
-	Ok(Exit::Success)
-}
-
-fn main_help() -> &'static str {
-	"usage: mata <command> [options]
-
-commands:
-  script run|check|repl    run, check, or interactively evaluate a Mata Script
-  nfa <operation> …        one NFA operation on automata in the .mata format
-  nft <operation> …        one NFT operation on automata in the .mata format
-  strings <operation> …    one string-solving operation on automata in the .mata format
-  convert [options]        convert automata between the .mata, DOT, and regex formats
-  formats                  list the supported formats, features, and every operation
-  version                  print the versions of this command, the language, and the library
-  help [command]           print this text, or the text of one command
-
-Every command accepts --help."
-}
-
-fn script_help() -> &'static str {
-	"usage: mata script <run|check|repl> [options] …
-
-  run SCRIPT [INPUT…]   run a Mata Script and write its results to the output stream
-  check [SCRIPT]        check a Mata Script without running it
-  repl                  evaluate the Mata Script forms read from standard input
-
-Every subcommand accepts --help."
-}
-
-fn run_help() -> &'static str {
-	"usage: mata script run [options] [SCRIPT] [INPUT…]
-
-runs SCRIPT, a .matasc file or `-` for standard input, and writes its results.
-
-options:
-  --script PATH       the script file, instead of the SCRIPT operand
-  --expression TEXT   the script text, instead of a script file
-  --input NAME=PATH   bind the input at PATH to NAME, which is $NAME in the script
-  --param NAME=VALUE  give the parameter NAME that the script declares with declare-param
-  --output PATH       write the output to PATH instead of standard output; `-` is standard output
-  --no-check          skip the static check: run forms until one fails at run time
-  --help              print this text
-  --                  every following argument is an operand
-
-INPUT operands are positional inputs: they become $1, $2, … and `inputs`. An INPUT
-of `-` is standard input. Command-line paths are relative to the current directory;
-paths written in the script are relative to the script's directory."
-}
-
-fn check_help() -> &'static str {
-	"usage: mata script check [options] [SCRIPT | --script PATH | --expression TEXT]
-
-checks SCRIPT, a .matasc file or `-` for standard input, without loading an input
-or running an operation. It writes `checked: <path>` to standard output and the
-report to standard error.
-
-options:
-  --script PATH       the script file, instead of the SCRIPT operand
-  --expression TEXT   the script text, instead of a script file
-  --help              print this text
-  --                  every following argument is an operand"
-}
-
-fn repl_help() -> &'static str {
-	"usage: mata script repl [--output PATH]
-
-evaluates the Mata Script forms read from standard input and writes the value
-of every top-level expression to the output stream; an automaton is shown by its
-size, and `print` shows it in full. An error ends the current form only, and makes
-the session end with status 2.
-
-options:
-  --output PATH   write the values to PATH instead of standard output; `-` is standard output
-  --help          print this text"
-}
-
-fn direct_help(namespace: &str) -> String {
-	let kind = match namespace {
-		"nft" => "NFT",
-		"strings" => "string-solving",
-		_ => "NFA",
-	};
-	let mut text = format!(
-		"usage: mata {namespace} <operation> [options] [OPERAND…]
-
-performs one {kind} operation. An automaton operand is a file in the .mata format,
-or `-` for standard input; a file with several automata gives one operand each.
-A Word operand is symbol names separated by spaces, a String operand is the text
-itself, an Int operand a number, and a (LIST INT) operand numbers separated by
-commas or spaces. A query exits 0 for true and 1 for false; its name may leave out
-the trailing `?`.
-
-options:
-  --output PATH        write the result to PATH instead of standard output; `-` is standard output
-  --hint NAME=VALUE    a hint or optional parameter of the operation, as `--hint algorithm=naive`
-  --help               print this text and the operations below
-  --                   every following argument is an operand
-
-operations:
-"
-	);
-	for operation in crate::ops::OPERATIONS {
-		if let Some(rest) = operation.name.strip_prefix(&format!("{namespace}:"))
-			&& direct_operand_sorts(operation).is_some()
-		{
-			write!(text, "  {rest}{}", operand_list(operation))
-				.expect("writing to a String cannot fail");
-			for hint in crate::ops::hints_of(operation.name) {
-				write!(text, " [--hint {}={}]", hint.name, hint.values.join("|"))
-					.expect("writing to a String cannot fail");
-			}
-			for parameter in crate::ops::optional_parameters_of(operation.name) {
-				write!(text, " [--hint {}={}]", parameter.name, parameter.sort)
-					.expect("writing to a String cannot fail");
-			}
-			text.push('\n');
-		}
+/// The hints and optional parameters an operation takes, as `NAME=VALUES`.
+fn operation_hints(operation: &Operation) -> Vec<String> {
+	let mut hints = Vec::new();
+	for hint in crate::ops::hints_of(operation.name) {
+		hints.push(format!("{}={}", hint.name, hint.values.join("|")));
 	}
-	text
+	for parameter in crate::ops::optional_parameters_of(operation.name) {
+		hints.push(format!("{}={}", parameter.name, parameter.sort));
+	}
+	hints
 }
 
-fn formats_help() -> &'static str {
-	"usage: mata formats
+/// Writes `mata.1` and one page per subcommand. The page of `mata nfa` and the like lists their operations, which
+/// have no pages of their own.
+fn generate_manpages(directory: &Path) -> Result<(), Error> {
+	fn generate(command: &clap::Command, directory: &Path) -> std::io::Result<()> {
+		if let Some((namespace, _)) = DIRECT_NAMESPACES
+			.iter()
+			.find(|(name, _)| *name == command.get_name())
+		{
+			return namespace_page(command, namespace, directory);
+		}
+		clap_mangen::Man::new(command.clone()).generate_to(directory)?;
+		for subcommand in command
+			.get_subcommands()
+			.filter(|subcommand| !subcommand.is_hide_set())
+		{
+			generate(subcommand, directory)?;
+		}
+		Ok(())
+	}
+	let mut command = command().disable_help_subcommand(true);
+	command.build();
+	std::fs::create_dir_all(directory)
+		.and_then(|()| generate(&command, directory))
+		.map_err(|e| {
+			Error::plain(format!(
+				"cannot write the manual pages into '{}': {e}",
+				directory.display()
+			))
+		})
+}
 
-writes one line per supported format, `format <name>`, one line per language
-feature, `feature <name> implemented|not-implemented`, and one line per
-operation, `operation <name> <operands>`."
+/// The page of `mata nfa` and the like: the sections of `clap_mangen`, with an OPERATIONS section in place of the
+/// subcommands, which would refer to pages that do not exist.
+fn namespace_page(
+	command: &clap::Command,
+	namespace: &str,
+	directory: &Path,
+) -> std::io::Result<()> {
+	use clap_mangen::roff::{Roff, bold, roman};
+	let man = clap_mangen::Man::new(command.clone());
+	let mut page = Vec::new();
+	man.render_title(&mut page)?;
+	man.render_name_section(&mut page)?;
+	man.render_synopsis_section(&mut page)?;
+	man.render_description_section(&mut page)?;
+	man.render_options_section(&mut page)?;
+	let mut roff = Roff::new();
+	roff.control("SH", ["OPERATIONS"]);
+	for subcommand in command
+		.get_subcommands()
+		.filter(|subcommand| !subcommand.is_hide_set())
+	{
+		let operation = crate::ops::operation(&format!("{namespace}:{}", subcommand.get_name()))
+			.expect("the subcommands of a namespace are its operations");
+		let about = subcommand
+			.get_about()
+			.map(ToString::to_string)
+			.unwrap_or_default();
+		roff.control("TP", []);
+		roff.text([bold(subcommand.get_name()), roman(format!(" {about}"))]);
+		let hints = operation_hints(operation);
+		roff.text([roman(if hints.is_empty() {
+			"No hints.".to_owned()
+		} else {
+			format!("--hint {}", hints.join(", --hint "))
+		})]);
+	}
+	roff.to_writer(&mut page)?;
+	if command.get_version().is_some() || command.get_long_version().is_some() {
+		man.render_version_section(&mut page)?;
+	}
+	std::fs::write(directory.join(man.get_filename()), page)
+}
+
+fn script_run(arguments: RunArgs) -> Result<Exit, Error> {
+	let RunArgs {
+		script,
+		expression,
+		inputs: named,
+		params,
+		output,
+		no_check,
+		operand,
+		mut positional,
+	} = arguments;
+	// With the script given by an option, the first operand is an input.
+	let operand = if script.is_some() || expression.is_some() {
+		positional.splice(0..0, operand);
+		None
+	} else {
+		operand
+	};
+	let source = script_source(operand, script, expression)?;
+	let mut inputs = Inputs {
+		positional,
+		named: HashMap::new(),
+		parameters: HashMap::new(),
+		time_limit: None,
+	};
+	for pair in &named {
+		insert_pair(&mut inputs.named, pair, "--input")?;
+	}
+	for pair in &params {
+		insert_pair(&mut inputs.parameters, pair, "--param")?;
+	}
+	crate::scripts::run(&source, inputs, output.as_deref(), !no_check)
+}
+
+/// The script given as `SCRIPT`, `--script PATH`, or `--expression TEXT`.
+fn script_source(
+	operand: Option<String>,
+	path: Option<String>,
+	expression: Option<String>,
+) -> Result<Source, Error> {
+	match (operand.or(path), expression) {
+		(Some(path), None) if path == "-" => Ok(Source::Stdin),
+		(Some(path), None) => Ok(Source::File(path)),
+		(None, Some(text)) => Ok(Source::Expression(text)),
+		(None, None) => Err(Error::plain(
+			"no script given; give SCRIPT, --script PATH, or --expression TEXT".into(),
+		)),
+		(Some(_), Some(_)) => Err(Error::plain(
+			"give the script once, as SCRIPT, --script, or --expression".into(),
+		)),
+	}
+}
+
+/// `NAME=VALUE` of `--input`, `--param`, or `--hint`, with a name each may give once.
+pub(crate) fn insert_pair(
+	pairs: &mut HashMap<String, String>,
+	text: &str,
+	option: &str,
+) -> Result<(), Error> {
+	let (name, value) = text
+		.split_once('=')
+		.ok_or_else(|| Error::plain(format!("{option} needs NAME=VALUE, found '{text}'")))?;
+	if name.is_empty() {
+		return Err(Error::plain(format!(
+			"{option} needs a name, found '{text}'"
+		)));
+	}
+	if pairs.insert(name.to_owned(), value.to_owned()).is_some() {
+		return Err(Error::plain(format!("{option} {name} given twice")));
+	}
+	Ok(())
 }
 
 /// The operand sorts an operation takes from the command line, `None` for an operation whose operands
@@ -246,13 +514,10 @@ fn direct_operand_sorts(operation: &Operation) -> Option<Vec<&'static str>> {
 	Some(sorts)
 }
 
-/// The operands of an operation, as `--help` lists them.
-fn operand_list(operation: &Operation) -> String {
-	let Some(sorts) = direct_operand_sorts(operation) else {
-		return String::new();
-	};
+/// The operands of an operation, as its help lists them.
+fn operand_list(sorts: &[&str], operation: &Operation) -> String {
 	let mut text = String::new();
-	for sort in &sorts {
+	for sort in sorts {
 		write!(text, " {}", sort.to_uppercase()).expect("writing to a String cannot fail");
 	}
 	if operation.maximum.is_none()
@@ -305,283 +570,28 @@ fn formats() -> String {
 	text
 }
 
-fn script(arguments: &[String]) -> Result<Exit, Error> {
-	let Some(subcommand) = arguments.first() else {
-		return Err(Error::plain(
-			"expected 'run', 'check', or 'repl' after 'script'".into(),
-		));
-	};
-	match subcommand.as_str() {
-		"run" => script_run(&arguments[1..]),
-		"check" => script_check(&arguments[1..]),
-		"repl" => script_repl(&arguments[1..]),
-		"--help" | "-h" => {
-			crate::write_stdout(&format!("{}\n", script_help()))?;
-			Ok(Exit::Success)
-		}
-		_ => Err(Error::plain(format!(
-			"unknown script subcommand '{subcommand}'"
-		))),
-	}
-}
-
-/// The value of an option such as `--input`, which takes the next argument.
-fn option_value<'a>(
-	arguments: &'a [String],
-	index: usize,
-	option: &str,
-) -> Result<&'a String, Error> {
-	arguments
-		.get(index)
-		.ok_or_else(|| Error::plain(format!("{option} needs a value")))
-}
-
-/// `NAME=VALUE` of `--input`, `--param`, or `--hint`, with a name each may give once.
-pub(crate) fn insert_pair(
-	pairs: &mut HashMap<String, String>,
-	text: &str,
-	option: &str,
-) -> Result<(), Error> {
-	let (name, value) = text
-		.split_once('=')
-		.ok_or_else(|| Error::plain(format!("{option} needs NAME=VALUE, found '{text}'")))?;
-	if name.is_empty() {
-		return Err(Error::plain(format!(
-			"{option} needs a name, found '{text}'"
-		)));
-	}
-	if pairs.insert(name.to_owned(), value.to_owned()).is_some() {
-		return Err(Error::plain(format!("{option} {name} given twice")));
-	}
-	Ok(())
-}
-
-/// The script given as `SCRIPT`, `--script PATH`, or `--expression TEXT`: exactly one of them.
-#[derive(Default)]
-struct ScriptChoice {
-	operand: Option<String>,
-	path: Option<String>,
-	expression: Option<String>,
-}
-
-impl ScriptChoice {
-	fn source(self) -> Result<Source, Error> {
-		match (self.operand, self.path, self.expression) {
-			(Some(path), None, None) | (None, Some(path), None) if path == "-" => Ok(Source::Stdin),
-			(Some(path), None, None) | (None, Some(path), None) => Ok(Source::File(path)),
-			(None, None, Some(text)) => Ok(Source::Expression(text)),
-			(None, None, None) => Err(Error::plain(
-				"no script given; give SCRIPT, --script PATH, or --expression TEXT".into(),
-			)),
-			_ => Err(Error::plain(
-				"give the script once, as SCRIPT, --script, or --expression".into(),
-			)),
-		}
-	}
-
-	fn given(&self) -> bool {
-		self.operand.is_some() || self.path.is_some() || self.expression.is_some()
-	}
-}
-
-fn script_run(arguments: &[String]) -> Result<Exit, Error> {
-	let mut choice = ScriptChoice::default();
-	let mut output = None;
-	let mut checked = true;
-	let mut inputs = Inputs {
-		positional: Vec::new(),
-		named: HashMap::new(),
-		parameters: HashMap::new(),
-		time_limit: None,
-	};
-	let mut separator = false;
-	let mut index = 0;
-	while index < arguments.len() {
-		let argument = &arguments[index];
-		index += 1;
-		if separator {
-			if choice.given() {
-				inputs.positional.push(argument.clone());
-			} else {
-				choice.operand = Some(argument.clone());
-			}
-			continue;
-		}
-		match argument.as_str() {
-			"--" => separator = true,
-			"--expression" | "-e" => {
-				choice.expression = Some(option_value(arguments, index, "--expression")?.clone());
-				index += 1;
-			}
-			"--script" => {
-				choice.path = Some(option_value(arguments, index, "--script")?.clone());
-				index += 1;
-			}
-			"--output" | "-o" => {
-				output = Some(option_value(arguments, index, "--output")?.clone());
-				index += 1;
-			}
-			"--no-check" => checked = false,
-			"--input" => {
-				insert_pair(
-					&mut inputs.named,
-					option_value(arguments, index, "--input")?,
-					"--input",
-				)?;
-				index += 1;
-			}
-			"--param" => {
-				insert_pair(
-					&mut inputs.parameters,
-					option_value(arguments, index, "--param")?,
-					"--param",
-				)?;
-				index += 1;
-			}
-			"--help" | "-h" => {
-				crate::write_stdout(&format!("{}\n", run_help()))?;
-				return Ok(Exit::Success);
-			}
-			_ if argument.starts_with("--") => {
-				return Err(Error::plain(format!("unknown option '{argument}'")));
-			}
-			_ if !choice.given() => choice.operand = Some(argument.clone()),
-			_ => inputs.positional.push(argument.clone()),
-		}
-	}
-	let source = choice.source()?;
-	crate::scripts::run(&source, inputs, output.as_deref(), checked)
-}
-
-fn script_check(arguments: &[String]) -> Result<Exit, Error> {
-	let mut choice = ScriptChoice::default();
-	let mut separator = false;
-	let mut index = 0;
-	while index < arguments.len() {
-		let argument = &arguments[index];
-		index += 1;
-		if separator || argument == "-" || !argument.starts_with('-') {
-			if choice.given() {
-				return Err(Error::plain(format!(
-					"unexpected argument '{argument}'; check takes no inputs"
-				)));
-			}
-			choice.operand = Some(argument.clone());
-			continue;
-		}
-		match argument.as_str() {
-			"--expression" | "-e" => {
-				choice.expression = Some(option_value(arguments, index, "--expression")?.clone());
-				index += 1;
-			}
-			"--script" => {
-				choice.path = Some(option_value(arguments, index, "--script")?.clone());
-				index += 1;
-			}
-			"--help" | "-h" => {
-				crate::write_stdout(&format!("{}\n", check_help()))?;
-				return Ok(Exit::Success);
-			}
-			"--" => separator = true,
-			_ => return Err(Error::plain(format!("unknown option '{argument}'"))),
-		}
-	}
-	crate::scripts::check(&choice.source()?)
-}
-
-fn script_repl(arguments: &[String]) -> Result<Exit, Error> {
-	let mut output = None;
-	let mut index = 0;
-	while index < arguments.len() {
-		let argument = &arguments[index];
-		index += 1;
-		match argument.as_str() {
-			"--output" | "-o" => {
-				output = Some(option_value(arguments, index, "--output")?.clone());
-				index += 1;
-			}
-			"--help" | "-h" => {
-				crate::write_stdout(&format!("{}\n", repl_help()))?;
-				return Ok(Exit::Success);
-			}
-			_ if argument.starts_with("--") => {
-				return Err(Error::plain(format!("unknown option '{argument}'")));
-			}
-			_ => {
-				return Err(Error::plain(format!(
-					"unexpected argument '{argument}'; a session takes no inputs"
-				)));
-			}
-		}
-	}
-	crate::scripts::repl(output.as_deref())
-}
-
-/// The catalogue operation `mata nfa NAME` or `mata nft NAME` names; a query may leave out its `?`,
-/// which a shell would otherwise read as a pattern.
-fn direct_operation(namespace: &str, name: &str) -> Result<&'static Operation, Error> {
-	let full = format!("{namespace}:{name}");
-	crate::ops::operation(&full)
-		.or_else(|| {
-			(!name.ends_with('?'))
-				.then(|| crate::ops::operation(&format!("{full}?")))
-				.flatten()
-		})
-		.ok_or_else(|| Error::plain(format!("unknown operation '{full}'")))
-}
-
-fn direct(arguments: &[String], namespace: &str) -> Result<Exit, Error> {
-	let Some(name) = arguments.first() else {
-		return Err(Error::plain(format!(
-			"expected an operation after 'mata {namespace}'"
-		)));
-	};
-	if name == "--help" || name == "-h" {
-		crate::write_stdout(&direct_help(namespace))?;
-		return Ok(Exit::Success);
-	}
-	let operation = direct_operation(namespace, name)?;
+fn direct(namespace: &str, matches: &ArgMatches) -> Result<Exit, Error> {
+	let (name, matches) = matches
+		.subcommand()
+		.expect("clap requires the operation of a namespace");
+	let operation = crate::ops::operation(&format!("{namespace}:{name}"))
+		.expect("the subcommands of a namespace are its operations");
 	let Some(sorts) = direct_operand_sorts(operation) else {
 		return Err(Error::plain(format!(
 			"operation '{}' takes operands that a command line cannot give; use it in a script",
 			operation.name
 		)));
 	};
-	let mut operands = Vec::new();
-	let mut output = None;
+	let operands: Vec<String> = matches
+		.get_many::<String>("operands")
+		.into_iter()
+		.flatten()
+		.cloned()
+		.collect();
+	let output = matches.get_one::<String>("output");
 	let mut hints = HashMap::new();
-	let mut separator = false;
-	let mut index = 1;
-	while index < arguments.len() {
-		let argument = &arguments[index];
-		index += 1;
-		if separator {
-			operands.push(argument.clone());
-			continue;
-		}
-		match argument.as_str() {
-			"--" => separator = true,
-			"--output" | "-o" => {
-				output = Some(option_value(arguments, index, "--output")?.clone());
-				index += 1;
-			}
-			"--hint" => {
-				insert_pair(
-					&mut hints,
-					option_value(arguments, index, "--hint")?,
-					"--hint",
-				)?;
-				index += 1;
-			}
-			"--help" | "-h" => {
-				crate::write_stdout(&direct_help(namespace))?;
-				return Ok(Exit::Success);
-			}
-			_ if argument.starts_with("--") => {
-				return Err(Error::plain(format!("unknown option '{argument}'")));
-			}
-			_ => operands.push(argument.clone()),
-		}
+	for hint in matches.get_many::<String>("hint").into_iter().flatten() {
+		insert_pair(&mut hints, hint, "--hint")?;
 	}
 	let mut engine = Engine::new();
 	let values = direct_values(&mut engine, operation, &sorts, &operands)?;
@@ -595,7 +605,7 @@ fn direct(arguments: &[String], namespace: &str) -> Result<Exit, Error> {
 	hints.sort();
 	let value = crate::ops::call(operation.name, values, &hints, &mut engine)?;
 	let text = display_value(&value, &engine);
-	match output.as_deref() {
+	match output.map(String::as_str) {
 		None | Some("-") => engine.emit(&text)?,
 		Some(path) => std::fs::write(path, text)
 			.map_err(|e| Error::plain(format!("cannot write '{path}': {e}")))?,

@@ -104,26 +104,61 @@ fn stderr(output: &Output) -> String {
 	String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
+/// Whether a line of `text` consists of `words`, however the help aligns them into columns.
+fn lists(text: &str, words: &str) -> bool {
+	let words: Vec<&str> = words.split_whitespace().collect();
+	text.lines()
+		.any(|line| line.split_whitespace().collect::<Vec<_>>() == words)
+}
+
+/// `text` with every run of whitespace made one space, so that a phrase the help wraps still matches.
+fn one_line(text: &str) -> String {
+	text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 #[test]
 fn help_lists_the_commands_and_ends_with_a_newline() {
 	let output = mata(["--help"]);
 	assert_eq!(status(&output), 0);
 	let text = stdout(&output);
-	assert!(text.contains("usage: mata <command>"), "{text}");
-	assert!(text.contains("script run|check|repl"), "{text}");
+	assert!(text.contains("Usage: mata <COMMAND>"), "{text}");
+	assert!(
+		lists(
+			&text,
+			"script Run, check, or interactively evaluate a Mata Script"
+		),
+		"{text}"
+	);
+	assert!(
+		lists(
+			&text,
+			"nfa Perform one NFA operation on automata in the .mata format"
+		),
+		"{text}"
+	);
+	assert!(!text.contains("generate-manpages"), "{text}");
 	assert!(
 		text.ends_with('\n'),
 		"the help text ends with a newline: {text:?}"
 	);
 	assert!(stderr(&output).is_empty(), "{}", stderr(&output));
+
+	// Without a command, the help goes to standard error as a usage error.
+	let output = mata(Vec::<&str>::new());
+	assert_eq!(status(&output), 2);
+	assert!(
+		stderr(&output).contains("Usage: mata <COMMAND>"),
+		"{}",
+		stderr(&output)
+	);
 }
 
 #[test]
 fn subcommand_help_documents_the_options() {
 	let text = stdout(&mata(["help", "script", "run"]));
-	assert!(text.contains("--expression TEXT"), "{text}");
-	assert!(text.contains("--input NAME=PATH"), "{text}");
-	assert!(text.contains("--output PATH"), "{text}");
+	assert!(text.contains("--expression <TEXT>"), "{text}");
+	assert!(text.contains("--input <NAME=PATH>"), "{text}");
+	assert!(text.contains("--output <PATH>"), "{text}");
 
 	let text = stdout(&mata(["script", "check", "--help"]));
 	assert!(text.contains("checked: <path>"), "{text}");
@@ -134,17 +169,45 @@ fn nfa_help_lists_only_the_operations_a_command_line_can_call() {
 	let output = mata(["nfa", "--help"]);
 	assert_eq!(status(&output), 0);
 	let text = stdout(&output);
-	assert!(text.contains("\n  trim NFA\n"), "{text}");
+	assert!(lists(&text, "trim NFA"), "{text}");
 	assert!(
-		text.contains("\n  union-nondeterministic NFA NFA [NFA…]\n"),
+		lists(&text, "union-nondeterministic NFA NFA [NFA…]"),
 		"{text}"
 	);
-	assert!(
-		text.contains("\n  included? NFA NFA [--hint algorithm=antichains|naive]\n"),
-		"{text}"
-	);
+	assert!(lists(&text, "included? NFA NFA"), "{text}");
 	assert!(!text.contains("literal"), "{text}");
 	assert!(!text.contains("list:"), "{text}");
+	let text = stdout(&mata(["nfa", "included?", "--help"]));
+	assert!(text.contains("algorithm=antichains|naive"), "{text}");
+}
+
+#[test]
+fn the_manual_pages_and_the_completions_come_from_the_command_line() {
+	let workspace = Workspace::new("manpages");
+	let directory = workspace.path.join("man");
+	let output = mata(["generate-manpages".as_ref(), directory.as_os_str()]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let page = std::fs::read_to_string(directory.join("mata-script-run.1"))
+		.expect("the page of `script run`");
+	assert!(page.contains("expression"), "{page}");
+	let page = std::fs::read_to_string(directory.join("mata-nfa.1")).expect("the page of `nfa`");
+	// roff writes a hyphen as `\-`.
+	assert!(
+		page.contains("\\fBunion\\-nondeterministic\\fR NFA NFA"),
+		"{page}"
+	);
+	assert!(page.contains("algorithm=antichains|naive"), "{page}");
+	assert!(directory.join("mata.1").is_file());
+	// The operations are listed on the page of their namespace, not on pages of their own.
+	assert!(!directory.join("mata-nfa-trim.1").exists());
+
+	let output = mata(["completions", "bash"]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	assert!(
+		stdout(&output).contains("union-nondeterministic"),
+		"{}",
+		stdout(&output)
+	);
 }
 
 #[test]
@@ -561,7 +624,11 @@ fn convert_rejects_regex_output_for_a_transducer() {
 
 	let output = mata(["convert", "--from", "regex", "--to", "mata", "-"]);
 	assert_eq!(status(&output), 2);
-	assert_eq!(stderr(&output), "mata: unknown format 'regex' for --from\n");
+	assert!(
+		stderr(&output).contains("invalid value 'regex' for '--from <FROM>'"),
+		"{}",
+		stderr(&output)
+	);
 }
 
 #[test]
@@ -1321,7 +1388,7 @@ fn script_check_takes_short_options_and_a_separator() {
 	let output = mata(["script", "check", "-h"]);
 	assert_eq!(status(&output), 0, "{}", stderr(&output));
 	assert!(
-		stdout(&output).starts_with("usage: mata script check"),
+		stdout(&output).contains("Usage: mata script check"),
 		"{}",
 		stdout(&output)
 	);
@@ -1332,7 +1399,7 @@ fn script_check_takes_short_options_and_a_separator() {
 	let output = mata(["script", "check", "-x"]);
 	assert_eq!(status(&output), 2);
 	assert!(
-		stderr(&output).contains("unknown option '-x'"),
+		stderr(&output).contains("unexpected argument '-x'"),
 		"{}",
 		stderr(&output)
 	);
@@ -2229,12 +2296,10 @@ fn optional_parameters_are_keyword_arguments_of_their_sort() {
 		stderr(&bad),
 		"mata: :use-epsilon of nfa:concatenate must be of sort Bool, not \"maybe\"\n"
 	);
-	let help = mata(["nfa", "--help"]);
-	assert!(
-		stdout(&help).contains("concatenate NFA NFA [NFA…] [--hint use-epsilon=Bool]"),
-		"{}",
-		stdout(&help)
-	);
+	let help = stdout(&mata(["nfa", "--help"]));
+	assert!(lists(&help, "concatenate NFA NFA [NFA…]"), "{help}");
+	let help = stdout(&mata(["nfa", "concatenate", "--help"]));
+	assert!(help.contains("use-epsilon=Bool"), "{help}");
 }
 
 // NFA operations served by the bridge functions added with them
@@ -2434,13 +2499,10 @@ fn nfa_queries_of_the_whole_bridge_report_their_words() {
 	let flat = mata(["nfa", "flat?", &a]);
 	assert_eq!((status(&flat), stdout(&flat)), (0, "true\n".to_owned()));
 
-	let help = mata(["nfa", "--help"]);
+	let help = stdout(&mata(["nfa", "product", "--help"]));
 	assert!(
-		stdout(&help).contains(
-			"product NFA NFA [--hint final-condition=String] [--hint first-epsilon=Symbol]"
-		),
-		"{}",
-		stdout(&help)
+		one_line(&help).contains("final-condition=String, first-epsilon=Symbol"),
+		"{help}"
 	);
 }
 
@@ -2571,13 +2633,10 @@ fn nft_operations_take_their_optional_parameters_as_keywords() {
 		stderr(&direct)
 	);
 
-	let help = mata(["nft", "--help"]);
+	let help = stdout(&mata(["nft", "in-language?", "--help"]));
 	assert!(
-		stdout(&help).contains(
-			"in-language? NFT WORD [--hint match-prefix=Bool] [--hint has-epsilon-cycles=Bool]"
-		),
-		"{}",
-		stdout(&help)
+		one_line(&help).contains("match-prefix=Bool, has-epsilon-cycles=Bool"),
+		"{help}"
 	);
 }
 
@@ -2784,7 +2843,7 @@ fn strings_direct_commands_read_an_automaton_from_a_file() {
 
 	let help = mata(["strings", "--help"]);
 	assert!(
-		stdout(&help).contains("\n  get-accepted-symbols NFA\n"),
+		lists(&stdout(&help), "get-accepted-symbols NFA"),
 		"{}",
 		stdout(&help)
 	);
@@ -3264,7 +3323,7 @@ fn a_direct_nft_apply_takes_an_automaton_operand() {
 	let nft = workspace.file("t.mata", NFT);
 	let nfa = workspace.file("a.mata", NFA);
 	let help = stdout(&mata(["nft", "--help"]));
-	assert!(help.contains("\n  apply NFT NFA\n"), "{help}");
+	assert!(lists(&help, "apply NFT NFA"), "{help}");
 	let output = mata(["nft", "apply", &nft, &nfa]);
 	assert_eq!(status(&output), 0, "{}", stderr(&output));
 	assert!(
