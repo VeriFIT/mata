@@ -103,8 +103,8 @@ make release MATA_USE_MIMALLOC=OFF
 
 A build that cannot fetch (`FETCHCONTENT_FULLY_DISCONNECTED=ON`, as in Nix) needs mimalloc installed or the option
 off. The allocator applies to the final executable, so consumers linking `libmata.a` without the exported CMake target
-must also link mimalloc themselves. The `mata` command of the Rust bindings links it through the `mimalloc` crate,
-which its default `mimalloc` feature enables.
+must also link mimalloc themselves. The Rust bindings link it themselves: statically when mimalloc's static library is
+installed, shared otherwise.
 A measurement over Mata operations on the automata-lib-bench TACAS'24 experiments and selected NFT programs reduced total runtime by 26.6%; the effect varies by workload.
 
 Independently of the global allocator, Mata chooses how it allocates the heap blocks of `Delta` (the transitions of
