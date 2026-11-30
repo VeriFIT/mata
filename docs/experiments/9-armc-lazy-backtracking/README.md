@@ -45,8 +45,8 @@ helped only the small token-copying counterexample and was not generally useful.
 | burns-broken  | unminimized    |    15/15 |       > 5 s |
 | burns-broken  | lazy           |    15/15 |       > 5 s |
 | burns-broken  | early fixpoint |     0/15 |   40.816 ms |
-| rtl           | base           |     0/15 |   12.071 ms |
-| rtl           | early fixpoint |     0/15 |   11.618 ms |
+| rtl           | base           |     0/15 |   10.782 ms |
+| rtl           | early fixpoint |     0/15 |   11.089 ms |
 | token-copying | base           |     0/15 |    6.691 ms |
 | token-copying | unminimized    |     0/15 |    6.565 ms |
 | token-copying | lazy           |     0/15 |    6.472 ms |
@@ -57,9 +57,9 @@ backtracking times out on both Burns variants. Early checking adds one inclusion
 the final collapse, which loses on both Burns models. Lazy backtracking saves about 0.145 ms in median `backtrack` time
 on token copying (0.409 ms to 0.264 ms), but only about 0.219 ms in median whole-process time and does not generalize.
 
-The RTL rows were measured with an earlier safe expression that accepted every valid configuration, including the bad
-`srh`. With the corrected expression now in [`harness.py`](harness.py), the current `armc.matasc` reaches the same
-`safe, length 1` verdict after the same rounds.
+The RTL rows are fresh measurements with the corrected safe expression, which is disjoint from the documented bad
+language and excludes `srh`. Both variants use the loop-based `armc.matasc` and reach `safe, length 1` with no
+timeouts; early checking is slower here as well as on Burns.
 
 ## Reproducing
 
