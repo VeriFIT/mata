@@ -8,3 +8,6 @@ libmata.cpp
 **/*.pdf
 MANIFEST
 virtenv
+# The shared libmata that an in-place `build_ext` copies next to the modules.
+libmata/libmata.so.*
+libmata/libmata.*.dylib

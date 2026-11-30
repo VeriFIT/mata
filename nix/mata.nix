@@ -15,13 +15,14 @@
       };
       mata = mataGcc;
 
+      # The Python modules share one libmata (`setup.py` ships it in the package), so they link a shared build.
       mataPyGcc = pkgs.callPackage ./mata-py.nix {
         inherit version;
-        mata = mataGcc;
+        mata = mataGcc.override { shared = true; };
       };
       mataPyClang = pkgs.callPackage ./mata-py.nix {
         inherit version;
-        mata = mataClang;
+        mata = mataClang.override { shared = true; };
         stdenv = pkgs.clangStdenv;
       };
       mataPy = mataPyGcc;

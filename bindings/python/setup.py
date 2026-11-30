@@ -56,6 +56,17 @@ if platform.system() == "Darwin":
     extra_compile_args.append("-mmacosx-version-min=13.3")
 
 
+def _runtime_path_args(module: str) -> list[str]:
+    """Linker arguments that find the shared libmata in the `libmata` package directory from the module's directory.
+
+    All modules share one libmata, so they share its state too (e.g. the selected allocator of `Delta`), and an
+    automaton made by one module is safe to change and free in another.
+    """
+    depth = module.count(".") - 1
+    origin = "@loader_path" if platform.system() == "Darwin" else "$ORIGIN"
+    return [f"-Wl,-rpath,{origin}{'/..' * depth}"]
+
+
 extensions = [
     Extension(
         f"libmata.{pkg}",
@@ -65,6 +76,7 @@ extensions = [
         library_dirs=project_library_dirs,
         language="c++",
         extra_compile_args=extra_compile_args,
+        extra_link_args=_runtime_path_args(f"libmata.{pkg}"),
     )
     for pkg in (
         "nfa.nfa",
@@ -128,6 +140,18 @@ class build_ext(_build_ext):
     def run(self):
         self.execute(_build_mata, (), msg="Building libmata library")
         _build_ext.run(self)
+        self.execute(self._copy_libmata, (), msg="Copying libmata into the package")
+
+    def _copy_libmata(self):
+        """Copies the shared libmata, under its soname, next to the modules that load it through their rpath."""
+        library_dir = os.path.join(src_dir, mata_build_dir, "src")
+        soname = re.compile(r"libmata\.\d+\.\d+\.dylib" if platform.system() == "Darwin" else r"libmata\.so\.\d+\.\d+")
+        names = [name for name in os.listdir(library_dir) if soname.fullmatch(name)]
+        if len(names) != 1:
+            raise RuntimeError(f"expected one shared libmata in {library_dir}, found {names}")
+        package_dir = os.path.dirname(self.get_ext_fullpath("libmata.utils"))
+        os.makedirs(package_dir, exist_ok=True)
+        shutil.copyfile(os.path.join(library_dir, names[0]), os.path.join(package_dir, names[0]))
 
 
 def get_version():
@@ -178,7 +202,7 @@ def _build_mata():
     `build-system.requires`, `make` cannot come from PyPI. Installing a wheel needs neither.
     """
     with subprocess.Popen(
-        shlex.split(f"make release-lib BUILD_DIR={mata_build_dir}"),
+        shlex.split(f"make release-lib BUILD_DIR={mata_build_dir} BUILD_SHARED_LIBS=ON"),
         cwd=src_dir,
         bufsize=1,
         universal_newlines=True,

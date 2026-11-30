@@ -207,6 +207,9 @@ Finally, you can verify the binding woks as expected by running the test suite:
 make -C bindings/python test
 ```
 
+The build compiles Mata as a shared library and ships it inside the `libmata` package, where all extension modules load
+the same copy. They therefore share Mata's process-wide state, such as the `MATA_DELTA_ALLOCATOR` selection.
+
 ## Rust binding {#rust-binding}
 
 Mata offers bindings of its library to Rust in [`bindings/rust`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/): the crate [`mata`](https://crates.io/crates/mata) with a safe API, and the crate [`mata-sys`](https://crates.io/crates/mata-sys), which builds the library. They need Rust 1.95 or newer besides the requirements of the library. The module `mata::lazy` (the crate [`mata-lazy`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/mata-lazy/)) checks combinations of NFAs and NFTs for emptiness lazily, and the module `mata::logic` (the crate [`mata-logic`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/mata-logic/)) decides formulas encoded in automata on top of it. The same workspace builds the [`mata` command](https://mata.pages.fit.vutbr.cz/), the command-line interpreter of Mata Script; see [`bindings/rust/README.md`](https://github.com/VeriFIT/mata/blob/devel/bindings/rust/README.md).
