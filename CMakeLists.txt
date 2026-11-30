@@ -127,7 +127,14 @@ if (MATA_USE_MIMALLOC)
 	if (NOT TARGET mimalloc-static AND NOT TARGET mimalloc)
 		find_package (mimalloc QUIET)
 	endif ()
-	if (TARGET mimalloc-static)
+	# Static mimalloc uses initial-exec TLS, which fails when Python dlopens a shared libmata.
+	# macOS is the exception: its dynamic mimalloc overrides the host process's default malloc zone.
+	if (BUILD_SHARED_LIBS
+		AND NOT APPLE
+		AND TARGET mimalloc
+	)
+		set (MATA_MIMALLOC_TARGET mimalloc)
+	elseif (TARGET mimalloc-static)
 		set (MATA_MIMALLOC_TARGET mimalloc-static)
 	elseif (TARGET mimalloc)
 		if (BUILD_SHARED_LIBS AND APPLE)
