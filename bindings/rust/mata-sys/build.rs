@@ -77,12 +77,60 @@ fn main() {
 
 	println!("cargo::rustc-link-search=native={}", lib.display());
 	println!("cargo::rustc-link-lib=static=mata");
+	// `libmata` links mimalloc PRIVATE, so a static `libmata.a` does not carry it: without this,
+	//  a consumer that links the archive directly (like this crate) keeps the default allocator.
+	//  Emscripten builds mimalloc OFF (see `build_mata`); the option is recorded in `mata/config.hh`.
+	if !emscripten && mimalloc_installed(&include) {
+		if let Some(dir) = mimalloc_lib_dir() {
+			println!("cargo::rustc-link-search=native={}", dir.display());
+			println!("cargo::rustc-link-lib=static=mimalloc");
+		} else {
+			fail(
+				"the Mata in this prefix was built with MATA_USE_MIMALLOC=ON, but mimalloc's static \
+                 library is not installed where the linker finds it: install mimalloc (with a static \
+                 library) or point MIMALLOC_LIB_DIR at its directory",
+			);
+		}
+	}
 	if emscripten {
 		// Rust links with `emcc`, which adds the C++ runtime only for C++.
 		for runtime in ["c++", "c++abi", "exceptions.js"] {
 			println!("cargo::rustc-link-lib={runtime}");
 		}
 	}
+}
+
+/// Whether the installed Mata was built with mimalloc, recorded in `mata/config.hh` as `ON` or `OFF`.
+fn mimalloc_installed(include: &Path) -> bool {
+	let config = fs::read_to_string(include.join("mata/config.hh")).unwrap_or_default();
+	config.contains("#define MATA_USE_MIMALLOC ON")
+}
+
+/// The directory with `libmimalloc.a` for the linker: `MIMALLOC_LIB_DIR`, else `pkg-config`, else the
+///  usual system paths.
+fn mimalloc_lib_dir() -> Option<PathBuf> {
+	if let Some(dir) = env::var_os("MIMALLOC_LIB_DIR") {
+		return Some(PathBuf::from(dir));
+	}
+	println!("cargo::rerun-if-env-changed=MIMALLOC_LIB_DIR");
+	let from_pkg_config = process::Command::new("pkg-config")
+		.args(["--variable=libdir", "mimalloc"])
+		.output()
+		.ok()
+		.filter(|output| output.status.success())
+		.map(|output| PathBuf::from(String::from_utf8_lossy(&output.stdout).trim().to_owned()))
+		.filter(|dir| dir.join("libmimalloc.a").is_file());
+	from_pkg_config.or_else(|| {
+		[
+			"/usr/lib",
+			"/usr/lib64",
+			"/usr/local/lib",
+			"/usr/local/lib64",
+		]
+		.into_iter()
+		.map(PathBuf::from)
+		.find(|dir| dir.join("libmimalloc.a").is_file())
+	})
 }
 
 /// Mata reports errors with C++ exceptions, which Emscripten catches only with this flag.
