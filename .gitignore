@@ -63,6 +63,7 @@ VERSION
 
 # Code coverage profiles and other test artifacts
 *.out
+!examples/mata-script/*.out
 coverage.*
 *.coverprofile
 profile.cov

@@ -1,0 +1,3 @@
+$ mata script run 01-first-steps.matasc
+/home/ichocholaty/projects/mata/./examples/mata-script/run.sh: line 50: mata: command not found
+[exit 127]
