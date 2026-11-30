@@ -78,7 +78,8 @@ cd mata
 make release
 ```
 
-For C++ executables, **install [mimalloc](https://github.com/microsoft/mimalloc)**. It is linked by default; to use the system allocator instead, build with:
+For C++ executables, **install [mimalloc](https://github.com/microsoft/mimalloc)**. It is linked by default; to use
+the system allocator instead, build with:
 
 ```shell
 make release MATA_USE_MIMALLOC=OFF
