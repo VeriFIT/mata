@@ -503,6 +503,9 @@ impl Parser {
 		self.current += 1; // the head name
 		self.open(head)?;
 		let mut bindings = Vec::new();
+		if self.peek() == &TokenKind::RightParen {
+			return Err(self.here(format!("a {head} needs a binding list")));
+		}
 		while self.peek() != &TokenKind::RightParen {
 			let binding = self.next();
 			if binding.kind != TokenKind::LeftParen {

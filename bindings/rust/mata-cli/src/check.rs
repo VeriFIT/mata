@@ -81,7 +81,7 @@ const OPTIONS: &[&str] = &[
 /// Why a `:loops-and-recursion` option comes too late; it holds for the whole file.
 pub(crate) const LOOPS_OPTION_PLACE: &str = "the option :loops-and-recursion must be set before the first form that is not set-option or set-info";
 
-/// Why `what` is an error without `:loops-and-recursion`.
+/// Why `what` is an error while the script has turned `:loops-and-recursion` off.
 pub(crate) fn needs_loops(what: &str) -> String {
 	format!("{what} needs (set-option :loops-and-recursion true)")
 }
@@ -240,7 +240,7 @@ impl<'a> Checker<'a> {
 			},
 			recursion_reported: Switch::Off,
 			pushes: 0,
-			loops: Switch::Off,
+			loops: Switch::On,
 			options_open: Switch::On,
 			loop_bindings: Vec::new(),
 			depth: 0,
@@ -335,7 +335,8 @@ impl<'a> Checker<'a> {
 		}
 	}
 
-	/// A function that uses its own name in its body, without `:loops-and-recursion`; reported once.
+	/// A function that uses its own name in its body while `:loops-and-recursion` is off; reported
+	/// once.
 	fn self_call(&mut self, name: &str, expression: &Expr) {
 		if !self.recursion_reported.on() {
 			self.recursion_reported = Switch::On;
@@ -677,17 +678,19 @@ impl<'a> Checker<'a> {
 					self.reject_form(form, LOOPS_OPTION_PLACE.into());
 				}
 				match value.node {
-					Kind::Bool(enabled) => self.loops = Switch::from(enabled),
+					Kind::Bool(enabled) => {
+						self.loops = Switch::from(enabled);
+						if enabled && self.profile.core {
+							self.reject_form(
+								form,
+								"a portable core script cannot turn on :loops-and-recursion".into(),
+							);
+						}
+					}
 					_ => self.reject_form(
 						form,
 						"the value of :loops-and-recursion must be written as true or false".into(),
 					),
-				}
-				if self.loops.on() && self.profile.core {
-					self.reject_form(
-						form,
-						"a portable core script cannot turn on :loops-and-recursion".into(),
-					);
 				}
 			}
 			_ => self.default_hints(form, value),
@@ -1040,6 +1043,7 @@ impl<'a> Checker<'a> {
 		match head.as_str() {
 			"let" | "loop" => {
 				if head == "loop" {
+					self.core_form("loop", expression);
 					self.termination = Switch::Off;
 					if !self.loops.on() {
 						self.reject(expression, needs_loops("'loop'"));
@@ -1374,6 +1378,7 @@ impl<'a> Checker<'a> {
 	/// Checks `recur`: one value for each name of the innermost loop, of the sort the name started
 	/// with. Where it stands is checked by [`misplaced_recur`].
 	fn special_recur(&mut self, arguments: &[Expr], expression: &Expr, self_name: Option<&str>) {
+		self.core_form("recur", expression);
 		self.termination = Switch::Off;
 		if !self.loops.on() {
 			self.reject(expression, needs_loops("'recur'"));
@@ -1623,6 +1628,9 @@ impl<'a> Checker<'a> {
 		step: &Expr,
 		self_name: Option<&str>,
 	) -> Option<String> {
+		if Some(name) == self_name {
+			self.self_call(name, step);
+		}
 		let given = arguments.len() + 1;
 		let operation = if self.known(name) {
 			self.used.insert(name.to_owned());

@@ -95,7 +95,7 @@ assert.deepEqual(result, { status: 0, out: ["still here"], err: [] });
 // The time limit stops an endless loop; what the script printed before stays.
 const started = performance.now();
 result = run({
-    script: '(set-option :loops-and-recursion true)\n(echo "before")\n(loop ((i 0)) (recur i))',
+    script: '(echo "before")\n(loop ((i 0)) (recur i))',
     timeLimitMs: 300,
 });
 assert.ok(performance.now() - started < 20_000);
@@ -105,9 +105,19 @@ assert.match(result.err.join("\n"), /time limit of 0\.3 s/);
 
 // Nested function calls of a script within the browser's stack.
 result = run({
-    script: "(set-option :loops-and-recursion true)\n(define (f n) (if (= n 0) 0 (+ 1 (f (- n 1)))))\n(print (f 200))",
+    script: "(define (f n) (if (= n 0) 0 (+ 1 (f (- n 1)))))\n(print (f 200))",
 });
 assert.deepEqual(result.out, ["200"]);
+
+// A script that turns the option off cannot use loops.
+result = run({
+    script: "(set-option :loops-and-recursion false)\n(loop ((i 0)) i)",
+});
+assert.equal(result.status, 2);
+assert.match(
+    result.err.join("\n"),
+    /'loop' needs \(set-option :loops-and-recursion true\)/,
+);
 
 // Every script example of the playground.
 let examples = 0;

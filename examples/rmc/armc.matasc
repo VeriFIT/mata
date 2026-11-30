@@ -9,7 +9,6 @@
 ;     examples/rmc/armc.matasc examples/rmc/token-passing.mata
 (mata-script "0.1.0" :requires (lazy transducers))
 (set-option :alphabet "bytes")
-(set-option :loops-and-recursion true)
 (declare-input step Nft)
 (declare-param initial-regex String)   ; the initial configurations
 (declare-param bad-regex String)       ; the safe configurations; their complement is bad
