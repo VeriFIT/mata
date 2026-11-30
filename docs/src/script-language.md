@@ -1451,7 +1451,6 @@ emptiness: 0.0007
 ```
 
 ## Optimizer {#optimizer}
-[You have received this identical output 4 times. Re-reading 'conflict://6/ours' will not change it — use a narrower selector (path:A-B), or proceed with the edit.]
 
 By default a script runs exactly as written. `(set-option :optimize true)` allows the interpreter to replace the
 calls a script asks for with cheaper ones.

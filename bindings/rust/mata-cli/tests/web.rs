@@ -60,7 +60,7 @@ fn named_inputs_and_parameters_reach_the_declarations() {
 fn time_limit_stops_an_endless_loop_after_the_forms_before_it() {
 	let written = TempPath::new("written");
 	let script = format!(
-		"(set-option :loops-and-recursion true)\n(write \"before\" {:?})\n(loop ((i 0)) (recur i))",
+		"(write \"before\" {:?})\n(loop ((i 0)) (recur i))",
 		written.as_str()
 	);
 	let started = Instant::now();
@@ -77,8 +77,7 @@ fn time_limit_stops_an_endless_loop_after_the_forms_before_it() {
 
 #[test]
 fn a_time_limit_that_is_not_reached_changes_nothing() {
-	let script = "(set-option :loops-and-recursion true)\n\
-		(assert (= (loop ((i 0)) (if (< i 100) (recur (+ i 1)) i)) 100))";
+	let script = "(assert (= (loop ((i 0)) (if (< i 100) (recur (+ i 1)) i)) 100))";
 	assert_eq!(
 		run(script, "", "", Some(Duration::from_secs(600))),
 		Exit::Success
