@@ -374,3 +374,35 @@ TEST_CASE("mata::ta::is_included stops expanding a node its own expansion prunes
 	REQUIRE_FALSE(is_included(smaller, bigger, &counterexample));
 	check_counterexample(smaller, bigger, counterexample);
 }
+
+TEST_CASE("mata::ta::is_included prunes a selected child before expanding the tuple suffix") {
+	constexpr Symbol c{0};
+	constexpr Symbol a{1};
+	constexpr Symbol b{2};
+	constexpr Symbol f{3};
+	constexpr size_t arity{40};
+	Ta smaller{};
+	const State q{smaller.add_state()};
+	const State r{smaller.add_state()};
+	smaller.final.insert(r);
+	smaller.add_transition(a, q);
+	smaller.add_transition(b, q);
+	smaller.add_transition(c, r);
+	std::vector<State> f_children{r};
+	f_children.insert(f_children.end(), arity - 1, q);
+	smaller.add_transition(f, std::move(f_children), q);
+
+	// The worklist expands both incomparable q nodes before r. With no larger f rule, the first f tuple creates
+	// an empty q macrostate and dominates both q nodes, although the active r node remains live. A stale dominated
+	// choice must not be enumerated through the remaining 39 positions.
+	Ta bigger{};
+	const State p1{bigger.add_state()};
+	const State p2{bigger.add_state()};
+	const State big_r{bigger.add_state()};
+	bigger.final.insert(big_r);
+	bigger.add_transition(c, big_r);
+	bigger.add_transition(a, p1);
+	bigger.add_transition(b, p2);
+
+	CHECK(is_included(smaller, bigger));
+}

@@ -174,14 +174,16 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 			}
 			if (!has_all_children) { continue; }
 
-			enum class Step { Continue, StopNode, Reject };
+			enum class Step { Continue, StopTuple, StopNode, Reject };
 			selected.resize(arity);
 			for (size_t new_position{0}; new_position < arity && !nodes[node_idx].dominated; ++new_position) {
 				if (smaller_rule->children[new_position] != smaller_state) { continue; }
 				const auto instantiate = [&](auto&& self, const size_t position) -> Step {
 					if (position == arity) {
 						for (const size_t child : selected) {
-							if (nodes[child].dominated) { return Step::Continue; }
+							if (nodes[child].dominated) {
+								return nodes[node_idx].dominated ? Step::StopNode : Step::StopTuple;
+							}
 						}
 						if (!visit(
 								smaller_rule->target, bigger_post(smaller_rule->symbol, selected), smaller_rule->symbol,
@@ -200,8 +202,12 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 						options = position < new_position ? earlier_nodes : std::span<const size_t>{same_state_nodes};
 					}
 					for (const size_t child_node : options) {
+						// A visit can dominate both cached choices and nodes in a selected prefix.
+						if (nodes[child_node].dominated) { continue; }
 						selected[position] = child_node;
-						if (const Step step{self(self, position + 1)}; step != Step::Continue) { return step; }
+						const Step step{self(self, position + 1)};
+						if (step == Step::StopTuple) { continue; }
+						if (step != Step::Continue) { return step; }
 					}
 					return Step::Continue;
 				};
