@@ -1,0 +1,11 @@
+#!/usr/bin/env -S mata script run
+; Build an automaton from a regular expression and ask questions about it. Needs no input.
+(mata-script "0.1.0")
+(set-option :alphabet "bytes")        ; symbols are bytes, as regular expressions read them
+
+(define greeting (nfa:create-from-regex "hello|hi"))
+(check "accepts-hi" (nfa:in-language? greeting (word "h" "i")))
+(check "accepts-hey" (nfa:in-language? greeting (word "h" "e" "y")))
+(echo (concat "states: " (to-string (nfa:number-of-states greeting))
+              ", minimal: " (to-string (nfa:number-of-states (nfa:minimize greeting)))))
+(echo (nfa:print-to-regex (nfa:minimize greeting) :mode "readable"))

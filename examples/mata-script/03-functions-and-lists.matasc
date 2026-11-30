@@ -1,0 +1,21 @@
+#!/usr/bin/env -S mata script run
+; Functions, lists, and pipelines over automata built in the script.
+(mata-script "0.1.0")
+(set-option :alphabet "bytes")
+
+(define patterns (list "(ab)*" "a|b" "a*b*" "(a|b)*"))
+(define automata (list:map nfa:create-from-regex patterns))
+
+; The number of states of the minimal automaton of each pattern.
+(define (minimal-size (automaton Nfa)) (nfa:number-of-states (nfa:minimize automaton)))
+(echo (to-string (list:map minimal-size automata)))
+
+; Which patterns the last one, (a|b)*, includes: all of them.
+(define everything (list:nth automata 3))
+(echo (to-string (list:map (lambda (a) (nfa:included? a everything)) automata)))
+
+; A pipeline reads left to right: the union of the first two, minimized, as a regular expression.
+(-> (list:reduce nfa:union-nondeterministic (list:take automata 2))
+    nfa:minimize
+    (nfa:print-to-regex :mode "readable")
+    echo)

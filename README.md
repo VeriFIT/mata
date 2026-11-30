@@ -43,14 +43,17 @@ nix run github:VeriFIT/mata#mataCli -- --help
 
 The packages have these outputs:
 
-| Package    | Outputs                                                                     |
-| ---------- | --------------------------------------------------------------------------- |
-| `mata`     | `out` (`libmata.a`), `dev` (headers and the CMake package), `doc` (Doxygen) |
-| `mataPy`   | `out` (the `libmata` module), `dist` (the wheel), `doc` (Sphinx)            |
-| `mataRust` | `out` (the examples), `doc` (rustdoc)                                       |
-| `mataCli`  | `out` (the `mata` program)                                                  |
+| Package      | Outputs                                                                     |
+| ------------ | --------------------------------------------------------------------------- |
+| `mata`       | `out` (`libmata.a`), `dev` (headers and the CMake package), `doc` (Doxygen) |
+| `mataShared` | `out` (`libmata.so`), `dev` (headers and the CMake package)                 |
+| `mataPy`     | `out` (the `libmata` module), `dist` (the wheel), `doc` (Sphinx)            |
+| `mataRust`   | `out` (the examples), `doc` (rustdoc)                                       |
+| `mataCli`    | `out` (the `mata` program and its bash completion), `man` (`man mata`, …)   |
 
-`mataRust` and `mataCli` link the C++ library of the `mata` package instead of building their own.
+`mata` (also `mataStatic`) is the static library, which C++ executables, the Rust bindings, and `mataCli` link.
+`mataShared` is the shared library, which the Python modules load as one copy. `mataRust` and `mataCli` link the
+C++ library of the `mata` package instead of building their own.
 
 For development:
 

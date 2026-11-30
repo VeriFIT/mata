@@ -1,0 +1,11 @@
+#!/usr/bin/env -S mata script run
+; A loop: the smallest n for which a^n, the n-th power of the language {a}, contains aaaa.
+(mata-script "0.1.0")
+(set-option :alphabet "bytes")
+(set-option :loops-and-recursion true)
+
+(define a (nfa:create-from-regex "a"))
+(echo (loop ((power a) (n 1))
+  (if (nfa:in-language? power (word "a" "a" "a" "a"))
+    (concat "a^" (to-string n) " contains aaaa")
+    (recur (nfa:concatenate power a) (+ n 1)))))

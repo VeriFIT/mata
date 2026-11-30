@@ -1,8 +1,9 @@
-# Examples of using Mata: standalone C++ programs and Jupyter notebooks.
+# Examples of using Mata: standalone C++ programs, Jupyter notebooks, and Mata Scripts.
 
 import '../just/common.just'
 
 mod notebooks 'notebooks/notebooks.just'
+mod mata-script 'mata-script/mata-script.just'
 
 # The build goes through the root Makefile, which always configures the build directory with
 # '-DMATA_BUILD_EXAMPLES=ON'; configuring it here directly would silently inherit a cached

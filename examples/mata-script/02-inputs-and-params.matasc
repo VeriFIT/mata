@@ -1,0 +1,14 @@
+#!/usr/bin/env -S mata script run
+; Automata from files and values from the command line. Each `; run:` line below is one way to call it, with the
+; arguments that follow the script on the command line.
+; run: automata/keywords.mata automata/identifiers.mata
+; run: --param algorithm=naive --input bigger=automata/identifiers.mata automata/keywords.mata
+(mata-script "0.1.0")
+(declare-param algorithm String "antichains")  ; --param algorithm=naive, or "antichains"
+(declare-input smaller Nfa)                    ; --input smaller=PATH, or else the first positional input
+(declare-input bigger Nfa)                     ; --input bigger=PATH, or else the next one
+
+(check (concat "included-" algorithm) (nfa:included? smaller bigger :algorithm algorithm))
+(check "equivalent" (nfa:equivalent? smaller bigger))
+(echo (concat "a word only in the bigger: "
+              (to-string (nfa:get-word-from-language-difference bigger smaller))))
