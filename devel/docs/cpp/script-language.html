@@ -146,7 +146,7 @@ Design principles</h1>
 <li><b>Operation names are the names of the library.</b> A name is the C++ name in kebab-case with abbreviations written out, so the API reference documents the script operations too.</li>
 <li><b>Scripts are checked before they run.</b> Everything that can be decided without loading an input is decided first, so a misspelled name is not reported after an hour of determinization. <span class="tt"><a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a> script run</span> checks the whole script before its first form runs, unless it is given <span class="tt">--no-check</span>.</li>
 <li><b>Functions are ordinary values.</b> A function can be defined inside another function, passed as an argument, returned as a result and stored in a list; see <a class="el" href="#functions" title="Functions">Functions</a>.</li>
-<li><b>Loops and recursion are opt-in.</b> They are off unless the script turns them on, and an interpreter may leave them out; see <a class="el" href="#loops-and-recursion" title="Loops and recursion">Loops and recursion</a>.</li>
+<li><b>Loops and recursion are on by default.</b> A script can turn them off, and an interpreter may leave them out; see <a class="el" href="#loops-and-recursion" title="Loops and recursion">Loops and recursion</a>.</li>
 <li><b>Evaluation is sequential.</b> Nothing is evaluated in parallel.</li>
 <li><b>A script names its language version.</b> A <span class="tt">mata-script</span> header declares the version a script is written for, so a later version can change the language without changing what an existing script means; see <a class="el" href="#script-versions" title="Versions">Versions</a>.</li>
 </ol>
@@ -191,9 +191,9 @@ Grammar</h1>
 <div class="line"> </div>
 <div class="line">expression  = constant | integer | string | name | input-reference</div>
 <div class="line">            | &quot;(&quot; expression { expression } { keyword expression } &quot;)&quot;</div>
-<div class="line">            | &quot;(&quot; &quot;let&quot; &quot;(&quot; { &quot;(&quot; name expression &quot;)&quot; } &quot;)&quot; body &quot;)&quot;</div>
+<div class="line">            | &quot;(&quot; &quot;let&quot; &quot;(&quot; &quot;(&quot; name expression &quot;)&quot; { &quot;(&quot; name expression &quot;)&quot; } &quot;)&quot; body &quot;)&quot;</div>
 <div class="line">            | &quot;(&quot; &quot;lambda&quot; &quot;(&quot; { parameter } &quot;)&quot; body &quot;)&quot;</div>
-<div class="line">            | &quot;(&quot; &quot;loop&quot; &quot;(&quot; { &quot;(&quot; name expression &quot;)&quot; } &quot;)&quot; body &quot;)&quot;</div>
+<div class="line">            | &quot;(&quot; &quot;loop&quot; &quot;(&quot; &quot;(&quot; name expression &quot;)&quot; { &quot;(&quot; name expression &quot;)&quot; } &quot;)&quot; body &quot;)&quot;</div>
 <div class="line">            | &quot;(&quot; &quot;recur&quot; { expression } &quot;)&quot;</div>
 <div class="line">            | &quot;(&quot; &quot;if&quot; expression expression expression &quot;)&quot;</div>
 <div class="line">            | &quot;(&quot; &quot;cond&quot; { &quot;(&quot; expression expression &quot;)&quot; } &quot;(&quot; &quot;else&quot; expression &quot;)&quot; &quot;)&quot;</div>
@@ -208,7 +208,7 @@ Grammar</h1>
 <div class="line">step        = name | &quot;(&quot; expression { expression } { keyword expression } &quot;)&quot; ;</div>
 <div class="line">sort        = name | &quot;(&quot; name { sort } &quot;)&quot; ;</div>
 <div class="line">literal-data = name | integer | &quot;(&quot; { literal-data } &quot;)&quot; ;</div>
-</div><!-- fragment --><p>The header, when present, is the first form. Declarations and directives are allowed only at the top level. A definition is allowed at the top level and at the start of a body, where it is local to that body. Everything else is an expression and can be nested; <span class="tt">get-option</span> and <span class="tt">get-info</span> are expressions, so <span class="tt">(print (get-option :alphabet))</span> works. <span class="tt">loop</span> and <span class="tt">recur</span> need the option described in <a class="el" href="#loops-and-recursion" title="Loops and recursion">Loops and recursion</a>.</p>
+</div><!-- fragment --><p>The header, when present, is the first form. Declarations and directives are allowed only at the top level. A definition is allowed at the top level and at the start of a body, where it is local to that body. Everything else is an expression and can be nested; <span class="tt">get-option</span> and <span class="tt">get-info</span> are expressions, so <span class="tt">(print (get-option :alphabet))</span> works. <span class="tt">loop</span> and <span class="tt">recur</span> are described in <a class="el" href="#loops-and-recursion" title="Loops and recursion">Loops and recursion</a>.</p>
 <h1 class="doxsection"><a class="anchor" id="values-and-sorts"></a>
 Values and sorts</h1>
 <table class="markdownTable">
@@ -327,8 +327,8 @@ Functions</h2>
 <li><b>Body.</b> The body of a function, of a <span class="tt">lambda</span> and of a <span class="tt">let</span> is a sequence of definitions followed by expressions. The definitions are local to the body, and the value of the body is the value of its last expression.</li>
 <li><b>Parameters</b> are positional. A parameter that takes a function can be given the sort <span class="tt">Function</span>.</li>
 <li><b>Scope.</b> A function sees its parameters, its local definitions, and every name that was visible where the function was written. It keeps those names for as long as it exists: the function returned by <span class="tt">included-with</span> still knows <span class="tt">algorithm</span> after <span class="tt">included-with</span> has returned.</li>
-<li><b>Order.</b> A name is visible after its definition, and not inside it. A function can therefore call the functions defined before it, but it cannot call itself by name, and two functions cannot call each other. <a class="el" href="#loops-and-recursion" title="Loops and recursion">Loops and recursion</a> describes the option that lets a function call itself.</li>
-<li><b>Own name.</b> Using the name of a function inside its own body is an error without that option, even when an outer scope defines the same name. Turning the option on therefore never changes what an accepted script means.</li>
+<li><b>Order.</b> A name is visible after its definition, and not inside it. A function can therefore call the functions defined before it. It cannot call itself by name, and two functions cannot call each other, while <span class="tt">:loops-and-recursion</span> is off; see <a class="el" href="#loops-and-recursion" title="Loops and recursion">Loops and recursion</a>.</li>
+<li><b>Own name.</b> Using the name of a function inside its own body is an error while the option is off, even when an outer scope defines the same name. Turning the option on therefore never changes how an accepted script resolves names; a script can still observe the option value itself, e.g. with <span class="tt">(get-option :loops-and-recursion)</span>.</li>
 <li><b>Hiding.</b> An inner scope may define a name that an outer scope already has. The inner one is used inside that scope.</li>
 </ul>
 <h2 class="doxsection"><a class="anchor" id="pipelines"></a>
@@ -392,11 +392,11 @@ Lists</h2>
 <div class="line">(check &quot;union-has-bbb&quot; (nfa:in-language? all (word &quot;b&quot; &quot;b&quot; &quot;b&quot;)))   ; union-has-bbb: true</div>
 </div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="loops-and-recursion"></a>
 Loops and recursion</h2>
-<p>Loops and functions that call themselves are part of the language, but they are off by default. A script turns them on for the whole file:</p>
-<div class="fragment"><div class="line">(set-option :loops-and-recursion true)</div>
+<p>Loops and functions that call themselves are part of the language, and they are on by default. A script turns them off for the whole file:</p>
+<div class="fragment"><div class="line">(set-option :loops-and-recursion false)</div>
 </div><!-- fragment --><ul>
 <li>The option must be set before the first form that is not <span class="tt">set-option</span> or <span class="tt">set-info</span>. It cannot be changed afterwards, and <span class="tt">pop</span> and <span class="tt">reset</span> leave it as it is.</li>
-<li>Without the option, a <span class="tt">loop</span>, a <span class="tt">recur</span>, and a function that uses its own name in its body are errors, reported before the script runs. <span class="tt">loop</span> and <span class="tt">recur</span> cannot be used as names in any script.</li>
+<li>With the option off, a <span class="tt">loop</span>, a <span class="tt">recur</span>, and a function that uses its own name in its body are errors, reported before the script runs. <span class="tt">loop</span> and <span class="tt">recur</span> cannot be used as names in any script.</li>
 <li>An interpreter may leave the option unimplemented. It then rejects the <span class="tt">set-option</span> form before running anything. The <span class="tt"><a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span> interpreter implements it.</li>
 </ul>
 <p>Everything else on this page works without the option, including functions that call other functions and functions used as values.</p>
@@ -412,8 +412,7 @@ Loops and recursion</h2>
 <div class="line">      (concat &quot;a^&quot; (to-string n) &quot; contains aaaa&quot;)  ; no recur: the loop ends with this value</div>
 <div class="line">      (recur (nfa:concatenate power a) (+ n 1)))))  ; the next round, with power . a and n + 1</div>
 </div><!-- fragment --><p>It prints <span class="tt">a^4 contains aaaa</span>. A loop that computes a fixpoint over the input automata:</p>
-<div class="fragment"><div class="line">(set-option :loops-and-recursion true)</div>
-<div class="line"> </div>
+<div class="fragment"><div class="line">(mata-script &quot;0.1.0&quot;)</div>
 <div class="line">(declare-input initial Nfa)</div>
 <div class="line">(declare-input step Nft)</div>
 <div class="line">(declare-input bad Nfa)</div>
@@ -431,7 +430,7 @@ Loops and recursion</h2>
 <li><span class="tt">recur</span> must be the last thing the body evaluates: the last expression of the body, or a branch of an <span class="tt">if</span> or a <span class="tt">cond</span> in that place, or the last expression of a <span class="tt">let</span> or a <span class="tt">do</span> in that place.</li>
 <li><span class="tt">recur</span> restarts the innermost <span class="tt">loop</span> around it. It cannot be written inside a function that is defined in the body of the loop.</li>
 </ul>
-<p>With the option, a function defined with <span class="tt">define</span> is also visible inside its own body, so it can call itself. The loop above as a function:</p>
+<p>A function defined with <span class="tt">define</span> is also visible inside its own body, so it can call itself. The loop above as a function:</p>
 <div class="fragment"><div class="line">(define (saturate (reached Nfa))</div>
 <div class="line">  (define next</div>
 <div class="line">    (nfa:union-nondeterministic reached (nft:to-nfa (nft:apply step reached))))</div>
@@ -1266,31 +1265,7 @@ Timing</h1>
 <li>Loading is measured when it is written inside a <span class="tt">time</span> form: <span class="tt">(time "parsing" (nfa:load $1))</span>.</li>
 <li><span class="tt">(set-option :time-operations true)</span> prints a record for every operation that is called, labelled by the name of the operation, without any <span class="tt">time</span> form in the script; a repeated operation gets <span class="tt">#2</span>, <span class="tt">#3</span>, … after its name. Set before the declarations, it also records their loading, as <span class="tt">parsing</span>, as the benchmark binaries do.</li>
 </ul>
-<p>A script that measures each step of a determinization by hand:</p>
-<div class="fragment"><div class="line">(mata-script &quot;0.1.0&quot;)</div>
-<div class="line">(set-option :alphabet &quot;bytes&quot;)</div>
-<div class="line"> </div>
-<div class="line">; the words whose seventh letter from the end is a: their DFA needs 2^7 states</div>
-<div class="line">(define language (nfa:create-from-regex &quot;(a|b)*a(a|b){6}&quot;))</div>
-<div class="line">(define dfa (time &quot;determinize&quot; (nfa:determinize language)))           ; determinize: 0.000094</div>
-<div class="line">(echo (concat &quot;states: &quot; (to-string (nfa:number-of-states dfa))))      ; states: 128</div>
-<div class="line">(define minimal (time &quot;minimize&quot; (nfa:minimize dfa)))                  ; minimize: 0.000081</div>
-<div class="line"> </div>
-<div class="line">; one record for several expressions; time returns the value of the last one</div>
-<div class="line">(time &quot;both-checks&quot;</div>
-<div class="line">  (check &quot;included&quot; (nfa:included? language dfa))                     ; included: true</div>
-<div class="line">  (check &quot;equivalent&quot; (nfa:equivalent? dfa minimal)))                  ; equivalent: true</div>
-<div class="line"> </div>
-<div class="line">; three records with labels of their own: inclusion-0, inclusion-1 and inclusion-2</div>
-<div class="line">(list:map (lambda (round) (time (concat &quot;inclusion-&quot; (to-string round)) (nfa:included? language dfa)))</div>
-<div class="line">          (list:range 0 3))</div>
-</div><!-- fragment --><p>The same measurement without any <span class="tt">time</span> form, as a benchmark binary does it:</p>
-<div class="fragment"><div class="line">(mata-script &quot;0.1.0&quot;)</div>
-<div class="line">(set-option :time-operations true)                  ; before the declarations, so loading is measured too</div>
-<div class="line">(declare-input lhs Nfa)                             ; parsing: …</div>
-<div class="line">(declare-input rhs Nfa)                             ; parsing#2: …</div>
-<div class="line">(check (nfa:included? lhs rhs))                     ; nfa:included?: …, then the verdict</div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="options"></a>
+<h1 class="doxsection"><a class="anchor" id="options"></a>
 Options</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -1308,7 +1283,7 @@ Options</h1>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone"><span class="tt">:trace</span>  </td><td class="markdownTableBodyNone"><span class="tt">false</span> (default), <span class="tt">true</span>  </td><td class="markdownTableBodyNone">Prints each library call and hints to standard error  </td></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><span class="tt">:loops-and-recursion</span>  </td><td class="markdownTableBodyNone"><span class="tt">false</span> (default), <span class="tt">true</span>  </td><td class="markdownTableBodyNone">Enables <a class="el" href="#loops-and-recursion" title="Loops and recursion">loops and recursion</a>  </td></tr>
+<td class="markdownTableBodyNone"><span class="tt">:loops-and-recursion</span>  </td><td class="markdownTableBodyNone"><span class="tt">true</span> (default), <span class="tt">false</span>  </td><td class="markdownTableBodyNone">Enables <a class="el" href="#loops-and-recursion" title="Loops and recursion">loops and recursion</a>  </td></tr>
 </table>
 <p><span class="tt">set-info</span> attaches information that does not change evaluation; see <a class="el" href="#script-information" title="Script information">Script information</a>.</p>
 <div class="fragment"><div class="line">(mata-script &quot;0.1.0&quot;)</div>
@@ -1560,7 +1535,7 @@ Examples</h1>
 Open questions</h1>
 <ul>
 <li><b>Command-line interface.</b> Settled in <a class="el" href="cli.html" title="The `mata` command">The <span class="tt">mata</span> command</a>: inputs are positional or named with <span class="tt">--input</span>, values come from <span class="tt">declare-param</span> and <span class="tt">--param</span>, options and hint defaults are set in the script only, and <span class="tt">check</span> writes its report to standard error. A script written inline in a shell command or in a <span class="tt">pycobench</span> job still needs care, because both can replace <span class="tt">$1</span> themselves before the interpreter sees it.</li>
-<li><b>Loops and recursion</b> are an option that an interpreter may leave out. Whether two functions should be able to call each other by name is open.</li>
+<li><b>Loops and recursion</b> are on by default, and a script can turn them off, but an interpreter of the language may still leave them out. Whether two functions should be able to call each other by name is open.</li>
 <li><b>Runaway scripts.</b> A script without the termination guarantee can run forever: an interpreter of the language limits the depth of calls to an error, as <span class="tt"><a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span> does, but does not limit the number of rounds of a loop. A script that runs forever has to be stopped from the outside.</li>
 <li><b>Alternating automata</b> are not covered, as the library does not support them.</li>
 <li><b>The exact set of rewrites</b> of the optimizer, and whether the list of forms that show structure is the right one. </li>
