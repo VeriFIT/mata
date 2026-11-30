@@ -9,5 +9,6 @@
     mataPyClang = inputs.self.packages.${final.stdenv.hostPlatform.system}.mataPyClang;
     mataRust = inputs.self.packages.${final.stdenv.hostPlatform.system}.mataRust;
     mataCli = inputs.self.packages.${final.stdenv.hostPlatform.system}.mataCli;
+    mataDocs = inputs.self.packages.${final.stdenv.hostPlatform.system}.mataDocs;
   };
 }
