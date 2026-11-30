@@ -1147,7 +1147,7 @@ impl Engine {
 		if !self.loops_and_recursion.on() {
 			return Err(expression.at(crate::check::needs_loops("'loop'")));
 		}
-		let Kind::List(bindings) = &parts[0].node else {
+		let Some(Kind::List(bindings)) = parts.first().map(|part| &part.node) else {
 			return Err(expression.at("loop needs a binding list".into()));
 		};
 		if parts.len() < 2 {
@@ -1429,10 +1429,12 @@ impl Engine {
 		let saved = std::mem::replace(&mut self.scope, environment.snapshot());
 		self.scope.push();
 		let result = (|| {
-			// With the option on, a function sees itself, so that it can call itself.
+			// A function sees itself so that it can call itself. The self binding goes into a frame
+			// of its own, so that a local definition may hide it, as the checker permits.
 			if let Some(name) = name
 				&& self.loops_and_recursion.on()
 			{
+				self.scope.push();
 				self.scope
 					.define(name.clone(), Value::Function(Rc::clone(function)));
 			}
@@ -1442,15 +1444,24 @@ impl Engine {
 				}
 				self.scope.define(parameter.name.clone(), value);
 			}
-			self.evaluate_definitions(body)?;
-			self.evaluate_sequence(
-				&body
-					.iter()
-					.filter(|e| !matches!(e.node, Kind::Definition { .. }))
-					.cloned()
-					.collect::<Vec<_>>(),
-			)
+			// The body gets a frame of its own, as in the checker, so that a local definition may
+			// hide the self binding.
+			self.scope.push();
+			let result = self.evaluate_definitions(body).and_then(|()| {
+				self.evaluate_sequence(
+					&body
+						.iter()
+						.filter(|e| !matches!(e.node, Kind::Definition { .. }))
+						.cloned()
+						.collect::<Vec<_>>(),
+				)
+			});
+			let _ = self.scope.pop();
+			result
 		})();
+		if name.is_some() && self.loops_and_recursion.on() {
+			self.scope.pop();
+		}
 		let _ = self.scope.pop();
 		self.scope = saved;
 		self.depth -= 1;

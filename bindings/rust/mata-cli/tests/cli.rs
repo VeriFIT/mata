@@ -274,6 +274,59 @@ fn check_reports_where_a_call_has_the_wrong_number_of_arguments() {
 }
 
 #[test]
+fn check_rejects_a_pipeline_step_that_names_the_enclosing_function_when_the_loops_option_is_off() {
+	let output = mata([
+		"script",
+		"check",
+		"--expression",
+		"(set-option :loops-and-recursion false)\n(define (f x) (-> x f))",
+	]);
+	assert_eq!(status(&output), 2);
+	assert!(
+		stderr(&output)
+			.contains("'f' calls itself; recursion needs (set-option :loops-and-recursion true)"),
+		"{}",
+		stderr(&output)
+	);
+}
+
+#[test]
+fn a_pipeline_step_that_names_the_enclosing_function_takes_the_termination_guarantee_away() {
+	let output = mata([
+		"script",
+		"check",
+		"--expression",
+		"(mata-script \"0.1.0\")\n(define (f x) (-> x f))",
+	]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	assert_eq!(stderr(&output), "termination: not-guaranteed\n");
+}
+
+#[test]
+fn run_keeps_a_local_definition_that_hides_the_function_name() {
+	let output = mata([
+		"script",
+		"run",
+		"--expression",
+		"(define (f)\n(define f 1)\nf)\n(print (f))",
+	]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	assert_eq!(stdout(&output), "1\n");
+}
+
+#[test]
+fn run_without_the_check_rejects_an_empty_loop_form() {
+	let output = mata(["script", "run", "--no-check", "--expression", "(loop ())"]);
+	assert_eq!(status(&output), 2);
+	assert!(stdout(&output).is_empty(), "{}", stdout(&output));
+	assert!(
+		stderr(&output).contains("loop needs a binding list"),
+		"{}",
+		stderr(&output)
+	);
+}
+
+#[test]
 fn check_rejects_a_self_call_when_the_loops_option_is_off() {
 	let output = mata([
 		"script",

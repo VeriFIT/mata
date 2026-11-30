@@ -1628,6 +1628,9 @@ impl<'a> Checker<'a> {
 		step: &Expr,
 		self_name: Option<&str>,
 	) -> Option<String> {
+		if Some(name) == self_name {
+			self.self_call(name, step);
+		}
 		let given = arguments.len() + 1;
 		let operation = if self.known(name) {
 			self.used.insert(name.to_owned());
