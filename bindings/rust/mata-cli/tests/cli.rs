@@ -274,8 +274,13 @@ fn check_reports_where_a_call_has_the_wrong_number_of_arguments() {
 }
 
 #[test]
-fn check_rejects_a_self_call_without_the_loops_option() {
-	let output = mata(["script", "check", "--expression", "(define (f x) (f x))"]);
+fn check_rejects_a_self_call_when_the_loops_option_is_off() {
+	let output = mata([
+		"script",
+		"check",
+		"--expression",
+		"(set-option :loops-and-recursion false)\n(define (f x) (f x))",
+	]);
 	assert_eq!(status(&output), 2);
 	assert!(
 		stderr(&output)
@@ -2750,19 +2755,32 @@ fn check_rejects_the_loops_option_after_the_first_other_form() {
 }
 
 #[test]
-fn check_rejects_a_loop_in_a_portable_core_script() {
-	let output = mata([
-		"script",
-		"check",
-		"--expression",
-		"(mata-script \"0.1.0\" :profile core)\n(set-option :loops-and-recursion true)",
-	]);
-	assert_eq!(status(&output), 2);
-	assert!(
-		stderr(&output).contains("a portable core script cannot turn on :loops-and-recursion"),
-		"{}",
-		stderr(&output)
-	);
+fn check_rejects_loops_in_a_portable_core_script() {
+	let core = "(mata-script \"0.1.0\" :profile core)\n";
+	for (script, message) in [
+		(
+			"(set-option :loops-and-recursion true)",
+			"a portable core script cannot turn on :loops-and-recursion",
+		),
+		(
+			"(loop ((on true)) on)",
+			"'loop' is not in the portable core",
+		),
+		("(recur 1)", "'recur' is not in the portable core"),
+	] {
+		let output = mata([
+			"script",
+			"check",
+			"--expression",
+			&format!("{core}{script}"),
+		]);
+		assert_eq!(status(&output), 2, "{script}");
+		assert!(
+			stderr(&output).contains(message),
+			"{script}: {}",
+			stderr(&output)
+		);
+	}
 }
 
 #[test]

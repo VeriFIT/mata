@@ -297,7 +297,7 @@ impl Engine {
 			call_parameters: Vec::new(),
 			labels: std::collections::HashSet::new(),
 			place: None,
-			loops_and_recursion: Switch::Off,
+			loops_and_recursion: Switch::On,
 			options_open: Switch::On,
 			loops: Vec::new(),
 			recur: None,

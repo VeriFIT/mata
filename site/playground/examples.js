@@ -239,7 +239,6 @@ export const SCRIPT_EXAMPLE_GROUPS = [
                 title: "Words of length up to n, built in a loop",
                 script: `(mata-script "0.1.0")
 (set-option :alphabet "bytes")
-(set-option :loops-and-recursion true)
 (declare-param n Int 3)
 
 (define letter (nfa:create-from-regex "a|b"))
@@ -312,8 +311,6 @@ export const SCRIPT_EXAMPLE_GROUPS = [
             {
                 title: "Abstract regular model checking with refinement",
                 script: `(mata-script "0.1.0" :requires (lazy transducers))
-(set-option :alphabet "bytes")
-(set-option :loops-and-recursion true)
 (declare-input step Nft)
 (declare-param initial-regex String)   ; the initial configurations
 (declare-param bad-regex String)       ; the safe configurations; their complement is bad

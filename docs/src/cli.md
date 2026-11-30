@@ -134,7 +134,7 @@ Checks the script without loading any input or running any operation, in this or
 3. **Names and shapes:** every operation, special form, keyword and hint exists in the declared version; every
    fixed-arity call has the right number of arguments, a pipeline step counting the piped value as its first one; every
    declaration is well formed; no name of an operation or of the language is defined; `loop`, `recur` and self-calls
-   are rejected without `:loops-and-recursion`.
+   are rejected while the script has turned `:loops-and-recursion` off.
 4. **Sorts, where known:** an operation of the `nfa:` and `nft:` namespaces is checked against its fixed sorts; a sort
    annotation on `define` or `as` is checked, as are the values of hints and `set-info` keys.
 5. **Termination report:** whether the script is guaranteed to terminate, as described in

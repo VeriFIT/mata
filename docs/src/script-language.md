@@ -92,8 +92,8 @@ label.
    before its first form runs, unless it is given `--no-check`.
 6. **Functions are ordinary values.** A function can be defined inside another function, passed as an argument,
    returned as a result and stored in a list; see [Functions](@ref functions).
-7. **Loops and recursion are opt-in.** They are off unless the script turns them on, and an interpreter may leave them
-   out; see [Loops and recursion](@ref loops-and-recursion).
+7. **Loops and recursion are on by default.** A script can turn them off, and an interpreter may leave them out; see
+   [Loops and recursion](@ref loops-and-recursion).
 8. **Evaluation is sequential.** Nothing is evaluated in parallel.
 9. **A script names its language version.** A `mata-script` header declares the version a script is written for, so
    a later version can change the language without changing what an existing script means; see
@@ -157,7 +157,7 @@ literal-data = name | integer | "(" { literal-data } ")" ;
 The header, when present, is the first form. Declarations and directives are allowed only at the top level. A
 definition is allowed at the top level and at the start of a body, where it is local to that body. Everything else is
 an expression and can be nested; `get-option` and `get-info` are expressions, so `(print (get-option :alphabet))`
-works. `loop` and `recur` need the option described in [Loops and recursion](@ref loops-and-recursion).
+works. `loop` and `recur` are described in [Loops and recursion](@ref loops-and-recursion).
 
 ## Values and sorts {#values-and-sorts}
 
@@ -293,10 +293,10 @@ a result, and stored in a list. Given two automata `lhs` and `rhs`:
   function was written. It keeps those names for as long as it exists: the function returned by `included-with` still
   knows `algorithm` after `included-with` has returned.
 - **Order.** A name is visible after its definition, and not inside it. A function can therefore call the functions
-  defined before it, but it cannot call itself by name, and two functions cannot call each other.
-  [Loops and recursion](@ref loops-and-recursion) describes the option that lets a function call itself.
-- **Own name.** Using the name of a function inside its own body is an error without that option, even when an outer
-  scope defines the same name. Turning the option on therefore never changes what an accepted script means.
+  defined before it. It cannot call itself by name, and two functions cannot call each other, while
+  `:loops-and-recursion` is off; see [Loops and recursion](@ref loops-and-recursion).
+- **Own name.** Using the name of a function inside its own body is an error while the option is off, even when an
+  outer scope defines the same name. Turning the option on therefore never changes what an accepted script means.
 - **Hiding.** An inner scope may define a name that an outer scope already has. The inner one is used inside that
   scope.
 
@@ -388,16 +388,16 @@ A complete script that applies each list function to automata built from a list 
 
 ### Loops and recursion {#loops-and-recursion}
 
-Loops and functions that call themselves are part of the language, but they are off by default. A script turns them
-on for the whole file:
+Loops and functions that call themselves are part of the language, and they are on by default. A script turns them off
+for the whole file:
 
 ```scheme
-(set-option :loops-and-recursion true)
+(set-option :loops-and-recursion false)
 ```
 
 - The option must be set before the first form that is not `set-option` or `set-info`. It cannot be changed
   afterwards, and `pop` and `reset` leave it as it is.
-- Without the option, a `loop`, a `recur`, and a function that uses its own name in its body are errors, reported
+- With the option off, a `loop`, a `recur`, and a function that uses its own name in its body are errors, reported
   before the script runs. `loop` and `recur` cannot be used as names in any script.
 - An interpreter may leave the option unimplemented. It then rejects the `set-option` form before running anything.
   The `mata` interpreter implements it.
@@ -427,8 +427,7 @@ value of the loop. A loop that counts its rounds:
 It prints `a^4 contains aaaa`. A loop that computes a fixpoint over the input automata:
 
 ```scheme
-(set-option :loops-and-recursion true)
-
+(mata-script "0.1.0")
 (declare-input initial Nfa)
 (declare-input step Nft)
 (declare-input bad Nfa)
@@ -449,7 +448,7 @@ It prints `a^4 contains aaaa`. A loop that computes a fixpoint over the input au
 - `recur` restarts the innermost `loop` around it. It cannot be written inside a function that is defined in the body
   of the loop.
 
-With the option, a function defined with `define` is also visible inside its own body, so it can call itself. The
+A function defined with `define` is also visible inside its own body, so it can call itself. The
 loop above as a function:
 
 ```scheme
@@ -1427,38 +1426,6 @@ emptiness: 0.0007
   the operation, without any `time` form in the script; a repeated operation gets `#2`, `#3`, … after its name. Set
   before the declarations, it also records their loading, as `parsing`, as the benchmark binaries do.
 
-A script that measures each step of a determinization by hand:
-
-```scheme
-(mata-script "0.1.0")
-(set-option :alphabet "bytes")
-
-; the words whose seventh letter from the end is a: their DFA needs 2^7 states
-(define language (nfa:create-from-regex "(a|b)*a(a|b){6}"))
-(define dfa (time "determinize" (nfa:determinize language)))           ; determinize: 0.000094
-(echo (concat "states: " (to-string (nfa:number-of-states dfa))))      ; states: 128
-(define minimal (time "minimize" (nfa:minimize dfa)))                  ; minimize: 0.000081
-
-; one record for several expressions; time returns the value of the last one
-(time "both-checks"
-  (check "included" (nfa:included? language dfa))                     ; included: true
-  (check "equivalent" (nfa:equivalent? dfa minimal)))                  ; equivalent: true
-
-; three records with labels of their own: inclusion-0, inclusion-1 and inclusion-2
-(list:map (lambda (round) (time (concat "inclusion-" (to-string round)) (nfa:included? language dfa)))
-          (list:range 0 3))
-```
-
-The same measurement without any `time` form, as a benchmark binary does it:
-
-```scheme
-(mata-script "0.1.0")
-(set-option :time-operations true)                  ; before the declarations, so loading is measured too
-(declare-input lhs Nfa)                             ; parsing: …
-(declare-input rhs Nfa)                             ; parsing#2: …
-(check (nfa:included? lhs rhs))                     ; nfa:included?: …, then the verdict
-```
-
 ## Options {#options}
 
 | Option                 | Values                              | Meaning                                                 |
@@ -1469,7 +1436,7 @@ The same measurement without any `time` form, as a benchmark binary does it:
 | `:time-operations`     | `false` (default), `true`           | See [Timing](@ref timing)                               |
 | `:optimize`            | `false` (default), `true`           | See [Optimizer](@ref optimizer)                         |
 | `:trace`               | `false` (default), `true`           | Prints each library call and hints to standard error    |
-| `:loops-and-recursion` | `false` (default), `true`           | Enables [loops and recursion](@ref loops-and-recursion) |
+| `:loops-and-recursion` | `true` (default), `false`           | Enables [loops and recursion](@ref loops-and-recursion) |
 
 `set-info` attaches information that does not change evaluation; see [Script information](@ref script-information).
 
@@ -1484,6 +1451,7 @@ The same measurement without any `time` form, as a benchmark binary does it:
 ```
 
 ## Optimizer {#optimizer}
+[You have received this identical output 4 times. Re-reading 'conflict://6/ours' will not change it — use a narrower selector (path:A-B), or proceed with the edit.]
 
 By default a script runs exactly as written. `(set-option :optimize true)` allows the interpreter to replace the
 calls a script asks for with cheaper ones.
@@ -1821,8 +1789,8 @@ one more position. `examples/rmc/armc.matasc` handles such families with an abst
   values come from `declare-param` and `--param`, options and hint defaults are set in the script only, and `check`
   writes its report to standard error. A script written inline in a shell command or in a `pycobench` job still needs
   care, because both can replace `$1` themselves before the interpreter sees it.
-- **Loops and recursion** are an option that an interpreter may leave out. Whether two functions should be able to
-  call each other by name is open.
+- **Loops and recursion** are on by default, and a script can turn them off, but an interpreter of the language
+  may still leave them out. Whether two functions should be able to call each other by name is open.
 - **Runaway scripts.** A script without the termination guarantee can run forever: an interpreter of the language
   limits the depth of calls to an error, as `mata` does, but does not limit the number of rounds of a loop. A
   script that runs forever has to be stopped from the outside.
