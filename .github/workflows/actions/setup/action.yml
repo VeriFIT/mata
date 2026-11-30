@@ -12,6 +12,16 @@ inputs:
 runs:
   using: "composite"
   steps:
+    - name: Install mimalloc (Linux)
+      if: ${{ inputs.os == 'ubuntu-latest' }}
+      shell: sh
+      run: |
+        sudo apt update
+        sudo apt install -y libmimalloc-dev
+    - name: Install mimalloc (macOS)
+      if: ${{ inputs.os == 'macos-latest' }}
+      shell: sh
+      run: brew install mimalloc
     # Otherwise Homebrew updates itself before every later `brew install` (LLVM here, the solvers and Graphviz
     #  in the other actions).
     - name: Skip Homebrew's auto-update (macOS)
