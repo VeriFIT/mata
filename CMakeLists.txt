@@ -123,8 +123,13 @@ option (MATA_ARCH_NATIVE "Optimize for the architecture of the building machine 
 
 option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" ON)
 if (MATA_USE_MIMALLOC)
-	find_package (mimalloc QUIET)
-	if (mimalloc_FOUND)
+	# Reuse an allocator target supplied by a parent project before looking for an installed package.
+	if (NOT TARGET mimalloc-static AND NOT TARGET mimalloc)
+		find_package (mimalloc QUIET)
+	endif ()
+	if (TARGET mimalloc-static)
+		set (MATA_MIMALLOC_TARGET mimalloc-static)
+	elseif (TARGET mimalloc)
 		if (BUILD_SHARED_LIBS AND APPLE)
 			# The installed `mimalloc` target overrides `malloc`/`free`. On macOS that flips the default zone
 			# when the dylib loads, which would take over the host Python process's allocator. Only a
@@ -143,28 +148,60 @@ if (MATA_USE_MIMALLOC)
 		else ()
 			set (MATA_MIMALLOC_TARGET mimalloc)
 		endif ()
-	elseif (FETCHCONTENT_FULLY_DISCONNECTED)
-		message (FATAL_ERROR "mimalloc was not found and FetchContent is disconnected: install mimalloc, or configure "
-							 "with -DMATA_USE_MIMALLOC=OFF to use the system allocator."
-		)
-	else ()
+	endif ()
+	if (NOT MATA_MIMALLOC_TARGET)
 		include (FetchContent)
-		set (MI_BUILD_SHARED OFF)
-		set (MI_BUILD_OBJECT OFF)
-		set (MI_BUILD_TESTS OFF)
-		# A shared libmata is loaded into a running process (the Python modules), whose allocator it cannot replace;
-		#  on macOS an override would still switch the default malloc zone when the library loads.
+		# Fully disconnected mode reuses an existing population, not just an explicit source override.
+		if (FETCHCONTENT_FULLY_DISCONNECTED
+			AND NOT FETCHCONTENT_SOURCE_DIR_MIMALLOC
+			AND NOT EXISTS "${FETCHCONTENT_BASE_DIR}/mimalloc-src/CMakeLists.txt"
+		)
+			message (
+				FATAL_ERROR "mimalloc was not found and downloads are disabled. Install mimalloc, set "
+							"FETCHCONTENT_SOURCE_DIR_MIMALLOC to a local source tree, or use MATA_USE_MIMALLOC=OFF."
+			)
+		endif ()
+		# A shared libmata is loaded into a running process (the Python modules), whose allocator it cannot
+		#  replace; on macOS an override would still switch the default malloc zone when the library loads.
 		if (BUILD_SHARED_LIBS)
 			set (MI_OVERRIDE OFF)
 		endif ()
+		set (
+			MI_BUILD_TESTS
+			OFF
+			CACHE BOOL "Build mimalloc tests" FORCE
+		)
+		# CMake 3.23 rejects libmata's export when mimalloc repeats its export declaration for shared and static
+		# targets. The fetched dependency needs only the static library, which static consumers can also link.
+		set (
+			MI_BUILD_SHARED
+			OFF
+			CACHE BOOL "Build shared library" FORCE
+		)
+		set (
+			MI_BUILD_STATIC
+			ON
+			CACHE BOOL "Build static library" FORCE
+		)
+		set (
+			MI_BUILD_OBJECT
+			OFF
+			CACHE BOOL "Build object library" FORCE
+		)
+		# DOWNLOAD_EXTRACT_TIMESTAMP first appeared in CMake 3.24; older versions treat it as URL_HASH text.
+		set (mimalloc_timestamp_arg)
+		if (NOT CMAKE_VERSION VERSION_LESS "3.24")
+			set (mimalloc_timestamp_arg DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+		endif ()
 		FetchContent_Declare (
 			mimalloc
-			GIT_REPOSITORY https://github.com/microsoft/mimalloc.git
-			# The version of nixpkgs, which the Nix packages link.
-			GIT_TAG v3.5.3
-			GIT_SHALLOW ON
+			URL https://github.com/microsoft/mimalloc/archive/refs/tags/v2.5.4.tar.gz
+			URL_HASH SHA256=f0052ed540560228e343ed4972c481482bcd8b4e1c5e81393b04d9ef9333f498
+			${mimalloc_timestamp_arg}
 		)
+		unset (mimalloc_timestamp_arg)
 		FetchContent_MakeAvailable (mimalloc)
+		add_library (mimalloc ALIAS mimalloc-static)
 		set (MATA_MIMALLOC_TARGET mimalloc-static)
 	endif ()
 	message (STATUS "Using mimalloc (${MATA_MIMALLOC_TARGET})")
