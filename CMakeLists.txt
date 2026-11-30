@@ -173,28 +173,12 @@ if (MATA_USE_MIMALLOC)
 		if (BUILD_SHARED_LIBS)
 			set (MI_OVERRIDE OFF)
 		endif ()
-		set (
-			MI_BUILD_TESTS
-			OFF
-			CACHE BOOL "Build mimalloc tests" FORCE
-		)
+		set (MI_BUILD_TESTS OFF)
 		# CMake 3.23 rejects libmata's export when mimalloc repeats its export declaration for shared and static
-		# targets. The fetched dependency needs only the static library, which static consumers can also link.
-		set (
-			MI_BUILD_SHARED
-			OFF
-			CACHE BOOL "Build shared library" FORCE
-		)
-		set (
-			MI_BUILD_STATIC
-			ON
-			CACHE BOOL "Build static library" FORCE
-		)
-		set (
-			MI_BUILD_OBJECT
-			OFF
-			CACHE BOOL "Build object library" FORCE
-		)
+		# targets. Normal variables also override parent settings under CMP0126=NEW.
+		set (MI_BUILD_SHARED OFF)
+		set (MI_BUILD_STATIC ON)
+		set (MI_BUILD_OBJECT OFF)
 		# DOWNLOAD_EXTRACT_TIMESTAMP first appeared in CMake 3.24; older versions treat it as URL_HASH text.
 		set (mimalloc_timestamp_arg)
 		if (NOT CMAKE_VERSION VERSION_LESS "3.24")
