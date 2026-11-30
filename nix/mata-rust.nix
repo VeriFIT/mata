@@ -37,9 +37,11 @@ pkgs.rustPlatform.buildRustPackage {
   # second copy of the C++ library and take a long time without adding to the package.
   doCheck = false;
 
-  # cmake for the C++ library that `mata-sys/build.rs` builds and installs into the crate.
+  # cmake for the C++ library that `mata-sys/build.rs` builds and installs into the crate; pkg-config
+  #  finds mimalloc's static library for the linker.
   nativeBuildInputs = with pkgs; [
     cmake
+    pkg-config
   ];
 
   buildInputs = [ pkgs.mimalloc ];

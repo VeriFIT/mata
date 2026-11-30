@@ -23,6 +23,7 @@ Requirements: CMake 3.23 or newer and a C++23 compiler: GCC 14 or newer, or Clan
 | `MATA_SOURCE_DIR`       | Build this Mata source tree instead.                                               |
 | `MATA_CMAKE_BUILD_TYPE` | CMake type, `Release` by default; `Debug` enables assertions in Mata and the shim. |
 | `MATA_VERSION`          | Overrides `LIBRARY_VERSION`; default: CMake package version, or `unknown`.         |
+| `MIMALLOC_LIB_DIR`      | Directory with `libmimalloc.a` when the installed Mata was built with mimalloc; default: `pkg-config`, then the usual system paths. |
 
 With `MATA_DIR`, the installed `libmata` is not rebuilt: `MATA_CMAKE_BUILD_TYPE` then sets only the shim's
 assertions, so it must match the build type of the installed library.
