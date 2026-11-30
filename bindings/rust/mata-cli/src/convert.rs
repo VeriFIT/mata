@@ -8,29 +8,63 @@ use crate::cli::Exit;
 use crate::eval::Engine;
 use crate::{Error, display_value};
 
-pub(crate) fn help() -> &'static str {
-	"usage: mata convert [options] [INPUT…]
+/// The long help of `mata convert`.
+pub(crate) const ABOUT: &str = "Converts automata from the .mata format or DOT to the .mata format, DOT, or a \
+regular expression. An INPUT of `-` reads standard input, which can be used only once.
 
-converts automata from the .mata format or DOT to the .mata format, DOT, or a
-regular expression. INPUT of `-` reads standard input, which can be used only
-once.
+Every input must hold the same kind of automaton. Regex output is for NFAs only. With several inputs and no \
+--output, each converted automaton follows the previous one.";
 
-options:
-  --from mata|dot    the format of the input (default: mata)
-  --to mata|dot|regex
-                     the format of the output (default: dot)
-  --kind nfa|nft     parse every input as this kind (default: detect)
-  --output PATH      write to PATH; a directory gets one file per input
-  --help             print this text
-  --                 every following argument is an operand
-
-Every input must hold the same kind of automaton. Regex output is for NFAs only.
-With several inputs and no --output, each converted automaton follows the
-previous one."
+/// The arguments of `mata convert`.
+#[derive(clap::Args)]
+pub(crate) struct ConvertArgs {
+	/// The format of the inputs
+	#[arg(long, value_enum, default_value_t = SourceFormat::Mata)]
+	from: SourceFormat,
+	/// The format of the output
+	#[arg(long, value_enum, default_value_t = TargetFormat::Dot)]
+	to: TargetFormat,
+	/// Parse every input as this kind, instead of detecting it
+	#[arg(long, value_enum)]
+	kind: Option<Kind>,
+	/// Write to PATH; a directory gets one file per input
+	#[arg(short, long, value_name = "PATH")]
+	output: Option<String>,
+	/// The inputs; standard input when there is none
+	#[arg(value_name = "INPUT")]
+	inputs: Vec<String>,
 }
 
-/// The options of one `mata convert` invocation, after the arguments are read.
-struct Options {
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum SourceFormat {
+	Mata,
+	Dot,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum TargetFormat {
+	Mata,
+	Dot,
+	Regex,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum Kind {
+	Nfa,
+	Nft,
+}
+
+/// The name a value of an option is written as.
+fn name(value: &impl clap::ValueEnum) -> String {
+	value
+		.to_possible_value()
+		.expect("no value is skipped")
+		.get_name()
+		.to_owned()
+}
+
+/// The options of one `mata convert` invocation.
+pub(crate) struct Options {
 	from: String,
 	to: String,
 	kind: Option<String>,
@@ -38,84 +72,25 @@ struct Options {
 	inputs: Vec<String>,
 }
 
-/// `mata convert [--from mata|dot] [--to mata|dot|regex] [--kind nfa|nft] [--output PATH] [INPUT…]`.
-pub(crate) fn main(arguments: &[String]) -> Result<Exit, Error> {
-	let Some(options) = parse_arguments(arguments)? else {
-		crate::write_stdout(&format!("{}\n", help()))?;
-		return Ok(Exit::Success);
-	};
-	convert(&options)
+impl From<ConvertArgs> for Options {
+	fn from(arguments: ConvertArgs) -> Options {
+		let mut inputs = arguments.inputs;
+		if inputs.is_empty() {
+			inputs.push("-".to_owned());
+		}
+		Options {
+			from: name(&arguments.from),
+			to: name(&arguments.to),
+			kind: arguments.kind.as_ref().map(name),
+			output: arguments.output,
+			inputs,
+		}
+	}
 }
 
-/// Reads the arguments; `None` means that `--help` was given.
-fn parse_arguments(arguments: &[String]) -> Result<Option<Options>, Error> {
-	let mut from = "mata".to_owned();
-	let mut to = "dot".to_owned();
-	let mut kind = None;
-	let mut output = None;
-	let mut inputs = Vec::new();
-	let mut separator = false;
-	let mut index = 0;
-	while index < arguments.len() {
-		let argument = &arguments[index];
-		if separator {
-			inputs.push(argument.clone());
-			index += 1;
-			continue;
-		}
-		match argument.as_str() {
-			"--" => separator = true,
-			"--from" => {
-				index += 1;
-				from.clone_from(value_of(arguments, index, "--from needs a format")?);
-			}
-			"--to" => {
-				index += 1;
-				to.clone_from(value_of(arguments, index, "--to needs a format")?);
-			}
-			"--kind" => {
-				index += 1;
-				let value = value_of(arguments, index, "--kind needs nfa or nft")?;
-				if !matches!(value.as_str(), "nfa" | "nft") {
-					return Err(Error::plain(format!("unknown kind '{value}'")));
-				}
-				kind = Some(value.clone());
-			}
-			"--output" | "-o" => {
-				index += 1;
-				output = Some(value_of(arguments, index, "--output needs a path")?.clone());
-			}
-			"--help" | "-h" => return Ok(None),
-			_ if argument.starts_with("--") => {
-				return Err(Error::plain(format!("unknown option '{argument}'")));
-			}
-			_ => inputs.push(argument.clone()),
-		}
-		index += 1;
-	}
-	if !matches!(from.as_str(), "mata" | "dot") {
-		return Err(Error::plain(format!("unknown format '{from}' for --from")));
-	}
-	if !matches!(to.as_str(), "mata" | "dot" | "regex") {
-		return Err(Error::plain(format!("unknown format '{to}' for --to")));
-	}
-	if inputs.is_empty() {
-		inputs.push("-".to_owned());
-	}
-	Ok(Some(Options {
-		from,
-		to,
-		kind,
-		output,
-		inputs,
-	}))
-}
-
-/// The argument after an option, or an error naming the option.
-fn value_of<'a>(arguments: &'a [String], index: usize, message: &str) -> Result<&'a String, Error> {
-	arguments
-		.get(index)
-		.ok_or_else(|| Error::plain(message.to_owned()))
+/// `mata convert`.
+pub(crate) fn main(options: &Options) -> Result<Exit, Error> {
+	convert(options)
 }
 
 /// Converts every input, into one file per input or into one stream.

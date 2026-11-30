@@ -1,0 +1,6 @@
+$ mata script run 01-first-steps.matasc
+accepts-hi: true
+accepts-hey: false
+states: 6, minimal: 6
+h(i|ello)
+[exit 0]

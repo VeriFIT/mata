@@ -15,25 +15,35 @@
       };
       mata = mataGcc;
 
+      # Both linkages are published: the static archive for C++ executables (the basis of the tests, examples, the
+      # Rust bindings, and `find_package(mata)`), and the shared library for the Python modules, which must share
+      # one libmata between them so that its process-wide state (e.g. MATA_DELTA_ALLOCATOR) really is process-wide.
+      # Pick the one you consume: `mataStatic` and `mataShared` diverge only in BUILD_SHARED_LIBS.
+      mataStatic = pkgs.callPackage ./mata-cpp.nix {
+        inherit version;
+        stdenv = pkgs.gccStdenv;
+      };
+      mataShared = mataGcc.override { shared = true; };
+      mataClangShared = mataClang.override { shared = true; };
+
+      # The Python modules share one libmata (`setup.py` ships it in the package), so they link a shared build.
       mataPyGcc = pkgs.callPackage ./mata-py.nix {
         inherit version;
-        mata = mataGcc;
+        mata = mataShared;
       };
       mataPyClang = pkgs.callPackage ./mata-py.nix {
         inherit version;
-        mata = mataClang;
+        mata = mataClangShared;
         stdenv = pkgs.clangStdenv;
       };
       mataPy = mataPyGcc;
 
       mataRust = pkgs.callPackage ./mata-rust.nix {
-        inherit version;
+        inherit version mata;
       };
       mataCli = pkgs.callPackage ./mata-cli.nix { inherit mataRust; };
 
-      mataDocs = pkgs.callPackage ./mata-docs.nix {
-        mata = mata;
-      };
+      mataConsumer = pkgs.callPackage ./mata-consumer.nix { inherit mata; };
     in
     {
       packages = {
@@ -41,6 +51,9 @@
           mata
           mataGcc
           mataClang
+          mataStatic
+          mataShared
+          mataClangShared
 
           mataPy
           mataPyGcc
@@ -48,7 +61,6 @@
 
           mataRust
           mataCli
-          mataDocs
           ;
         default = mata;
       };
@@ -57,13 +69,14 @@
         inherit
           mataGcc
           mataClang
+          mataShared
 
           mataPyGcc
           mataPyClang
 
           mataRust
           mataCli
-          mataDocs
+          mataConsumer
           ;
       };
     };

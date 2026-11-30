@@ -20,6 +20,11 @@ workspace = true
 web = []
 
 [dependencies]
+# The command line: its parser, help, shell completions (`mata completions`), and manual pages
+#  (`mata generate-manpages`) come from one definition.
+clap = { version = "4.6.7", features = ["derive", "string", "wrap_help"] }
+clap_complete = "4"
+clap_mangen = "0.3.4"
 # `mata::lazy` (the `mata-lazy` crate) with the `Nfa`/`Nft` leaves of the `mata` crate's `lazy` feature.
 mata = { path = "../mata", features = ["lazy"] }
 # The `lazy:view`, `lazy:plan`, and `:plan` script interface reads and writes JSON plans.

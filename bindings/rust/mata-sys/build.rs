@@ -81,14 +81,14 @@ fn main() {
 	//  a consumer that links the archive directly (like this crate) keeps the default allocator.
 	//  Emscripten builds mimalloc OFF (see `build_mata`); the option is recorded in `mata/config.hh`.
 	if !emscripten && mimalloc_installed(&include) {
-		if let Some(dir) = mimalloc_lib_dir() {
+		if let Some((dir, kind)) = mimalloc_library(shim.get_compiler().path()) {
 			println!("cargo::rustc-link-search=native={}", dir.display());
-			println!("cargo::rustc-link-lib=static=mimalloc");
+			println!("cargo::rustc-link-lib={kind}=mimalloc");
 		} else {
 			fail(
-				"the Mata in this prefix was built with MATA_USE_MIMALLOC=ON, but mimalloc's static \
-                 library is not installed where the linker finds it: install mimalloc (with a static \
-                 library) or point MIMALLOC_LIB_DIR at its directory",
+				"the Mata in this prefix was built with MATA_USE_MIMALLOC=ON, but mimalloc is not \
+                 installed where the linker finds it: install mimalloc or point MIMALLOC_LIB_DIR at \
+                 the directory with its library",
 			);
 		}
 	}
@@ -106,31 +106,59 @@ fn mimalloc_installed(include: &Path) -> bool {
 	config.contains("#define MATA_USE_MIMALLOC ON")
 }
 
-/// The directory with `libmimalloc.a` for the linker: `MIMALLOC_LIB_DIR`, else `pkg-config`, else the
-///  usual system paths.
-fn mimalloc_lib_dir() -> Option<PathBuf> {
-	if let Some(dir) = env::var_os("MIMALLOC_LIB_DIR") {
-		return Some(PathBuf::from(dir));
-	}
+/// The directory with mimalloc for the linker and how to link it: the static library when there is
+///  one, else the shared one (Debian and Ubuntu ship only that, which is also what CMake links).
+///  Searched in `MIMALLOC_LIB_DIR`, else `pkg-config`, the usual system paths, and the search path
+///  of the C++ compiler, which covers multiarch directories like `/usr/lib/x86_64-linux-gnu`.
+fn mimalloc_library(compiler: &Path) -> Option<(PathBuf, &'static str)> {
 	println!("cargo::rerun-if-env-changed=MIMALLOC_LIB_DIR");
+	let shared = if env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "macos") {
+		"libmimalloc.dylib"
+	} else {
+		"libmimalloc.so"
+	};
+	let libraries = [("libmimalloc.a", "static"), (shared, "dylib")];
+	let in_dir = |dir: PathBuf| {
+		libraries
+			.iter()
+			.find(|(file, _)| dir.join(file).is_file())
+			.map(|&(_, kind)| (dir, kind))
+	};
+	if let Some(dir) = env::var_os("MIMALLOC_LIB_DIR") {
+		return in_dir(PathBuf::from(dir));
+	}
 	let from_pkg_config = process::Command::new("pkg-config")
 		.args(["--variable=libdir", "mimalloc"])
 		.output()
 		.ok()
 		.filter(|output| output.status.success())
 		.map(|output| PathBuf::from(String::from_utf8_lossy(&output.stdout).trim().to_owned()))
-		.filter(|dir| dir.join("libmimalloc.a").is_file());
-	from_pkg_config.or_else(|| {
-		[
-			"/usr/lib",
-			"/usr/lib64",
-			"/usr/local/lib",
-			"/usr/local/lib64",
-		]
-		.into_iter()
-		.map(PathBuf::from)
-		.find(|dir| dir.join("libmimalloc.a").is_file())
-	})
+		.and_then(in_dir);
+	from_pkg_config
+		.or_else(|| {
+			[
+				"/usr/lib",
+				"/usr/lib64",
+				"/usr/local/lib",
+				"/usr/local/lib64",
+			]
+			.into_iter()
+			.find_map(|dir| in_dir(PathBuf::from(dir)))
+		})
+		.or_else(|| {
+			// `-print-file-name` prints the path the compiler finds a library at, or the bare name.
+			libraries.iter().find_map(|&(file, kind)| {
+				let output = process::Command::new(compiler)
+					.arg(format!("-print-file-name={file}"))
+					.output()
+					.ok()?;
+				let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim().to_owned());
+				let dir = path
+					.parent()
+					.filter(|_| path.is_absolute() && path.is_file())?;
+				Some((dir.to_path_buf(), kind))
+			})
+		})
 }
 
 /// Mata reports errors with C++ exceptions, which Emscripten catches only with this flag.

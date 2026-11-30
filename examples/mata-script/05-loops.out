@@ -1,0 +1,3 @@
+$ mata script run 05-loops.matasc
+a^4 contains aaaa
+[exit 0]

@@ -41,6 +41,20 @@ nix build github:VeriFIT/mata#mataRust
 nix run github:VeriFIT/mata#mataCli -- --help
 ```
 
+The packages have these outputs:
+
+| Package      | Outputs                                                                     |
+| ------------ | --------------------------------------------------------------------------- |
+| `mata`       | `out` (`libmata.a`), `dev` (headers and the CMake package), `doc` (Doxygen) |
+| `mataShared` | `out` (`libmata.so`), `dev` (headers and the CMake package)                 |
+| `mataPy`     | `out` (the `libmata` module), `dist` (the wheel), `doc` (Sphinx)            |
+| `mataRust`   | `out` (the examples), `doc` (rustdoc)                                       |
+| `mataCli`    | `out` (the `mata` program and its bash completion), `man` (`man mata`, …)   |
+
+`mata` (also `mataStatic`) is the static library, which C++ executables, the Rust bindings, and `mataCli` link.
+`mataShared` is the shared library, which the Python modules load as one copy. `mataRust` and `mataCli` link the
+C++ library of the `mata` package instead of building their own.
+
 For development:
 
 ```shell
@@ -79,15 +93,18 @@ cd mata
 make release
 ```
 
-For C++ executables, **install [mimalloc](https://github.com/microsoft/mimalloc)**. It is linked by default; to use
-the system allocator instead, build with:
+Mata links **[mimalloc](https://github.com/microsoft/mimalloc)** as the memory allocator by default. An installed
+mimalloc is used when CMake finds one; otherwise CMake fetches it and links it statically. To use the system allocator
+instead, build with `MATA_USE_MIMALLOC=OFF`:
 
 ```shell
 make release MATA_USE_MIMALLOC=OFF
 ```
 
-The option is on by default and `cmake` fails if mimalloc cannot be found. The Nix C++ package enables it.
-The allocator applies to the final executable, so consumers linking `libmata.a` without the exported CMake target must also link mimalloc themselves.
+A build that cannot fetch (`FETCHCONTENT_FULLY_DISCONNECTED=ON`, as in Nix) needs mimalloc installed or the option
+off. The allocator applies to the final executable, so consumers linking `libmata.a` without the exported CMake target
+must also link mimalloc themselves. The Rust bindings link it themselves: statically when mimalloc's static library is
+installed, shared otherwise.
 A measurement over Mata operations on the automata-lib-bench TACAS'24 experiments and selected NFT programs reduced total runtime by 26.6%; the effect varies by workload.
 
 Independently of the global allocator, Mata chooses how it allocates the heap blocks of `Delta` (the transitions of
@@ -109,9 +126,9 @@ The variable is read on the first allocation and fixed for the rest of the proce
 `make release MATA_DELTA_ALLOCATOR=pool`.
 
 mimalloc, in contrast, replaces the allocator of the whole process, so it is chosen when the executable is linked
-(`MATA_USE_MIMALLOC=ON`) or started (`LD_PRELOAD=/path/to/libmimalloc.so ./my-program`), never while it runs. The two
-combine freely. When the memory runs out, the system allocator makes Mata throw `std::bad_alloc`, while mimalloc may
-abort the process instead.
+(the default, `MATA_USE_MIMALLOC=ON`) or started (`LD_PRELOAD=/path/to/libmimalloc.so ./my-program`), never while it
+runs. The two combine freely. When the memory runs out, the system allocator makes Mata throw `std::bad_alloc`, while
+mimalloc may abort the process instead.
 
 In order to install the library, you can run
 
@@ -196,6 +213,9 @@ Finally, you can verify the binding woks as expected by running the test suite:
 make -C bindings/python test
 ```
 
+The build compiles Mata as a shared library and ships it inside the `libmata` package, where all extension modules load
+the same copy. They therefore share Mata's process-wide state, such as the `MATA_DELTA_ALLOCATOR` selection.
+
 ## Rust binding {#rust-binding}
 
 Mata offers bindings of its library to Rust in [`bindings/rust`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/): the crate [`mata`](https://crates.io/crates/mata) with a safe API, and the crate [`mata-sys`](https://crates.io/crates/mata-sys), which builds the library. They need Rust 1.95 or newer besides the requirements of the library. The module `mata::lazy` (the crate [`mata-lazy`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/mata-lazy/)) checks combinations of NFAs and NFTs for emptiness lazily, and the module `mata::logic` (the crate [`mata-logic`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/mata-logic/)) decides formulas encoded in automata on top of it. The same workspace builds the [`mata` command](https://mata.pages.fit.vutbr.cz/), the command-line interpreter of Mata Script; see [`bindings/rust/README.md`](https://github.com/VeriFIT/mata/blob/devel/bindings/rust/README.md).
@@ -245,10 +265,11 @@ jupyter notebook
 
 ### Using the library {#using-the-library}
 
-The library can be used directly in the C/C++ code. The result of compilation is a static
-or dynamic library, that can be linked to ones project. Note, that the library is dependent
-on several other 3rd party libraries (e.g., `libre2` or `libsimlib`), which are included in
-the repository.
+The library can be used directly in the C/C++ code. The result of compilation is a static library `libmata.a` by
+default, or a shared library `libmata.so` when configured with `-DBUILD_SHARED_LIBS=ON` (not supported on Windows). The
+3rd party libraries it depends on (`re2`, `simlib`, and `cudd`) are included in the repository and built into
+`libmata` itself. The shared library does not export the bundled `re2`, and its soname carries the major and minor
+version, because the ABI changes between minor releases.
 
 First import the library in your code. If the library is properly installed, you can use
 the standard include.

@@ -22,6 +22,12 @@ in
   # The Python distribution `cmake` supplies the cmake Nix binary too; do not let its hook override the wheel build.
   dontUseCmakeConfigure = true;
 
+  # `buildPythonPackage` appends `dist`, the wheel; `doc` is the Sphinx reference.
+  outputs = [
+    "out"
+    "doc"
+  ];
+
   pythonImportsCheck = [
     "libmata"
     "libmata.nfa.nfa"
@@ -40,6 +46,8 @@ in
     cmake
     setuptools
     ruff
+    sphinx
+    furo
   ];
 
   propagatedBuildInputs = [
@@ -79,7 +87,12 @@ in
 
   preBuild = ''
     mkdir -p "$TMPDIR/mata-build/src"
-    ln -sf ${mata}/lib/libmata.a "$TMPDIR/mata-build/src/libmata.a"
+    ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+      ln -sf ${mata}/lib/libmata.*.dylib "$TMPDIR/mata-build/src/"
+    ''}
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      ln -sf ${mata}/lib/libmata.so* "$TMPDIR/mata-build/src/"
+    ''}
     export MATA_SKIP_BUILD=1
     export MATA_VERSION="${pep440Version}"
     export MATA_BUILD_DIR="$TMPDIR/mata-build"
@@ -91,6 +104,14 @@ in
 
   postCheck = ''
     bash ../../examples/notebooks/run_papermill_examples.sh
+  '';
+
+  # Autodoc imports the installed `libmata`. `conf.py` puts the directory above it first on `sys.path`, so build from
+  #  a copy, where that directory has no uncompiled `libmata` sources.
+  postInstall = ''
+    cp -r docs "$TMPDIR/python-docs"
+    PYTHONPATH="$out/${python3Packages.python.sitePackages}:$PYTHONPATH" \
+      sphinx-build -b html "$TMPDIR/python-docs" "$doc/share/doc/libmata/html"
   '';
 
   meta = mata.meta // {

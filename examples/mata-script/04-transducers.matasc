@@ -1,0 +1,12 @@
+#!/usr/bin/env -S mata script run
+; A transducer swaps every a for b and every b for a; apply it to a language.
+; run: automata/swap.mata
+(mata-script "0.1.0" :requires (transducers))
+(set-option :alphabet "bytes")
+(declare-input swap Nft)
+
+(define input (nfa:create-from-regex "a*b"))
+(define output (nft:to-nfa (nft:apply swap input)))
+(echo (nfa:print-to-regex (nfa:minimize output) :mode "readable"))
+(check "swap-twice-is-identity"
+  (nfa:equivalent? input (nft:to-nfa (nft:apply swap (nft:to-nfa (nft:apply swap input))))))

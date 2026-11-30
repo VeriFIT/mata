@@ -1,0 +1,5 @@
+$ mata script run 03-functions-and-lists.matasc
+(2 2 2 1)
+(true true true true)
+b?|a(b(ab)*)?
+[exit 0]
