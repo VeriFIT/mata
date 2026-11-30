@@ -8,6 +8,13 @@ stdenv.mkDerivation {
   pname = "mata";
   inherit version;
 
+  # `out`: libmata.a; `dev`: the headers and the CMake package; `doc`: the Doxygen API reference.
+  outputs = [
+    "out"
+    "dev"
+    "doc"
+  ];
+
   doCheck = true;
 
   src =
@@ -38,6 +45,15 @@ stdenv.mkDerivation {
     catch2_3
     graphviz
   ];
+
+  postBuild = ''
+    make docs
+  '';
+
+  postInstall = ''
+    mkdir -p $doc/share/doc/mata/html
+    cp -r "$NIX_BUILD_TOP/$sourceRoot/docs/api"/* $doc/share/doc/mata/html/
+  '';
 
   # The installed CMake target links mimalloc into the final executable.
   propagatedBuildInputs = [ pkgs.mimalloc ];

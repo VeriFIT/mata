@@ -41,6 +41,17 @@ nix build github:VeriFIT/mata#mataRust
 nix run github:VeriFIT/mata#mataCli -- --help
 ```
 
+The packages have these outputs:
+
+| Package    | Outputs                                                                     |
+| ---------- | --------------------------------------------------------------------------- |
+| `mata`     | `out` (`libmata.a`), `dev` (headers and the CMake package), `doc` (Doxygen) |
+| `mataPy`   | `out` (the `libmata` module), `dist` (the wheel), `doc` (Sphinx)            |
+| `mataRust` | `out` (the examples), `doc` (rustdoc)                                       |
+| `mataCli`  | `out` (the `mata` program)                                                  |
+
+`mataRust` and `mataCli` link the C++ library of the `mata` package instead of building their own.
+
 For development:
 
 ```shell

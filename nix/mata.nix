@@ -27,13 +27,11 @@
       mataPy = mataPyGcc;
 
       mataRust = pkgs.callPackage ./mata-rust.nix {
-        inherit version;
+        inherit version mata;
       };
       mataCli = pkgs.callPackage ./mata-cli.nix { inherit mataRust; };
 
-      mataDocs = pkgs.callPackage ./mata-docs.nix {
-        mata = mata;
-      };
+      mataConsumer = pkgs.callPackage ./mata-consumer.nix { inherit mata; };
     in
     {
       packages = {
@@ -48,7 +46,6 @@
 
           mataRust
           mataCli
-          mataDocs
           ;
         default = mata;
       };
@@ -63,7 +60,7 @@
 
           mataRust
           mataCli
-          mataDocs
+          mataConsumer
           ;
       };
     };
