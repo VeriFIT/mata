@@ -140,7 +140,6 @@ add_library(cudd_headers INTERFACE)
 target_include_directories(cudd_headers
     INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
 )
 target_sources(cudd_headers
     INTERFACE
