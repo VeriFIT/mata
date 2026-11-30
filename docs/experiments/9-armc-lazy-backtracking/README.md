@@ -63,21 +63,28 @@ The RTL rows were measured with an earlier safe expression that accepted every v
 
 ## Reproducing
 
-Build the recorded base and apply the patch in a separate checkout:
+The patch and the harness are in this record, not in the recorded base. Copy them out of a checkout that has this
+record, then apply the patch in a separate checkout of the base:
 
 ```sh
-git am docs/experiments/9-armc-lazy-backtracking/rejected.patch
+cp docs/experiments/9-armc-lazy-backtracking/{rejected.patch,harness.py} /tmp/
+git worktree add ../mata-exp9 f62d3bf82b8437710182e48b63a5b44205912d2c
+cd ../mata-exp9
+git am /tmp/rejected.patch
 just bindings rust build --release
 ```
 
-Run the variants alternately, one invocation per variant and sample, pinned to CPU 0. Each harness line has `"run": 0`;
-the line order of the output file records the executed order:
+Run the variants alternately, one invocation per variant and sample, pinned to CPU 0, rotating the starting variant
+each sample so that no variant always runs first. Each harness line has `"run": 0`; the line order of the output file
+records the executed order:
 
 ```sh
 model=burns
-for sample in $(seq 15); do
-  for variant in '--backtracking eager' '--backtracking eager-unminimized' '--backtracking lazy' '--early-fixpoint'; do
-    taskset --cpu-list 0 python3 docs/experiments/9-armc-lazy-backtracking/harness.py \
+variants=('--backtracking eager' '--backtracking eager-unminimized' '--backtracking lazy' '--early-fixpoint')
+for sample in $(seq 0 14); do
+  for offset in 0 1 2 3; do
+    variant=${variants[$(( (sample + offset) % 4 ))]}
+    taskset --cpu-list 0 python3 /tmp/harness.py --script examples/rmc/armc.matasc \
       --mata bindings/rust/target/release/mata --model "$model" $variant --repeats 1
   done
 done > "$model.jsonl"
