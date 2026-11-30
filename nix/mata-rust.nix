@@ -42,6 +42,8 @@ pkgs.rustPlatform.buildRustPackage {
     cmake
   ];
 
+  buildInputs = [ pkgs.mimalloc ];
+
   env = {
     # `build.rs` defaults to Release anyway; keep the choice explicit.
     MATA_CMAKE_BUILD_TYPE = "Release";

@@ -121,9 +121,9 @@ option (MATA_ENABLE_IPO "Build Mata with interprocedural (link-time) optimizatio
 #  reaches `mataTargets.cmake` and therefore no consumer of an installed Mata inherits it.
 option (MATA_ARCH_NATIVE "Optimize for the architecture of the building machine (local use only)" OFF)
 
-option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" OFF)
+option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" ON)
 if (MATA_USE_MIMALLOC)
-	# Off by default, so the configure fails if mimalloc cannot be found.
+	# On by default, so the configure fails if mimalloc cannot be found.
 	find_package (mimalloc REQUIRED)
 	message (STATUS "Using mimalloc")
 else ()

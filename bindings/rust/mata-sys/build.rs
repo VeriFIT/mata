@@ -126,7 +126,10 @@ fn build_mata(build_type: &str, emscripten: bool) -> PathBuf {
 
 	let mut config = cmake::Config::new(&source);
 	if emscripten {
-		config.cflag(WASM_EXCEPTIONS).cxxflag(WASM_EXCEPTIONS);
+		config
+			.cflag(WASM_EXCEPTIONS)
+			.cxxflag(WASM_EXCEPTIONS)
+			.define("MATA_USE_MIMALLOC", "OFF");
 		if !toolchain_file_set() {
 			config.define("CMAKE_TOOLCHAIN_FILE", emscripten_toolchain());
 		}
