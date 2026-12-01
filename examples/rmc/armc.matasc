@@ -129,18 +129,30 @@
     (nft:to-nfa (nft:project-to step (list 0)))
     (nft:to-nfa (nft:project-to step (list 1)))))
 
+(define (refinement-repeated? (candidate Nfa) previous-candidates)
+  (loop ((remaining previous-candidates))
+    (if (= (list:length remaining) 0) false
+      (if (nfa:equivalent? candidate (list:nth remaining 0)) true
+        (recur (list:nth remaining 1))))))
+
 (define (predicate-cegar (seed Nfa))
-  (loop ((predicates seed) (refinements 0))
+  (loop ((predicates seed) (refinements 0) (previous-candidates (list)))
     (let ((result (predicate-fixpoint predicates refinements)))
       (if (= (list:nth result 0) "spurious")
         (let ((candidate-predicates (nfa:union-nondeterministic predicates (list:nth result 1))))
           (let ((refined (if (if (= predicate-seed "adaptive") (= refinements 0) false)
             (nfa:union-nondeterministic candidate-predicates (action-predicates))
             candidate-predicates)))
+          ; Whole-language predicates cycle when their union stops growing. Contained predicates can still add state
+          ; residuals, so stop those only when a no-growth refinement repeats an earlier counterexample language.
           (if (measure (round-label refinements 0 "refinement-inclusion")
-              (lambda () (nfa:included? refined predicates)))
+              (lambda ()
+                (let ((no-growth (nfa:included? refined predicates)))
+                  (if (= predicate-granularity "states")
+                    (if no-growth (refinement-repeated? (list:nth result 1) previous-candidates) false)
+                    no-growth))))
             "unknown, abstraction cycling"
-            (recur refined (+ refinements 1)))))
+            (recur refined (+ refinements 1) (list (list:nth result 1) previous-candidates)))))
         (concat (list:nth result 0) ", predicate refinements " (to-string refinements))))))
 
 (define (initial-predicates)

@@ -6,8 +6,10 @@ length-preserving two-level transducer. By default, the script over-approximates
 `nfa:collapse-by-length`, checks them against the bad configurations lazily, decides with a backward search whether a
 bad configuration it meets is really reachable, and refines a spurious one by a larger length. With
 `--param 'abstraction=predicates'`, it instead uses `nfa:collapse-by-predicates`, retains the intersections found by
-backward counterexample analysis as new predicates, and stops with `unknown, abstraction cycling` if refinement adds
-no new predicate language. By default (`predicate-seed=adaptive`), the initial predicate is the bad-language automaton;
+backward counterexample analysis as new predicates. Whole-language refinement stops with
+`unknown, abstraction cycling` if it adds no new predicate language. State-granularity refinement also accepts contained
+predicates because their residuals can add new fingerprints, but stops if a no-growth refinement repeats an earlier
+counterexample language. By default (`predicate-seed=adaptive`), the initial predicate is the bad-language automaton;
 all its states contribute fingerprints, and the first spurious counterexample adds the transducer's domain and range.
 Change `predicate-seed` to `none` to start without predicates, `actions` to use the transducer domain and range, or
 `bad-actions` to use all of them. `predicate-granularity=languages` compares only whole predicate languages instead of
