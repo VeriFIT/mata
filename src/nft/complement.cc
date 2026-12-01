@@ -30,17 +30,15 @@ Nft algorithms::complement_classical(
 		//     sink_state = result.num_of_states();
 		// }
 	}
-	// Jumps must be unwound before determinization: a pending-jump completion mid-run (a side waiting at a level
-	//  between the levels a jump spans) is not representable in the determinized subset construction, so the
-	//  determinized automaton does not recognize the same language as @p aut.
+	// Jumps and DONT_CARE must be unwound before determinization: a pending-jump completion mid-run (a side waiting at
+	//  a level between the levels a jump spans) is not representable in the determinized subset construction, and
+	//  determinize() reads DONT_CARE as one more symbol, while it stands for every symbol of @p symbols. Unwinding
+	//  leaves an automaton with neither unchanged.
 	// 'unwind_jumps' requires the level vector to cover every state; the level vector may legitimately be shorter
 	//  than the allocated state space (see 'validate_nft_levels'), so resize it to the state count first.
 	Nft unwound{aut};
-	if (aut.contains_jump_transitions()) {
-		unwound.levels.resize(aut.num_of_states());
-		unwound.unwind_jumps_inplace(symbols, JumpMode::RepeatSymbol);
-		unwound.trim();
-	}
+	unwound.levels.resize(aut.num_of_states());
+	unwound.unwind_jumps_inplace(symbols, JumpMode::RepeatSymbol);
 	result = determinize(unwound);
 
 	result.make_complete(symbols);

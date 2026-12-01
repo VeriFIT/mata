@@ -23,7 +23,7 @@ bool mata::nft::algorithms::is_universal_naive(const Nft& aut, const Alphabet& a
 #endif
 
 /// universality check using Antichains
-bool mata::nft::algorithms::is_universal_antichains(const Nft& aut, const Alphabet& alphabet,
+bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphabet& alphabet,
 													Run* cex) { // {{{
 
 	using WorklistType = std::list<StateSet>;
@@ -37,6 +37,14 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& aut, const Alphab
 		return std::ranges::includes(rhs, lhs);
 	};
 
+	// A transducer accepts only after whole rounds of its levels. Unwinding the jumps and DONT_CARE makes every
+	//  transition read one symbol of the alphabet on one level, so the macrostates below lie on one level each, and
+	//  only those on level 0 have to contain a final state.
+	const mata::utils::OrdVector<Symbol> alph_symbols = alphabet.get_alphabet_symbols();
+	Nft aut{nft};
+	aut.levels.resize(nft.num_of_states());
+	aut.unwind_jumps_inplace(alph_symbols, JumpMode::RepeatSymbol);
+
 	// check the initial state
 	if (are_disjoint(aut.initial, aut.final)) {
 		if (nullptr != cex) { cex->word.clear(); }
@@ -46,7 +54,6 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& aut, const Alphab
 	// initialize
 	WorklistType worklist = {StateSet(aut.initial)};
 	ProcessedType processed = {StateSet(aut.initial)};
-	const mata::utils::OrdVector<Symbol> alph_symbols = alphabet.get_alphabet_symbols();
 	// Reused across every post() of the loop below; a per-call workspace would allocate on each step.
 	PostWorkspace workspace{};
 	// 'paths[s] == t' denotes that state 's' was accessed from state 't',
@@ -71,7 +78,8 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& aut, const Alphab
 		// process it
 		for (const Symbol symb : alph_symbols) {
 			const StateSet succ = aut.post(state, symb, EpsilonClosureOpt::None, workspace);
-			if (!aut.final.intersects_with(succ)) {
+			// An empty macrostate rejects every continuation; otherwise only a round boundary must accept.
+			if (succ.empty() || (aut.levels[*succ.begin()] == 0 && !aut.final.intersects_with(succ))) {
 				if (nullptr != cex) {
 					cex->word.clear();
 					cex->word.push_back(symb);
@@ -82,6 +90,10 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& aut, const Alphab
 					}
 
 					std::ranges::reverse(cex->word);
+					// Complete the last round, so that the counterexample is a whole word of the transducer.
+					while (cex->word.size() % aut.levels.num_of_levels != 0) {
+						cex->word.push_back(alph_symbols.front());
+					}
 				}
 
 				return false;
