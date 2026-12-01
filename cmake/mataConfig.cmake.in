@@ -4,7 +4,7 @@ include(CMakeFindDependencyMacro)
 # `find_dependency` forwards QUIET/REQUIRED from the caller's `find_package(mata ...)` and reports a
 # missing dependency through `mata_FOUND` instead of aborting the consumer's configure.
 find_dependency(Threads)
-if(@MATA_USE_MIMALLOC@)
+if(@MATA_USE_MIMALLOC@ AND NOT EMSCRIPTEN)
 	find_dependency(mimalloc)
 endif()
 

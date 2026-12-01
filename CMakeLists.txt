@@ -122,7 +122,10 @@ option (MATA_ENABLE_IPO "Build Mata with interprocedural (link-time) optimizatio
 option (MATA_ARCH_NATIVE "Optimize for the architecture of the building machine (local use only)" OFF)
 
 option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" ON)
-if (MATA_USE_MIMALLOC)
+if (MATA_USE_MIMALLOC AND EMSCRIPTEN)
+	# Emscripten ships mimalloc as a system allocator, chosen when the final module is linked (src/CMakeLists.txt).
+	message (STATUS "Using mimalloc (Emscripten -sMALLOC=mimalloc)")
+elseif (MATA_USE_MIMALLOC)
 	# Reuse an allocator target supplied by a parent project before looking for an installed package.
 	if (NOT TARGET mimalloc-static AND NOT TARGET mimalloc)
 		find_package (mimalloc QUIET)
