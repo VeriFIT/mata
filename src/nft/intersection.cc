@@ -186,9 +186,13 @@ static Nft product_impl(
 		if (dont_care_symbol_post_it == dont_care_state_post.end()) { return; }
 		for (const auto& specific_symbol_post : specific_state_post) {
 			if (!dont_care_matches_epsilon && specific_symbol_post.symbol == EPSILON) { continue; }
-			if (pending_symbol_restrictions && pending_symbol != Limits::max_symbol &&
-				specific_symbol_post.symbol != pending_symbol) {
-				continue;
+			if (pending_symbol_restrictions && pending_symbol != Limits::max_symbol) {
+				// A side mid-way through a DONT_CARE jump continues on its DONT_CARE transitions, which match any
+				//  symbol of the other side. The waiting side is the one behind, on the lower level of the round.
+				const bool dont_care_side_resumes_dont_care{
+					pending_symbol == DONT_CARE && dont_care_src_level < specific_src_level
+				};
+				if (!dont_care_side_resumes_dont_care && specific_symbol_post.symbol != pending_symbol) { continue; }
 			}
 			product_targets.clear();
 			for (const State dont_care_target : dont_care_symbol_post_it->targets) {
@@ -239,18 +243,20 @@ static Nft product_impl(
 					// The side that waits (stays in its source state by the rule above) starts or continues a jump
 					//  of this symbol: stamp the pending symbol exactly like the classic-product loop above does,
 					//  else a waiting side mid-jump loses the rest of its jump when its round is matched by a
-					//  DONT_CARE transition instead of a specific symbol. Only a CONCRETE symbol binds the
-					//  continuation: a DONT_CARE jump reads any symbol on every level it spans.
+					//  DONT_CARE transition instead of a specific symbol. A waiting DONT_CARE side is bound to
+					//  DONT_CARE: it resumes via another DONT_CARE round, which matches any symbol, but not via
+					//  another jump of its source state, which would have to have read this symbol already.
 					Symbol new_pending = Limits::max_symbol;
-					if (pending_symbol_restrictions && specific_symbol_post.symbol != DONT_CARE) {
+					if (pending_symbol_restrictions) {
 						const bool dont_care_side_waits = jump_mode != JumpMode::AppendDontCares &&
 														  !targets_are_on_the_same_level && dont_care_target_is_deeper;
 						const bool specific_side_waits = jump_mode != JumpMode::AppendDontCares &&
 														 !targets_are_on_the_same_level && specific_target_is_deeper;
-						// Only a waiting SPECIFIC side binds the continuation to this symbol: a waiting DONT_CARE
-						//  side resumes via another DONT_CARE round, which matches any symbol, so stamping a
-						//  concrete pending symbol here would block that round and lose the rest of its jump.
-						if (specific_side_waits && !dont_care_side_waits) { new_pending = specific_symbol_post.symbol; }
+						if (specific_side_waits && !dont_care_side_waits) {
+							new_pending = specific_symbol_post.symbol;
+						} else if (dont_care_side_waits && !specific_side_waits) {
+							new_pending = DONT_CARE;
+						}
 					}
 					create_product_state_and_symbol_post(lhs_target, rhs_target, new_pending);
 				}
@@ -386,10 +392,9 @@ static Nft product_impl(
 						//  source's own pending, if any, is already consumed by the round that just fired).
 						//  Compare against the rule outcome, not state ids: a move can keep the same state id (a
 						//  level-0 self-loop), and a waiting side keeps its source id, so ids alone cannot tell
-						//  the two apart. Only a CONCRETE symbol binds the continuation: a DONT_CARE jump reads
-						//  any symbol on every level it spans, so its halves need not repeat one symbol.
+						//  the two apart. A DONT_CARE jump binds the continuation to DONT_CARE likewise.
 						Symbol new_pending = Limits::max_symbol;
-						if (pending_symbol_restrictions && symbol != DONT_CARE) {
+						if (pending_symbol_restrictions) {
 							const bool lhs_waits =
 								lhs_state == lhs_source && !(targets_are_on_the_same_level || rhs_target_is_deeper);
 							const bool rhs_waits =

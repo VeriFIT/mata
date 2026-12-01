@@ -851,6 +851,35 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::RepeatSymbol") 
 			CHECK(!res.is_in_lang_by_levels({mata::Word{'b'}, mata::Word{'a'}}));
 			CHECK(!res.is_in_lang_by_levels({mata::Word{'b', 'b'}, mata::Word{'a', 'a'}}));
 		}
+
+		// A waiting side mid-way through a DONT_CARE jump must resume that jump, not another jump from its source
+		//  state: the LHS reaches its final state only through the jump (b, b), so (a, b) is not in the intersection.
+		SECTION("The waiting side resumes its own DONT_CARE jump") {
+			Nft lhs{Nft::with_levels(Levels{2, {0, 0}}, 2, {0}, {0})};
+			lhs.delta.add(0, DONT_CARE, 1);
+			lhs.delta.add(0, 'b', 0);
+
+			SECTION("matched by a specific symbol") {
+				Nft rhs{Nft::with_levels(Levels{2, {0, 1}}, 2, {0}, {0})};
+				rhs.delta.add(0, 'a', 1);
+				rhs.delta.add(1, 'b', 0);
+
+				CHECK(!intersection(lhs, rhs).is_in_lang_by_levels({mata::Word{'a'}, mata::Word{'b'}}));
+				// Through its own DONT_CARE jump, the LHS accepts (a, b).
+				lhs.final.insert(1);
+				CHECK(intersection(lhs, rhs).is_in_lang_by_levels({mata::Word{'a'}, mata::Word{'b'}}));
+			}
+
+			SECTION("matched by DONT_CARE") {
+				Nft rhs{Nft::with_levels(Levels{2, {0, 1}}, 2, {0}, {0})};
+				rhs.delta.add(0, DONT_CARE, 1);
+				rhs.delta.add(1, 'b', 0);
+
+				res = intersection(lhs, rhs);
+				CHECK(!res.is_in_lang_by_levels({mata::Word{'a'}, mata::Word{'b'}}));
+				CHECK(res.is_in_lang_by_levels({mata::Word{'b'}, mata::Word{'b'}}));
+			}
+		}
 	}
 }
 
