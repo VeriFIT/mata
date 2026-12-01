@@ -4432,6 +4432,39 @@ fn the_regular_model_checking_examples_reach_their_verdicts() {
 		"safe, predicate refinements 2\n",
 		"contained predicates still refine to a safe backward all-state invariant"
 	);
+	// Whole-language refinement switches to state granularity when a counterexample adds no predicate language.
+	for (system, direction, model, expected) in [
+		(
+			"burns-broken",
+			"backward",
+			BURNS_PARAMETERS,
+			"unsafe, steps: 10, predicate refinements 2",
+		),
+		(
+			"rtl",
+			"forward",
+			RTL_PARAMETERS,
+			"safe, predicate refinements 2",
+		),
+	] {
+		let direction_parameter = format!("verification-direction={direction}");
+		assert_eq!(
+			run_armc(
+				system,
+				&[
+					"--param",
+					"abstraction=predicates",
+					"--param",
+					"predicate-granularity=languages",
+					"--param",
+					&direction_parameter,
+				],
+				model,
+			),
+			format!("{expected}\n"),
+			"{system} {direction}"
+		);
+	}
 	let invariant = format!("{}/inductive-invariant.matasc", rmc_examples());
 	let output = mata(["script", "run", invariant.as_str()]);
 	assert_eq!(status(&output), 0, "{}", stderr(&output));
