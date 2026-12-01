@@ -1072,11 +1072,9 @@ TEST_CASE("mata::nft differential: complement of a transducer with a jump transi
 	}
 }
 
-// complement() ignores DONT_CARE: it treats the transition as one more concrete symbol instead of
-//  the set of all of them, so the complement of the transducer below accepts the words the input
-//  accepts, while the same language written with concrete symbols is complemented correctly.
-//  Expected to fail until complement() expands DONT_CARE.
-TEST_CASE("mata::nft differential: complement of a transducer with DONT_CARE", "[differential][!shouldfail]") {
+// complement() expands DONT_CARE to every symbol of the alphabet: the complement of the transducer below rejects
+//  exactly the words it accepts, as the complement of the same language written with concrete symbols does.
+TEST_CASE("mata::nft differential: complement of a transducer with DONT_CARE", "[differential]") {
 	const std::shared_ptr<EnumAlphabet> alphabet{alphabet_of(2)};
 	// 0 -DONT_CARE-> 1 -0-> 0 with 0 final: the transducer accepts (x, 0) for every symbol x.
 	Nft dont_care{Nft::with_levels(2, 2)};
@@ -1099,8 +1097,6 @@ TEST_CASE("mata::nft differential: larger sweep", "[.differential-sweep]") {
 		const std::shared_ptr<EnumAlphabet> alphabet{alphabet_of(num_of_symbols)};
 		std::mt19937 lhs_rng{seed};
 		std::mt19937 rhs_rng{seed + 900};
-		// No DONT_CARE in the operands of complement(): it does not expand the symbol, which the
-		//  [!shouldfail] test case above pins down.
 		const Nft lhs{random_nft(lhs_rng, 1 + seed % 4, num_of_symbols, num_of_levels)};
 		const Nft rhs{random_nft(rhs_rng, 1 + seed % 4, num_of_symbols, num_of_levels)};
 		INFO(describe(seed, lhs) + "\n---\n" + describe(seed + 900, rhs));
