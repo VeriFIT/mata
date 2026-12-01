@@ -935,9 +935,9 @@
 <a href=#935 id=935 data-nosnippet>935</a>		new_nft(ffi::nft_revert(<span class="self">self</span>.raw()))
 <a href=#936 id=936 data-nosnippet>936</a>	}
 <a href=#937 id=937 data-nosnippet>937</a>
-<a href=#938 id=938 data-nosnippet>938</a>	<span class="doccomment">/// Mata's `Nft::is_universal` (antichains): whether the interleaved encoding (see [`Nft::to_nfa`])
-<a href=#939 id=939 data-nosnippet>939</a>	/// accepts every word over `alphabet`. Epsilon edges are removed first (Mata's `remove_epsilon`),
-<a href=#940 id=940 data-nosnippet>940</a>	/// as Mata's check takes no epsilon closure.
+<a href=#938 id=938 data-nosnippet>938</a>	<span class="doccomment">/// Mata's `Nft::is_universal` (antichains): whether the transducer accepts every tuple of words over
+<a href=#939 id=939 data-nosnippet>939</a>	/// `alphabet`, with jumps and [`DONT_CARE`] unwound over the alphabet. Epsilon edges are removed first
+<a href=#940 id=940 data-nosnippet>940</a>	/// (Mata's `remove_epsilon`), as Mata's check takes no epsilon closure.
 <a href=#941 id=941 data-nosnippet>941</a>	///
 <a href=#942 id=942 data-nosnippet>942</a>	/// # Panics
 <a href=#943 id=943 data-nosnippet>943</a>	///
