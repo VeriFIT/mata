@@ -124,8 +124,10 @@ the ones above; override them with `--mata` and `--directory`, and set the count
 60-second timeout by default; change it with `--timeout N`. Malformed, incomplete, mismatched, and timed-out runs are
 reported as failures. Composed simulation runs before collapse on
 automata with at least 16 states by default; append `off` to the native command or pass `--reduction-min-states off` to
-disable it, `0` to force it, or another size to change the threshold. The threshold preserves all verdicts and was
-selected from per-model phase timings, not a blanket reduction on every intermediate automaton.
+disable it, `0` to force it, or another size to change the threshold. The threshold preserves all verdicts. No
+intermediate automaton of the shipped models reaches 16 states (percolate peaks at 13), so the default runs no reduction
+on them; forcing it with `0` only adds its cost there. On generated wide arity-4 token models, forcing it shortened
+collapse.
 
 ## An inductive invariant
 
