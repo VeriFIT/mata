@@ -1341,7 +1341,8 @@ TEST_CASE("mata::nft::make_complete()") {
 }
 
 TEST_CASE("mata::nft::is_universal()") {
-	Nft aut(6);
+	// One level: the sections are NFA examples, which a transducer of more levels would read as jumps.
+	Nft aut{Nft::with_levels(1, 6)};
 	Run cex;
 	ParameterMap params;
 

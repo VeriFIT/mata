@@ -935,9 +935,9 @@ impl Nft {
 		new_nft(ffi::nft_revert(self.raw()))
 	}
 
-	/// Mata's `Nft::is_universal` (antichains): whether the interleaved encoding (see [`Nft::to_nfa`])
-	/// accepts every word over `alphabet`. Epsilon edges are removed first (Mata's `remove_epsilon`),
-	/// as Mata's check takes no epsilon closure.
+	/// Mata's `Nft::is_universal` (antichains): whether the transducer accepts every tuple of words over
+	/// `alphabet`, with jumps and [`DONT_CARE`] unwound over the alphabet. Epsilon edges are removed first
+	/// (Mata's `remove_epsilon`), as Mata's check takes no epsilon closure.
 	///
 	/// # Panics
 	///

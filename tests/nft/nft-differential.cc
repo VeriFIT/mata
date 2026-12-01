@@ -996,15 +996,11 @@ TEST_CASE("mata::nft differential: Trim continues both directions over several t
 	}
 }
 
-// is_universal() carries the NFA antichain algorithm over unchanged: it demands a final state after
-//  every single symbol, while a transducer with n levels can only be final after a multiple of n
-//  symbols. On genuine multi-level transducers it therefore answers false even for the complete one
-//  below, which accepts every word of the alphabet, and it contradicts the complement being empty.
-//  ("naive" throws "is_universal naive algorithm is not implemented for NFTs", so the complement is
-//  the only independent reference.) Expected to fail until is_universal() respects the levels.
+// is_universal() demands a final state only after whole rounds of the levels: a transducer with n levels can only be
+//  final after a multiple of n symbols. The complement is the independent reference ("naive" throws "is_universal
+//  naive algorithm is not implemented for NFTs"), and the complete transducer below accepts every word.
 TEST_CASE(
-	"mata::nft differential: universality agrees with the complement on multi-level transducers",
-	"[differential][!shouldfail]"
+	"mata::nft differential: universality agrees with the complement on multi-level transducers", "[differential]"
 ) {
 	for (unsigned seed{0}; seed < 100; ++seed) {
 		std::mt19937 rng{seed};
@@ -1109,8 +1105,7 @@ TEST_CASE("mata::nft differential: larger sweep", "[.differential-sweep]") {
 			is_included(lhs, rhs, alphabet.get(), JumpMode::RepeatSymbol, {{"algorithm", "naive"}}) ==
 			is_included(lhs, rhs, alphabet.get(), JumpMode::RepeatSymbol, {{"algorithm", "antichains"}})
 		);
-		// No universality here: it disagrees with the complement on every multi-level transducer,
-		//  which the [!shouldfail] test case above pins down.
+		CHECK(lhs.is_universal(*alphabet, {{"algorithm", "antichains"}}) == complemented.is_lang_empty());
 
 		// The composition modes, on two-level operands that carry DONT_CARE or EPSILON, compared as in the
 		//  [differential] test case above.

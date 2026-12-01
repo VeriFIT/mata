@@ -2536,7 +2536,7 @@ fn nft_operations_of_the_whole_bridge_run_in_a_script() {
 	assert_eq!(status(&output), 0, "{}", stderr(&output));
 	assert_eq!(
 		stdout(&output),
-		"true\nfalse\ntrue\nfalse\nfalse\ntrue\nfalse\ntrue\nfalse\n3\n5\n2\n2\n2\n3\n3\n2\n3\ntrue\n"
+		"true\nfalse\ntrue\nfalse\nfalse\ntrue\nfalse\ntrue\ntrue\n3\n5\n2\n2\n2\n3\n3\n2\n3\ntrue\n"
 	);
 }
 
