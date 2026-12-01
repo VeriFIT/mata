@@ -166,4 +166,30 @@ TEST_CASE("mata::nft::complement()") {
 		CHECK(complemented.is_in_lang_by_levels({Word{'a'}, Word{'b'}}));
 		CHECK(complemented.is_in_lang_by_levels({Word{'b'}, Word{'a'}}));
 	}
+
+	SECTION("complement of a transducer with a self-loop jump - issue #736") {
+		// The language of this automaton is { (w, w) | w in { 'a' }+ } (the level-0 self-loop reads one symbol
+		//  per level). Pending-jump completions in the determinized automaton made the complement accept some
+		//  equal-length tuples of that relation.
+		Nft relation{Nft::with_levels(2, 1, {0}, {0})};
+		relation.delta.add(0, 'a', 0);
+		const Nft complemented{complement(relation, EnumAlphabet{'a', 'b'})};
+		CHECK_FALSE(complemented.is_in_lang_by_levels({Word{'a'}, Word{'a'}}));
+		CHECK_FALSE(complemented.is_in_lang_by_levels({Word{'a', 'a'}, Word{'a', 'a'}}));
+		CHECK(complemented.is_in_lang_by_levels({Word{'a'}, Word{'b'}}));
+		CHECK(complemented.is_in_lang_by_levels({Word{'a', 'b'}, Word{'a', 'a'}}));
+	}
+
+	SECTION("complement of a transducer with no initial states is the universal relation") {
+		// An automaton with no initial states accepts the empty relation: its complement must accept EVERY
+		//  tuple, including tuples of different lengths per level.
+		Nft empty_relation{Nft::with_levels(Levels{2, {0, 1}}, 2, {}, {1})};
+		empty_relation.delta.add(0, 'a', 1);
+		const Nft complemented{complement(empty_relation, EnumAlphabet{'a', 'b'})};
+		CHECK(complemented.is_in_lang_by_levels({Word{'a'}, Word{'a'}}));
+		CHECK(complemented.is_in_lang_by_levels({Word{'a', 'a'}, Word{'a', 'a'}}));
+		CHECK(complemented.is_in_lang_by_levels({Word{'a', 'b'}, Word{'b', 'a'}}));
+		CHECK(complemented.is_in_lang_by_levels({Word{'a', 'a'}, Word{'b'}}));
+		CHECK(complemented.is_in_lang_by_levels({Word{}, Word{'a'}}));
+	}
 }

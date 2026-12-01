@@ -1044,14 +1044,9 @@ TEST_CASE(
 	CHECK(universal.is_universal(*alphabet, {{"algorithm", "antichains"}}));
 }
 
-// complement() builds a one-state automaton with no transitions when the input has no initial state,
-//  so the complement of the empty language accepts only the empty word instead of every word. An
-//  input with an initial state but no transitions is complemented correctly, so the gap is the
-//  missing initial state. Expected to fail until complement() handles it.
-TEST_CASE(
-	"mata::nft differential: complement of a transducer without initial states is universal",
-	"[differential][!shouldfail]"
-) {
+// The complement of a transducer without an initial state, whose language is empty, accepts every word, not only the
+//  empty one.
+TEST_CASE("mata::nft differential: complement of a transducer without initial states is universal", "[differential]") {
 	const std::shared_ptr<EnumAlphabet> alphabet{alphabet_of(2)};
 	const Nft empty{Nft::with_levels(2)};
 	const Nft complemented{complement(empty, *alphabet)};
@@ -1061,10 +1056,9 @@ TEST_CASE(
 	}
 }
 
-// complement() does not expand jump transitions: on the transducer below it rejects the word (0, 1),
-//  which the input rejects as well, while the two-state-per-level transducer of the same language is
-//  complemented correctly. Expected to fail until complement() handles jumps.
-TEST_CASE("mata::nft differential: complement of a transducer with a jump transition", "[differential][!shouldfail]") {
+// complement() expands jump transitions: the complement of the transducer below rejects exactly the words it accepts,
+//  as the complement of the two-state-per-level transducer of the same language does.
+TEST_CASE("mata::nft differential: complement of a transducer with a jump transition", "[differential]") {
 	const std::shared_ptr<EnumAlphabet> alphabet{alphabet_of(2)};
 	// Both states stay on level 0, so 0 -0-> 1 is one transition over both levels, read as the pair
 	//  (0, 0) under RepeatSymbol.

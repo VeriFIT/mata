@@ -30,14 +30,39 @@ Nft algorithms::complement_classical(
 		//     sink_state = result.num_of_states();
 		// }
 	}
-	result = determinize(aut);
+	// Jumps must be unwound before determinization: a pending-jump completion mid-run (a side waiting at a level
+	//  between the levels a jump spans) is not representable in the determinized subset construction, so the
+	//  determinized automaton does not recognize the same language as @p aut.
+	// 'unwind_jumps' requires the level vector to cover every state; the level vector may legitimately be shorter
+	//  than the allocated state space (see 'validate_nft_levels'), so resize it to the state count first.
+	Nft unwound{aut};
+	if (aut.contains_jump_transitions()) {
+		unwound.levels.resize(aut.num_of_states());
+		unwound.unwind_jumps_inplace(symbols, JumpMode::RepeatSymbol);
+		unwound.trim();
+	}
+	result = determinize(unwound);
 
 	result.make_complete(symbols);
-	// TODO(nft): Should empty nft produce a complement with one initial and final state accepting { {epsilon},
-	// {epsilon}, {epsilon} }?
+	// An automaton with no initial states accepts the empty language: its complement is the universal language.
+	//  A level ring reads one symbol of one level per transition (q_i -s-> q_{i+1 mod n}), and epsilon edges
+	//  between all levels (q_i --eps--> q_j, i != j) let the run switch levels for free, so any tuple is accepted.
+	//  A single level-0 initial state keeps membership queries on the post_by_words path, which asserts that.
 	if (result.initial.empty()) {
-		const State initial{result.add_state()};
-		result.initial.insert(initial);
+		const size_t num_of_levels{aut.levels.num_of_levels};
+		Nft universal{Nft::with_levels(num_of_levels, num_of_levels)};
+		for (State level_state{0}; level_state < num_of_levels; ++level_state) {
+			universal.levels[level_state] = static_cast<Level>(level_state);
+			for (const Symbol symbol : symbols) {
+				universal.delta.add(level_state, symbol, (level_state + 1) % static_cast<State>(num_of_levels));
+			}
+			for (State target{0}; target < num_of_levels; ++target) {
+				if (target != level_state) { universal.delta.add(level_state, EPSILON, target); }
+			}
+		}
+		universal.initial.insert(0);
+		universal.final.insert(0);
+		return universal;
 	}
 	SparseSet<State> new_final_states{};
 	const size_t num_of_states{result.num_of_states()};
