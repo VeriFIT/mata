@@ -70,7 +70,10 @@ target_link_libraries (libmata PRIVATE Threads::Threads)
 
 target_link_libraries (libmata PUBLIC cudd_headers simlib_headers)
 
-if (MATA_USE_MIMALLOC)
+if (MATA_USE_MIMALLOC AND EMSCRIPTEN)
+	# The allocator is a property of the whole module, so every link that consumes libmata selects it.
+	target_link_options (libmata INTERFACE "-sMALLOC=mimalloc")
+elseif (MATA_USE_MIMALLOC)
 	target_link_libraries (libmata PRIVATE ${MATA_MIMALLOC_TARGET})
 endif ()
 

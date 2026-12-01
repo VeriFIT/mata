@@ -18,7 +18,8 @@
 
 /// 1 when libmata was built with the @c MATA_USE_MIMALLOC option, 0 otherwise. The option is PRIVATE, so a
 ///  static @c libmata.a does not carry the allocator: consumers that link the archive directly need to link
-///  mimalloc themselves, and this macro tells them whether to.
+///  mimalloc themselves, and this macro tells them whether to. On Emscripten, libmata instead carries
+///  @c -sMALLOC=mimalloc as a link option, which consumers that link the archive directly need to pass.
 // NOLINTNEXTLINE(cppcoreguidelines-macro-to-enum, modernize-macro-to-enum)
 #define MATA_USE_MIMALLOC @MATA_USE_MIMALLOC@
 

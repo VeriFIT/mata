@@ -33,11 +33,6 @@ set (
 	OFF
 	CACHE BOOL "" FORCE
 )
-set (
-	MATA_USE_MIMALLOC
-	OFF
-	CACHE BOOL "" FORCE
-)
 add_subdirectory (../.. mata EXCLUDE_FROM_ALL)
 
 add_executable (mata-playground playground.cc bindings.cc)
