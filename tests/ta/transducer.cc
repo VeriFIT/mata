@@ -257,3 +257,51 @@ f( "(" , "->" ) -> "!" : "!"
 		TransducerTransition{alphabet["f"], {states.at("("), states.at("->")}, alphabet["!"], states.at("!")}
 	));
 }
+
+TEST_CASE("mata::ta::TreeTransducer::print_to_mata reads back to the same transducer") {
+	OnTheFlyAlphabet alphabet{};
+	const TreeTransducer transducer{transducer_builder::parse_from_mata(token_transducer_source(), &alphabet)};
+	const std::string printed{transducer.print_to_mata(&alphabet)};
+	// The printer names state s as qs; prefilling those names makes the reader keep the numbering.
+	transducer_builder::NameStateMap names{};
+	for (State state{0}; state < transducer.num_of_states(); ++state) {
+		names.emplace("q" + std::to_string(state), state);
+	}
+	OnTheFlyAlphabet reread_alphabet{};
+	const TreeTransducer reread{transducer_builder::parse_from_mata(printed, &reread_alphabet, &names)};
+	CHECK(reread.print_to_mata(&reread_alphabet) == printed);
+	CHECK(reread.delta.size() == transducer.delta.size());
+	CHECK(reread.final.size() == transducer.final.size());
+
+	// The reread relation maps nn(t,n), whose token moves up, to the same output tt(n,n).
+	const auto input{[](OnTheFlyAlphabet& names) {
+		Ta aut{};
+		const State token{aut.add_state()};
+		const State idle{aut.add_state()};
+		const State root{aut.add_state()};
+		aut.add_transition(names["t"], token);
+		aut.add_transition(names["n"], idle);
+		aut.add_transition(names["nn"], {token, idle}, root);
+		aut.final.insert(root);
+		return aut;
+	}};
+	const auto output_tree{[](OnTheFlyAlphabet& names) {
+		return Tree{names["tt"], {Tree{names["n"]}, Tree{names["n"]}}};
+	}};
+	CHECK(transducer.apply(input(alphabet)).accepts(output_tree(alphabet)));
+	CHECK(reread.apply(input(reread_alphabet)).accepts(output_tree(reread_alphabet)));
+
+	const std::string syntax{"@TT-explicit\n%Final p\n\"a:b\" -> \"c,d\" : p\n\"e->f\" (p) -> g : p\n"};
+	OnTheFlyAlphabet syntax_alphabet{};
+	const TreeTransducer quoted{transducer_builder::parse_from_mata(syntax, &syntax_alphabet)};
+	const std::string quoted_printed{quoted.print_to_mata(&syntax_alphabet)};
+	transducer_builder::NameStateMap quoted_names{};
+	for (State state{0}; state < quoted.num_of_states(); ++state) {
+		quoted_names.emplace("q" + std::to_string(state), state);
+	}
+	OnTheFlyAlphabet quoted_alphabet{};
+	CHECK(
+		transducer_builder::parse_from_mata(quoted_printed, &quoted_alphabet, &quoted_names)
+			.print_to_mata(&quoted_alphabet) == quoted_printed
+	);
+}

@@ -4,6 +4,7 @@
 
 #include "mata/ta/transducer.hh"
 
+#include "printer.hh"
 #include "product.hh"
 
 #include <algorithm>
@@ -153,6 +154,36 @@ Ta TreeTransducer::apply(const Ta& input) const {
 		}
 	);
 	return std::move(result).trim();
+}
+
+namespace {
+void write_mata(const TreeTransducer& transducer, const Alphabet* alphabet, parser::MataWriter& writer) {
+	writer << '@' << TYPE_TT << '\n';
+	if (alphabet != nullptr) { writer << "%Alphabet-auto\n"; }
+	detail::write_final(writer, transducer.final);
+	detail::SymbolNames names{alphabet};
+	for (const State target : detail::sorted_targets(transducer.delta.transitions())) {
+		for (const TransducerTransition& transition : transducer.delta[target]) {
+			detail::write_lhs(writer, names, transition.input_symbol, transition.children);
+			writer << " -> ";
+			names.write(writer, transition.output_symbol);
+			writer << " : q" << transition.target;
+			writer.end_line();
+		}
+	}
+}
+} // namespace
+
+std::string TreeTransducer::print_to_mata(const Alphabet* alphabet) const {
+	parser::MataWriter writer;
+	write_mata(*this, alphabet, writer);
+	return writer.take();
+}
+
+void TreeTransducer::print_to_mata(std::ostream& output, const Alphabet* alphabet) const {
+	parser::MataWriter writer{output};
+	write_mata(*this, alphabet, writer);
+	writer.flush();
 }
 
 } // namespace mata::ta
