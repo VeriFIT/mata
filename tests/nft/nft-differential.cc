@@ -593,6 +593,73 @@ TEST_CASE("mata::nft differential: the direct general composition is the pipelin
 	CHECK(num_of_nonempty_multi_sync > 0);
 }
 
+// The direct general composition steps over the levels where the operands stay inside their jumps, and turns such a
+//  run into a result jump transition under JumpMode::RepeatSymbol and JumpMode::AppendDontCares, once a jump spans
+//  enough aligned levels. With more levels, jumps of mixed lengths and whole-round jumps (identities under
+//  JumpMode::RepeatSymbol), it keeps the relation of the pipeline.
+TEST_CASE("mata::nft differential: the direct general composition reads long jumps as the pipeline", "[differential]") {
+	size_t num_of_nonempty{0};
+	size_t num_of_results_with_jumps{0};
+	for (unsigned seed{0}; seed < 300; ++seed) {
+		std::mt19937 rng{seed};
+		const size_t num_of_symbols{1 + seed % 2};
+		const size_t lhs_num_of_levels{6 + draw(rng, 6)};
+		const size_t rhs_num_of_levels{6 + draw(rng, 6)};
+		const size_t num_of_sync_levels{1 + draw(rng, std::min({size_t{3}, lhs_num_of_levels, rhs_num_of_levels}))};
+		const bool with_epsilon{seed % 3 != 0};
+		const bool with_dont_care{seed % 4 == 1};
+		const auto random_operand{[&](const size_t num_of_levels) {
+			const size_t num_of_states_per_level{1 + draw(rng, 2)};
+			Nft nft{random_nft(
+				rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, true
+			)};
+			// random_nft() numbers the zero-level states first.
+			for (State state{0}; state < num_of_states_per_level; ++state) {
+				if (draw(rng, 2) == 0) { nft.delta.add(state, static_cast<Symbol>(draw(rng, num_of_symbols)), state); }
+			}
+			return nft;
+		}};
+		const Nft lhs{random_operand(lhs_num_of_levels)};
+		const Nft rhs{random_operand(rhs_num_of_levels)};
+		const OrdVector<Level> lhs_sync_levels{random_levels(rng, lhs_num_of_levels, num_of_sync_levels)};
+		const OrdVector<Level> rhs_sync_levels{random_levels(rng, rhs_num_of_levels, num_of_sync_levels)};
+		INFO(describe(seed, lhs) + "\n---\n" + describe(seed, rhs));
+		for (const bool project_out : {false, true}) {
+			if (project_out && lhs_num_of_levels + rhs_num_of_levels == 2 * num_of_sync_levels) { continue; }
+			for (const JumpMode jump_mode : {JumpMode::NoJump, JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+				INFO(
+					"sync " << lhs_sync_levels << " / " << rhs_sync_levels << " project_out " << project_out
+							<< " jump mode " << static_cast<int>(jump_mode)
+				);
+				const std::optional<Nft> direct{algorithms::compose_general_direct(
+					lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out, jump_mode
+				)};
+				REQUIRE(direct.has_value());
+				const Nft pipeline{algorithms::compose_general_reference(
+					lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out, jump_mode
+				)};
+				REQUIRE(direct->levels.num_of_levels == pipeline.levels.num_of_levels);
+				CHECK(are_equivalent(*direct, pipeline, jump_mode));
+				// The tuples of a round are compared where they are few enough.
+				if (pipeline.levels.num_of_levels <= 12) {
+					const OrdVector<Symbol> keep_dont_care{DONT_CARE};
+					const std::set<std::vector<Word>> tuples{
+						bounded_tuples(pipeline.unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 1)
+					};
+					CHECK(bounded_tuples(direct->unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 1) == tuples);
+					if (!tuples.empty()) { ++num_of_nonempty; }
+				}
+				if (jump_mode == JumpMode::NoJump) { CHECK(!direct->contains_jump_transitions()); }
+				if (jump_mode != JumpMode::NoJump && direct->contains_jump_transitions()) {
+					++num_of_results_with_jumps;
+				}
+			}
+		}
+	}
+	CHECK(num_of_nonempty > 0);
+	CHECK(num_of_results_with_jumps > 0);
+}
+
 namespace {
 /// Whether a transition of @p nft reads @p level after its first level, i.e., it is a jump over @p level.
 bool jumps_over(const Nft& nft, const Level level) {
