@@ -1349,8 +1349,13 @@ std::optional<Nft> compose_fast_with(
 		mutable_state_post.insert(std::move(symbol_post));
 	};
 
+	// The result reads an EPSILON jump as EPSILON on every level it covers under RepeatSymbol, so an EPSILON chain,
+	//  whose inner states have one continuation each, is one jump there.
+	const bool chains_epsilon_in_one_jump{result_jump_mode(lhs) == JumpMode::RepeatSymbol};
+
 	/**
-	 * @brief Creates a chain of EPSILON transitions of the given length starting from the source state.
+	 * @brief Creates a chain of EPSILON transitions of the given length starting from the source state, a single
+	 * EPSILON jump if @c chains_epsilon_in_one_jump.
 	 *
 	 * @param source The source state from which the EPSILON transitions will start.
 	 * @param common_path_length The length of the EPSILON transition chain to create.
@@ -1362,9 +1367,11 @@ std::optional<Nft> compose_fast_with(
 		MATA_ASSERT(source < result.num_of_states());
 		State current_source = source;
 		Level current_level = result.levels[current_source];
-		for (size_t i = 0; i < common_path_length; ++i) {
+		const size_t step{chains_epsilon_in_one_jump && common_path_length > 0 ? common_path_length : 1};
+		for (size_t i = 0; i < common_path_length; i += step) {
 			SymbolPost symbol_post{EPSILON};
-			const State new_composition_state = result.add_state_with_level(++current_level);
+			current_level = static_cast<Level>(current_level + step);
+			const State new_composition_state = result.add_state_with_level(current_level);
 			if (normalize_generated) { generated.add(new_composition_state, kind); }
 			MATA_ASSERT(current_level < result.levels.num_of_levels);
 			symbol_post.push_back(new_composition_state);
@@ -1375,7 +1382,8 @@ std::optional<Nft> compose_fast_with(
 	};
 
 	/**
-	 * @brief Creates an EPSILON transition from source to target, possibly with a common path in between.
+	 * @brief Creates an EPSILON transition from source to target, possibly with a common path in between, or one
+	 *  EPSILON jump if @c chains_epsilon_in_one_jump.
 	 * @param source The source state of the EPSILON transition.
 	 * @param target The target state of the EPSILON transition.
 	 */
@@ -1385,7 +1393,9 @@ std::optional<Nft> compose_fast_with(
 		const Level target_level = result.levels[target];
 		const size_t common_path_length =
 			(target_level == 0 ? result.levels.num_of_levels : target_level) - source_level - 1;
-		const State internal_state = create_epsilon_transition_with_common_path(source, common_path_length);
+		const State internal_state = chains_epsilon_in_one_jump
+										 ? source
+										 : create_epsilon_transition_with_common_path(source, common_path_length);
 		SymbolPost symbol_post{EPSILON};
 		symbol_post.insert(target);
 		insert_symbol_post_to_delta(internal_state, std::move(symbol_post));

@@ -3660,6 +3660,14 @@ TEST_CASE("mata::nft::algorithms::compose_fast() reads jump transitions") {
 						jump_mode
 					));
 				}
+				// Only RepeatSymbol reads an EPSILON jump as EPSILON on every level, so the round the NFT waits is
+				//  one jump there, and one transition per level otherwise.
+				if (jump_mode == JumpMode::RepeatSymbol) {
+					CHECK(
+						compose_with(swap_with_epsilon, long_jumps, false, project_out, jump_mode).num_of_states() <=
+						compose_with(swap_with_epsilon, short_jumps, false, project_out, jump_mode).num_of_states()
+					);
+				}
 				CHECK(are_equivalent(
 					compose_with(swap_with_epsilon, mid_jumps, false, project_out, jump_mode),
 					algorithms::compose_fast_no_jump(swap_with_epsilon, mid_jumps_unwound, 1, sync_level, project_out),
