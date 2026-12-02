@@ -1547,6 +1547,50 @@ TEST_CASE("mata::nft::is_universal()") {
 	}
 } // }}}
 
+TEST_CASE("mata::nft::is_universal() over long jumps") {
+	constexpr size_t num_of_levels{256};
+	const EnumAlphabet alphabet{'a', 'b'};
+	const ParameterMap params{{"algorithm", "antichains"}};
+	Run cex{};
+
+	SECTION("a DONT_CARE jump over the whole round") {
+		Nft aut{Nft::with_levels(Levels{num_of_levels, {0}}, 1, {0}, {0})};
+		aut.delta.add(0, DONT_CARE, 0);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+
+	SECTION("jumps over the whole round repeating one symbol") {
+		Nft aut{Nft::with_levels(Levels{num_of_levels, {0}}, 1, {0}, {0})};
+		aut.delta.add(0, 'a', 0);
+		aut.delta.add(0, 'b', 0);
+		CHECK_FALSE(aut.is_universal(alphabet, &cex, params));
+		CHECK(cex.word.size() == num_of_levels);
+		CHECK_FALSE(aut.is_in_lang(cex.word));
+	}
+
+	SECTION("jumps of different lengths") {
+		// 0 -DONT_CARE-> 1 -x-> 0 for x = a, b, and 0 -a-> 0, from level 0 to level 100 and the end of the round.
+		Nft aut{Nft::with_levels(Levels{num_of_levels, {0, 100}}, 2, {0}, {0})};
+		aut.delta.add(0, DONT_CARE, 1);
+		aut.delta.add(0, 'a', 0);
+		aut.delta.add(1, 'a', 0);
+		aut.delta.add(1, 'b', 0);
+		CHECK_FALSE(aut.is_universal(alphabet, &cex, params));
+		CHECK(cex.word.size() % num_of_levels == 0);
+		CHECK_FALSE(aut.is_in_lang(cex.word));
+
+		aut.delta.add(1, DONT_CARE, 0);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+
+	SECTION("the alphabet of DONT_CARE alone reads any symbol") {
+		// A jump over the whole round repeating 'a', which the DONT_CARE letter matches on every level.
+		Nft aut{Nft::with_levels(Levels{num_of_levels, {0}}, 1, {0}, {0})};
+		aut.delta.add(0, 'a', 0);
+		CHECK(aut.is_universal(EnumAlphabet{DONT_CARE}, params));
+	}
+}
+
 TEST_CASE("mata::nft::is_included()") { // {{{
 	Nft smaller(10);
 	Nft bigger(16);
