@@ -203,15 +203,19 @@ template <typename Operand> bool can_move_alone_silently(const Operand& rhs) {
 }
 
 /**
- * @brief An operand of the fast composition that reads its jump transitions level by level, without unwinding it.
+ * @brief An operand of the fast composition that reads its jump transitions without unwinding them.
  *
- * A place is a state of the NFT or a cursor inside the jumps of a symbol post, numbered after the states. The jumps of
- *  a symbol post share one cursor per level they cover after their first one: on its level the cursor reads the
- *  symbol of the post under @c JumpMode::RepeatSymbol and DONT_CARE under @c JumpMode::AppendDontCares, and leads to
- *  the targets of the jumps that end on the next level and to the cursor of the next level if a jump ends later. The
- *  composition pairs places as it pairs states, so a configuration with a cursor carries what remains of the jump its
- *  operand is in. A state with a jump reads a post of its own, in which the cursor of the next level replaces the
- *  targets of the jumps; every other state reads its post in the NFT, which is not copied.
+ * The composer moves one operand at a time through the levels of its round before and after the synchronization
+ *  level, which are consecutive levels of the result, so it copies a jump that stays on one side of the
+ *  synchronization level as one jump of the result over as many levels. Only a jump that covers the synchronization
+ *  level after its first level, or the level after it, needs a place inside it: the operands read the
+ *  synchronization level together, and the composer leaves it one level at a time. A place is a state of the NFT or
+ *  a cursor of the jumps of a symbol post on one of these two levels, numbered after the states, whatever the length
+ *  of the jumps. A cursor reads the symbol of the post under @c JumpMode::RepeatSymbol and DONT_CARE under
+ *  @c JumpMode::AppendDontCares; the one on the synchronization level leads to the targets of the jumps that end on
+ *  the next level and to the cursor of the next level if a jump ends later, which leads to the later targets in one
+ *  jump. A state with such a jump reads a post of its own, in which the cursor replaces the targets of the jumps;
+ *  every other state reads its post in the NFT, which is not copied.
  *
  * The composer reads a place through the members it reads an @c Nft by. Under @c JumpMode::RepeatSymbol, an EPSILON
  *  transition between two zero-level states of a multi-level NFT is the fast EPSILON transition the composer reads as a
@@ -235,9 +239,13 @@ class CursorOperand {
 	PlaceLevels levels{};
 	const mata::utils::SparseSet<State>& initial;
 	const mata::utils::SparseSet<State>& final; ///< No cursor is final: the cursors are numbered after the states.
+	const JumpMode jump_mode; ///< The jump mode the operand and the composition result are read in.
 
 	/// @throws std::invalid_argument When a transition of @p nft goes to an earlier level of its round.
-	CursorOperand(const Nft& nft, const JumpMode jump_mode) : initial{nft.initial}, final{nft.final} {
+	CursorOperand(const Nft& nft, const JumpMode jump_mode, const Level sync_level)
+		: initial{nft.initial},
+		  final{nft.final},
+		  jump_mode{jump_mode} {
 		MATA_ASSERT(jump_mode != JumpMode::NoJump);
 		const size_t num_of_states{nft.num_of_states()};
 		const size_t num_of_levels{nft.levels.num_of_levels};
@@ -248,6 +256,14 @@ class CursorOperand {
 		// The level a transition into @p target ends on, num_of_levels for a zero-level target.
 		const auto end_of{[&](const State target) -> size_t {
 			return levels.levels[target] == 0 ? num_of_levels : levels.levels[target];
+		}};
+		const auto add_cursor{[&](const Level level, SymbolPost&& symbol_post) {
+			const auto cursor{static_cast<State>(levels.levels.size())};
+			StatePost& cursor_post{own_posts_.emplace_back()};
+			cursor_post.push_back(std::move(symbol_post));
+			delta.posts.push_back(&cursor_post);
+			levels.levels.push_back(level);
+			return cursor;
 		}};
 		for (State source{0}; source < num_of_states; ++source) {
 			const StatePost& state_post{nft.delta[source]};
@@ -266,43 +282,42 @@ class CursorOperand {
 				return end > source_level + 1u && !(jump_mode == JumpMode::RepeatSymbol && symbol == EPSILON &&
 													end == num_of_levels && source_level == 0);
 			}};
-			const bool has_jump{std::ranges::any_of(state_post, [&](const SymbolPost& symbol_post) {
-				return std::ranges::any_of(symbol_post.targets, [&](const State target) {
-					return is_jump(symbol_post.symbol, target);
-				});
-			})};
-			if (!has_jump) { continue; }
+			// A jump covers the synchronization level after its first level, or starts on it and covers the next one.
+			const auto needs_cursor{[&](const Symbol symbol, const State target) {
+				return is_jump(symbol, target) && source_level <= sync_level && end_of(target) > sync_level;
+			}};
+			bool needs_own_post{false};
+			for (const SymbolPost& symbol_post : state_post) {
+				for (const State target : symbol_post.targets) {
+					has_jumps_ = is_jump(symbol_post.symbol, target) || has_jumps_;
+					needs_own_post = needs_own_post || needs_cursor(symbol_post.symbol, target);
+				}
+			}
+			if (!needs_own_post) { continue; }
 			StatePost& own_post{own_posts_.emplace_back()};
 			for (const SymbolPost& symbol_post : state_post) {
+				const Symbol cursor_symbol{jump_mode == JumpMode::RepeatSymbol ? symbol_post.symbol : DONT_CARE};
 				SymbolPost own_symbol_post{symbol_post.symbol};
-				size_t last_end{source_level + 1u};
+				SymbolPost sync_cursor_post{cursor_symbol};
+				SymbolPost next_cursor_post{cursor_symbol};
 				for (const State target : symbol_post.targets) {
-					if (is_jump(symbol_post.symbol, target)) {
-						last_end = std::max(last_end, end_of(target));
-					} else {
+					if (!needs_cursor(symbol_post.symbol, target)) {
 						own_symbol_post.targets.push_back(target);
+					} else if (end_of(target) == sync_level + 1u) {
+						sync_cursor_post.targets.push_back(target);
+					} else {
+						next_cursor_post.targets.push_back(target);
 					}
 				}
-				if (last_end > source_level + 1u) {
-					const Symbol cursor_symbol{jump_mode == JumpMode::RepeatSymbol ? symbol_post.symbol : DONT_CARE};
-					// The cursor of each level is the place after the one of the previous level.
-					const State first_cursor{static_cast<State>(levels.levels.size())};
-					own_symbol_post.targets.push_back(first_cursor);
-					for (size_t level{source_level + 1u}; level < last_end; ++level) {
-						SymbolPost cursor_symbol_post{cursor_symbol};
-						for (const State target : symbol_post.targets) {
-							if (end_of(target) == level + 1 && is_jump(symbol_post.symbol, target)) {
-								cursor_symbol_post.targets.push_back(target);
-							}
-						}
-						if (level + 1 < last_end) {
-							cursor_symbol_post.targets.push_back(static_cast<State>(levels.levels.size() + 1));
-						}
-						StatePost& cursor_post{own_posts_.emplace_back()};
-						cursor_post.push_back(std::move(cursor_symbol_post));
-						delta.posts.push_back(&cursor_post);
-						levels.levels.push_back(static_cast<Level>(level));
-					}
+				// The cursors are numbered after the states, so pushing them back keeps the targets sorted.
+				if (!next_cursor_post.targets.empty()) {
+					const State next_cursor{
+						add_cursor(static_cast<Level>(sync_level + 1), std::move(next_cursor_post))
+					};
+					(source_level == sync_level ? own_symbol_post : sync_cursor_post).targets.push_back(next_cursor);
+				}
+				if (!sync_cursor_post.targets.empty()) {
+					own_symbol_post.targets.push_back(add_cursor(sync_level, std::move(sync_cursor_post)));
 				}
 				own_post.push_back(std::move(own_symbol_post));
 			}
@@ -312,10 +327,18 @@ class CursorOperand {
 
 	size_t num_of_states() const { return levels.levels.size(); }
 
+	/// Whether the operand has a jump transition other than a fast EPSILON transition.
+	bool has_jumps() const { return has_jumps_; }
+
   private:
 	std::deque<StatePost>
-		own_posts_{}; ///< The posts of the states with a jump and of the cursors, at stable addresses.
+		own_posts_{}; ///< The posts of the states with a jump over a cursor and of the cursors, at stable addresses.
+	bool has_jumps_{false};
 };
+
+/// The jump mode the composition of @p operand reads its result in: an @c Nft operand has no jumps.
+JumpMode result_jump_mode(const Nft&) { return JumpMode::NoJump; }
+JumpMode result_jump_mode(const CursorOperand& operand) { return operand.jump_mode; }
 
 /// A state pair of the composition worklist with its state in the result, so that popping it needs no lookup in the
 /// map of composition states, and the EPSILON-composition filter mode it was reached in when @p UseFilter is set.
@@ -632,7 +655,8 @@ struct GeneratedStates {
 
 /// A whole-round EPSILON run: @c source -EPSILON-> @c head -EPSILON-> ... -EPSILON-> @c end, with zero-level
 ///  @c source and @c end and generated inner states, each with exactly one incoming and one outgoing transition.
-///  In a one-level result, @c head is @c end and there are no inner states.
+///  In a one-level result, @c head is @c end and there are no inner states. A transition of the run is a jump only
+///  where the result reads a jump over EPSILON as EPSILON on every level it covers.
 struct EpsilonRound {
 	State source;
 	State head;
@@ -663,7 +687,11 @@ struct EpsilonRound {
  */
 class GeneratedStatesNormalizer {
   public:
-	GeneratedStatesNormalizer(Nft& result, GeneratedStates& generated) : result_{result}, generated_{generated} {}
+	/// @p jump_mode is the one @p result is read in.
+	GeneratedStatesNormalizer(Nft& result, GeneratedStates& generated, const JumpMode jump_mode)
+		: result_{result},
+		  generated_{generated},
+		  jump_mode_{jump_mode} {}
 
 	void run(const bool trim_result) {
 		close_epsilon_rounds();
@@ -683,15 +711,24 @@ class GeneratedStatesNormalizer {
 
 	Nft& result_;
 	GeneratedStates& generated_;
+	const JumpMode jump_mode_;
 	size_t num_of_closed_rounds_{0};
 	std::vector<State> dead_ends_{}; ///< The zero-level ends of closed runs that lost their only predecessor.
 	/// The representative of each merged generated state; @c Limits::max_state for the others.
 	std::vector<State> representative_{};
 	size_t num_of_merged_states_{0};
 
+	/// Whether the EPSILON transition from @p source to @p target reads EPSILON on every level it covers: it covers one
+	///  level, or it is a jump and jumps repeat their symbol.
+	bool reads_only_epsilon(const State source, const State target) const {
+		if (jump_mode_ != JumpMode::AppendDontCares || result_.levels.num_of_levels == 1) { return true; }
+		const Level target_level{result_.levels[target]};
+		return (target_level == 0 ? result_.levels.num_of_levels : target_level) == result_.levels[source] + 1u;
+	}
+
 	/// The zero-level end of the whole-round EPSILON run entered by an EPSILON transition to @p head, or
 	///  @c Limits::max_state if an inner state is not a generated state with exactly one incoming and one outgoing
-	///  transition, both over EPSILON.
+	///  transition, both over EPSILON and reading EPSILON on every level.
 	State end_of_private_epsilon_round(const State head) const {
 		State state{head};
 		while (result_.levels[state] != 0) {
@@ -702,8 +739,9 @@ class GeneratedStatesNormalizer {
 				return Limits::max_state;
 			}
 			const State next{state_post.front().targets.front()};
-			// No jumps: the levels increase by one until the run wraps around to level 0, so the walk ends.
-			MATA_ASSERT(result_.levels[next] == 0 || result_.levels[next] == result_.levels[state] + 1);
+			if (!reads_only_epsilon(state, next)) { return Limits::max_state; }
+			// The levels increase until the run wraps around to level 0, so the walk ends.
+			MATA_ASSERT(result_.levels[next] == 0 || result_.levels[next] > result_.levels[state]);
 			state = next;
 		}
 		return state;
@@ -714,6 +752,7 @@ class GeneratedStatesNormalizer {
 		// EPSILON is the greatest symbol.
 		if (state_post.empty() || state_post.back().symbol != EPSILON) { return; }
 		for (const State head : state_post.back().targets) {
+			if (!reads_only_epsilon(source, head)) { continue; }
 			if (const State end{end_of_private_epsilon_round(head)}; end != Limits::max_state) {
 				rounds.push_back({source, head, end});
 			}
@@ -1224,10 +1263,11 @@ namespace {
 /// The body of @c compose_fast(), with the EPSILON-composition filter compiled in only when @p UseFilter is set; the
 /// inputs are validated by the caller. With @p normalize_generated, the builder records the states it generates and
 /// normalizes the result on them (@c CompositionNormalization::GeneratedOnly). @p Operand is an @c Nft without jump
-/// transitions (fast EPSILON transitions apart) or a @c CursorOperand; the result has no alphabets. @p schedule
-/// drives the construction: it is given a function that builds the result until it has more than the given number of
-/// states and returns whether the result is complete, which it may call again to continue. It returns whether to
-/// keep the result, which has to be complete then; otherwise nothing is returned.
+/// transitions (fast EPSILON transitions apart) or a @c CursorOperand, whose result reads its jumps in the jump mode
+/// of the operands; the result has no alphabets. @p schedule drives the construction: it is given a function that
+/// builds the result until it has more than the given number of states and returns whether the result is complete,
+/// which it may call again to continue. It returns whether to keep the result, which has to be complete then;
+/// otherwise nothing is returned.
 template <bool UseFilter, typename Operand, typename Schedule>
 std::optional<Nft> compose_fast_with(
 	const Operand& lhs,
@@ -1423,8 +1463,10 @@ std::optional<Nft> compose_fast_with(
 	auto synchronize = [&](const State composition_state, const State lhs_state, const State rhs_state,
 						   const bool reconnect = false, const Symbol reconnection_symbol = Limits::max_symbol) {
 		const Level composition_state_level = result.levels[composition_state];
+		// A reconnection ends the round, as neither operand has a level after the synchronization one, also when it
+		//  follows a jump into the synchronization level.
 		const auto composition_target_level =
-			static_cast<Level>((composition_state_level + 1) % result.levels.num_of_levels);
+			reconnect ? Level{0} : static_cast<Level>((composition_state_level + 1) % result.levels.num_of_levels);
 		// When projecting out the synchronization levels, and we do not want to connect their
 		// predecessors to their successors, we simply perform the synchronization, note the reached targets,
 		// and remove (vanish) the synchronization level and its transition from the result NFT.
@@ -1458,6 +1500,7 @@ std::optional<Nft> compose_fast_with(
 			const SmallStateSet& static_sync_targets =
 				is_remaining_transition_in_lhs ? rhs_sync_targets : lhs_sync_targets;
 			const Operand& moving_nft = is_remaining_transition_in_lhs ? lhs : rhs;
+			const Level moving_sync_level = is_remaining_transition_in_lhs ? lhs_sync_level : rhs_sync_level;
 
 			moving_sync_iterator.reset(moving_sync_targets.size());
 			for (const State moving_sync_target : moving_sync_targets) {
@@ -1471,10 +1514,17 @@ std::optional<Nft> compose_fast_with(
 				SymbolPost symbol_post{moving_symbol};
 				for (const auto& moving_next_targets : same_symbol_posts) {
 					for (const State moving_next_target : moving_next_targets->targets) {
+						// A jump from the level after the vanished synchronization level spans as many result levels.
+						const Level moving_next_level{moving_nft.levels[moving_next_target]};
+						const auto target_level{static_cast<Level>(
+							(composition_state_level +
+							 (moving_next_level == 0 ? moving_nft.levels.num_of_levels : moving_next_level) -
+							 moving_sync_level - 1) %
+							result.levels.num_of_levels
+						)};
 						for (const State static_sync_target : static_sync_targets) {
 							symbol_post.insert(create_composition_state(
-								moving_next_target, static_sync_target, composition_target_level,
-								is_remaining_transition_in_lhs
+								moving_next_target, static_sync_target, target_level, is_remaining_transition_in_lhs
 							));
 						}
 					}
@@ -2139,7 +2189,7 @@ std::optional<Nft> compose_fast_with(
 
 	if (normalize_generated) {
 		// One compaction serves both the normalization and the trim.
-		GeneratedStatesNormalizer{result, generated}.run(project_out_sync_levels);
+		GeneratedStatesNormalizer{result, generated, result_jump_mode(lhs)}.run(project_out_sync_levels);
 	} else if (project_out_sync_levels) {
 		// TODO: Make trim on demand.
 		result.trim();
@@ -2295,10 +2345,10 @@ Nft compose_fast_checked(
 		}
 		result = compose_plain();
 	} else {
-		const CursorOperand lhs_operand{lhs, jump_mode};
-		const CursorOperand rhs_operand{rhs, jump_mode};
-		// Without a cursor the operands read as they are, and the composer reads them without the indirection.
-		if (lhs_operand.num_of_states() == lhs.num_of_states() && rhs_operand.num_of_states() == rhs.num_of_states()) {
+		const CursorOperand lhs_operand{lhs, jump_mode, lhs_sync_level};
+		const CursorOperand rhs_operand{rhs, jump_mode, rhs_sync_level};
+		// Without a jump the operands read as they are, and the composer reads them without the indirection.
+		if (!lhs_operand.has_jumps() && !rhs_operand.has_jumps()) {
 			result = compose_plain();
 		} else {
 			result = compose_fast_at_once(
@@ -2310,8 +2360,10 @@ Nft compose_fast_checked(
 	result.alphabets = compose_alphabets(
 		lhs, rhs, OrdVector<Level>{lhs_sync_level}, OrdVector<Level>{rhs_sync_level}, project_out_sync_levels
 	);
-	// The result has no jump transitions, whatever the jump mode of the operands.
-	if (normalization == CompositionNormalization::Full) { normalize_fully(result, JumpMode::NoJump); }
+	// A result with jumps reads them in the jump mode of the operands, unlike remove_epsilon().
+	if (normalization == CompositionNormalization::Full) {
+		normalize_fully(result, result.contains_jump_transitions() ? jump_mode : JumpMode::NoJump);
+	}
 	return result;
 }
 } // namespace

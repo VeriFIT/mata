@@ -417,21 +417,23 @@ std::optional<Nft> compose_general_direct(
  *  - levels of `lhs` after its synchronization level
  *  - levels of `rhs` after its synchronization level
  *
- * A jump transition is read lazily, one level at a time: the jumps of a symbol post share a cursor per level they cover
- *  after their first one, which reads the symbol of the jump under @c JumpMode::RepeatSymbol and DONT_CARE under
- *  @c JumpMode::AppendDontCares, and a configuration of the composition pairs such cursors as it pairs states. A level
- *  inside a jump thus synchronizes on the symbol the jump reads there. The operands are not copied, and DONT_CARE is
- *  not spelled out. Under @c JumpMode::RepeatSymbol, an EPSILON transition between two zero-level states is a whole
- *  round of EPSILON, as under @c JumpMode::NoJump.
+ * A jump transition is read without unwinding it. The levels of an operand before its synchronization level, and those
+ *  after it, are consecutive levels of the result, so a jump that stays among either is read in one step and copied
+ *  into one jump of the result. A jump that covers the synchronization level after its first level, or the level
+ *  after it, is read through a cursor of its symbol post on each of these two levels, which reads the symbol of the
+ *  jump under @c JumpMode::RepeatSymbol and DONT_CARE under @c JumpMode::AppendDontCares, and a configuration of the
+ *  composition pairs such cursors as it pairs states. A level inside a jump thus synchronizes on the symbol the jump
+ *  reads there. The operands are not copied, DONT_CARE is not spelled out, and the cost of a jump does not grow with
+ *  its length. Under @c JumpMode::RepeatSymbol, an EPSILON transition between two zero-level states is a whole round
+ *  of EPSILON, as under @c JumpMode::NoJump.
  *
- * The result has no jump transitions: a jump is unwound into one transition per level, through the result states of
- *  the configurations with its cursors, so it reads the same in every jump mode. Its relation is the one of
- *  @c compose_fast_no_jump() on the operands with their jumps unwound in @p jump_mode (DONT_CARE kept), which is the
- *  relation of @c compose_general() whenever the operands have no EPSILON or DONT_CARE, no jump of @p jump_mode
- *  @c JumpMode::AppendDontCares reads DONT_CARE on a synchronization level, and, under @c JumpMode::RepeatSymbol,
- *  neither operand with a jump is composed with a one-level operand. The two compositions place EPSILON differently,
- *  and @c compose_general() matches DONT_CARE with EPSILON (#561) and lets an operand composed with a one-level
- *  operand choose its jump again inside it.
+ * The result reads its jump transitions in @p jump_mode: each covers levels of one operand, and reads there what the
+ *  operand reads. With them unwound, its relation is the one of @c compose_fast_no_jump() on the operands with their
+ *  jumps unwound in @p jump_mode (DONT_CARE kept), which is the relation of @c compose_general() whenever the operands
+ *  have no EPSILON or DONT_CARE, no jump of @p jump_mode @c JumpMode::AppendDontCares reads DONT_CARE on a
+ *  synchronization level, and, under @c JumpMode::RepeatSymbol, neither operand with a jump is composed with a
+ *  one-level operand. The two compositions place EPSILON differently, and @c compose_general() matches DONT_CARE with
+ *  EPSILON (#561) and lets an operand composed with a one-level operand choose its jump again inside it.
  *
  * @param[in] lhs First transducer to compose.
  * @param[in] rhs Second transducer to compose.
