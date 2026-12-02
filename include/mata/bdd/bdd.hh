@@ -189,8 +189,9 @@ class Bdd : public Automaton {
 	}
 
 	/**
-	 * @brief Reduce the automaton to a packed one: for a deterministic automaton, minimize (@c minimize()); then
-	 *  remove the redundant states (redirecting the transitions to them to their targets, which turns them into jumps).
+	 * @brief Reduce the automaton to a packed one: minimize a deterministic automaton (@c minimize()), remove the
+	 *  redundant states of a nondeterministic one (redirecting the transitions to them to their targets, which turns
+	 *  them into jumps).
 	 *
 	 * Keeps the language and determinism. A deterministic automaton becomes canonical: equivalent deterministic
 	 *  automata are packed into isomorphic ones.
@@ -284,11 +285,13 @@ Bdd project_out(const Bdd& aut, const utils::OrdVector<Level>& levels_to_project
 Bdd project_out(const Bdd& aut, Level level_to_project);
 
 /**
- * @brief Minimize a deterministic BDD-style automaton.
+ * @brief Minimize a deterministic BDD-style automaton into the canonical packed automaton.
  *
- * The automaton is unpacked and minimized by Hopcroft's algorithm, so the result is the minimal automaton with no
- *  jumps (in which equivalent states are merged also when their equivalence depends on states becoming redundant).
- *  @c Bdd::pack() then removes the redundant states.
+ * Moore's refinement of the states with level 0, as in MONA: in every round, the transitions are rebuilt with the
+ *  targets with level 0 replaced by their blocks, applying the reduction rule and sharing equal nodes on the way, and
+ *  the states with level 0 with the same finality and rebuilt transitions stay in the same block. Applying the
+ *  reduction rule modulo the partition merges also states whose equivalence depends on a state becoming redundant. The
+ *  result is minimal with no redundant state, which is canonical.
  * @pre @p aut is deterministic.
  */
 Bdd minimize(const Bdd& aut);

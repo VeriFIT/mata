@@ -4,14 +4,15 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
+#include <limits>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "bdd-internal.hh"
 #include "mata/bdd/bdd.hh"
-#include "mata/nfa/algorithms.hh"
-#include "mata/nfa/nfa.hh"
 #include "mata/utils/assert.hh"
 #include "mata/utils/synchronized-iterator.hh"
 #include "mata/utils/utils.hh"
@@ -411,42 +412,107 @@ Bdd mata::bdd::minimize(const Bdd& aut) {
 		result.initial.insert(result.add_state());
 		return result;
 	}
-	// On the packed form, Hopcroft's algorithm would not merge all equivalent states: whether two states are
-	//  equivalent can depend on whether a state in a cycle through them is redundant, which in turn depends on their
-	//  equivalence (e.g., a final state reading any letter by a jump, and a final state reading any letter through a
-	//  state on level 1 whose transitions lead to both of them). Without jumps, equivalence is the language equivalence
-	//  of a DFA over bits.
-	// TODO(bdd): Refine the packed form directly, applying the reduction rule modulo the current partition in every
-	//  round of the refinement, as MONA does, to avoid unpacking.
-	trimmed.unpack();
 
-	// Hopcroft's algorithm on the transitions labelled with the bit and the level of their source, so that only states
-	//  on the same level are merged: a state with a level other than 0 has a transition (it is trimmed), and the states
-	//  with level 0 and no transition are all final.
+	// Moore's refinement of the states with level 0, as in MONA. In every round, the transitions of the states with
+	// level
+	//  0 are rebuilt with each target with level 0 replaced by its block, the other states (the inner nodes of the
+	//  BDDs) from the highest level down: a node with the same target over both bits is replaced by that target (the
+	//  reduction rule), and nodes with the same level and targets are shared (a unique table). Two states with level 0
+	//  stay in the same block iff they have the same finality and the same rebuilt targets. Applying the reduction rule
+	//  modulo the current partition merges also the states whose equivalence depends on a state becoming redundant
+	//  (e.g., a final state reading any letter by a jump, and a final state reading any letter through a state on level
+	//  1 whose transitions lead to both of them), which a refinement of the transitions as they are would not.
 	const size_t num_of_states{trimmed.num_of_states()};
-	nfa::Nfa labelled{num_of_states, trimmed.initial, trimmed.final};
-	for (State source{0}; source < num_of_states; ++source) {
-		const Symbol level_symbol{static_cast<Symbol>(2 * trimmed.levels[source])};
-		StatePost& state_post{labelled.delta.mutable_state_post(source)};
-		for (const SymbolPost& symbol_post : trimmed.delta[source]) {
-			state_post.emplace_back(level_symbol + symbol_post.symbol, symbol_post.targets.front());
-		}
+	std::vector<State> letter_states{};
+	std::vector<State> inner_states{};
+	for (State state{0}; state < num_of_states; ++state) {
+		(trimmed.levels[state] == 0 ? letter_states : inner_states).push_back(state);
 	}
-	const nfa::Nfa minimal{nfa::algorithms::minimize_hopcroft(labelled)};
+	std::ranges::stable_sort(inner_states, std::greater{}, [&](const State state) { return trimmed.levels[state]; });
 
-	const size_t minimal_num_of_states{minimal.num_of_states()};
-	Bdd result{num_of_levels};
-	for (State state{0}; state < minimal_num_of_states; ++state) {
-		const StatePost& state_post{minimal.delta[state]};
-		const Level level{state_post.empty() ? Level{0} : static_cast<Level>(state_post.begin()->symbol / 2)};
-		result.add_state_with_level(level);
-	}
-	for (State source{0}; source < minimal_num_of_states; ++source) {
-		for (const SymbolPost& symbol_post : minimal.delta[source]) {
-			result.delta.add(source, symbol_post.symbol % 2, symbol_post.targets.front());
+	// The rebuilt targets are numbered: the blocks first (from 0), then the nodes in the unique table.
+	constexpr size_t MISSING{std::numeric_limits<size_t>::max()};
+	using Node = std::array<size_t, 3>; // Level (or finality), target over ZERO, target over ONE.
+	struct NodeHash {
+		size_t operator()(const Node& node) const {
+			return utils::hash_combine(utils::hash_combine(node[0], node[1]), node[2]);
 		}
+	};
+	std::vector<size_t> block(num_of_states, 0);
+	std::vector<size_t> rebuilt(num_of_states, MISSING);
+	std::unordered_map<Node, size_t, NodeHash> unique_table{};
+	std::vector<Node> nodes{};
+	auto target_of = [&](const State state, const Symbol symbol) {
+		const StatePost& state_post{trimmed.delta[state]};
+		const auto symbol_post_it{state_post.find(symbol)};
+		if (symbol_post_it == state_post.end()) { return MISSING; }
+		const State target{symbol_post_it->targets.front()};
+		return trimmed.levels[target] == 0 ? block[target] : rebuilt[target];
+	};
+	auto rebuild = [&](const size_t num_of_blocks) {
+		unique_table.clear();
+		nodes.clear();
+		for (const State state : inner_states) {
+			const size_t zero_target{target_of(state, ZERO)};
+			const size_t one_target{target_of(state, ONE)};
+			if (zero_target == one_target) {
+				rebuilt[state] = zero_target;
+				continue;
+			}
+			const auto [node_it, inserted]{unique_table.try_emplace(
+				Node{trimmed.levels[state], zero_target, one_target}, num_of_blocks + nodes.size()
+			)};
+			if (inserted) { nodes.push_back(node_it->first); }
+			rebuilt[state] = node_it->second;
+		}
+	};
+	// The blocks are numbered in the order of their first states, so an unchanged partition keeps its numbering.
+	auto refine = [&](auto&& signature_of) {
+		std::unordered_map<Node, size_t, NodeHash> blocks{};
+		std::vector<size_t> refined(num_of_states, 0);
+		for (const State state : letter_states) {
+			refined[state] = blocks.try_emplace(signature_of(state), blocks.size()).first->second;
+		}
+		const bool changed{std::ranges::any_of(letter_states, [&](const State state) {
+			return refined[state] != block[state];
+		})};
+		block = std::move(refined);
+		return std::pair{blocks.size(), changed};
+	};
+
+	size_t num_of_blocks{0};
+	bool changed{false};
+	std::tie(num_of_blocks, changed) =
+		refine([&](const State state) { return Node{trimmed.final.contains(state) ? 1U : 0U, 0, 0}; });
+	do {
+		rebuild(num_of_blocks);
+		std::tie(num_of_blocks, changed) = refine([&](const State state) {
+			return Node{trimmed.final.contains(state) ? 1U : 0U, target_of(state, ZERO), target_of(state, ONE)};
+		});
+	} while (changed);
+	// The partition did not change, so the unique table of the last round is built over the final blocks.
+
+	Bdd result{num_of_levels};
+	std::vector<State> representative(num_of_blocks, Limits::max_state);
+	for (const State state : letter_states) {
+		if (representative[block[state]] == Limits::max_state) { representative[block[state]] = state; }
 	}
-	for (const State state : minimal.initial) { result.initial.insert(state); }
-	for (const State state : minimal.final) { result.final.insert(state); }
+	for (size_t index{0}; index < num_of_blocks; ++index) { result.add_state_with_level(0); }
+	for (const Node& node : nodes) { result.add_state_with_level(static_cast<Level>(node[0])); }
+	for (State block_state{0}; block_state < num_of_blocks; ++block_state) {
+		const State state{representative[block_state]};
+		for (const Symbol symbol : SYMBOLS) {
+			if (const size_t target{target_of(state, symbol)}; target != MISSING) {
+				result.delta.add(block_state, symbol, static_cast<State>(target));
+			}
+		}
+		if (trimmed.final.contains(state)) { result.final.insert(block_state); }
+	}
+	for (size_t index{0}; index < nodes.size(); ++index) {
+		const State node_state{static_cast<State>(num_of_blocks + index)};
+		if (nodes[index][1] != MISSING) { result.delta.add(node_state, ZERO, static_cast<State>(nodes[index][1])); }
+		if (nodes[index][2] != MISSING) { result.delta.add(node_state, ONE, static_cast<State>(nodes[index][2])); }
+	}
+	result.initial.insert(static_cast<State>(block[*trimmed.initial.begin()]));
 	return result;
 }

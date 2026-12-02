@@ -228,12 +228,11 @@ Bdd& Bdd::pack() & {
 		return *this;
 	}
 	if (is_deterministic()) {
-		// The minimal automaton with no jumps has a single state for each language, so removing its redundant states
-		//  (which keeps the languages of the other states) gives a canonical automaton, like reducing a quasi-reduced
-		//  BDD.
+		// The minimization removes the redundant states as well.
 		*this = minimize(*this);
+	} else {
+		remove_redundant_states_();
 	}
-	remove_redundant_states_();
 	return *this;
 }
 
