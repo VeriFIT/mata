@@ -388,11 +388,18 @@ Nft compose_general_reference(
  * @brief The general composition by a direct traversal of the aligned configurations of the two NFTs.
  *
  * Builds a result with the relation of @c compose_general_reference(), EPSILON included, without padding copies of the
- * operands: an operand reads its own levels and waits on the others, and a jump transition is read level by level.
+ * operands: an operand reads its own levels and waits on the others.
  *  It covers operands whose transitions all go to a later level of the round or end it, under every @p jump_mode,
  *  with more than one aligned level. DONT_CARE matches every symbol of the other operand, EPSILON included, as in
  *  @c product() (#561); an operand the pipeline inserts no level into may choose its jump again inside it under
  *  @c JumpMode::RepeatSymbol and @c JumpMode::NoJump, as @c product() lets it.
+ *
+ * Once an operand has a jump spanning many aligned levels, a jump is not read level by level: where the operands stay
+ *  inside their jumps or wait for their next level, the composition goes on at once to the next level where anything
+ *  can change. Under @c JumpMode::RepeatSymbol and @c JumpMode::AppendDontCares, a run of levels with a single move
+ *  each becomes one result jump transition as far as it emits what such a jump reads, so a longer jump costs no more
+ *  result states. Under @c JumpMode::NoJump, the result has no jump transitions: such a run gets a state per level.
+ *  Operands with shorter jumps only, or none, are read level by level, which is cheaper for them.
  *
  * @return The composition, or @c std::nullopt for operands outside that domain.
  * @throws std::invalid_argument When the request is invalid, as @c compose_general().

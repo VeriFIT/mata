@@ -2467,23 +2467,33 @@ OrdVector<Level> algorithms::CompositionSchedule::sync_positions() const {
 namespace {
 using algorithms::CompositionSchedule;
 
-/// Whether the direct general composition reads @p nft as the pipeline of @c compose_general_reference() does: every
-///  transition goes to a later level of its round or ends the round.
-bool is_read_directly(const Nft& nft) {
+/// How the direct general composition reads an operand, see @c read_directly().
+struct DirectReading {
+	/// Whether it reads the operand as the pipeline of @c compose_general_reference() does: every transition goes to
+	///  a later level of its round or ends the round.
+	bool is_read;
+	/// Whether the operand has a jump transition (@c Nft::contains_jump_transitions()).
+	bool has_jumps;
+};
+
+/// How the direct general composition reads @p nft.
+DirectReading read_directly(const Nft& nft) {
 	const size_t num_of_levels{nft.levels.num_of_levels};
+	bool has_jumps{false};
 	for (State source{0}; source < nft.num_of_states(); ++source) {
 		const Level source_level{nft.levels[source]};
-		if (source_level >= num_of_levels) { return false; }
+		if (source_level >= num_of_levels) { return {false, has_jumps}; }
 		for (const SymbolPost& symbol_post : nft.delta[source]) {
 			for (const State target : symbol_post.targets) {
 				const Level target_level{nft.levels[target]};
 				if (target_level >= num_of_levels || (target_level != 0 && target_level <= source_level)) {
-					return false;
+					return {false, has_jumps};
 				}
+				has_jumps = has_jumps || (target_level == 0 ? num_of_levels : target_level) != source_level + size_t{1};
 			}
 		}
 	}
-	return true;
+	return {true, has_jumps};
 }
 
 /// Whether @p symbol matches the EPSILON a waiting operand reads: EPSILON itself, or DONT_CARE, which the product of
@@ -2650,10 +2660,10 @@ class RoundLookahead {
  *
  * A place of the operand is one of its states, or a cursor inside its jump transitions, numbered after the states: a
  *  source state and one of its symbol posts with a jump transition. The symbol was read on the first level of the
- *  jump; the cursor stands
- *  for the targets of the symbol post not reached yet and reads the symbol again (@c JumpMode::RepeatSymbol,
- *  @c JumpMode::NoJump) or DONT_CARE (@c JumpMode::AppendDontCares) on each level up to them, so a jump is read level
- *  by level without inner states.
+ *  jump; the cursor stands for the targets of the symbol post not reached yet and reads the symbol again
+ *  (@c JumpMode::RepeatSymbol, @c JumpMode::NoJump) or DONT_CARE (@c JumpMode::AppendDontCares) on each level up to
+ *  them, without inner states. @c next_change() tells how far the cursor goes on doing only that, so a run of such
+ *  levels need not be read level by level.
  *
  * The pipeline keeps the jump transitions of the operand only when it inserts no level into it, that is, when the
  *  operand reads every aligned level; otherwise @c insert_levels() spells each jump out level by level. Inside such a
@@ -2666,6 +2676,7 @@ class DirectOperand {
   public:
 	DirectOperand(
 		const Nft& nft,
+		const bool contains_jumps,
 		const CompositionSchedule& schedule,
 		const bool is_lhs,
 		const OrdVector<Level>& sync_levels,
@@ -2674,7 +2685,7 @@ class DirectOperand {
 		: nft_{nft},
 		  num_of_states_{nft.num_of_states()},
 		  jump_mode_{jump_mode},
-		  cursors_{nft.contains_jump_transitions() ? cursors_of(nft) : Cursors{}},
+		  cursors_{contains_jumps ? cursors_of(nft) : Cursors{}},
 		  is_padded_{nft.levels.num_of_levels < schedule.positions.size()},
 		  chooses_again_{!is_padded_ && jump_mode != JumpMode::AppendDontCares && has_jumps()},
 		  lookahead_{nft, sync_levels, num_of_places(), jump_mode, chooses_again_} {
@@ -2684,17 +2695,58 @@ class DirectOperand {
 			const CompositionSchedule::Position& next{schedule.positions[position + 1]};
 			next_level_[position] = is_lhs ? next.lhs_level : next.rhs_level;
 		}
+		if (has_jumps()) {
+			read_position_.resize(nft.levels.num_of_levels, num_of_positions);
+			for (size_t position{0}; position < num_of_positions; ++position) {
+				const CompositionSchedule::Position& at{schedule.positions[position]};
+				if (reads(schedule, is_lhs, position)) {
+					read_position_[is_lhs ? at.lhs_level : at.rhs_level] = position;
+				}
+			}
+			// The widest jump, in aligned levels from its first one up to the one that reaches its last target.
+			for (size_t cursor{0}; cursor < cursors_.symbol_post.size(); ++cursor) {
+				const auto [source, symbol_post]{cursor_of(static_cast<State>(num_of_states_ + cursor))};
+				size_t end{0};
+				for (const State target : symbol_post->targets) { end = std::max(end, end_of(target)); }
+				max_jump_span_ =
+					std::max(max_jump_span_, read_position_[end - 1] - read_position_[nft.levels[source]] + 1);
+			}
+		}
 		if (is_padded_) {
 			// insert_levels() gives the padded copy a state on each level the operand reads, on the level after it,
 			//  and on level 0; it jumps over the other inserted levels.
-			const auto reads{[&](const size_t position) {
-				const CompositionSchedule::Owner owner{schedule.positions[position].owner};
-				return owner == CompositionSchedule::Owner::Sync ||
-					   owner == (is_lhs ? CompositionSchedule::Owner::Lhs : CompositionSchedule::Owner::Rhs);
-			}};
 			has_padded_state_at_.resize(num_of_positions, true);
 			for (size_t position{1}; position < num_of_positions; ++position) {
-				has_padded_state_at_[position] = reads(position) || reads(position - 1);
+				has_padded_state_at_[position] =
+					reads(schedule, is_lhs, position) || reads(schedule, is_lhs, position - 1);
+			}
+		}
+	}
+
+	/// Prepare following runs (@c next_change()), read as in the constructor; @p follows_single_moves under a jump
+	/// mode.
+	void prepare_runs(const CompositionSchedule& schedule, const bool is_lhs, const bool follows_single_moves) {
+		const size_t num_of_positions{schedule.positions.size()};
+		level_at_.resize(num_of_positions, 0);
+		next_read_.resize(num_of_positions + 1, num_of_positions);
+		for (size_t position{num_of_positions}; position-- > 0;) {
+			const CompositionSchedule::Position& at{schedule.positions[position]};
+			level_at_[position] = is_lhs ? at.lhs_level : at.rhs_level;
+			next_read_[position] = reads(schedule, is_lhs, position) ? position : next_read_[position + 1];
+		}
+		if (is_padded_) {
+			next_padded_state_.resize(num_of_positions + 1, num_of_positions);
+			for (size_t position{num_of_positions}; position-- > 0;) {
+				next_padded_state_[position] =
+					has_padded_state_at_[position] != 0 ? position : next_padded_state_[position + 1];
+			}
+		}
+		find_cursor_ends();
+		if (follows_single_moves) {
+			has_single_transition_.resize(num_of_states_, false);
+			for (State state{0}; state < num_of_states_; ++state) {
+				const StatePost& state_post{nft_.delta[state]};
+				has_single_transition_[state] = state_post.size() == 1 && state_post.begin()->targets.size() == 1;
 			}
 		}
 	}
@@ -2723,6 +2775,10 @@ class DirectOperand {
 	/// The number of places: the states, then the cursors.
 	size_t num_of_places() const { return num_of_states_ + cursors_.symbol_post.size(); }
 	bool has_jumps() const { return !cursors_.symbol_post.empty(); }
+	/// The number of aligned levels the widest jump transition spans, 0 without jumps.
+	size_t max_jump_span() const { return max_jump_span_; }
+	bool is_state(const State place) const { return place < num_of_states_; }
+	bool has_single_transition(const State state) const { return has_single_transition_[state] != 0; }
 
 	/// Whether the operand at @p place may choose its jump again, which it does on an aligned level where the other
 	///  operand is at a state (@c has_state_at()).
@@ -2737,6 +2793,87 @@ class DirectOperand {
 		if (waits) { return true; }
 		if (is_padded_) { return has_padded_state_at_[position] != 0; }
 		return place < num_of_states_;
+	}
+
+	/// The first aligned level from @p position on where @c has_state_at() holds while the operand stays at @p place,
+	///  or the number of aligned levels if there is none.
+	size_t next_state_position(const State place, const size_t position, const bool waits) const {
+		if (waits || (!is_padded_ && place < num_of_states_)) { return position; }
+		if (is_padded_) { return next_padded_state_[position]; }
+		return num_of_positions();
+	}
+
+	/**
+	 * @brief The first aligned level from @p position on where the operand at @p place, reading its round, may do
+	 *  anything but stay at its cursor and read the symbol of the cursor, or the number of aligned levels if there is
+	 *  none.
+	 *
+	 * That is the first level the operand reads from a state, the level where its cursor reaches its next target,
+	 *  or the first level where it may choose its jump again and gain a move by it, the other operand being at a
+	 *  state from @p other_state_from on (@c next_state_position()).
+	 */
+	size_t next_change(const State place, const size_t position, const size_t other_state_from) const {
+		const size_t read{next_read_[position]};
+		if (place < num_of_states_) { return read; }
+		MATA_ASSERT(read < num_of_positions());
+		const size_t cursor{place - num_of_states_};
+		const size_t level{level_at_[read]};
+		const auto ends_end{
+			cursors_.target_ends.begin() + static_cast<std::ptrdiff_t>(cursors_.ends_begin[cursor + 1])
+		};
+		const auto next_end{std::upper_bound(
+			cursors_.target_ends.begin() + static_cast<std::ptrdiff_t>(cursors_.ends_begin[cursor]), ends_end, level
+		)};
+		MATA_ASSERT(next_end != ends_end);
+		size_t change{read_position_[*next_end - 1]};
+		// Choosing again adds the moves of the other symbol posts of the source while one of them has a target on
+		//  the level after the one read, or later.
+		if (const size_t other_end{cursors_.other_end[cursor]}; chooses_again_ && level < other_end) {
+			if (const size_t chooses_from{std::max(read, other_state_from)};
+				chooses_from <= read_position_[other_end - 1]) {
+				change = std::min(change, chooses_from);
+			}
+		}
+		return change;
+	}
+
+	/// The symbol the operand reads at the cursor @p place on a level where it reaches no target.
+	Symbol cursor_symbol(const State place) const {
+		MATA_ASSERT(place >= num_of_states_);
+		return symbol_inside(*cursor_of(place).second);
+	}
+
+	/// Whether reading the aligned level @p position from @p place, choosing the jump again with @p chooses_again,
+	///  may give a single read: a cheap test that rules out most branching.
+	bool may_read_once(const State place, const size_t position, const bool chooses_again) const {
+		if (place < num_of_states_) { return has_single_transition_[place] != 0; }
+		if (chooses_again) { return false; }
+		// Without a target on the next level, the cursor only reads its symbol.
+		const size_t cursor{place - num_of_states_};
+		return !std::binary_search(
+				   cursors_.target_ends.begin() + static_cast<std::ptrdiff_t>(cursors_.ends_begin[cursor]),
+				   cursors_.target_ends.begin() + static_cast<std::ptrdiff_t>(cursors_.ends_begin[cursor + 1]),
+				   size_t{level_at_[position]} + 1
+			   ) ||
+			   cursor_of(place).second->targets.size() == 1;
+	}
+
+	/// The symbol of the single read from @p place, see @c may_read_once().
+	Symbol single_read_symbol(const State place) const {
+		return place < num_of_states_ ? nft_.delta[place].begin()->symbol : cursor_symbol(place);
+	}
+
+	/// Whether the state @p place may read @p symbol, or DONT_CARE, which matches it, at most once: a cheap test.
+	bool may_read_once_matching(const State place, const Symbol symbol) const {
+		if (place >= num_of_states_ || symbol == DONT_CARE) { return false; }
+		const StatePost& state_post{nft_.delta[place]};
+		size_t num_of_targets{0};
+		for (const Symbol matching : {symbol, DONT_CARE}) {
+			if (const auto symbol_post{state_post.find(matching)}; symbol_post != state_post.end()) {
+				num_of_targets += symbol_post->targets.size();
+			}
+		}
+		return num_of_targets <= 1;
 	}
 
 	/**
@@ -2835,6 +2972,14 @@ class DirectOperand {
 		std::vector<State> of_symbol_post{};
 		/// Indexed by cursor: its source state and the index of its symbol post in the post of the source.
 		std::vector<std::pair<State, size_t>> symbol_post{};
+		/// The ends of the targets of each cursor, sorted and unique, from @c ends_begin[cursor] up to
+		///  @c ends_begin[cursor + 1], once @c find_cursor_ends() has run. The end of a target is its level, or the
+		///  number of levels for level 0.
+		std::vector<size_t> target_ends{};
+		std::vector<size_t> ends_begin{};
+		/// Indexed by cursor, once @c find_cursor_ends() has run: the latest end of a target of another symbol post of
+		///  its source, 0 if there is none.
+		std::vector<size_t> other_end{};
 	};
 	static Cursors cursors_of(const Nft& nft) {
 		Cursors cursors{};
@@ -2860,6 +3005,53 @@ class DirectOperand {
 		return cursors;
 	}
 
+	/// The end of a transition to @p target: its level, or the number of levels for level 0.
+	size_t end_of(const State target) const {
+		return nft_.levels[target] == 0 ? nft_.levels.num_of_levels : nft_.levels[target];
+	}
+
+	/// Fill the target ends of the cursors (@c Cursors::target_ends, @c Cursors::other_end), which following runs
+	/// needs.
+	void find_cursor_ends() {
+		// The two latest ends of the symbol posts of the source of the current cursor, and the index of the latest.
+		State source{Limits::max_state};
+		size_t latest_end{0};
+		size_t second_latest_end{0};
+		size_t latest_index{0};
+		for (size_t cursor{0}; cursor < cursors_.symbol_post.size(); ++cursor) {
+			const auto [cursor_source, index]{cursors_.symbol_post[cursor]};
+			if (cursor_source != source) {
+				source = cursor_source;
+				latest_end = second_latest_end = latest_index = 0;
+				size_t post_index{0};
+				for (const SymbolPost& symbol_post : nft_.delta[source]) {
+					size_t post_end{0};
+					for (const State target : symbol_post.targets) { post_end = std::max(post_end, end_of(target)); }
+					if (post_end > latest_end) {
+						second_latest_end = latest_end;
+						latest_end = post_end;
+						latest_index = post_index;
+					} else {
+						second_latest_end = std::max(second_latest_end, post_end);
+					}
+					++post_index;
+				}
+			}
+			cursors_.other_end.push_back(index == latest_index ? second_latest_end : latest_end);
+			const auto ends_begin{static_cast<std::ptrdiff_t>(cursors_.target_ends.size())};
+			cursors_.ends_begin.push_back(cursors_.target_ends.size());
+			for (const State target : cursor_of(static_cast<State>(num_of_states_ + cursor)).second->targets) {
+				cursors_.target_ends.push_back(end_of(target));
+			}
+			std::sort(cursors_.target_ends.begin() + ends_begin, cursors_.target_ends.end());
+			cursors_.target_ends.erase(
+				std::unique(cursors_.target_ends.begin() + ends_begin, cursors_.target_ends.end()),
+				cursors_.target_ends.end()
+			);
+		}
+		cursors_.ends_begin.push_back(cursors_.target_ends.size());
+	}
+
 	State cursor(const State source, const StatePost::const_iterator symbol_post) const {
 		const State cursor{
 			cursors_.of_symbol_post
@@ -2873,19 +3065,42 @@ class DirectOperand {
 		return {source, nft_.delta[source].begin() + static_cast<std::ptrdiff_t>(index)};
 	}
 
+	/// Whether the operand, the LHS if @p is_lhs, reads the aligned level @p position of @p schedule.
+	static bool reads(const CompositionSchedule& schedule, const bool is_lhs, const size_t position) {
+		const CompositionSchedule::Owner owner{schedule.positions[position].owner};
+		return owner == CompositionSchedule::Owner::Sync ||
+			   owner == (is_lhs ? CompositionSchedule::Owner::Lhs : CompositionSchedule::Owner::Rhs);
+	}
+
 	const Nft& nft_;
 	const size_t num_of_states_;
 	const JumpMode jump_mode_;
 	/// Empty without jump transitions.
-	const Cursors cursors_;
+	Cursors cursors_;
 	/// Whether the pipeline inserts levels into the operand.
 	const bool is_padded_;
 	const bool chooses_again_;
 	const RoundLookahead lookahead_;
-	/// Indexed by aligned level, for a padded operand: whether its padded copy is at a state on it.
+	/// Indexed by aligned level, for a padded operand: whether its padded copy is at a state on it, and, once
+	///  @c prepare_runs() has run, the first aligned level from it on where it is (one more entry, for the end of the
+	///  round).
 	BoolVector has_padded_state_at_{};
+	std::vector<size_t> next_padded_state_{};
 	/// Indexed by aligned level: the level of the operand after reading it, 0 at the end of the round.
 	std::vector<Level> next_level_{};
+	/// Indexed by aligned level, once @c prepare_runs() has run: the level of the operand when it is read
+	///  (@c CompositionSchedule::Position).
+	std::vector<Level> level_at_{};
+	/// Indexed by aligned level, and one more entry for the end of the round, once @c prepare_runs() has run: the first
+	///  aligned level from it on the operand reads.
+	std::vector<size_t> next_read_{};
+	/// Indexed by level of the operand with jumps: the aligned level it is read on.
+	std::vector<size_t> read_position_{};
+	/// Indexed by state, once @c prepare_runs() has run under a jump mode: whether it has a single transition.
+	BoolVector has_single_transition_{};
+	size_t max_jump_span_{0};
+
+	size_t num_of_positions() const { return next_level_.size(); }
 };
 
 /**
@@ -2915,22 +3130,34 @@ class DirectOperand {
  *
  * A projected synchronization level gets no result level: reading it is a step of the move that reads the kept level
  *  before it, which goes on to the configurations after it.
+ *
+ * Where both operands stay inside their jumps or at states that do not read yet, every level has a single move up to
+ *  the next level where anything can change, which is found without reading the levels in between
+ *  (@c follow_run()). Under @c JumpMode::RepeatSymbol and @c JumpMode::AppendDontCares, a move goes on along such
+ *  levels, and along any further levels with a single move, as one result jump transition, as far as the kept levels
+ *  emit what the jump reads. A configuration created on such a stretch reads it through fresh states
+ *  (@c read_stretch()), one per jump transition, or one per kept level under @c JumpMode::NoJump. Runs are followed
+ *  only once an operand has a jump of at least @c MIN_RUN_SPAN aligned levels.
  */
 class DirectGeneralComposer {
   public:
 	DirectGeneralComposer(
 		const Nft& lhs,
 		const Nft& rhs,
+		const bool lhs_has_jumps,
+		const bool rhs_has_jumps,
 		const CompositionSchedule& schedule,
 		const OrdVector<Level>& lhs_sync_levels,
 		const OrdVector<Level>& rhs_sync_levels,
 		const bool project_out_sync_levels,
 		const JumpMode jump_mode
 	)
-		: lhs_{lhs, schedule, true, lhs_sync_levels, jump_mode},
-		  rhs_{rhs, schedule, false, rhs_sync_levels, jump_mode},
+		: lhs_{lhs, lhs_has_jumps, schedule, true, lhs_sync_levels, jump_mode},
+		  rhs_{rhs, rhs_has_jumps, schedule, false, rhs_sync_levels, jump_mode},
 		  schedule_{schedule},
 		  num_of_positions_{schedule.positions.size()},
+		  jump_mode_{jump_mode},
+		  follows_runs_{std::max(lhs_.max_jump_span(), rhs_.max_jump_span()) >= MIN_RUN_SPAN},
 		  lhs_alone_action_{
 			  lhs.levels.num_of_levels == lhs_sync_levels.size() ? EpsilonFilterAction::SilentLhsOnlyMove
 																 : EpsilonFilterAction::NonSilentLhsOnlyMove
@@ -2968,6 +3195,35 @@ class DirectGeneralComposer {
 			if (!is_projected_[position]) { ++num_of_result_levels_; }
 		}
 		MATA_ASSERT(num_of_result_levels_ > 0);
+		if (!follows_runs_) { return; }
+		lhs_.prepare_runs(schedule, true, jump_mode != JumpMode::NoJump);
+		rhs_.prepare_runs(schedule, false, jump_mode != JumpMode::NoJump);
+		for (auto& next : next_of_owner_) { next.assign(num_of_positions_ + 1, num_of_positions_); }
+		for (auto& next : next_kept_of_owner_) { next.assign(num_of_positions_ + 1, num_of_positions_); }
+		same_flags_until_.resize(num_of_positions_, 0);
+		for (size_t position{num_of_positions_}; position-- > 0;) {
+			for (size_t owner{0}; owner < NUMBER_OF_OWNERS; ++owner) {
+				next_of_owner_[owner][position] = next_of_owner_[owner][position + 1];
+				next_kept_of_owner_[owner][position] = next_kept_of_owner_[owner][position + 1];
+			}
+			const auto owner{static_cast<size_t>(schedule.positions[position].owner)};
+			next_of_owner_[owner][position] = position;
+			if (!is_projected_[position]) { next_kept_of_owner_[owner][position] = position; }
+			const bool has_same_flags{
+				position + 1 < num_of_positions_ && is_sync_ahead_[position] == is_sync_ahead_[position + 1] &&
+				is_lhs_done_[position] == is_lhs_done_[position + 1] &&
+				is_rhs_done_[position] == is_rhs_done_[position + 1]
+			};
+			same_flags_until_[position] = has_same_flags ? same_flags_until_[position + 1] : position;
+		}
+		last_kept_.resize(num_of_positions_, num_of_positions_);
+		for (size_t position{0}; position < num_of_positions_; ++position) {
+			if (!is_projected_[position]) {
+				last_kept_[position] = position;
+			} else if (position > 0) {
+				last_kept_[position] = last_kept_[position - 1];
+			}
+		}
 	}
 
 	/// Whether the configurations of @p lhs and @p rhs on @p num_of_positions positions can be numbered.
@@ -3002,10 +3258,15 @@ class DirectGeneralComposer {
 		RhsAlone = 2, ///< The RHS reads a round, the LHS waits in its zero-level state.
 	};
 	static constexpr size_t NUMBER_OF_MODES{3};
+	static constexpr size_t NUMBER_OF_OWNERS{3};
+	/// The jump span, in aligned levels, from which runs are followed. Set conservatively above the measured break-even
+	///  (k = 4): shorter spans regress multi-sync random inputs, where runs stop early.
+	static constexpr size_t MIN_RUN_SPAN{16};
 
 	/// A configuration: the operand places and the layer, which encodes either the filter mode of a configuration at
 	///  the start of a round, where the places are zero-level states, or the aligned level read next and the mode of
-	///  the round.
+	///  the round. A fresh state of read_stretch() has the layer num_of_layers_ and the index of its move in
+	///  chain_moves_ as @c lhs.
 	struct Configuration {
 		State lhs;
 		State rhs;
@@ -3171,6 +3432,182 @@ class DirectGeneralComposer {
 		auto operator<=>(const Step&) const = default;
 	};
 
+	/// Where a run of moves stops: the operand places before the aligned level @c position, which is kept, or at the
+	///  end of the round.
+	struct RunEnd {
+		State lhs;
+		State rhs;
+		size_t position;
+	};
+
+	/**
+	 * @brief The symbol emitted in @p mode on an aligned level of @p owner that neither operand reads from a state, or
+	 *  nothing if the operands cannot read it.
+	 */
+	std::optional<Symbol> symbol_on(
+		const CompositionSchedule::Owner owner, const State lhs_place, const State rhs_place, const Mode mode
+	) const {
+		switch (owner) {
+			case CompositionSchedule::Owner::Lhs:
+				return mode == Mode::RhsAlone ? EPSILON : lhs_.cursor_symbol(lhs_place);
+			case CompositionSchedule::Owner::Rhs:
+				return mode == Mode::LhsAlone ? EPSILON : rhs_.cursor_symbol(rhs_place);
+			case CompositionSchedule::Owner::Sync:
+				break;
+		}
+		if (mode != Mode::Both) {
+			const Symbol symbol{mode == Mode::LhsAlone ? lhs_.cursor_symbol(lhs_place) : rhs_.cursor_symbol(rhs_place)};
+			if (!matches_epsilon(symbol)) { return std::nullopt; }
+			return EPSILON;
+		}
+		const Symbol lhs_symbol{lhs_.cursor_symbol(lhs_place)};
+		const Symbol rhs_symbol{rhs_.cursor_symbol(rhs_place)};
+		if (lhs_symbol == DONT_CARE) { return rhs_symbol; }
+		if (rhs_symbol == DONT_CARE || lhs_symbol == rhs_symbol) { return lhs_symbol; }
+		return std::nullopt;
+	}
+
+	/**
+	 * @brief Whether reading the aligned level @p position from the operand places in @p mode may have a single move,
+	 *  and one that emits @p symbol if given: a cheap test on the operands that read it, see
+	 *  @c DirectOperand::may_read_once().
+	 *
+	 * On a synchronization level both operands read, a single read of one operand leaves only the reads of the other
+	 *  one that match its symbol.
+	 */
+	bool may_have_single_move(
+		const State lhs_place,
+		const State rhs_place,
+		const size_t position,
+		const Mode mode,
+		const std::optional<Symbol> symbol
+	) const {
+		const CompositionSchedule::Owner owner{schedule_.positions[position].owner};
+		const bool lhs_reads{mode != Mode::RhsAlone && owner != CompositionSchedule::Owner::Rhs};
+		const bool rhs_reads{mode != Mode::LhsAlone && owner != CompositionSchedule::Owner::Lhs};
+		const bool lhs_reads_once{
+			!lhs_reads ||
+			lhs_.may_read_once(
+				lhs_place, position,
+				lhs_.may_choose_again(lhs_place) && rhs_.has_state_at(rhs_place, position, mode == Mode::LhsAlone)
+			)
+		};
+		const bool rhs_reads_once{
+			!rhs_reads ||
+			rhs_.may_read_once(
+				rhs_place, position,
+				rhs_.may_choose_again(rhs_place) && lhs_.has_state_at(lhs_place, position, mode == Mode::RhsAlone)
+			)
+		};
+		const auto emits{[&](const Symbol emitted) { return !symbol.has_value() || *symbol == emitted; }};
+		if (lhs_reads && rhs_reads) {
+			// A single read of one operand picks the reads of the other one that match its symbol, as synchronize().
+			if (lhs_reads_once && rhs_reads_once) {
+				const Symbol lhs_symbol{lhs_.single_read_symbol(lhs_place)};
+				const Symbol rhs_symbol{rhs_.single_read_symbol(rhs_place)};
+				if (lhs_symbol == DONT_CARE) { return emits(rhs_symbol); }
+				// Symbols that do not match leave no move, which the read finds.
+				return (rhs_symbol != DONT_CARE && lhs_symbol != rhs_symbol) || emits(lhs_symbol);
+			}
+			if (lhs_reads_once) {
+				const Symbol lhs_symbol{lhs_.single_read_symbol(lhs_place)};
+				return rhs_.may_read_once_matching(rhs_place, lhs_symbol) && emits(lhs_symbol);
+			}
+			if (rhs_reads_once) {
+				const Symbol rhs_symbol{rhs_.single_read_symbol(rhs_place)};
+				return lhs_.may_read_once_matching(lhs_place, rhs_symbol) && emits(rhs_symbol);
+			}
+			return false;
+		}
+		if (!lhs_reads_once || !rhs_reads_once) { return false; }
+		// An operand moving alone emits EPSILON on a synchronization level, and on the levels of the waiting one.
+		if (owner == CompositionSchedule::Owner::Sync) { return emits(EPSILON); }
+		if (lhs_reads) { return emits(lhs_.single_read_symbol(lhs_place)); }
+		if (rhs_reads) { return emits(rhs_.single_read_symbol(rhs_place)); }
+		return emits(EPSILON);
+	}
+
+	/**
+	 * @brief Follow the moves in @p mode from the operand places @p lhs_place and @p rhs_place before the kept aligned
+	 *  level @p position while every aligned level has a single move and every kept one emits @p symbol: where they
+	 *  stop, or nothing if they die before. Without @p symbol, they stop at the first level where the places may
+	 *  change instead: the stretch of @c read_stretch().
+	 *
+	 * A configuration on the way would have that move as its only continuation, so a result jump transition from the
+	 *  configuration before the run to the one where it stops reads the same as the chain through them. The levels
+	 *  where both operands stay at their cursors or at states they do not read are not read one by one: from
+	 *  @p position up to the next level where an operand may change (@c DirectOperand::next_change()) or the facts
+	 *  @c can_finish() looks at change, the places, and the symbol emitted on each owner of a level, stay the same.
+	 *  Only the levels in between are read. Out of line, see @c follow_run_of_move().
+	 */
+	[[gnu::noinline]] std::optional<RunEnd> follow_run(
+		State lhs_place, State rhs_place, size_t position, const Mode mode, const std::optional<Symbol> symbol
+	) {
+		RunEnd stop{lhs_place, rhs_place, position};
+		while (position < num_of_positions_) {
+			const bool is_kept{!is_projected_[position]};
+			if (is_kept) { stop = {lhs_place, rhs_place, position}; }
+			size_t end{next_change(lhs_place, rhs_place, position, mode)};
+			if (end > position) {
+				if (position + 1 < num_of_positions_) {
+					if (!can_finish(lhs_place, rhs_place, position + 1, mode)) { return std::nullopt; }
+					end = std::min(end, same_flags_until_[position + 1]);
+				}
+				size_t symbol_change{end};
+				for (size_t owner{0}; owner < NUMBER_OF_OWNERS; ++owner) {
+					if (next_of_owner_[owner][position] >= end) { continue; }
+					const std::optional<Symbol> emitted{
+						symbol_on(static_cast<CompositionSchedule::Owner>(owner), lhs_place, rhs_place, mode)
+					};
+					if (!emitted.has_value()) { return std::nullopt; }
+					if (symbol.has_value() && *emitted != *symbol) {
+						symbol_change = std::min(symbol_change, next_kept_of_owner_[owner][position]);
+					}
+				}
+				if (symbol_change < end) { return RunEnd{lhs_place, rhs_place, symbol_change}; }
+				if (const size_t kept{last_kept_[end - 1]}; kept < num_of_positions_ && kept >= position) {
+					stop = {lhs_place, rhs_place, kept};
+				}
+				position = end;
+				continue;
+			}
+			// Reading a level that branches anyway would only repeat the work of the configuration stopped at.
+			if (!symbol.has_value() ||
+				!may_have_single_move(
+					lhs_place, rhs_place, position, mode, is_kept ? symbol : std::optional<Symbol>{}
+				)) {
+				return stop;
+			}
+			// The single move, if it is one; a projected level emits nothing.
+			std::vector<Step>& moves{run_steps_};
+			moves.clear();
+			read_steps(Step{EPSILON, lhs_place, rhs_place}, position, mode, moves);
+			std::ranges::sort(moves);
+			const auto [duplicates_begin, duplicates_end]{std::ranges::unique(moves)};
+			moves.erase(duplicates_begin, duplicates_end);
+			if (moves.empty()) { return std::nullopt; }
+			if (moves.size() > 1 || (is_kept && moves.front().symbol != *symbol)) { return stop; }
+			lhs_place = moves.front().lhs;
+			rhs_place = moves.front().rhs;
+			++position;
+		}
+		return RunEnd{lhs_place, rhs_place, num_of_positions_};
+	}
+
+	/// Read the aligned level @p position in @p mode from the places of @p step into @p next_steps: the moves that can
+	///  still finish the round, with the symbol they emit on a kept level, or the one of @p step on a projected level.
+	void read_steps(const Step& step, const size_t position, const Mode mode, std::vector<Step>& next_steps) {
+		const bool is_kept{!is_projected_[position]};
+		read_level(
+			step.lhs, step.rhs, position, mode,
+			[&](const Symbol symbol, const State lhs_target, const State rhs_target) {
+				if (position + 1 == num_of_positions_ || can_finish(lhs_target, rhs_target, position + 1, mode)) {
+					next_steps.push_back({is_kept ? symbol : step.symbol, lhs_target, rhs_target});
+				}
+			}
+		);
+	}
+
 	/**
 	 * @brief Record the moves in @p mode that read the first kept aligned level from @p position on, from the operand
 	 *  places @p lhs_place and @p rhs_place.
@@ -3190,17 +3627,7 @@ class DirectGeneralComposer {
 			const bool is_kept{!is_projected_[position]};
 			if (is_kept && has_read_kept_level) { break; }
 			next_steps.clear();
-			for (const Step& step : steps) {
-				read_level(
-					step.lhs, step.rhs, position, mode,
-					[&](const Symbol symbol, const State lhs_target, const State rhs_target) {
-						if (position + 1 == num_of_positions_ ||
-							can_finish(lhs_target, rhs_target, position + 1, mode)) {
-							next_steps.push_back({is_kept ? symbol : step.symbol, lhs_target, rhs_target});
-						}
-					}
-				);
-			}
+			for (const Step& step : steps) { read_steps(step, position, mode, next_steps); }
 			has_read_kept_level = has_read_kept_level || is_kept;
 			std::ranges::sort(next_steps);
 			const auto [duplicates_begin, duplicates_end]{std::ranges::unique(next_steps)};
@@ -3208,11 +3635,161 @@ class DirectGeneralComposer {
 			std::swap(steps, next_steps);
 		}
 		for (const Step& step : steps) {
-			moves_.emplace_back(
-				step.symbol, position == num_of_positions_
-								 ? intern(step.lhs, step.rhs, start_layer(filter_mode_after(mode, step.lhs)), 0)
-								 : intern(step.lhs, step.rhs, inner_layer(position, mode), result_level_[position])
+			if (const std::optional<RunEnd> end{run_of_move(step.symbol, step.lhs, step.rhs, position, mode)}) {
+				moves_.emplace_back(step.symbol, intern_run_end(*end, mode));
+			}
+		}
+	}
+
+	/**
+	 * @brief Where a move in @p mode that emits @p symbol and reaches the operand places @p lhs_place and
+	 *  @p rhs_place before the kept aligned level @p position goes: under a jump mode, to the end of the run it
+	 *  starts (@c follow_run()) as a jump transition, which reads @p symbol on the levels after its first one under
+	 *  @c JumpMode::RepeatSymbol and DONT_CARE under @c JumpMode::AppendDontCares; nowhere if the run dies.
+	 */
+	std::optional<RunEnd> run_of_move(
+		const Symbol symbol, const State lhs_place, const State rhs_place, const size_t position, const Mode mode
+	) {
+		if (!follows_runs_ || position == num_of_positions_ || jump_mode_ == JumpMode::NoJump) {
+			return RunEnd{lhs_place, rhs_place, position};
+		}
+		return follow_run_of_move(symbol, lhs_place, rhs_place, position, mode);
+	}
+
+	/// The part of @c run_of_move() that follows the run. The members that start following runs stay out of line:
+	///  inlined into the per-level reading, they take GCC's inlining budget for this file from it and slow down
+	///  jump-free operands, which never follow a run.
+	[[gnu::noinline]] std::optional<RunEnd> follow_run_of_move(
+		const Symbol symbol, const State lhs_place, const State rhs_place, const size_t position, const Mode mode
+	) {
+		const Symbol run_symbol{jump_mode_ == JumpMode::RepeatSymbol ? symbol : DONT_CARE};
+		// The common case, a move to states that branch on the next level, is decided without following the run.
+		if (branches_from_state(lhs_place, rhs_place, position, mode)) {
+			return RunEnd{lhs_place, rhs_place, position};
+		}
+		return follow_run(lhs_place, rhs_place, position, mode, run_symbol);
+	}
+
+	/**
+	 * @brief The first aligned level from @p position on where an operand moving in @p mode from @p lhs_place or
+	 *  @p rhs_place may change (@c DirectOperand::next_change()): @p position itself where one reads it from a state.
+	 */
+	size_t next_change(const State lhs_place, const State rhs_place, const size_t position, const Mode mode) const {
+		if (reads_from_state(lhs_place, rhs_place, position, mode)) { return position; }
+		size_t change{num_of_positions_};
+		if (mode != Mode::RhsAlone) {
+			change = lhs_.next_change(
+				lhs_place, position, rhs_.next_state_position(rhs_place, position, mode == Mode::LhsAlone)
 			);
+		}
+		if (mode != Mode::LhsAlone) {
+			change = std::min(
+				change, rhs_.next_change(
+							rhs_place, position, lhs_.next_state_position(lhs_place, position, mode == Mode::RhsAlone)
+						)
+			);
+		}
+		return change;
+	}
+
+	/// Whether an operand moving in @p mode reads the aligned level @p position from a state.
+	bool reads_from_state(const State lhs_place, const State rhs_place, const size_t position, const Mode mode) const {
+		const CompositionSchedule::Owner owner{schedule_.positions[position].owner};
+		return (mode != Mode::RhsAlone && owner != CompositionSchedule::Owner::Rhs && lhs_.is_state(lhs_place)) ||
+			   (mode != Mode::LhsAlone && owner != CompositionSchedule::Owner::Lhs && rhs_.is_state(rhs_place));
+	}
+
+	/**
+	 * @brief Whether a run stops before the aligned level @p position, read from the operand places in @p mode, as it
+	 *  likely branches there: an operand reads it from a state with several transitions, and the other one does not
+	 *  read it from a single transition, which could pick one of them. A cheaper first test than
+	 *  @c may_have_single_move().
+	 */
+	bool branches_from_state(
+		const State lhs_place, const State rhs_place, const size_t position, const Mode mode
+	) const {
+		const CompositionSchedule::Owner owner{schedule_.positions[position].owner};
+		const bool lhs_reads{mode != Mode::RhsAlone && owner != CompositionSchedule::Owner::Rhs};
+		const bool rhs_reads{mode != Mode::LhsAlone && owner != CompositionSchedule::Owner::Lhs};
+		const bool lhs_branches{lhs_reads && lhs_.is_state(lhs_place) && !lhs_.has_single_transition(lhs_place)};
+		const bool rhs_branches{rhs_reads && rhs_.is_state(rhs_place) && !rhs_.has_single_transition(rhs_place)};
+		return lhs_reads && rhs_reads ? lhs_branches && rhs_branches : lhs_branches || rhs_branches;
+	}
+
+	/// The state of the configuration where a run in @p mode ends.
+	State intern_run_end(const RunEnd& end, const Mode mode) {
+		if (end.position == num_of_positions_) {
+			return intern(end.lhs, end.rhs, start_layer(filter_mode_after(mode, end.lhs)), 0);
+		}
+		return intern(end.lhs, end.rhs, inner_layer(end.position, mode), result_level_[end.position]);
+	}
+
+	/// A fresh state on the result level @p level, not a configuration, whose single move goes to @c chain_moves_.
+	State add_chain_state(const Level level) {
+		const auto state{static_cast<State>(configuration_of_.size())};
+		configuration_of_.push_back({static_cast<State>(chain_moves_.size()), 0, num_of_layers_});
+		chain_moves_.emplace_back(EPSILON, Limits::max_state);
+		levels_.push_back(level);
+		return state;
+	}
+
+	/// The first kept aligned level from @p position on, or the number of aligned levels if there is none.
+	size_t next_kept(const size_t position) const {
+		return std::min(
+			{next_kept_of_owner_[0][position], next_kept_of_owner_[1][position], next_kept_of_owner_[2][position]}
+		);
+	}
+
+	/**
+	 * @brief Record the moves in @p mode over the stretch of aligned levels from @p position up to @p stop, where the
+	 *  operands stay at @p lhs_place and @p rhs_place (@c follow_run() without a symbol).
+	 *
+	 * Each configuration on the stretch would have a single move, so none is created: the moves go through fresh
+	 *  states, one per kept level under @c JumpMode::NoJump and one per run (@c run_of_move()) otherwise, up to the
+	 *  configuration where the stretch, or the last run, ends. Out of line, see @c follow_run_of_move().
+	 */
+	[[gnu::noinline]] void read_stretch(
+		const State lhs_place, const State rhs_place, size_t position, const Mode mode, const size_t stop
+	) {
+		// The move of the last fresh state, if any; the first move is one of the expanded configuration.
+		std::optional<size_t> chain_move{};
+		while (true) {
+			const Symbol symbol{*symbol_on(schedule_.positions[position].owner, lhs_place, rhs_place, mode)};
+			const std::optional<RunEnd> end{run_of_move(symbol, lhs_place, rhs_place, next_kept(position + 1), mode)};
+			if (!end.has_value()) { return; }
+			const bool leaves_stretch{end->position >= stop};
+			const State target{
+				leaves_stretch ? intern_run_end(*end, mode) : add_chain_state(result_level_[end->position])
+			};
+			if (chain_move.has_value()) {
+				chain_moves_[*chain_move] = {symbol, target};
+			} else {
+				moves_.emplace_back(symbol, target);
+			}
+			if (leaves_stretch) { return; }
+			chain_move = chain_moves_.size() - 1;
+			position = end->position;
+		}
+	}
+
+	/**
+	 * @brief Record the moves in @p mode from the operand places @p lhs_place and @p rhs_place before the inner aligned
+	 *  level @p position, through the stretch from there if there is one (@c read_stretch()). Out of line, see
+	 *  @c follow_run_of_move().
+	 */
+	[[gnu::noinline]] void
+		read_inner_level(const State lhs_place, const State rhs_place, const size_t position, const Mode mode) {
+		// A configuration that reads its level from a state has no stretch.
+		if (reads_from_state(lhs_place, rhs_place, position, mode)) {
+			read_kept_level(lhs_place, rhs_place, position, mode);
+			return;
+		}
+		const std::optional<RunEnd> stretch{follow_run(lhs_place, rhs_place, position, mode, std::nullopt)};
+		if (!stretch.has_value()) { return; }
+		if (stretch->position > position) {
+			read_stretch(lhs_place, rhs_place, position, mode, stretch->position);
+		} else {
+			read_kept_level(lhs_place, rhs_place, position, mode);
 		}
 	}
 
@@ -3231,11 +3808,19 @@ class DirectGeneralComposer {
 			if (rhs_.lookahead().can_finish_alone(rhs_state)) {
 				read_kept_level(lhs_state, rhs_state, 0, Mode::RhsAlone);
 			}
+		} else if (layer == num_of_layers_) {
+			if (const std::pair<Symbol, State>& move{chain_moves_[lhs_state]}; move.second != Limits::max_state) {
+				moves_.push_back(move);
+			}
 		} else {
 			const size_t inner{layer - num_of_filter_modes_};
-			read_kept_level(
-				lhs_state, rhs_state, inner / NUMBER_OF_MODES + 1, static_cast<Mode>(inner % NUMBER_OF_MODES)
-			);
+			const size_t position{inner / NUMBER_OF_MODES + 1};
+			const auto mode{static_cast<Mode>(inner % NUMBER_OF_MODES)};
+			if (follows_runs_) {
+				read_inner_level(lhs_state, rhs_state, position, mode);
+			} else {
+				read_kept_level(lhs_state, rhs_state, position, mode);
+			}
 		}
 		if (moves_.empty()) { return; }
 		std::ranges::sort(moves_);
@@ -3253,10 +3838,14 @@ class DirectGeneralComposer {
 		delta_builder_.finish_state();
 	}
 
-	const DirectOperand lhs_;
-	const DirectOperand rhs_;
+	DirectOperand lhs_;
+	DirectOperand rhs_;
 	const CompositionSchedule& schedule_;
 	const size_t num_of_positions_;
+	const JumpMode jump_mode_;
+	/// Whether runs are followed, which only a jump of at least @c MIN_RUN_SPAN aligned levels pays off: otherwise,
+	///  the runs are short, and reading every level as it comes is cheaper than looking for them.
+	const bool follows_runs_;
 	const EpsilonFilterAction lhs_alone_action_;
 	const EpsilonFilterAction rhs_alone_action_;
 	const size_t num_of_filter_modes_;
@@ -3270,6 +3859,16 @@ class DirectGeneralComposer {
 	BoolVector is_projected_{};
 	std::vector<Level> result_level_{};
 	Level num_of_result_levels_{0};
+	/// Indexed by owner (@c CompositionSchedule::Owner) and aligned level, and one more entry for the end of the
+	///  round: the first aligned level from it on with that owner, and the first such kept one.
+	std::array<std::vector<size_t>, NUMBER_OF_OWNERS> next_of_owner_{};
+	std::array<std::vector<size_t>, NUMBER_OF_OWNERS> next_kept_of_owner_{};
+	/// Indexed by aligned level: the last aligned level from it on where the facts @c can_finish() looks at
+	///  (@c is_sync_ahead_, @c is_lhs_done_, @c is_rhs_done_) stay the same.
+	std::vector<size_t> same_flags_until_{};
+	/// Indexed by aligned level: the last kept aligned level up to it, or the number of aligned levels if there is
+	/// none.
+	std::vector<size_t> last_kept_{};
 	/// The result state of each configuration, keyed by the pair of the LHS state and the layer, and the RHS state.
 	TwoDimensionalMap<State, false> configurations_;
 	std::vector<Configuration> configuration_of_{};
@@ -3277,9 +3876,14 @@ class DirectGeneralComposer {
 	SparseSet<State> final_{};
 	nfa::DeltaBuilder delta_builder_{};
 	std::vector<std::pair<Symbol, State>> moves_{};
+	/// The move of each fresh state of read_stretch(), with Limits::max_state as the target until it is known or if
+	///  the run dies.
+	std::vector<std::pair<Symbol, State>> chain_moves_{};
 	/// The steps of read_kept_level() on the current level and on the next one.
 	std::vector<Step> steps_{};
 	std::vector<Step> next_steps_{};
+	/// The moves follow_run() reads on a level.
+	std::vector<Step> run_steps_{};
 	/// Indexed by aligned level: the reads of each operand on a synchronization level both operands read.
 	std::vector<DirectOperand::Reads> lhs_reads_;
 	std::vector<DirectOperand::Reads> rhs_reads_;
@@ -3300,14 +3904,18 @@ std::optional<Nft> compose_directly(
 	};
 	// A single aligned level is a single synchronization level, where the pipeline also synchronizes the
 	//  self-loops of the two operands into an EPSILON self-loop of the result.
-	if (schedule.positions.size() == 1 || !is_read_directly(lhs) || !is_read_directly(rhs) ||
-		!DirectGeneralComposer::fits(lhs, rhs, schedule.positions.size())) {
+	if (schedule.positions.size() == 1) { return std::nullopt; }
+	const DirectReading lhs_reading{read_directly(lhs)};
+	if (!lhs_reading.is_read) { return std::nullopt; }
+	const DirectReading rhs_reading{read_directly(rhs)};
+	if (!rhs_reading.is_read || !DirectGeneralComposer::fits(lhs, rhs, schedule.positions.size())) {
 		return std::nullopt;
 	}
-	Nft result{
-		DirectGeneralComposer{lhs, rhs, schedule, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels, jump_mode}
-			.compose()
-	};
+	Nft result{DirectGeneralComposer{
+		lhs, rhs, lhs_reading.has_jumps, rhs_reading.has_jumps, schedule, lhs_sync_levels, rhs_sync_levels,
+		project_out_sync_levels, jump_mode
+	}
+				   .compose()};
 	// A projected result is trimmed, as the pipeline one is.
 	if (project_out_sync_levels || normalization == CompositionNormalization::Trim) { result.trim(); }
 	result.alphabets = compose_alphabets(lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
