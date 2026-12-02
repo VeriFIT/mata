@@ -1379,3 +1379,150 @@ TEST_CASE("mata::nft differential: lazy jump exploration in a larger sweep", "[.
 	LazyInclusionStats stats{};
 	for (unsigned seed{2'000}; seed < 30'000; ++seed) { check_lazy_inclusion(seed, 8, 16, stats); }
 }
+
+namespace {
+
+/// The complement as complement() built it over the unwound copy before it read jumps lazily: unwind, determinize,
+///  complete over @p symbols, and make exactly the level-0 states that were not final final.
+Nft unwound_complement(const Nft& nft, const OrdVector<Symbol>& symbols) {
+	Nft result{determinize(nft.unwind_jumps(symbols, JumpMode::RepeatSymbol))};
+	result.make_complete(symbols);
+	mata::utils::SparseSet<State> final_states{};
+	for (State state{0}; state < result.num_of_states(); ++state) {
+		if (result.levels[state] == 0 && !result.final.contains(state)) { final_states.insert(state); }
+	}
+	result.final = final_states;
+	return result;
+}
+
+/// Whether the deterministic, jump-free @p dfa accepts @p word, each symbol, also EPSILON, read as a letter.
+bool dfa_accepts(const Nft& dfa, const Word& word) {
+	State state{*dfa.initial.begin()};
+	for (const Symbol symbol : word) {
+		const auto symbol_post{dfa.delta[state].find(symbol)};
+		if (symbol_post == dfa.delta[state].end()) { return false; }
+		state = *symbol_post->targets.begin();
+	}
+	return dfa.final.contains(state);
+}
+
+/// Words of one or two rounds of @p num_of_levels levels over {0, ..., num_of_symbols - 1}, made of runs of one symbol,
+///  which follow jumps over many levels.
+std::vector<Word>
+	run_words(std::mt19937& rng, const size_t num_of_symbols, const size_t num_of_levels, const size_t num_of_words) {
+	std::vector<Word> words{};
+	for (size_t index{0}; index < num_of_words; ++index) {
+		const size_t length{num_of_levels * (1 + draw(rng, 2))};
+		Word word{};
+		while (word.size() < length) {
+			const auto symbol{static_cast<Symbol>(draw(rng, num_of_symbols))};
+			word.insert(word.end(), std::min(1 + draw(rng, num_of_levels), length - word.size()), symbol);
+		}
+		words.push_back(std::move(word));
+	}
+	return words;
+}
+
+/// Statistics of the complement and universality checks, so that the corpus provably covers both answers.
+struct JumpComplementStats {
+	size_t universal{0};
+	size_t not_universal{0};
+	size_t with_jumps{0};
+	/// Transducers whose complement was compared with their own membership.
+	size_t membership_checked{0};
+};
+
+/// Checks the complement and the universality of the transducer of @p seed, with up to @p max_states_per_level states
+///  per level and up to @p max_levels levels, against the complement built over its unwound copy, and replays each
+///  counterexample of universality on that complement.
+/// Transitions that stay on their level or go back, and DONT_CARE among other symbols, keep the unwound route, where
+///  the two operations do not agree with each other (and unwinding can leave levels out of range), so they are left
+///  out.
+void check_jump_complement(
+	const unsigned seed, const size_t max_states_per_level, const size_t max_levels, JumpComplementStats& stats
+) {
+	std::mt19937 rng{seed};
+	const size_t num_of_symbols{1 + seed % 3};
+	const size_t num_of_levels{1 + (seed / 3) % max_levels};
+	const size_t num_of_states_per_level{1 + (seed / 2) % max_states_per_level};
+	const bool with_dont_care{seed % 2 == 0};
+	const bool with_epsilon{seed % 3 == 0};
+	const Nft nft{random_nft_with_jumps(
+		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, false
+	)};
+	if (nft.contains_jump_transitions()) { ++stats.with_jumps; }
+
+	// The symbols to complement over: all of them (twice as often), a part, with EPSILON, none, and DONT_CARE alone (a
+	//  letter then).
+	OrdVector<Symbol> symbols{};
+	const size_t variant{seed % 6};
+	for (Symbol symbol{0}; symbol < (variant == 2 ? 1 : num_of_symbols); ++symbol) { symbols.insert(symbol); }
+	if (variant == 3) { symbols.insert(EPSILON); }
+	if (variant == 4) { symbols.clear(); }
+	if (variant == 5) { symbols = {DONT_CARE}; }
+	const EnumAlphabet alphabet{symbols};
+	INFO(describe(seed, nft) + "\nsymbols variant " + std::to_string(variant));
+
+	const Nft complemented{complement(nft, symbols)};
+	const Nft reference{unwound_complement(nft, symbols)};
+	CHECK(complemented.num_of_states() <= reference.num_of_states());
+	CHECK(are_equivalent(complemented, reference, &alphabet, JumpMode::RepeatSymbol));
+	// Membership reads EPSILON as no symbol, unlike the unwinding, so only the transducers without it are compared with
+	//  their own membership, over the words of the symbols.
+	if (!with_epsilon && variant <= 2) {
+		++stats.membership_checked;
+		const std::vector<Word> words{
+			num_of_levels <= 3 ? all_level_words(symbols.size(), 2 * num_of_levels, num_of_levels)
+							   : run_words(rng, symbols.size(), num_of_levels, 64)
+		};
+		for (const Word& word : words) { CHECK(nft.is_in_lang(word) != complemented.is_in_lang(word)); }
+	}
+
+	// Universality reads the alphabet {DONT_CARE} as any symbol, while the complement reads it as a letter.
+	if (variant == 5) { return; }
+	Run cex{};
+	const bool universal{nft.is_universal(alphabet, &cex, {{"algorithm", "antichains"}})};
+	// Universal exactly when no word of the symbols reaches a final state of the complement.
+	Nft over_symbols{reference};
+	over_symbols.delta.clear();
+	for (const Transition& transition : reference.delta.transitions()) {
+		if (symbols.contains(transition.symbol)) { over_symbols.delta.add(transition); }
+	}
+	CHECK(universal == over_symbols.is_lang_empty());
+	if (universal) {
+		++stats.universal;
+	} else {
+		++stats.not_universal;
+		// The counterexample is a word of whole rounds over the symbols, which the complement accepts.
+		CHECK(cex.word.size() % num_of_levels == 0);
+		CHECK(std::ranges::all_of(cex.word, [&](const Symbol symbol) { return symbols.contains(symbol); }));
+		CHECK(dfa_accepts(reference, cex.word));
+	}
+}
+
+} // namespace
+
+TEST_CASE("mata::nft differential: complement and universality read jumps as unwinding does", "[differential]") {
+	JumpComplementStats stats{};
+	for (unsigned seed{0}; seed < 1'500; ++seed) { check_jump_complement(seed, 4, 4, stats); }
+	// The corpus has both answers and jumps.
+	CHECK(stats.universal > 50);
+	CHECK(stats.not_universal > 500);
+	CHECK(stats.with_jumps > 500);
+	CHECK(stats.membership_checked > 100);
+}
+
+TEST_CASE("mata::nft differential: complement and universality over long jumps", "[differential]") {
+	// Up to 40 levels, so jumps of up to 40 levels, of different lengths into the same target.
+	JumpComplementStats stats{};
+	for (unsigned seed{0}; seed < 600; ++seed) { check_jump_complement(seed, 3, 40, stats); }
+	CHECK(stats.not_universal > 300);
+	CHECK(stats.with_jumps > 300);
+	CHECK(stats.membership_checked > 50);
+}
+
+// A hidden sweep over more seeds; the default run stays fast.
+TEST_CASE("mata::nft differential: complement and universality of jumps in a larger sweep", "[.differential-sweep]") {
+	JumpComplementStats stats{};
+	for (unsigned seed{1'500}; seed < 15'000; ++seed) { check_jump_complement(seed, 6, 24, stats); }
+}

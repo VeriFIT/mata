@@ -38,6 +38,10 @@ Nft minimize_brzozowski(const Nft& aut);
 /**
  * Complement implemented by determinization, adding sink state and making automaton complete. Then it adds final states
  *  which were non-final in the original automaton.
+ *
+ * Jumps are read under @c JumpMode::RepeatSymbol and DONT_CARE as every symbol of @p symbols, as by
+ *  @c Nft::unwind_jumps(), but without unwinding them. The result is complete over @p symbols, so it keeps a state on
+ *  every level of a jump where another symbol leaves the jump; where none does, it reads the run as one jump.
  * @param[in] aut Automaton to be complemented.
  * @param[in] symbols Symbols needed to make the automaton complete.
  * @param[in] minimize_during_determinization Whether the determinized automaton is computed by (Brzozowski)
@@ -136,6 +140,10 @@ bool is_universal_naive(const Nft& aut, const Alphabet& alphabet, Run* cex);
 
 /**
  * Universality checking based on subset construction with antichain.
+ *
+ * Jumps are read under @c JumpMode::RepeatSymbol and DONT_CARE as every symbol of @p alphabet, as by
+ *  @c Nft::unwind_jumps(), but without unwinding them: a subset of positions inside jumps moves in one step to the
+ *  level where the nearest of them ends.
  * @param[in] aut Automaton which universality is checked
  * @param[in] alphabet Alphabet of the automaton
  * @param[out] cex Counterexample word which eventually breaks the universality
