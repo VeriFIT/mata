@@ -94,8 +94,8 @@ enum class CompositionNormalization : std::uint8_t {
 	///  forward and from the final states (by composing the reverted operands) in turns with a growing state budget
 	///  and keeps whichever finishes first: on the transducers of string constraints, either direction can build tens
 	///  of times more states that the trim removes than the other. Under @c None and @c Auto it builds forward only,
-	///  which is cheaper when the forward direction wins, as it does on most compositions. Operands it reads through
-	///  the cursors of their jump transitions are composed forward only.
+	///  which is cheaper when the forward direction wins, as it does on most compositions. Operands with jump
+	///  transitions are composed forward only.
 	Trim
 };
 
