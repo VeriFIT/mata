@@ -289,8 +289,9 @@ class CursorOperand {
 			bool needs_own_post{false};
 			for (const SymbolPost& symbol_post : state_post) {
 				for (const State target : symbol_post.targets) {
-					has_jumps_ = is_jump(symbol_post.symbol, target) || has_jumps_;
-					needs_own_post = needs_own_post || needs_cursor(symbol_post.symbol, target);
+					if (!is_jump(symbol_post.symbol, target)) { continue; }
+					has_jumps_ = true;
+					needs_own_post = needs_own_post || (source_level <= sync_level && end_of(target) > sync_level);
 				}
 			}
 			if (!needs_own_post) { continue; }
@@ -339,6 +340,9 @@ class CursorOperand {
 /// The jump mode the composition of @p operand reads its result in: an @c Nft operand has no jumps.
 JumpMode result_jump_mode(const Nft&) { return JumpMode::NoJump; }
 JumpMode result_jump_mode(const CursorOperand& operand) { return operand.jump_mode; }
+/// Whether the composer may meet a jump transition, other than a fast EPSILON transition, in an @p Operand.
+template <typename Operand> constexpr bool reads_jumps_v{false};
+template <> constexpr bool reads_jumps_v<CursorOperand>{true};
 
 /// A state pair of the composition worklist with its state in the result, so that popping it needs no lookup in the
 /// map of composition states, and the EPSILON-composition filter mode it was reached in when @p UseFilter is set.
@@ -1351,7 +1355,7 @@ std::optional<Nft> compose_fast_with(
 
 	// The result reads an EPSILON jump as EPSILON on every level it covers under RepeatSymbol, so an EPSILON chain,
 	//  whose inner states have one continuation each, is one jump there.
-	const bool chains_epsilon_in_one_jump{result_jump_mode(lhs) == JumpMode::RepeatSymbol};
+	const bool chains_epsilon_in_one_jump{reads_jumps_v<Operand> && result_jump_mode(lhs) == JumpMode::RepeatSymbol};
 
 	/**
 	 * @brief Creates a chain of EPSILON transitions of the given length starting from the source state, a single
@@ -1526,12 +1530,16 @@ std::optional<Nft> compose_fast_with(
 					for (const State moving_next_target : moving_next_targets->targets) {
 						// A jump from the level after the vanished synchronization level spans as many result levels.
 						const Level moving_next_level{moving_nft.levels[moving_next_target]};
-						const auto target_level{static_cast<Level>(
-							(composition_state_level +
-							 (moving_next_level == 0 ? moving_nft.levels.num_of_levels : moving_next_level) -
-							 moving_sync_level - 1) %
-							result.levels.num_of_levels
-						)};
+						const auto target_level{
+							reads_jumps_v<Operand>
+								? static_cast<Level>(
+									  (composition_state_level +
+									   (moving_next_level == 0 ? moving_nft.levels.num_of_levels : moving_next_level) -
+									   moving_sync_level - 1) %
+									  result.levels.num_of_levels
+								  )
+								: composition_target_level
+						};
 						for (const State static_sync_target : static_sync_targets) {
 							symbol_post.insert(create_composition_state(
 								moving_next_target, static_sync_target, target_level, is_remaining_transition_in_lhs
@@ -2348,6 +2356,7 @@ Nft compose_fast_checked(
 		);
 	};
 	Nft result{};
+	bool may_have_jumps{false};
 	if (jump_mode == JumpMode::NoJump) {
 		if (check_operands) {
 			check_no_jump_shape(caller, "lhs", lhs);
@@ -2361,6 +2370,7 @@ Nft compose_fast_checked(
 		if (!lhs_operand.has_jumps() && !rhs_operand.has_jumps()) {
 			result = compose_plain();
 		} else {
+			may_have_jumps = true;
 			result = compose_fast_at_once(
 				lhs_operand, rhs_operand, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated
 			);
@@ -2372,7 +2382,7 @@ Nft compose_fast_checked(
 	);
 	// A result with jumps reads them in the jump mode of the operands, unlike remove_epsilon().
 	if (normalization == CompositionNormalization::Full) {
-		normalize_fully(result, result.contains_jump_transitions() ? jump_mode : JumpMode::NoJump);
+		normalize_fully(result, may_have_jumps && result.contains_jump_transitions() ? jump_mode : JumpMode::NoJump);
 	}
 	return result;
 }
