@@ -7536,6 +7536,18 @@ TEST_CASE("mata::nft::Nft::unwind_jumps() on a transducer without jumps or DONT_
 	CHECK(unwound.delta.num_of_transitions() == nft.delta.num_of_transitions());
 }
 
+TEST_CASE("mata::nft::Nft::unwind_jumps() reads a DONT_CARE among other replacements as no letter") {
+	// A DONT_CARE over one level, then a DONT_CARE jump over levels 1 and 2.
+	Nft nft{Nft::with_levels({3, {0, 1, 0}}, 3, {0}, {2})};
+	nft.delta.add(0, DONT_CARE, 1);
+	nft.delta.add(1, DONT_CARE, 2);
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+		const Nft with_dont_care{nft.unwind_jumps({'a', DONT_CARE}, jump_mode)};
+		CHECK(with_dont_care.delta.get_used_symbols() == OrdVector<Symbol>{'a'});
+		CHECK(nfa::are_equivalent(with_dont_care.to_nfa_copy(), nft.unwind_jumps({'a'}, jump_mode).to_nfa_copy()));
+	}
+}
+
 TEST_CASE("mata::nft::Nft::to_nfa_update_copy() flattens exactly as unwind_jumps()") {
 	const OrdVector<Symbol> symbols{'a', 'b'};
 	const auto require_flattened_as_unwound = [&](const Nft& nft, const OrdVector<Symbol>& replacements) {

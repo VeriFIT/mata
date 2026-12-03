@@ -39,10 +39,9 @@ class JumpSubsets {
 	 *  unwinding has something to spell out.
 	 *
 	 * They read it so when every level is in range (the unwinding throws otherwise), every initial state is on level 0,
-	 *  every transition goes to a later level or to the end of the round (level 0), and @p symbols holds DONT_CARE only
-	 *  as its sole symbol (the unwinding reads it inconsistently otherwise, see LazyUnwinding in inclusion.cc). Without
-	 *  a jump or a DONT_CARE to spell out, the unwound copy is the transducer itself, which determinize() handles
-	 *  faster, so they are not used then.
+	 *  and every transition goes to a later level or to the end of the round (level 0). Without a jump or a DONT_CARE
+	 *  to spell out, the unwound copy is the transducer itself, which determinize() handles faster, so they are not
+	 *  used then. @p symbols are letters (internal::letters_of()): a DONT_CARE among them is the only one.
 	 */
 	static bool applies(const Nft& nft, const utils::OrdVector<Symbol>& symbols);
 

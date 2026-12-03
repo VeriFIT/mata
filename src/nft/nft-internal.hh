@@ -31,6 +31,12 @@ void validate_nft_levels(const Nft& nft, const char* operation);
 bool unwinding_changes(const Nft& nft, const utils::OrdVector<Symbol>& dont_care_symbol_replacements);
 
 /**
+ * @brief The letters of @p symbols: a DONT_CARE next to other symbols stands for any of them and is no letter of its
+ *  own, so it is dropped; alone, it is the only letter.
+ */
+utils::OrdVector<Symbol> letters_of(utils::OrdVector<Symbol> symbols);
+
+/**
  * @brief Lay the levels of @p appended_num_of_states states, taken from @p appended, after the levels of the first
  *  @p num_of_states states in @p levels, as the states of an operand shifted by @p num_of_states.
  *
