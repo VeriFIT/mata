@@ -27,6 +27,7 @@ pub struct Options {
 	pub(crate) cache_budget: Option<usize>,
 	pub(crate) max_length: Option<usize>,
 	pub(crate) shortest: bool,
+	pub(crate) shortlex: Option<Vec<Symbol>>,
 	pub(crate) plan: Plan,
 }
 
@@ -64,6 +65,7 @@ impl Options {
 			cache_budget: None,
 			max_length: None,
 			shortest: false,
+			shortlex: None,
 			plan: Plan::new(),
 		}
 	}
@@ -209,6 +211,32 @@ impl Options {
 	#[must_use]
 	pub fn shortest(mut self, enabled: bool) -> Options {
 		self.shortest = enabled;
+
+		self
+	}
+
+	/// Searches breadth first like [`shortest`](Options::shortest) and returns the shortlex-least witness, with symbols
+	/// ranked by their place in `order`.
+	///
+	/// ```
+	/// # #[cfg(feature = "regex")] {
+	/// use mata_lazy::{Formula, Options};
+	/// use mata_lazy::regex::Regex;
+	///
+	/// let mut formula = Formula::new();
+	/// let words = formula.leaf(&Regex::new("[a-c][a-c]")?)?;
+	/// let first = |order: &[u8]| -> Result<_, mata_lazy::Error> {
+	///     let outcome = formula.check(words, &Options::new().shortlex(order.iter().copied()))?;
+	///     Ok(outcome.witness.and_then(|witness| witness.tape(0)))
+	/// };
+	/// assert_eq!(first(b"abc")?, Some(vec![b'a'.into(), b'a'.into()]));
+	/// assert_eq!(first(b"cba")?, Some(vec![b'c'.into(), b'c'.into()]));
+	/// # }
+	/// # Ok::<(), Box<dyn std::error::Error>>(())
+	/// ```
+	#[must_use]
+	pub fn shortlex(mut self, order: impl IntoIterator<Item: Into<Symbol>>) -> Options {
+		self.shortlex = Some(order.into_iter().map(Into::into).collect());
 
 		self
 	}
