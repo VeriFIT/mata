@@ -15,6 +15,12 @@
 
 namespace mata::nfaintv {
 
+namespace internal {
+/// Can an entry ending at @p hi absorb one starting at @p lo? Only if they touch and @p lo is not @c EPSILON, which
+///  never shares an interval with an ordinary symbol.
+constexpr bool touches(const Symbol hi, const uint64_t lo) { return uint64_t{hi} + 1 == lo && lo != EPSILON; }
+} // namespace internal
+
 /**
  * @brief The transitions leaving one state: intervals of symbols, each with its non-empty set of targets.
  *
@@ -63,7 +69,7 @@ class IntervalPost {
 	 * @pre @p interval lies above the last entry and @p targets is non-empty.
 	 */
 	void append(const Interval interval, Targets targets) {
-		if (!entries_.empty() && uint64_t{entries_.back().hi} + 1 == interval.lo &&
+		if (!entries_.empty() && internal::touches(entries_.back().hi, interval.lo) &&
 			entries_.back().targets == targets) {
 			entries_.back().hi = interval.hi;
 		} else {

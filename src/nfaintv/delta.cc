@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <stdexcept>
 #include <utility>
 
 using namespace mata::nfaintv;
@@ -27,6 +28,14 @@ void splice(
 	}
 	std::move(replacement.begin(), replacement.end(), at(first));
 }
+
+/// Throws for an empty interval and for one that joins ordinary symbols and @c EPSILON.
+void check_interval(const Interval interval) {
+	if (interval.lo > interval.hi) { throw std::invalid_argument("an interval with lo > hi"); }
+	if (interval.hi == EPSILON && interval.lo != EPSILON) {
+		throw std::invalid_argument("an interval joins ordinary symbols and EPSILON");
+	}
+}
 } // namespace
 
 const Targets* IntervalPost::find(const Symbol symbol) const {
@@ -36,6 +45,7 @@ const Targets* IntervalPost::find(const Symbol symbol) const {
 }
 
 void IntervalPost::add(const Interval interval, const State target) {
+	check_interval(interval);
 	const uint64_t lo{interval.lo};
 	const uint64_t end{uint64_t{interval.hi} + 1};
 	// The entries touching or overlapping the interval: only they can split or merge.
@@ -46,7 +56,7 @@ void IntervalPost::add(const Interval interval, const State target) {
 	std::vector<Entry> out;
 	out.reserve(static_cast<size_t>(2 * (last - first) + 1));
 	const auto push{[&](const uint64_t l, const uint64_t h, Targets&& targets) {
-		if (!out.empty() && uint64_t{out.back().hi} + 1 == l && out.back().targets == targets) {
+		if (!out.empty() && internal::touches(out.back().hi, l) && out.back().targets == targets) {
 			out.back().hi = static_cast<Symbol>(h);
 		} else {
 			out.push_back(Entry{std::move(targets), static_cast<Symbol>(l), static_cast<Symbol>(h)});
@@ -81,6 +91,7 @@ void IntervalPost::add(const Interval interval, const State target) {
 }
 
 void IntervalPost::remove(const Interval interval, const State target) {
+	check_interval(interval);
 	const uint64_t lo{interval.lo};
 	const uint64_t end{uint64_t{interval.hi} + 1};
 	// The entries overlapping the interval, and one touching neighbour on each side: a piece losing the target may
@@ -94,7 +105,7 @@ void IntervalPost::remove(const Interval interval, const State target) {
 	out.reserve(static_cast<size_t>(2 * (last - first) + 1));
 	const auto push{[&](const uint64_t l, const uint64_t h, Targets&& targets) {
 		if (targets.empty()) { return; }
-		if (!out.empty() && uint64_t{out.back().hi} + 1 == l && out.back().targets == targets) {
+		if (!out.empty() && internal::touches(out.back().hi, l) && out.back().targets == targets) {
 			out.back().hi = static_cast<Symbol>(h);
 		} else {
 			out.push_back(Entry{std::move(targets), static_cast<Symbol>(l), static_cast<Symbol>(h)});
@@ -120,10 +131,11 @@ bool IntervalPost::check_invariants() const {
 	for (size_t i{0}; i < entries_.size(); ++i) {
 		const Entry& e{entries_[i]};
 		if (e.targets.empty() || e.lo > e.hi) { return false; }
+		if (e.hi == EPSILON && e.lo != EPSILON) { return false; }
 		if (i == 0) { continue; }
 		const Entry& prev{entries_[i - 1]};
 		if (prev.hi >= e.lo) { return false; }
-		if (uint64_t{prev.hi} + 1 == e.lo && prev.targets == e.targets) { return false; }
+		if (internal::touches(prev.hi, e.lo) && prev.targets == e.targets) { return false; }
 	}
 	return true;
 }
