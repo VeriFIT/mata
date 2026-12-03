@@ -950,8 +950,7 @@ void NftIntv::remove_epsilon(const Symbol epsilon) {
 							safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
 							eps_delta[state].insert(target);
 							eps_delta_inverse[target].insert(state);
-						} else if (in_degree[target] == 1) {
-							MATA_ASSERT(levels[target] == cur_level + 1);
+						} else if (levels[target] == cur_level + 1 && in_degree[target] == 1) {
 							epsilon_runs.push_back({safe_epsilon_run_index, target});
 							new_state_safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
 						}

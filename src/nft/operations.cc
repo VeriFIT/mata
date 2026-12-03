@@ -563,10 +563,8 @@ Nft mata::nft::remove_epsilon(const Nft& aut, Symbol epsilon) {
 								safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
 								eps_delta[state].insert(target);
 								eps_delta_inverse[target].insert(state);
-							} else if (in_degree[target] == 1) {
-								// we are not at the last level, next state must be level incremented by one (assuming
-								// no jumps)
-								MATA_ASSERT(aut.levels[target] == cur_level + 1);
+							} else if (aut.levels[target] == cur_level + 1 && in_degree[target] == 1) {
+								// A jump is not a link of a safe all-levels epsilon run.
 								epsilon_runs.push_back({safe_epsilon_run_index, target});
 								// this safe epsilon run is not finished yet, we save new_state_safe_epsilon_runs to
 								// return to it
