@@ -7,6 +7,7 @@
 // Two modes: "tput": independent queries (the CPU may overlap them); "lat": the next query depends on the previous
 // result.
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -52,13 +53,16 @@ template <class It, class T, class Less> It linear_count(const It first, const I
 }
 
 template <class F> double time_ns(F&& f) {
-	double best{1e300};
-	for (int r{0}; r < repeats; ++r) {
-		const auto start{Clock::now()};
-		f();
-		best = std::min(best, std::chrono::duration<double, std::nano>(Clock::now() - start).count());
-	}
-	return best / static_cast<double>(num_queries);
+	const auto start{Clock::now()};
+	f();
+	return std::chrono::duration<double, std::nano>(Clock::now() - start).count() / static_cast<double>(num_queries);
+}
+
+using Samples = std::array<double, repeats>;
+
+void print_samples(const char* const name, const Samples& samples) {
+	std::printf(" %s=", name);
+	for (int r{0}; r < repeats; ++r) { std::printf("%s%.2f", r == 0 ? "" : ",", samples[r]); }
 }
 
 struct Query {
@@ -119,15 +123,32 @@ double run(const Workload& w, Range range, Search search, Found found) {
 
 template <bool Dependent, class Range, class Less, class Found>
 void row(const char* kind, const size_t n, const int hit, const Workload& w, Range range, Less less, Found found) {
-	const double std_lb{
-		run<Dependent>(w, range, [&](auto f, auto l, uint32_t k) { return lower_bound_std(f, l, k, less); }, found)
-	};
-	const double exit{
-		run<Dependent>(w, range, [&](auto f, auto l, uint32_t k) { return linear_exit(f, l, k, less); }, found)
-	};
-	const double count{
-		run<Dependent>(w, range, [&](auto f, auto l, uint32_t k) { return linear_count(f, l, k, less); }, found)
-	};
+	Samples std_samples{}, exit_samples{}, count_samples{};
+	std::string order;
+	for (int r{0}; r < repeats; ++r) {
+		for (int position{0}; position < 3; ++position) {
+			// Rotate through all positions; the first implementation is not always the same.
+			const char implementation{"SEC"[(r + position) % 3]};
+			order += implementation;
+			if (implementation == 'S') {
+				std_samples[r] = run<Dependent>(
+					w, range, [&](auto f, auto l, uint32_t k) { return lower_bound_std(f, l, k, less); }, found
+				);
+			} else if (implementation == 'E') {
+				exit_samples[r] = run<Dependent>(
+					w, range, [&](auto f, auto l, uint32_t k) { return linear_exit(f, l, k, less); }, found
+				);
+			} else {
+				count_samples[r] = run<Dependent>(
+					w, range, [&](auto f, auto l, uint32_t k) { return linear_count(f, l, k, less); }, found
+				);
+			}
+		}
+		if (r + 1 < repeats) { order += ','; }
+	}
+	const double std_lb{*std::min_element(std_samples.begin(), std_samples.end())};
+	const double exit{*std::min_element(exit_samples.begin(), exit_samples.end())};
+	const double count{*std::min_element(count_samples.begin(), count_samples.end())};
 	char label[8];
 	if (hit < 0) {
 		std::snprintf(label, sizeof(label), "end");
@@ -135,9 +156,13 @@ void row(const char* kind, const size_t n, const int hit, const Workload& w, Ran
 		std::snprintf(label, sizeof(label), "%d%%", hit);
 	}
 	std::printf(
-		"%-11s %-4s %4zu %5s %8.2f %8.2f %8.2f %6.2f %6.2f\n", kind, Dependent ? "lat" : "tput", n, label, std_lb, exit,
-		count, exit / std_lb, count / std_lb
+		"%-11s %-4s %4zu %5s %8.2f %8.2f %8.2f %6.2f %6.2f %s", kind, Dependent ? "lat" : "tput", n, label, std_lb,
+		exit, count, exit / std_lb, count / std_lb, order.c_str()
 	);
+	print_samples("std_ns", std_samples);
+	print_samples("exit_ns", exit_samples);
+	print_samples("count_ns", count_samples);
+	std::printf("\n");
 }
 
 } // namespace
@@ -145,8 +170,8 @@ void row(const char* kind, const size_t n, const int hit, const Workload& w, Ran
 int main() {
 	std::mt19937_64 rng{1};
 	std::printf(
-		"%-11s %-4s %4s %5s %8s %8s %8s %6s %6s\n", "element", "mode", "n", "hit", "std ns", "exit ns", "count ns",
-		"exit/", "count/"
+		"%-11s %-4s %4s %5s %8s %8s %8s %6s %6s order std_ns exit_ns count_ns\n", "element", "mode", "n", "hit",
+		"std ns", "exit ns", "count ns", "exit/", "count/"
 	);
 	for (const size_t n : {1UL, 2UL, 3UL, 4UL, 6UL, 8UL, 12UL, 16UL, 24UL, 32UL, 48UL, 64UL, 128UL}) {
 		const size_t sets{std::max<size_t>(1, total_elements / n)};

@@ -59,7 +59,9 @@ below estimate their sampled search cost.
   a random set per query. Keys either uniform (100/50/0% hits, pooled) or at the end (the last key or one above all,
   half and half: the pattern the `stats` build found on the NFT programs). `tput` = independent queries, `lat` =
   each query depends on the previous result. `g++ 16.2 -O3 -DNDEBUG`, pinned to one core, minimum of 7 repeats per
-  run; [`tools/micro_summary.py`](tools/micro_summary.py) gives the median and range over 3 runs.
+  run. The implementations rotate through every execution position; the output records the order and timing of every
+  repetition. [`tools/micro_summary.py`](tools/micro_summary.py) gives the median and range over 3 runs. The archived
+  tables predate this counterbalancing and were not rerun.
 - **End to end:** every build on every instance in shuffled order, 3 times, pinned to one core, the minimum counts;
   a byte copy of the `devel` binaries (`devel-aa`) is the A/A control. Timeout 30 s.
   - TACAS'24 Mata experiments through the automata-lib-bench `mata` interpreter builds, with EXP-1's
@@ -96,8 +98,8 @@ Full tables in [`results.md`](results.md).
   `uint32_t`, 11.1–25.9 ns on `SymbolPost`, from 1 to 128 elements), as predictable branches would. Then the
   early-exit scan costs 1.09–2.19× at 8–32 elements, about the same at 4, and wins only at 1–2 elements on
   independent queries (0.88–0.94×).
-- **End to end, only `count32` in NFT seed 2 moves farther from 1 than the A/A control.** Geometric means of the
-  operation time against `devel`:
+- **End to end, `exit32`, `post16`, and `count32` in NFT seed 2 move farther from 1 than the A/A control.**
+  Geometric means of the operation time against `devel`:
 
   | run                           | instances | devel-aa | exit16 | exit32 | count32 | post16 | post8 | post4 |
   | ----------------------------- | --------: | -------: | -----: | -----: | ------: | -----: | ----: | ----: |
@@ -167,10 +169,10 @@ Everything else runs from a checkout of [automata-lib-bench](https://github.com/
    ```sh
    builds="devel devel-aa exit16 exit32 count32 post16"
    run=$record/../1-ordvector-flat-set/tools/run.py
-   systemd-run --user --scope --quiet --property=MemoryMax=24G --property=MemorySwapMax=0 --collect sh -c "
-       python3 $record/tools/nft_run.py nft.jsonl $builds &&
-       python3 $record/tools/nft_run.py --seed 3 nft-seed3.jsonl devel devel-aa exit16 post4 post8 post16 &&
-       python3 $run heavy heavy.jsonl $builds && python3 $run light light.jsonl $builds"
+   systemd-run --user --scope --quiet --property=MemoryMax=24G --property=MemorySwapMax=0 --collect sh -c '
+       python3 "$1/tools/nft_run.py" nft.jsonl $3 &&
+       python3 "$1/tools/nft_run.py" --seed 3 nft-seed3.jsonl devel devel-aa exit16 post4 post8 post16 &&
+       python3 "$2" heavy heavy.jsonl $3 && python3 "$2" light light.jsonl $3' sh "$record" "$run" "$builds"
    python3 "$record/tools/analyse.py" devel heavy.jsonl light.jsonl
    python3 "$record/tools/analyse.py" --min-time 1e-6 devel nft.jsonl
    python3 "$record/tools/analyse.py" --min-time 1e-6 devel nft-seed3.jsonl
@@ -179,10 +181,10 @@ Everything else runs from a checkout of [automata-lib-bench](https://github.com/
 5. Follow-up end to end, with the same memory cap:
 
    ```sh
-   systemd-run --user --scope --quiet --property=MemoryMax=24G --property=MemorySwapMax=0 --collect sh -c "
-       python3 $record/tools/nft_run.py nft-back.jsonl devel devel-aa back16 back32 postback32 &&
-       python3 $run heavy heavy-back.jsonl devel devel-aa back16 back32 postback32 product-fwd-eps &&
-       python3 $run light light-back.jsonl devel devel-aa back16 back32 postback32 product-fwd-eps"
+   systemd-run --user --scope --quiet --property=MemoryMax=24G --property=MemorySwapMax=0 --collect sh -c '
+       python3 "$1/tools/nft_run.py" nft-back.jsonl devel devel-aa back16 back32 postback32 &&
+       python3 "$2" heavy heavy-back.jsonl devel devel-aa back16 back32 postback32 product-fwd-eps &&
+       python3 "$2" light light-back.jsonl devel devel-aa back16 back32 postback32 product-fwd-eps' sh "$record" "$run"
    python3 "$record/tools/analyse.py" --min-time 1e-6 devel nft-back.jsonl
    python3 "$record/tools/analyse.py" devel heavy-back.jsonl light-back.jsonl
    ```
@@ -207,9 +209,9 @@ Rejected, for all three containers and every threshold tried. The idea holds in 
 likely anywhere in a short range. Mata's real searches do not look like that. The TACAS'24 programs barely search at
 all, and the NFT programs search mostly for keys at or behind the end of a post, where binary search is cheap and a
 forward scan does the most work. Even there, `std::__lower_bound` accounts for at most 2.3% of the sampled profile;
-that share excludes other lines a change can affect. Only `count32` in NFT seed 2 moves farther from 1 than the A/A
-control, and no variant improves consistently. The two experiments that do move, move in opposite directions
-regardless of the threshold.
+that share excludes other lines a change can affect. In NFT seed 2, `exit32`, `post16`, and `count32` move farther
+from 1 than the A/A control, and no variant improves consistently. The two experiments that do move, move in opposite
+directions regardless of the threshold.
 
 Worth revisiting only if a profile shows `std::__lower_bound` (or `Post::find()`) taking a real share of time,
 say 5% or more, on keys spread over posts of up to about 32 entries; [`tools/sample.py`](tools/sample.py) or

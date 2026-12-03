@@ -3,7 +3,8 @@
 scans to std::lower_bound, as the median over the runs (and over the hit rates of the uniform pattern), with the range
 over the runs in parentheses. Pattern 'uniform' pools the 100/50/0% hit rates; 'end' is micro.cc's end pattern.
 Columns: 'std ns' is std::lower_bound's time per query, 'exit' the early-exit scan and 'count' the branch-free scan,
-both relative to std::lower_bound.
+both relative to std::lower_bound. The trailing order and *_ns columns record the execution protocol and individual
+repetitions; this summary uses only the first nine columns.
 
 usage: micro_summary.py <micro output>...
 """
@@ -25,7 +26,8 @@ def main(paths):
         if not lines or not lines[0].startswith("element"):
             sys.exit(f"{path}: not an output of micro.cc")
         for line in lines[1:]:
-            element, mode, n, hit, std, _exit, _count, exit_ratio, count_ratio = line.split()
+            # Fields after the nine summary columns record the execution order and individual repetitions.
+            element, mode, n, hit, std, _exit, _count, exit_ratio, count_ratio = line.split()[:9]
             key = (element, mode, "end" if hit == "end" else "uniform", int(n))
             ratios[key][run].append((float(exit_ratio), float(count_ratio)))
             std_ns[key].append(float(std))
