@@ -1,13 +1,15 @@
 /** @file
  * @brief Member operations of interval NFTs.
  *
- * Symbol-aware operations widen to @c mata::nft::Nft exactly and merge the result back. Only local construction,
- * structural operations, native printing, path witnesses and elementary-interval word enumeration avoid widening.
+ * Symbol-aware operations run @c mata::nft on the NFT numbered by an @c AlphabetPartition, or widen to
+ * @c mata::nft::Nft exactly, and merge the result back. Only local construction, structural operations, native
+ * printing, path witnesses and elementary-interval word enumeration need neither.
  */
 
 #include "mata/nftintv/nftintv.hh"
 
 #include "mata/nfaintv/nfaintv.hh"
+#include "mata/nftintv/partition.hh"
 #include "mata/utils/assert.hh"
 
 #include <algorithm>
@@ -87,6 +89,19 @@ mata::utils::OrdVector<Symbol> expand_symbols(const std::span<const Interval> in
 		}
 	}
 	return mata::utils::OrdVector<Symbol>{std::move(symbols)};
+}
+
+/// The runs of consecutive symbols of @p symbols: a partition respecting them has @p symbols as a union of classes.
+std::vector<Interval> symbol_runs(const mata::utils::OrdVector<Symbol>& symbols) {
+	std::vector<Interval> runs{};
+	for (const Symbol symbol : symbols) {
+		if (!runs.empty() && uint64_t{runs.back().hi} + 1 == symbol) {
+			runs.back().hi = symbol;
+		} else {
+			runs.push_back(Interval{symbol});
+		}
+	}
+	return runs;
 }
 
 /// A numbered NFT for word enumeration. Ordinary numbers denote elementary intervals; special labels stay special.
@@ -321,8 +336,11 @@ bool NftIntv::is_complete(const std::span<const Interval> alphabet) const {
 
 bool NftIntv::is_universal(const std::span<const Interval> alphabet, Run* const cex, const ParameterMap& params) const {
 	const std::vector<Interval> symbols{alphabet_or_used(*this, alphabet)};
-	const EnumAlphabet expanded_alphabet{expand_symbols(symbols)};
-	return to_nft().is_universal(expanded_alphabet, cex, params);
+	const AlphabetPartition partition{{*this}, symbols};
+	const EnumAlphabet numbered_alphabet{partition.to_numbers(symbols)};
+	const bool universal{partition.to_nft(*this).is_universal(numbered_alphabet, cex, params)};
+	if (!universal && cex != nullptr) { cex->word = partition.to_word(cex->word); }
+	return universal;
 }
 
 StateSet NftIntv::mk_epsilon_closure(const StateSet& source_states, const std::vector<Symbol>& epsilons) const {
@@ -336,9 +354,11 @@ StateSet NftIntv::mk_epsilon_closure(
 }
 
 void NftIntv::remove_epsilon(const Symbol epsilon) {
-	Nft expanded{to_nft()};
-	expanded.remove_epsilon(epsilon);
-	*this = from_nft(expanded);
+	const Interval epsilon_class{epsilon};
+	const AlphabetPartition partition{{*this}, {&epsilon_class, 1}};
+	Nft numbered{partition.to_nft(*this)};
+	numbered.remove_epsilon(partition.number(epsilon));
+	*this = partition.from_nft(numbered);
 }
 
 NftIntv& NftIntv::concatenate(const NftIntv& aut) & {
@@ -435,15 +455,16 @@ NftIntv NftIntv::get_one_letter_aut(const std::set<Level>& levels_to_keep, const
 void NftIntv::unwind_jumps_inplace(
 	const utils::OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode
 ) {
-	Nft expanded{to_nft()};
-	expanded.unwind_jumps_inplace(dont_care_symbol_replacements, jump_mode);
-	*this = from_nft(expanded);
+	*this = unwind_jumps(dont_care_symbol_replacements, jump_mode);
 }
 
 NftIntv NftIntv::unwind_jumps(
 	const utils::OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode
 ) const {
-	return from_nft(to_nft().unwind_jumps(dont_care_symbol_replacements, jump_mode));
+	const AlphabetPartition partition{{*this}, symbol_runs(dont_care_symbol_replacements)};
+	Nft numbered{partition.to_nft(*this)};
+	numbered.unwind_jumps_inplace(partition.to_numbers(dont_care_symbol_replacements), jump_mode);
+	return partition.from_nft(numbered);
 }
 
 void NftIntv::unwind_jumps(
@@ -704,7 +725,14 @@ template <typename NfaIntv>
 NftIntv NftIntv::apply(
 	const NfaIntv& nfa, const Level level_to_apply_on, const bool project_out_applied_level, const JumpMode jump_mode
 ) const {
-	return from_nft(to_nft().apply(nfa.to_nfa(), level_to_apply_on, project_out_applied_level, jump_mode));
+	std::vector<Interval> nfa_intervals{};
+	for (State source{0}; source < nfa.delta.num_of_states(); ++source) {
+		for (const auto& entry : nfa.delta[source].entries()) { nfa_intervals.push_back(entry.interval()); }
+	}
+	const AlphabetPartition partition{{*this}, nfa_intervals};
+	return partition.from_nft(
+		partition.to_nft(*this).apply(partition.to_nfa(nfa), level_to_apply_on, project_out_applied_level, jump_mode)
+	);
 }
 
 template NftIntv NftIntv::apply<nfaintv::NfaIntv>(const nfaintv::NfaIntv&, Level, bool, JumpMode) const;
@@ -712,20 +740,29 @@ template NftIntv NftIntv::apply<nfaintv::NfaIntv>(const nfaintv::NfaIntv&, Level
 NftIntv NftIntv::apply(
 	const Word& word, const Level level_to_apply_on, const bool project_out_applied_level, const JumpMode jump_mode
 ) const {
-	return from_nft(to_nft().apply(word, level_to_apply_on, project_out_applied_level, jump_mode));
+	// Each symbol of the word gets a class of its own, so that the numbered word reads exactly it.
+	std::vector<Interval> word_symbols{};
+	word_symbols.reserve(word.size());
+	for (const Symbol symbol : word) { word_symbols.push_back(Interval{symbol}); }
+	const AlphabetPartition partition{{*this}, word_symbols};
+	return partition.from_nft(partition.to_nft(*this).apply(
+		partition.to_number_word(word), level_to_apply_on, project_out_applied_level, jump_mode
+	));
 }
 
 nfa::Nfa NftIntv::to_nfa_update_copy(
 	const utils::OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode
 ) const {
-	return to_nft().to_nfa_update_copy(dont_care_symbol_replacements, jump_mode);
+	const AlphabetPartition partition{{*this}, symbol_runs(dont_care_symbol_replacements)};
+	return partition.expand(
+		partition.to_nft(*this).to_nfa_update_copy(partition.to_numbers(dont_care_symbol_replacements), jump_mode)
+	);
 }
 
 nfa::Nfa NftIntv::to_nfa_update_move(
 	const utils::OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode
 ) {
-	Nft expanded{to_nft()};
-	nfa::Nfa result{expanded.to_nfa_update_move(dont_care_symbol_replacements, jump_mode)};
+	nfa::Nfa result{to_nfa_update_copy(dont_care_symbol_replacements, jump_mode)};
 	clear();
 	return result;
 }
