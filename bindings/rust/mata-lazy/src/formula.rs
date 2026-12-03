@@ -691,10 +691,10 @@ impl Formula {
 
 	/// The combinations of `terms` that words are accepted by exactly, found lazily in the order of their witnesses.
 	/// Each witness is the shortlex-least word of its combination, in the order of [`shortlex`](Options::shortlex).
-	/// Without a `domain`, the words without padding count, and those with padding that a term accepts. With one,
-	/// only its words count, and its symbols join the terms' alphabets, as a leaf's do. Listing every combination
-	/// costs as much as the product of the terms' subset constructions, so stopping early saves the rest of the
-	/// search.
+	/// Without a `domain`, the words without padding count, and those with padding that a term accepts. With one, only
+	/// its words count, and its symbols join the terms' alphabets, as a leaf's do. With
+	/// [`max_length`](Options::max_length), only the words of at most that many steps count. Listing every combination
+	/// costs as much as the product of the terms' subset constructions, so stopping early saves the rest of the search.
 	///
 	/// ```
 	/// # #[cfg(feature = "regex")] {

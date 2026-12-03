@@ -131,8 +131,6 @@ pub(crate) struct Exec<'f> {
 	pub(crate) nodes: TiVec<ExecId, ExecNode<'f>>,
 	pub(crate) root: ExecId,
 	pub(crate) reachable: TiVec<ExecId, bool>,
-	/// Whether the words of each node may hold padding.
-	pub(crate) pads: TiVec<ExecId, bool>,
 	/// The node of each source node that has one, by source node.
 	pub(crate) sources: Vec<(NodeId, ExecId)>,
 }
@@ -959,8 +957,6 @@ fn emit<'f>(
 fn finish<'f>(emitter: Emitter<'f>, root: ExecId, built: &FxHashMap<Src, ExecId>) -> Exec<'f> {
 	let mut nodes = emitter.nodes;
 	nodes.truncate(root.index() + 1);
-	let mut pads = emitter.pads;
-	pads.truncate(root.index() + 1);
 	let reachable = reachable(&nodes, root);
 	let mut sources: Vec<(NodeId, ExecId)> = built
 		.iter()
@@ -973,7 +969,6 @@ fn finish<'f>(emitter: Emitter<'f>, root: ExecId, built: &FxHashMap<Src, ExecId>
 		nodes,
 		root,
 		reachable,
-		pads,
 		sources,
 	}
 }
@@ -1015,8 +1010,8 @@ fn inner_unions(
 	decisions
 		.iter()
 		.filter(|&(&src, decision)| {
-			!roots.contains(&src)
-				&& matches!(decision, Decision::Boolean(Boolean::Union, ..))
+			matches!(decision, Decision::Boolean(Boolean::Union, ..))
+				&& !roots.contains(&src)
 				&& users.get(&src) == Some(&(1, true))
 		})
 		.map(|(&src, _)| src)

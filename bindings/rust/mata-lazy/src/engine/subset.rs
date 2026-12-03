@@ -1,8 +1,8 @@
 //! The subset construction over several branches, each state tagged with its branch.
 //!
 //! A macrostate is the set of tagged states that a word reaches, minimized per branch, so one word reaches one
-//! macrostate. The post splits the tapes into regions as a complement does, and when a branch pads, every tape has
-//! padding as a part of its own. A step that pads every tape is a step like any other.
+//! macrostate. The post splits the tapes into regions as a complement does, and padding is a part of its own on every
+//! tape where a move reads it. A step that pads every tape is a step like any other.
 
 use std::rc::Rc;
 
@@ -130,8 +130,14 @@ impl Engine<'_> {
 		}
 
 		let mut labels: Vec<TapeLabel> = parts.into_iter().map(TapeLabel::Set).collect();
-		if self.exec.pads[node] {
-			labels.push(TapeLabel::Simple(Symbol::EPSILON));
+		let padding = TapeLabel::Simple(Symbol::EPSILON);
+
+		// A padded word that reaches no state never counts, so padding is a part only where a move reads it.
+		if active
+			.iter()
+			.any(|active_move| active_move.tuple[tape].intersects(&padding))
+		{
+			labels.push(padding);
 		}
 
 		for label in labels {

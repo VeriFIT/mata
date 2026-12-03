@@ -32,7 +32,8 @@ pub(crate) struct CombinationSearch<'f> {
 	order: SymbolOrder,
 	/// The step that first reached each position, `None` for the initial one.
 	reached: FxHashMap<Position, Option<Step>>,
-	queue: VecDeque<Position>,
+	/// The positions to expand, with the steps to each.
+	queue: VecDeque<(Position, usize)>,
 	seen: FxHashSet<BitSet>,
 	ready: VecDeque<AcceptanceCombination>,
 	started: bool,
@@ -93,22 +94,22 @@ impl<'f> CombinationSearch<'f> {
 					.engine
 					.initial_at(root, 0)
 					.map_err(|limit| self.engine.limit_error(limit))?;
-				self.visit((initial.state, false), None);
+				self.visit((initial.state, false), None, 0);
 
 				continue;
 			}
 
-			let Some(position) = self.queue.pop_front() else {
+			let Some((position, depth)) = self.queue.pop_front() else {
 				return Ok(None);
 			};
 
-			self.expand(position)
+			self.expand(position, depth)
 				.map_err(|limit| self.engine.limit_error(limit))?;
 		}
 	}
 
 	/// Visits the successors of `position`, the region of the least tuple first.
-	fn expand(&mut self, position: Position) -> Result<(), Limit> {
+	fn expand(&mut self, position: Position, depth: usize) -> Result<(), Limit> {
 		let (macrostate, padded) = position;
 		self.engine.stopped()?;
 		self.engine.stats.explored += 1;
@@ -133,14 +134,15 @@ impl<'f> CombinationSearch<'f> {
 		for (tuple, target) in moves {
 			// A region is padding on a tape or concrete there, so its least tuple tells which.
 			let padded = self.domain.is_none() && (padded || tuple.contains(&Symbol::EPSILON));
-			self.visit((target, padded), Some((position, tuple)));
+			self.visit((target, padded), Some((position, tuple)), depth + 1);
 		}
 
 		Ok(())
 	}
 
-	/// Adds `position`, reached by `step`, unless known or out of the domain, and reports a new combination.
-	fn visit(&mut self, position: Position, step: Option<Step>) {
+	/// Adds `position`, reached by `step` in `depth` steps, unless known or out of the domain, and reports a new
+	/// combination.
+	fn visit(&mut self, position: Position, step: Option<Step>, depth: usize) {
 		let (macrostate, padded) = position;
 		let store = &self.engine.stores[self.engine.exec.root];
 		let members = store.subset(macrostate);
@@ -155,9 +157,15 @@ impl<'f> CombinationSearch<'f> {
 		}
 
 		self.reached.insert(position, step);
+
 		// With no state left, every longer word reaches the same.
-		if !members.is_empty() {
-			self.queue.push_back(position);
+		if !members.is_empty()
+			&& self
+				.engine
+				.max_length
+				.is_none_or(|max_length| depth < max_length)
+		{
+			self.queue.push_back((position, depth));
 		}
 
 		let accepting = store.subset_accepting(macrostate);

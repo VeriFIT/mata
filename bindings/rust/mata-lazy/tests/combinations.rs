@@ -2,6 +2,7 @@
 //! constructions.
 
 use std::collections::VecDeque;
+use std::time::Duration;
 
 use mata_lazy::{Automaton, Error, Formula, Options, Symbol, Term};
 use rand::rngs::StdRng;
@@ -534,6 +535,60 @@ fn padding_steps() -> Result<(), Error> {
 		found,
 		[(vec![1], vec![]), (vec![0], vec![vec![Symbol::EPSILON]])]
 	);
+
+	Ok(())
+}
+
+#[test]
+fn max_length() -> Result<(), Error> {
+	let a = Symbol::from(b'a');
+	let word = |length: usize| Moves {
+		arity: 1,
+		initial: vec![0],
+		finals: (0..=length).map(|state| state == length).collect(),
+		edges: (0..length)
+			.map(|state| (state, vec![a], state + 1))
+			.collect(),
+	};
+	let mut formula = Formula::new();
+	let terms = [formula.leaf(&word(1))?, formula.leaf(&word(2))?];
+	let listing = |options: &Options| -> Result<ListedSteps, Error> {
+		listed_steps(formula.acceptance_combinations(&terms, None, options)?)
+	};
+
+	assert_eq!(listing(&Options::new().max_length(0))?, [(vec![], vec![])]);
+	assert_eq!(
+		listing(&Options::new().max_length(1))?,
+		[(vec![], vec![]), (vec![0], vec![vec![a]])]
+	);
+	assert_eq!(
+		listing(&Options::new())?,
+		[
+			(vec![], vec![]),
+			(vec![0], vec![vec![a]]),
+			(vec![1], vec![vec![a], vec![a]])
+		]
+	);
+
+	Ok(())
+}
+
+#[test]
+fn many_tapes() -> Result<(), Error> {
+	let a = Symbol::from(b'a');
+	let mut tuple = vec![a; 40];
+	tuple[0] = Symbol::EPSILON;
+	let padded = Moves {
+		arity: 40,
+		initial: vec![0],
+		finals: vec![false, true],
+		edges: vec![(0, tuple.clone(), 1)],
+	};
+	let mut formula = Formula::new();
+	let term = formula.leaf_over(&padded, [[a]])?;
+	let options = Options::new().time_limit(Duration::from_secs(2));
+	let found = listed_steps(formula.acceptance_combinations(&[term], None, &options)?)?;
+	assert_eq!(found, [(vec![], vec![]), (vec![0], vec![tuple])]);
 
 	Ok(())
 }
