@@ -18,7 +18,11 @@
 
 #include <functional>
 #include <initializer_list>
+#include <optional>
+#include <ostream>
 #include <span>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace mata::nfaintv {
@@ -359,6 +363,261 @@ class AlphabetPartition {
 
 	std::vector<Symbol> starts_{}; ///< The lowest symbol of each elementary interval, ascending; the last is EPSILON.
 };
+
+/**
+ * @name Operations
+ * The operations of @c mata::nfa on interval automata. Each builds one @c AlphabetPartition of its operands and its
+ *  symbol arguments, runs the @c mata::nfa operation of the same name on the numbered automata, and maps the result
+ *  back. An empty alphabet span stands for the intervals used by the operands. Output words hold the lowest symbol
+ *  of each elementary interval they read.
+ */
+///@{
+
+/// Nondeterministic union: unites the initial and the final states. See @c mata::nfa::union_nondet().
+NfaIntv union_nondet(const NfaIntv& lhs, const NfaIntv& rhs);
+/// Nondeterministic union consuming @p lhs, which is left empty. See @c mata::nfa::union_nondet().
+NfaIntv union_nondet(NfaIntv&& lhs, const NfaIntv& rhs);
+/// Nondeterministic union consuming both operands, which are left empty. See @c mata::nfa::union_nondet().
+NfaIntv union_nondet(NfaIntv&& lhs, NfaIntv&& rhs);
+
+/**
+ * @brief Union of two complete deterministic automata by a product with OR condition on the final states.
+ * @throw std::invalid_argument when an operand is not deterministic or not complete over its used intervals.
+ */
+NfaIntv union_det_complete(const NfaIntv& lhs, const NfaIntv& rhs);
+
+/**
+ * @brief Product of @p lhs and @p rhs with @p final_condition on the final states. See @c mata::nfa::product().
+ * @param first_epsilon Symbols from @p first_epsilon up move one side only.
+ * @param[out] prod_map Pairs of original states mapped to product states, when not null.
+ */
+NfaIntv product(
+	const NfaIntv& lhs,
+	const NfaIntv& rhs,
+	ProductFinalStateCondition final_condition = ProductFinalStateCondition::And,
+	Symbol first_epsilon = EPSILON,
+	std::unordered_map<std::pair<State, State>, State, utils::PairHash<State, State>>* prod_map = nullptr
+);
+
+/**
+ * @brief Lazily constructed automaton of the language @p nfa_included minus @p nfa_excluded.
+ *  See @c mata::nfa::lang_difference().
+ *
+ * @p macrostate_discover receives the operands, the two state sets of a new macrostate, the macrostate and the
+ *  difference automaton built so far; returning @c false stops the construction. The partial automaton is mapped
+ *  back to intervals on every call.
+ */
+NfaIntv lang_difference(
+	const NfaIntv& nfa_included,
+	const NfaIntv& nfa_excluded,
+	std::optional<
+		std::function<bool(const NfaIntv&, const NfaIntv&, const StateSet&, const StateSet&, State, const NfaIntv&)>>
+		macrostate_discover = std::nullopt
+);
+
+/// Intersection preserving one-sided epsilon moves over symbols from @p first_epsilon up. See @c product().
+NfaIntv intersection(
+	const NfaIntv& lhs,
+	const NfaIntv& rhs,
+	Symbol first_epsilon = EPSILON,
+	std::unordered_map<std::pair<State, State>, State, utils::PairHash<State, State>>* prod_map = nullptr
+);
+
+/**
+ * @brief Is the intersection of the languages of @p lhs and @p rhs empty? See @c mata::nfa::is_intersection_empty().
+ * @param[out] witness When not null and the intersection is nonempty, a run accepted by both.
+ */
+bool is_intersection_empty(
+	const NfaIntv& lhs, const NfaIntv& rhs, Run* witness = nullptr, Symbol first_epsilon = EPSILON
+);
+
+/// Left quotient of the language of @p nfa by the language of @p prefixes. See @c mata::nfa::left_quotient().
+NfaIntv left_quotient(const NfaIntv& nfa, const NfaIntv& prefixes, Symbol first_epsilon = EPSILON);
+/// Left quotient consuming @p nfa, which is left empty.
+NfaIntv left_quotient(NfaIntv&& nfa, const NfaIntv& prefixes, Symbol first_epsilon = EPSILON);
+/// Right quotient of the language of @p nfa by the language of @p suffixes. See @c mata::nfa::right_quotient().
+NfaIntv right_quotient(const NfaIntv& nfa, const NfaIntv& suffixes, Symbol first_epsilon = EPSILON);
+/// Right quotient consuming @p nfa, which is left empty.
+NfaIntv right_quotient(NfaIntv&& nfa, const NfaIntv& suffixes, Symbol first_epsilon = EPSILON);
+
+/**
+ * @brief Concatenation of @p lhs and @p rhs, over an epsilon transition when @p use_epsilon.
+ *  See @c mata::nfa::concatenate().
+ * @param[out] lhs_state_renaming Map of @p lhs states to result states, filled when not null.
+ * @param[out] rhs_state_renaming Map of @p rhs states to result states, filled when not null.
+ */
+NfaIntv concatenate(
+	const NfaIntv& lhs,
+	const NfaIntv& rhs,
+	bool use_epsilon = false,
+	StateRenaming* lhs_state_renaming = nullptr,
+	StateRenaming* rhs_state_renaming = nullptr
+);
+/// Concatenation consuming @p lhs, which is left empty.
+NfaIntv concatenate(
+	NfaIntv&& lhs,
+	const NfaIntv& rhs,
+	bool use_epsilon = false,
+	StateRenaming* lhs_state_renaming = nullptr,
+	StateRenaming* rhs_state_renaming = nullptr
+);
+/// Concatenation consuming both operands, which are left empty.
+NfaIntv concatenate(
+	NfaIntv&& lhs,
+	NfaIntv&& rhs,
+	bool use_epsilon = false,
+	StateRenaming* lhs_state_renaming = nullptr,
+	StateRenaming* rhs_state_renaming = nullptr
+);
+
+/// The automaton of L^@p power for the language L of @p nfa_to_concatenate.
+NfaIntv concatenate_nth_power(NfaIntv nfa_to_concatenate, unsigned power);
+
+/**
+ * @brief Complement of @p aut over the symbols of @p alphabet. See @c mata::nfa::complement().
+ *
+ * Transitions outside of @p alphabet are dropped. An empty @p alphabet stands for the ordinary (non-epsilon)
+ *  intervals used by @p aut.
+ */
+NfaIntv complement(
+	const NfaIntv& aut, std::span<const Interval> alphabet, const ParameterMap& params = {{"algorithm", "classical"}}
+);
+/// Complement consuming @p aut, which is left empty.
+NfaIntv complement(
+	NfaIntv&& aut, std::span<const Interval> alphabet, const ParameterMap& params = {{"algorithm", "classical"}}
+);
+
+/// Minimal deterministic automaton of the language of @p aut. See @c mata::nfa::minimize().
+NfaIntv minimize(const NfaIntv& aut, const ParameterMap& params = {{"algorithm", "auto"}});
+
+/// Over-approximation merging states with equal languages up to @p length. See @c mata::nfa::collapse_by_length().
+NfaIntv collapse_by_length(
+	const NfaIntv& aut, size_t length, const ParameterMap& params = {{"languages", "words"}, {"direction", "forward"}}
+);
+
+/// Over-approximation by the states of @p predicates. See @c mata::nfa::collapse_by_predicates().
+NfaIntv collapse_by_predicates(
+	const NfaIntv& aut,
+	std::initializer_list<NfaIntv> predicates,
+	const ParameterMap& params = {{"granularity", "states"}, {"direction", "forward"}}
+);
+/// Over-approximation by the states of @p predicates. See @c mata::nfa::collapse_by_predicates().
+NfaIntv collapse_by_predicates(
+	const NfaIntv& aut,
+	const std::vector<NfaIntv>& predicates,
+	const ParameterMap& params = {{"granularity", "states"}, {"direction", "forward"}}
+);
+/**
+ * @brief Over-approximation by the states of @p predicates. See @c mata::nfa::collapse_by_predicates().
+ * @throw std::invalid_argument when a predicate is null.
+ */
+NfaIntv collapse_by_predicates(
+	const NfaIntv& aut,
+	std::span<const NfaIntv* const> predicates,
+	const ParameterMap& params = {{"granularity", "states"}, {"direction", "forward"}}
+);
+
+/**
+ * @brief Subset construction. See @c mata::nfa::determinize().
+ * @param[out] subset_map Macrostates of @p aut mapped to result states, when not null.
+ * @param macrostate_discover Called with the result built so far, mapped back to intervals on every call, a new
+ *  result state and its macrostate; returning @c false stops the construction.
+ * @param restrict_to_symbols When not null, only transitions over these intervals are kept.
+ */
+NfaIntv determinize(
+	const NfaIntv& aut,
+	std::unordered_map<StateSet, State>* subset_map = nullptr,
+	std::optional<std::function<bool(const NfaIntv&, State, const StateSet&)>> macrostate_discover = std::nullopt,
+	const std::vector<Interval>* restrict_to_symbols = nullptr,
+	const ParameterMap& params = {{"algorithm", "four_russians"}}
+);
+
+/// Subset construction selected by @p params.
+inline NfaIntv determinize(const NfaIntv& aut, const ParameterMap& params) {
+	return determinize(aut, nullptr, std::nullopt, nullptr, params);
+}
+
+/// @p aut if it is deterministic, its determinization otherwise.
+NfaIntv as_dfa(const NfaIntv& aut);
+/// @p aut if it is deterministic, its determinization otherwise; consumes @p aut.
+NfaIntv as_dfa(NfaIntv&& aut);
+
+/**
+ * @brief Reduces the number of states of @p aut, keeping its language. See @c mata::nfa::reduce().
+ * @param[out] state_renaming Original states mapped to result states, when not null.
+ */
+NfaIntv reduce(
+	const NfaIntv& aut,
+	StateRenaming* state_renaming = nullptr,
+	const ParameterMap& params = {{"algorithm", "simulation"}, {"type", "after"}, {"direction", "forward"}}
+);
+
+/**
+ * @brief Is the language of @p smaller included in the language of @p bigger? See @c mata::nfa::is_included().
+ * @param[out] cex When not null and the inclusion fails, a run of @p smaller rejected by @p bigger.
+ */
+bool is_included(
+	const NfaIntv& smaller,
+	const NfaIntv& bigger,
+	Run* cex,
+	std::span<const Interval> alphabet = {},
+	const ParameterMap& params = {{"algorithm", "antichains"}}
+);
+
+/// Is the language of @p smaller included in the language of @p bigger?
+inline bool is_included(
+	const NfaIntv& smaller,
+	const NfaIntv& bigger,
+	const std::span<const Interval> alphabet = {},
+	const ParameterMap& params = {{"algorithm", "antichains"}}
+) {
+	return is_included(smaller, bigger, nullptr, alphabet, params);
+}
+
+/**
+ * @brief Are the languages of @p lhs and @p rhs equal? See @c mata::nfa::are_equivalent().
+ * @param[out] cex When not null and the languages differ, a run in exactly one of them.
+ */
+bool are_equivalent(
+	const NfaIntv& lhs,
+	const NfaIntv& rhs,
+	std::span<const Interval> alphabet,
+	const ParameterMap& params = {{"algorithm", "antichains"}},
+	Run* cex = nullptr
+);
+/// Are the languages of @p lhs and @p rhs equal, over the intervals they use?
+bool are_equivalent(
+	const NfaIntv& lhs,
+	const NfaIntv& rhs,
+	const ParameterMap& params = {{"algorithm", "antichains"}},
+	Run* cex = nullptr
+);
+
+/// The automaton with every transition reversed and the initial and final states swapped.
+NfaIntv revert(const NfaIntv& aut);
+
+/// @p aut without the transitions over @p epsilon, which are replaced by their closure.
+NfaIntv remove_epsilon(const NfaIntv& aut, Symbol epsilon = EPSILON);
+
+/// A word of @p nfa_included not in @p nfa_excluded, if any.
+std::optional<Word> get_word_from_lang_difference(const NfaIntv& nfa_included, const NfaIntv& nfa_excluded);
+
+/**
+ * @brief Copy of @p nfa without the states that are not reachable from @p initial_states or cannot reach
+ *  @p final_states (by default those of @p nfa). See @c mata::nfa::trim().
+ * @param[out] state_renaming Kept states mapped to result states, when not null.
+ */
+NfaIntv trim(
+	const NfaIntv& nfa,
+	StateRenaming* state_renaming = nullptr,
+	std::optional<std::reference_wrapper<const utils::SparseSet<State>>> initial_states = std::nullopt,
+	std::optional<std::reference_wrapper<const utils::SparseSet<State>>> final_states = std::nullopt
+);
+
+/// Prints @p nfa in the .mata format, as @c print_to_mata() does.
+std::ostream& operator<<(std::ostream& os, const NfaIntv& nfa);
+
+///@}
 
 } // namespace mata::nfaintv
 
