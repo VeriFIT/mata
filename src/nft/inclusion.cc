@@ -52,14 +52,12 @@ constexpr size_t UNNUMBERED_CHAIN{std::numeric_limits<size_t>::max()};
  * Lazy exploration of jumps for the antichain inclusion (#791).
  *
  * The eager reference unwinds both operands by Nft::unwind_jumps(symbols, jump_mode) and runs the NFA antichain
- *  inclusion on the results read as flat automata, where EPSILON is an ordinary letter. Unwinding rewrites each
- *  transition s -a-> d, with ls = level(s), ld = level(d) and N levels, by its unsigned span
- *  diff = (ld == 0 ? N - ls : ld - ls):
- *  - diff == 0 (ld == ls != 0): one link over the letter a, kept as it is (also a DONT_CARE);
+ *  inclusion on the results read as flat automata, where EPSILON is an ordinary letter. The operands are layered
+ *  (internal::validate_nft_levels()), and unwinding rewrites each transition s -a-> d, with ls = level(s),
+ *  ld = level(d) and N levels, by its span diff = (ld == 0 ? N - ls : ld - ls) >= 1:
  *  - diff == 1: one link over expand(a);
- *  - diff > 1: a chain of k links through k - 1 fresh states, k = diff when ld == 0 or ld > ls, and k = 2 when
- *    0 < ld < ls (the span wraps around). The first link reads expand(a); every later one reads expand(a) under
- *    RepeatSymbol and NoJump, and expand(DONT_CARE) under AppendDontCares.
+ *  - diff > 1: a chain of diff links through diff - 1 fresh states. The first link reads expand(a); every later one
+ *    reads expand(a) under RepeatSymbol and NoJump, and expand(DONT_CARE) under AppendDontCares.
  *  Here expand(x) = symbols when x is DONT_CARE and symbols != {DONT_CARE}, and {x} otherwise: each link of a DONT_CARE
  *  reads any symbol independently, also under RepeatSymbol, and with no symbols it reads nothing.
  *
@@ -89,8 +87,7 @@ constexpr size_t UNNUMBERED_CHAIN{std::numeric_limits<size_t>::max()};
  *
  * Left to the eager reference, where the unwinding is not uniform: symbols holding DONT_CARE next to other symbols
  *  (a one-level DONT_CARE transition loses its DONT_CARE replacement, as the added and the removed transition
- *  coincide, but a chain link keeps it), and a DONT_CARE transition that stays on its level (a literal DONT_CARE next
- *  to the wildcard ones).
+ *  coincide, but a chain link keeps it).
  */
 class LazyUnwinding {
   public:
@@ -238,7 +235,7 @@ class LazyUnwinding {
 		};
 		Link link{.length = 1, .first = symbol, .rest = symbol};
 		if (diff > 1) {
-			link.length = target_level == 0 || target_level > source_level ? diff : 2;
+			link.length = diff;
 			if (jump_mode_ == JumpMode::AppendDontCares) { link.rest = DONT_CARE; }
 		}
 		const bool reads_nothing{
@@ -278,8 +275,7 @@ class LazyUnwinding {
 
 	/// Shortest weighted distances of the original states to a final state, a chain weighing its number of links,
 	///  and the chains of cursors: chains of different transitions with the same target and label share their
-	///  cursors, the longest one holding all the others. Also finds whether any link reads the wildcard, and the
-	///  DONT_CARE transitions that stay on their level, which make the lazy reading inexact.
+	///  cursors, the longest one holding all the others. Also finds whether any link reads the wildcard.
 	void compute_distances_and_chains() {
 		// The links into each original state q are incoming[incoming_of[q], incoming_of[q + 1]).
 		struct Incoming {
@@ -291,10 +287,6 @@ class LazyUnwinding {
 		for (State source{0}; source < num_of_original_states_; ++source) {
 			for (const SymbolPost& symbol_post : nft_.delta[source]) {
 				for (const State target : symbol_post.targets) {
-					if (has_wildcard_ && symbol_post.symbol == DONT_CARE &&
-						nft_.levels[source] == nft_.levels[target] && nft_.levels[target] != 0) {
-						exact_ = false;
-					}
 					const Link link{link_of(source, symbol_post.symbol, target)};
 					if (link.length != 1) { rewritten_[source] = true; }
 					if (link.length == 0) { continue; }

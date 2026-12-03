@@ -578,6 +578,22 @@ void mata::nft::internal::validate_nft_levels(const Nft& nft, const char* const 
 	};
 	require_level_zero(nft.initial, "initial");
 	require_level_zero(nft.final, "final");
+	for (State source{0}; source < nft.delta.num_of_states(); ++source) {
+		const Level source_level{nft.levels[source]};
+		if (source_level == 0) { continue; }
+		for (const SymbolPost& symbol_post : nft.delta[source]) {
+			for (const State target : symbol_post.targets) {
+				if (nft.levels[target] != 0 && nft.levels[target] <= source_level) {
+					throw std::invalid_argument(
+						std::string{operation} + ": the transition " + std::to_string(source) + " -> " +
+						std::to_string(target) + " leads from level " + std::to_string(source_level) + " to level " +
+						std::to_string(nft.levels[target]) +
+						"; a transition out of an inner state must reach a strictly higher level or level 0"
+					);
+				}
+			}
+		}
+	}
 }
 
 void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode) {
@@ -585,14 +601,13 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 	const bool dont_care_for_dont_care = dont_care_symbol_replacements == utils::OrdVector<Symbol>({DONT_CARE});
 	const size_t num_of_delta_states{delta.num_of_states()};
 	const auto num_of_levels{static_cast<Level>(levels.num_of_levels)};
-	// The unsigned span of a transition: a target level below the source level wraps around.
+	// The number of levels a transition spans; validate_nft_levels() leaves only targets on a higher level or level 0.
 	const auto span = [&](const Level src_lvl, const Level trg_lvl) -> Level {
 		return (trg_lvl == 0) ? (num_of_levels - src_lvl) : trg_lvl - src_lvl;
 	};
 
 	// Fresh states are numbered from num_of_states() in the order of the transitions they unwind, as add_state()
-	//  would; a jump over the levels in between gets one per inner level, a wrapping one (0 < target < source level)
-	//  a single one. A source keeps its post unless it has a jump or a DONT_CARE over one level to spell out.
+	//  would, one per inner level of a jump. A source keeps its post unless it has a jump or a DONT_CARE to spell out.
 	size_t num_of_fresh_states{0};
 	std::vector<State> rewritten_sources{};
 	for (State source{0}; source < num_of_delta_states; ++source) {
@@ -603,7 +618,7 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 			for (const State target : symbol_post.targets) {
 				const Level trg_lvl{levels[target]};
 				if (const Level diff_lvl{span(src_lvl, trg_lvl)}; diff_lvl > 1) {
-					num_of_fresh_states += (trg_lvl == 0 || trg_lvl > src_lvl) ? diff_lvl - 1 : 1;
+					num_of_fresh_states += diff_lvl - 1;
 					rewritten = true;
 				} else if (diff_lvl == 1 && spelled) {
 					rewritten = true;
@@ -679,8 +694,6 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 
 					// The last link connecting the last inner state with the original target state.
 					set_fresh_link(inner_src, inner_symbol, target);
-				} else if (spelled) {
-					spelled_moves.emplace_back(DONT_CARE, target);
 				} else {
 					kept.push_back(target);
 				}

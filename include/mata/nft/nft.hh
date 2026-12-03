@@ -874,8 +874,9 @@ class Nft : public Automaton {
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
-	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, or an
-	 *  initial or final state has a non-zero level.
+	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, an
+	 *  initial or final state has a non-zero level, or a transition out of a state with a nonzero level reaches
+	 *  neither a higher level nor level 0.
 	 */
 	void unwind_jumps_inplace(
 		const utils::OrdVector<Symbol>& dont_care_symbol_replacements = {DONT_CARE},
@@ -889,8 +890,9 @@ class Nft : public Automaton {
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
-	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, or an
-	 *  initial or final state has a non-zero level.
+	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, an
+	 *  initial or final state has a non-zero level, or a transition out of a state with a nonzero level reaches
+	 *  neither a higher level nor level 0.
 	 */
 	Nft unwind_jumps(
 		const utils::OrdVector<Symbol>& dont_care_symbol_replacements = {DONT_CARE},
@@ -1299,11 +1301,15 @@ class Nft : public Automaton {
 		);
 	}
 
-	/// Is the language of the automaton universal?
+	/**
+	 * @brief Is the language of the automaton universal?
+	 * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level
+	 *  nor level 0.
+	 */
 	bool is_universal(
 		const Alphabet& alphabet, Run* cex = nullptr, const ParameterMap& params = {{"algorithm", "antichains"}}
 	) const;
-	/// Is the language of the automaton universal?
+	/// Is the language of the automaton universal? See the overload above.
 	bool is_universal(const Alphabet& alphabet, const ParameterMap& params) const;
 
 	/**
@@ -1663,7 +1669,8 @@ class Nft : public Automaton {
 	 * sequence of @c DONT_CARE symbols.
 	 * @return A newly created NFA with copied members from NFT with updated transitions; a plain copy when there is
 	 *  nothing to unwind.
-	 * @throw std::invalid_argument when the level vector does not cover all states or a level is out of range.
+	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, or a
+	 *  transition out of a state with a nonzero level reaches neither a higher level nor level 0.
 	 */
 	nfa::Nfa to_nfa_update_copy(
 		const utils::OrdVector<Symbol>& dont_care_symbol_replacements = {DONT_CARE},
@@ -2095,6 +2102,8 @@ Nft concatenate_nth_power(Nft nft_to_concatenate, unsigned power);
  * - "minimize": (TODO: unimplemented) "true"/"false" (whether to compute minimal deterministic automaton for classical
  * algorithm);
  * @return Complemented automaton.
+ * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level
+ *  nor level 0.
  */
 Nft complement(
 	const Nft& nft,
@@ -2120,6 +2129,8 @@ Nft complement(
  * - "minimize": (TODO: unimplemented) "true"/"false" (whether to compute minimal deterministic automaton for classical
  * algorithm);
  * @return Complemented automaton.
+ * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level
+ *  nor level 0.
  */
 Nft complement(
 	const Nft& nft,
@@ -2181,7 +2192,8 @@ Nft reduce(
  * - "algorithm": "naive", "antichains" (Default: "antichains")
  * @return True if @p smaller is included in @p bigger, false otherwise.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool is_included(
 	const Nft& smaller,
@@ -2205,7 +2217,8 @@ bool is_included(
  * - "algorithm": "naive", "antichains" (Default: "antichains")
  * @return True if @p smaller is included in @p bigger, false otherwise.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 inline bool is_included(
 	const Nft& smaller,
@@ -2230,7 +2243,8 @@ inline bool is_included(
  * - "algorithm": "naive", "antichains" (Default: "antichains")
  * @return True if @p lhs and @p rhs are equivalent, false otherwise.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool are_equivalent(
 	const Nft& lhs,
@@ -2260,7 +2274,8 @@ bool are_equivalent(
  * - "algorithm": "naive", "antichains" (Default: "antichains")
  * @return True if @p lhs and @p rhs are equivalent, false otherwise.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool are_equivalent(
 	const Nft& lhs,

@@ -7415,6 +7415,25 @@ TEST_CASE("mata::nft::Nft::unwind_jumps() validates level metadata") {
 		REQUIRE_THROWS_AS(nft.unwind_jumps(), std::invalid_argument);
 	}
 
+	SECTION("a transition back from the last level is rejected instead of unwound to a level that does not exist") {
+		// 2 -> 1 walks over levels 2 and 0 without stopping at a level-0 state; unwinding gave its inner state level 3.
+		Nft nft{Nft::with_levels({3, {0, 1, 2}}, 3, {0}, {0})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(2, 'a', 1);
+		nft.delta.add(2, 'a', 0);
+		REQUIRE_THROWS_AS(nft.unwind_jumps(), std::invalid_argument);
+		REQUIRE_THROWS_AS(nft.unwind_jumps_inplace({'a'}), std::invalid_argument);
+	}
+
+	SECTION("a transition that stays on its nonzero level is rejected") {
+		Nft nft{Nft::with_levels({2, {0, 1, 1}}, 3, {0}, {0})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(2, 'a', 0);
+		REQUIRE_THROWS_AS(nft.unwind_jumps(), std::invalid_argument);
+	}
+
 	SECTION("an empty transducer has trivially consistent levels") {
 		Nft nft{Nft::with_levels(2)};
 		CHECK(nft.unwind_jumps().is_lang_empty());
@@ -7487,6 +7506,34 @@ TEST_CASE("mata::nft inclusion and equivalence validate level metadata") {
 		out_of_range.delta.add(2, 'a', 3);
 		out_of_range.levels[2] = 3;
 		require_rejected(out_of_range);
+	}
+
+	SECTION("a transition that reaches neither a higher level nor level 0 is rejected") {
+		Nft same_level{valid};
+		same_level.delta.add(1, 'b', 1);
+		require_rejected(same_level);
+	}
+}
+
+TEST_CASE("mata::nft complement() and is_universal() accept only layered transducers") {
+	const OrdVector<Symbol> symbols{'a', 'b'};
+	const EnumAlphabet alphabet{symbols};
+	SECTION("a transition back from the last level is rejected") {
+		// Its complement used to hold a state on level 3 of 3, on which is_in_lang() crashed.
+		Nft wrapping{Nft::with_levels({3, {0, 1, 2}}, 3, {0}, {0})};
+		wrapping.delta.add(0, 'a', 1);
+		wrapping.delta.add(1, 'a', 2);
+		wrapping.delta.add(2, 'a', 1);
+		wrapping.delta.add(2, 'b', 0);
+		CHECK_THROWS_AS(complement(wrapping, symbols), std::invalid_argument);
+		CHECK_THROWS_AS(wrapping.is_universal(alphabet), std::invalid_argument);
+	}
+
+	SECTION("the complement of a transducer without initial states is layered and universal") {
+		Nft empty{Nft::with_levels(3)};
+		const Nft complemented{complement(empty, symbols)};
+		CHECK(complemented.is_universal(alphabet));
+		CHECK(complemented.is_in_lang({'a', 'b', 'a'}));
 	}
 }
 

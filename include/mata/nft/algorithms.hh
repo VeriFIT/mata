@@ -47,6 +47,8 @@ Nft minimize_brzozowski(const Nft& aut);
  * @param[in] minimize_during_determinization Whether the determinized automaton is computed by (Brzozowski)
  * minimization.
  * @return Complemented automaton.
+ * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level
+ *  nor level 0.
  */
 Nft complement_classical(
 	const Nft& aut, const utils::OrdVector<Symbol>& symbols, bool minimize_during_determinization = false
@@ -66,7 +68,8 @@ Nft complement_classical(
  * @return True if smaller language is included, i.e., if the final intersection of smaller complement of bigger is
  * empty.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool is_included_naive(
 	const Nft& smaller,
@@ -96,7 +99,8 @@ bool is_included_naive(
  * @return True if smaller language is included, i.e., if the final intersection of smaller complement of bigger is
  * empty.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool is_included_antichains(
 	const Nft& smaller,
@@ -119,7 +123,8 @@ bool is_included_antichains(
  *  of @c DONT_CARE.
  * @return True if smaller language is included.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool is_included_antichains_unwound(
 	const Nft& smaller,
@@ -148,6 +153,8 @@ bool is_universal_naive(const Nft& aut, const Alphabet& alphabet, Run* cex);
  * @param[in] alphabet Alphabet of the automaton
  * @param[out] cex Counterexample word which eventually breaks the universality
  * @return True if the automaton is universal, otherwise false.
+ * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level
+ *  nor level 0.
  */
 bool is_universal_antichains(const Nft& aut, const Alphabet& alphabet, Run* cex);
 

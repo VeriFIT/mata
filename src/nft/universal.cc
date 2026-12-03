@@ -13,6 +13,7 @@
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/nft.hh"
 #include "mata/utils/sparse-set.hh"
+#include "nft-internal.hh"
 
 using namespace mata::nft;
 using namespace mata::utils;
@@ -161,6 +162,7 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphab
 	//  only those on level 0 have to contain a final state.
 	Nft aut{nft};
 	aut.levels.resize(nft.num_of_states());
+	internal::validate_nft_levels(aut, "is_universal");
 	aut.unwind_jumps_inplace(alph_symbols, JumpMode::RepeatSymbol);
 
 	// check the initial state

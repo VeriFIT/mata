@@ -1143,46 +1143,6 @@ Nft mata::nft::simple_revert(const Nft& aut) { return revert(aut); }
 Nft mata::nft::somewhat_simple_revert(const Nft& aut) { return revert(aut); }
 
 namespace {
-/**
- * @brief Throw @c std::invalid_argument when @p aut is not layered between its level-zero boundaries.
- *
- * @c invert_levels() reads the segment between two level-zero states as a DAG whose levels strictly increase.
- *  A transition that leaves an inner state for a level that neither increases nor is the level-zero boundary
- *  closes a cycle through inner states; the path enumerator this construction replaced grew its stack on such
- *  an input until the allocation failed (#809), so the input is rejected before any work is done.
- */
-void validate_invert_levels_layering(const Nft& aut) {
-	const size_t num_of_states{aut.num_of_states()};
-	if (aut.levels.size() < num_of_states) {
-		throw std::invalid_argument(
-			"invert_levels: the level vector has " + std::to_string(aut.levels.size()) + " entries for " +
-			std::to_string(num_of_states) + " states"
-		);
-	}
-	for (State source{0}; source < num_of_states; ++source) {
-		const Level source_level{aut.levels[source]};
-		if (source_level >= aut.levels.num_of_levels) {
-			throw std::invalid_argument(
-				"invert_levels: state " + std::to_string(source) + " has level " + std::to_string(source_level) +
-				" outside [0, " + std::to_string(aut.levels.num_of_levels) + ")"
-			);
-		}
-		if (source_level == 0) { continue; }
-		for (const SymbolPost& symbol_post : aut.delta[source]) {
-			for (const State target : symbol_post.targets) {
-				if (aut.levels[target] != 0 && aut.levels[target] <= source_level) {
-					throw std::invalid_argument(
-						"invert_levels: the transition " + std::to_string(source) + " -> " + std::to_string(target) +
-						" leads from level " + std::to_string(source_level) + " to level " +
-						std::to_string(aut.levels[target]) +
-						"; a transition out of an inner state must reach a strictly higher level or level 0"
-					);
-				}
-			}
-		}
-	}
-}
-
 /// Key of an auxiliary @c JumpMode::AppendDontCares state: the mapped endpoints of the jump and its level.
 struct InvertedAuxKey {
 	State source;
@@ -1199,7 +1159,9 @@ struct InvertedAuxKeyHash {
 } // Anonymous namespace.
 
 Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
-	validate_invert_levels_layering(aut);
+	// A transition that does not increase the level closes a cycle through inner states, on which the path enumerator
+	//  this construction replaced grew its stack until the allocation failed (#809).
+	internal::validate_nft_levels(aut, "invert_levels");
 	const size_t num_of_states{aut.num_of_states()};
 	const size_t num_of_levels{aut.levels.num_of_levels};
 
