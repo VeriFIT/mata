@@ -193,9 +193,8 @@ directions regardless of the threshold.
 Worth revisiting only if a profile shows `std::__lower_bound` (or `Post::find()`) taking a real share of time,
 say 5% or more, on keys spread over posts of up to about 32 entries; [`tools/sample.py`](tools/sample.py) or
 [`tools/nft_sample.py`](tools/nft_sample.py) with the `stats` patch shows both. A program that adds transitions out
-of order or looks up `post(state, symbol)` in a loop could produce such searches. For searches that end at the back
-of a post, a scan from the back (as `Post::first_epsilon_it()` does) would be the variant to measure, not a forward
-one; it was not tried.
+of order or looks up `post(state, symbol)` in a loop could produce such searches. The scan from the back, the one
+variant that suits the searches at the end of a post, was tried in a follow-up and does not help either.
 
 ## Side findings
 
@@ -203,6 +202,35 @@ one; it was not tried.
   `EPSILON` or `DONT_CARE` (`EPSILON - 1`), which sort after every ordinary symbol, would produce that pattern; this
   is an inference, not verified.
 - `Post::first_epsilon_it()`, a linear scan from the back of a post, took 3.1% of the `param-inter` profile. The
-  product in `src/nfa/product.cc` calls it twice for every product state it takes off the worklist.
+  product in `src/nfa/product.cc` calls it twice for every product state it takes off the worklist. The annotated
+  samples sit on the first load of the post (its end pointer and last entry), so they are most likely the cache miss
+  of reaching the post, not the scan (inferred from the annotation, not measured with cache counters).
 - The `devel` index of this directory had the EXP-9 row split off the table by a blank line and a doubled pipe; fixed
   in the commit before this record.
+
+## Follow-up: scanning from the back, and the product's epsilon bound
+
+Base `093463b8`, the same machine and runners as above. Patches in [`patches/`](patches/):
+
+| variant           | change                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `back16`          | the early-exit scan runs from the back (`MATA_LINEAR_BACK`), up to 16 elements at every site  |
+| `back32`          | the same up to 32 elements                                                                    |
+| `postback32`      | the same in the posts of delta only                                                           |
+| `product-fwd-eps` | the product's merge stops at the first epsilon itself; no `first_epsilon_it()` scan before it |
+
+- **Microbenchmark** (`micro.cc` with `linear_count` replaced by the backward scan, 3 runs, median): keys at the end
+  of the range (the NFT pattern) take 0.59-0.98× of `std::lower_bound` from 2 to 64 elements; uniformly spread keys
+  0.80-1.06×. In isolation it beats both binary search and the forward scan wherever the NFT programs search.
+- **End to end, NFT** (seed 2, geometric mean vs `devel`, A/A at 0.997-1.002): `back16` 1.001, `back32` 0.999,
+  `postback32` 0.996 overall. `nft-apply-language` 0.989-0.990, `nft-apply-literal` 0.976-0.992 (0.01 s in total),
+  and `nft-apply-language-backward` again 1.013-1.020 slower, the same split as the forward scans.
+- **End to end, TACAS'24** (2208 instances): `back16` 1.001, `back32` 1.003, `postback32` 1.002 against A/A 0.998.
+  `product-fwd-eps` 1.007 overall, and slower where the product runs: `param-inter` 1.052 and
+  `param-inter-variadic` 1.038 (totals 1.055, 1.023). Likely, not verified: the miss of reaching the post only moves
+  to the merge, which then also tests every symbol against the epsilon bound.
+- **Correctness:** `back32` and `product-fwd-eps` pass the C++ unit tests in Release (667 test cases, 665 passed, 2
+  skipped); no `result` differed from `devel`.
+
+Both rejected: the backward scan wins the microbenchmark but the searches are too small a share of the time to
+show end to end, and `first_epsilon_it()` costs the first touch of the post, which any order of reading pays.

@@ -1,0 +1,63 @@
+From a1ae85e3771f0ce2acd5d1cfda8c14f874419f9c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Thu, 3 Dec 2026 12:20:44 +0100
+Subject: [PATCH] EXPERIMENT nfa: Find the epsilons of the product during the
+ merge instead of scanning back first
+
+---
+ src/nfa/product.cc | 20 +++++++++++++-------
+ 1 file changed, 13 insertions(+), 7 deletions(-)
+
+diff --git a/src/nfa/product.cc b/src/nfa/product.cc
+index a52b05850..fa3e370e8 100644
+--- a/src/nfa/product.cc
++++ b/src/nfa/product.cc
+@@ -110,12 +110,10 @@ Nfa internal::product(
+ 		// Compute classic product for current state pair.
+ 		const StatePost& lhs_state_post{lhs.delta[lhs_source]};
+ 		const StatePost& rhs_state_post{rhs.delta[rhs_source]};
+-		// A nullopt mode leaves no one-sided symbols, so EPSILON goes through the synchronized merge too.
+-		const StatePost::const_iterator lhs_symbols_end{
+-			first_epsilon.has_value() ? lhs_state_post.first_epsilon_it(*first_epsilon) : lhs_state_post.end()
+-		};
+-		const StatePost::const_iterator rhs_symbols_end{
+-			first_epsilon.has_value() ? rhs_state_post.first_epsilon_it(*first_epsilon) : rhs_state_post.end()
++		// EXPERIMENT: the merge stops at the first epsilon itself instead of scanning back from the end of each post
++		//  first, so a post is read from its front only. A nullopt mode leaves no one-sided symbols.
++		const auto is_symbol = [&first_epsilon](const Symbol symbol) {
++			return !first_epsilon.has_value() || symbol < *first_epsilon;
+ 		};
+ 
+ 		// Find all transitions that have the same symbol for the first and the second state of the processed pair, and
+@@ -123,15 +121,18 @@ Nfa internal::product(
+ 		//  posts are sorted by symbol, so a single two-pointer merge finds the shared symbols.
+ 		auto lhs_symbol_post{lhs_state_post.begin()};
+ 		auto rhs_symbol_post{rhs_state_post.begin()};
+-		while (lhs_symbol_post != lhs_symbols_end && rhs_symbol_post != rhs_symbols_end) {
++		while (lhs_symbol_post != lhs_state_post.end() && rhs_symbol_post != rhs_state_post.end()) {
+ 			if (lhs_symbol_post->symbol < rhs_symbol_post->symbol) {
++				if (!is_symbol(lhs_symbol_post->symbol)) { break; }
+ 				++lhs_symbol_post;
+ 				continue;
+ 			}
+ 			if (rhs_symbol_post->symbol < lhs_symbol_post->symbol) {
++				if (!is_symbol(rhs_symbol_post->symbol)) { break; }
+ 				++rhs_symbol_post;
+ 				continue;
+ 			}
++			if (!is_symbol(lhs_symbol_post->symbol)) { break; }
+ 
+ 			SymbolPost product_symbol_post{lhs_symbol_post->symbol};
+ 			product_symbol_post.targets.reserve(lhs_symbol_post->targets.size() * rhs_symbol_post->targets.size());
+@@ -149,6 +150,11 @@ Nfa internal::product(
+ 			++lhs_symbol_post;
+ 			++rhs_symbol_post;
+ 		}
++		// The merge stopped at the first epsilon of at least one side; the other one may still have symbols left.
++		auto lhs_symbols_end{lhs_symbol_post};
++		while (lhs_symbols_end != lhs_state_post.end() && is_symbol(lhs_symbols_end->symbol)) { ++lhs_symbols_end; }
++		auto rhs_symbols_end{rhs_symbol_post};
++		while (rhs_symbols_end != rhs_state_post.end() && is_symbol(rhs_symbols_end->symbol)) { ++rhs_symbols_end; }
+ 
+ 		// Add epsilon transitions, from lhs e-transitions.
+ 		// TODO: handling of epsilons might not be ideal, don't know, it would need some brain cycles to improve.

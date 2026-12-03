@@ -1,0 +1,282 @@
+From 0c5fca4d71d737cf1d6dabdf76a97d5cf51c722f Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Thu, 3 Dec 2026 07:43:01 +0100
+Subject: [PATCH 1/3] EXPERIMENT utils: Route sorted-container searches through
+ search_lower_bound
+
+Per-site thresholds MATA_LINEAR_{SET,POST,SMALL}_MAX (0: std::lower_bound, as on devel).
+---
+ include/mata/core/post.hh              |   6 +-
+ include/mata/utils/ord-vector.hh       | 107 ++++++++++++++++++++++++-
+ include/mata/utils/small-ord-vector.hh |   6 +-
+ 3 files changed, 109 insertions(+), 10 deletions(-)
+
+diff --git a/include/mata/core/post.hh b/include/mata/core/post.hh
+index 5c5ad9c83..bcd60a582 100644
+--- a/include/mata/core/post.hh
++++ b/include/mata/core/post.hh
+@@ -564,9 +564,9 @@ class Post : utils::OrdVector<E, A> {
+ 
+   private:
+ 	template <typename It> static It find_(It begin, It end, const utils::ArgOf<Key> key) {
+-		const auto it = std::lower_bound(begin, end, key, [](const Entry& entry, const utils::ArgOf<Key> k) {
+-			return entry.key() < k;
+-		});
++		const auto it = utils::search_lower_bound<utils::SearchSite::post_find>(
++			begin, end, key, [](const Entry& entry, const utils::ArgOf<Key> k) { return entry.key() < k; }
++		);
+ 		return (it == end || it->key() != key) ? end : it;
+ 	}
+ }; // class mata::posts::Post.
+diff --git a/include/mata/utils/ord-vector.hh b/include/mata/utils/ord-vector.hh
+index 12bc4e567..eec48475c 100644
+--- a/include/mata/utils/ord-vector.hh
++++ b/include/mata/utils/ord-vector.hh
+@@ -15,6 +15,100 @@
+ #include "assert.hh"
+ #include "utils.hh"
+ 
++// EXPERIMENT: linear search below a per-site size threshold; 0 keeps std::lower_bound everywhere.
++#ifndef MATA_LINEAR_SET_MAX
++	#define MATA_LINEAR_SET_MAX 0
++#endif
++#ifndef MATA_LINEAR_POST_MAX
++	#define MATA_LINEAR_POST_MAX 0
++#endif
++#ifndef MATA_LINEAR_SMALL_MAX
++	#define MATA_LINEAR_SMALL_MAX 0
++#endif
++// EXPERIMENT: 1 = the linear scan counts the elements below the key without an early exit (branch-free).
++#ifndef MATA_LINEAR_COUNT
++	#define MATA_LINEAR_COUNT 0
++#endif
++
++#ifdef MATA_SEARCH_STATS
++	#include <bit>
++	#include <cstdio>
++	#include <cstdlib>
++#endif
++
++namespace mata::utils {
++
++/// EXPERIMENT: the call sites of @c search_lower_bound, each with its own threshold.
++enum class SearchSite : int { set_find, set_insert, post_find, post_insert, small_find, small_insert, small_merge };
++
++template <SearchSite S>
++inline constexpr std::ptrdiff_t linear_search_max =
++	(S == SearchSite::set_find || S == SearchSite::set_insert)	   ? MATA_LINEAR_SET_MAX
++	: (S == SearchSite::post_find || S == SearchSite::post_insert) ? MATA_LINEAR_POST_MAX
++																   : MATA_LINEAR_SMALL_MAX;
++
++#ifdef MATA_SEARCH_STATS
++/// EXPERIMENT: histogram of searched range sizes and found positions per site, appended at exit to the file named
++///  by the environment variable MATA_SEARCH_STATS.
++struct SearchStats {
++	static constexpr int sites{7};
++	static constexpr int buckets{80};
++	unsigned long long calls[sites][buckets]{};
++	unsigned long long positions[sites][buckets]{};
++	static int bucket(const std::ptrdiff_t n) {
++		if (n <= 64) { return static_cast<int>(n); }
++		return std::min(buckets - 1, 65 + static_cast<int>(std::bit_width(static_cast<size_t>(n - 1))) - 7);
++	}
++	void record(const SearchSite site, const std::ptrdiff_t n, const std::ptrdiff_t position) {
++		const int b{bucket(n)};
++		++calls[static_cast<int>(site)][b];
++		positions[static_cast<int>(site)][b] += static_cast<unsigned long long>(position);
++	}
++	~SearchStats() {
++		const char* const path{std::getenv("MATA_SEARCH_STATS")};
++		if (path == nullptr) { return; }
++		FILE* const out{std::fopen(path, "a")};
++		if (out == nullptr) { return; }
++		for (int s{0}; s < sites; ++s) {
++			for (int b{0}; b < buckets; ++b) {
++				if (calls[s][b] != 0) { std::fprintf(out, "%d %d %llu %llu\n", s, b, calls[s][b], positions[s][b]); }
++			}
++		}
++		std::fclose(out);
++	}
++};
++inline SearchStats search_stats{};
++#endif
++
++/// EXPERIMENT: @c std::lower_bound, but a linear scan when the range has at most @c linear_search_max<S> elements.
++template <SearchSite S, class It, class T, class Comp = std::less<>>
++It search_lower_bound(It first, const It last, const T& value, Comp comp = {}) {
++#ifdef MATA_SEARCH_STATS
++	const It begin{first};
++	const auto record = [&](const It result) {
++		search_stats.record(S, last - begin, result - begin);
++		return result;
++	};
++#else
++	const auto record = [](const It result) { return result; };
++#endif
++	if constexpr (linear_search_max<S> > 0) {
++		if (last - first <= linear_search_max<S>) {
++			if constexpr (MATA_LINEAR_COUNT != 0) {
++				std::ptrdiff_t below{0};
++				for (It it{first}; it != last; ++it) { below += comp(*it, value) ? 1 : 0; }
++				return record(first + below);
++			} else {
++				while (first != last && comp(*first, value)) { ++first; }
++				return record(first);
++			}
++		}
++	}
++	return record(std::lower_bound(first, last, value, comp));
++}
++
++} // namespace mata::utils
++
+ namespace mata::utils {
+ 
+ template <class Key, class Allocator = std::allocator<Key>> class OrdVector;
+@@ -74,6 +168,11 @@ template <class Key, class Allocator> class OrdVector {
+   private:
+ 	// Private data members
+ 	VectorType vec_;
++	// EXPERIMENT: an OrdVector of numbers is a state set, any other one holds the entries of a post.
++	static constexpr SearchSite find_site{std::is_arithmetic_v<Key> ? SearchSite::set_find : SearchSite::post_find};
++	static constexpr SearchSite insert_site{
++		std::is_arithmetic_v<Key> ? SearchSite::set_insert : SearchSite::post_insert
++	};
+ 
+ 	// Private methods
+ 	bool is_sorted() const { return mata::utils::is_sorted(vec_); }
+@@ -196,7 +295,7 @@ template <class Key, class Allocator> class OrdVector {
+ 
+ 		// An append fast path for keys above the maximum and a branchless lower bound were measured without an
+ 		//  end-to-end gain: see EXP-1 in docs/experiments/.
+-		auto pos = std::lower_bound(vec_.begin(), vec_.end(), x);
++		auto pos = search_lower_bound<insert_site>(vec_.begin(), vec_.end(), x);
+ 		bool inserted{false};
+ 		if (pos == vec_.end() || x < *pos) { // lower_bound gives !(*pos < x), so `x < *pos` is the only way to differ.
+ 			pos = vec_.insert(pos, x);
+@@ -218,7 +317,7 @@ template <class Key, class Allocator> class OrdVector {
+ 	std::pair<iterator, bool> insert(Key&& x) {
+ 		MATA_EXPENSIVE_ASSERT(is_sorted());
+ 
+-		auto pos = std::lower_bound(vec_.begin(), vec_.end(), x);
++		auto pos = search_lower_bound<insert_site>(vec_.begin(), vec_.end(), x);
+ 		bool inserted{false};
+ 		if (pos == vec_.end() || x < *pos) { // lower_bound gives !(*pos < x), so `x < *pos` is the only way to differ.
+ 			pos = vec_.insert(pos, std::move(x));
+@@ -279,7 +378,7 @@ template <class Key, class Allocator> class OrdVector {
+ 	const_iterator find(const Key& key) const {
+ 		MATA_EXPENSIVE_ASSERT(is_sorted());
+ 
+-		auto it = std::lower_bound(vec_.begin(), vec_.end(), key);
++		auto it = search_lower_bound<find_site>(vec_.begin(), vec_.end(), key);
+ 		if (it == vec_.end() || key < *it) { return vec_.end(); }
+ 		return it;
+ 	}
+@@ -287,7 +386,7 @@ template <class Key, class Allocator> class OrdVector {
+ 	iterator find(const Key& key) {
+ 		MATA_EXPENSIVE_ASSERT(is_sorted());
+ 
+-		auto it = std::lower_bound(vec_.begin(), vec_.end(), key);
++		auto it = search_lower_bound<find_site>(vec_.begin(), vec_.end(), key);
+ 		if (it == vec_.end() || key < *it) { return vec_.end(); }
+ 		return it;
+ 	}
+diff --git a/include/mata/utils/small-ord-vector.hh b/include/mata/utils/small-ord-vector.hh
+index 89fcd518e..a91cb99b6 100644
+--- a/include/mata/utils/small-ord-vector.hh
++++ b/include/mata/utils/small-ord-vector.hh
+@@ -143,7 +143,7 @@ class SmallOrdVector {
+ 		MATA_ASSERT(is_sorted_unique());
+ 		const Key* const first{data()};
+ 		const Key* const last{first + size()};
+-		const Key* const it{std::lower_bound(first, last, key)};
++		const Key* const it{search_lower_bound<SearchSite::small_find>(first, last, key)};
+ 		return (it != last && *it == key) ? it : last;
+ 	}
+ 	iterator find(const Key key) { return const_cast<iterator>(std::as_const(*this).find(key)); }
+@@ -163,7 +163,7 @@ class SmallOrdVector {
+ 		}
+ 		// Returned as the mutable 'iterator' of the pair below, which the check does not follow.
+ 		// NOLINTNEXTLINE(misc-const-correctness)
+-		Key* pos{std::lower_bound(data(), data() + n, key)};
++		Key* pos{search_lower_bound<SearchSite::small_insert>(data(), data() + n, key)};
+ 		if (*pos == key) { return {pos, false}; }
+ 		const auto index{static_cast<size_type>(pos - data())};
+ 		if (n == capacity()) { reallocate(grown_capacity(n + 1)); }
+@@ -193,7 +193,7 @@ class SmallOrdVector {
+ 		const Key* const rhs_end{rhs + keys.size()};
+ 		size_type union_size{n};
+ 		while (rhs != rhs_end) {
+-			lhs = std::lower_bound(lhs, lhs_end, *rhs);
++			lhs = search_lower_bound<SearchSite::small_merge>(lhs, lhs_end, *rhs);
+ 			if (lhs == lhs_end) {
+ 				union_size += static_cast<size_type>(rhs_end - rhs);
+ 				break;
+
+From 1521955961d3aa99c20e9df48fe53499491e9b14 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Thu, 3 Dec 2026 12:03:03 +0100
+Subject: [PATCH 2/3] EXPERIMENT utils: Option to run the early-exit linear
+ scan from the back (MATA_LINEAR_BACK)
+
+---
+ include/mata/utils/ord-vector.hh | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/include/mata/utils/ord-vector.hh b/include/mata/utils/ord-vector.hh
+index eec48475c..deb82e8aa 100644
+--- a/include/mata/utils/ord-vector.hh
++++ b/include/mata/utils/ord-vector.hh
+@@ -29,6 +29,10 @@
+ #ifndef MATA_LINEAR_COUNT
+ 	#define MATA_LINEAR_COUNT 0
+ #endif
++// EXPERIMENT: 1 = the early-exit linear scan runs from the back (keys mostly at or behind the last element).
++#ifndef MATA_LINEAR_BACK
++	#define MATA_LINEAR_BACK 0
++#endif
+ 
+ #ifdef MATA_SEARCH_STATS
+ 	#include <bit>
+@@ -99,8 +103,14 @@ It search_lower_bound(It first, const It last, const T& value, Comp comp = {}) {
+ 				for (It it{first}; it != last; ++it) { below += comp(*it, value) ? 1 : 0; }
+ 				return record(first + below);
+ 			} else {
+-				while (first != last && comp(*first, value)) { ++first; }
+-				return record(first);
++				if constexpr (MATA_LINEAR_BACK != 0) {
++					It result{last};
++					while (result != first && !comp(*(result - 1), value)) { --result; }
++					return record(result);
++				} else {
++					while (first != last && comp(*first, value)) { ++first; }
++					return record(first);
++				}
+ 			}
+ 		}
+ 	}
+
+From c39ee5b5866596ade566284e5c2083701b9bf53d Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Thu, 3 Dec 2026 12:03:03 +0100
+Subject: [PATCH 3/3] EXPERIMENT utils: Backward linear search up to 32 entries
+ in the posts of delta only
+
+---
+ include/mata/utils/ord-vector.hh | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/include/mata/utils/ord-vector.hh b/include/mata/utils/ord-vector.hh
+index deb82e8aa..a9e7204bc 100644
+--- a/include/mata/utils/ord-vector.hh
++++ b/include/mata/utils/ord-vector.hh
+@@ -15,6 +15,9 @@
+ #include "assert.hh"
+ #include "utils.hh"
+ 
++// EXPERIMENT variant: backward linear search up to 32 entries in the posts of delta only.
++#define MATA_LINEAR_POST_MAX 32
++#define MATA_LINEAR_BACK 1
+ // EXPERIMENT: linear search below a per-site size threshold; 0 keeps std::lower_bound everywhere.
+ #ifndef MATA_LINEAR_SET_MAX
+ 	#define MATA_LINEAR_SET_MAX 0
