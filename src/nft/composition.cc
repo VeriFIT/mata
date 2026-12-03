@@ -3644,10 +3644,18 @@ class DirectGeneralComposer {
 			next_steps.erase(duplicates_begin, duplicates_end);
 			std::swap(steps, next_steps);
 		}
-		for (const Step& step : steps) {
-			if (const std::optional<RunEnd> end{run_of_move(step.symbol, step.lhs, step.rhs, position, mode)}) {
-				moves_.emplace_back(step.symbol, intern_run_end(*end, mode));
+		if (follows_runs_ && position != num_of_positions_ && jump_mode_ != JumpMode::NoJump) {
+			for (const Step& step : steps) {
+				if (const std::optional<RunEnd> end{
+						follow_run_of_move(step.symbol, step.lhs, step.rhs, position, mode)
+					}) {
+					moves_.emplace_back(step.symbol, intern_run_end(*end, mode));
+				}
 			}
+			return;
+		}
+		for (const Step& step : steps) {
+			moves_.emplace_back(step.symbol, intern_run_end({step.lhs, step.rhs, position}, mode));
 		}
 	}
 
