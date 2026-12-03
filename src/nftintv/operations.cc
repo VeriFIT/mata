@@ -57,23 +57,29 @@ std::vector<std::shared_ptr<Alphabet>> expand_level_alphabets(const std::span<co
 
 } // namespace
 
+// Symbol-blind: the relations are only shifted and appended, so no widening is needed.
 NftIntv union_nondet(const NftIntv& lhs, const NftIntv& rhs) {
-	return NftIntv::from_nft(nft::union_nondet(lhs.to_nft(), rhs.to_nft()));
+	NftIntv result{lhs};
+	result.unite_nondet_with(rhs);
+	return result;
 }
 
 NftIntv union_nondet(NftIntv&& lhs, const NftIntv& rhs) {
-	nft::Nft widened_lhs{lhs.to_nft()};
-	const nft::Nft widened_rhs{rhs.to_nft()};
+	// Aliased operands: copy `rhs` before `lhs` is consumed.
+	if (&lhs == &rhs) { return union_nondet(std::move(lhs), NftIntv{rhs}); }
+	NftIntv result{std::move(lhs)};
 	lhs.clear();
-	return NftIntv::from_nft(nft::union_nondet(std::move(widened_lhs), widened_rhs));
+	result.unite_nondet_with(rhs);
+	return result;
 }
 
 NftIntv union_nondet(NftIntv&& lhs, NftIntv&& rhs) {
-	nft::Nft widened_lhs{lhs.to_nft()};
-	nft::Nft widened_rhs{rhs.to_nft()};
+	if (&lhs == &rhs) { return union_nondet(std::move(lhs), NftIntv{rhs}); }
+	NftIntv result{std::move(lhs)};
 	lhs.clear();
+	result.unite_nondet_with(std::move(rhs));
 	rhs.clear();
-	return NftIntv::from_nft(nft::union_nondet(std::move(widened_lhs), std::move(widened_rhs)));
+	return result;
 }
 
 NftIntv intersection(

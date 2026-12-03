@@ -29,11 +29,12 @@ using nft::CompositionNormalization;
  */
 ///@{
 
-/// Nondeterministic union, without adding epsilon transitions. See @c mata::nft::union_nondet().
+/// Nondeterministic union, without adding epsilon transitions. See @c mata::nft::union_nondet(). Symbol-blind: the
+///  relations are shifted and appended without widening.
 NftIntv union_nondet(const NftIntv& lhs, const NftIntv& rhs);
-/// Union consuming @p lhs, which is left valid and empty. Aliased operands are widened before either is cleared.
+/// Union consuming @p lhs, which is left valid and empty. Aliased operands are copied before either is cleared.
 NftIntv union_nondet(NftIntv&& lhs, const NftIntv& rhs);
-/// Union consuming both operands, which are left valid and empty. Aliased operands are widened before being cleared.
+/// Union consuming both operands, which are left valid and empty. Aliased operands are copied before being cleared.
 NftIntv union_nondet(NftIntv&& lhs, NftIntv&& rhs);
 
 /**
