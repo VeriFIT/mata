@@ -23,6 +23,9 @@ using StateRenaming = nfa::StateRenaming;
 using Targets = mata::SmallStateSet;
 
 using mata::EPSILON;
+/// The NFT wildcard value. It is also a boundary between interval entries, so an NFT's explicit DONT_CARE singleton
+///  is preserved by conversion. In an NFA the value remains an ordinary singleton symbol.
+inline constexpr Symbol DONT_CARE{EPSILON - 1};
 
 /**
  * @brief The symbols from @c lo to @c hi, both inclusive. A single symbol @c a is @c [a, a].

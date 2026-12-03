@@ -52,14 +52,15 @@ TEST_CASE("mata::nfaintv::IntervalPost add and remove keep the invariants") {
 		IntervalPost post;
 		post.add({EPSILON - 2, EPSILON - 1}, 3);
 		post.add(Interval{EPSILON}, 3);
-		// Equal targets, touching, but EPSILON never joins an ordinary interval.
+		// The explicitly added wide label may cover DONT_CARE, but EPSILON must not join it. Subsequent edits preserve
+		// DONT_CARE as its own boundary too.
 		REQUIRE(post.size() == 2);
 		CHECK(post.check_invariants());
 		CHECK(post.find(EPSILON - 1)->contains(3));
 		CHECK(post.find(EPSILON)->contains(3));
 		post.remove(Interval{EPSILON - 1}, 3);
 		post.add(Interval{EPSILON - 1}, 3);
-		CHECK(post.size() == 2);
+		CHECK(post.size() == 3);
 		CHECK_THROWS_AS(post.add({EPSILON - 1, EPSILON}, 3), std::invalid_argument);
 
 		IntervalPost appended;
@@ -67,6 +68,21 @@ TEST_CASE("mata::nfaintv::IntervalPost add and remove keep the invariants") {
 		appended.append(Interval{EPSILON}, Targets{1});
 		CHECK(appended.size() == 2);
 		CHECK(appended.check_invariants());
+	}
+
+	SECTION("DONT_CARE is not swallowed by a touching interval") {
+		IntervalPost post;
+		post.add({EPSILON - 3, EPSILON - 2}, 3);
+		post.add(Interval{DONT_CARE}, 3);
+		REQUIRE(post.size() == 2);
+		CHECK(post.check_invariants());
+		post.remove(Interval{DONT_CARE}, 3);
+		post.add(Interval{DONT_CARE}, 3);
+		CHECK(post.size() == 2);
+		CHECK(post.check_invariants());
+		// An interval explicitly covering the value can still exist; its boundaries are simply not coalesced.
+		post.add({0, DONT_CARE}, 4);
+		CHECK(post.check_invariants());
 	}
 
 	SECTION("random operations against a per-symbol oracle") {
