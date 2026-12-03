@@ -16,9 +16,11 @@
 namespace mata::nfaintv {
 
 namespace internal {
-/// Can an entry ending at @p hi absorb one starting at @p lo? Only if they touch and @p lo is not @c EPSILON, which
-///  never shares an interval with an ordinary symbol.
-constexpr bool touches(const Symbol hi, const uint64_t lo) { return uint64_t{hi} + 1 == lo && lo != EPSILON; }
+/// Can an entry ending at @p hi absorb one starting at @p lo? Only if they touch and @p lo is not an explicit
+///  special label (@c EPSILON or @c DONT_CARE), which must not be swallowed by an ordinary neighbouring interval.
+constexpr bool touches(const Symbol hi, const uint64_t lo) {
+	return uint64_t{hi} + 1 == lo && lo != EPSILON && lo != DONT_CARE;
+}
 } // namespace internal
 
 /**
