@@ -129,23 +129,6 @@ Simlib::Util::BinaryRelation algorithms::compute_relation(const NftIntv& aut, co
 	return nft_algorithms::compute_relation(aut.to_nft(), params);
 }
 
-NftIntv algorithms::product(
-	const NftIntv& lhs,
-	const NftIntv& rhs,
-	const std::function<bool(State, State)>& final_condition,
-	std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>>* const product_map,
-	const JumpMode jump_mode,
-	const State lhs_first_aux_state,
-	const State rhs_first_aux_state
-) {
-	return NftIntv::from_nft(
-		nft_algorithms::product(
-			lhs.to_nft(), rhs.to_nft(), final_condition, product_map, jump_mode, lhs_first_aux_state,
-			rhs_first_aux_state
-		)
-	);
-}
-
 NftIntv algorithms::composition_product(
 	const NftIntv& lhs,
 	const NftIntv& rhs,

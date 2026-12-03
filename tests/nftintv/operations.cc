@@ -4,10 +4,15 @@
 
 #include "mata/nftintv/operations.hh"
 #include "mata/alphabet.hh"
+#include "mata/nft/algorithms.hh"
+#include "mata/nftintv/algorithms.hh"
 #include "mata/nftintv/builder.hh"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <functional>
+#include <random>
+#include <set>
 #include <span>
 #include <sstream>
 #include <string>
@@ -94,6 +99,101 @@ const std::vector<Interval>& abc_xyz() {
 	return alphabet;
 }
 
+/// The keys of @p map whose states share a level: in the NFT product, exactly the pairs that are not pending.
+std::set<std::pair<State, State>> same_level_pairs(const ProductMap& map, const NftIntv& lhs, const NftIntv& rhs) {
+	std::set<std::pair<State, State>> pairs{};
+	for (const auto& [pair, state] : map) {
+		if (lhs.levels[pair.first] == rhs.levels[pair.second]) { pairs.insert(pair); }
+	}
+	return pairs;
+}
+
+/// Checks the interval product @p actual against the NFT product @p expected of the widened operands: equal
+///  languages under @p jump_mode, the same pairs that are not pending, and product states for the other mapped pairs
+///  that the NFT product also has.
+void check_product(
+	const NftIntv& lhs,
+	const NftIntv& rhs,
+	const NftIntv& actual,
+	const ProductMap& actual_map,
+	const Nft& expected,
+	const ProductMap& expected_map,
+	const JumpMode jump_mode,
+	const std::function<bool(State, State)>& final_condition,
+	const mata::Alphabet* const alphabet = nullptr
+) {
+	CHECK(nft::are_equivalent(actual.to_nft(), expected, alphabet, jump_mode));
+	CHECK(same_level_pairs(actual_map, lhs, rhs) == same_level_pairs(expected_map, lhs, rhs));
+	for (const auto& [pair, state] : actual_map) {
+		CHECK(expected_map.contains(pair));
+		REQUIRE(state < actual.num_of_states());
+		CHECK(actual.final.contains(state) == final_condition(pair.first, pair.second));
+	}
+}
+
+constexpr Symbol RANDOM_SYMBOLS{10};
+
+/**
+ * @brief A random interval NFT over the symbols below @c RANDOM_SYMBOLS, with wide, adjacent and singleton intervals.
+ * @param[in] jumps Whether transitions may skip levels; each such transition is a RepeatSymbol jump.
+ * @param[in] specials Whether DONT_CARE and EPSILON label transitions too.
+ * @param[in] inner_finals Whether states off level 0 may be final.
+ */
+NftIntv random_aut(
+	std::mt19937& rng, const size_t num_of_levels, const bool jumps, const bool specials, const bool inner_finals
+) {
+	const size_t per_level{2 + rng() % 2};
+	std::vector<Level> levels{};
+	for (size_t level{0}; level < num_of_levels; ++level) {
+		levels.insert(levels.end(), per_level, static_cast<Level>(level));
+	}
+	NftIntv aut{NftIntv::with_levels(Levels{num_of_levels, levels}, levels.size())};
+	const auto state_on{[&](const size_t level) { return static_cast<State>(level * per_level + rng() % per_level); }};
+	aut.initial.insert(0);
+	if (rng() % 3 == 0) { aut.initial.insert(1); }
+	for (State state{0}; state < levels.size(); ++state) {
+		if ((levels[state] == 0 || inner_finals) && rng() % 3 == 0) { aut.final.insert(state); }
+	}
+	if (aut.final.empty()) { aut.final.insert(state_on(0)); }
+	for (State state{0}; state < levels.size(); ++state) {
+		const size_t level{levels[state]};
+		for (size_t n{rng() % 4}; n > 0; --n) {
+			size_t target_level{(level + 1) % num_of_levels};
+			// The levels a jump can reach: above the next one, or level 0 after the last.
+			const size_t num_of_jump_levels{num_of_levels - level - 1};
+			if (jumps && num_of_jump_levels > 0 && rng() % 3 == 0) {
+				const size_t pick{rng() % num_of_jump_levels};
+				target_level = pick == 0 ? 0 : level + 1 + pick;
+			}
+			const Symbol lo{static_cast<Symbol>(rng() % RANDOM_SYMBOLS)};
+			Interval label{};
+			switch (rng() % (specials ? 7 : 5)) {
+				case 0:
+				case 1:
+					label = {lo, static_cast<Symbol>(lo + rng() % (RANDOM_SYMBOLS - lo))};
+					break;
+				case 2:
+					label = Interval{lo};
+					break;
+				case 3:
+					label = {lo, std::min<Symbol>(lo + 1, RANDOM_SYMBOLS - 1)};
+					break;
+				case 4:
+					label = {0, RANDOM_SYMBOLS - 1};
+					break;
+				case 5:
+					label = Interval{DONT_CARE};
+					break;
+				default:
+					label = Interval{EPSILON};
+					break;
+			}
+			aut.add_transition(state, label, state_on(target_level));
+		}
+	}
+	return aut;
+}
+
 } // namespace
 
 TEST_CASE("mata::nftintv::union_nondet copying, consuming and aliased overloads") {
@@ -122,12 +222,16 @@ TEST_CASE("mata::nftintv::union_nondet copying, consuming and aliased overloads"
 TEST_CASE("mata::nftintv::intersection preserves copies, wildcards and EPSILON") {
 	const NftIntv copied{copy_aut('a', 'c')};
 	const NftIntv pairs{independent_pairs('a', 'c')};
+	const auto both_final{[&](const State l, const State r) {
+		return copied.final.contains(l) && pairs.final.contains(r);
+	}};
 	ProductMap product{};
 	ProductMap expected_product{};
 	const Nft expected{nft::intersection(copied.to_nft(), pairs.to_nft(), &expected_product)};
 	const NftIntv result{intersection(copied, pairs, &product)};
-	CHECK(same_structure(result, expected));
-	CHECK(product == expected_product);
+	check_product(copied, pairs, result, product, expected, expected_product, JumpMode::RepeatSymbol, both_final);
+	// The copy region becomes one jump: no pending state is left in the product.
+	CHECK(result.num_of_states() < expected.num_of_states());
 
 	const Nft concrete{result.to_nft()};
 	CHECK(concrete.is_in_lang_by_levels({Word{'a'}, Word{'a'}}));
@@ -150,6 +254,105 @@ TEST_CASE("mata::nftintv::intersection preserves copies, wildcards and EPSILON")
 	const NftIntv padded{epsilon_aut()};
 	CHECK(padded.to_nft().is_in_lang_by_levels({Word{'a'}, Word{}}));
 	CHECK(same_structure(intersection(padded, padded), nft::intersection(padded.to_nft(), padded.to_nft())));
+}
+
+TEST_CASE("mata::nftintv::intersection of overlapping jump regions") {
+	// Three levels. lhs: a jump over [a, f] from level 0, or [b, h] then a jump over [c, k] from level 1.
+	NftIntv lhs{NftIntv::with_levels(Levels{3, {0, 1, 0}}, 3, {0}, {2})};
+	lhs.add_transition(0, {'a', 'f'}, 2);
+	lhs.add_transition(0, {'b', 'h'}, 1);
+	lhs.add_transition(1, {'c', 'k'}, 2);
+	// rhs: [d, z] then a jump over [a, e] from level 1; or a jump over [e, g] from level 0 to level 2, then DONT_CARE.
+	NftIntv rhs{NftIntv::with_levels(Levels{3, {0, 1, 0, 2}}, 4, {0}, {2})};
+	rhs.add_transition(0, {'d', 'z'}, 1);
+	rhs.add_transition(1, {'a', 'e'}, 2);
+	rhs.add_transition(0, {'e', 'g'}, 3);
+	rhs.add_transition(3, DONT_CARE, 2);
+	const auto both_final{[&](const State l, const State r) { return lhs.final.contains(l) && rhs.final.contains(r); }};
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+		ProductMap actual_map{};
+		ProductMap expected_map{};
+		const NftIntv actual{intersection(lhs, rhs, &actual_map, jump_mode)};
+		const Nft expected{nft::intersection(lhs.to_nft(), rhs.to_nft(), &expected_map, jump_mode)};
+		check_product(lhs, rhs, actual, actual_map, expected, expected_map, jump_mode, both_final);
+	}
+	const Nft repeated{intersection(lhs, rhs).to_nft()};
+	// Both jumps from level 0: one symbol of [e, f] on all levels.
+	CHECK(repeated.is_in_lang_by_levels({Word{'e'}, Word{'e'}, Word{'e'}}));
+	CHECK_FALSE(repeated.is_in_lang_by_levels({Word{'e'}, Word{'f'}, Word{'f'}}));
+	// [d, z] then the rhs jump over [a, e], against the lhs jump or [b, h] then the lhs jump over [c, k].
+	CHECK(repeated.is_in_lang_by_levels({Word{'d'}, Word{'d'}, Word{'d'}}));
+	CHECK(repeated.is_in_lang_by_levels({Word{'d'}, Word{'e'}, Word{'e'}}));
+	CHECK_FALSE(repeated.is_in_lang_by_levels({Word{'d'}, Word{'d'}, Word{'e'}}));
+	// [b, h] and the lhs jump from level 1 against the rhs jump to level 2 and DONT_CARE: one symbol of [e, g].
+	CHECK(repeated.is_in_lang_by_levels({Word{'g'}, Word{'g'}, Word{'g'}}));
+	CHECK_FALSE(repeated.is_in_lang_by_levels({Word{'g'}, Word{'f'}, Word{'f'}}));
+}
+
+TEST_CASE("mata::nftintv::intersection and algorithms::product agree with the NFT product on random operands") {
+	std::mt19937 rng{20'261'203};
+	OrdVector<Symbol> symbols{};
+	for (Symbol symbol{0}; symbol < RANDOM_SYMBOLS; ++symbol) { symbols.insert(symbol); }
+	const EnumAlphabet alphabet{symbols};
+	for (size_t iteration{0}; iteration < 600; ++iteration) {
+		const size_t num_of_levels{2 + iteration % 2};
+		const bool jumps{iteration % 5 != 0};
+		const bool specials{iteration % 3 != 0};
+		const bool inner_finals{iteration % 4 == 1};
+		const NftIntv lhs{random_aut(rng, num_of_levels, jumps, specials, inner_finals)};
+		const NftIntv rhs{random_aut(rng, num_of_levels, jumps, specials, inner_finals)};
+		const auto both_final{[&](const State l, const State r) {
+			return lhs.final.contains(l) && rhs.final.contains(r);
+		}};
+		const auto either_final{[&](const State l, const State r) {
+			return lhs.final.contains(l) || rhs.final.contains(r);
+		}};
+		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+			CAPTURE(iteration, static_cast<int>(jump_mode));
+			ProductMap actual_map{};
+			ProductMap expected_map{};
+			const NftIntv actual{intersection(lhs, rhs, &actual_map, jump_mode)};
+			const Nft expected{nft::intersection(lhs.to_nft(), rhs.to_nft(), &expected_map, jump_mode)};
+			check_product(lhs, rhs, actual, actual_map, expected, expected_map, jump_mode, both_final, &alphabet);
+			// Without jumps nothing is pending, and the product is the NFT one, state numbers included.
+			if (!jumps) { CHECK(same_structure(actual, expected)); }
+
+			// An either-final condition makes pending pairs inside regions final in the NFT product.
+			ProductMap actual_either_map{};
+			ProductMap expected_either_map{};
+			const NftIntv actual_either{algorithms::product(lhs, rhs, either_final, &actual_either_map, jump_mode)};
+			const Nft expected_either{
+				nft::algorithms::product(lhs.to_nft(), rhs.to_nft(), either_final, &expected_either_map, jump_mode)
+			};
+			check_product(
+				lhs, rhs, actual_either, actual_either_map, expected_either, expected_either_map, jump_mode,
+				either_final, &alphabet
+			);
+		}
+	}
+}
+
+TEST_CASE("mata::nftintv::intersection and algorithms::product of empty operands") {
+	std::mt19937 rng{20'261'204};
+	const NftIntv aut{random_aut(rng, 3, true, true, false)};
+	NftIntv no_final{aut};
+	no_final.final.clear();
+	const NftIntv no_states{NftIntv::with_levels(3)};
+	for (const NftIntv* const empty : std::vector<const NftIntv*>{&no_final, &no_states}) {
+		ProductMap map{};
+		const NftIntv lhs_empty{intersection(*empty, aut, &map)};
+		CHECK(lhs_empty.num_of_states() == 0);
+		CHECK(lhs_empty.levels.num_of_levels == 3);
+		CHECK(map.empty());
+		CHECK(intersection(aut, *empty).num_of_states() == 0);
+		const auto both_final{[&](const State l, const State r) {
+			return empty->final.contains(l) && aut.final.contains(r);
+		}};
+		const NftIntv product{algorithms::product(*empty, aut, both_final)};
+		CHECK(product.to_nft().is_lang_empty());
+		if (empty == &no_states) { CHECK(product.num_of_states() == 0); }
+	}
+	CHECK_THROWS_AS(intersection(aut, NftIntv::with_levels(2)), std::invalid_argument);
 }
 
 TEST_CASE("mata::nftintv::compose vector and single-level overloads") {
