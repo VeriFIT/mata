@@ -11,6 +11,7 @@
 #include <map>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <vector>
 
 using namespace mata::nfaintv;
@@ -51,9 +52,21 @@ TEST_CASE("mata::nfaintv::IntervalPost add and remove keep the invariants") {
 		IntervalPost post;
 		post.add({EPSILON - 2, EPSILON - 1}, 3);
 		post.add(Interval{EPSILON}, 3);
+		// Equal targets, touching, but EPSILON never joins an ordinary interval.
+		REQUIRE(post.size() == 2);
 		CHECK(post.check_invariants());
 		CHECK(post.find(EPSILON - 1)->contains(3));
 		CHECK(post.find(EPSILON)->contains(3));
+		post.remove(Interval{EPSILON - 1}, 3);
+		post.add(Interval{EPSILON - 1}, 3);
+		CHECK(post.size() == 2);
+		CHECK_THROWS_AS(post.add({EPSILON - 1, EPSILON}, 3), std::invalid_argument);
+
+		IntervalPost appended;
+		appended.append({5, EPSILON - 1}, Targets{1});
+		appended.append(Interval{EPSILON}, Targets{1});
+		CHECK(appended.size() == 2);
+		CHECK(appended.check_invariants());
 	}
 
 	SECTION("random operations against a per-symbol oracle") {
