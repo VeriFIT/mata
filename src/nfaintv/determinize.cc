@@ -208,7 +208,7 @@ NfaIntv internal::determinize(
 NfaIntv internal::complement_classical(const NfaIntv& aut, const std::span<const Interval> alphabet) {
 	if (aut.is_deterministic()) { return internal::complement_classical(NfaIntv{aut}, alphabet); }
 	const std::vector<Interval> symbols{alphabet.begin(), alphabet.end()};
-	NfaIntv result{internal::determinize(aut, nullptr, std::nullopt, &symbols)};
+	NfaIntv result{algorithms::determinize_four_russians(aut, {}, nullptr, std::nullopt, &symbols)};
 	result.trim();
 	result.complement_deterministic(alphabet);
 	return result;

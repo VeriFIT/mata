@@ -176,8 +176,7 @@ NfaIntv algorithms::determinize_four_russians(
 	std::optional<MacrostateDiscover> macrostate_discover,
 	const std::vector<Interval>* const restrict_to_symbols
 ) {
-	// The classical construction gives the same DFA up to the numbering of the states.
-	if (options.block_size == 0 && options.reduction == DeterminizationReduction::None) {
+	if (aut.is_deterministic() && options.block_size == 0 && options.reduction == DeterminizationReduction::None) {
 		return internal::determinize(aut, subset_map, macrostate_discover, restrict_to_symbols);
 	}
 	const AlphabetPartition partition{restricting_partition(aut, restrict_to_symbols)};

@@ -59,11 +59,10 @@ bool is_classical_complement(const ParameterMap& params) {
 }
 
 /// Do @p params select a determinization without reduction, which runs on the intervals?
-bool is_native_determinization(const ParameterMap& params) {
-	if (!utils::haskey(params, "algorithm")) { return false; }
-	const std::string& algorithm{params.at("algorithm")};
-	return (algorithm == "classical" || algorithm == "four_russians") &&
-		   (!utils::haskey(params, "reduction") || params.at("reduction") == "none");
+bool is_native_determinization(const NfaIntv& aut, const ParameterMap& params) {
+	if (utils::haskey(params, "reduction") && params.at("reduction") != "none") { return false; }
+	if (aut.is_deterministic()) { return true; }
+	return utils::haskey(params, "algorithm") && params.at("algorithm") == "classical";
 }
 
 /// The numbers of @p alphabet as an alphabet, if it is not empty: @c nullptr stands for the used symbols.
@@ -368,7 +367,7 @@ NfaIntv mata::nfaintv::determinize(
 	const ParameterMap& params
 ) {
 	// The classical construction gives four russians' DFA up to the numbering of the states.
-	if (is_native_determinization(params)) {
+	if (is_native_determinization(aut, params)) {
 		return internal::determinize(aut, subset_map, macrostate_discover, restrict_to_symbols);
 	}
 	const AlphabetPartition partition{
