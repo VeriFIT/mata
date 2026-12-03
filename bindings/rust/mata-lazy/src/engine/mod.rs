@@ -66,6 +66,7 @@ mod memo;
 mod pad;
 mod post;
 mod prefixes;
+mod shortlex;
 mod store;
 mod subsumption;
 
@@ -86,6 +87,7 @@ use self::exec::{Exec, LeafRef, Op};
 use self::initial::{INITIAL_BATCH, batches};
 use self::join::{JoinPlan, Scratch};
 use self::post::{JoinBuffers, Post, Target, for_each_concrete};
+use self::shortlex::SymbolOrder;
 use self::store::Store;
 use self::subsumption::{Antichain, Subsumption};
 use crate::formula::Formula;
@@ -223,6 +225,7 @@ pub(crate) struct Engine<'f> {
 	max_length: Option<usize>,
 	/// Whether the search goes breadth first, for a witness of the fewest steps.
 	shortest: bool,
+	shortlex: Option<Rc<SymbolOrder>>,
 	/// The steps and reachability that each pad closure remembers.
 	pad_steps: TiVec<ExecId, pad::PadSteps>,
 	budget: Budget,
@@ -295,6 +298,12 @@ impl<'f> Engine<'f> {
 			antichain: options.subsumption && options.antichain,
 			max_length: options.max_length,
 			shortest: options.shortest,
+			shortlex: options
+				.shortlex
+				.as_deref()
+				.map(SymbolOrder::new)
+				.transpose()?
+				.map(Rc::new),
 			pad_steps: (0..num_nodes).map(|_| pad::PadSteps::default()).collect(),
 			budget,
 			stats: Stats::default(),
@@ -516,8 +525,9 @@ impl<'f> Engine<'f> {
 	fn find_accepting(&mut self) -> Result<(Option<Witness>, bool), Limit> {
 		let root = self.exec.root;
 		let arity = self.exec.nodes[root].arity;
+		let breadth_first = self.shortest || self.shortlex.is_some();
 		// Under a bound or for the fewest steps, a macrostate is only below one reached in at most as many steps.
-		let by_depth = self.max_length.is_some() || self.shortest;
+		let by_depth = self.max_length.is_some() || breadth_first;
 		let mut search = Search {
 			antichain: self.antichain.then(|| Antichain::new(&self.exec, by_depth)),
 			reached: FxHashMap::default(),
@@ -562,14 +572,15 @@ impl<'f> Engine<'f> {
 				self.stopped()?;
 			}
 
-			if !self.shortest
-				&& let Some(witness) = self.expand(&mut search)?
-			{
+			if !breadth_first && let Some(witness) = self.expand(&mut search)? {
 				return Ok((Some(witness), false));
 			}
 		}
 
-		let witness = self.expand(&mut search)?;
+		let witness = match self.shortlex.as_ref().map(Rc::clone) {
+			Some(order) => self.expand_shortlex(&mut search, &order)?,
+			None => self.expand(&mut search)?,
+		};
 		let bounded = witness.is_none() && search.bounded;
 
 		Ok((witness, bounded))
@@ -659,6 +670,13 @@ impl<'f> Engine<'f> {
 
 	/// Adds `state`, reached in `depth` steps, to the search's work unless the antichain prunes it.
 	fn enqueue(&mut self, search: &mut Search<'f>, state: StateId, depth: usize) {
+		if self.admit(search, state, depth) {
+			search.work.push_back((state, depth));
+		}
+	}
+
+	/// Whether the antichain, if any, keeps `state`, reached in `depth` steps.
+	fn admit(&mut self, search: &mut Search<'f>, state: StateId, depth: usize) -> bool {
 		let added = match &mut search.antichain {
 			Some(antichain) => {
 				self.budget.step(0);
@@ -674,11 +692,11 @@ impl<'f> Engine<'f> {
 			None => true,
 		};
 
-		if added {
-			search.work.push_back((state, depth));
-		} else {
+		if !added {
 			self.stats.pruned += 1;
 		}
+
+		added
 	}
 
 	/// The word to `state` and then `last`; every symbolic label was resolved before it was saved.

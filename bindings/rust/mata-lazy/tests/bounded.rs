@@ -236,6 +236,36 @@ impl Nfa {
 
 		None
 	}
+
+	/// The shortlex-least accepted word under `order`.
+	fn shortlex(&self, order: [usize; 2]) -> Option<Vec<usize>> {
+		let start = normalized(self.initial.clone());
+		let mut seen = vec![start.clone()];
+		let mut queue = VecDeque::from([(start, Vec::new())]);
+		while let Some((states, word)) = queue.pop_front() {
+			if states.iter().any(|&state| self.finals[state]) {
+				return Some(word);
+			}
+
+			for letter in order {
+				let successor = normalized(
+					states
+						.iter()
+						.flat_map(|&state| self.moves[state][letter].iter().copied())
+						.collect(),
+				);
+
+				if !seen.contains(&successor) {
+					seen.push(successor.clone());
+					let mut longer = word.clone();
+					longer.push(letter);
+					queue.push_back((successor, longer));
+				}
+			}
+		}
+
+		None
+	}
 }
 
 fn normalized(mut states: Vec<usize>) -> Vec<usize> {
@@ -630,6 +660,112 @@ fn prefixes_of_a_wildcard_over_no_symbols_are_empty() -> Result<(), Error> {
 			.map(|witness| witness.len()),
 		Some(0)
 	);
+
+	Ok(())
+}
+
+#[test]
+fn shortlex_witnesses() -> Result<(), Error> {
+	for seed in 0..400 {
+		let mut rng = StdRng::seed_from_u64(seed);
+		let mut formula = Formula::new();
+		let (term, eager) = generate(&mut formula, &mut rng, 3)?;
+
+		for order in [[0, 1], [1, 0]] {
+			let least = eager.shortlex(order);
+
+			for options in configurations() {
+				let options = options.shortlex(order.map(|letter| LETTERS[letter]));
+				let outcome = formula.check(term, &options)?;
+				let witness = outcome
+					.witness
+					.map(|witness| letters(&witness.tape(0).unwrap()));
+				assert_eq!(witness, least, "seed {seed}, {options:?}");
+				assert!(!outcome.bounded, "seed {seed}");
+			}
+		}
+	}
+
+	Ok(())
+}
+
+#[test]
+fn shortlex_across_branches() -> Result<(), Error> {
+	let mut formula = Formula::new();
+	let b = leaf(&mut formula, &nfa(2, &[1], &[(0, b'b', 1)]))?;
+	let a = leaf(&mut formula, &nfa(2, &[1], &[(0, b'a', 1)]))?;
+	let either = formula.union(b, a)?;
+
+	for (order, least) in [(*b"ab", vec![0]), (*b"ba", vec![1])] {
+		let outcome = formula.check(either, &Options::new().shortlex(order))?;
+		let witness = outcome.witness.and_then(|witness| witness.tape(0));
+		assert_eq!(witness.map(|word| letters(&word)), Some(least));
+	}
+
+	Ok(())
+}
+
+#[test]
+fn shortlex_among_ties() -> Result<(), Error> {
+	let forks = [
+		nfa(
+			4,
+			&[3],
+			&[(0, b'a', 1), (0, b'a', 2), (1, b'b', 3), (2, b'a', 3)],
+		),
+		nfa(
+			4,
+			&[3],
+			&[(0, b'a', 2), (0, b'a', 1), (1, b'b', 3), (2, b'a', 3)],
+		),
+	];
+	for (order, least) in [(*b"ab", vec![0, 0]), (*b"ba", vec![0, 1])] {
+		let mut formula = Formula::new();
+		let mut terms = Vec::new();
+		for fork in &forks {
+			terms.push(leaf(&mut formula, fork)?);
+		}
+
+		let ends_b = leaf(&mut formula, &Nfa::word(&[0, 1]))?;
+		let ends_a = leaf(&mut formula, &Nfa::word(&[0, 0]))?;
+		terms.push(formula.union(ends_b, ends_a)?);
+		terms.push(formula.union(ends_a, ends_b)?);
+
+		for term in terms {
+			let outcome = formula.check(term, &Options::new().shortlex(order))?;
+			let witness = outcome.witness.and_then(|witness| witness.tape(0));
+			assert_eq!(witness.map(|word| letters(&word)), Some(least.clone()));
+		}
+	}
+
+	Ok(())
+}
+
+#[test]
+fn shortlex_under_a_bound() -> Result<(), Error> {
+	let mut formula = Formula::new();
+	let long = leaf(&mut formula, &Nfa::word(&[1, 0, 1]))?;
+	let outcome = formula.check(long, &Options::new().shortlex(*b"ab").max_length(2))?;
+	assert!(outcome.witness.is_none() && outcome.bounded);
+	let outcome = formula.check(long, &Options::new().shortlex(*b"ab").max_length(3))?;
+	let witness = outcome.witness.and_then(|witness| witness.tape(0));
+	assert_eq!(witness.map(|word| letters(&word)), Some(vec![1, 0, 1]));
+
+	Ok(())
+}
+
+// Remove this test if padding or the wildcard get a meaning in an order.
+#[test]
+fn shortlex_rejects_reserved_symbols() -> Result<(), Error> {
+	let mut formula = Formula::new();
+	let a = leaf(&mut formula, &Nfa::word(&[0]))?;
+
+	for symbol in [Symbol::EPSILON, Symbol::ANY] {
+		assert_eq!(
+			formula.check(a, &Options::new().shortlex([symbol])),
+			Err(Error::ReservedSymbol { symbol })
+		);
+	}
 
 	Ok(())
 }

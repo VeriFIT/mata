@@ -1,6 +1,6 @@
 //! Pad closures against brute force over random automata of two tapes of bits.
 
-use mata_lazy::{Automaton, Formula, Pad, Symbol, Term};
+use mata_lazy::{Automaton, Formula, Options, Pad, Symbol, Term};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
@@ -258,4 +258,28 @@ fn a_step_of_the_wrong_width_is_rejected() {
 			.pad_closure(leaf, Pad::Step([BITS[0]].into()))
 			.is_err()
 	);
+}
+
+#[test]
+fn shortlex_on_two_tapes() -> Result<(), mata_lazy::Error> {
+	let [zero, one] = BITS;
+	let pairs = Moves {
+		arity: 2,
+		initial: vec![0],
+		finals: vec![false, true],
+		edges: vec![(0, vec![zero, zero], 1), (0, vec![one, one], 1)],
+	};
+	let mut formula = Formula::new();
+	let term = formula.leaf(&pairs)?;
+
+	for (order, least) in [([zero, one], zero), ([one, zero], one)] {
+		let witness = formula
+			.check(term, &Options::new().shortlex(order))?
+			.witness
+			.expect("the relation is not empty");
+		let steps: Vec<Vec<Symbol>> = witness.steps().map(<[Symbol]>::to_vec).collect();
+		assert_eq!(steps, [vec![least, least]]);
+	}
+
+	Ok(())
 }

@@ -61,6 +61,19 @@ impl TapeLabel {
 		}
 	}
 
+	/// The least symbol by `key`, with `wildcard` for the wildcard.
+	pub(super) fn least<K: Ord>(
+		&self,
+		wildcard: Option<Symbol>,
+		key: impl Fn(Symbol) -> K,
+	) -> Option<Symbol> {
+		match self {
+			TapeLabel::Simple(Symbol::ANY) => wildcard,
+			TapeLabel::Simple(symbol) => Some(*symbol),
+			TapeLabel::Set(symbols) => symbols.iter().copied().min_by_key(|&symbol| key(symbol)),
+		}
+	}
+
 	/// The concrete `position`-th symbol, where padding and the wildcard each have at most one expansion.
 	pub(super) fn symbol_at(&self, universe: &[Symbol], position: usize) -> Option<Symbol> {
 		match self {
