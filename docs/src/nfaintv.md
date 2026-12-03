@@ -77,7 +77,9 @@ generation, and UTF-8 decoding. A word wholly contained in a maximal interval ma
 labels. It must not be confused with one per-level edge in the delta.
 
 `EPSILON` retains its padding meaning. `DONT_CARE` retains its wildcard meaning and requires the same special treatment
-as in `mata::nft`; it cannot be inferred from an ordinary interval.
+as in `mata::nft`; it cannot be inferred from an ordinary interval. Conversion preserves an explicit `DONT_CARE` as a
+separate singleton: adjacent ordinary intervals do not absorb it, just as they do not absorb `EPSILON`. During NFT
+partition conversion it is reserved separately from all elementary intervals.
 
 An identity over a range `[a, b]` means one `x` in that range copied unchanged to every required level. It does not mean
 independent choices at each level. Therefore `[a, b] × [a, b]` is **not** an identity.
@@ -88,11 +90,23 @@ A jump `q --[a,b]-> r` with `JumpMode::RepeatSymbol` represents the identity ove
 in `[a,b]` is copied to every level the jump covers. Equality across levels is guaranteed because no intermediate state
 sits between them. This extends the existing jump meaning and requires no register at the automaton boundary.
 
-Operations that keep jumps as jumps can use alphabet refinement, treating copy edges as a distinct label kind. Operations
-that must introduce intermediate states cannot retain this compact encoding by the existing mechanism. Until copy-aware
-native implementations exist, those operations widen copy edges one symbol at a time. This costs what current NFTs cost,
-not more, but loses the interval compression on those edges. Every operation taking this fallback must be listed in the
-module documentation.
+Dense refinement of an NFT label is sound only when the operation preserves each logical copy as one edge and does not
+need copy-versus-pair synchronization. Copy and plain intervals would use separate refinement domains shared by all
+operands; overlapping copy intervals would first be split into elementary intervals. The operation must preserve that
+kind and interval association when it is mapped back. The generic concrete algorithms do not offer that guarantee.
+
+The first implementation therefore operates directly on intervals for structural operations, nondeterministic union,
+trim, and other symbol-blind algorithms. Every symbol-aware operation uses the exact widening fallback (`to_nft()`),
+runs the existing NFT operation, and merges the result with `from_nft()`. This includes **product/intersection,
+determinization/minimization, general composition and application, complement, inclusion/equivalence/universality,
+level insertion inside a copy span, and semantic NFA flattening**. Widening costs what the existing per-symbol NFT
+representation costs, potentially exponential alphabet expansion, and can destroy the interval representation's key
+advantage. It is a correctness fallback, not the performance implementation.
+
+For example, product tracks a pending jump symbol in intermediate states, and determinization tracks partially consumed
+jumps. Mapping those separate edges back as independent interval choices would accept `(a,b)` where only `(x,x)` is
+allowed. Likewise, treating a copy and an explicit two-edge pair as different dense labels would wrongly reject their
+`(x,x)` intersection. Native copy-aware code is required to avoid the fallback for these operations.
 
 ## Next iteration: registers scoped to a level transition
 
