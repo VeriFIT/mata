@@ -110,6 +110,20 @@ q2 x & !y q3
 q [a-z] s
 ```
 
+### NFA over intervals {#nfa-over-intervals}
+
+`@NFA-intervals` sections are read as `mata::nfaintv::NfaIntv` by `nfaintv::builder::parse_from_mata()` and written by
+`nfaintv::print_to_mata()`. Their body has `%Initial` and `%Final` lists and transitions `source label target`; a
+transition may also have labels `label | label | ...`. A label is a character class, a single letter, or `<eps>` for an
+epsilon transition. A class contains a union of letters and inclusive ranges, such as `[ab0-9a-z]`, and `[^...]` is its
+complement from `\min` to `\max`. A label of one interval is the transition, not all symbols of its class independently.
+
+A letter is a UTF-8 character, its code point written `\u{hex}`, or `\min` and `\max` for symbols `0` and `0xfffffffe`.
+Use `\c` to escape `-`, `]`, `^`, `[`, and `\`. The character `"` is written `\u{22}`. Quoted state names have their
+usual meaning; a label containing characters that the tokenizer rejects or splits on must be quoted or written with the
+`\u{...}` form. `%Alphabet-utf` and `%States-auto` are accepted as in the example above but are not interpreted by this
+reader: states and labels are known by their positions.
+
 ## Transducer {#transducer}
 
 > [!WARNING]
