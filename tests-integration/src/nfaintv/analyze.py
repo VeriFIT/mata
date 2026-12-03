@@ -42,6 +42,12 @@ def main():
         if mata is not None and intv is not None and mata != intv:
             differing += 1
             print(f"- {record['family']} {record['instance']}: {intv} != {mata}")
+        mata_results = record["reps"]["mata"].get("results", {})
+        intv_results = record["reps"]["intv"].get("results", {})
+        for op in sorted(mata_results.keys() & intv_results.keys()):
+            if mata_results[op] != intv_results[op]:
+                differing += 1
+                print(f"- {op} {record['family']} {record['instance']}: {intv_results[op]} != {mata_results[op]}")
     print(f"\n{differing} differing outcomes.\n")
 
     print("## Label entries, intv / mata\n")
@@ -67,8 +73,9 @@ def main():
     print("Geometric mean of per-instance ratios; total ratio in parentheses. Below 1 means intv is faster.\n")
     print("| family | operation | instances | total mata [s] | ratio |")
     print("|---|---|---:|---:|---:|")
+    operations = sorted({op for r in records for rep in r["reps"].values() for op in rep["time"]} - {"convert"})
     for family in sorted({r["family"] for r in records}):
-        for operation in ("intersection", "emptiness", "inclusion"):
+        for operation in operations:
             rows = []
             for record in records:
                 if record["family"] == family:
