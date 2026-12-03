@@ -1,24 +1,36 @@
 /** @file
  * @brief Member operations of interval NFTs.
  *
- * Symbol-aware operations run @c mata::nft on the NFT numbered by an @c AlphabetPartition, or widen to
- * @c mata::nft::Nft exactly, and merge the result back. Only local construction, structural operations, native
- * printing, path witnesses and elementary-interval word enumeration need neither.
+ * Word queries, epsilon closures, unification, completion, concatenation, epsilon removal and reversion are native.
+ * Other symbol-aware operations use an @c AlphabetPartition or exact widening, and merge the result back.
  */
 
 #include "mata/nftintv/nftintv.hh"
 
+#include "../nft/nft-internal.hh"
+#include "../nft/post-by-words.hh"
 #include "mata/nfaintv/nfaintv.hh"
+#include "mata/nftintv/operations.hh"
 #include "mata/nftintv/partition.hh"
 #include "mata/utils/assert.hh"
+#include "nftintv-internal.hh"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <deque>
 #include <fstream>
+#include <functional>
+#include <limits>
+#include <optional>
+#include <set>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 using namespace mata::nftintv;
 using mata::BoolVector;
@@ -144,7 +156,450 @@ std::vector<Interval> interval_word(const nfaintv::AlphabetPartition& partition,
 	return result;
 }
 
+constexpr std::array<Symbol, 1> EPSILONS{EPSILON};
+
+/// Extends @p states, in place, by the states reachable from them over transitions reading any of @p epsilons.
+void close_over_epsilons(
+	const Delta& delta, const std::span<const Symbol> epsilons, std::vector<State>& states, PostWorkspace& workspace
+) {
+	if (epsilons.empty()) { return; }
+	size_t domain{delta.num_of_states()};
+	for (const State state : states) { domain = std::max(domain, size_t{state} + 1); }
+	// Used as a dense array of flags here, not as the hash table of mata::nfa::Delta.
+	std::vector<State>& visited{workspace.visited};
+	visited.assign(domain, 0);
+	std::vector<State>& worklist{workspace.worklist};
+	worklist.clear();
+	for (const State state : states) {
+		if (visited[state] == 0) {
+			visited[state] = 1;
+			worklist.push_back(state);
+		}
+	}
+	while (!worklist.empty()) {
+		const IntervalPost& post{delta[worklist.back()]};
+		worklist.pop_back();
+		for (const Symbol epsilon : epsilons) {
+			const Targets* const targets{post.find(epsilon)};
+			if (targets == nullptr) { continue; }
+			for (const State target : *targets) {
+				if (visited[target] == 0) {
+					visited[target] = 1;
+					states.push_back(target);
+					worklist.push_back(target);
+				}
+			}
+		}
+	}
+}
+
+StateSet epsilon_closure(
+	const Delta& delta, const StateSet& states, const std::span<const Symbol> epsilons, PostWorkspace& workspace
+) {
+	// An empty selection considers no symbols as epsilons, as in nft::Nft::mk_epsilon_closure().
+	if (epsilons.empty()) { return states; }
+	std::vector<State> closure{states.begin(), states.end()};
+	close_over_epsilons(delta, epsilons, closure, workspace);
+	return StateSet{std::move(closure)};
+}
+
+/// The entry of @p post holding @p symbol, or @c nullptr.
+const IntervalPost::Entry* find_entry(const IntervalPost& post, const Symbol symbol) {
+	const auto entries{post.entries()};
+	const auto it{std::ranges::upper_bound(entries, symbol, {}, &IntervalPost::Entry::lo)};
+	if (it == entries.begin() || std::prev(it)->hi < symbol) { return nullptr; }
+	return &*std::prev(it);
+}
+
+/// Whether some symbol of @p entry matches @p symbol as in @c nft::symbols_match().
+bool entry_matches(const IntervalPost::Entry& entry, const Symbol symbol) {
+	if (entry.lo <= symbol && symbol <= entry.hi) { return true; }
+	return (symbol == DONT_CARE || entry.lo == DONT_CARE) && symbol != EPSILON && entry.lo != EPSILON;
+}
+
+bool has_epsilon_transition(const IntervalPost& post) { return !post.empty() && post.entries().back().lo == EPSILON; }
+
+bool has_no_transitions(const Delta& delta) {
+	for (State source{0}; source < delta.num_of_states(); ++source) {
+		if (!delta[source].empty()) { return false; }
+	}
+	return true;
+}
+
+/**
+ * @brief Picks the transitions of a state that @c nft::internal::search_by_words() may fire.
+ *
+ * A symbol of a wide entry is compared only with the next input symbols of the levels its jump may read. Every symbol
+ *  equal to none of them behaves like the lowest such symbol of the entry, so only that symbol and the equal ones are
+ *  expanded, in ascending order as the widened NFT does.
+ */
+struct IntervalMoves {
+	const NftIntv& aut;
+
+	template <class Tuple, class Expand>
+	void operator()(
+		const nft::internal::PostQuery& query,
+		const State state,
+		const nft::internal::MoveFilter filter,
+		const Tuple& positions,
+		Expand& expand
+	) const {
+		const IntervalPost& post{aut.delta[state]};
+		if (!filter.all) {
+			if (const Targets* const targets{post.find(EPSILON)}; targets != nullptr && expand(EPSILON, *targets)) {
+				return;
+			}
+			if (filter.symbol == EPSILON) { return; }
+			if (const Targets* const targets{post.find(filter.symbol)};
+				targets != nullptr && expand(filter.symbol, *targets)) {
+				return;
+			}
+			if (const Targets* const targets{post.find(DONT_CARE)}; targets != nullptr) { expand(DONT_CARE, *targets); }
+			return;
+		}
+		std::vector<Symbol> inputs{};
+		bool inputs_collected{false};
+		for (const auto& entry : post) {
+			if (entry.lo == entry.hi) {
+				if (expand(entry.lo, entry.targets)) { return; }
+				continue;
+			}
+			if (!inputs_collected) {
+				inputs_collected = true;
+				// With JumpMode::AppendDontCares only the level of the state, which reads DONT_CARE or nothing here,
+				//  compares the transition symbol.
+				if (query.jump_mode != JumpMode::AppendDontCares) {
+					for (size_t used{query.num_of_used_below[aut.levels[state]]}; used < query.used_levels.size();
+						 ++used) {
+						const Word& word{*query.used_words[used]};
+						if (positions[used] < word.size() && word[positions[used]] < DONT_CARE) {
+							inputs.push_back(word[positions[used]]);
+						}
+					}
+					std::ranges::sort(inputs);
+					inputs.erase(std::ranges::unique(inputs).begin(), inputs.end());
+				}
+			}
+			Symbol generic{entry.lo};
+			bool generic_expanded{false};
+			for (const Symbol input : inputs) {
+				if (input < entry.lo) { continue; }
+				if (input > entry.hi) { break; }
+				if (!generic_expanded && generic < input) {
+					if (expand(generic, entry.targets)) { return; }
+					generic_expanded = true;
+				}
+				if (expand(input, entry.targets)) { return; }
+				if (generic == input) { ++generic; }
+			}
+			if (!generic_expanded && generic <= entry.hi && expand(generic, entry.targets)) { return; }
+		}
+	}
+};
+
+/// @c nft::Nft's membership worklist for JumpMode::RepeatSymbol and JumpMode::NoJump (see there), on intervals.
+std::optional<bool> is_in_lang_by_levels_repeat_symbol(
+	const NftIntv& aut, const std::vector<Word>& level_words, const bool match_prefix
+) {
+	// The exact configuration space has (num_of_states + 1) times one position past each word symbol configurations.
+	//  Once it is exceeded, repeated expansion is certain.
+	uint64_t max_num_configurations{aut.num_of_states() + 1};
+	for (const Word& level_word : level_words) {
+		const uint64_t radix{level_word.size() + 1};
+		if (max_num_configurations > std::numeric_limits<uint64_t>::max() / radix) {
+			max_num_configurations = std::numeric_limits<uint64_t>::max();
+			break;
+		}
+		max_num_configurations *= radix;
+	}
+	const size_t num_of_levels{aut.levels.num_of_levels};
+	const auto words_match = [&](const std::vector<size_t>& positions) {
+		if (match_prefix) { return true; }
+		for (Level level{0}; level < num_of_levels; ++level) {
+			if (positions[level] != level_words[level].size()) { return false; }
+		}
+		return true;
+	};
+
+	const std::vector<size_t> start_positions(num_of_levels, 0);
+	if (aut.final.intersects_with(aut.initial) && words_match(start_positions)) { return true; }
+
+	std::deque<std::pair<State, std::vector<size_t>>> worklist{};
+	for (const State state : aut.initial) { worklist.emplace_back(state, start_positions); }
+	uint64_t num_expanded_configurations{0};
+	while (!worklist.empty()) {
+		if (num_expanded_configurations == max_num_configurations) { return std::nullopt; }
+		++num_expanded_configurations;
+		const auto [state, positions]{std::move(worklist.front())};
+		worklist.pop_front();
+		const Level level{aut.levels[state]};
+		const IntervalPost& post{aut.delta[state]};
+
+		// Epsilon transitions move without reading input.
+		if (const Targets* const targets{post.find(EPSILON)}; targets != nullptr) {
+			for (const State target : *targets) {
+				if (aut.levels[target] == 0 && aut.final.contains(target) && words_match(positions)) { return true; }
+				worklist.emplace_back(target, positions);
+			}
+		}
+		if (positions[level] == level_words[level].size()) { continue; }
+		const Symbol word_symbol{level_words[level][positions[level]]};
+
+		// Some symbol of @p entry, repeated on each level of the jump, has to match the input there. A wide entry
+		//  reads an ordinary symbol, fixed by the first ordinary input it meets.
+		const auto handle_entry = [&](const IntervalPost::Entry& entry) {
+			for (const State target : entry.targets) {
+				const Level target_level{aut.levels[target]};
+				std::vector<size_t> next_positions{positions};
+				std::optional<Symbol> symbol{};
+				if (entry.lo == entry.hi) { symbol = entry.lo; }
+				const auto read = [&](const Level read_level) {
+					if (next_positions[read_level] == level_words[read_level].size()) { return false; }
+					const Symbol input{level_words[read_level][next_positions[read_level]]};
+					if (symbol.has_value()) {
+						if (!nft::symbols_match(*symbol, input)) { return false; }
+					} else if (input == EPSILON || (input != DONT_CARE && (input < entry.lo || input > entry.hi))) {
+						return false;
+					} else if (input != DONT_CARE) {
+						symbol = input;
+					}
+					++next_positions[read_level];
+					return true;
+				};
+				bool jump_failed{false};
+				if (level == 0 && target_level == 0) {
+					for (Level read_level{0}; read_level < num_of_levels && !jump_failed; ++read_level) {
+						jump_failed = !read(read_level);
+					}
+				} else {
+					for (Level read_level{level}; read_level != target_level && !jump_failed;
+						 read_level = aut.levels.next_level_after(read_level)) {
+						jump_failed = !read(read_level);
+					}
+				}
+				if (jump_failed) { continue; }
+				if (target_level == 0 && aut.final.contains(target) && words_match(next_positions)) { return true; }
+				worklist.emplace_back(target, std::move(next_positions));
+			}
+			return false;
+		};
+
+		// An input DONT_CARE is read by every non-epsilon transition.
+		if (word_symbol == DONT_CARE) {
+			for (const auto& entry : post) {
+				if (entry.lo == EPSILON) { continue; }
+				if (handle_entry(entry)) { return true; }
+			}
+		}
+		if (word_symbol != EPSILON) {
+			if (const IntervalPost::Entry* const entry{find_entry(post, DONT_CARE)};
+				entry != nullptr && handle_entry(*entry)) {
+				return true;
+			}
+		}
+		if (const IntervalPost::Entry* const entry{find_entry(post, word_symbol)};
+			entry != nullptr && handle_entry(*entry)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// @c nft::Nft's fast path of @c read_word_by_levels() (see there), on intervals: correct only when it has a value.
+std::optional<StateSet> read_word_by_levels_single_step(const NftIntv& aut, const std::vector<Word>& level_words) {
+	MATA_ASSERT(std::ranges::all_of(aut.initial, [&](const State state) { return aut.levels[state] == 0; }));
+	const size_t num_of_levels{level_words.size()};
+	std::vector<size_t> position(num_of_levels, 0);
+	StateSet current{aut.initial.begin(), aut.initial.end()};
+	std::vector<State> next{};
+	Level level{0};
+	while (true) {
+		if (level == 0) {
+			bool all_consumed{true};
+			for (size_t index{0}; index < num_of_levels && all_consumed; ++index) {
+				all_consumed = position[index] == level_words[index].size();
+			}
+			if (all_consumed) {
+				// The general search epsilon-closes past here.
+				for (const State state : current) {
+					if (has_epsilon_transition(aut.delta[state])) { return std::nullopt; }
+				}
+				return current;
+			}
+		}
+		if (current.empty()) { return StateSet{}; }
+
+		const bool level_has_symbol{position[level] < level_words[level].size()};
+		const Symbol symbol{level_has_symbol ? level_words[level][position[level]] : EPSILON};
+		const Level next_level{aut.levels.next_level_after(level)};
+		next.clear();
+		const auto add_targets = [&](const Targets& targets) {
+			for (const State target : targets) {
+				if (aut.levels[target] != next_level) { return false; }
+				next.push_back(target);
+			}
+			return true;
+		};
+		for (const State state : current) {
+			const IntervalPost& post{aut.delta[state]};
+			if (has_epsilon_transition(post)) { return std::nullopt; }
+			if (symbol == EPSILON) { continue; }
+			if (symbol == DONT_CARE) {
+				for (const auto& entry : post) {
+					if (!add_targets(entry.targets)) { return std::nullopt; }
+				}
+				continue;
+			}
+			if (const Targets* const targets{post.find(symbol)}; targets != nullptr && !add_targets(*targets)) {
+				return std::nullopt;
+			}
+			if (const Targets* const targets{post.find(DONT_CARE)}; targets != nullptr && !add_targets(*targets)) {
+				return std::nullopt;
+			}
+		}
+		current = StateSet{next};
+		++position[level];
+		level = next_level;
+	}
+}
+
+/// The union of @p intervals as sorted, disjoint intervals, touching ones merged.
+std::vector<Interval> merged_symbols(std::vector<Interval> intervals) {
+	std::ranges::sort(intervals);
+	std::vector<Interval> result;
+	for (const Interval interval : intervals) {
+		if (!result.empty() && interval.lo <= uint64_t{result.back().hi} + 1) {
+			result.back().hi = std::max(result.back().hi, interval.hi);
+		} else {
+			result.push_back(interval);
+		}
+	}
+	return result;
+}
+
+/// Appends `[lo, hi] -> targets` to @p post, keeping DONT_CARE and EPSILON separate singletons.
+void append_split(IntervalPost& post, const uint64_t lo, const uint64_t hi, const Targets& targets) {
+	if (lo < DONT_CARE) {
+		post.append({static_cast<Symbol>(lo), static_cast<Symbol>(std::min<uint64_t>(hi, DONT_CARE - 1))}, targets);
+	}
+	if (lo <= DONT_CARE && DONT_CARE <= hi) { post.append(Interval{DONT_CARE}, targets); }
+	if (hi == EPSILON) { post.append(Interval{EPSILON}, targets); }
+}
+
+/// The state posts of @p states united, symbol by symbol.
+IntervalPost unite_posts(const Delta& delta, const auto& states) {
+	std::vector<internal::LabelledTarget> labelled_targets{};
+	for (const State state : states) {
+		for (const auto& entry : delta[state]) {
+			for (const State target : entry.targets) { labelled_targets.push_back({entry.lo, entry.hi, target}); }
+		}
+	}
+	return internal::post_of(labelled_targets);
+}
+
 } // namespace
+
+IntervalPost internal::post_of(const std::span<const LabelledTarget> labelled_targets) {
+	PostBuffers buffers{};
+	return post_of(labelled_targets, buffers);
+}
+
+IntervalPost internal::singleton_post_of(const std::span<const LabelledTarget> labelled_targets, PostBuffers& buffers) {
+	IntervalPost result{};
+	result.reserve(labelled_targets.size());
+	std::vector<State>& targets{buffers.active};
+	for (size_t begin{0}; begin < labelled_targets.size();) {
+		const Symbol symbol{labelled_targets[begin].lo};
+		targets.clear();
+		for (; begin < labelled_targets.size() && labelled_targets[begin].lo == symbol; ++begin) {
+			const State target{labelled_targets[begin].target};
+			if (targets.empty() || targets.back() != target) { targets.push_back(target); }
+		}
+		result.append({symbol, symbol}, Targets(std::span<const State>{targets}));
+	}
+	return result;
+}
+
+IntervalPost internal::post_of(const std::span<const LabelledTarget> labelled_targets, PostBuffers& buffers) {
+	IntervalPost result{};
+	// A sorted group of singleton transitions, the common per-symbol case, unites by walking equal symbols.
+	bool singletons_sorted{!labelled_targets.empty()};
+	for (size_t i{0}; i < labelled_targets.size() && singletons_sorted; ++i) {
+		const auto& current{labelled_targets[i]};
+		singletons_sorted = current.lo == current.hi;
+		if (i > 0 && singletons_sorted) {
+			const auto& previous{labelled_targets[i - 1]};
+			singletons_sorted =
+				std::tie(previous.lo, previous.hi, previous.target) <= std::tie(current.lo, current.hi, current.target);
+		}
+	}
+	if (singletons_sorted) { return singleton_post_of(labelled_targets, buffers); }
+	// One interval per target is what append_shifted() and most callers hand over: already canonical.
+	bool canonical{true};
+	for (size_t i{1}; i < labelled_targets.size(); ++i) {
+		const auto& previous{labelled_targets[i - 1]};
+		const auto& current{labelled_targets[i]};
+		const bool touching{previous.hi < EPSILON && current.lo == previous.hi + 1};
+		if (previous.hi >= current.lo || (previous.target == current.target && touching)) {
+			canonical = false;
+			break;
+		}
+	}
+	if (canonical) {
+		result.reserve(labelled_targets.size());
+		for (const auto& [lo, hi, target] : labelled_targets) { result.append({lo, hi}, Targets{target}); }
+		return result;
+	}
+	// Sweep over the bounds: a target enters at its lo and leaves past its hi, leaving before entering.
+	using Event = PostBuffers::Event;
+	std::vector<Event>& events{buffers.events};
+	events.clear();
+	events.reserve(2 * labelled_targets.size());
+	for (const auto& [lo, hi, target] : labelled_targets) {
+		events.push_back(Event{lo, true, target});
+		events.push_back(Event{uint64_t{hi} + 1, false, target});
+	}
+	std::ranges::sort(events, {}, [](const Event& event) {
+		return std::tuple{event.position, event.entering, event.target};
+	});
+	std::vector<State>& active{
+		buffers.active
+	}; // Sorted, with a target once per transition covering the sweep position.
+	active.clear();
+	for (size_t event{0}; event < events.size();) {
+		const uint64_t position{events[event].position};
+		for (; event < events.size() && events[event].position == position; ++event) {
+			const State target{events[event].target};
+			if (events[event].entering) {
+				active.insert(std::ranges::upper_bound(active, target), target);
+			} else {
+				active.erase(std::ranges::lower_bound(active, target));
+			}
+		}
+		if (active.empty()) { continue; }
+		// Every entering target leaves again, so a next bound exists.
+		const Symbol lo{static_cast<Symbol>(position)};
+		const Symbol hi{static_cast<Symbol>(events[event].position - 1)};
+		result.append({lo, hi}, Targets(active.begin(), active.end()));
+	}
+	return result;
+}
+
+void internal::append_shifted(Delta& delta, const Delta& appended, const State offset) {
+	MATA_ASSERT(&delta != &appended && delta.num_of_states() <= offset);
+	delta.allocate(size_t{offset} + appended.num_of_states());
+	for (State source{0}; source < appended.num_of_states(); ++source) {
+		const IntervalPost& post{appended[source]};
+		if (post.empty()) { continue; }
+		IntervalPost& shifted{delta.mutable_post(offset + source)};
+		shifted.reserve(post.size());
+		for (const auto& entry : post) {
+			Targets targets{};
+			for (const State target : entry.targets) { targets.push_back(offset + target); }
+			shifted.append(entry.interval(), std::move(targets));
+		}
+	}
+}
 
 const Targets& NftIntv::post(const State state, const Symbol symbol) const {
 	static const Targets no_targets{};
@@ -318,20 +773,112 @@ bool NftIntv::contains_jump_transitions() const {
 }
 
 NftIntv& NftIntv::unify_initial(const bool force_new_state) & {
-	*this = from_nft(to_nft().unify_initial(force_new_state));
+	if (!force_new_state && initial.size() <= 1) { return *this; }
+	const bool unified_state_is_final{initial.intersects_with(final)};
+	const State new_initial{add_state()};
+	delta.mutable_post(new_initial) = unite_posts(delta, initial);
+	if (unified_state_is_final) { final.insert(new_initial); }
+	initial.clear();
+	initial.insert(new_initial);
 	return *this;
 }
 
 NftIntv& NftIntv::unify_final(const bool force_new_state) & {
-	*this = from_nft(to_nft().unify_final(force_new_state));
+	if (!force_new_state && final.size() <= 1) { return *this; }
+	const bool unified_state_is_initial{initial.intersects_with(final)};
+	const State new_final{add_state()};
+	const auto leads_to_final = [this](const IntervalPost::Entry& entry) {
+		return std::ranges::any_of(entry.targets, [this](const State target) { return final.contains(target); });
+	};
+	for (State source{0}; source < delta.num_of_states(); ++source) {
+		const IntervalPost& source_post{delta[source]};
+		if (std::ranges::none_of(source_post, leads_to_final)) { continue; }
+		IntervalPost redirected;
+		redirected.reserve(source_post.size());
+		for (const auto& entry : source_post) {
+			Targets targets{entry.targets};
+			// The new state is above every state, so the targets stay sorted.
+			if (leads_to_final(entry)) { targets.push_back(new_final); }
+			redirected.append(entry.interval(), std::move(targets));
+		}
+		delta.mutable_post(source) = std::move(redirected);
+	}
+	if (unified_state_is_initial) { initial.insert(new_final); }
+	final.clear();
+	final.insert(new_final);
 	return *this;
 }
 
-bool NftIntv::is_deterministic() const { return to_nft().is_deterministic(); }
+bool NftIntv::is_deterministic() const {
+	if (initial.size() != 1) { return false; }
+	for (State state{0}; state < delta.num_of_states(); ++state) {
+		const IntervalPost& state_post{delta[state]};
+		const Targets* dont_care_targets{nullptr};
+		for (const auto& entry : state_post) {
+			if (entry.targets.size() != 1) { return false; }
+			if (entry.lo == DONT_CARE) { dont_care_targets = &entry.targets; }
+		}
+		if (dont_care_targets == nullptr) { continue; }
+		// DONT_CARE overlaps every non-epsilon symbol; overlapping transitions to the same state stay deterministic.
+		const State dont_care_target{*dont_care_targets->begin()};
+		for (const auto& entry : state_post) {
+			if (entry.lo != DONT_CARE && entry.lo != EPSILON && *entry.targets.begin() != dont_care_target) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
 
 bool NftIntv::is_complete(const std::span<const Interval> alphabet) const {
-	const std::vector<Interval> symbols{alphabet_or_used(*this, alphabet)};
-	return to_nft().is_complete(expand_symbols(symbols));
+	const std::vector<Interval> symbols{merged_symbols(alphabet_or_used(*this, alphabet))};
+	uint64_t num_of_symbols{0};
+	for (const Interval interval : symbols) { num_of_symbols += interval.size(); }
+	const bool epsilon_is_in_alphabet{!symbols.empty() && symbols.back().hi == EPSILON};
+	const auto in_alphabet = [&](const Interval interval) {
+		const auto it{std::ranges::upper_bound(symbols, interval.lo, {}, &Interval::lo)};
+		return it != symbols.begin() && interval.hi <= std::prev(it)->hi;
+	};
+
+	// The breadth-first order of nft::Nft::is_complete(), which decides between a throw and a false.
+	std::deque<State> worklist(initial.begin(), initial.end());
+	std::vector<bool> processed(num_of_states(), false);
+	for (const State state : initial) { processed[state] = true; }
+	while (!worklist.empty()) {
+		const State state{worklist.front()};
+		worklist.pop_front();
+		uint64_t num_of_exact_symbols{0};
+		bool has_dont_care{false};
+		bool has_epsilon{false};
+		for (const auto& entry : delta[state]) {
+			if (entry.lo < DONT_CARE) {
+				if (!in_alphabet(entry.interval())) {
+					throw std::runtime_error(
+						std::string{__func__} + ": encountered a symbol that is not in the provided alphabet"
+					);
+				}
+				num_of_exact_symbols += entry.interval().size();
+			} else if (entry.lo == DONT_CARE) {
+				has_dont_care = true;
+			} else {
+				has_epsilon = true;
+				if (epsilon_is_in_alphabet) { ++num_of_exact_symbols; }
+			}
+			for (const State target : entry.targets) {
+				if (!processed[target]) {
+					processed[target] = true;
+					worklist.push_back(target);
+				}
+			}
+		}
+		// DONT_CARE covers every non-epsilon symbol. EPSILON only matches itself.
+		if (has_dont_care) {
+			if (epsilon_is_in_alphabet && !has_epsilon) { return false; }
+		} else if (num_of_exact_symbols != num_of_symbols) {
+			return false;
+		}
+	}
+	return true;
 }
 
 bool NftIntv::is_universal(const std::span<const Interval> alphabet, Run* const cex, const ParameterMap& params) const {
@@ -344,39 +891,162 @@ bool NftIntv::is_universal(const std::span<const Interval> alphabet, Run* const 
 }
 
 StateSet NftIntv::mk_epsilon_closure(const StateSet& source_states, const std::vector<Symbol>& epsilons) const {
-	return to_nft().mk_epsilon_closure(source_states, epsilons);
+	PostWorkspace workspace{};
+	return mk_epsilon_closure(source_states, epsilons, workspace);
 }
 
 StateSet NftIntv::mk_epsilon_closure(
 	const StateSet& source_states, const std::vector<Symbol>& epsilons, PostWorkspace& workspace
 ) const {
-	return to_nft().mk_epsilon_closure(source_states, epsilons, workspace);
+	return epsilon_closure(delta, source_states, epsilons, workspace);
 }
 
 void NftIntv::remove_epsilon(const Symbol epsilon) {
-	const Interval epsilon_class{epsilon};
-	const AlphabetPartition partition{{*this}, {&epsilon_class, 1}};
-	Nft numbered{partition.to_nft(*this)};
-	numbered.remove_epsilon(partition.number(epsilon));
-	*this = partition.from_nft(numbered);
+	// The NFT algorithm: only safe level-0-to-level-0 epsilon runs are removed, then every level-0 state takes the
+	//  level-1 transitions of its epsilon closure. It keeps every state and its number, as nft::Nft does.
+	const size_t num_of_states{this->num_of_states()};
+	std::vector<size_t> in_degree(num_of_states, 0);
+	for (State source{0}; source < delta.num_of_states(); ++source) {
+		for (const auto& entry : delta[source]) {
+			for (const State target : entry.targets) { ++in_degree[target]; }
+		}
+	}
+
+	// These nodes represent epsilon runs from level 0 states to level 0 states. All intermediate states have only one
+	//  incoming and one outgoing transition, both epsilon. Runs share their prefix nodes, and node 0 terminates
+	//  reconstruction.
+	struct EpsilonRun {
+		size_t predecessor;
+		State target;
+	};
+	std::vector<EpsilonRun> epsilon_runs{{0, 0}};
+	std::vector<size_t> safe_epsilon_runs{};
+	std::vector<StateSet> eps_delta(num_of_states);
+	std::vector<StateSet> eps_delta_inverse(num_of_states);
+
+	for (State state{0}; state != num_of_states; ++state) {
+		if (levels[state] == DEFAULT_LEVEL) {
+			epsilon_runs.push_back({0, state});
+			std::vector<size_t> state_safe_epsilon_runs{epsilon_runs.size() - 1};
+			for (Level cur_level{0}; cur_level < levels.num_of_levels; ++cur_level) {
+				std::vector<size_t> new_state_safe_epsilon_runs{};
+				for (const size_t safe_epsilon_run_index : state_safe_epsilon_runs) {
+					const State state_s{epsilon_runs[safe_epsilon_run_index].target};
+					const IntervalPost& post_s{delta[state_s]};
+					const Targets* const eps_targets{post_s.find(epsilon)};
+					if (eps_targets == nullptr) { continue; }
+					if (cur_level != DEFAULT_LEVEL && post_s.size() != 1) {
+						// For levels > DEFAULT_LEVEL there must be no transitions that are not with empty symbol.
+						continue;
+					}
+					if (cur_level != levels.num_of_levels - 1 && eps_targets->size() > 1) {
+						// Before the last level, multiple epsilon transitions would mix safe and unsafe runs.
+						continue;
+					}
+					for (const State target : *eps_targets) {
+						if (cur_level == levels.num_of_levels - 1) {
+							MATA_ASSERT(levels[target] == DEFAULT_LEVEL);
+							epsilon_runs.push_back({safe_epsilon_run_index, target});
+							safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
+							eps_delta[state].insert(target);
+							eps_delta_inverse[target].insert(state);
+						} else if (in_degree[target] == 1) {
+							MATA_ASSERT(levels[target] == cur_level + 1);
+							epsilon_runs.push_back({safe_epsilon_run_index, target});
+							new_state_safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
+						}
+					}
+				}
+				if (new_state_safe_epsilon_runs.empty()) { break; }
+				state_safe_epsilon_runs = std::move(new_state_safe_epsilon_runs);
+			}
+		}
+	}
+
+	// Transitive closure of the epsilon delta by the simplified Floyd-Warshall algorithm.
+	for (State state{0}; state < num_of_states; ++state) {
+		const StateSet& after_states{eps_delta[state]};
+		const StateSet& before_states{eps_delta_inverse[state]};
+		if (after_states.empty() || before_states.empty()) { continue; }
+		for (const State before_state : before_states) {
+			if (before_state != state) { eps_delta[before_state].insert(after_states); }
+		}
+		for (const State after_state : after_states) {
+			if (after_state != state) { eps_delta_inverse[after_state].insert(before_states); }
+		}
+	}
+
+	std::set<IntervalTransition> safe_epsilon_runs_transitions{};
+	for (const size_t safe_epsilon_run_index : safe_epsilon_runs) {
+		std::vector<State> safe_epsilon_run{};
+		safe_epsilon_run.reserve(levels.num_of_levels + 1);
+		for (size_t node_index{safe_epsilon_run_index}; node_index != 0;
+			 node_index = epsilon_runs[node_index].predecessor) {
+			safe_epsilon_run.push_back(epsilon_runs[node_index].target);
+		}
+		std::ranges::reverse(safe_epsilon_run);
+		for (size_t i{0}; i < safe_epsilon_run.size() - 1; ++i) {
+			const IntervalTransition transition{safe_epsilon_run[i], Interval{epsilon}, safe_epsilon_run[i + 1]};
+			if (!safe_epsilon_runs_transitions.contains(transition)) {
+				delta.remove(transition.source, transition.interval, transition.target);
+				safe_epsilon_runs_transitions.insert(transition);
+			}
+		}
+	}
+
+	for (State state{0}; state < num_of_states; ++state) {
+		for (const State eps_cl_state : eps_delta[state]) {
+			if (eps_cl_state == state) { continue; } // The transitions from state are already there.
+			if (final[eps_cl_state]) { final.insert(state); }
+			// We only need to add the first transition to a level 1 state.
+			const IntervalPost& post{delta[eps_cl_state]};
+			for (const auto& entry : post) {
+				for (const State target : entry.targets) { delta.add(state, entry.interval(), target); }
+			}
+		}
+	}
 }
 
 NftIntv& NftIntv::concatenate(const NftIntv& aut) & {
 	MATA_ASSERT(levels.num_of_levels == aut.levels.num_of_levels);
-	Nft expanded{to_nft()};
-	expanded.concatenate(aut.to_nft());
-	*this = from_nft(expanded);
+	if (this == &aut) {
+		const NftIntv snapshot{aut};
+		return concatenate(snapshot);
+	}
+	const size_t num_of_states_this{num_of_states()};
+	const size_t num_of_states_aut{aut.num_of_states()};
+	mata::check_num_of_states(num_of_states_this + num_of_states_aut);
+	const auto offset{static_cast<State>(num_of_states_this)};
+	internal::append_shifted(delta, aut.delta, offset);
+	nft::internal::append_shifted_levels(levels, num_of_states_this, aut.levels, num_of_states_aut);
+
+	// Every final state takes over the transitions of every shifted initial state of aut.
+	utils::SparseSet<State> result_final{};
+	result_final.reserve(num_of_states_this + num_of_states_aut);
+	for (const State state : aut.final) { result_final.insert(offset + state); }
+	const bool aut_initial_is_final{aut.initial.intersects_with(aut.final)};
+	std::vector<State> shifted_initial{};
+	for (const State state : aut.initial) { shifted_initial.push_back(offset + state); }
+	const IntervalPost connector{unite_posts(delta, shifted_initial)};
+	std::vector<internal::LabelledTarget> labelled_targets{};
+	for (const State state : final) {
+		if (aut_initial_is_final) { result_final.insert(state); }
+		if (connector.empty()) { continue; }
+		labelled_targets.clear();
+		for (const IntervalPost* const post : {&delta[state], &connector}) {
+			for (const auto& entry : *post) {
+				for (const State target : entry.targets) { labelled_targets.push_back({entry.lo, entry.hi, target}); }
+			}
+		}
+		delta.mutable_post(state) = internal::post_of(labelled_targets);
+	}
+	final = std::move(result_final);
 	return *this;
 }
 
 NftIntv& NftIntv::concatenate(NftIntv&& aut) & {
-	if (this == &aut) { return concatenate(std::as_const(aut)); }
-	const size_t aut_num_of_levels{aut.levels.num_of_levels};
-	Nft expanded{to_nft()};
-	Nft expanded_aut{aut.to_nft()};
-	expanded.concatenate(std::move(expanded_aut));
-	*this = from_nft(expanded);
-	aut = NftIntv::with_levels(aut_num_of_levels);
+	concatenate(std::as_const(aut));
+	if (this != &aut) { aut = NftIntv::with_levels(aut.levels.num_of_levels); }
 	return *this;
 }
 
@@ -392,18 +1062,7 @@ NftIntv& NftIntv::unite_nondet_with(const NftIntv& aut) & {
 	const size_t num_states_this{num_of_states()};
 	const size_t num_states_aut{aut.num_of_states()};
 	mata::check_num_of_states(num_states_this + num_states_aut);
-	delta.allocate(num_states_this);
-	for (State source{0}; source < aut.delta.num_of_states(); ++source) {
-		IntervalPost& shifted{delta.mutable_post(static_cast<State>(num_states_this + source))};
-		for (const auto& entry : aut.delta[source]) {
-			Targets targets;
-			targets.reserve(entry.targets.size());
-			for (const State target : entry.targets) {
-				targets.push_back(static_cast<State>(num_states_this + target));
-			}
-			shifted.append(entry.interval(), std::move(targets));
-		}
-	}
+	delta.append_shifted(aut.delta, static_cast<State>(num_states_this));
 	for (const State state : aut.initial) { initial.insert(static_cast<State>(num_states_this + state)); }
 	for (const State state : aut.final) { final.insert(static_cast<State>(num_states_this + state)); }
 	levels.resize(num_states_this);
@@ -579,13 +1238,40 @@ void NftIntv::print_to_dot(
 }
 
 StateSet NftIntv::post(const StateSet& states, const Symbol symbol, const EpsilonClosureOpt epsilon_closure_opt) const {
-	return to_nft().post(states, symbol, epsilon_closure_opt);
+	PostWorkspace workspace{};
+	return post(states, symbol, epsilon_closure_opt, workspace);
 }
 
 StateSet NftIntv::post(
 	const StateSet& states, const Symbol symbol, const EpsilonClosureOpt epsilon_closure_opt, PostWorkspace& workspace
 ) const {
-	return to_nft().post(states, symbol, epsilon_closure_opt, workspace);
+	std::vector<State> gathered{};
+	// Reading EPSILON with a closure may stay in the same state.
+	if (symbol == EPSILON && (closes_before(epsilon_closure_opt) || closes_after(epsilon_closure_opt))) {
+		gathered.assign(states.begin(), states.end());
+	}
+	// As in nft::Nft::post(), only exactly Before and After close; BeforeAndAfter does not.
+	const StateSet from_states{
+		epsilon_closure_opt == EpsilonClosureOpt::Before ? epsilon_closure(delta, states, EPSILONS, workspace) : states
+	};
+	const auto gather = [&](const Targets& targets) {
+		gathered.insert(gathered.end(), targets.begin(), targets.end());
+	};
+	for (const State state : from_states) {
+		const IntervalPost& state_post{delta[state]};
+		if (symbol == DONT_CARE) {
+			for (const auto& entry : state_post) {
+				if (entry.lo != EPSILON) { gather(entry.targets); }
+			}
+			continue;
+		}
+		if (const Targets* const targets{state_post.find(symbol)}; targets != nullptr) { gather(*targets); }
+		if (symbol == EPSILON) { continue; }
+		if (const Targets* const targets{state_post.find(DONT_CARE)}; targets != nullptr) { gather(*targets); }
+	}
+	StateSet result{std::move(gathered)};
+	if (epsilon_closure_opt == EpsilonClosureOpt::After) { return epsilon_closure(delta, result, EPSILONS, workspace); }
+	return result;
 }
 
 StateSet NftIntv::post(
@@ -595,7 +1281,72 @@ StateSet NftIntv::post(
 	const EpsilonClosureOpt epsilon_closure_opt,
 	const JumpMode jump_mode
 ) const {
-	return to_nft().post(states, symbol, symbol_level, epsilon_closure_opt, jump_mode);
+	MATA_ASSERT(std::ranges::all_of(states, [&](const State state) { return levels[state] == 0; }));
+
+	const auto get_epsilon_closure = [&](const StateSet& sources) {
+		StateSet closure{sources};
+		std::vector<State> worklist{sources.begin(), sources.end()};
+		while (!worklist.empty()) {
+			const State state{worklist.back()};
+			worklist.pop_back();
+			for (const State target : post(state, EPSILON, symbol_level, EpsilonClosureOpt::None, jump_mode)) {
+				if (!closure.contains(target)) {
+					closure.insert(target);
+					worklist.push_back(target);
+				}
+			}
+		}
+		return closure;
+	};
+
+	StateSet result{};
+	// Reading EPSILON with a closure may stay in the same zero-level states.
+	if (symbol == EPSILON && (closes_before(epsilon_closure_opt) || closes_after(epsilon_closure_opt))) {
+		result = states;
+	}
+	const StateSet from_states{epsilon_closure_opt == EpsilonClosureOpt::Before ? get_epsilon_closure(states) : states};
+
+	StateSet used_nonzero_states{}; // To avoid cycling.
+	std::vector<State> stack{from_states.begin(), from_states.end()};
+	const auto enqueue = [&](const State target) {
+		if (!used_nonzero_states.contains(target)) {
+			used_nonzero_states.insert(target);
+			stack.push_back(target);
+		}
+	};
+	const auto add_to_result_or_enqueue = [&](const State target) {
+		if (levels[target] == 0) {
+			result.insert(target);
+		} else {
+			enqueue(target);
+		}
+	};
+	while (!stack.empty()) {
+		const State current_state{stack.back()};
+		stack.pop_back();
+		const Level current_level{levels[current_state]};
+		for (const auto& entry : delta[current_state]) {
+			const bool is_symbol_match{entry_matches(entry, symbol)};
+			if (current_level > symbol_level || (current_level == symbol_level && is_symbol_match)) {
+				// The symbol level is behind, or it reads the symbol now.
+				for (const State target : entry.targets) { add_to_result_or_enqueue(target); }
+			} else if (current_level < symbol_level) {
+				for (const State target : entry.targets) {
+					const Level target_level{levels[target]};
+					if (target_level <= symbol_level && target_level != 0) {
+						enqueue(target);
+					} else if ((jump_mode == JumpMode::AppendDontCares && symbol != EPSILON) ||
+							   (jump_mode == JumpMode::RepeatSymbol && is_symbol_match)) {
+						// The jump crosses the symbol level, reading it as its mode says.
+						add_to_result_or_enqueue(target);
+					}
+				}
+			}
+		}
+	}
+
+	if (epsilon_closure_opt == EpsilonClosureOpt::After) { return get_epsilon_closure(result); }
+	return result;
 }
 
 StateSet NftIntv::post(
@@ -607,9 +1358,12 @@ StateSet NftIntv::post(
 	const JumpMode jump_mode,
 	const std::function<bool(State, const std::vector<size_t>&)>& is_early_exit_config
 ) const {
-	return to_nft().post(
-		states, level_words, use_level, visited_zero_level_states, epsilon_closure_after, jump_mode,
-		is_early_exit_config
+	bool stopped{false};
+	return nft::internal::post_by_words(
+		*this, has_no_transitions(delta), states, level_words, use_level, visited_zero_level_states,
+		epsilon_closure_after, jump_mode,
+		nft::internal::PostStop{.is_early_exit_config = is_early_exit_config ? &is_early_exit_config : nullptr},
+		stopped, IntervalMoves{*this}
 	);
 }
 
@@ -621,13 +1375,20 @@ StateSet NftIntv::post(
 	const bool epsilon_closure_after,
 	const JumpMode jump_mode
 ) const {
-	return to_nft().post(states, level_words, word_levels, visited_zero_level_states, epsilon_closure_after, jump_mode);
+	MATA_ASSERT(level_words.size() == word_levels.size());
+	std::vector<Word> word_per_level(levels.num_of_levels);
+	BoolVector use_level(levels.num_of_levels, false);
+	for (size_t index{0}; index < level_words.size(); ++index) {
+		use_level[word_levels[index]] = true;
+		word_per_level[word_levels[index]] = level_words[index];
+	}
+	return post(states, word_per_level, use_level, visited_zero_level_states, epsilon_closure_after, jump_mode);
 }
 
 bool NftIntv::is_in_lang(
 	const Run& run, const bool match_prefix, const JumpMode jump_mode, const bool has_epsilon_cycles
 ) const {
-	return to_nft().is_in_lang(run, match_prefix, jump_mode, has_epsilon_cycles);
+	return is_in_lang_by_levels(mk_level_word_from_word(run.word), match_prefix, jump_mode, has_epsilon_cycles);
 }
 
 bool NftIntv::is_in_lang_by_levels(
@@ -636,7 +1397,24 @@ bool NftIntv::is_in_lang_by_levels(
 	const JumpMode jump_mode,
 	const bool has_epsilon_cycles
 ) const {
-	return to_nft().is_in_lang_by_levels(level_words, match_prefix, jump_mode, has_epsilon_cycles);
+	if (level_words.size() != levels.num_of_levels) {
+		throw std::invalid_argument("Invalid number of tracks. Expected " + std::to_string(levels.num_of_levels) + ".");
+	}
+	// As in nft::Nft: the worklist without a visited set is faster until duplicate expansion is certain.
+	if ((jump_mode == JumpMode::RepeatSymbol || jump_mode == JumpMode::NoJump) && !has_epsilon_cycles) {
+		MATA_ASSERT(!has_epsilon_cycle(*this));
+		if (const std::optional<bool> accepted{is_in_lang_by_levels_repeat_symbol(*this, level_words, match_prefix)};
+			accepted.has_value()) {
+			return *accepted;
+		}
+	}
+	bool stopped{false};
+	nft::internal::post_by_words(
+		*this, has_no_transitions(delta), StateSet{initial.begin(), initial.end()}, level_words,
+		BoolVector(level_words.size(), true), nullptr, true, jump_mode,
+		nft::internal::PostStop{.at_final = true, .match_prefix = match_prefix}, stopped, IntervalMoves{*this}
+	);
+	return stopped;
 }
 
 std::pair<Run, bool> NftIntv::get_word_for_path(const Run& run) const {
@@ -665,11 +1443,19 @@ std::pair<Run, bool> NftIntv::get_word_for_path(const Run& run) const {
 }
 
 StateSet NftIntv::read_word(const Run& run, const JumpMode jump_mode) const {
-	return to_nft().read_word(run, jump_mode);
+	return read_word_by_levels(mk_level_word_from_word(run.word), jump_mode);
 }
 
 StateSet NftIntv::read_word_by_levels(const std::vector<Word>& level_words, const JumpMode jump_mode) const {
-	return to_nft().read_word_by_levels(level_words, jump_mode);
+	if (level_words.size() != levels.num_of_levels) {
+		throw std::invalid_argument("Invalid number of tracks. Expected " + std::to_string(levels.num_of_levels) + ".");
+	}
+	// Correct for any jump mode when it has a value: it then traversed no jump.
+	if (const std::optional<StateSet> fast_result{read_word_by_levels_single_step(*this, level_words)};
+		fast_result.has_value()) {
+		return *fast_result;
+	}
+	return post(StateSet{initial.begin(), initial.end()}, level_words, nullptr, true, jump_mode);
 }
 
 std::vector<Word> NftIntv::mk_level_word_from_word(const Word& word) const {
@@ -770,11 +1556,65 @@ nfa::Nfa NftIntv::to_nfa_update_move(
 bool NftIntv::make_complete(
 	const std::span<const Interval> alphabet, const std::optional<std::vector<State>>& sink_states
 ) {
-	const std::vector<Interval> symbols{alphabet_or_used(*this, alphabet)};
-	Nft expanded{to_nft()};
-	const bool result{expanded.make_complete(expand_symbols(symbols), sink_states)};
-	*this = from_nft(expanded);
-	return result;
+	const std::vector<Interval> symbols{merged_symbols(alphabet_or_used(*this, alphabet))};
+	const size_t num_of_states_orig{num_of_states()};
+	if (num_of_states_orig == 0) { return false; }
+
+	std::vector<State> sinks{sink_states.value_or(std::vector<State>{})};
+	if (sinks.empty()) {
+		for (Level level{0}; level < levels.num_of_levels; ++level) { sinks.push_back(add_state_with_level(level)); }
+	}
+	MATA_ASSERT(
+		sinks.size() == levels.num_of_levels, "NftIntv::make_complete: sink_states size must be equal to num_of_levels."
+	);
+	const auto next_level = [&](const Level level) {
+		return (levels.num_of_levels == 1) ? level : static_cast<Level>((level + 1) % levels.num_of_levels);
+	};
+
+	// Each post is merged with the symbols in one pass; the symbols it misses go to the sink of the next level.
+	bool transition_added{false};
+	for (State state{0}; state < num_of_states_orig; ++state) {
+		const IntervalPost& post{delta[state]};
+		const Targets sink{sinks[next_level(levels[state])]};
+		IntervalPost completed{};
+		bool completed_some{false};
+		auto entry{post.begin()};
+		for (const Interval interval : symbols) {
+			uint64_t next{interval.lo};
+			for (; entry != post.end() && entry->hi < next; ++entry) {
+				completed.append(entry->interval(), entry->targets);
+			}
+			while (next <= interval.hi) {
+				if (entry == post.end() || entry->lo > interval.hi) {
+					append_split(completed, next, interval.hi, sink);
+					completed_some = true;
+					break;
+				}
+				if (entry->lo > next) {
+					append_split(completed, next, entry->lo - 1, sink);
+					completed_some = true;
+				}
+				next = uint64_t{entry->hi} + 1;
+				completed.append(entry->interval(), entry->targets);
+				++entry;
+			}
+		}
+		if (!completed_some) { continue; }
+		for (; entry != post.end(); ++entry) { completed.append(entry->interval(), entry->targets); }
+		transition_added = true;
+		delta.mutable_post(state) = std::move(completed);
+	}
+
+	// Fresh sinks loop to the sink of the next level over every symbol.
+	if (transition_added && num_of_states_orig < num_of_states()) {
+		for (Level level{0}; level < levels.num_of_levels; ++level) {
+			IntervalPost& sink_post{delta.mutable_post(sinks[level])};
+			MATA_ASSERT(sink_post.empty(), "NftIntv::make_complete: the post of a fresh sink state must be empty.");
+			const Targets sink{sinks[next_level(level)]};
+			for (const Interval interval : symbols) { append_split(sink_post, interval.lo, interval.hi, sink); }
+		}
+	}
+	return transition_added;
 }
 
 std::vector<std::vector<Interval>> NftIntv::get_used_intervals() const {

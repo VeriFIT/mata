@@ -99,7 +99,7 @@ NftIntv concatenate(
 	StateRenaming* lhs_state_renaming = nullptr,
 	StateRenaming* rhs_state_renaming = nullptr
 );
-/// Concatenation consuming @p lhs, which is left valid and empty. Aliased operands are widened before being cleared.
+/// Concatenation consuming @p lhs, which is left valid and empty; aliased operands are handled explicitly.
 NftIntv concatenate(
 	NftIntv&& lhs,
 	const NftIntv& rhs,

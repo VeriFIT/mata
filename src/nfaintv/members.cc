@@ -548,16 +548,7 @@ NfaIntv& NfaIntv::unite_nondet_with(const NfaIntv& nfa) & {
 	const size_t num_of_states_this{num_of_states()};
 	mata::check_num_of_states(num_of_states_this + nfa.num_of_states());
 	const auto offset{static_cast<State>(num_of_states_this)};
-	delta.allocate(num_of_states_this + nfa.delta.num_of_states());
-	for (State source{0}; source < nfa.delta.num_of_states(); ++source) {
-		IntervalPost& shifted_post{delta.mutable_post(offset + source)};
-		for (const auto& entry : nfa.delta[source]) {
-			Targets targets;
-			targets.reserve(entry.targets.size());
-			for (const State target : entry.targets) { targets.push_back(offset + target); }
-			shifted_post.append(entry.interval(), std::move(targets));
-		}
-	}
+	delta.append_shifted(nfa.delta, offset);
 	for (const State state : nfa.final) { final.insert(offset + state); }
 	for (const State state : nfa.initial) { initial.insert(offset + state); }
 	return *this;

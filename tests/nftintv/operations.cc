@@ -7,6 +7,7 @@
 #include "mata/nft/algorithms.hh"
 #include "mata/nftintv/algorithms.hh"
 #include "mata/nftintv/builder.hh"
+#include "random-intv.hh"
 
 #include "random-nftintv.hh"
 
@@ -790,6 +791,70 @@ TEST_CASE("mata::nftintv operations on the alphabet partition agree with widenin
 			check_identical(
 				[&] { return remove_epsilon(lhs, epsilon); },
 				[&] { return NftIntv::from_nft(nft::remove_epsilon(lhs_nft, epsilon)); }
+			);
+		}
+	}
+}
+
+TEST_CASE("mata::nftintv::revert matches widening on random automata") {
+	std::mt19937 rng{0xe7'5a'c0'81};
+	for (size_t trial{0}; trial < 80; ++trial) {
+		CAPTURE(trial);
+		const NftIntv aut{testing::random_aut(rng)};
+		const Nft expected{nft::revert(aut.to_nft())};
+		CHECK(testing::same_structure(revert(aut), expected));
+	}
+}
+
+TEST_CASE("mata::nftintv::native concatenation matches widening on random automata") {
+	std::mt19937 rng{0xc0'ec'a7'1a};
+	for (size_t trial{0}; trial < 30; ++trial) {
+		CAPTURE(trial);
+		const NftIntv lhs{testing::random_aut(rng)};
+		const NftIntv rhs{testing::random_aut(rng)};
+		if (lhs.levels.num_of_levels != rhs.levels.num_of_levels) { continue; }
+		for (const Symbol epsilon : {EPSILON, Symbol{0}}) {
+			for (const bool use_epsilon : {false, true}) {
+				CAPTURE(epsilon, use_epsilon);
+				StateRenaming expected_lhs_map{};
+				StateRenaming expected_rhs_map{};
+				const Nft expected_eps{nft::algorithms::concatenate_eps(
+					lhs.to_nft(), rhs.to_nft(), epsilon, use_epsilon, &expected_lhs_map, &expected_rhs_map
+				)};
+				StateRenaming lhs_map{};
+				StateRenaming rhs_map{};
+				CHECK(
+					testing::same_structure(
+						algorithms::concatenate_eps(lhs, rhs, epsilon, use_epsilon, &lhs_map, &rhs_map), expected_eps
+					)
+				);
+				CHECK(lhs_map == expected_lhs_map);
+				CHECK(rhs_map == expected_rhs_map);
+
+				NftIntv moved_lhs{lhs};
+				Nft moved_expected{lhs.to_nft()};
+				const Nft expected_moved{nft::concatenate(std::move(moved_expected), rhs.to_nft(), use_epsilon)};
+				const NftIntv result{concatenate(std::move(moved_lhs), rhs, use_epsilon)};
+				CHECK(moved_lhs.num_of_states() == 0);
+				CHECK(testing::same_structure(result, expected_moved));
+
+				NftIntv both_lhs{lhs};
+				NftIntv both_rhs{rhs};
+				const NftIntv both_result{concatenate(std::move(both_lhs), std::move(both_rhs), use_epsilon)};
+				CHECK(both_lhs.num_of_states() == 0);
+				CHECK(both_rhs.num_of_states() == 0);
+				CHECK(testing::same_structure(both_result, expected_moved));
+			}
+		}
+		NftIntv alias{lhs};
+		const NftIntv alias_result{concatenate(std::move(alias), alias, true)};
+		CHECK(testing::same_structure(alias_result, nft::concatenate(lhs.to_nft(), lhs.to_nft(), true)));
+		for (const unsigned power : {0U, 1U, 2U, 3U}) {
+			CAPTURE(power);
+			CHECK(
+				testing::same_structure(
+					concatenate_nth_power(lhs, power), nft::concatenate_nth_power(lhs.to_nft(), power)
+				)
 			);
 		}
 	}

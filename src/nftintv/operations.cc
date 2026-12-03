@@ -1,14 +1,19 @@
 /** @file
- * @brief Interval NFT operations. Symbol-aware ones run @c mata::nft on the NFTs numbered by an
- *  @c AlphabetPartition.
+ * @brief Interval NFT operations. Symbol-blind and query-related ones work on interval posts; other symbol-aware
+ *  ones run @c mata::nft on numbered automata or widen exactly.
  */
 
 #include "mata/nftintv/operations.hh"
 
 #include "mata/nftintv/partition.hh"
 
+#include "mata/nftintv/algorithms.hh"
+#include "mata/nftintv/builder.hh"
+#include "nftintv-internal.hh"
+
 #include <algorithm>
 #include <memory>
+#include <numeric>
 #include <string>
 #include <utility>
 
@@ -114,9 +119,7 @@ NftIntv concatenate(
 	StateRenaming* const lhs_state_renaming,
 	StateRenaming* const rhs_state_renaming
 ) {
-	return NftIntv::from_nft(
-		nft::concatenate(lhs.to_nft(), rhs.to_nft(), use_epsilon, lhs_state_renaming, rhs_state_renaming)
-	);
+	return algorithms::concatenate_eps(lhs, rhs, EPSILON, use_epsilon, lhs_state_renaming, rhs_state_renaming);
 }
 
 NftIntv concatenate(
@@ -126,11 +129,8 @@ NftIntv concatenate(
 	StateRenaming* const lhs_state_renaming,
 	StateRenaming* const rhs_state_renaming
 ) {
-	nft::Nft widened_lhs{lhs.to_nft()};
-	const nft::Nft widened_rhs{rhs.to_nft()};
-	lhs.clear();
-	return NftIntv::from_nft(
-		nft::concatenate(std::move(widened_lhs), widened_rhs, use_epsilon, lhs_state_renaming, rhs_state_renaming)
+	return algorithms::concatenate_eps(
+		std::move(lhs), rhs, EPSILON, use_epsilon, lhs_state_renaming, rhs_state_renaming
 	);
 }
 
@@ -141,21 +141,22 @@ NftIntv concatenate(
 	StateRenaming* const lhs_state_renaming,
 	StateRenaming* const rhs_state_renaming
 ) {
-	nft::Nft widened_lhs{lhs.to_nft()};
-	nft::Nft widened_rhs{rhs.to_nft()};
-	lhs.clear();
-	rhs.clear();
-	return NftIntv::from_nft(
-		nft::concatenate(
-			std::move(widened_lhs), std::move(widened_rhs), use_epsilon, lhs_state_renaming, rhs_state_renaming
-		)
+	return algorithms::concatenate_eps(
+		std::move(lhs), std::move(rhs), EPSILON, use_epsilon, lhs_state_renaming, rhs_state_renaming
 	);
 }
 
 NftIntv concatenate_nth_power(NftIntv nft_to_concatenate, const unsigned power) {
-	nft::Nft widened{nft_to_concatenate.to_nft()};
-	nft_to_concatenate.clear();
-	return NftIntv::from_nft(nft::concatenate_nth_power(std::move(widened), power));
+	NftIntv result{builder::create_empty_string_nft(nft_to_concatenate.levels.num_of_levels)};
+	NftIntv base{std::move(nft_to_concatenate)};
+	// Exponentiation by squaring, least significant bit first.
+	unsigned remaining{power};
+	while (remaining > 0) {
+		if (remaining & 1U) { result.concatenate(base); }
+		remaining >>= 1;
+		if (remaining) { base.concatenate(base); }
+	}
+	return result;
 }
 
 NftIntv complement(const NftIntv& aut, const std::span<const Interval> alphabet, const ParameterMap& params) {
@@ -211,7 +212,63 @@ bool are_equivalent(const NftIntv& lhs, const NftIntv& rhs, const JumpMode jump_
 	return nft::are_equivalent(partition.to_nft(lhs), partition.to_nft(rhs), jump_mode, params);
 }
 
-NftIntv revert(const NftIntv& aut) { return NftIntv::from_nft(nft::revert(aut.to_nft())); }
+NftIntv revert(const NftIntv& aut) {
+	const size_t num_of_states{aut.num_of_states()};
+	// Group the reversed transitions by their new source (the target they came from), scattered by counting.
+	std::vector<size_t> offsets(num_of_states + 1, 0);
+	size_t num_of_transitions{0};
+	// Count the incoming transitions of each state in the offset of the following state. mata::Delta::reverted
+	//  allocates the reversed relation up to the largest target as well.
+	for (State source{0}; source < aut.delta.num_of_states(); ++source) {
+		for (const auto& entry : aut.delta[source]) {
+			for (const State target : entry.targets) {
+				++offsets[static_cast<size_t>(target) + 1];
+				++num_of_transitions;
+			}
+		}
+	}
+	std::partial_sum(offsets.begin(), offsets.end(), offsets.begin());
+	std::vector<internal::LabelledTarget> reversed(num_of_transitions);
+	std::vector<size_t> fill_cursors{offsets.begin(), std::prev(offsets.end())};
+	for (State source{0}; source < aut.delta.num_of_states(); ++source) {
+		for (const auto& entry : aut.delta[source]) {
+			for (const State target : entry.targets) {
+				reversed[fill_cursors[target]++] = {entry.lo, entry.hi, source};
+			}
+		}
+	}
+	NftIntv result{NftIntv::with_levels(aut.levels.num_of_levels, num_of_states)};
+	internal::PostBuffers buffers{};
+	for (State target{0}; target < num_of_states; ++target) {
+		const auto group{std::span{
+			reversed.begin() + static_cast<std::ptrdiff_t>(offsets[target]),
+			reversed.begin() + static_cast<std::ptrdiff_t>(offsets[target + 1])
+		}};
+		if (group.empty()) { continue; }
+		// Sorted intervals without overlap usually need no sweep; the sweep handles the overlapping sources.
+		std::sort(
+			group.begin(), group.end(), [](const internal::LabelledTarget lhs, const internal::LabelledTarget rhs) {
+				return lhs.lo < rhs.lo ||
+					   (lhs.lo == rhs.lo && (lhs.hi < rhs.hi || (lhs.hi == rhs.hi && lhs.target < rhs.target)));
+			}
+		);
+		const bool all_singletons{std::ranges::all_of(group, [](const internal::LabelledTarget& transition) {
+			return transition.lo == transition.hi;
+		})};
+		result.delta.mutable_post(target) =
+			all_singletons ? internal::singleton_post_of(group, buffers) : internal::post_of(group, buffers);
+	}
+	result.initial = aut.final;
+	result.final = aut.initial;
+	// Reversing every transition also reverses the order of the tapes: level l maps to (N - l) mod N.
+	const size_t num_of_levels{aut.levels.num_of_levels};
+	if (num_of_levels > 0) {
+		for (State state{0}; state < aut.levels.size() && state < num_of_states; ++state) {
+			result.levels.set(state, static_cast<Level>((num_of_levels - aut.levels[state]) % num_of_levels));
+		}
+	}
+	return result;
+}
 
 NftIntv invert_levels(const NftIntv& aut, const JumpMode jump_mode) {
 	return NftIntv::from_nft(nft::invert_levels(aut.to_nft(), jump_mode));
