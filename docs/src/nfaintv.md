@@ -135,8 +135,11 @@ to mata rather than structurally identical and can be smaller; `prod_map` covers
 `AlphabetPartition` numbers common interval classes densely, preserving DONT_CARE and EPSILON. Symbols occurring in
 jump labels are singleton classes to preserve substitution semantics. Determinization, reduction, complement,
 inclusion/equivalence/universality, application to an NFA and semantic flattening are checked differentially on this
-refined representation. Composition and level insertion/projection/inversion retain exact widening: composition fails
-such differential tests unless pending symbols and DONT_CARE/EPSILON interactions retain their exact NFT handling.
+refined representation. Projection, level insertion and inversion are native too: they append canonical interval posts,
+taking explicit AppendDontCares paths where required. When insertion splits an original label whose later levels repeat
+it, that transition uses concrete per-symbol paths rather than losing the copy correlation. Composition remains the
+one widening-based operation, because the release partition implementation failed differential tests for pending-symbol
+and DONT_CARE/EPSILON interactions.
 
 For example, product tracks a pending jump symbol in intermediate states, and determinization tracks partially consumed
 jumps. Mapping those separate edges back as independent interval choices would accept `(a,b)` where only `(x,x)` is
@@ -158,9 +161,18 @@ Times below are interval / mata. `classes-jumps` contains identity jumps over ra
 | classes and identity jumps |    0.04 |         0.12 |  0.12 |        0.10 |   0.10 |       0.97 |   0.81 |        0.95 |
 
 The former 100–800× membership conversion penalty is gone. Union, concatenation and reversal exploit the 25× fewer
-entries on character classes. Projection, level insertion and inversion still widen and are 1.08–1.85× mata on these
-inputs; composition is 1.04–1.85×. Per-symbol workloads keep their small 24-byte-entry overhead. Raw measurements are
-in `.tmp/nfaintv-native-ops/nft-summary.md`.
+entries on character classes. Per-symbol workloads retain a small 24-byte-entry overhead. Native level operations are
+faster across the board except for random single-level projection (1.18×):
+
+| workload      | project_out | invert_levels | insert_level |
+| ------------- | ----------: | ------------: | -----------: |
+| random        |        1.18 |          0.76 |         0.94 |
+| classes       |        0.08 |          0.06 |         0.06 |
+| classes-jumps |        0.09 |          0.06 |         0.21 |
+
+Composition is still 1.04–1.85× on these inputs, compared with 1.63–1.87× before; the product equivalent case is
+substantially smaller without widening. Raw measurements are in `.tmp/nfaintv-native-ops/nft-summary.md` and
+`.tmp/nfaintv-native-ops/nft-levels-results.txt`.
 
 ## Next iteration: registers scoped to a level transition
 
