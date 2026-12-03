@@ -185,13 +185,13 @@ class NftIntv : public AutomatonBase<nfaintv::Delta> {
 
 	bool contains_jump_transitions() const;
 
-	/// Unifies initial states through exact widening, then merges the expanded result back to intervals.
+	/// Unifies initial states into one new state on level 0, merging their interval posts.
 	NftIntv& unify_initial(bool force_new_state = false) &;
 	NftIntv unify_initial(bool force_new_state = false) && {
 		unify_initial(force_new_state);
 		return std::move(*this);
 	}
-	/// Unifies final states through exact widening, then merges the expanded result back to intervals.
+	/// Unifies final states into one new state on level 0, redirecting their incoming interval transitions.
 	NftIntv& unify_final(bool force_new_state = false) &;
 	NftIntv unify_final(bool force_new_state = false) && {
 		unify_final(force_new_state);
@@ -200,13 +200,13 @@ class NftIntv : public AutomatonBase<nfaintv::Delta> {
 
 	/// A shortest counterexample uses the lowest symbol of each selected edge interval and repeats it across jumps.
 	bool is_lang_empty(Run* cex = nullptr) const { return Base::is_lang_empty(cex); }
-	/// Checks symbol-aware determinism through exact widening, including DONT_CARE overlap.
+	/// Checks determinism on the interval entries directly, including DONT_CARE overlap.
 	bool is_deterministic() const;
 	/**
 	 * @brief Checks completeness over @p alphabet; empty means the union of all used intervals.
 	 *
-	 * The alphabet and automaton are widened exactly for @c nft::Nft::is_complete(); DONT_CARE covers non-epsilon
-	 * input.
+	 * The interval entries must cover every symbol in @p symbols; DONT_CARE covers non-epsilon input and EPSILON only
+	 *  matches itself. Ordinary transitions outside the alphabet cause @c std::runtime_error.
 	 */
 	bool is_complete(std::span<const Interval> alphabet = {}) const;
 	static bool is_epsilon(Symbol symbol) { return symbol == EPSILON; }
@@ -221,16 +221,16 @@ class NftIntv : public AutomatonBase<nfaintv::Delta> {
 		return is_universal(alphabet, nullptr, params);
 	}
 
-	/// The epsilon closure, computed through exact widening. An empty @p epsilons selects no epsilon symbols.
+	/// The native interval-post epsilon closure. An empty @p epsilons selects no epsilon symbols.
 	StateSet mk_epsilon_closure(const StateSet& source_states, const std::vector<Symbol>& epsilons = {EPSILON}) const;
 	StateSet mk_epsilon_closure(
 		const StateSet& source_states, const std::vector<Symbol>& epsilons, PostWorkspace& workspace
 	) const;
 
-	/// Removes @p epsilon through exact widening and @c nft::Nft::remove_epsilon().
+	/// Removes safe epsilon runs by the native interval-post analog of @c nft::Nft::remove_epsilon().
 	void remove_epsilon(Symbol epsilon = EPSILON);
 
-	/// Concatenates through exact widening. Both operands must have the same number of levels.
+	/// Concatenates interval posts directly. Both operands must have the same number of levels.
 	NftIntv& concatenate(const NftIntv& aut) &;
 	NftIntv concatenate(const NftIntv& aut) && {
 		concatenate(aut);
@@ -294,7 +294,7 @@ class NftIntv : public AutomatonBase<nfaintv::Delta> {
 		int max_label_length = -1
 	) const;
 
-	/// NFA-style post over one concrete symbol, with level-blind epsilon closures, through exact widening.
+	/// NFA-style post over one concrete symbol, found by interval lookups, with level-blind epsilon closures.
 	StateSet post(
 		const StateSet& states, Symbol symbol, EpsilonClosureOpt epsilon_closure_opt = EpsilonClosureOpt::None
 	) const;
@@ -308,7 +308,7 @@ class NftIntv : public AutomatonBase<nfaintv::Delta> {
 		return post(StateSet{state}, symbol, epsilon_closure_opt, workspace);
 	}
 
-	/// Reads @p symbol only at @p symbol_level and returns zero-level states, through exact widening.
+	/// Reads @p symbol only at @p symbol_level, following interval jumps by @p jump_mode. Returns zero-level states.
 	StateSet post(
 		const StateSet& states,
 		Symbol symbol,
@@ -382,7 +382,7 @@ class NftIntv : public AutomatonBase<nfaintv::Delta> {
 		);
 	}
 
-	/// Membership and prefix membership through exact widening; the inherited epsilon-cycle warning applies unchanged.
+	/// Membership and prefix membership through native interval posts; the inherited epsilon-cycle warning applies.
 	bool is_in_lang(
 		const Run& run,
 		bool match_prefix = false,

@@ -1,7 +1,8 @@
 /** @file
  * @brief Concrete algorithms on interval NFTs, mirroring @c mata::nft::algorithms.
  *
- * Every symbol-aware operation widens its operands with @c NftIntv::to_nft(), runs the existing NFT algorithm and
+ * Operations widen their operands with @c NftIntv::to_nft() unless documented as native, run the existing NFT
+ * algorithm and
  * merges the transitions of its result with @c NftIntv::from_nft(). Widening is exact: in particular, a RepeatSymbol
  * jump keeps its copies correlated even when an algorithm introduces intermediate states. This fallback can be large
  * for wide intervals. State relations, state maps and synchronization schedules pass through unchanged.
@@ -114,7 +115,7 @@ NftIntv composition_product(
 );
 
 /**
- * @brief Concatenate through one @p epsilon transition per level, through exact widening.
+ * @brief Concatenate through one @p epsilon transition per level, built directly on the interval posts.
  *
  * With @p use_epsilon false, the NFT algorithm removes transitions over @p epsilon and inherits its jump restrictions.
  * The renaming maps refer to the original operand states.
@@ -128,7 +129,7 @@ NftIntv concatenate_eps(
 	StateRenaming* rhs_state_renaming = nullptr
 );
 
-/// @c concatenate_eps() consuming @p lhs after widening both operands; @p lhs is left valid and empty.
+/// @c concatenate_eps() consuming @p lhs, which is left valid and empty. Aliased operands are handled explicitly.
 NftIntv concatenate_eps(
 	NftIntv&& lhs,
 	const NftIntv& rhs,
@@ -138,7 +139,7 @@ NftIntv concatenate_eps(
 	StateRenaming* rhs_state_renaming = nullptr
 );
 
-/// Consuming overload leaving both operands valid and empty; aliased operands are widened before either is cleared.
+/// Consuming overload leaving both operands valid and empty; aliased operands are handled explicitly.
 NftIntv concatenate_eps(
 	NftIntv&& lhs,
 	NftIntv&& rhs,

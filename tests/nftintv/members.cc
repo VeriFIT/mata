@@ -4,9 +4,11 @@
 
 #include "mata/nfaintv/nfaintv.hh"
 #include "mata/nftintv/nftintv.hh"
+#include "random-intv.hh"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <numeric>
 #include <set>
 #include <utility>
 #include <vector>
@@ -411,4 +413,207 @@ TEST_CASE("mata::nftintv::NftIntv apply and semantic NFA flattening") {
 	CHECK(moved.is_in_lang(Word{'a', 'a'}));
 	CHECK(jump.num_of_states() == 0);
 	CHECK(jump.levels.num_of_levels == 2);
+}
+
+TEST_CASE("mata::nftintv::NftIntv word queries match widening on random automata") {
+	std::mt19937 rng{0x1a'2b'3c'4d};
+	for (size_t trial{0}; trial < 40; ++trial) {
+		CAPTURE(trial);
+		const NftIntv aut{testing::random_aut(rng)};
+		const Nft wide{aut.to_nft()};
+		const std::vector<Word> level_words{testing::random_level_words(rng, aut.levels.num_of_levels)};
+		CAPTURE(level_words);
+		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+			CAPTURE(jump_mode);
+			for (const bool prefix : {false, true}) {
+				CAPTURE(prefix);
+				for (const bool eps_cycles : {false, true}) {
+					CHECK(
+						aut.is_in_lang_by_levels(level_words, prefix, jump_mode, eps_cycles) ==
+						wide.is_in_lang_by_levels(level_words, prefix, jump_mode, eps_cycles)
+					);
+				}
+				CHECK(
+					aut.is_in_lang_prefix_by_levels(level_words, jump_mode) ==
+					wide.is_in_lang_prefix_by_levels(level_words, jump_mode)
+				);
+				if (prefix) { continue; }
+			}
+			CHECK(aut.read_word_by_levels(level_words, jump_mode) == wide.read_word_by_levels(level_words, jump_mode));
+			StateSet zero_states{};
+			for (State state{0}; state < aut.num_of_states(); ++state) {
+				if (aut.levels[state] == 0) { zero_states.insert(state); }
+			}
+			for (const bool closure : {false, true}) {
+				StateSet expected_visited{};
+				StateSet actual_visited{};
+				const StateSet expected{wide.post(zero_states, level_words, &expected_visited, closure, jump_mode)};
+				const StateSet actual{aut.post(zero_states, level_words, &actual_visited, closure, jump_mode)};
+				CHECK(actual == expected);
+				CHECK(actual_visited == expected_visited);
+			}
+			BoolVector use_level(level_words.size(), true);
+			CAPTURE(level_words, aut.levels.num_of_levels);
+			std::vector<Level> word_levels(level_words.size());
+			std::iota(word_levels.begin(), word_levels.end(), static_cast<Level>(0));
+			const StateSet expected_by_level{
+				wide.post(zero_states, level_words, word_levels, nullptr, true, jump_mode)
+			};
+			CHECK(aut.post(zero_states, level_words, word_levels, nullptr, true, jump_mode) == expected_by_level);
+			const auto early_exit = [](const State, const std::vector<size_t>& positions) {
+				return std::accumulate(positions.begin(), positions.end(), size_t{0}) >= 2;
+			};
+			CHECK(
+				aut.post(zero_states, level_words, use_level, nullptr, true, jump_mode, early_exit) ==
+				wide.post(zero_states, level_words, use_level, nullptr, true, jump_mode, early_exit)
+			);
+			for (Symbol symbol : {Symbol{0}, Symbol{1}, Symbol{2}, Symbol{4}, EPSILON, DONT_CARE}) {
+				for (Level symbol_level{0}; symbol_level < aut.levels.num_of_levels; ++symbol_level) {
+					for (const EpsilonClosureOpt opt :
+						 {EpsilonClosureOpt::None, EpsilonClosureOpt::Before, EpsilonClosureOpt::After,
+						  EpsilonClosureOpt::BeforeAndAfter}) {
+						CHECK(
+							aut.post(zero_states, symbol, symbol_level, opt, jump_mode) ==
+							wide.post(zero_states, symbol, symbol_level, opt, jump_mode)
+						);
+					}
+				}
+			}
+		}
+		for (const EpsilonClosureOpt opt :
+			 {EpsilonClosureOpt::None, EpsilonClosureOpt::Before, EpsilonClosureOpt::After,
+			  EpsilonClosureOpt::BeforeAndAfter}) {
+			for (Symbol symbol : {Symbol{0}, Symbol{1}, Symbol{2}, Symbol{4}, EPSILON, DONT_CARE}) {
+				CHECK(
+					aut.post(StateSet{aut.initial.begin(), aut.initial.end()}, symbol, opt) ==
+					wide.post(StateSet{aut.initial.begin(), aut.initial.end()}, symbol, opt)
+				);
+				PostWorkspace workspace{};
+				CHECK(
+					aut.post(StateSet{aut.initial.begin(), aut.initial.end()}, symbol, opt, workspace) ==
+					wide.post(StateSet{aut.initial.begin(), aut.initial.end()}, symbol, opt, workspace)
+				);
+			}
+		}
+		for (const std::vector<Symbol>& epsilons : {std::vector<Symbol>{}, {EPSILON}, {EPSILON, DONT_CARE}}) {
+			CHECK(
+				aut.mk_epsilon_closure(StateSet{aut.initial.begin(), aut.initial.end()}, epsilons) ==
+				wide.mk_epsilon_closure(StateSet{aut.initial.begin(), aut.initial.end()}, epsilons)
+			);
+			PostWorkspace workspace{};
+			CHECK(
+				aut.mk_epsilon_closure(StateSet{aut.initial.begin(), aut.initial.end()}, epsilons, workspace) ==
+				wide.mk_epsilon_closure(StateSet{aut.initial.begin(), aut.initial.end()}, epsilons, workspace)
+			);
+		}
+
+		const Word flat{[&] {
+			std::vector<Word> flat_levels(level_words.size());
+			for (size_t i{0}; i < level_words.size(); ++i) {
+				for (size_t j{0}; j < 2; ++j) {
+					flat_levels[i].push_back(level_words[i].empty() ? 0 : level_words[i].front());
+				}
+			}
+			Word result{};
+			for (size_t j{0}; j < 2; ++j) {
+				for (State level{0}; level < level_words.size(); ++level) { result.push_back(flat_levels[level][j]); }
+			}
+			return result;
+		}()};
+		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+			CHECK(aut.is_in_lang(flat, false, jump_mode) == wide.is_in_lang(flat, false, jump_mode));
+			CHECK(aut.is_in_lang_prefix(flat, jump_mode) == wide.is_in_lang_prefix(flat, jump_mode));
+			CHECK(aut.read_word(flat, jump_mode) == wide.read_word(flat, jump_mode));
+		}
+		CHECK(aut.is_deterministic() == wide.is_deterministic());
+
+		NftIntv removed{aut};
+		Nft expected_removed{wide};
+		expected_removed.remove_epsilon();
+		removed.remove_epsilon();
+		CHECK(testing::same_structure(removed, expected_removed));
+
+		NftIntv unified_initial{aut};
+		NftIntv unified_final{aut};
+		Nft expected_initial{wide};
+		Nft expected_final{wide};
+		unified_initial.unify_initial();
+		unified_final.unify_final();
+		expected_initial.unify_initial();
+		expected_final.unify_final();
+		CHECK(testing::same_structure(unified_initial, expected_initial));
+		CHECK(testing::same_structure(unified_final, expected_final));
+		if (aut.num_of_states() > 0) {
+			NftIntv forced{aut};
+			Nft expected_forced{wide};
+			forced.unify_initial(true).unify_final();
+			expected_forced.unify_initial(true).unify_final();
+			CHECK(testing::same_structure(forced, expected_forced));
+		}
+	}
+}
+
+TEST_CASE("mata::nftintv::NftIntv completion and member concatenation match widening on random automata") {
+	std::mt19937 rng{0x6a'53'1f'86};
+	for (size_t trial{0}; trial < 35; ++trial) {
+		CAPTURE(trial);
+		const NftIntv aut{testing::random_aut(rng)};
+		const NftIntv rhs{testing::random_aut(rng)};
+		const Nft wide{aut.to_nft()};
+		if (aut.levels.num_of_levels != rhs.levels.num_of_levels) { continue; }
+		const std::vector<Interval> alphabet{Interval{0, 2}, Interval{3, 4}, Interval{DONT_CARE}, Interval{EPSILON}};
+		const mata::utils::OrdVector<Symbol> expanded{{0, 1, 2, 3, 4, DONT_CARE, EPSILON}};
+		if (aut.num_of_states() == 0) {
+			CHECK(aut.is_complete(alphabet) == wide.is_complete(expanded));
+			continue;
+		}
+		try {
+			const bool expected{wide.is_complete(expanded)};
+			CHECK(aut.is_complete(alphabet) == expected);
+		} catch (const std::runtime_error&) { CHECK_THROWS_AS(aut.is_complete(alphabet), std::runtime_error); }
+		NftIntv completed{aut};
+		const bool changed{completed.make_complete(alphabet)};
+		Nft expected_complete{wide};
+		const bool expected_changed{expected_complete.make_complete(expanded)};
+		CHECK(changed == expected_changed);
+		CHECK(testing::same_structure(completed, expected_complete));
+		CHECK(completed.is_complete(alphabet));
+
+		{
+			std::vector<Symbol> used_symbols{};
+			for (State source{0}; source < aut.delta.num_of_states(); ++source) {
+				for (const auto& entry : aut.delta[source]) {
+					for (uint64_t symbol{entry.lo}; symbol <= entry.hi; ++symbol) {
+						used_symbols.push_back(static_cast<Symbol>(symbol));
+					}
+				}
+			}
+			const mata::utils::OrdVector<Symbol> used_alphabet{std::move(used_symbols)};
+			if (aut.num_of_states() == 0) {
+				CHECK(aut.is_complete() == wide.is_complete(used_alphabet));
+				continue;
+			}
+			try {
+				const bool expected{wide.is_complete(used_alphabet)};
+				CHECK(aut.is_complete() == expected);
+			} catch (const std::runtime_error&) { CHECK_THROWS_AS(aut.is_complete(), std::runtime_error); }
+			NftIntv completed_default{aut};
+			Nft expected_default{wide};
+			const bool changed_default{completed_default.make_complete()};
+			const bool expected_default_changed{expected_default.make_complete(used_alphabet)};
+			CHECK(changed_default == expected_default_changed);
+			CHECK(testing::same_structure(completed_default, expected_default));
+		}
+
+		NftIntv member{aut};
+		Nft expected_member{wide};
+		member.concatenate(rhs);
+		expected_member.concatenate(rhs.to_nft());
+		CHECK(testing::same_structure(member, expected_member));
+		NftIntv self{aut};
+		Nft expected_self{wide};
+		self.concatenate(self);
+		expected_self.concatenate(expected_self);
+		CHECK(testing::same_structure(self, expected_self));
+	}
 }
