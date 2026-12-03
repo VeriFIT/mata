@@ -10,6 +10,7 @@
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/nft.hh"
 #include "mata/utils/assert.hh"
+#include "nft-internal.hh"
 
 using namespace mata::nft;
 using namespace mata::utils;
@@ -30,6 +31,7 @@ Nft determinize_unwound(const Nft& aut, const OrdVector<Symbol>& symbols) {
 	//  than the allocated state space (see 'validate_nft_levels'), so resize it to the state count first.
 	Nft unwound{aut};
 	unwound.levels.resize(aut.num_of_states());
+	internal::validate_nft_levels(unwound, "complement");
 	unwound.unwind_jumps_inplace(symbols, JumpMode::RepeatSymbol);
 	Nft result{determinize(unwound)};
 	result.make_complete(symbols);
@@ -118,8 +120,9 @@ Nft algorithms::complement_classical(
 	result = internal::JumpSubsets::applies(aut, symbols) ? determinize_jumps(aut, symbols)
 														  : determinize_unwound(aut, symbols);
 	// An automaton with no initial states accepts the empty language: its complement is the universal language.
-	//  A level ring reads one symbol of one level per transition (q_i -s-> q_{i+1 mod n}), and epsilon edges
-	//  between all levels (q_i --eps--> q_j, i != j) let the run switch levels for free, so any tuple is accepted.
+	//  A level ring reads one symbol of one level per transition (q_i -s-> q_{i+1 mod n}), and epsilon edges from
+	//  each level to every later one and to level 0 (and so, through level 0, to every level) let the run switch
+	//  levels for free, so any tuple is accepted. The edges stay layered, as the operations on the result require.
 	//  A single level-0 initial state keeps membership queries on the post_by_words path, which asserts that.
 	if (result.initial.empty()) {
 		const size_t num_of_levels{aut.levels.num_of_levels};
@@ -130,7 +133,9 @@ Nft algorithms::complement_classical(
 				universal.delta.add(level_state, symbol, (level_state + 1) % static_cast<State>(num_of_levels));
 			}
 			for (State target{0}; target < num_of_levels; ++target) {
-				if (target != level_state) { universal.delta.add(level_state, EPSILON, target); }
+				if (target != level_state && (target == 0 || target > level_state)) {
+					universal.delta.add(level_state, EPSILON, target);
+				}
 			}
 		}
 		universal.initial.insert(0);

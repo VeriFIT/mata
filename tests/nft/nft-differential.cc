@@ -1219,9 +1219,8 @@ namespace {
 
 /// A random NFT over {0, ..., num_of_symbols - 1} with jumps: a transition from level l goes to any of the levels
 ///  l + 1, ..., num_of_levels (level 0 standing for num_of_levels), so it spans one level or jumps over several.
-///  @p with_dont_care and @p with_epsilon add DONT_CARE and EPSILON transitions; @p with_odd_spans lets a transition
-///  also stay on its level or go back, and makes a few states on other levels than 0 final, which unwind_jumps()
-///  unwinds as well.
+///  @p with_dont_care and @p with_epsilon add DONT_CARE and EPSILON transitions; @p with_inner_finals makes a few
+///  states on other levels than 0 final, which unwind_jumps() unwinds as well.
 Nft random_nft_with_jumps(
 	std::mt19937& rng,
 	const size_t num_of_states_per_level,
@@ -1229,7 +1228,7 @@ Nft random_nft_with_jumps(
 	const size_t num_of_levels,
 	const bool with_dont_care,
 	const bool with_epsilon,
-	const bool with_odd_spans
+	const bool with_inner_finals
 ) {
 	Nft nft{Nft::with_levels(num_of_levels)};
 	std::vector<std::vector<State>> states_by_level(num_of_levels);
@@ -1246,7 +1245,7 @@ Nft random_nft_with_jumps(
 	}
 	for (size_t level{0}; level < num_of_levels; ++level) {
 		for (const State source : states_by_level[level]) {
-			if (with_odd_spans && draw(rng, 10) == 0) { nft.final.insert(source); }
+			if (with_inner_finals && draw(rng, 10) == 0) { nft.final.insert(source); }
 			for (size_t transition{0}, transitions{draw(rng, 4)}; transition < transitions; ++transition) {
 				Symbol symbol{static_cast<Symbol>(draw(rng, num_of_symbols))};
 				if (const size_t kind{draw(rng, 6)}; with_dont_care && kind == 0) {
@@ -1255,7 +1254,6 @@ Nft random_nft_with_jumps(
 					symbol = EPSILON;
 				}
 				size_t target_level{(level + 1 + draw(rng, num_of_levels - level)) % num_of_levels};
-				if (with_odd_spans && draw(rng, 6) == 0) { target_level = draw(rng, num_of_levels); }
 				nft.delta.add(source, symbol, states_by_level[target_level][draw(rng, num_of_states_per_level)]);
 			}
 		}
@@ -1284,22 +1282,26 @@ void check_lazy_inclusion(
 	const size_t num_of_states_per_level{1 + (seed / 2) % max_states_per_level};
 	const bool with_dont_care{seed % 2 == 0};
 	const bool with_epsilon{seed % 3 == 0};
-	const bool with_odd_spans{seed % 5 == 0};
+	const bool with_inner_finals{seed % 5 == 0};
 	const Nft lhs{random_nft_with_jumps(
-		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_odd_spans
+		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_inner_finals
 	)};
 	Nft rhs{random_nft_with_jumps(
-		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_odd_spans
+		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_inner_finals
 	)};
 	if (seed % 3 == 1) {
-		// rhs grows lhs by a few transitions, so lhs is included in it.
+		// rhs grows lhs by a few transitions, so lhs is included in it. Each goes to level 0 or a higher level, as
+		//  inclusion requires.
 		rhs = lhs;
 		const size_t num_of_states{rhs.num_of_states()};
 		for (size_t transition{0}, transitions{draw(rng, 4)}; transition < transitions; ++transition) {
 			const Symbol symbol{draw(rng, 4) == 0 ? DONT_CARE : static_cast<Symbol>(draw(rng, num_of_symbols))};
-			rhs.delta.add(
-				static_cast<State>(draw(rng, num_of_states)), symbol, static_cast<State>(draw(rng, num_of_states))
-			);
+			const auto source{static_cast<State>(draw(rng, num_of_states))};
+			std::vector<State> targets{};
+			for (State target{0}; target < num_of_states; ++target) {
+				if (rhs.levels[target] == 0 || rhs.levels[target] > rhs.levels[source]) { targets.push_back(target); }
+			}
+			rhs.delta.add(source, symbol, targets[draw(rng, targets.size())]);
 		}
 	}
 	if (lhs.contains_jump_transitions() || rhs.contains_jump_transitions()) {
@@ -1479,9 +1481,8 @@ struct JumpComplementStats {
 /// Checks the complement and the universality of the transducer of @p seed, with up to @p max_states_per_level states
 ///  per level and up to @p max_levels levels, against the complement built over its unwound copy, and replays each
 ///  counterexample of universality on that complement.
-/// Transitions that stay on their level or go back, and DONT_CARE among other symbols, keep the unwound route, where
-///  the two operations do not agree with each other (and unwinding can leave levels out of range), so they are left
-///  out.
+/// DONT_CARE among other symbols keeps the unwound route, where the two operations do not agree with each other, so
+///  it is left out.
 void check_jump_complement(
 	const unsigned seed, const size_t max_states_per_level, const size_t max_levels, JumpComplementStats& stats
 ) {
