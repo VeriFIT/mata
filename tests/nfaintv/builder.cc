@@ -2,8 +2,8 @@
  * @brief Tests of the builders of interval NFAs and of their `.mata` reader and writer.
  */
 
-#include "mata/alphabet.hh"
 #include "mata/nfa/builder.hh"
+#include "mata/alphabet.hh"
 #include "mata/nfa/nfa.hh"
 #include "mata/nfaintv/builder.hh"
 #include "mata/nfaintv/nfaintv.hh"
@@ -88,8 +88,9 @@ TEST_CASE("mata::nfaintv::print_to_mata and builder::parse_from_mata round trip"
 		aut.add_transition(0, Interval{'a', 'z'}, 2);
 		aut.add_transition(1, Interval{EPSILON}, 3);
 		aut.add_transition(2, Symbol{'-'}, 3);
-		for (const Symbol special : {Symbol{' '}, Symbol{'"'}, Symbol{'#'}, Symbol{']'}, Symbol{'\\'}, Symbol{'|'},
-									 Symbol{'%'}, Symbol{0x17E}, Symbol{0}, MAX_SYMBOL}) {
+		for (const Symbol special :
+			 {Symbol{' '}, Symbol{'"'}, Symbol{'#'}, Symbol{']'}, Symbol{'\\'}, Symbol{'|'}, Symbol{'%'},
+			  Symbol{0x1'7E}, Symbol{0}, MAX_SYMBOL}) {
 			aut.add_transition(3, special, 0);
 		}
 
@@ -185,12 +186,12 @@ q [a-z] | [2-7] | [\u{1c}-\u{5c}] s
 			{"^", {Interval{'^'}}},
 			{"]", {Interval{']'}}},
 			{R"(\[)", {Interval{'['}}},
-			{R"(\u{10FFFF})", {Interval{0x10FFFF}}},
+			{R"(\u{10FFFF})", {Interval{0x10'FF'FF}}},
 			{R"(\m)", {Interval{'m'}}},
 			{R"(\max)", {Interval{MAX_SYMBOL}}},
-			{"[á-ž]", {{0xE1, 0x17E}}},
-			{"€", {Interval{0x20AC}}},
-			{"\U0001F600", {Interval{0x1F600}}},
+			{"[á-ž]", {{0xE1, 0x1'7E}}},
+			{"€", {Interval{0x20'AC}}},
+			{"\U0001F600", {Interval{0x1'F6'00}}},
 			{"<eps>", {Interval{EPSILON}}},
 			{R"("[ #!]")", {{' ', '!'}, Interval{'#'}}},
 			{R"("[\"]")", {}},
@@ -220,20 +221,23 @@ q0 [h-z] q1
 q0 [k-p] q0
 )"})};
 		CHECK(aut.delta[0].size() == 3);
-		CHECK(aut.delta.transitions() ==
-			  std::vector<IntervalTransition>{
-				  {0, {'a', 'j'}, 1},
-				  {0, {'k', 'p'}, 0},
-				  {0, {'k', 'p'}, 1},
-				  {0, {'q', 'z'}, 1},
-			  });
+		CHECK(
+			aut.delta.transitions() == std::vector<IntervalTransition>{
+										   {0, {'a', 'j'}, 1},
+										   {0, {'k', 'p'}, 0},
+										   {0, {'k', 'p'}, 1},
+										   {0, {'q', 'z'}, 1},
+									   }
+		);
 		CHECK(aut.delta[0].check_invariants());
 	}
 
 	SECTION("rejected inputs") {
-		for (const std::string label :
-			 {"[z-a]", "[a-]", "[-a]", "[a--b]", "[abc", "ab", "[a]b", R"(\u{ffffffff})", R"(\u{})", R"(\u{1g})",
-			  R"(\u{1)", R"(\u{100000000})", "\xff", "\xc3", "\xc0\x80", "[a] [b]", "[a] & [b]", "[a] |", "&", "!"}) {
+		for (const std::string label : {"[z-a]",	 "[a-]",	  "[-a]",	  "[a--b]",
+										"[abc",		 "ab",		  "[a]b",	  R"(\u{ffffffff})",
+										R"(\u{})",	 R"(\u{1g})", R"(\u{1)",  R"(\u{100000000})",
+										"\xff",		 "\xc3",	  "\xc0\x80", "[a] [b]",
+										"[a] & [b]", "[a] |",	  "&",		  "!"}) {
 			INFO("label " << label);
 			CHECK_THROWS_AS(builder::parse_from_mata(single_transition(label)), std::runtime_error);
 		}
@@ -262,13 +266,17 @@ q0 [k-p] q0
 TEST_CASE("mata::nfaintv::builder builds what mata::nfa::builder builds") {
 	SECTION("single word") {
 		for (const Word& word : {Word{}, Word{1}, Word{1, 2, 3, 2}, Word{EPSILON, 4}}) {
-			CHECK(builder::create_single_word_nfa(word).to_nfa().is_identical(
-				mata::nfa::builder::create_single_word_nfa(word)
-			));
+			CHECK(
+				builder::create_single_word_nfa(word).to_nfa().is_identical(
+					mata::nfa::builder::create_single_word_nfa(word)
+				)
+			);
 		}
 		const NfaIntv wide{builder::create_single_word_nfa({MAX_SYMBOL, 0})};
-		CHECK(wide.delta.transitions() ==
-			  std::vector<IntervalTransition>{{0, Interval{MAX_SYMBOL}, 1}, {1, Interval{0}, 2}});
+		CHECK(
+			wide.delta.transitions() ==
+			std::vector<IntervalTransition>{{0, Interval{MAX_SYMBOL}, 1}, {1, Interval{0}, 2}}
+		);
 		CHECK(wide.final.size() == 1);
 		CHECK(wide.final.contains(2));
 	}
@@ -292,8 +300,10 @@ TEST_CASE("mata::nfaintv::builder builds what mata::nfa::builder builds") {
 		)};
 		CHECK(sigma_star.to_nfa().is_identical(expected));
 
-		CHECK(builder::create_sigma_star_nfa(std::vector{Interval{0, MAX_SYMBOL}}).delta.transitions() ==
-			  std::vector<IntervalTransition>{{0, {0, MAX_SYMBOL}, 0}});
+		CHECK(
+			builder::create_sigma_star_nfa(std::vector{Interval{0, MAX_SYMBOL}}).delta.transitions() ==
+			std::vector<IntervalTransition>{{0, {0, MAX_SYMBOL}, 0}}
+		);
 		CHECK(builder::create_sigma_star_nfa().is_identical(builder::create_empty_string_nfa()));
 	}
 
@@ -301,7 +311,8 @@ TEST_CASE("mata::nfaintv::builder builds what mata::nfa::builder builds") {
 		CHECK(builder::create_random_nfa_tabakov_vardi(0, 0, 0, 0).num_of_states() == 0);
 		for (const unsigned seed : {1U, 7U, 42U}) {
 			const NfaIntv aut{builder::create_random_nfa_tabakov_vardi(10, 5, 0.5, 0.5, seed)};
-			CHECK(aut.to_nfa().is_identical(mata::nfa::builder::create_random_nfa_tabakov_vardi(10, 5, 0.5, 0.5, seed))
+			CHECK(
+				aut.to_nfa().is_identical(mata::nfa::builder::create_random_nfa_tabakov_vardi(10, 5, 0.5, 0.5, seed))
 			);
 			CHECK(aut.num_of_states() == 10);
 		}
@@ -312,9 +323,11 @@ TEST_CASE("mata::nfaintv::builder builds what mata::nfa::builder builds") {
 			INFO("regex " << regex);
 			const NfaIntv aut{builder::create_from_regex(regex)};
 			CHECK(aut.to_nfa().is_identical(mata::nfa::builder::create_from_regex(regex)));
-			CHECK(builder::create_from_regex(regex, false).to_nfa().is_identical(
-				mata::nfa::builder::create_from_regex(regex, false)
-			));
+			CHECK(
+				builder::create_from_regex(regex, false)
+					.to_nfa()
+					.is_identical(mata::nfa::builder::create_from_regex(regex, false))
+			);
 		}
 		// Consecutive symbols with equal targets are one interval.
 		CHECK(builder::create_from_regex("[a-z]").delta.num_of_transitions() == 1);
