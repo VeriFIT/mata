@@ -19,8 +19,8 @@ Before starting a performance or design change, check here whether it has been t
 | [EXP-6][exp-6]                          | Scan for already-contained OrdVector ranges         | rejected |
 | [EXP-7][exp-7]                          | Build composition posts by appending and sorting    | rejected |
 | [EXP-8][exp-8]                          | NFT quotient renaming with a state-indexed vector   | rejected |
-
-|| [EXP-9][exp-9] | Lazy and early-exit backtracking in ARMC | rejected |
+| [EXP-9][exp-9]                          | Lazy and early-exit backtracking in ARMC            | rejected |
+| [EXP-10][exp-10]                        | Linear search in small sorted vectors               | rejected |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -29,6 +29,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-7]: 7-composition-posts-sorting/README.md
 [exp-8]: 8-nft-quotient-vector-map/README.md
 [exp-9]: 9-armc-lazy-backtracking/README.md
+[exp-10]: 10-linear-small-search/README.md
 
 ## Adding a record
 
