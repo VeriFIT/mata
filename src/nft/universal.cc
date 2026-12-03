@@ -13,6 +13,7 @@
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/nft.hh"
 #include "mata/utils/sparse-set.hh"
+#include "nft-internal.hh"
 
 using namespace mata::nft;
 using namespace mata::utils;
@@ -149,7 +150,8 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphab
 		return std::ranges::includes(rhs, lhs);
 	};
 
-	const mata::utils::OrdVector<Symbol> alph_symbols = alphabet.get_alphabet_symbols();
+	// A DONT_CARE next to other symbols is no letter.
+	const mata::utils::OrdVector<Symbol> alph_symbols{internal::letters_of(alphabet.get_alphabet_symbols())};
 	// The subsets read jumps and DONT_CARE as the unwinding does; the unwound copy is left to the transducers they do
 	//  not cover, and to the alphabet {DONT_CARE}, whose letter post() below reads as any symbol, not as itself.
 	if (alph_symbols != OrdVector<Symbol>{DONT_CARE} && internal::JumpSubsets::applies(nft, alph_symbols)) {
@@ -161,6 +163,7 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphab
 	//  only those on level 0 have to contain a final state.
 	Nft aut{nft};
 	aut.levels.resize(nft.num_of_states());
+	internal::validate_nft_levels(aut, "is_universal");
 	aut.unwind_jumps_inplace(alph_symbols, JumpMode::RepeatSymbol);
 
 	// check the initial state

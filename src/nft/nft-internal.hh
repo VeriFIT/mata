@@ -10,11 +10,15 @@
 namespace mata::nft::internal {
 
 /**
- * @brief Throw @c std::invalid_argument when the level metadata of @p nft is incomplete or out of range.
+ * @brief Throw @c std::invalid_argument when the level metadata of @p nft is incomplete or out of range, or when
+ *  @p nft is not layered: a transition out of a state with a nonzero level must reach a strictly higher level or
+ *  level 0.
  *
- * Operations that interpret transitions through the level vector (jump unwinding, inclusion, equivalence)
- *  must not silently treat a transducer with missing or malformed levels as a flat NFA; that produced
- *  wrong answers without any error (#791).
+ * Operations that interpret transitions through the level vector (jump unwinding, inclusion, equivalence, complement,
+ *  universality, level inversion) must not silently treat a transducer with missing or malformed levels as a flat
+ *  NFA; that produced wrong answers without any error (#791). A transition to the same or a lower nonzero level has
+ *  no reading these operations agree on, and unwinding one from the last level created a state on a level that does
+ *  not exist.
  *
  * @param operation Name of the operation, used in the exception message.
  */
@@ -25,6 +29,12 @@ void validate_nft_levels(const Nft& nft, const char* operation);
  *  exactly one level, or a DONT_CARE is spelled out (it is kept only when it is its own sole replacement).
  */
 bool unwinding_changes(const Nft& nft, const utils::OrdVector<Symbol>& dont_care_symbol_replacements);
+
+/**
+ * @brief The letters of @p symbols: a DONT_CARE next to other symbols stands for any of them and is no letter of its
+ *  own, so it is dropped; alone, it is the only letter.
+ */
+utils::OrdVector<Symbol> letters_of(utils::OrdVector<Symbol> symbols);
 
 /**
  * @brief Lay the levels of @p appended_num_of_states states, taken from @p appended, after the levels of the first

@@ -31,11 +31,12 @@ bool has_dont_care_transition(const Nft& nft) {
 	});
 }
 
-/// The replacements of DONT_CARE that the unwinding of @p lhs and @p rhs uses: the symbols of @p alphabet, or the
-///  concrete symbols of both transducers. Without any concrete symbol, keep DONT_CARE as a marker: every input letter
-///  then behaves alike, and dropping it instead would drop the wildcard links from the comparison.
+/// The replacements of DONT_CARE that the unwinding of @p lhs and @p rhs uses: the letters of @p alphabet
+///  (internal::letters_of()), or the concrete symbols of both transducers. Without any concrete symbol, keep DONT_CARE
+///  as a marker: every input letter then behaves alike, and dropping it instead would drop the wildcard links from the
+///  comparison.
 OrdVector<Symbol> unwinding_symbols(const Nft& lhs, const Nft& rhs, const mata::Alphabet* const alphabet) {
-	if (alphabet != nullptr) { return alphabet->get_alphabet_symbols(); }
+	if (alphabet != nullptr) { return internal::letters_of(alphabet->get_alphabet_symbols()); }
 	OrdVector<Symbol> symbols{OrdVector<Symbol>::set_union(lhs.delta.get_used_symbols(), rhs.delta.get_used_symbols())};
 	// The symbols of create_alphabet(lhs, rhs): DONT_CARE and EPSILON sort last and are no letters.
 	while (!symbols.empty() && symbols.back() >= DONT_CARE) { symbols.pop_back(); }
@@ -52,14 +53,12 @@ constexpr size_t UNNUMBERED_CHAIN{std::numeric_limits<size_t>::max()};
  * Lazy exploration of jumps for the antichain inclusion (#791).
  *
  * The eager reference unwinds both operands by Nft::unwind_jumps(symbols, jump_mode) and runs the NFA antichain
- *  inclusion on the results read as flat automata, where EPSILON is an ordinary letter. Unwinding rewrites each
- *  transition s -a-> d, with ls = level(s), ld = level(d) and N levels, by its unsigned span
- *  diff = (ld == 0 ? N - ls : ld - ls):
- *  - diff == 0 (ld == ls != 0): one link over the letter a, kept as it is (also a DONT_CARE);
+ *  inclusion on the results read as flat automata, where EPSILON is an ordinary letter. The operands are layered
+ *  (internal::validate_nft_levels()), and unwinding rewrites each transition s -a-> d, with ls = level(s),
+ *  ld = level(d) and N levels, by its span diff = (ld == 0 ? N - ls : ld - ls) >= 1:
  *  - diff == 1: one link over expand(a);
- *  - diff > 1: a chain of k links through k - 1 fresh states, k = diff when ld == 0 or ld > ls, and k = 2 when
- *    0 < ld < ls (the span wraps around). The first link reads expand(a); every later one reads expand(a) under
- *    RepeatSymbol and NoJump, and expand(DONT_CARE) under AppendDontCares.
+ *  - diff > 1: a chain of diff links through diff - 1 fresh states. The first link reads expand(a); every later one
+ *    reads expand(a) under RepeatSymbol and NoJump, and expand(DONT_CARE) under AppendDontCares.
  *  Here expand(x) = symbols when x is DONT_CARE and symbols != {DONT_CARE}, and {x} otherwise: each link of a DONT_CARE
  *  reads any symbol independently, also under RepeatSymbol, and with no symbols it reads nothing.
  *
@@ -86,22 +85,17 @@ constexpr size_t UNNUMBERED_CHAIN{std::numeric_limits<size_t>::max()};
  *  moves of a macrostate and the same processed antichain: a node pairs one virtual state of the smaller transducer,
  *  that is an original state or a cursor (the phase), with a set of virtual states of the bigger one, and subsumption
  *  only compares nodes with the same virtual smaller state.
- *
- * Left to the eager reference, where the unwinding is not uniform: symbols holding DONT_CARE next to other symbols
- *  (a one-level DONT_CARE transition loses its DONT_CARE replacement, as the added and the removed transition
- *  coincide, but a chain link keeps it), and a DONT_CARE transition that stays on its level (a literal DONT_CARE next
- *  to the wildcard ones).
  */
 class LazyUnwinding {
   public:
 	static constexpr size_t unreachable{std::numeric_limits<size_t>::max()};
 
+	/// @p symbols are letters (internal::letters_of()): a DONT_CARE among them is the only one.
 	LazyUnwinding(const Nft& nft, const OrdVector<Symbol>& symbols, const JumpMode jump_mode)
 		: nft_{nft},
 		  symbols_{symbols},
 		  jump_mode_{jump_mode},
 		  has_wildcard_{symbols != OrdVector<Symbol>{DONT_CARE}},
-		  exact_{!has_wildcard_ || !symbols.contains(DONT_CARE)},
 		  num_of_original_states_{nft.num_of_states()},
 		  distances_(num_of_original_states_, unreachable),
 		  original_moves_(num_of_original_states_),
@@ -109,9 +103,6 @@ class LazyUnwinding {
 		  rewritten_(num_of_original_states_, false) {
 		compute_distances_and_chains();
 	}
-
-	/// Whether the lazy exploration reads the transducer exactly as the unwinding does; see above for the exceptions.
-	bool is_exact() const { return exact_; }
 
 	/// Does some link read the wildcard?
 	bool has_wildcard_links() const { return has_wildcard_links_; }
@@ -238,7 +229,7 @@ class LazyUnwinding {
 		};
 		Link link{.length = 1, .first = symbol, .rest = symbol};
 		if (diff > 1) {
-			link.length = target_level == 0 || target_level > source_level ? diff : 2;
+			link.length = diff;
 			if (jump_mode_ == JumpMode::AppendDontCares) { link.rest = DONT_CARE; }
 		}
 		const bool reads_nothing{
@@ -278,8 +269,7 @@ class LazyUnwinding {
 
 	/// Shortest weighted distances of the original states to a final state, a chain weighing its number of links,
 	///  and the chains of cursors: chains of different transitions with the same target and label share their
-	///  cursors, the longest one holding all the others. Also finds whether any link reads the wildcard, and the
-	///  DONT_CARE transitions that stay on their level, which make the lazy reading inexact.
+	///  cursors, the longest one holding all the others. Also finds whether any link reads the wildcard.
 	void compute_distances_and_chains() {
 		// The links into each original state q are incoming[incoming_of[q], incoming_of[q + 1]).
 		struct Incoming {
@@ -291,10 +281,6 @@ class LazyUnwinding {
 		for (State source{0}; source < num_of_original_states_; ++source) {
 			for (const SymbolPost& symbol_post : nft_.delta[source]) {
 				for (const State target : symbol_post.targets) {
-					if (has_wildcard_ && symbol_post.symbol == DONT_CARE &&
-						nft_.levels[source] == nft_.levels[target] && nft_.levels[target] != 0) {
-						exact_ = false;
-					}
 					const Link link{link_of(source, symbol_post.symbol, target)};
 					if (link.length != 1) { rewritten_[source] = true; }
 					if (link.length == 0) { continue; }
@@ -373,7 +359,6 @@ class LazyUnwinding {
 	/// DONT_CARE is the wildcard unless it is its own sole replacement, and then a concrete letter.
 	const bool has_wildcard_;
 	bool has_wildcard_links_{false};
-	bool exact_;
 	const size_t num_of_original_states_;
 	/// Indexed by the original states and then by the cursors.
 	std::vector<size_t> distances_;
@@ -671,23 +656,16 @@ bool mata::nft::algorithms::is_included_antichains(
 	if (smaller.levels.num_of_levels != bigger.levels.num_of_levels) { return false; }
 
 	const OrdVector<Symbol> symbols{unwinding_symbols(smaller, bigger, alphabet)};
-	const bool smaller_changes{internal::unwinding_changes(smaller, symbols)};
-	const bool bigger_changes{internal::unwinding_changes(bigger, symbols)};
-	if (smaller_changes || bigger_changes) {
+	if (internal::unwinding_changes(smaller, symbols) || internal::unwinding_changes(bigger, symbols)) {
 		LazyUnwinding smaller_unwinding{smaller, symbols, jump_mode};
 		LazyUnwinding bigger_unwinding{bigger, symbols, jump_mode};
-		if (smaller_unwinding.is_exact() && bigger_unwinding.is_exact()) {
-			const bool included{is_included_lazily(smaller_unwinding, bigger_unwinding, cex)};
-			log_counters("is_included_antichains", "smaller", smaller_unwinding);
-			log_counters("is_included_antichains", "bigger", bigger_unwinding);
-			return included;
-		}
+		const bool included{is_included_lazily(smaller_unwinding, bigger_unwinding, cex)};
+		log_counters("is_included_antichains", "smaller", smaller_unwinding);
+		log_counters("is_included_antichains", "bigger", bigger_unwinding);
+		return included;
 	}
-	// Nothing to unwind, or an unwinding the lazy reading does not follow exactly: compare the flat automata.
-	return nfa::algorithms::is_included_antichains(
-		flat(smaller, smaller_changes, symbols, jump_mode), flat(bigger, bigger_changes, symbols, jump_mode), alphabet,
-		cex
-	);
+	// Nothing to unwind: compare the flat automata.
+	return nfa::algorithms::is_included_antichains(smaller.to_nfa_copy(), bigger.to_nfa_copy(), alphabet, cex);
 } // }}}
 
 bool mata::nft::algorithms::is_included_antichains_unwound(
@@ -761,15 +739,13 @@ bool mata::nft::are_equivalent(
 		// Both inclusions share the cursors and the distances of each operand.
 		LazyUnwinding lhs_unwinding{lhs, symbols, jump_mode};
 		LazyUnwinding rhs_unwinding{rhs, symbols, jump_mode};
-		if (lhs_unwinding.is_exact() && rhs_unwinding.is_exact()) {
-			const bool equivalent{
-				is_included_lazily(lhs_unwinding, rhs_unwinding, nullptr) &&
-				is_included_lazily(rhs_unwinding, lhs_unwinding, nullptr)
-			};
-			log_counters("are_equivalent", "lhs", lhs_unwinding);
-			log_counters("are_equivalent", "rhs", rhs_unwinding);
-			return equivalent;
-		}
+		const bool equivalent{
+			is_included_lazily(lhs_unwinding, rhs_unwinding, nullptr) &&
+			is_included_lazily(rhs_unwinding, lhs_unwinding, nullptr)
+		};
+		log_counters("are_equivalent", "lhs", lhs_unwinding);
+		log_counters("are_equivalent", "rhs", rhs_unwinding);
+		return equivalent;
 	}
 
 	// NFTs are not NFAs: reading the unwound transducers as flat automata has to be spelled out explicitly. EPSILON

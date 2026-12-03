@@ -566,6 +566,22 @@ void mata::nft::internal::validate_nft_levels(const Nft& nft, const char* const 
 			);
 		}
 	}
+	for (State source{0}; source < nft.delta.num_of_states(); ++source) {
+		const Level source_level{nft.levels[source]};
+		if (source_level == 0) { continue; }
+		for (const SymbolPost& symbol_post : nft.delta[source]) {
+			for (const State target : symbol_post.targets) {
+				if (nft.levels[target] != 0 && nft.levels[target] <= source_level) {
+					throw std::invalid_argument(
+						std::string{operation} + ": the transition " + std::to_string(source) + " -> " +
+						std::to_string(target) + " leads from level " + std::to_string(source_level) + " to level " +
+						std::to_string(nft.levels[target]) +
+						"; a transition out of an inner state must reach a strictly higher level or level 0"
+					);
+				}
+			}
+		}
+	}
 }
 
 void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode) {
@@ -573,14 +589,13 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 	const bool dont_care_for_dont_care = dont_care_symbol_replacements == utils::OrdVector<Symbol>({DONT_CARE});
 	const size_t num_of_delta_states{delta.num_of_states()};
 	const auto num_of_levels{static_cast<Level>(levels.num_of_levels)};
-	// The unsigned span of a transition: a target level below the source level wraps around.
+	// The number of levels a transition spans; validate_nft_levels() leaves only targets on a higher level or level 0.
 	const auto span = [&](const Level src_lvl, const Level trg_lvl) -> Level {
 		return (trg_lvl == 0) ? (num_of_levels - src_lvl) : trg_lvl - src_lvl;
 	};
 
 	// Fresh states are numbered from num_of_states() in the order of the transitions they unwind, as add_state()
-	//  would; a jump over the levels in between gets one per inner level, a wrapping one (0 < target < source level)
-	//  a single one. A source keeps its post unless it has a jump or a DONT_CARE over one level to spell out.
+	//  would, one per inner level of a jump. A source keeps its post unless it has a jump or a DONT_CARE to spell out.
 	size_t num_of_fresh_states{0};
 	std::vector<State> rewritten_sources{};
 	for (State source{0}; source < num_of_delta_states; ++source) {
@@ -591,7 +606,7 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 			for (const State target : symbol_post.targets) {
 				const Level trg_lvl{levels[target]};
 				if (const Level diff_lvl{span(src_lvl, trg_lvl)}; diff_lvl > 1) {
-					num_of_fresh_states += (trg_lvl == 0 || trg_lvl > src_lvl) ? diff_lvl - 1 : 1;
+					num_of_fresh_states += diff_lvl - 1;
 					rewritten = true;
 				} else if (diff_lvl == 1 && spelled) {
 					rewritten = true;
@@ -609,12 +624,13 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 	}
 	auto next_fresh{static_cast<State>(first_fresh)};
 
-	// The one link of a chain from the fresh state @p fresh, over every replacement for DONT_CARE.
+	// The one link of a chain from the fresh state @p fresh, over every replacement for DONT_CARE. A DONT_CARE among
+	//  other replacements stands for any of them and is no letter of its own.
 	const auto set_fresh_link = [&](const State fresh, const Symbol symbol, const State target) {
 		StatePost& fresh_post{delta.mutable_state_post(fresh)};
 		if (symbol == DONT_CARE && !dont_care_for_dont_care) {
 			for (const Symbol replace_symbol : dont_care_symbol_replacements) {
-				fresh_post.push_back(SymbolPost{replace_symbol, target});
+				if (replace_symbol != DONT_CARE) { fresh_post.push_back(SymbolPost{replace_symbol, target}); }
 			}
 		} else {
 			fresh_post.push_back(SymbolPost{symbol, target});
@@ -638,7 +654,7 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 				const Level trg_lvl{levels[target]};
 				const Level diff_lvl{span(src_lvl, trg_lvl)};
 				if (diff_lvl == 1 && spelled) {
-					// The transition is replaced, so a DONT_CARE among the replacements does not stay either.
+					// A DONT_CARE among other replacements is no letter, as in the chain links below.
 					for (const Symbol replace_symbol : dont_care_symbol_replacements) {
 						if (replace_symbol != DONT_CARE) { spelled_moves.emplace_back(replace_symbol, target); }
 					}
@@ -648,7 +664,7 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 					levels[inner_src] = src_lvl + 1;
 					if (spelled) {
 						for (const Symbol replace_symbol : dont_care_symbol_replacements) {
-							spelled_moves.emplace_back(replace_symbol, inner_src);
+							if (replace_symbol != DONT_CARE) { spelled_moves.emplace_back(replace_symbol, inner_src); }
 						}
 					} else {
 						fresh_targets.push_back(inner_src);
@@ -667,8 +683,6 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 
 					// The last link connecting the last inner state with the original target state.
 					set_fresh_link(inner_src, inner_symbol, target);
-				} else if (spelled) {
-					spelled_moves.emplace_back(DONT_CARE, target);
 				} else {
 					kept.push_back(target);
 				}
@@ -1848,6 +1862,11 @@ bool mata::nft::internal::unwinding_changes(const Nft& nft, const OrdVector<Symb
 	return std::ranges::any_of(nft.delta, [](const StatePost& state_post) {
 		return state_post.find(DONT_CARE) != state_post.end();
 	});
+}
+
+OrdVector<Symbol> mata::nft::internal::letters_of(OrdVector<Symbol> symbols) {
+	if (symbols.size() > 1) { symbols.erase(DONT_CARE); }
+	return symbols;
 }
 
 void mata::nft::internal::append_shifted_levels(
