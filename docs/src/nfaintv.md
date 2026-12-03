@@ -1,7 +1,7 @@
 # Interval automata {#nfaintv}
 
 This document records the design of interval-labelled automata in Mata. The NFA implementation is in the `mata::nfaintv`
-module. The NFT module and register-labelled transitions described below are later work.
+module and the NFT implementation in `mata::nftintv`. The register-labelled transitions described below are later work.
 
 ## Symbol intervals
 
