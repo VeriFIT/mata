@@ -82,19 +82,6 @@ NftIntv union_nondet(NftIntv&& lhs, NftIntv&& rhs) {
 	return result;
 }
 
-NftIntv intersection(
-	const NftIntv& lhs,
-	const NftIntv& rhs,
-	std::unordered_map<std::pair<State, State>, State, utils::PairHash<State, State>>* const prod_map,
-	const JumpMode jump_mode,
-	const State lhs_first_aux_state,
-	const State rhs_first_aux_state
-) {
-	return NftIntv::from_nft(
-		nft::intersection(lhs.to_nft(), rhs.to_nft(), prod_map, jump_mode, lhs_first_aux_state, rhs_first_aux_state)
-	);
-}
-
 NftIntv compose(
 	const NftIntv& lhs,
 	const NftIntv& rhs,

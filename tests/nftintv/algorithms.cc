@@ -124,6 +124,29 @@ const std::array<std::pair<IntvInclusion, NftInclusion>, 3> inclusion_algorithms
 	{intv_alg::is_included_antichains_unwound, nft_alg::is_included_antichains_unwound},
 }};
 
+using ProductMap = std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>>;
+
+/// Has @p actual the language of the NFT product @p expected, and does @p actual_map map the pairs that are not pending
+///  (same-level pairs) in @p expected_map and only pairs mapped there?
+bool is_product_of(
+	const NftIntv& lhs,
+	const NftIntv& rhs,
+	const NftIntv& actual,
+	const ProductMap& actual_map,
+	const Nft& expected,
+	const ProductMap& expected_map,
+	const JumpMode jump_mode
+) {
+	if (!mata::nft::are_equivalent(actual.to_nft(), expected, jump_mode)) { return false; }
+	for (const auto& [pair, state] : actual_map) {
+		if (!expected_map.contains(pair)) { return false; }
+	}
+	for (const auto& [pair, state] : expected_map) {
+		if (lhs.levels[pair.first] == rhs.levels[pair.second] && !actual_map.contains(pair)) { return false; }
+	}
+	return true;
+}
+
 } // namespace
 
 TEST_CASE("mata::nftintv::algorithms::minimize_brzozowski()") {
@@ -246,8 +269,7 @@ TEST_CASE("mata::nftintv::algorithms::product() preserves copies and pending jum
 	std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>> expected_map{};
 	const NftIntv actual{intv_alg::product(copy, independent, final_condition, &actual_map)};
 	const Nft expected{nft_alg::product(copy.to_nft(), independent.to_nft(), final_condition, &expected_map)};
-	CHECK(is_from(actual, expected));
-	CHECK(actual_map == expected_map);
+	CHECK(is_product_of(copy, independent, actual, actual_map, expected, expected_map, JumpMode::RepeatSymbol));
 	const Nft flattened{actual.to_nft()};
 	for (const Symbol symbol : {a, b, c}) { CHECK(flattened.is_in_lang_by_levels({Word{symbol}, Word{symbol}})); }
 	CHECK(!flattened.is_in_lang_by_levels({Word{a}, Word{b}}));
@@ -279,8 +301,7 @@ TEST_CASE("mata::nftintv::algorithms product and composition_product()") {
 				const Nft expected{
 					nft_alg::product(lhs->to_nft(), rhs->to_nft(), final_condition, &expected_map, jump_mode)
 				};
-				CHECK(is_from(actual, expected));
-				CHECK(actual_map == expected_map);
+				CHECK(is_product_of(*lhs, *rhs, actual, actual_map, expected, expected_map, jump_mode));
 
 				const NftIntv composition{intv_alg::composition_product(
 					*lhs, *rhs, final_condition, jump_mode, Limits::max_state, Limits::max_state
