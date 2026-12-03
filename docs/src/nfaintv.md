@@ -166,6 +166,110 @@ Offsets are motivated by Noodler's `toLower` and `toUpper`, which need `x + c` m
 symbolic-transducer generalisation, not a justification for general register automata. Native copy-aware composition,
 application, projection, and unwinding are candidates for later implementation; the expansion fallback stays available.
 
+### Jump semantics without `RepeatSymbol`
+
+`RepeatSymbol` may later be removed, so that jumps only abbreviate levels and registers carry every copy. A jump
+`q --[a,b]-> r` spanning `k` levels can then mean one of:
+
+| meaning                                       | language of the jump        | in `mata::nft`              |
+| --------------------------------------------- | --------------------------- | --------------------------- |
+| repeat symbol (current)                       | `{(x, ..., x) : x ∈ [a,b]}` | `JumpMode::RepeatSymbol`    |
+| independent choice per level                  | `[a,b]^k`                   | none                        |
+| append don't-cares, as a skipped BDD variable | `[a,b] · Σ^(k-1)`           | `JumpMode::AppendDontCares` |
+
+The last two coincide only when `[a,b]` is the whole alphabet. In both, a jump carries no data: it is an abbreviation of
+a chain of `k` per-level edges labelled `[a,b], [a,b], ...` or `[a,b], Σ, ...`, and unwinding it costs `k` edges and
+`k - 1` states, without any per-symbol expansion.
+
+Consequences:
+
+- Labels of different levels are independent, so `AlphabetPartition` refinement becomes sound for NFTs as for NFAs, and
+  the native NFA product and antichain successor computation carry over. A jump meeting an explicit chain leaves the
+  overlap on the first level and a shorter jump with the same label; the remainder does not depend on the symbol read,
+  so no intermediate state has to remember a pending symbol, unlike the `RepeatSymbol` product and determinization.
+- The append-don't-cares meaning keeps the widening fallback exact with existing code: widening `[a,b]` gives one jump
+  per `x`, each meaning `x · Σ^(k-1)`, whose union is `[a,b] · Σ^(k-1)`. The wrappers already accept `jump_mode`. The
+  independent-choice meaning has no `mata::nft` counterpart; its fallback has to unwind jumps into chains first.
+- With the append-don't-cares meaning, an explicit `DONT_CARE` could become the interval `[0, max_ordinary]`. Whether
+  composition relies on `DONT_CARE` behaving differently from that interval has not been checked.
+
+Operation time is expected to drop against the current widening fallback, as for the native NFA products. This is an
+expectation, not a measurement.
+
+The cost is in identities. Without `RepeatSymbol` and without registers, `(x, x)` over `n` symbols cannot be one edge:
+each `x` needs its own path, because a later level must know which symbol was read.
+
+| encoding of an identity over `n` symbols and `k` levels |   edges |  extra states |
+| ------------------------------------------------------- | ------: | ------------: |
+| `NftIntv`, one `RepeatSymbol` jump                      |       1 |             0 |
+| `mata::nft`, one jump per symbol                        |     `n` |             0 |
+| independent jumps, no registers                         | `n · k` | `n · (k - 1)` |
+| `Write(0)` followed by `SameAs(0)` on `[a,b]`           |     `k` |       `k - 1` |
+
+Identities make up most of Noodler's `replace_all`, `toLower` and `toUpper` transducers. The 25× entry reduction of the
+identity workload in the measurement above is expected to disappear without registers; how much of it is due to the
+identity jumps has not been separated. Removing `RepeatSymbol` should therefore wait for the register labels.
+
+### Operations on level-transition registers
+
+The register is cleared at level 0, so its value can be encoded in the states between levels. This multiplies only the
+intermediate states, by the number of possible values; level-0 states never carry a register. The relation stays
+regular, and every existing NFT algorithm remains a correct fallback through this expansion. The values a slot may hold
+form an intersection of label intervals, shifted by `Map`, which is again an interval, so the extra state is
+"slot `k` ∈ `[lo, hi]`". Product states at level 0 stay `(p, q)`.
+
+Cost per operation, from trivial to hard:
+
+- **`apply`, membership, `post` on a concrete word** (trivial): keep the concrete value per configuration.
+- **Union, concatenation, trim, reachability** (no change): trim may keep states reached only through unsatisfiable
+  paths, which is still correct.
+- **Emptiness, witnesses, shortest words, `get_words`** (moderate): no longer structural. `Write(0)` on `[a,b]` followed
+  by `SameAs(0)` on `[c,d]` is empty unless the intervals overlap, while the `AutomatonBase` search would answer
+  non-empty. The search state is a state together with the slot intervals.
+- **Intersection** (moderate): intermediate product states carry slot aliases. `SameAs(i)` against `Write(j)` records
+  `s_j = s_i`, with an offset under `Map`. One slot per operand needs one alias bit.
+- **Composition, `project_out`** (moderate to hard, mostly existing logic): a projected level that wrote a slot leaves a
+  pending value, and the next read of the slot becomes the write, with a narrowed domain. This is the pending-symbol
+  tracking that `mata::nft` composition already does for `RepeatSymbol`.
+- **`invert_levels`, `insert_levels`** (moderate): a reorder can move a read before its write, so labels are rewritten
+  along paths.
+- **Simulation reduction** (easy): compare `(interval, tag)` as an opaque label; sound, with less reduction.
+- **Determinization, complement, inclusion, equivalence, minimization** (hard natively, easy through expansion): see
+  below.
+
+A deterministic automaton reading `y` after a `Write` must distinguish "`y` equals the slot" from "`y` is in the same
+elementary interval but differs from the slot". The label language therefore needs a disequality guard, `NotSameAs(k)`,
+or these operations expand. A native version is a second refinement next to `AlphabetPartition`: a label becomes an
+elementary interval together with the earlier level it equals, or none. A two-level transition has 2 equality patterns
+and a three-level one 5 (Bell numbers), which is finite and small. Singleton elementary intervals are the trap: in
+`[a, a]`, "differs from the slot" is impossible once the slot holds `a`. This needs a per-symbol differential test like
+the one for `NfaIntv`.
+
+Proposed order: register labels with a check that every read has a writer earlier in the same level transition (a
+data-flow pass over the levels); membership, `apply`, emptiness and witnesses; intersection; composition and
+application, which Noodler uses; everything else through expansion until a native version pays off.
+
+### Level-transition registers versus word registers
+
+Registers that keep their value across the whole word subsume level-transition registers (write and read within one
+level transition, overwrite in the next), but lose what makes these cheap:
+
+- every state carries register information, not only intermediate ones; expansion multiplies the whole automaton by
+  `n^r` for `r` registers, and product states at level 0 are no longer `(p, q)`;
+- over unbounded alphabets, register automata (Kaminski and Francez, 1994) are not closed under complement, and their
+  universality and inclusion are undecidable (Neven, Schwentick and Vianu, 2004). Over Mata's finite alphabet
+  everything stays decidable, but only through the `n^r` expansion, and the native algorithms are new rather than
+  adapted from the current ones;
+- the known uses relate symbols at the same position, that is within one level transition: identity, `toLower` and
+  `toUpper` as `x + c`, and the identity parts of `replace_all`. Relations between different positions, such as
+  back-references, are handled by Noodler's word equations rather than by transducers. Noodler's sources have not been
+  re-checked for other uses.
+
+The level-transition scope is therefore kept as the defined semantics of the `Write`, `SameAs` and `Map` labels, not as
+a separate mechanism. If a use for cross-position equality appears, the label format stays and only the clearing rule
+and the algorithms change. Removing `RepeatSymbol` then costs an identity one edge per level instead of one jump: a
+`k`-fold increase, independent of the alphabet size.
+
 ## Naming
 
 **NFT transition** or **level transition** means the complete tuple across levels. **Per-level edge** means one edge in
