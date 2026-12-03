@@ -291,6 +291,7 @@ class CursorOperand {
 				for (const State target : symbol_post.targets) {
 					if (!is_jump(symbol_post.symbol, target)) { continue; }
 					has_jumps_ = true;
+					jumps_after_sync_ = jumps_after_sync_ || source_level == sync_level + 1u;
 					needs_own_post = needs_own_post || (source_level <= sync_level && end_of(target) > sync_level);
 				}
 			}
@@ -307,6 +308,8 @@ class CursorOperand {
 					} else if (end_of(target) == sync_level + 1u) {
 						sync_cursor_post.targets.push_back(target);
 					} else {
+						// The next cursor jumps on only to a target past the level after it.
+						jumps_after_sync_ = jumps_after_sync_ || end_of(target) > sync_level + 2u;
 						next_cursor_post.targets.push_back(target);
 					}
 				}
@@ -330,16 +333,22 @@ class CursorOperand {
 
 	/// Whether the operand has a jump transition other than a fast EPSILON transition.
 	bool has_jumps() const { return has_jumps_; }
+	/// Whether a place on the level after the synchronization level has a jump transition.
+	bool jumps_after_sync() const { return jumps_after_sync_; }
 
   private:
 	std::deque<StatePost>
 		own_posts_{}; ///< The posts of the states with a jump over a cursor and of the cursors, at stable addresses.
 	bool has_jumps_{false};
+	bool jumps_after_sync_{false};
 };
 
 /// The jump mode the composition of @p operand reads its result in: an @c Nft operand has no jumps.
 JumpMode result_jump_mode(const Nft&) { return JumpMode::NoJump; }
 JumpMode result_jump_mode(const CursorOperand& operand) { return operand.jump_mode; }
+/// Whether a place of @p operand on the level after its synchronization level has a jump transition.
+bool jumps_after_sync(const Nft&) { return false; }
+bool jumps_after_sync(const CursorOperand& operand) { return operand.jumps_after_sync(); }
 /// Whether the composer may meet a jump transition, other than a fast EPSILON transition, in an @p Operand.
 template <typename Operand> constexpr bool reads_jumps_v{false};
 template <> constexpr bool reads_jumps_v<CursorOperand>{true};
@@ -1515,6 +1524,7 @@ std::optional<Nft> compose_fast_with(
 				is_remaining_transition_in_lhs ? rhs_sync_targets : lhs_sync_targets;
 			const Operand& moving_nft = is_remaining_transition_in_lhs ? lhs : rhs;
 			const Level moving_sync_level = is_remaining_transition_in_lhs ? lhs_sync_level : rhs_sync_level;
+			const bool moving_jumps{jumps_after_sync(moving_nft)};
 
 			moving_sync_iterator.reset(moving_sync_targets.size());
 			for (const State moving_sync_target : moving_sync_targets) {
@@ -1528,18 +1538,18 @@ std::optional<Nft> compose_fast_with(
 				SymbolPost symbol_post{moving_symbol};
 				for (const auto& moving_next_targets : same_symbol_posts) {
 					for (const State moving_next_target : moving_next_targets->targets) {
-						// A jump from the level after the vanished synchronization level spans as many result levels.
-						const Level moving_next_level{moving_nft.levels[moving_next_target]};
-						const auto target_level{
-							reads_jumps_v<Operand>
-								? static_cast<Level>(
-									  (composition_state_level +
-									   (moving_next_level == 0 ? moving_nft.levels.num_of_levels : moving_next_level) -
-									   moving_sync_level - 1) %
-									  result.levels.num_of_levels
-								  )
-								: composition_target_level
-						};
+						// A jump from the level after the vanished synchronization level spans as many result levels;
+						//  any other transition ends on the composition target level.
+						Level target_level{composition_target_level};
+						if (moving_jumps) {
+							const Level moving_next_level{moving_nft.levels[moving_next_target]};
+							target_level = static_cast<Level>(
+								(composition_state_level +
+								 (moving_next_level == 0 ? moving_nft.levels.num_of_levels : moving_next_level) -
+								 moving_sync_level - 1) %
+								result.levels.num_of_levels
+							);
+						}
 						for (const State static_sync_target : static_sync_targets) {
 							symbol_post.insert(create_composition_state(
 								moving_next_target, static_sync_target, target_level, is_remaining_transition_in_lhs
