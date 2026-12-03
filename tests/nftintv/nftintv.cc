@@ -2,8 +2,8 @@
  * @brief Tests of the interval NFT core against @c mata::nft::Nft.
  */
 
-#include "mata/nfa/nfa.hh"
 #include "mata/nftintv/nftintv.hh"
+#include "mata/nfa/nfa.hh"
 
 #include <catch2/catch_test_macros.hpp>
 
