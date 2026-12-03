@@ -78,8 +78,13 @@ impl<'f> Engine<'f> {
 			})
 			.collect();
 
-		let mut groups: Vec<Vec<StateId>> =
-			vec![search.work.drain(..).map(|(state, _)| state).collect()];
+		let initial: Vec<StateId> = search.work.drain(..).map(|(state, _)| state).collect();
+		// An empty group would count as left unexpanded at a bound of 0.
+		let mut groups: Vec<Vec<StateId>> = if initial.is_empty() {
+			Vec::new()
+		} else {
+			vec![initial]
+		};
 		let mut moves: Vec<Move> = Vec::new();
 		let mut depth = 0;
 

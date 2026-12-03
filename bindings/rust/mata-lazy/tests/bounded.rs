@@ -754,6 +754,26 @@ fn shortlex_under_a_bound() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn shortlex_without_initial_states() -> Result<(), Error> {
+	let mut formula = Formula::new();
+	let none = Nfa {
+		initial: Vec::new(),
+		..nfa(1, &[0], &[(0, b'a', 0)])
+	};
+	let none = leaf(&mut formula, &none)?;
+
+	for max_length in [0, 1] {
+		let options = Options::new().shortlex(*b"ab").max_length(max_length);
+		assert!(
+			formula.check(none, &options)?.is_empty(),
+			"max_length {max_length}"
+		);
+	}
+
+	Ok(())
+}
+
 // Remove this test if padding or the wildcard get a meaning in an order.
 #[test]
 fn shortlex_rejects_reserved_symbols() -> Result<(), Error> {
