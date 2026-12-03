@@ -21,16 +21,25 @@ targets. Post lookup for a single symbol uses the entry containing it rather tha
 operations of `AutomatonBase`, including reachability, trimming, emptiness, distances, and structural equality. A symbol
 interval counts as one transition label, not as a batch of independent transitions.
 
-## Operations through alphabet refinement
+## NFA operations and alphabet refinement
 
-Structural operations reuse `AutomatonBase`. The products (`product()`, `intersection()`, `is_intersection_empty()`)
-and the antichain inclusion and equivalence run natively on the intervals (see below). The other operations treat
-symbols as opaque labels and reuse the tested `mata::nfa` implementation through `AlphabetPartition`.
+Structural operations reuse `AutomatonBase` and the interval post builders. Nondeterministic union, trimming, reversion,
+concatenation and epsilon removal run directly on interval posts. The products and antichain inclusion described below
+also run natively. Reversal uses a boundary sweep rather than converting every symbol; `Delta::append_shifted()` copies
+whole posts and shifts their targets for union and concatenation.
 
-The partition cuts the intervals of all operands and alphabet arguments at their common boundaries. It numbers the
-resulting elementary intervals densely and in symbol order and converts each operand to `mata::nfa::Nfa` over those
-numbers. The existing operation runs there. The result is converted back to intervals, merging touching entries with
-equal targets.
+`MacrostatePost` reads the posts of a macrostate as pieces on which the union of targets does not change. Classical
+determinization uses one DFA state per distinct target set. It gives mata's classical DFA, including macrostate maps and
+discovery callbacks, without enumerating the symbols of a piece. Universality uses the same pieces in the antichain
+search. Complement and Brzozowski minimization build on these operations. The default Four-Russians dispatch keeps the
+partition-based implementation for nondeterministic inputs, because it is faster on large minterm inputs; already
+deterministic inputs still use the native path.
+
+Other operations, including Four-Russians determinization, simulation reduction and Hopcroft minimization, reuse
+`mata::nfa` through `AlphabetPartition`. The partition cuts the intervals of all operands and alphabet arguments at
+their common boundaries. It numbers the resulting elementary intervals densely and in symbol order and converts each
+operand to `mata::nfa::Nfa` over those numbers. The existing operation runs there. The result is converted back to
+intervals, merging touching entries with equal targets.
 
 The partition is exact for these operations: languages and simulation-style state relations are unchanged. Symbol ids
 are treated as labels only, so dense numbering does not require expanding a wide interval. EPSILON maps to EPSILON so
@@ -76,7 +85,14 @@ results cost more than the saved loop iterations. Natively, the character-code f
 (`automata-inclusion`, `bool-comb-cox`) have almost no symbol runs. There an interval entry holds one symbol in 24
 bytes against mata's 16, the product takes about 10% longer, and the emptiness check of its result 15% longer. The
 `bool-comb-cox` and `bool-comb-intersect` inclusions take under 4 ms in total, so their ratios are noise-level.
-Determinization and the other operations still run through the partition.
+A second run measures every operation on a stratified 288-instance ALB subset, with zero differing outcomes. For the
+heavy `automata-inclusion` family, determinization takes 0.995× mata's total time, versus 1.09 before, and complement
+1.16× versus 1.11 before. Per-instance, small conversion costs remain: the geometric-mean determinization ratio is 1.96.
+On character-code `regexps_union`, determinization, complement and minimization improve to 0.78, 0.41 and 0.33× mata's
+total time. Universality takes about 1.1× on most families, compared with 10–200× before the native search. Native
+union is about 0.97–0.98× on minterm families and 0.37–0.72× on most others. Native reversal remains 1.15–1.43× on
+several minterm families, the remaining structural overhead; earlier full widening cost 3–6×. Raw measurements are in
+`.tmp/nfaintv-native-ops/summary.md`.
 
 Raw data and a reproducible harness are in `tests-integration/src/nfaintv/`; run `bench-nfaintv` through `run.py` and
 summarize with `analyze.py`. The summaries are retained in `.tmp/nfaintv-bench/summary.md` (partition) and
@@ -88,7 +104,7 @@ generation, and UTF-8 decoding. A word wholly contained in a maximal interval ma
 
 ## NFT interval transitions
 
-`NftIntv` will reuse the interval relation and add NFT levels. An NFT transition is the complete tuple of per-level
+`NftIntv` reuses the interval relation and adds NFT levels. An NFT transition is the complete tuple of per-level
 labels. It must not be confused with one per-level edge in the delta.
 
 `EPSILON` retains its padding meaning. `DONT_CARE` retains its wildcard meaning and requires the same special treatment
@@ -105,38 +121,46 @@ A jump `q --[a,b]-> r` with `JumpMode::RepeatSymbol` represents the identity ove
 in `[a,b]` is copied to every level the jump covers. Equality across levels is guaranteed because no intermediate state
 sits between them. This extends the existing jump meaning and requires no register at the automaton boundary.
 
-Dense refinement of an NFT label is sound only when the operation preserves each logical copy as one edge and does not
-need copy-versus-pair synchronization. Copy and plain intervals would use separate refinement domains shared by all
-operands; overlapping copy intervals would first be split into elementary intervals. The operation must preserve that
-kind and interval association when it is mapped back. The generic concrete algorithms do not offer that guarantee.
+Word queries, epsilon closures, completion, unification, nondeterministic union, concatenation, epsilon removal and
+reversal run directly on interval posts. The multiword search is shared with `mata::nft`, with interval-post lookup in
+place of per-symbol posts; it no longer widens for each membership query.
 
-The first implementation therefore operates directly on intervals for structural operations, nondeterministic union,
-trim, and other symbol-blind algorithms. Every symbol-aware operation uses the exact widening fallback (`to_nft()`),
-runs the existing NFT operation, and merges the result with `from_nft()`. This includes **product/intersection,
-determinization/minimization, general composition and application, complement, inclusion/equivalence/universality,
-level insertion inside a copy span, and semantic NFA flattening**. Widening costs what the existing per-symbol NFT
-representation costs, potentially exponential alphabet expansion, and can destroy the interval representation's key
-advantage. It is a correctness fallback, not the performance implementation.
+Intersection is native as well. A product state is a pair of operand states outside a jump. When a RepeatSymbol jump
+starts, the corresponding joint region is explored until the sides again land outside their jumps, intersecting every
+interval read within the region. The region becomes one interval product jump. A final intermediate state becomes a
+jump to the corresponding final sink. This keeps correlations without storing an interval in an independent chain of
+pending-symbol states. Non-default auxiliary-state boundaries use widening. The native product is language-equivalent
+to mata rather than structurally identical and can be smaller; `prod_map` covers reachable non-pending pairs.
+
+`AlphabetPartition` numbers common interval classes densely, preserving DONT_CARE and EPSILON. Symbols occurring in
+jump labels are singleton classes to preserve substitution semantics. Determinization, reduction, complement,
+inclusion/equivalence/universality, application to an NFA and semantic flattening are checked differentially on this
+refined representation. Composition and level insertion/projection/inversion retain exact widening: composition fails
+such differential tests unless pending symbols and DONT_CARE/EPSILON interactions retain their exact NFT handling.
 
 For example, product tracks a pending jump symbol in intermediate states, and determinization tracks partially consumed
 jumps. Mapping those separate edges back as independent interval choices would accept `(a,b)` where only `(x,x)` is
 allowed. Likewise, treating a copy and an explicit two-edge pair as different dense labels would wrongly reject their
-`(x,x)` intersection. Native copy-aware code is required to avoid the fallback for these operations.
+`(x,x)` intersection. Such operations require copy-aware handling, not relabelling alone.
 
-### Measured cost of the fallback
+### Measured operation performance
 
 `tests-integration/src/nftintv/bench-nftintv.cc` times both representations on seeded two-level NFTs (200 states per
-level; automata-lib-bench has no NFT inputs). Results are structurally identical to `mata::nft` in every case.
+level; automata-lib-bench has no NFT inputs). The differential tests added with these implementations cover jumps,
+DONT_CARE, EPSILON and all jump modes. Results agree in language everywhere; the native product can have fewer states.
 
-| workload                                          | label entries, intv / nft | intersection | compose | union |
-| ------------------------------------------------- | ------------------------: | -----------: | ------: | ----: |
-| random per-symbol targets, 16 symbols             |                      1.00 |         1.63 |    1.10 |  1.58 |
-| character classes and identity jumps, 256 symbols |                      0.04 |         1.24 |    1.87 |  0.14 |
+Times below are interval / mata. `classes-jumps` contains identity jumps over ranges.
 
-Time columns are intv / nft. Union is native and symbol-blind, so it gains from the 25× fewer entries. Intersection and
-composition widen, run Nft, and merge back, so they always cost at least the Nft operation plus two conversions; on
-character classes the interval form only saves memory between operations. Native copy-aware product and composition
-are the prerequisite for any time gain on these operations.
+| workload                   | entries | intersection | union | concatenate | revert | membership | reduce | determinize |
+| -------------------------- | ------: | -----------: | ----: | ----------: | -----: | ---------: | -----: | ----------: |
+| random per-symbol targets  |    1.00 |         1.00 |  1.02 |        0.78 |   1.03 |       1.01 |   1.08 |        1.25 |
+| character classes          |    0.04 |         0.21 |  0.11 |        0.11 |   0.10 |       0.96 |   0.57 |        0.70 |
+| classes and identity jumps |    0.04 |         0.12 |  0.12 |        0.10 |   0.10 |       0.97 |   0.81 |        0.95 |
+
+The former 100–800× membership conversion penalty is gone. Union, concatenation and reversal exploit the 25× fewer
+entries on character classes. Projection, level insertion and inversion still widen and are 1.08–1.85× mata on these
+inputs; composition is 1.04–1.85×. Per-symbol workloads keep their small 24-byte-entry overhead. Raw measurements are
+in `.tmp/nfaintv-native-ops/nft-summary.md`.
 
 ## Next iteration: registers scoped to a level transition
 

@@ -367,9 +367,10 @@ class AlphabetPartition {
 /**
  * @name Operations
  * The operations of @c mata::nfa on interval automata. The products (@c product(), @c intersection(),
- *  @c is_intersection_empty()) and the antichain inclusion and equivalence run on the intervals and give mata's results
- *  on the expanded automata. Every other operation builds one @c AlphabetPartition of its operands and its symbol
- *  arguments, runs the @c mata::nfa operation of the same name on the numbered automata, and maps the result back. An
+ *  @c is_intersection_empty()), antichain inclusion and equivalence, symbol-blind operations, classical
+ *  determinization and universality run on the intervals. The other operations build one @c AlphabetPartition of
+ *  their operands and symbol arguments, run the @c mata::nfa operation of the same name on the numbered automata, and
+ *  map the result back. An
  *  empty alphabet span stands for the intervals used by the operands. Output words hold the lowest symbol of each
  *  elementary interval, or overlap, they read.
  */
