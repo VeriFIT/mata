@@ -178,34 +178,10 @@ bool algorithms::is_included_naive(
 	return is_included_with(nfa_algorithms::is_included_naive, smaller, bigger, alphabet, cex);
 }
 
-bool algorithms::is_included_antichains(
-	const NfaIntv& smaller, const NfaIntv& bigger, const std::span<const Interval> alphabet, Run* const cex
-) {
-	return is_included_with(nfa_algorithms::is_included_antichains, smaller, bigger, alphabet, cex);
-}
-
 bool algorithms::is_included_hkc(
 	const NfaIntv& smaller, const NfaIntv& bigger, const std::span<const Interval> alphabet, Run* const cex
 ) {
 	return is_included_with(nfa_algorithms::is_included_hkc, smaller, bigger, alphabet, cex);
-}
-
-bool algorithms::are_equivalent_epsilon_as_symbol(
-	const NfaIntv& lhs,
-	const NfaIntv& rhs,
-	const std::span<const Interval> alphabet,
-	const ParameterMap& params,
-	Run* const cex
-) {
-	const AlphabetPartition partition{{lhs, rhs}, alphabet};
-	std::optional<EnumAlphabet> numbered_alphabet{};
-	if (!alphabet.empty()) { numbered_alphabet.emplace(partition.to_symbols(alphabet)); }
-	const bool equivalent{nfa_algorithms::are_equivalent_epsilon_as_symbol(
-		partition.to_nfa(lhs), partition.to_nfa(rhs), numbered_alphabet.has_value() ? &*numbered_alphabet : nullptr,
-		params, cex
-	)};
-	map_cex(partition, cex);
-	return equivalent;
 }
 
 bool algorithms::is_universal_naive(const NfaIntv& aut, const std::span<const Interval> alphabet, Run* const cex) {
@@ -224,24 +200,6 @@ Simlib::Util::BinaryRelation algorithms::compute_relation(const NfaIntv& aut, co
 Simlib::Util::PartitionRelation algorithms::compute_partition_relation(const NfaIntv& aut, const ParameterMap& params) {
 	const AlphabetPartition partition{{aut}};
 	return nfa_algorithms::compute_partition_relation(partition.to_nfa(aut), params);
-}
-
-NfaIntv algorithms::product(
-	const NfaIntv& lhs,
-	const NfaIntv& rhs,
-	const std::function<bool(State, State)>& final_condition,
-	const Symbol first_epsilon,
-	std::unordered_map<std::pair<State, State>, State, utils::PairHash<State, State>>* const product_map
-) {
-	// Cutting at first_epsilon gives every symbol from it on a number at least its number.
-	const Interval epsilons{first_epsilon, EPSILON - 1};
-	const std::span<const Interval> extra{&epsilons, first_epsilon < EPSILON ? size_t{1} : size_t{0}};
-	const AlphabetPartition partition{{lhs, rhs}, extra};
-	return partition.from_nfa(
-		nfa_algorithms::product(
-			partition.to_nfa(lhs), partition.to_nfa(rhs), final_condition, partition.number(first_epsilon), product_map
-		)
-	);
 }
 
 NfaIntv algorithms::concatenate_eps(

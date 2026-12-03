@@ -1,7 +1,9 @@
 /** @file
- * @brief Operations on interval NFAs, run on @c mata::nfa::Nfa through an @c AlphabetPartition.
+ * @brief Operations on interval NFAs. Products and antichain inclusion run on the intervals; the other operations run
+ *  on @c mata::nfa::Nfa through an @c AlphabetPartition.
  */
 
+#include "mata/nfaintv/algorithms.hh"
 #include "mata/nfaintv/builder.hh"
 #include "mata/nfaintv/nfaintv.hh"
 
@@ -52,6 +54,23 @@ const Alphabet* get_pointer(const std::optional<EnumAlphabet>& alphabet) {
 	return alphabet.has_value() ? &*alphabet : nullptr;
 }
 
+/// Does @p params select the antichain inclusion, which runs on the intervals?
+bool uses_antichains(const ParameterMap& params) {
+	return utils::haskey(params, "algorithm") && params.at("algorithm") == "antichains";
+}
+
+/// An epsilon-free view of @p aut, stored in @p storage only when @p aut has epsilon transitions.
+const NfaIntv& epsilon_free(const NfaIntv& aut, NfaIntv& storage) {
+	// EPSILON is the largest symbol and never shares an entry, so it can only be the last entry of a post.
+	for (State state{0}; state < aut.delta.num_of_states(); ++state) {
+		const std::span<const IntervalPost::Entry> entries{aut.delta[state].entries()};
+		if (!entries.empty() && entries.back().lo == EPSILON) {
+			storage = remove_epsilon(aut);
+			return storage;
+		}
+	}
+	return aut;
+}
 } // namespace
 } // namespace mata::nfaintv
 
@@ -92,13 +111,29 @@ NfaIntv mata::nfaintv::product(
 	const Symbol first_epsilon,
 	std::unordered_map<std::pair<State, State>, State, utils::PairHash<State, State>>* const prod_map
 ) {
-	Interval cut{};
-	const AlphabetPartition partition{{lhs, rhs}, one_sided_epsilons(first_epsilon, cut)};
-	return partition.from_nfa(
-		nfa::product(
-			partition.to_nfa(lhs), partition.to_nfa(rhs), final_condition, partition.number(first_epsilon), prod_map
-		)
-	);
+	// The same shortcuts and final states as mata::nfa::product().
+	if (final_condition == ProductFinalStateCondition::Or) {
+		if (lhs.initial.empty() || lhs.final.empty()) { return rhs; }
+		if (rhs.initial.empty() || rhs.final.empty()) { return lhs; }
+		return algorithms::product(
+			lhs, rhs,
+			[&](const State lhs_state, const State rhs_state) {
+				return lhs.final.contains(lhs_state) || rhs.final.contains(rhs_state);
+			},
+			first_epsilon, prod_map
+		);
+	}
+	if (final_condition == ProductFinalStateCondition::And) {
+		if (lhs.initial.empty() || lhs.final.empty() || rhs.initial.empty() || rhs.final.empty()) { return NfaIntv{}; }
+		return algorithms::product(
+			lhs, rhs,
+			[&](const State lhs_state, const State rhs_state) {
+				return lhs.final.contains(lhs_state) && rhs.final.contains(rhs_state);
+			},
+			first_epsilon, prod_map
+		);
+	}
+	throw std::runtime_error(std::string{__func__} + " received an unknown value of the \"final_condition\"");
 }
 
 NfaIntv mata::nfaintv::lang_difference(
@@ -133,25 +168,7 @@ NfaIntv mata::nfaintv::intersection(
 	const Symbol first_epsilon,
 	std::unordered_map<std::pair<State, State>, State, utils::PairHash<State, State>>* const prod_map
 ) {
-	Interval cut{};
-	const AlphabetPartition partition{{lhs, rhs}, one_sided_epsilons(first_epsilon, cut)};
-	return partition.from_nfa(
-		nfa::intersection(partition.to_nfa(lhs), partition.to_nfa(rhs), partition.number(first_epsilon), prod_map)
-	);
-}
-
-bool mata::nfaintv::is_intersection_empty(
-	const NfaIntv& lhs, const NfaIntv& rhs, Run* const witness, const Symbol first_epsilon
-) {
-	Interval cut{};
-	const AlphabetPartition partition{{lhs, rhs}, one_sided_epsilons(first_epsilon, cut)};
-	Run numbered_witness{};
-	const bool empty{nfa::is_intersection_empty(
-		partition.to_nfa(lhs), partition.to_nfa(rhs), witness != nullptr ? &numbered_witness : nullptr,
-		partition.number(first_epsilon)
-	)};
-	if (!empty && witness != nullptr) { write_run(partition, std::move(numbered_witness), *witness); }
-	return empty;
+	return product(lhs, rhs, ProductFinalStateCondition::And, first_epsilon, prod_map);
 }
 
 NfaIntv mata::nfaintv::left_quotient(const NfaIntv& aut, const NfaIntv& prefixes, const Symbol first_epsilon) {
@@ -366,6 +383,14 @@ bool mata::nfaintv::is_included(
 	const std::span<const Interval> alphabet,
 	const ParameterMap& params
 ) {
+	if (uses_antichains(params)) {
+		// As mata::nfa::is_included(): epsilon is removed first; the alphabet does not matter.
+		NfaIntv smaller_storage{};
+		NfaIntv bigger_storage{};
+		return algorithms::is_included_antichains(
+			epsilon_free(smaller, smaller_storage), epsilon_free(bigger, bigger_storage), {}, cex
+		);
+	}
 	const AlphabetPartition partition{{smaller, bigger}, alphabet};
 	const std::optional<EnumAlphabet> numbers{numbered_alphabet(partition, alphabet)};
 	Run numbered_cex{};
@@ -384,6 +409,13 @@ bool mata::nfaintv::are_equivalent(
 	const ParameterMap& params,
 	Run* const cex
 ) {
+	if (uses_antichains(params)) {
+		NfaIntv lhs_storage{};
+		NfaIntv rhs_storage{};
+		return algorithms::are_equivalent_epsilon_as_symbol(
+			epsilon_free(lhs, lhs_storage), epsilon_free(rhs, rhs_storage), {}, params, cex
+		);
+	}
 	const AlphabetPartition partition{{lhs, rhs}, alphabet};
 	const std::optional<EnumAlphabet> numbers{numbered_alphabet(partition, alphabet)};
 	Run numbered_cex{};

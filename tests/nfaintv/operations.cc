@@ -140,19 +140,21 @@ TEST_CASE("mata::nfaintv::product and intersection") {
 		const Nfa lhs_nfa{lhs.to_nfa()};
 		const Nfa rhs_nfa{rhs.to_nfa()};
 		for (const Symbol first_epsilon : {EPSILON, MIDDLE_EPSILON}) {
+			// Pairs are discovered in mata's order, so the product is mata's on the expansions, state numbers included.
 			ProductMap prod_map{};
 			ProductMap expected_prod_map{};
-			CHECK(same_language(
-				intersection(lhs, rhs, first_epsilon, &prod_map),
-				nfa::intersection(lhs_nfa, rhs_nfa, first_epsilon, &expected_prod_map)
-			));
-			CHECK(prod_map.size() == expected_prod_map.size());
-			for (const auto& entry : expected_prod_map) { CHECK(prod_map.contains(entry.first)); }
+			CHECK(intersection(lhs, rhs, first_epsilon, &prod_map)
+					  .is_identical(
+						  NfaIntv::from_nfa(nfa::intersection(lhs_nfa, rhs_nfa, first_epsilon, &expected_prod_map))
+					  ));
+			CHECK(prod_map == expected_prod_map);
 
-			CHECK(same_language(
-				product(lhs, rhs, mata::ProductFinalStateCondition::Or, first_epsilon),
-				nfa::product(lhs_nfa, rhs_nfa, mata::ProductFinalStateCondition::Or, first_epsilon)
-			));
+			CHECK(product(lhs, rhs, mata::ProductFinalStateCondition::Or, first_epsilon)
+					  .is_identical(
+						  NfaIntv::from_nfa(
+							  nfa::product(lhs_nfa, rhs_nfa, mata::ProductFinalStateCondition::Or, first_epsilon)
+						  )
+					  ));
 		}
 	}
 
@@ -180,17 +182,14 @@ TEST_CASE("mata::nfaintv::is_intersection_empty") {
 		const NfaIntv rhs{random_aut(rng, true)};
 		const Nfa lhs_nfa{lhs.to_nfa()};
 		const Nfa rhs_nfa{rhs.to_nfa()};
-		Run witness{};
-		const bool empty{is_intersection_empty(lhs, rhs, &witness)};
-		CHECK(empty == nfa::is_intersection_empty(lhs_nfa, rhs_nfa));
-		if (!empty) {
-			CHECK(lhs_nfa.is_in_lang(witness.word, true));
-			CHECK(rhs_nfa.is_in_lang(witness.word, true));
+		for (const Symbol first_epsilon : {EPSILON, MIDDLE_EPSILON}) {
+			Run witness{};
+			Run expected_witness{};
+			const bool empty{is_intersection_empty(lhs, rhs, &witness, first_epsilon)};
+			CHECK(empty == nfa::is_intersection_empty(lhs_nfa, rhs_nfa, &expected_witness, first_epsilon));
+			// The search follows mata's on the expansions, so it finds the same word.
+			if (!empty) { CHECK(witness.word == expected_witness.word); }
 		}
-		CHECK(
-			is_intersection_empty(lhs, rhs, nullptr, MIDDLE_EPSILON) ==
-			nfa::is_intersection_empty(lhs_nfa, rhs_nfa, nullptr, MIDDLE_EPSILON)
-		);
 	}
 
 	SECTION("wide intervals") {
@@ -564,11 +563,17 @@ TEST_CASE("mata::nfaintv::is_included and are_equivalent") {
 		for (const std::string algorithm : {"antichains", "naive"}) {
 			const mata::ParameterMap params{{"algorithm", algorithm}};
 			Run cex{};
+			Run expected_cex{};
 			const bool included{is_included(lhs, rhs, &cex, {}, params)};
-			CHECK(included == nfa::is_included(lhs_nfa, rhs_nfa, nullptr, nullptr, params));
+			CHECK(included == nfa::is_included(lhs_nfa, rhs_nfa, &expected_cex, nullptr, params));
 			if (!included) {
 				CHECK(lhs_nfa.is_in_lang(cex.word, true));
 				CHECK(!rhs_nfa.is_in_lang(cex.word, true));
+				// The antichain search follows mata's on the expansions, so it finds the same run.
+				if (algorithm == "antichains") {
+					CHECK(cex.word == expected_cex.word);
+					CHECK(cex.path == expected_cex.path);
+				}
 			}
 			CHECK(
 				is_included(lhs, rhs, alphabet, params) ==
@@ -576,10 +581,12 @@ TEST_CASE("mata::nfaintv::is_included and are_equivalent") {
 			);
 
 			Run equivalence_cex{};
+			Run expected_equivalence_cex{};
 			const bool equivalent{are_equivalent(lhs, rhs, params, &equivalence_cex)};
-			CHECK(equivalent == nfa::are_equivalent(lhs_nfa, rhs_nfa, params));
+			CHECK(equivalent == nfa::are_equivalent(lhs_nfa, rhs_nfa, params, &expected_equivalence_cex));
 			if (!equivalent) {
 				CHECK(lhs_nfa.is_in_lang(equivalence_cex.word, true) != rhs_nfa.is_in_lang(equivalence_cex.word, true));
+				if (algorithm == "antichains") { CHECK(equivalence_cex.word == expected_equivalence_cex.word); }
 			}
 			CHECK(
 				are_equivalent(lhs, rhs, alphabet, params) ==

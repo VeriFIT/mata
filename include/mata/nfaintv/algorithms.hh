@@ -1,10 +1,11 @@
 /** @file
  * @brief Concrete algorithms on interval NFAs, mirroring @c mata::nfa::algorithms.
  *
- * Every function maps its operands to @c mata::nfa::Nfa over the elementary intervals of one @c AlphabetPartition,
- *  runs the function of the same name in @c mata::nfa::algorithms and maps the result back. State-level results
- *  (relations, renamings, subset maps, classes) pass through unchanged. Words of counterexamples are mapped to the
- *  lowest symbol of each elementary interval.
+ * @c product() and @c is_included_antichains() run on the intervals, as does @c are_equivalent_epsilon_as_symbol()
+ *  with antichains. Every other function maps its operands to @c mata::nfa::Nfa over the elementary intervals of one
+ *  @c AlphabetPartition, runs the function of the same name in @c mata::nfa::algorithms and maps the result back.
+ *  State-level results (relations, renamings, subset maps, classes) pass through unchanged. Words of counterexamples
+ *  are mapped to the lowest symbol of each elementary interval.
  */
 
 #ifndef MATA_NFAINTV_ALGORITHMS_HH
