@@ -428,6 +428,8 @@ TEST_CASE("mata::nftintv::NftIntv word queries match widening on random automata
 			for (const bool prefix : {false, true}) {
 				CAPTURE(prefix);
 				for (const bool eps_cycles : {false, true}) {
+					// Passing false is a caller guarantee that there is no epsilon cycle.
+					if (!eps_cycles && has_epsilon_cycle(aut)) { continue; }
 					CHECK(
 						aut.is_in_lang_by_levels(level_words, prefix, jump_mode, eps_cycles) ==
 						wide.is_in_lang_by_levels(level_words, prefix, jump_mode, eps_cycles)
