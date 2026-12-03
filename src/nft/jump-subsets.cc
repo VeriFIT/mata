@@ -27,7 +27,7 @@ StateSet to_set(std::vector<State>&& targets) {
 
 bool internal::JumpSubsets::applies(const Nft& nft, const OrdVector<Symbol>& symbols) {
 	const size_t num_of_levels{nft.levels.num_of_levels};
-	if (num_of_levels == 0 || (symbols.contains(DONT_CARE) && symbols.size() > 1)) { return false; }
+	if (num_of_levels == 0) { return false; }
 	const size_t num_of_states{nft.num_of_states()};
 	for (State state{0}; state < num_of_states; ++state) {
 		if (level_of(nft, state) >= num_of_levels) { return false; }

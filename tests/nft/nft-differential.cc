@@ -1516,8 +1516,6 @@ struct JumpComplementStats {
 /// Checks the complement and the universality of the transducer of @p seed, with up to @p max_states_per_level states
 ///  per level and up to @p max_levels levels, against the complement built over its unwound copy, and replays each
 ///  counterexample of universality on that complement.
-/// DONT_CARE among other symbols keeps the unwound route, where the two operations do not agree with each other, so
-///  it is left out.
 void check_jump_complement(
 	const unsigned seed, const size_t max_states_per_level, const size_t max_levels, JumpComplementStats& stats
 ) {
@@ -1532,11 +1530,13 @@ void check_jump_complement(
 	)};
 	if (nft.contains_jump_transitions()) { ++stats.with_jumps; }
 
-	// The symbols to complement over: all of them (twice as often), a part, with EPSILON, none, and DONT_CARE alone (a
-	//  letter then).
+	// The symbols to complement over: all of them, all of them and a DONT_CARE among them (no letter then), a part,
+	//  with EPSILON, none, and DONT_CARE alone (a letter then).
 	OrdVector<Symbol> symbols{};
 	const size_t variant{seed % 6};
 	for (Symbol symbol{0}; symbol < (variant == 2 ? 1 : num_of_symbols); ++symbol) { symbols.insert(symbol); }
+	const OrdVector<Symbol> letters{symbols};
+	if (variant == 1) { symbols.insert(DONT_CARE); }
 	if (variant == 3) { symbols.insert(EPSILON); }
 	if (variant == 4) { symbols.clear(); }
 	if (variant == 5) { symbols = {DONT_CARE}; }
@@ -1544,7 +1544,7 @@ void check_jump_complement(
 	INFO(describe(seed, nft) + "\nsymbols variant " + std::to_string(variant));
 
 	const Nft complemented{complement(nft, symbols)};
-	const Nft reference{unwound_complement(nft, symbols)};
+	const Nft reference{unwound_complement(nft, variant == 1 ? letters : symbols)};
 	CHECK(complemented.num_of_states() <= reference.num_of_states());
 	CHECK(are_equivalent(complemented, reference, &alphabet, JumpMode::RepeatSymbol));
 	// Membership reads EPSILON as no symbol, unlike the unwinding, so only the transducers without it are compared with
@@ -1552,8 +1552,8 @@ void check_jump_complement(
 	if (!with_epsilon && variant <= 2) {
 		++stats.membership_checked;
 		const std::vector<Word> words{
-			num_of_levels <= 3 ? all_level_words(symbols.size(), 2 * num_of_levels, num_of_levels)
-							   : run_words(rng, symbols.size(), num_of_levels, 64)
+			num_of_levels <= 3 ? all_level_words(letters.size(), 2 * num_of_levels, num_of_levels)
+							   : run_words(rng, letters.size(), num_of_levels, 64)
 		};
 		for (const Word& word : words) { CHECK(nft.is_in_lang(word) != complemented.is_in_lang(word)); }
 	}

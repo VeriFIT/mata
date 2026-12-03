@@ -95,8 +95,10 @@ Nft determinize_jumps(const Nft& aut, const OrdVector<Symbol>& symbols) {
 } // namespace
 
 Nft algorithms::complement_classical(
-	const Nft& aut, const OrdVector<Symbol>& symbols, const bool minimize_during_determinization
+	const Nft& aut, const OrdVector<Symbol>& requested_symbols, const bool minimize_during_determinization
 ) {
+	// A DONT_CARE next to other symbols is no letter: the result is complete over the others only.
+	const OrdVector<Symbol> symbols{internal::letters_of(requested_symbols)};
 	Nft result;
 	if (minimize_during_determinization) {
 		throw std::runtime_error(

@@ -870,7 +870,8 @@ class Nft : public Automaton {
 	/**
 	 * @brief Unwinds jump transitions in the transducer.
 	 *
-	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with.
+	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with. A @c DONT_CARE
+	 *  among other symbols stands for any of them and is no replacement of its own.
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
@@ -886,7 +887,8 @@ class Nft : public Automaton {
 	/**
 	 * @brief Creates a transducer with unwinded jump transitions from the current one.
 	 *
-	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with.
+	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with. A @c DONT_CARE
+	 *  among other symbols stands for any of them and is no replacement of its own.
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
@@ -903,7 +905,8 @@ class Nft : public Automaton {
 	 * @brief Unwinds jump transitions in the given transducer.
 	 *
 	 * @param[out] result The transducer with the same levels and every jump unwound into single-level transitions.
-	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with.
+	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with. A @c DONT_CARE
+	 *  among other symbols stands for any of them and is no replacement of its own.
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
@@ -1303,6 +1306,8 @@ class Nft : public Automaton {
 
 	/**
 	 * @brief Is the language of the automaton universal?
+	 *
+	 * A @c DONT_CARE among other symbols of @p alphabet stands for any of them and is no letter of its own.
 	 * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level
 	 *  nor level 0.
 	 */
@@ -1663,7 +1668,8 @@ class Nft : public Automaton {
 	/**
 	 * @brief Copy NFT as NFA updating the transitions to have one level only.
 	 *
-	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with.
+	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with. A @c DONT_CARE
+	 *  among other symbols stands for any of them and is no replacement of its own.
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
@@ -1681,7 +1687,8 @@ class Nft : public Automaton {
 	 * @brief Move NFT as NFA updating the transitions to have one level only.
 	 *
 	 * The NFT can no longer be used.
-	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with.
+	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with. A @c DONT_CARE
+	 *  among other symbols stands for any of them and is no replacement of its own.
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
@@ -2095,7 +2102,8 @@ Nft concatenate_nth_power(Nft nft_to_concatenate, unsigned power);
  * @warning This function only supports NFTs without epsilon transitions (length-preserving NFTs).
  *
  * @param[in] nft Automaton whose complement to compute.
- * @param[in] alphabet Alphabet used for complementation.
+ * @param[in] alphabet Alphabet used for complementation. A @c DONT_CARE among other symbols stands for any of them and
+ *  is no letter of its own.
  * @param[in] params Optional parameters to control the complementation algorithm:
  * - "algorithm": "classical" (classical algorithm determinizes the automaton, makes it complete and swaps final and
  * non-final states);
@@ -2122,7 +2130,8 @@ Nft complement(
  *  the alphabet again (and for each automaton).
  *
  * @param[in] nft Automaton whose complement to compute.
- * @param[in] symbols Symbols to complement over.
+ * @param[in] symbols Symbols to complement over. A @c DONT_CARE among other symbols stands for any of them and is no
+ *  letter of its own.
  * @param[in] params Optional parameters to control the complementation algorithm:
  * - "algorithm": "classical" (classical algorithm determinizes the automaton, makes it complete and swaps final and
  * non-final states);
@@ -2184,7 +2193,8 @@ Nft reduce(
  * @param[in] smaller Transducer whose language should be included in the language of @p bigger.
  * @param[in] bigger Transducer whose language should include the language of @p smaller.
  * @param[out] cex Counterexample for the inclusion.
- * @param[in] alphabet Alphabet of both NFTs to compute with.
+ * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them
+ *  and is no letter of its own.
  * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
  *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence
  *  of @p DONT_CARE symbols.
@@ -2209,7 +2219,8 @@ bool is_included(
  *
  * @param[in] smaller Transducer whose language should be included in the language of @p bigger.
  * @param[in] bigger Transducer whose language should include the language of @p smaller.
- * @param[in] alphabet Alphabet of both NFTs to compute with.
+ * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them
+ *  and is no letter of its own.
  * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
  *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence
  *  of @p DONT_CARE symbols.
@@ -2235,7 +2246,8 @@ inline bool is_included(
  *
  * @param[in] lhs First transducer to compare.
  * @param[in] rhs Second transducer to compare.
- * @param[in] alphabet Alphabet of both NFTs to compute with.
+ * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them
+ *  and is no letter of its own.
  * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
  *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence
  *  of @p DONT_CARE symbols.

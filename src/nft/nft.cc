@@ -636,12 +636,13 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 	}
 	auto next_fresh{static_cast<State>(first_fresh)};
 
-	// The one link of a chain from the fresh state @p fresh, over every replacement for DONT_CARE.
+	// The one link of a chain from the fresh state @p fresh, over every replacement for DONT_CARE. A DONT_CARE among
+	//  other replacements stands for any of them and is no letter of its own.
 	const auto set_fresh_link = [&](const State fresh, const Symbol symbol, const State target) {
 		StatePost& fresh_post{delta.mutable_state_post(fresh)};
 		if (symbol == DONT_CARE && !dont_care_for_dont_care) {
 			for (const Symbol replace_symbol : dont_care_symbol_replacements) {
-				fresh_post.push_back(SymbolPost{replace_symbol, target});
+				if (replace_symbol != DONT_CARE) { fresh_post.push_back(SymbolPost{replace_symbol, target}); }
 			}
 		} else {
 			fresh_post.push_back(SymbolPost{symbol, target});
@@ -665,7 +666,7 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 				const Level trg_lvl{levels[target]};
 				const Level diff_lvl{span(src_lvl, trg_lvl)};
 				if (diff_lvl == 1 && spelled) {
-					// The transition is replaced, so a DONT_CARE among the replacements does not stay either.
+					// A DONT_CARE among other replacements is no letter, as in the chain links below.
 					for (const Symbol replace_symbol : dont_care_symbol_replacements) {
 						if (replace_symbol != DONT_CARE) { spelled_moves.emplace_back(replace_symbol, target); }
 					}
@@ -675,7 +676,7 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 					levels[inner_src] = src_lvl + 1;
 					if (spelled) {
 						for (const Symbol replace_symbol : dont_care_symbol_replacements) {
-							spelled_moves.emplace_back(replace_symbol, inner_src);
+							if (replace_symbol != DONT_CARE) { spelled_moves.emplace_back(replace_symbol, inner_src); }
 						}
 					} else {
 						fresh_targets.push_back(inner_src);
@@ -1948,6 +1949,11 @@ bool mata::nft::internal::unwinding_changes(const Nft& nft, const OrdVector<Symb
 	return std::ranges::any_of(nft.delta, [](const StatePost& state_post) {
 		return state_post.find(DONT_CARE) != state_post.end();
 	});
+}
+
+OrdVector<Symbol> mata::nft::internal::letters_of(OrdVector<Symbol> symbols) {
+	if (symbols.size() > 1) { symbols.erase(DONT_CARE); }
+	return symbols;
 }
 
 void mata::nft::internal::append_shifted_levels(

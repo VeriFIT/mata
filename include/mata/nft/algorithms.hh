@@ -43,7 +43,8 @@ Nft minimize_brzozowski(const Nft& aut);
  *  @c Nft::unwind_jumps(), but without unwinding them. The result is complete over @p symbols, so it keeps a state on
  *  every level of a jump where another symbol leaves the jump; where none does, it reads the run as one jump.
  * @param[in] aut Automaton to be complemented.
- * @param[in] symbols Symbols needed to make the automaton complete.
+ * @param[in] symbols Symbols needed to make the automaton complete. A @c DONT_CARE among other symbols stands for any
+ *  of them and is no letter of its own.
  * @param[in] minimize_during_determinization Whether the determinized automaton is computed by (Brzozowski)
  * minimization.
  * @return Complemented automaton.
@@ -60,7 +61,7 @@ Nft complement_classical(
  * @param[in] smaller Automaton which language should be included in the bigger one.
  * @param[in] bigger Automaton which language should include the smaller one.
  * @param[in] alphabet Alphabet of both automata (it is computed automatically, but it is more efficient to set it if
- *  you have it).
+ *  you have it). A @c DONT_CARE among other symbols stands for any of them and is no letter of its own.
  * @param[out] cex A potential counterexample word which breaks inclusion
  * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
  *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence
@@ -89,8 +90,8 @@ bool is_included_naive(
  *  @c is_included_antichains_unwound().
  * @param[in] smaller Automaton which language should be included in the bigger one
  * @param[in] bigger Automaton which language should include the smaller one
- * @param[in] alphabet Alphabet whose symbols replace @c DONT_CARE; @c nullptr for the symbols of both automata
- *  without @c DONT_CARE.
+ * @param[in] alphabet Alphabet whose symbols replace @c DONT_CARE (a @c DONT_CARE among them is no replacement of its
+ *  own); @c nullptr for the symbols of both automata without @c DONT_CARE.
  * @param[out] cex A potential counterexample word which breaks inclusion, one symbol per level. When the jumps are
  *  explored lazily, the positions of @c cex->path inside a jump hold @c Limits::max_state.
  * @param[out] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
@@ -115,8 +116,8 @@ bool is_included_antichains(
  *  inclusion on the results; the reference for @c is_included_antichains().
  * @param[in] smaller Automaton which language should be included in the bigger one
  * @param[in] bigger Automaton which language should include the smaller one
- * @param[in] alphabet Alphabet whose symbols replace @c DONT_CARE; @c nullptr for the symbols of both automata
- *  without @c DONT_CARE.
+ * @param[in] alphabet Alphabet whose symbols replace @c DONT_CARE (a @c DONT_CARE among them is no replacement of its
+ *  own); @c nullptr for the symbols of both automata without @c DONT_CARE.
  * @param[out] cex A potential counterexample word which breaks inclusion, and a path through the unwound @p smaller.
  * @param[out] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
  *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence
@@ -150,7 +151,8 @@ bool is_universal_naive(const Nft& aut, const Alphabet& alphabet, Run* cex);
  *  @c Nft::unwind_jumps(), but without unwinding them: a subset of positions inside jumps moves in one step to the
  *  level where the nearest of them ends.
  * @param[in] aut Automaton which universality is checked
- * @param[in] alphabet Alphabet of the automaton
+ * @param[in] alphabet Alphabet of the automaton. A @c DONT_CARE among other symbols stands for any of them and is no
+ *  letter of its own.
  * @param[out] cex Counterexample word which eventually breaks the universality
  * @return True if the automaton is universal, otherwise false.
  * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level

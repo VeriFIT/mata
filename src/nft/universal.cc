@@ -150,7 +150,8 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphab
 		return std::ranges::includes(rhs, lhs);
 	};
 
-	const mata::utils::OrdVector<Symbol> alph_symbols = alphabet.get_alphabet_symbols();
+	// A DONT_CARE next to other symbols is no letter.
+	const mata::utils::OrdVector<Symbol> alph_symbols{internal::letters_of(alphabet.get_alphabet_symbols())};
 	// The subsets read jumps and DONT_CARE as the unwinding does; the unwound copy is left to the transducers they do
 	//  not cover, and to the alphabet {DONT_CARE}, whose letter post() below reads as any symbol, not as itself.
 	if (alph_symbols != OrdVector<Symbol>{DONT_CARE} && internal::JumpSubsets::applies(nft, alph_symbols)) {
