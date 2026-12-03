@@ -1,10 +1,12 @@
 /** @file
- * @brief Concrete algorithms on interval NFTs, implemented by exact widening to ordinary NFTs.
+ * @brief Concrete algorithms on interval NFTs. Symbol-aware ones run @c mata::nft on the NFTs numbered by an
+ *  @c AlphabetPartition.
  */
 
 #include "mata/nftintv/algorithms.hh"
 
 #include "mata/alphabet.hh"
+#include "mata/nftintv/partition.hh"
 
 #include <cstdint>
 #include <utility>
@@ -18,46 +20,31 @@ namespace nft_algorithms = mata::nft::algorithms;
 
 namespace {
 
-/// The concrete symbols of @p intervals. Explicit DONT_CARE and EPSILON singletons remain those exact symbols.
-OrdVector<Symbol> expand_symbols(const std::span<const Interval> intervals) {
-	OrdVector<Symbol> result{};
-	for (const Interval interval : intervals) {
-		for (std::uint64_t symbol{interval.lo}; symbol <= interval.hi; ++symbol) {
-			result.insert(static_cast<Symbol>(symbol));
-		}
-	}
-	return result;
-}
-
-/// The concrete symbols used by @p aut, in the same order as its exactly widened delta.
-OrdVector<Symbol> used_symbols(const NftIntv& aut) {
-	OrdVector<Symbol> result{};
+/// The numbers of @p alphabet, or of every label of @p aut when @p alphabet is empty.
+OrdVector<Symbol>
+	numbers_or_used(const AlphabetPartition& partition, const NftIntv& aut, const std::span<const Interval> alphabet) {
+	if (!alphabet.empty()) { return partition.to_numbers(alphabet); }
+	std::vector<Interval> used{};
 	for (State source{0}; source < aut.delta.num_of_states(); ++source) {
-		for (const auto& entry : aut.delta[source].entries()) {
-			for (std::uint64_t symbol{entry.lo}; symbol <= entry.hi; ++symbol) {
-				result.insert(static_cast<Symbol>(symbol));
-			}
-		}
+		for (const auto& entry : aut.delta[source].entries()) { used.push_back(entry.interval()); }
 	}
-	return result;
-}
-
-OrdVector<Symbol> symbols_or_used(const NftIntv& aut, const std::span<const Interval> alphabet) {
-	return alphabet.empty() ? used_symbols(aut) : expand_symbols(alphabet);
+	return partition.to_numbers(used);
 }
 
 } // namespace
 
 NftIntv algorithms::minimize_brzozowski(const NftIntv& aut) {
-	return NftIntv::from_nft(nft_algorithms::minimize_brzozowski(aut.to_nft()));
+	const AlphabetPartition partition{{aut}};
+	return partition.from_nft(nft_algorithms::minimize_brzozowski(partition.to_nft(aut)));
 }
 
 NftIntv algorithms::complement_classical(
 	const NftIntv& aut, const std::span<const Interval> symbols, const bool minimize_during_determinization
 ) {
-	return NftIntv::from_nft(
+	const AlphabetPartition partition{{aut}, symbols};
+	return partition.from_nft(
 		nft_algorithms::complement_classical(
-			aut.to_nft(), symbols_or_used(aut, symbols), minimize_during_determinization
+			partition.to_nft(aut), numbers_or_used(partition, aut, symbols), minimize_during_determinization
 		)
 	);
 }
@@ -74,11 +61,15 @@ bool is_included_with(
 	Run* const cex,
 	const JumpMode jump_mode
 ) {
-	std::optional<EnumAlphabet> expanded_alphabet{};
-	if (!alphabet.empty()) { expanded_alphabet.emplace(expand_symbols(alphabet)); }
-	return algorithm(
-		smaller.to_nft(), bigger.to_nft(), expanded_alphabet ? &*expanded_alphabet : nullptr, cex, jump_mode
-	);
+	const AlphabetPartition partition{{smaller, bigger}, alphabet};
+	std::optional<EnumAlphabet> numbered_alphabet{};
+	if (!alphabet.empty()) { numbered_alphabet.emplace(partition.to_numbers(alphabet)); }
+	const bool included{algorithm(
+		partition.to_nft(smaller), partition.to_nft(bigger), numbered_alphabet ? &*numbered_alphabet : nullptr, cex,
+		jump_mode
+	)};
+	if (!included && cex != nullptr) { cex->word = partition.to_word(cex->word); }
+	return included;
 }
 
 } // namespace
@@ -114,19 +105,26 @@ bool algorithms::is_included_antichains_unwound(
 }
 
 bool algorithms::is_universal_naive(const NftIntv& aut, const std::span<const Interval> alphabet, Run* const cex) {
-	const Nft expanded{aut.to_nft()};
-	const EnumAlphabet expanded_alphabet{symbols_or_used(aut, alphabet)};
-	Nft complement{nft_algorithms::complement_classical(expanded, expanded_alphabet.get_alphabet_symbols())};
-	return complement.is_lang_empty(cex);
+	const AlphabetPartition partition{{aut}, alphabet};
+	const Nft complement{
+		nft_algorithms::complement_classical(partition.to_nft(aut), numbers_or_used(partition, aut, alphabet))
+	};
+	const bool universal{complement.is_lang_empty(cex)};
+	if (!universal && cex != nullptr) { cex->word = partition.to_word(cex->word); }
+	return universal;
 }
 
 bool algorithms::is_universal_antichains(const NftIntv& aut, const std::span<const Interval> alphabet, Run* const cex) {
-	const EnumAlphabet expanded_alphabet{symbols_or_used(aut, alphabet)};
-	return nft_algorithms::is_universal_antichains(aut.to_nft(), expanded_alphabet, cex);
+	const AlphabetPartition partition{{aut}, alphabet};
+	const EnumAlphabet numbered_alphabet{numbers_or_used(partition, aut, alphabet)};
+	const bool universal{nft_algorithms::is_universal_antichains(partition.to_nft(aut), numbered_alphabet, cex)};
+	if (!universal && cex != nullptr) { cex->word = partition.to_word(cex->word); }
+	return universal;
 }
 
 Simlib::Util::BinaryRelation algorithms::compute_relation(const NftIntv& aut, const ParameterMap& params) {
-	return nft_algorithms::compute_relation(aut.to_nft(), params);
+	const AlphabetPartition partition{{aut}};
+	return nft_algorithms::compute_relation(partition.to_nft(aut), params);
 }
 
 NftIntv algorithms::composition_product(

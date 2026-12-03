@@ -6,6 +6,9 @@
 
 #include "mata/alphabet.hh"
 #include "mata/nft/algorithms.hh"
+#include "mata/nftintv/operations.hh"
+
+#include "random-nftintv.hh"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -463,5 +466,172 @@ TEST_CASE("mata::nftintv::algorithms fast composition wrappers") {
 			lhs.to_nft(), rhs.to_nft(), 1, 0, project_out, mata::nft::CompositionNormalization::None
 		)};
 		CHECK(is_from(actual, expected));
+	}
+}
+
+TEST_CASE("mata::nftintv::algorithms on the alphabet partition agree with widening on random NFTs") {
+	using mata::nftintv::test::check_equivalent;
+	using mata::nftintv::test::check_identical;
+	using Normalization = mata::nft::CompositionNormalization;
+	const std::vector<Interval> alphabet{{0, 15}, {30, mata::nftintv::test::MAX_RANDOM_SYMBOL}};
+	for (uint32_t seed{0}; seed < 100; ++seed) {
+		CAPTURE(seed);
+		std::mt19937 rng{seed + 1'000};
+		const size_t num_of_levels{1 + seed % 3};
+		const bool jumps{seed % 4 != 0};
+		const NftIntv lhs{mata::nftintv::test::random_nftintv(rng, num_of_levels, 3, jumps)};
+		const NftIntv rhs{mata::nftintv::test::random_nftintv(rng, num_of_levels, 3, jumps)};
+		const Nft lhs_nft{lhs.to_nft()};
+		const Nft rhs_nft{rhs.to_nft()};
+		std::vector<JumpMode> jump_modes{JumpMode::RepeatSymbol, JumpMode::AppendDontCares};
+		if (!jumps) { jump_modes.push_back(JumpMode::NoJump); }
+
+		check_identical(
+			[&] { return intv_alg::minimize_brzozowski(lhs); },
+			[&] { return NftIntv::from_nft(nft_alg::minimize_brzozowski(lhs_nft)); }
+		);
+		check_identical(
+			[&] { return intv_alg::complement_classical(lhs, {}); },
+			[&] { return NftIntv::from_nft(nft_alg::complement_classical(lhs_nft, used_symbols(lhs))); }
+		);
+		check_identical(
+			[&] { return intv_alg::complement_classical(lhs, alphabet); },
+			[&] { return NftIntv::from_nft(nft_alg::complement_classical(lhs_nft, expand(alphabet))); }
+		);
+		CHECK(same_relation(intv_alg::compute_relation(lhs), nft_alg::compute_relation(lhs_nft)));
+
+		// A universal NFT too, so that both verdicts occur.
+		const NftIntv complemented{intv_alg::complement_classical(lhs, {})};
+		const NftIntv universal{mata::nftintv::union_nondet(lhs, complemented)};
+		for (const NftIntv* const aut : {&lhs, &universal}) {
+			const Nft aut_nft{aut->to_nft()};
+			for (const std::span<const Interval> symbols : {std::span<const Interval>{}, std::span{alphabet}}) {
+				const EnumAlphabet expanded{symbols.empty() ? used_symbols(*aut) : expand(symbols)};
+				Run actual_cex{};
+				Run expected_cex{};
+				const bool naive{intv_alg::is_universal_naive(*aut, symbols, &actual_cex)};
+				const Nft expected_complement{nft_alg::complement_classical(aut_nft, expanded.get_alphabet_symbols())};
+				CHECK(naive == expected_complement.is_lang_empty(&expected_cex));
+				if (!naive) { CHECK(actual_cex.word == expected_cex.word); }
+				actual_cex = {};
+				expected_cex = {};
+				const bool antichains{intv_alg::is_universal_antichains(*aut, symbols, &actual_cex)};
+				CHECK(antichains == nft_alg::is_universal_antichains(aut_nft, expanded, &expected_cex));
+				if (!antichains) { CHECK(actual_cex.word == expected_cex.word); }
+			}
+		}
+
+		const auto lhs_sync{static_cast<Level>(seed % num_of_levels)};
+		const auto final_condition{[&](const State l, const State r) { return both_final(lhs, rhs, l, r); }};
+		const NftIntv united{mata::nftintv::union_nondet(lhs, rhs)};
+		for (const JumpMode jump_mode : jump_modes) {
+			CAPTURE(jump_mode);
+			for (const auto& [intv_inclusion, nft_inclusion] : inclusion_algorithms) {
+				for (const NftIntv* const bigger : {&rhs, &united}) {
+					const Nft bigger_nft{bigger->to_nft()};
+					Run actual_cex{};
+					Run expected_cex{};
+					const bool included{intv_inclusion(lhs, *bigger, {}, &actual_cex, jump_mode)};
+					CHECK(included == nft_inclusion(lhs_nft, bigger_nft, nullptr, &expected_cex, jump_mode));
+					if (!included) { CHECK(actual_cex.word == expected_cex.word); }
+					const EnumAlphabet expanded{expand(alphabet)};
+					CHECK(
+						intv_inclusion(lhs, *bigger, alphabet, nullptr, jump_mode) ==
+						nft_inclusion(lhs_nft, bigger_nft, &expanded, nullptr, jump_mode)
+					);
+				}
+			}
+
+			check_identical(
+				[&] {
+					return intv_alg::composition_product(
+						lhs, rhs, final_condition, jump_mode, Limits::max_state, Limits::max_state
+					);
+				},
+				[&] {
+					return NftIntv::from_nft(
+						nft_alg::composition_product(
+							lhs_nft, rhs_nft, final_condition, jump_mode, Limits::max_state, Limits::max_state
+						)
+					);
+				}
+			);
+
+			for (const bool project_out : {false, true}) {
+				for (const Normalization normalization :
+					 {Normalization::None, Normalization::GeneratedOnly, Normalization::Full, Normalization::Trim}) {
+					CAPTURE(project_out, normalization);
+					check_identical(
+						[&] {
+							return intv_alg::compose_general(
+								lhs, rhs, {lhs_sync}, {0}, project_out, jump_mode, normalization
+							);
+						},
+						[&] {
+							return NftIntv::from_nft(
+								nft_alg::compose_general(
+									lhs_nft, rhs_nft, {lhs_sync}, {0}, project_out, jump_mode, normalization
+								)
+							);
+						}
+					);
+					check_identical(
+						[&] {
+							return intv_alg::compose_general_reference(
+								lhs, rhs, {lhs_sync}, {0}, project_out, jump_mode, normalization
+							);
+						},
+						[&] {
+							return NftIntv::from_nft(
+								nft_alg::compose_general_reference(
+									lhs_nft, rhs_nft, {lhs_sync}, {0}, project_out, jump_mode, normalization
+								)
+							);
+						}
+					);
+					// Projecting the only level of single-level operands away leaves no levels: rejected.
+					if (num_of_levels > 1 || !project_out) {
+						const std::optional<NftIntv> direct{intv_alg::compose_general_direct(
+							lhs, rhs, {lhs_sync}, {0}, project_out, jump_mode, normalization
+						)};
+						const std::optional<Nft> expected_direct{nft_alg::compose_general_direct(
+							lhs_nft, rhs_nft, {lhs_sync}, {0}, project_out, jump_mode, normalization
+						)};
+						REQUIRE(direct.has_value() == expected_direct.has_value());
+						if (direct.has_value()) { CHECK(is_from(*direct, *expected_direct)); }
+					}
+					// The fast composer filters synchronizations by a hash of the symbols, which numbering changes,
+					//  so it can build other redundant states than on the widened operands.
+					check_equivalent(
+						[&] {
+							return intv_alg::compose_fast(lhs, rhs, lhs_sync, 0, project_out, jump_mode, normalization);
+						},
+						[&] {
+							return NftIntv::from_nft(
+								nft_alg::compose_fast(
+									lhs_nft, rhs_nft, lhs_sync, 0, project_out, jump_mode, normalization
+								)
+							);
+						}
+					);
+					if (!jumps) {
+						check_equivalent(
+							[&] {
+								return intv_alg::compose_fast_no_jump(
+									lhs, rhs, lhs_sync, 0, project_out, normalization
+								);
+							},
+							[&] {
+								return NftIntv::from_nft(
+									nft_alg::compose_fast_no_jump(
+										lhs_nft, rhs_nft, lhs_sync, 0, project_out, normalization
+									)
+								);
+							}
+						);
+					}
+				}
+			}
+		}
 	}
 }

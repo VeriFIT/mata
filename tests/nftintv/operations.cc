@@ -8,6 +8,8 @@
 #include "mata/nftintv/algorithms.hh"
 #include "mata/nftintv/builder.hh"
 
+#include "random-nftintv.hh"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <functional>
@@ -561,16 +563,21 @@ TEST_CASE("mata::nftintv::project_out and project_to all overloads") {
 }
 
 TEST_CASE("mata::nftintv::insert_level and insert_levels") {
+	// mata adds one inner state per transition after the original level, so one per symbol when widened, and one per
+	//  class of the alphabet partition here: the languages agree, the widened result only has more states.
+	const auto same_language = [](const NftIntv& actual, const Nft& expected) {
+		return nft::are_equivalent(actual.to_nft(), expected);
+	};
 	const NftIntv pairs{pair_aut()};
 	const BoolVector mask{true, false, true, false};
 	const std::vector<std::vector<Interval>> alphabets{{{'a', 'b'}}, {{'x', 'z'}}};
-	CHECK(same_structure(
+	CHECK(same_language(
 		insert_levels(pairs, mask, alphabets), nft::insert_levels(pairs.to_nft(), mask, {}, JumpMode::RepeatSymbol)
 	));
-	CHECK(same_structure(insert_levels(pairs, mask), nft::insert_levels(pairs.to_nft(), mask)));
+	CHECK(same_language(insert_levels(pairs, mask), nft::insert_levels(pairs.to_nft(), mask)));
 
 	const std::vector<Interval> alphabet{{'a', 'c'}};
-	CHECK(same_structure(insert_level(pairs, 1, alphabet), nft::insert_level(pairs.to_nft(), 1, nullptr)));
+	CHECK(same_language(insert_level(pairs, 1, alphabet), nft::insert_level(pairs.to_nft(), 1, nullptr)));
 	CHECK(same_structure(
 		insert_level(pairs, 3, {}, JumpMode::AppendDontCares),
 		nft::insert_level(pairs.to_nft(), 3, nullptr, JumpMode::AppendDontCares)
@@ -617,4 +624,173 @@ TEST_CASE("mata::nftintv::operator stream uses the interval Mata writer") {
 	print_to_mata(aut, written);
 	CHECK(streamed.str() == written.str());
 	CHECK_FALSE(streamed.str().empty());
+}
+
+TEST_CASE("mata::nftintv operations on the alphabet partition agree with widening on random NFTs") {
+	using test::check_equivalent;
+	using test::check_identical;
+	const std::vector<Interval> alphabet{{0, 15}, {30, test::MAX_RANDOM_SYMBOL}};
+	const std::vector<Interval> alphabet_with_dont_care{{5, 40}, Interval{DONT_CARE}};
+	for (uint32_t seed{0}; seed < 120; ++seed) {
+		CAPTURE(seed);
+		std::mt19937 rng{seed};
+		const size_t num_of_levels{1 + seed % 3};
+		const bool jumps{seed % 4 != 0};
+		const NftIntv lhs{test::random_nftintv(rng, num_of_levels, 3, jumps)};
+		const NftIntv rhs{test::random_nftintv(rng, num_of_levels, 3, jumps)};
+		const Nft lhs_nft{lhs.to_nft()};
+		const Nft rhs_nft{rhs.to_nft()};
+		std::vector<JumpMode> jump_modes{JumpMode::RepeatSymbol, JumpMode::AppendDontCares};
+		if (!jumps) { jump_modes.push_back(JumpMode::NoJump); }
+
+		std::unordered_map<StateSet, State> actual_subsets{};
+		std::unordered_map<StateSet, State> expected_subsets{};
+		check_identical(
+			[&] { return determinize(lhs, &actual_subsets); },
+			[&] { return NftIntv::from_nft(nft::determinize(lhs_nft, &expected_subsets)); }
+		);
+		CHECK(actual_subsets == expected_subsets);
+
+		StateRenaming actual_renaming{};
+		StateRenaming expected_renaming{};
+		check_identical(
+			[&] { return reduce(lhs, &actual_renaming); },
+			[&] { return NftIntv::from_nft(nft::reduce(lhs_nft, &expected_renaming)); }
+		);
+		CHECK(actual_renaming == expected_renaming);
+
+		check_identical(
+			[&] { return complement(lhs); },
+			[&] { return NftIntv::from_nft(nft::complement(lhs_nft, ordinary_used_symbols(lhs_nft))); }
+		);
+		for (const std::vector<Interval>& symbols : {alphabet, alphabet_with_dont_care}) {
+			check_identical(
+				[&] { return complement(lhs, symbols); },
+				[&] { return NftIntv::from_nft(nft::complement(lhs_nft, symbols_of(symbols))); }
+			);
+		}
+
+		const auto lhs_sync{static_cast<Level>(seed % num_of_levels)};
+		for (const JumpMode jump_mode : jump_modes) {
+			CAPTURE(jump_mode);
+			for (const bool project_out : {false, true}) {
+				// The fast composer prunes by a hash of the symbols, which numbering changes: it keeps other dead
+				//  waiting states than on the widened operands.
+				check_equivalent(
+					[&] { return compose(lhs, rhs, lhs_sync, 0, project_out, jump_mode); },
+					[&] {
+						return NftIntv::from_nft(
+							nft::compose(lhs_nft, rhs_nft, {lhs_sync}, {0}, project_out, jump_mode)
+						);
+					}
+				);
+				if (num_of_levels == 3) {
+					check_identical(
+						[&] {
+							return compose(
+								lhs, rhs, {0, 2}, {0, 1}, project_out, jump_mode, CompositionMode::General,
+								CompositionNormalization::Full
+							);
+						},
+						[&] {
+							return NftIntv::from_nft(
+								nft::compose(
+									lhs_nft, rhs_nft, {0, 2}, {0, 1}, project_out, jump_mode, CompositionMode::General,
+									CompositionNormalization::Full
+								)
+							);
+						}
+					);
+				}
+			}
+
+			const NftIntv united{union_nondet(lhs, rhs)};
+			for (const NftIntv* const bigger : {&rhs, &united}) {
+				const Nft bigger_nft{bigger->to_nft()};
+				Run actual_cex{};
+				Run expected_cex{};
+				const bool included{is_included(lhs, *bigger, &actual_cex, {}, jump_mode)};
+				CHECK(included == nft::is_included(lhs_nft, bigger_nft, &expected_cex, nullptr, jump_mode));
+				if (!included) {
+					CHECK(actual_cex.word == expected_cex.word);
+					CHECK(actual_cex.path == expected_cex.path);
+				}
+				const EnumAlphabet expanded{symbols_of(alphabet)};
+				CHECK(
+					is_included(lhs, *bigger, alphabet, jump_mode) ==
+					nft::is_included(lhs_nft, bigger_nft, nullptr, &expanded, jump_mode)
+				);
+				CHECK(are_equivalent(lhs, *bigger, jump_mode) == nft::are_equivalent(lhs_nft, bigger_nft, jump_mode));
+				CHECK(
+					are_equivalent(lhs, *bigger, alphabet, jump_mode) ==
+					nft::are_equivalent(lhs_nft, bigger_nft, &expanded, jump_mode)
+				);
+			}
+
+			check_identical(
+				[&] { return invert_levels(lhs, jump_mode); },
+				[&] { return NftIntv::from_nft(nft::invert_levels(lhs_nft, jump_mode)); }
+			);
+
+			if (num_of_levels > 1) {
+				const auto level{static_cast<Level>((seed / 3) % num_of_levels)};
+				const OrdVector<Level> levels{0, static_cast<Level>(num_of_levels - 1)};
+				check_identical(
+					[&] { return project_out(lhs, level, jump_mode); },
+					[&] { return NftIntv::from_nft(nft::project_out(lhs_nft, level, jump_mode)); }
+				);
+				check_identical(
+					[&] { return project_out(lhs, levels, jump_mode); },
+					[&] { return NftIntv::from_nft(nft::project_out(lhs_nft, levels, jump_mode)); }
+				);
+				check_identical(
+					[&] { return project_to(lhs, level, jump_mode); },
+					[&] { return NftIntv::from_nft(nft::project_to(lhs_nft, level, jump_mode)); }
+				);
+				check_identical(
+					[&] { return project_to(lhs, levels, jump_mode); },
+					[&] { return NftIntv::from_nft(nft::project_to(lhs_nft, levels, jump_mode)); }
+				);
+			}
+
+			// The inner states mata inserts after the original level are one per transition, and so one per symbol
+			//  when widened: the numbered result has fewer of them, so only the languages agree.
+			for (Level new_level{0}; new_level <= num_of_levels + 1; ++new_level) {
+				check_equivalent(
+					[&] { return insert_level(lhs, new_level, alphabet, jump_mode); },
+					[&] {
+						return NftIntv::from_nft(
+							nft::insert_level(
+								lhs_nft, new_level, std::make_shared<EnumAlphabet>(symbols_of(alphabet)), jump_mode
+							)
+						);
+					}
+				);
+			}
+			BoolVector mask(num_of_levels + 2, true);
+			mask[1] = false;
+			for (size_t index{3}; index < mask.size(); ++index) { mask[index] = false; }
+			const std::vector<std::vector<Interval>> new_level_alphabets{alphabet, {{8, 23}}};
+			check_equivalent(
+				[&] { return insert_levels(lhs, mask, new_level_alphabets, jump_mode); },
+				[&] {
+					return NftIntv::from_nft(
+						nft::insert_levels(
+							lhs_nft, mask,
+							{std::make_shared<EnumAlphabet>(symbols_of(alphabet)),
+							 std::make_shared<EnumAlphabet>(symbols_of(new_level_alphabets[1]))},
+							jump_mode
+						)
+					);
+				}
+			);
+		}
+
+		for (const Symbol epsilon : {EPSILON, DONT_CARE, Symbol{20}}) {
+			check_identical(
+				[&] { return remove_epsilon(lhs, epsilon); },
+				[&] { return NftIntv::from_nft(nft::remove_epsilon(lhs_nft, epsilon)); }
+			);
+		}
+	}
 }

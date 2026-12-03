@@ -1,8 +1,11 @@
 /** @file
- * @brief Interval NFT operations implemented by exact widening to @c mata::nft::Nft.
+ * @brief Interval NFT operations. Symbol-aware ones run @c mata::nft on the NFTs numbered by an
+ *  @c AlphabetPartition.
  */
 
 #include "mata/nftintv/operations.hh"
+
+#include "mata/nftintv/partition.hh"
 
 #include <algorithm>
 #include <memory>
@@ -16,34 +19,38 @@ void print_to_mata(const NftIntv& aut, std::ostream& output);
 
 namespace {
 
-utils::OrdVector<Symbol> expand_symbols(const std::span<const Interval> intervals) {
-	utils::OrdVector<Symbol> symbols{};
-	for (const Interval interval : intervals) {
-		for (uint64_t symbol{interval.lo}; symbol <= interval.hi; ++symbol) {
-			symbols.insert(static_cast<Symbol>(symbol));
-		}
-	}
-	return symbols;
+/// The numbered form of @p alphabet; an empty one stands for no alphabet.
+std::optional<EnumAlphabet>
+	numbered_alphabet(const AlphabetPartition& partition, const std::span<const Interval> alphabet) {
+	if (alphabet.empty()) { return std::nullopt; }
+	return EnumAlphabet{partition.to_numbers(alphabet)};
 }
 
-utils::OrdVector<Symbol> complement_symbols(const NftIntv& aut, const std::span<const Interval> alphabet) {
-	if (!alphabet.empty()) { return expand_symbols(alphabet); }
+const Alphabet* alphabet_pointer(const std::optional<EnumAlphabet>& alphabet) {
+	return alphabet.has_value() ? &*alphabet : nullptr;
+}
+
+/// The alphabet of @c complement(): @p alphabet, or the ordinary intervals @p aut uses.
+std::vector<Interval> complement_alphabet(const NftIntv& aut, const std::span<const Interval> alphabet) {
+	if (!alphabet.empty()) { return {alphabet.begin(), alphabet.end()}; }
 	std::vector<Interval> ordinary{};
 	for (const Interval interval : get_used_intervals(aut)) {
 		if (interval.lo < DONT_CARE) {
 			ordinary.push_back({interval.lo, std::min(interval.hi, static_cast<Symbol>(DONT_CARE - 1))});
 		}
 	}
-	return expand_symbols(ordinary);
+	return ordinary;
 }
 
-std::optional<EnumAlphabet> enumerated_alphabet(const std::span<const Interval> alphabet) {
-	if (alphabet.empty()) { return std::nullopt; }
-	return EnumAlphabet{expand_symbols(alphabet)};
-}
-
-const Alphabet* alphabet_pointer(const std::optional<EnumAlphabet>& alphabet) {
-	return alphabet.has_value() ? &*alphabet : nullptr;
+/// @p intervals expanded to symbols, for the widening fallback.
+utils::OrdVector<Symbol> expand_symbols(const std::span<const Interval> intervals) {
+	std::vector<Symbol> symbols{};
+	for (const Interval interval : intervals) {
+		for (uint64_t symbol{interval.lo}; symbol <= interval.hi; ++symbol) {
+			symbols.push_back(static_cast<Symbol>(symbol));
+		}
+	}
+	return utils::OrdVector<Symbol>{std::move(symbols)};
 }
 
 std::vector<std::shared_ptr<Alphabet>> expand_level_alphabets(const std::span<const std::vector<Interval>> alphabets) {
@@ -152,16 +159,20 @@ NftIntv concatenate_nth_power(NftIntv nft_to_concatenate, const unsigned power) 
 }
 
 NftIntv complement(const NftIntv& aut, const std::span<const Interval> alphabet, const ParameterMap& params) {
-	const nft::Nft widened{aut.to_nft()};
-	return NftIntv::from_nft(nft::complement(widened, complement_symbols(aut, alphabet), params));
+	const AlphabetPartition partition{{aut}, alphabet};
+	return partition.from_nft(
+		nft::complement(partition.to_nft(aut), partition.to_numbers(complement_alphabet(aut, alphabet)), params)
+	);
 }
 
 NftIntv determinize(const NftIntv& aut, std::unordered_map<StateSet, State>* const subset_map) {
-	return NftIntv::from_nft(nft::determinize(aut.to_nft(), subset_map));
+	const AlphabetPartition partition{{aut}};
+	return partition.from_nft(nft::determinize(partition.to_nft(aut), subset_map));
 }
 
 NftIntv reduce(const NftIntv& aut, StateRenaming* const state_renaming, const ParameterMap& params) {
-	return NftIntv::from_nft(nft::reduce(aut.to_nft(), state_renaming, params));
+	const AlphabetPartition partition{{aut}};
+	return partition.from_nft(nft::reduce(partition.to_nft(aut), state_renaming, params));
 }
 
 bool is_included(
@@ -172,10 +183,13 @@ bool is_included(
 	const JumpMode jump_mode,
 	const ParameterMap& params
 ) {
-	const std::optional<EnumAlphabet> expanded_alphabet{enumerated_alphabet(alphabet)};
-	return nft::is_included(
-		smaller.to_nft(), bigger.to_nft(), cex, alphabet_pointer(expanded_alphabet), jump_mode, params
-	);
+	const AlphabetPartition partition{{smaller, bigger}, alphabet};
+	const std::optional<EnumAlphabet> numbered{numbered_alphabet(partition, alphabet)};
+	const bool included{nft::is_included(
+		partition.to_nft(smaller), partition.to_nft(bigger), cex, alphabet_pointer(numbered), jump_mode, params
+	)};
+	if (!included && cex != nullptr) { cex->word = partition.to_word(cex->word); }
+	return included;
 }
 
 bool are_equivalent(
@@ -185,12 +199,16 @@ bool are_equivalent(
 	const JumpMode jump_mode,
 	const ParameterMap& params
 ) {
-	const std::optional<EnumAlphabet> expanded_alphabet{enumerated_alphabet(alphabet)};
-	return nft::are_equivalent(lhs.to_nft(), rhs.to_nft(), alphabet_pointer(expanded_alphabet), jump_mode, params);
+	const AlphabetPartition partition{{lhs, rhs}, alphabet};
+	const std::optional<EnumAlphabet> numbered{numbered_alphabet(partition, alphabet)};
+	return nft::are_equivalent(
+		partition.to_nft(lhs), partition.to_nft(rhs), alphabet_pointer(numbered), jump_mode, params
+	);
 }
 
 bool are_equivalent(const NftIntv& lhs, const NftIntv& rhs, const JumpMode jump_mode, const ParameterMap& params) {
-	return nft::are_equivalent(lhs.to_nft(), rhs.to_nft(), jump_mode, params);
+	const AlphabetPartition partition{{lhs, rhs}};
+	return nft::are_equivalent(partition.to_nft(lhs), partition.to_nft(rhs), jump_mode, params);
 }
 
 NftIntv revert(const NftIntv& aut) { return NftIntv::from_nft(nft::revert(aut.to_nft())); }
@@ -200,7 +218,9 @@ NftIntv invert_levels(const NftIntv& aut, const JumpMode jump_mode) {
 }
 
 NftIntv remove_epsilon(const NftIntv& aut, const Symbol epsilon) {
-	return NftIntv::from_nft(nft::remove_epsilon(aut.to_nft(), epsilon));
+	const Interval epsilon_class{epsilon};
+	const AlphabetPartition partition{{aut}, {&epsilon_class, 1}};
+	return partition.from_nft(nft::remove_epsilon(partition.to_nft(aut), partition.number(epsilon)));
 }
 
 NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to_project, const JumpMode jump_mode) {
