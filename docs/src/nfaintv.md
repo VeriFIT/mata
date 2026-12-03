@@ -108,6 +108,21 @@ jumps. Mapping those separate edges back as independent interval choices would a
 allowed. Likewise, treating a copy and an explicit two-edge pair as different dense labels would wrongly reject their
 `(x,x)` intersection. Native copy-aware code is required to avoid the fallback for these operations.
 
+### Measured cost of the fallback
+
+`tests-integration/src/nftintv/bench-nftintv.cc` times both representations on seeded two-level NFTs (200 states per
+level; automata-lib-bench has no NFT inputs). Results are structurally identical to `mata::nft` in every case.
+
+| workload                                          | label entries, intv / nft | intersection | compose | union |
+| ------------------------------------------------- | ------------------------: | -----------: | ------: | ----: |
+| random per-symbol targets, 16 symbols             |                      1.00 |         1.63 |    1.10 |  1.58 |
+| character classes and identity jumps, 256 symbols |                      0.04 |         1.24 |    1.87 |  0.14 |
+
+Time columns are intv / nft. Union is native and symbol-blind, so it gains from the 25× fewer entries. Intersection and
+composition widen, run Nft, and merge back, so they always cost at least the Nft operation plus two conversions; on
+character classes the interval form only saves memory between operations. Native copy-aware product and composition
+are the prerequisite for any time gain on these operations.
+
 ## Next iteration: registers scoped to a level transition
 
 To preserve copies through intermediate states, add an **intra-NFT-transition register** (a _level-transition register_).
