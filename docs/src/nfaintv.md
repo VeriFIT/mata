@@ -23,9 +23,9 @@ interval counts as one transition label, not as a batch of independent transitio
 
 ## Operations through alphabet refinement
 
-The initial implementation treats operations where intervals pay off separately from the rest. Structural operations
-reuse `AutomatonBase`; operations that treat symbols as opaque labels reuse the tested `mata::nfa` implementation through
-`AlphabetPartition`.
+Structural operations reuse `AutomatonBase`. The products (`product()`, `intersection()`, `is_intersection_empty()`)
+and the antichain inclusion and equivalence run natively on the intervals (see below). The other operations treat
+symbols as opaque labels and reuse the tested `mata::nfa` implementation through `AlphabetPartition`.
 
 The partition cuts the intervals of all operands and alphabet arguments at their common boundaries. It numbers the
 resulting elementary intervals densely and in symbol order and converts each operand to `mata::nfa::Nfa` over those
@@ -37,35 +37,50 @@ are treated as labels only, so dense numbering does not require expanding a wide
 the existing epsilon handling remains valid. Result words use the lowest symbol of each elementary interval as their
 representative. Alphabet parameters are expressed as interval spans, not as a flat list of symbols.
 
-### Measured consequence of refinement
+### Native products and antichain inclusion
 
-The refinement wrappers pay for partitioning and converting on every operation. They are not the native implementation
-whose advantage was measured in the EXP-10 prototype. The table below compares the library implementation with
-`mata::nfa` on 3403 automata-lib-bench instances (every fifth `z3-noodler-intersect` instance), release build, 60 s and
-4 GiB per process. Product-state counts and inclusion verdicts agree everywhere they finish. Label-entry ratios are
-totals for inputs and products; time ratios compare total operation time. The one-time conversion from `Nfa` to
-`NfaIntv` is excluded because the operand already exists in either form, but each operation's internal conversion is
-included.
+The product walks the two posts of a pair as two sorted interval lists; every overlap of two entries is one product
+transition. Symbols from `first_epsilon` up move one side only, and an entry holding `first_epsilon` is clipped on each
+side. The emptiness check walks the same overlaps and stops at the first pair final in both.
 
-| family               | input entries | intersection / Nfa | inclusion / Nfa |
-| -------------------- | ------------: | -----------------: | --------------: |
-| automata-inclusion   |         0.942 |              1.373 |           1.039 |
-| bool-comb-cox        |         1.000 |              1.472 |          21.784 |
-| email-filter         |         0.244 |              1.962 |           3.435 |
-| bool-comb-ere        |         0.303 |              1.677 |           2.397 |
-| bool-comb-intersect  |         0.040 |              1.650 |           4.930 |
-| z3-noodler-intersect |         0.240 |              3.286 |           1.416 |
+The antichain inclusion is mata's search with one change. For a node `(p, S)`, each entry of the post of `p` is cut
+into pieces on which the targets of the macrostate `S` do not change. The posts of `S` are read forward once over the
+entries of `p`, and neighbouring pieces with equal successors are one piece. An entry that every overlapping entry of
+`S` covers is a single piece, which is the common case for minterm alphabets.
 
-There are no differing outcomes. The minterm families (`automata-inclusion`, `bool-comb-cox`) have almost no symbol
-runs, so refinement cannot compress them. The explicit character-code families shrink substantially, but their
-currently measured operations are slower than mata: converting operands and results costs more than the saved loop
-iterations. This is the expected limitation of the refinement-first implementation, not evidence against the interval
-layout. Product, inclusion and determinization therefore need native interval implementations before evaluating a
-broader deployment. Emptiness remains a structural operation and is competitive.
+Each overlap and each piece stands for its symbols. On the expanded automaton, mata finds every symbol after the first
+one subsumed by it. Pairs and nodes are therefore discovered in mata's order: the products are mata's products of the
+expanded automata, state numbers included, and witnesses and counterexamples are mata's, with the lowest symbol of the
+overlap or piece. The tests check this exactly.
+
+### Measured performance
+
+The table compares the library implementation with `mata::nfa` on 3403 automata-lib-bench instances (every fifth
+`z3-noodler-intersect` instance). Runs use a release build with 60 s and 4 GiB per process. Product-state counts and
+inclusion verdicts agree everywhere they finish. Entry ratios are totals for the inputs. Time ratios compare total
+operation time, before (through the partition) and after (native). The one-time conversion from `Nfa` to `NfaIntv` is
+excluded because the operand already exists in either form.
+
+| family               | input entries | intersection, partition | intersection, native | inclusion, partition | inclusion, native |
+| -------------------- | ------------: | ----------------------: | -------------------: | -------------------: | ----------------: |
+| automata-inclusion   |         0.942 |                   1.373 |                1.099 |                1.039 |             0.855 |
+| bool-comb-cox        |         1.000 |                   1.472 |                1.096 |               21.784 |             1.180 |
+| email-filter         |         0.244 |                   1.962 |                0.454 |                3.435 |             0.420 |
+| bool-comb-ere        |         0.303 |                   1.677 |                0.916 |                2.397 |             0.921 |
+| bool-comb-intersect  |         0.040 |                   1.650 |                0.952 |                4.930 |             1.327 |
+| z3-noodler-intersect |         0.240 |                   3.286 |                0.450 |                1.416 |             0.360 |
+
+There are no differing outcomes. Through the partition, every operation was slower than mata: converting operands and
+results cost more than the saved loop iterations. Natively, the character-code families (`email-filter`,
+`z3-noodler-intersect`) are 2.2–2.8× faster than mata, as in the EXP-10 prototype. The minterm families
+(`automata-inclusion`, `bool-comb-cox`) have almost no symbol runs. There an interval entry holds one symbol in 24
+bytes against mata's 16, the product takes about 10% longer, and the emptiness check of its result 15% longer. The
+`bool-comb-cox` and `bool-comb-intersect` inclusions take under 4 ms in total, so their ratios are noise-level.
+Determinization and the other operations still run through the partition.
 
 Raw data and a reproducible harness are in `tests-integration/src/nfaintv/`; run `bench-nfaintv` through `run.py` and
-summarize with `analyze.py`. The measurement summary is retained in `.tmp/nfaintv-bench/summary.md` in the working
-checkout used for this implementation.
+summarize with `analyze.py`. The summaries are retained in `.tmp/nfaintv-bench/summary.md` (partition) and
+`.tmp/nfaintv-bench-native/summary.md` (native) in the working checkout used for this implementation.
 
 Operations that read symbol values need interval-specific code. They include printing, parsing, representative-word
 generation, and UTF-8 decoding. A word wholly contained in a maximal interval may also be represented as a
