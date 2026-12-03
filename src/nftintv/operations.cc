@@ -12,9 +12,11 @@
 #include "nftintv-internal.hh"
 
 #include <algorithm>
-#include <memory>
+#include <limits>
 #include <numeric>
+#include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 
 namespace mata::nftintv {
@@ -47,25 +49,79 @@ std::vector<Interval> complement_alphabet(const NftIntv& aut, const std::span<co
 	return ordinary;
 }
 
-/// @p intervals expanded to symbols, for the widening fallback.
-utils::OrdVector<Symbol> expand_symbols(const std::span<const Interval> intervals) {
-	std::vector<Symbol> symbols{};
-	for (const Interval interval : intervals) {
-		for (uint64_t symbol{interval.lo}; symbol <= interval.hi; ++symbol) {
-			symbols.push_back(static_cast<Symbol>(symbol));
-		}
+/// Builds canonical interval posts without enumerating their symbols. Sources are bucketed in linear time, as in
+///  mata::Delta::add(vector<Transition>&&); only the transitions within each source need sorting.
+Delta delta_of(const size_t num_of_states, std::vector<IntervalTransition> transitions) {
+	Delta result{num_of_states};
+	if (transitions.empty()) { return result; }
+	std::vector<size_t> bucket_ends(num_of_states + 1, 0);
+	for (const IntervalTransition& transition : transitions) { ++bucket_ends[size_t{transition.source} + 1]; }
+	std::partial_sum(bucket_ends.begin(), bucket_ends.end(), bucket_ends.begin());
+	std::vector<IntervalTransition> by_source(transitions.size(), IntervalTransition{0, {0, 0}, 0});
+	for (const IntervalTransition& transition : transitions) {
+		by_source[bucket_ends[transition.source]++] = transition;
 	}
-	return utils::OrdVector<Symbol>{std::move(symbols)};
+	transitions.clear();
+	transitions.shrink_to_fit();
+
+	internal::PostBuffers buffers{};
+	std::vector<internal::LabelledTarget> post_transitions{};
+	size_t begin{0};
+	for (State source{0}; source < num_of_states; ++source) {
+		const size_t end{bucket_ends[source]};
+		if (begin == end) { continue; }
+		const auto first{by_source.begin() + static_cast<std::ptrdiff_t>(begin)};
+		const auto last{by_source.begin() + static_cast<std::ptrdiff_t>(end)};
+		std::ranges::sort(first, last, [](const IntervalTransition& lhs, const IntervalTransition& rhs) {
+			return std::tie(lhs.interval.lo, lhs.interval.hi, lhs.target) <
+				   std::tie(rhs.interval.lo, rhs.interval.hi, rhs.target);
+		});
+		const bool all_singletons{std::ranges::all_of(first, last, [](const IntervalTransition& transition) {
+			return transition.interval.lo == transition.interval.hi;
+		})};
+		IntervalPost post{};
+		if (all_singletons) {
+			post.reserve(end - begin);
+			Targets targets{};
+			for (size_t index{begin}; index < end;) {
+				const Symbol symbol{by_source[index].interval.lo};
+				targets.clear();
+				for (; index < end && by_source[index].interval.lo == symbol; ++index) {
+					if (targets.empty() || targets.back() != by_source[index].target) {
+						targets.push_back(by_source[index].target);
+					}
+				}
+				post.append(Interval{symbol}, targets);
+			}
+		} else {
+			post_transitions.clear();
+			post_transitions.reserve(end - begin);
+			for (size_t index{begin}; index < end; ++index) {
+				const IntervalTransition& transition{by_source[index]};
+				post_transitions.push_back({transition.interval.lo, transition.interval.hi, transition.target});
+			}
+			post = internal::post_of(post_transitions, buffers);
+		}
+		result.mutable_post(source) = std::move(post);
+		begin = end;
+	}
+	return result;
 }
 
-std::vector<std::shared_ptr<Alphabet>> expand_level_alphabets(const std::span<const std::vector<Interval>> alphabets) {
-	std::vector<std::shared_ptr<Alphabet>> expanded{};
-	expanded.reserve(alphabets.size());
-	for (const std::vector<Interval>& alphabet : alphabets) {
-		expanded.push_back(std::make_shared<EnumAlphabet>(expand_symbols(alphabet)));
+struct InvertedAuxKey {
+	State source;
+	State target;
+	Level level;
+	bool operator==(const InvertedAuxKey&) const = default;
+};
+
+struct InvertedAuxKeyHash {
+	size_t operator()(const InvertedAuxKey& key) const {
+		return utils::hash_combine(
+			utils::hash_combine(utils::hash_combine(utils::HASH_SEED, key.source), key.target), key.level
+		);
 	}
-	return expanded;
-}
+};
 
 } // namespace
 
@@ -271,7 +327,195 @@ NftIntv revert(const NftIntv& aut) {
 }
 
 NftIntv invert_levels(const NftIntv& aut, const JumpMode jump_mode) {
-	return NftIntv::from_nft(nft::invert_levels(aut.to_nft(), jump_mode));
+	const size_t num_of_states{aut.num_of_states()};
+	const size_t num_of_levels{aut.levels.num_of_levels};
+	if (aut.levels.size() < num_of_states) {
+		throw std::invalid_argument(
+			"invert_levels: the level vector has " + std::to_string(aut.levels.size()) + " entries for " +
+			std::to_string(num_of_states) + " states"
+		);
+	}
+	for (State source{0}; source < num_of_states; ++source) {
+		const Level source_level{aut.levels[source]};
+		if (source_level >= num_of_levels) {
+			throw std::invalid_argument(
+				"invert_levels: state " + std::to_string(source) + " has level " + std::to_string(source_level) +
+				" outside [0, " + std::to_string(num_of_levels) + ")"
+			);
+		}
+		if (source_level == 0) { continue; }
+		for (const auto& entry : aut.delta[source]) {
+			for (const State target : entry.targets) {
+				if (aut.levels[target] != 0 && aut.levels[target] <= source_level) {
+					throw std::invalid_argument(
+						"invert_levels: the transition " + std::to_string(source) + " -> " + std::to_string(target) +
+						" leads from level " + std::to_string(source_level) + " to level " +
+						std::to_string(aut.levels[target]) +
+						"; a transition out of an inner state must reach a strictly higher level or level 0"
+					);
+				}
+			}
+		}
+	}
+
+	// Level-zero states are segment boundaries and retain their relative numbering.
+	std::vector<State> zero_renaming(num_of_states, Limits::max_state);
+	size_t num_of_zero_states{0};
+	for (State state{0}; state < num_of_states; ++state) {
+		if (aut.levels[state] == 0) { zero_renaming[state] = static_cast<State>(num_of_zero_states++); }
+	}
+	utils::SparseSet<State> result_initial{};
+	for (const State state : aut.initial) { result_initial.insert(zero_renaming[state]); }
+	utils::SparseSet<State> result_final{};
+	for (const State state : aut.final) { result_final.insert(zero_renaming[state]); }
+
+	std::vector<Level> result_levels(num_of_zero_states, 0);
+	result_levels.reserve(num_of_states);
+	std::vector<IntervalTransition> transitions{};
+	transitions.reserve(aut.delta.num_of_transitions());
+	auto add_inverted_state = [&](const Level level) {
+		result_levels.push_back(level);
+		return static_cast<State>(result_levels.size() - 1);
+	};
+
+	// Reversing an AppendDontCares jump moves its wildcards before the original symbol.
+	std::unordered_map<InvertedAuxKey, State, InvertedAuxKeyHash> auxiliary_states{};
+	auto add_inverted_transition = [&](const State source, const Interval interval, const State target,
+									   const bool original_jump_is_long) {
+		if (jump_mode != JumpMode::AppendDontCares || !original_jump_is_long) {
+			transitions.emplace_back(source, interval, target);
+			return;
+		}
+		const Level aux_level{static_cast<Level>((result_levels[target] + num_of_levels - 1) % num_of_levels)};
+		const auto [entry, is_new]{auxiliary_states.try_emplace(InvertedAuxKey{source, target, aux_level})};
+		if (is_new) {
+			entry->second = add_inverted_state(aux_level);
+			transitions.emplace_back(source, Interval{DONT_CARE}, entry->second);
+		}
+		transitions.emplace_back(entry->second, interval, target);
+	};
+
+	std::vector<std::vector<State>> inner_predecessors(num_of_states);
+	for (State state{0}; state < num_of_states; ++state) {
+		if (aut.levels[state] == 0) { continue; }
+		for (const auto& entry : aut.delta[state]) {
+			for (const State target : entry.targets) {
+				if (aut.levels[target] != 0) { inner_predecessors[target].push_back(state); }
+			}
+		}
+	}
+
+	std::vector<size_t> forward_stamp(num_of_states, 0);
+	std::vector<size_t> context_stamp(num_of_states, 0);
+	std::vector<State> context_state(num_of_states, Limits::max_state);
+	size_t forward_mark{0};
+	size_t context_mark{0};
+	std::vector<State> worklist{};
+	std::vector<State> context_inner{};
+	std::vector<std::pair<State, State>> tail_entries{};
+
+	for (State head{0}; head < num_of_states; ++head) {
+		if (aut.levels[head] != 0) { continue; }
+		for (const auto& entry : aut.delta[head]) {
+			for (const State target : entry.targets) {
+				if (aut.levels[target] == 0) {
+					add_inverted_transition(
+						zero_renaming[head], entry.interval(), zero_renaming[target], num_of_levels > 1
+					);
+				}
+			}
+		}
+
+		++forward_mark;
+		tail_entries.clear();
+		worklist.clear();
+		for (const auto& entry : aut.delta[head]) {
+			for (const State target : entry.targets) {
+				if (aut.levels[target] != 0 && forward_stamp[target] != forward_mark) {
+					forward_stamp[target] = forward_mark;
+					worklist.push_back(target);
+				}
+			}
+		}
+		while (!worklist.empty()) {
+			const State state{worklist.back()};
+			worklist.pop_back();
+			for (const auto& entry : aut.delta[state]) {
+				for (const State target : entry.targets) {
+					if (aut.levels[target] == 0) {
+						tail_entries.emplace_back(target, state);
+					} else if (forward_stamp[target] != forward_mark) {
+						forward_stamp[target] = forward_mark;
+						worklist.push_back(target);
+					}
+				}
+			}
+		}
+		std::ranges::sort(tail_entries);
+		tail_entries.erase(std::ranges::unique(tail_entries).begin(), tail_entries.end());
+
+		// Each (head, tail) context needs its own inverted inner states to avoid joining unrelated paths.
+		for (size_t entry_index{0}; entry_index < tail_entries.size();) {
+			const State tail{tail_entries[entry_index].first};
+			++context_mark;
+			context_inner.clear();
+			worklist.clear();
+			for (; entry_index < tail_entries.size() && tail_entries[entry_index].first == tail; ++entry_index) {
+				const State state{tail_entries[entry_index].second};
+				context_stamp[state] = context_mark;
+				context_inner.push_back(state);
+				worklist.push_back(state);
+			}
+			while (!worklist.empty()) {
+				const State state{worklist.back()};
+				worklist.pop_back();
+				for (const State predecessor : inner_predecessors[state]) {
+					if (forward_stamp[predecessor] == forward_mark && context_stamp[predecessor] != context_mark) {
+						context_stamp[predecessor] = context_mark;
+						context_inner.push_back(predecessor);
+						worklist.push_back(predecessor);
+					}
+				}
+			}
+
+			for (const State state : context_inner) {
+				context_state[state] = add_inverted_state(static_cast<Level>(num_of_levels - aut.levels[state]));
+			}
+			for (const State state : context_inner) {
+				for (const auto& entry : aut.delta[state]) {
+					for (const State target : entry.targets) {
+						if (aut.levels[target] == 0) {
+							if (target != tail) { continue; }
+							add_inverted_transition(
+								zero_renaming[head], entry.interval(), context_state[state],
+								num_of_levels - aut.levels[state] > 1
+							);
+						} else if (context_stamp[target] == context_mark) {
+							add_inverted_transition(
+								context_state[target], entry.interval(), context_state[state],
+								aut.levels[target] - aut.levels[state] > 1
+							);
+						}
+					}
+				}
+			}
+			for (const auto& entry : aut.delta[head]) {
+				for (const State target : entry.targets) {
+					if (aut.levels[target] != 0 && context_stamp[target] == context_mark) {
+						add_inverted_transition(
+							context_state[target], entry.interval(), zero_renaming[tail], aut.levels[target] > 1
+						);
+					}
+				}
+			}
+		}
+	}
+
+	Delta result_delta{delta_of(result_levels.size(), std::move(transitions))};
+	return NftIntv::with_levels(
+		Levels{num_of_levels, std::move(result_levels)}, std::move(result_delta), std::move(result_initial),
+		std::move(result_final)
+	);
 }
 
 NftIntv remove_epsilon(const NftIntv& aut, const Symbol epsilon) {
@@ -281,19 +525,254 @@ NftIntv remove_epsilon(const NftIntv& aut, const Symbol epsilon) {
 }
 
 NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to_project, const JumpMode jump_mode) {
-	return NftIntv::from_nft(nft::project_out(aut.to_nft(), levels_to_project, jump_mode));
+	MATA_ASSERT(!levels_to_project.empty());
+	MATA_ASSERT(*std::ranges::max_element(levels_to_project) < aut.levels.num_of_levels);
+
+	BoolVector is_level_projected(aut.levels.num_of_levels, false);
+	for (const Level level : levels_to_project) { is_level_projected[level] = true; }
+	auto is_projected_out = [&](const State state) { return is_level_projected[aut.levels[state]] != 0; };
+
+	const Level num_of_levels{static_cast<Level>(aut.levels.num_of_levels)};
+	std::vector<Level> next_unprojected(aut.levels.num_of_levels + 1, num_of_levels);
+	for (Level level{num_of_levels}; level != 0;) {
+		--level;
+		next_unprojected[level] = is_level_projected[level] ? next_unprojected[level + 1] : level;
+	}
+	auto is_projected_along_path = [&](const State source, const State target) {
+		const Level stop_level{
+			aut.levels[target] == 0 ? static_cast<Level>(aut.levels.num_of_levels) : aut.levels[target]
+		};
+		return next_unprojected[aut.levels[source]] >= stop_level;
+	};
+	auto get_transition_length = [&](const State source, const State target) {
+		return aut.levels[source] == 0 ? aut.levels.num_of_levels - aut.levels[source]
+									   : aut.levels[target] - aut.levels[source];
+	};
+
+	if (aut.levels.num_of_levels == levels_to_project.size()) {
+		throw std::invalid_argument("Cannot project out all levels of the NFT.");
+	}
+	const BoolVector original_useful_states{aut.get_useful_states()};
+	auto is_original_useful = [&](const State state) {
+		return state < original_useful_states.size() && original_useful_states[state];
+	};
+
+	size_t seq_start_idx{aut.levels.num_of_levels};
+	const std::vector<Level>& levels_to_project_vector{levels_to_project.to_vector()};
+	for (auto it = levels_to_project_vector.rbegin(); it != levels_to_project_vector.rend() && *it == seq_start_idx - 1;
+		 ++it, --seq_start_idx) {}
+	auto can_be_final = [&](const State state) { return seq_start_idx <= aut.levels[state]; };
+
+	std::vector<Level> new_levels(aut.levels.num_of_levels, 0);
+	Level level_subtraction{0};
+	for (Level old_level{0}; old_level < seq_start_idx; ++old_level) {
+		new_levels[old_level] = old_level - level_subtraction;
+		if (levels_to_project.contains(old_level)) { ++level_subtraction; }
+	}
+
+	// Closures expand only projected states and retain their whole interval labels on retained jumps.
+	const size_t num_of_states_in_delta{aut.delta.num_of_states()};
+	constexpr size_t NO_INDEX{std::numeric_limits<size_t>::max()};
+	std::vector<size_t> closure_begin(num_of_states_in_delta, NO_INDEX);
+	std::vector<size_t> closure_end(num_of_states_in_delta, NO_INDEX);
+	std::vector<State> closure_states{};
+	std::vector<size_t> visited_in(num_of_states_in_delta, 0);
+	std::vector<State> closure_stack{};
+	size_t closure_mark{0};
+	auto ensure_closure = [&](const State source) -> std::span<const State> {
+		if (closure_begin[source] != NO_INDEX) {
+			return std::span<const State>{
+				closure_states.data() + closure_begin[source], closure_end[source] - closure_begin[source]
+			};
+		}
+		closure_begin[source] = closure_states.size();
+		const size_t mark{++closure_mark};
+		visited_in[source] = mark;
+		closure_states.push_back(source);
+		closure_stack.push_back(source);
+		while (!closure_stack.empty()) {
+			const State state{closure_stack.back()};
+			closure_stack.pop_back();
+			if (!is_projected_out(state)) { continue; }
+			for (const auto& entry : aut.delta[state]) {
+				for (const State target : entry.targets) {
+					if (visited_in[target] != mark && is_original_useful(target) &&
+						is_projected_along_path(state, target)) {
+						visited_in[target] = mark;
+						closure_states.push_back(target);
+						closure_stack.push_back(target);
+					}
+				}
+			}
+		}
+		closure_end[source] = closure_states.size();
+		return std::span<const State>{
+			closure_states.data() + closure_begin[source], closure_end[source] - closure_begin[source]
+		};
+	};
+
+	const size_t num_of_old_states{aut.num_of_states()};
+	std::vector<State> copied_from(num_of_old_states, Limits::max_state);
+	std::vector<size_t> moves_begin(num_of_old_states, NO_INDEX);
+	std::vector<size_t> moves_end(num_of_old_states, NO_INDEX);
+	std::vector<internal::LabelledTarget> stored_moves{};
+	BoolVector source_final(num_of_old_states, false);
+	BoolVector reachable(num_of_old_states, false);
+	std::vector<State> worklist{};
+	auto mark_reachable = [&](const State state) {
+		if (state < num_of_old_states && is_original_useful(state) && !reachable[state]) {
+			reachable[state] = true;
+			worklist.push_back(state);
+		}
+	};
+	for (const State initial : aut.initial) { mark_reachable(initial); }
+
+	const bool projected_moves_are_discarded{seq_start_idx == 1};
+	for (size_t worklist_index{0}; worklist_index < worklist.size(); ++worklist_index) {
+		const State source{worklist[worklist_index]};
+		source_final[source] = aut.final[source];
+		if (source >= num_of_states_in_delta) {
+			moves_begin[source] = stored_moves.size();
+			moves_end[source] = stored_moves.size();
+			continue;
+		}
+
+		const Level source_level{aut.levels[source]};
+		if (!is_projected_out(source) && std::ranges::none_of(aut.delta[source], [&](const auto& entry) {
+				return std::ranges::any_of(entry.targets, [&](const State target) {
+					return aut.levels[target] != 0 && aut.levels[target] <= source_level;
+				});
+			})) {
+			copied_from[source] = source;
+			for (const auto& entry : aut.delta[source]) {
+				for (const State target : entry.targets) { mark_reachable(target); }
+			}
+			continue;
+		}
+
+		const std::span<const State> closure_of_source{
+			is_projected_out(source) ? ensure_closure(source) : std::span<const State>{&source, 1}
+		};
+		if (projected_moves_are_discarded && is_projected_out(source)) {
+			State retained_state{};
+			size_t retained_states{0};
+			for (const State closure_state : closure_of_source) {
+				if (!is_projected_out(closure_state)) {
+					retained_state = closure_state;
+					if (++retained_states > 1) { break; }
+				}
+			}
+			if (retained_states == 1) {
+				for (const State closure_state : closure_of_source) {
+					if (aut.final[closure_state] && can_be_final(source)) { source_final[source] = true; }
+				}
+				copied_from[source] = retained_state;
+				for (const auto& entry : aut.delta[retained_state]) {
+					for (const State target : entry.targets) { mark_reachable(target); }
+				}
+				continue;
+			}
+		}
+
+		const size_t moves_start{stored_moves.size()};
+		for (const State closure_state : closure_of_source) {
+			const bool closure_projected{is_projected_out(closure_state)};
+			if (aut.final[closure_state] && can_be_final(source)) { source_final[source] = true; }
+			for (const auto& entry : aut.delta[closure_state]) {
+				for (const State target : entry.targets) {
+					const bool is_loop_on_target{closure_state == target};
+					if (is_projected_along_path(closure_state, target)) { continue; }
+					if (closure_projected && get_transition_length(closure_state, target) == 1 && !is_loop_on_target) {
+						continue;
+					}
+					const Interval interval{
+						closure_projected && jump_mode == JumpMode::AppendDontCares ? Interval{DONT_CARE}
+																					: entry.interval()
+					};
+					stored_moves.push_back({interval.lo, interval.hi, target});
+				}
+			}
+		}
+		const auto moves_start_it{stored_moves.begin() + static_cast<std::ptrdiff_t>(moves_start)};
+		std::ranges::sort(moves_start_it, stored_moves.end(), [](const auto& lhs, const auto& rhs) {
+			return std::tie(lhs.lo, lhs.hi, lhs.target) < std::tie(rhs.lo, rhs.hi, rhs.target);
+		});
+		const auto [duplicates_begin, duplicates_end]{
+			std::ranges::unique(moves_start_it, stored_moves.end(), [](const auto& lhs, const auto& rhs) {
+				return std::tie(lhs.lo, lhs.hi, lhs.target) == std::tie(rhs.lo, rhs.hi, rhs.target);
+			})
+		};
+		stored_moves.erase(duplicates_begin, duplicates_end);
+		moves_begin[source] = moves_start;
+		moves_end[source] = stored_moves.size();
+		for (size_t move_index{moves_start}; move_index < stored_moves.size(); ++move_index) {
+			mark_reachable(stored_moves[move_index].target);
+		}
+	}
+
+	std::vector<State> old_to_new(num_of_old_states, Limits::max_state);
+	size_t num_of_new_states{0};
+	for (State state{0}; state < num_of_old_states; ++state) {
+		if (reachable[state]) { old_to_new[state] = static_cast<State>(num_of_new_states++); }
+	}
+	Levels result_levels{aut.levels.num_of_levels, num_of_new_states};
+	utils::SparseSet<State> result_initial{};
+	utils::SparseSet<State> result_final{};
+	for (State state{0}; state < num_of_old_states; ++state) {
+		if (!reachable[state]) { continue; }
+		const State new_state{old_to_new[state]};
+		result_levels[new_state] = new_levels[aut.levels[state]];
+		if (aut.initial.contains(state)) { result_initial.insert(new_state); }
+		if (source_final[state]) { result_final.insert(new_state); }
+	}
+
+	NftIntv result{NftIntv::with_levels(
+		std::move(result_levels), Delta{num_of_new_states}, std::move(result_initial), std::move(result_final)
+	)};
+	internal::PostBuffers buffers{};
+	std::vector<internal::LabelledTarget> output_moves{};
+	for (State source{0}; source < num_of_old_states; ++source) {
+		if (!reachable[source]) { continue; }
+		const State new_source{old_to_new[source]};
+		if (copied_from[source] != Limits::max_state) {
+			IntervalPost& post{result.delta.mutable_post(new_source)};
+			Targets targets{};
+			for (const auto& entry : aut.delta[copied_from[source]]) {
+				targets.clear();
+				for (const State target : entry.targets) {
+					if (old_to_new[target] != Limits::max_state) { targets.push_back(old_to_new[target]); }
+				}
+				if (!targets.empty()) { post.append(entry.interval(), targets); }
+			}
+			continue;
+		}
+		output_moves.clear();
+		for (size_t move_index{moves_begin[source]}; move_index < moves_end[source]; ++move_index) {
+			const auto& move{stored_moves[move_index]};
+			const State new_target{old_to_new[move.target]};
+			if (new_target != Limits::max_state) { output_moves.push_back({move.lo, move.hi, new_target}); }
+		}
+		result.delta.mutable_post(new_source) = internal::post_of(output_moves, buffers);
+	}
+	result.trim();
+	result.levels.num_of_levels = static_cast<Level>(result.levels.num_of_levels - levels_to_project.size());
+	return result;
 }
 
 NftIntv project_out(const NftIntv& aut, const Level level_to_project, const JumpMode jump_mode) {
-	return NftIntv::from_nft(nft::project_out(aut.to_nft(), level_to_project, jump_mode));
+	return project_out(aut, utils::OrdVector<Level>{level_to_project}, jump_mode);
 }
 
 NftIntv project_to(const NftIntv& aut, const utils::OrdVector<Level>& levels_to_project, const JumpMode jump_mode) {
-	return NftIntv::from_nft(nft::project_to(aut.to_nft(), levels_to_project, jump_mode));
+	utils::OrdVector<Level> all_levels{utils::OrdVector<Level>::with_reserved(aut.levels.num_of_levels)};
+	for (Level level{0}; level < aut.levels.num_of_levels; ++level) { all_levels.push_back(level); }
+	utils::OrdVector<Level> levels_to_project_out{utils::OrdVector<Level>::with_reserved(aut.levels.num_of_levels)};
+	std::ranges::set_difference(all_levels, levels_to_project, std::back_inserter(levels_to_project_out));
+	return project_out(aut, levels_to_project_out, jump_mode);
 }
 
 NftIntv project_to(const NftIntv& aut, const Level level_to_project, const JumpMode jump_mode) {
-	return NftIntv::from_nft(nft::project_to(aut.to_nft(), level_to_project, jump_mode));
+	return project_to(aut, utils::OrdVector<Level>{level_to_project}, jump_mode);
 }
 
 NftIntv insert_levels(
@@ -302,8 +781,135 @@ NftIntv insert_levels(
 	const std::span<const std::vector<Interval>> new_level_alphabets,
 	const JumpMode jump_mode
 ) {
-	const std::vector<std::shared_ptr<Alphabet>> expanded{expand_level_alphabets(new_level_alphabets)};
-	return NftIntv::from_nft(nft::insert_levels(aut.to_nft(), new_levels_mask, expanded, jump_mode));
+	MATA_ASSERT(0 < aut.levels.num_of_levels);
+	MATA_ASSERT(aut.levels.num_of_levels <= new_levels_mask.size());
+	MATA_ASSERT(std::cmp_equal(std::ranges::count(new_levels_mask, false), aut.levels.num_of_levels));
+	if (const size_t num_of_new_levels{static_cast<size_t>(std::ranges::count(new_levels_mask, true))};
+		!new_level_alphabets.empty() && new_level_alphabets.size() != num_of_new_levels) {
+		throw std::invalid_argument(
+			"insert_levels(): new_level_alphabets must either be empty or have exactly one alphabet per "
+			"newly-inserted level (expected " +
+			std::to_string(num_of_new_levels) + ", got " + std::to_string(new_level_alphabets.size()) + ")"
+		);
+	}
+	if (aut.levels.num_of_levels == new_levels_mask.size()) { return {aut}; }
+
+	std::vector<Level> updated_levels(aut.levels.num_of_levels, 0);
+	Level old_level{0};
+	Level new_level{0};
+	auto mask_it{std::ranges::find(new_levels_mask, false)};
+	if (new_levels_mask[0]) {
+		old_level = 1;
+		new_level = static_cast<Level>(std::distance(new_levels_mask.begin(), mask_it) + 1);
+		++mask_it;
+	}
+	for (; mask_it != new_levels_mask.end(); ++mask_it, ++new_level) {
+		if (!*mask_it) { updated_levels[old_level++] = new_level; }
+	}
+	std::vector<Level> new_state_levels(aut.levels.size());
+	for (State state{0}; state < aut.levels.size(); ++state) {
+		new_state_levels[state] = updated_levels[aut.levels[state]];
+	}
+
+	// RepeatSymbol and NoJump retain the next original level; AppendDontCares skips to the next round.
+	const size_t mask_size{new_levels_mask.size()};
+	std::vector<Level> next_inner_levels(mask_size);
+	auto next_level{static_cast<Level>(mask_size)};
+	size_t index{mask_size - 1};
+	for (auto it{new_levels_mask.rbegin()}; it != new_levels_mask.rend(); ++it, --index) {
+		next_inner_levels[index] = next_level;
+		if (!*it) {
+			if (jump_mode != JumpMode::AppendDontCares) { next_inner_levels[index] = static_cast<Level>(index + 1); }
+			next_level = static_cast<Level>(index);
+		}
+	}
+
+	NftIntv result{
+		NftIntv::with_levels(Levels{mask_size, new_state_levels}, aut.num_of_states(), aut.initial, aut.final)
+	};
+	std::vector<IntervalTransition> transitions{};
+	transitions.reserve(aut.delta.num_of_transitions());
+	auto create_transition = [&](const State source, const Interval interval, const State target,
+								 const bool is_inserted_level, const bool is_old_level_processed) {
+		const Interval label{
+			!is_inserted_level && (jump_mode != JumpMode::AppendDontCares || !is_old_level_processed)
+				? interval
+				: Interval{DONT_CARE}
+		};
+		transitions.emplace_back(source, label, target);
+	};
+
+	// Inserted states before the first original level are shared by all intervals leaving that original state.
+	std::vector<std::vector<State>> state_level_matrix(aut.num_of_states());
+	auto get_inner_state = [&](const State source, const Level inner_level, const bool is_inserted_level,
+							   const bool is_old_level_processed) {
+		if (!is_old_level_processed && is_inserted_level) {
+			const size_t inner_state_index{inner_level - result.levels[source] - 1};
+			if (state_level_matrix[source].size() <= inner_state_index) {
+				state_level_matrix[source].resize((inner_state_index + 1) * 2, Limits::max_state);
+			}
+			if (state_level_matrix[source][inner_state_index] != Limits::max_state) {
+				return state_level_matrix[source][inner_state_index];
+			}
+			const State inner_state{result.add_state_with_level(inner_level)};
+			state_level_matrix[source][inner_state_index] = inner_state;
+			return inner_state;
+		}
+		return result.add_state_with_level(inner_level);
+	};
+
+	auto append_transition_path = [&](const State original_source, const State original_target,
+									  const Interval interval) {
+		State source{original_source};
+		Level source_level{result.levels[original_source]};
+		const Level stop_level{
+			static_cast<Level>(result.levels[original_target] == 0 ? mask_size - 1 : result.levels[original_target] - 1)
+		};
+		bool is_old_level_processed{false};
+		while (next_inner_levels[source_level] < next_inner_levels[stop_level]) {
+			const State inner{get_inner_state(
+				original_source, next_inner_levels[source_level], new_levels_mask[source_level], is_old_level_processed
+			)};
+			create_transition(source, interval, inner, new_levels_mask[source_level], is_old_level_processed);
+			if (!new_levels_mask[source_level]) { is_old_level_processed = true; }
+			source = inner;
+			source_level = result.levels[source];
+		}
+		create_transition(source, interval, original_target, new_levels_mask[source_level], is_old_level_processed);
+	};
+	auto needs_concrete_path = [&](const State original_source, const State original_target, const Interval interval) {
+		if (interval.lo == interval.hi || jump_mode == JumpMode::AppendDontCares) { return false; }
+		Level source_level{result.levels[original_source]};
+		const Level stop_level{
+			static_cast<Level>(result.levels[original_target] == 0 ? mask_size - 1 : result.levels[original_target] - 1)
+		};
+		size_t original_labels{0};
+		while (next_inner_levels[source_level] < next_inner_levels[stop_level]) {
+			original_labels += !new_levels_mask[source_level];
+			source_level = next_inner_levels[source_level];
+		}
+		original_labels += !new_levels_mask[source_level];
+		return original_labels > 1;
+	};
+
+	for (State original_source{0}; original_source < aut.delta.num_of_states(); ++original_source) {
+		for (const auto& entry : aut.delta[original_source]) {
+			for (const State original_target : entry.targets) {
+				const Interval interval{entry.interval()};
+				if (needs_concrete_path(original_source, original_target, interval)) {
+					// The symbol recurs after an inserted state. Only concrete paths can retain that copy: independent
+					// interval choices on the two path segments would wrongly admit different symbols there.
+					for (uint64_t symbol{interval.lo}; symbol <= interval.hi; ++symbol) {
+						append_transition_path(original_source, original_target, Interval{static_cast<Symbol>(symbol)});
+					}
+				} else {
+					append_transition_path(original_source, original_target, interval);
+				}
+			}
+		}
+	}
+	result.delta = delta_of(result.num_of_states(), std::move(transitions));
+	return result;
 }
 
 NftIntv insert_level(
@@ -312,9 +918,24 @@ NftIntv insert_level(
 	const std::span<const Interval> new_level_alphabet,
 	const JumpMode jump_mode
 ) {
-	std::shared_ptr<Alphabet> expanded{};
-	if (!new_level_alphabet.empty()) { expanded = std::make_shared<EnumAlphabet>(expand_symbols(new_level_alphabet)); }
-	return NftIntv::from_nft(nft::insert_level(aut.to_nft(), new_level, std::move(expanded), jump_mode));
+	BoolVector new_levels_mask(aut.levels.num_of_levels + 1, false);
+	if (new_level < new_levels_mask.size()) {
+		new_levels_mask[new_level] = true;
+		if (new_level_alphabet.empty()) { return insert_levels(aut, new_levels_mask, {}, jump_mode); }
+		const std::vector<std::vector<Interval>> alphabets{
+			std::vector<Interval>{new_level_alphabet.begin(), new_level_alphabet.end()}
+		};
+		return insert_levels(aut, new_levels_mask, alphabets, jump_mode);
+	}
+	new_levels_mask[aut.levels.num_of_levels] = true;
+	new_levels_mask.resize(new_level + 1, true);
+	std::vector<std::vector<Interval>> alphabets(static_cast<size_t>(std::ranges::count(new_levels_mask, true)));
+	if (!new_level_alphabet.empty()) {
+		alphabets.back().assign(new_level_alphabet.begin(), new_level_alphabet.end());
+	} else {
+		alphabets.clear();
+	}
+	return insert_levels(aut, new_levels_mask, alphabets, jump_mode);
 }
 
 std::vector<Interval> get_used_intervals(const NftIntv& aut, const std::optional<Level> level) {

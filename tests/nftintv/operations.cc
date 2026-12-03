@@ -585,7 +585,160 @@ TEST_CASE("mata::nftintv::insert_level and insert_levels") {
 	));
 
 	const NftIntv copied{copy_aut()};
-	CHECK(same_structure(insert_level(copied, 1), nft::insert_level(copied.to_nft(), 1)));
+	const NftIntv inserted_copy{insert_level(copied, 1)};
+	const Nft widened_inserted_copy{nft::insert_level(copied.to_nft(), 1)};
+	CHECK(same_structure(inserted_copy, widened_inserted_copy));
+	CHECK(inserted_copy.to_nft().is_in_lang_by_levels({Word{'a'}, Word{'z'}, Word{'a'}}));
+	CHECK_FALSE(inserted_copy.to_nft().is_in_lang_by_levels({Word{'a'}, Word{'z'}, Word{'b'}}));
+}
+
+TEST_CASE("mata::nftintv native invert_levels matches widening on branching paths") {
+	NftIntv aut{NftIntv::with_levels(Levels{3, {0, 1, 2, 1, 0}}, 5, {0}, {4})};
+	aut.add_transition(0, {'a', 'd'}, 1);
+	aut.add_transition(0, 'e', 3);
+	aut.add_transition(0, {'a', 'd'}, 4); // A correlated three-level jump.
+	aut.add_transition(1, {'b', 'c'}, 2);
+	aut.add_transition(1, Interval{DONT_CARE}, 4);
+	aut.add_transition(2, {'x', 'z'}, 4);
+	aut.add_transition(3, Interval{EPSILON}, 4);
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+		CAPTURE(jump_mode);
+		CHECK(same_structure(invert_levels(aut, jump_mode), nft::invert_levels(aut.to_nft(), jump_mode)));
+	}
+
+	const NftIntv empty{NftIntv::with_levels(3)};
+	CHECK(same_structure(invert_levels(empty), nft::invert_levels(empty.to_nft())));
+	NftIntv one_level{NftIntv::with_levels(1, 1, {0}, {0})};
+	one_level.add_transition(0, {'a', 'c'}, 0);
+	one_level.add_transition(0, {'e', 'f'}, 0);
+	one_level.add_transition(0, Interval{DONT_CARE}, 0);
+	one_level.add_transition(0, Interval{EPSILON}, 0);
+	CHECK(same_structure(invert_levels(one_level), nft::invert_levels(one_level.to_nft())));
+}
+
+TEST_CASE("mata::nftintv native projection matches widening for every proper level subset") {
+	NftIntv aut{NftIntv::with_levels(Levels{3, {0, 1, 2, 1, 0}}, 5, {0}, {4})};
+	aut.add_transition(0, {'a', 'd'}, 1);
+	aut.add_transition(0, 'e', 3);
+	aut.add_transition(0, {'a', 'd'}, 4);
+	aut.add_transition(1, {'b', 'c'}, 2);
+	aut.add_transition(1, Interval{DONT_CARE}, 4);
+	aut.add_transition(2, {'x', 'z'}, 4);
+	aut.add_transition(3, Interval{EPSILON}, 4);
+	const Nft widened{aut.to_nft()};
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+		CAPTURE(jump_mode);
+		for (Level level{0}; level < 3; ++level) {
+			CHECK(same_structure(project_out(aut, level, jump_mode), nft::project_out(widened, level, jump_mode)));
+		}
+		for (unsigned mask{1}; mask < 7; ++mask) {
+			CAPTURE(mask);
+			OrdVector<Level> projected{};
+			OrdVector<Level> retained{};
+			for (Level level{0}; level < 3; ++level) {
+				((mask & (1U << level)) != 0 ? projected : retained).push_back(level);
+			}
+			CHECK(
+				same_structure(project_out(aut, projected, jump_mode), nft::project_out(widened, projected, jump_mode))
+			);
+			CHECK(same_structure(project_to(aut, retained, jump_mode), nft::project_to(widened, retained, jump_mode)));
+		}
+	}
+	CHECK_THROWS_AS(project_to(aut, OrdVector<Level>{}), std::invalid_argument);
+	CHECK_THROWS_AS(nft::project_to(widened, OrdVector<Level>{}), std::invalid_argument);
+
+	NftIntv copied{NftIntv::with_levels(3, 2, {0}, {1})};
+	copied.add_transition(0, {'a', 'c'}, 1);
+	const NftIntv projected_copy{project_out(copied, Level{1})};
+	CHECK(same_structure(projected_copy, nft::project_out(copied.to_nft(), Level{1})));
+	CHECK(projected_copy.to_nft().is_in_lang_by_levels({Word{'b'}, Word{'b'}}));
+	CHECK_FALSE(projected_copy.to_nft().is_in_lang_by_levels({Word{'b'}, Word{'c'}}));
+
+	const NftIntv empty{NftIntv::with_levels(3)};
+	CHECK(same_structure(project_out(empty, Level{2}), nft::project_out(empty.to_nft(), Level{2})));
+	CHECK(same_structure(project_to(empty, Level{2}), nft::project_to(empty.to_nft(), Level{2})));
+}
+
+TEST_CASE("mata::nftintv native insertion matches widening and shares interval paths") {
+	NftIntv aut{NftIntv::with_levels(Levels{3, {0, 1, 2, 1, 0}}, 5, {0}, {4})};
+	aut.add_transition(0, {'a', 'd'}, 1);
+	aut.add_transition(0, 'e', 3);
+	aut.add_transition(0, {'a', 'd'}, 4);
+	aut.add_transition(1, {'b', 'c'}, 2);
+	aut.add_transition(1, Interval{DONT_CARE}, 4);
+	aut.add_transition(2, {'x', 'z'}, 4);
+	aut.add_transition(3, Interval{EPSILON}, 4);
+	const Nft widened{aut.to_nft()};
+	const auto same_language = [](const NftIntv& actual, const Nft& expected) {
+		return nft::are_equivalent(actual.to_nft(), expected);
+	};
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+		CAPTURE(jump_mode);
+		for (Level new_level{0}; new_level <= 5; ++new_level) {
+			CAPTURE(new_level);
+			CHECK(same_language(
+				insert_level(aut, new_level, {}, jump_mode), nft::insert_level(widened, new_level, nullptr, jump_mode)
+			));
+		}
+		const std::vector<BoolVector> masks{
+			{true, false, true, false, true, false},
+			{false, true, true, false, false},
+			{true, true, false, false, false},
+			{false, false, false, false, false}
+		};
+		for (const BoolVector& mask : masks) {
+			const size_t num_inserted{static_cast<size_t>(std::ranges::count(mask, true))};
+			std::vector<std::vector<Interval>> alphabets(num_inserted, std::vector<Interval>{{'a', 'c'}, {'x', 'z'}});
+			std::vector<std::shared_ptr<mata::Alphabet>> expanded{};
+			expanded.reserve(num_inserted);
+			for (const auto& alphabet : alphabets) {
+				expanded.push_back(std::make_shared<EnumAlphabet>(symbols_of(alphabet)));
+			}
+			const NftIntv actual{insert_levels(aut, mask, alphabets, jump_mode)};
+			const Nft expected{nft::insert_levels(widened, mask, expanded, jump_mode)};
+			CHECK(same_language(actual, expected));
+		}
+	}
+
+	const NftIntv pairs{pair_aut()};
+	const NftIntv inserted{insert_level(pairs, 1)};
+	CHECK(inserted.num_of_states() < nft::insert_level(pairs.to_nft(), 1).num_of_states());
+	REQUIRE(inserted.num_of_states() == 4);
+	CHECK(inserted.levels == std::vector<Level>{0, 2, 0, 1});
+	REQUIRE(inserted.delta[0].size() == 1);
+	CHECK(inserted.delta[0].entries().front().interval() == Interval{'a', 'c'});
+	CHECK(inserted.delta[0].entries().front().targets == Targets{3});
+	REQUIRE(inserted.delta[3].size() == 1);
+	CHECK(inserted.delta[3].entries().front().interval() == Interval{DONT_CARE});
+	CHECK(inserted.delta[3].entries().front().targets == Targets{1});
+
+	// A repeated original label after an inserted state must keep concrete paths: interval-sharing would lose the copy.
+	const NftIntv copied{copy_aut()};
+	const NftIntv inserted_copy{insert_level(copied, 1)};
+	CHECK(same_structure(inserted_copy, nft::insert_level(copied.to_nft(), 1)));
+	CHECK(inserted_copy.to_nft().is_in_lang_by_levels({Word{'b'}, Word{'q'}, Word{'b'}}));
+	CHECK_FALSE(inserted_copy.to_nft().is_in_lang_by_levels({Word{'b'}, Word{'q'}, Word{'c'}}));
+
+	const NftIntv empty{NftIntv::with_levels(3)};
+	const BoolVector empty_mask{true, false, true, false, false};
+	CHECK(same_structure(insert_levels(empty, empty_mask), nft::insert_levels(empty.to_nft(), empty_mask, {})));
+	NftIntv one_level{NftIntv::with_levels(1, 1, {0}, {0})};
+	one_level.add_transition(0, {'a', 'c'}, 0);
+	one_level.add_transition(0, {'e', 'f'}, 0);
+	one_level.add_transition(0, Interval{DONT_CARE}, 0);
+	one_level.add_transition(0, Interval{EPSILON}, 0);
+	CHECK(same_language(insert_level(one_level, 1), nft::insert_level(one_level.to_nft(), 1)));
+	CHECK_THROWS_AS(
+		insert_levels(
+			aut, BoolVector{true, false, false, false},
+			std::vector<std::vector<Interval>>{{{Interval{'a'}}}, {{Interval{'b'}}}}
+		),
+		std::invalid_argument
+	);
+	CHECK(same_structure(
+		insert_levels(aut, BoolVector{false, false, false}),
+		nft::insert_levels(widened, BoolVector{false, false, false}, {})
+	));
 }
 
 TEST_CASE("mata::nftintv::get_used_intervals filters levels and preserves special labels") {
