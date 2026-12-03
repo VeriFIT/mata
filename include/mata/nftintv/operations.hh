@@ -40,8 +40,9 @@ NftIntv union_nondet(NftIntv&& lhs, NftIntv&& rhs);
 /**
  * @brief Product intersection. See @c mata::nft::intersection().
  *
- * The operands must have the same number of levels. @p prod_map and the auxiliary-state boundaries are passed through
- * to the widened operands; since widening preserves state numbering, they describe the original states as well.
+ * The operands must have the same number of levels. The interval product avoids mata's pending-symbol states where
+ * possible and is language-equivalent to the widened product, not necessarily structurally identical. @p prod_map maps
+ * reachable non-pending pairs of original states. Non-default auxiliary-state boundaries use exact widening.
  */
 NftIntv intersection(
 	const NftIntv& lhs,

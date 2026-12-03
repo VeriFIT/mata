@@ -25,11 +25,11 @@ namespace mata::nftintv::algorithms {
 using nft::CompositionNormalization;
 using nft::algorithms::CompositionSchedule;
 
-/// Brzozowski minimization (revert, determinize, revert, determinize), through exact widening.
+/// Brzozowski minimization (revert, determinize, revert, determinize), through an alphabet partition.
 NftIntv minimize_brzozowski(const NftIntv& aut);
 
 /**
- * @brief Complement by determinization and completion over @p symbols, through exact widening.
+ * @brief Complement by determinization and completion over @p symbols, through an alphabet partition.
  * @param[in] symbols Complement alphabet; empty means the symbols used by @p aut. DONT_CARE and EPSILON singletons
  *  retain their NFT meanings.
  * @throws std::runtime_error If @p minimize_during_determinization is true, as in the NFT algorithm.
@@ -39,7 +39,7 @@ NftIntv complement_classical(
 );
 
 /**
- * @brief Inclusion by complementation and intersection, through exact widening.
+ * @brief Inclusion by complementation and intersection, through an alphabet partition.
  * @param[in] alphabet Alphabet replacing DONT_CARE; empty means the concrete symbols used by the operands. Special
  *  singletons in a nonempty alphabet are passed unchanged to the NFT algorithm.
  * @param[out] cex A concrete counterexample when inclusion fails; each symbol belongs to the corresponding widened
@@ -62,7 +62,7 @@ bool is_included_antichains(
 	JumpMode jump_mode = JumpMode::RepeatSymbol
 );
 
-/// Eagerly unwound antichain inclusion, the reference of @c is_included_antichains(), through exact widening.
+/// Eagerly unwound antichain inclusion, the reference of @c is_included_antichains(), through an alphabet partition.
 bool is_included_antichains_unwound(
 	const NftIntv& smaller,
 	const NftIntv& bigger,
@@ -72,7 +72,7 @@ bool is_included_antichains_unwound(
 );
 
 /**
- * @brief Universality by classical complementation and emptiness, through exact widening.
+ * @brief Universality by classical complementation and emptiness, through an alphabet partition.
  *
  * This is the semantic body of the NFT declaration, whose own definition is behind @c MATA_NFT_NOT_IMPLEMENTED.
  * @param[in] alphabet Alphabet of the check; empty means the symbols used by @p aut.
@@ -83,16 +83,17 @@ bool is_universal_naive(const NftIntv& aut, std::span<const Interval> alphabet, 
 /// Universality by the antichain subset construction; empty @p alphabet means the symbols used by @p aut.
 bool is_universal_antichains(const NftIntv& aut, std::span<const Interval> alphabet, Run* cex);
 
-/// The state relation selected by @p params, computed on the exactly widened automaton.
+/// The state relation selected by @p params, computed on the alphabet-partitioned automaton.
 Simlib::Util::BinaryRelation compute_relation(
 	const NftIntv& aut, const ParameterMap& params = {{"relation", "simulation"}, {"direction", "forward"}}
 );
 
 /**
- * @brief Product of @p lhs and @p rhs with final states selected by @p final_condition, through exact widening.
+ * @brief Product of @p lhs and @p rhs with final states selected by @p final_condition, natively on intervals.
  *
- * The final condition sees original operand states, and @p product_map maps those original state pairs. Auxiliary
- * state boundaries and @p jump_mode have exactly their NFT meanings. In particular, DONT_CARE does not match EPSILON.
+ * The final condition sees original operand states, and @p product_map maps their reachable non-pending pairs.
+ * Non-default auxiliary-state boundaries use exact widening. The result is language-equivalent to the widened product,
+ * with possibly fewer states because jump regions become one interval transition. DONT_CARE does not match EPSILON.
  */
 NftIntv product(
 	const NftIntv& lhs,
@@ -149,7 +150,8 @@ NftIntv concatenate_eps(
 	StateRenaming* rhs_state_renaming = nullptr
 );
 
-/// General composition aligned by @c CompositionSchedule, through exact widening; normalization is passed unchanged.
+/// General composition aligned by @c CompositionSchedule, through exact widening; normalization is passed
+/// unchanged.
 NftIntv compose_general(
 	const NftIntv& lhs,
 	const NftIntv& rhs,
@@ -182,7 +184,8 @@ std::optional<NftIntv> compose_general_direct(
 	CompositionNormalization normalization = CompositionNormalization::Auto
 );
 
-/// Fast single-synchronization-level composition, including lazy handling of pending jumps, through exact widening.
+/// Fast single-synchronization-level composition, including lazy handling of pending jumps, through an alphabet
+/// partition.
 NftIntv compose_fast(
 	const NftIntv& lhs,
 	const NftIntv& rhs,
