@@ -3,8 +3,9 @@
 
 usage: run.py <bench-nfaintv> <automata-lib-bench checkout> <out.jsonl>
 
-Environment: TIMEOUT (seconds per representation, default 60), MEM_GB (4), JOBS (8),
-FAMILIES (comma-separated input basenames, default all), STRIDE_<family> (every N-th instance).
+Environment: TIMEOUT (seconds per representation and operation, default 60), MEM_GB (4), JOBS (8),
+FAMILIES (comma-separated input basenames, default all), STRIDE_<family> (every N-th instance),
+OPS (comma-separated operations of bench-nfaintv --ops, each run in its own process; default `product`).
 """
 
 import glob
@@ -21,6 +22,7 @@ TIMEOUT = int(os.environ.get("TIMEOUT", "60"))
 MEM = int(os.environ.get("MEM_GB", "4")) << 30
 JOBS = int(os.environ.get("JOBS", "8"))
 REPS = ("mata", "intv")
+OPS = os.environ.get("OPS", "product").split(",")
 
 
 def instances():
@@ -43,8 +45,18 @@ def limit_address_space():
     resource.setrlimit(resource.RLIMIT_AS, (MEM, MEM))
 
 
-def run_rep(rep, files, cpu):
-    command = ["taskset", "--cpu-list", str(cpu), BENCH, "--rep", rep, *files]
+def run_op(rep, op, files, cpu, record):
+    command = [
+        "taskset",
+        "--cpu-list",
+        str(cpu),
+        BENCH,
+        "--rep",
+        rep,
+        "--ops",
+        op,
+        *files,
+    ]
     try:
         proc = subprocess.run(
             command,
@@ -59,7 +71,6 @@ def run_rep(rep, files, cpu):
     except subprocess.TimeoutExpired as expired:
         status = "timeout"
         stdout = expired.stdout.decode() if isinstance(expired.stdout, bytes) else (expired.stdout or "")
-    record = {"status": status, "time": {}, "size": {"input": [0, 0]}}
     for line in stdout.splitlines():
         parts = line.split()
         if parts[0] == "TIME":
@@ -72,8 +83,19 @@ def run_rep(rep, files, cpu):
                 record["size"][parts[1]] = size
         elif parts[0] == "OUTCOME":
             record["outcome"] = [parts[1], parts[3]]
+        elif parts[0] == "RESULT":
+            record["results"][parts[1]] = int(parts[2])
         elif parts[0] == "SKIP":
-            record["status"] = "skip: " + " ".join(parts[1:])
+            status = "skip: " + " ".join(parts[1:])
+    record["op_status"][op] = status
+    if "status" not in record:
+        record["status"] = status
+
+
+def run_rep(rep, files, cpu):
+    record = {"time": {}, "size": {"input": [0, 0]}, "results": {}, "op_status": {}}
+    for op in OPS:
+        run_op(rep, op, files, cpu, record)
     return record
 
 
