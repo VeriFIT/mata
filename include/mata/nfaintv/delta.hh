@@ -79,12 +79,52 @@ class IntervalPost {
 		}
 	}
 
+	/// Adds @p offset to every target.
+	void shift(State offset);
+
 	bool check_invariants() const;
 
 	bool operator==(const IntervalPost&) const = default;
 
   private:
+	friend class IntervalPostBuilder;
 	std::vector<Entry> entries_{};
+};
+
+/**
+ * @brief Builds the canonical post of (interval, target) pairs added in any order, so it also unites posts.
+ *
+ * The pairs may overlap and repeat. @c build() sorts them and sweeps their sorted bounds with the multiset of the
+ *  active targets: n pairs cost O(n log n) plus the size of the result. One builder reuses its buffers across posts.
+ */
+class IntervalPostBuilder {
+  public:
+	void add(const Interval interval, const State target) { items_.push_back({interval.lo, interval.hi, target}); }
+	void add(Interval interval, const Targets& targets);
+	void add(const IntervalPost& post);
+	bool empty() const { return items_.empty(); }
+
+	/// The post mapping each symbol to the targets added for it. Leaves the builder empty.
+	IntervalPost build();
+
+  private:
+	struct Item {
+		Symbol lo;
+		Symbol hi;
+		State target;
+	};
+	/// Appends `[lo, hi] -> active_` to @p post.
+	void emit(IntervalPost& post, uint64_t lo, uint64_t hi) const;
+	/// Builds @p post from the sorted items by a sweep, for items with partially overlapping intervals.
+	void sweep(IntervalPost& post);
+
+	std::vector<Item> items_{};
+	/// The items ordered by their end, during a sweep.
+	std::vector<Item> by_end_{};
+	/// The number of active items per target, zero between builds.
+	std::vector<uint32_t> active_count_{};
+	/// The sorted targets of the active items.
+	std::vector<State> active_{};
 };
 
 /// A transition `source -[lo, hi]-> target`.
@@ -192,8 +232,25 @@ class Delta {
 	Cursor successor_cursor(const State source) const { return Cursor{(*this)[source].entries()}; }
 	bool has_self_loop(State source) const;
 
+	/// The transitions of @p other, with every state shifted by @p offset, as the posts of the states from @p offset.
+	/// @pre The posts up to @p offset are empty or below it: @c num_of_states() <= @p offset.
+	void append_shifted(const Delta& other, State offset);
+	/// @copydoc append_shifted(const Delta&, State)
+	void append_shifted(Delta&& other, State offset);
+
+	/// The relation with every transition reversed, over at least @p num_of_states states.
+	Delta reverted(size_t num_of_states) const;
+
 	/// Keeps the staying states, renamed by the ascending @p renaming; transitions to leaving states are dropped.
-	void defragment(const BoolVector& is_staying, const std::vector<State>& renaming);
+	void defragment(const BoolVector& is_staying, const std::vector<State>& renaming) {
+		*this = defragmented(is_staying, renaming);
+	}
+	/// @copydoc defragment()
+	Delta defragmented(const BoolVector& is_staying, const std::vector<State>& renaming) const;
+
+	/// Drops the trailing posts after the last state with a transition or an incoming one, as
+	///  @c mata::nfa::Nfa::remove_epsilon() does.
+	void shrink_to_used();
 
 	/// Equal iff every state maps every symbol to the same targets; trailing empty posts do not matter.
 	bool operator==(const Delta& other) const;

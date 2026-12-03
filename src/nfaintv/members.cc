@@ -1,19 +1,24 @@
 /** @file
  * @brief Interval NFAs: the member operations of @c mata::nfa::Nfa.
  *
- * Operations reading symbols as opaque labels run on @c mata::nfa::Nfa through an @c AlphabetPartition; operations
- *  reading symbol values, and the local structural ones, work on the intervals directly.
+ * Operations reading symbols as opaque labels run on @c mata::nfa::Nfa through an @c AlphabetPartition, unless they
+ *  are symbol-blind; operations reading symbol values, and the local structural ones, work on the intervals directly.
  */
 
+#include "concatenation-internal.hh"
 #include "mata/alphabet.hh"
 #include "mata/core/tarjan.hh"
 #include "mata/nfa/nfa.hh"
 #include "mata/nfaintv/nfaintv.hh"
 #include "mata/utils/assert.hh"
 
+#include "subset-construction.hh"
+
 #include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -22,34 +27,12 @@
 
 using namespace mata::nfaintv;
 using mata::BoolVector;
-using mata::EnumAlphabet;
 using mata::nfa::Nfa;
+using mata::nfaintv::internal::normalized;
 
 namespace {
 
 const std::vector<Symbol> EPSILONS{EPSILON};
-
-/// @p intervals sorted, with overlapping and touching ones joined; @c [EPSILON, EPSILON] is never joined.
-std::vector<Interval> normalized(std::vector<Interval> intervals) {
-	for (const Interval interval : intervals) {
-		if (interval.lo > interval.hi) { throw std::invalid_argument("NfaIntv: an interval with lo > hi"); }
-		if (interval.hi == EPSILON && !interval.is_epsilon()) {
-			throw std::invalid_argument("NfaIntv: an interval joins ordinary symbols and EPSILON");
-		}
-	}
-	std::ranges::sort(intervals);
-	size_t last{0};
-	for (size_t i{1}; i < intervals.size(); ++i) {
-		if (intervals[i].is_epsilon() == intervals[last].is_epsilon() &&
-			intervals[i].lo <= uint64_t{intervals[last].hi} + 1) {
-			intervals[last].hi = std::max(intervals[last].hi, intervals[i].hi);
-		} else {
-			intervals[++last] = intervals[i];
-		}
-	}
-	if (!intervals.empty()) { intervals.resize(last + 1); }
-	return intervals;
-}
 
 /// The alphabet an operation works with: @p alphabet, or the intervals used by @p aut when it is empty.
 std::vector<Interval> intervals_to_work_with(const NfaIntv& aut, const std::span<const Interval> alphabet) {
@@ -57,15 +40,94 @@ std::vector<Interval> intervals_to_work_with(const NfaIntv& aut, const std::span
 	return normalized({alphabet.begin(), alphabet.end()});
 }
 
-/// The cut making every symbol at or above @p first_epsilon map to a number at or above the number of it.
-std::vector<Interval> epsilon_cut(const std::optional<Symbol> first_epsilon) {
-	if (!first_epsilon.has_value() || *first_epsilon >= EPSILON) { return {}; }
-	return {Interval{*first_epsilon, EPSILON - 1}};
+/// Marks a state that is in no epsilon component.
+constexpr uint32_t NO_COMPONENT{std::numeric_limits<uint32_t>::max()};
+
+/// The strongly connected components of the epsilon graph over the states with a transition over the epsilon.
+struct EpsilonComponents {
+	std::vector<State> members{}; ///< States grouped by component.
+	std::vector<size_t> ends{}; ///< End of each component in @c members.
+	std::vector<uint32_t> component_of{}; ///< Component of each state with an epsilon transition, else NO_COMPONENT.
+
+	size_t size() const { return ends.size(); }
+	std::span<const State> members_of(const size_t component) const {
+		const size_t begin{component == 0 ? 0 : ends[component - 1]};
+		return {members.data() + begin, ends[component] - begin};
+	}
+};
+
+/// The epsilon components by iterative Tarjan's algorithm, as in @c mata::nfa: a component comes after every
+///  component it reaches.
+EpsilonComponents find_epsilon_components(const Delta& delta, const Symbol epsilon) {
+	constexpr uint32_t unvisited{std::numeric_limits<uint32_t>::max()};
+	const size_t num_of_states{delta.num_of_states()};
+	std::vector<const Targets*> epsilon_targets(num_of_states, nullptr);
+	for (State state{0}; state < num_of_states; ++state) { epsilon_targets[state] = delta[state].find(epsilon); }
+
+	EpsilonComponents components;
+	components.component_of.assign(num_of_states, NO_COMPONENT);
+	std::vector<uint32_t> index(num_of_states, unvisited);
+	std::vector<uint32_t> low(num_of_states, 0);
+	std::vector<State> stack;
+	struct Frame {
+		State state;
+		size_t next_target;
+	};
+	std::vector<Frame> frames;
+	uint32_t next_index{0};
+	const auto visit{[&](const State state) {
+		index[state] = next_index;
+		low[state] = next_index;
+		++next_index;
+		stack.push_back(state);
+		frames.push_back({.state = state, .next_target = 0});
+	}};
+
+	for (State root{0}; root < num_of_states; ++root) {
+		if (epsilon_targets[root] == nullptr || index[root] != unvisited) { continue; }
+		visit(root);
+		while (!frames.empty()) {
+			Frame& frame{frames.back()};
+			const Targets& targets{*epsilon_targets[frame.state]};
+			if (frame.next_target < targets.size()) {
+				const State target{targets[frame.next_target]};
+				++frame.next_target;
+				if (target >= num_of_states || epsilon_targets[target] == nullptr) { continue; }
+				if (index[target] == unvisited) {
+					visit(target);
+				} else if (components.component_of[target] == NO_COMPONENT) {
+					low[frame.state] = std::min(low[frame.state], index[target]);
+				}
+				continue;
+			}
+			const State state{frame.state};
+			frames.pop_back();
+			if (!frames.empty()) { low[frames.back().state] = std::min(low[frames.back().state], low[state]); }
+			if (low[state] != index[state]) { continue; }
+			const auto component{static_cast<uint32_t>(components.size())};
+			State member{};
+			do {
+				member = stack.back();
+				stack.pop_back();
+				components.component_of[member] = component;
+				components.members.push_back(member);
+			} while (member != state);
+			components.ends.push_back(components.members.size());
+		}
+	}
+	return components;
 }
 
-std::optional<Symbol> to_number(const AlphabetPartition& partition, const std::optional<Symbol> symbol) {
-	if (!symbol.has_value()) { return std::nullopt; }
-	return partition.number(*symbol);
+/// Adds the transitions of @p post except those over @p epsilon to @p builder.
+void add_without(IntervalPostBuilder& builder, const IntervalPost& post, const Symbol epsilon) {
+	for (const auto& entry : post) {
+		if (!entry.interval().contains(epsilon)) {
+			builder.add(entry.interval(), entry.targets);
+			continue;
+		}
+		if (entry.lo < epsilon) { builder.add({entry.lo, epsilon - 1}, entry.targets); }
+		if (epsilon < entry.hi) { builder.add({epsilon + 1, entry.hi}, entry.targets); }
+	}
 }
 
 std::optional<Word> to_word(const AlphabetPartition& partition, const std::optional<Word>& word) {
@@ -405,22 +467,73 @@ Run NfaIntv::get_shortest_accepting_run_from_state(State state, const std::vecto
 }
 
 void NfaIntv::remove_epsilon(const Symbol epsilon) {
-	const Interval epsilon_interval{epsilon};
-	const AlphabetPartition partition{{*this}, {&epsilon_interval, 1}};
-	Nfa nfa{partition.to_nfa(*this)};
-	nfa.remove_epsilon(partition.number(epsilon));
-	*this = partition.from_nfa(nfa);
+	// As mata::nfa::Nfa::remove_epsilon(): all states of an epsilon component have the same closure, whose post unites
+	//  the posts of its members and the closure posts of the components it reaches, which are written before it.
+	const EpsilonComponents components{find_epsilon_components(delta, epsilon)};
+	BoolVector is_final(components.size(), false);
+	std::vector<uint32_t> merged_into(delta.num_of_states(), NO_COMPONENT);
+	IntervalPostBuilder builder;
+	for (size_t component{0}; component < components.size(); ++component) {
+		const auto marker{static_cast<uint32_t>(component)};
+		const std::span<const State> members{components.members_of(component)};
+		bool closure_is_final{false};
+		for (const State member : members) {
+			closure_is_final = closure_is_final || final.contains(member);
+			const IntervalPost& post{delta[member]};
+			add_without(builder, post, epsilon);
+			for (const State target : *post.find(epsilon)) {
+				if (target >= components.component_of.size()) {
+					// The target has no post, but its finality is part of the closure.
+					closure_is_final = closure_is_final || final.contains(target);
+					continue;
+				}
+				const uint32_t target_component{components.component_of[target]};
+				if (target_component == marker) { continue; }
+				// A component is marked by its first member, which already holds the closure post.
+				const bool in_component{target_component != NO_COMPONENT};
+				const State marked{in_component ? components.members_of(target_component).front() : target};
+				if (merged_into[marked] == marker) { continue; }
+				merged_into[marked] = marker;
+				builder.add(delta[marked]);
+				closure_is_final =
+					closure_is_final || (in_component ? is_final[target_component] != 0 : final.contains(target));
+			}
+		}
+		is_final[component] = closure_is_final;
+		IntervalPost closure{builder.build()};
+		for (const State member : members.first(members.size() - 1)) { delta.mutable_post(member) = closure; }
+		delta.mutable_post(members.back()) = std::move(closure);
+	}
+	for (State state{0}; state < components.component_of.size(); ++state) {
+		if (const uint32_t component{components.component_of[state]};
+			component != NO_COMPONENT && is_final[component] != 0) {
+			final.insert(state);
+		}
+	}
+	delta.shrink_to_used();
 }
 
 NfaIntv& NfaIntv::concatenate(const NfaIntv& aut) & {
-	const AlphabetPartition partition{{*this, aut}};
-	*this = partition.from_nfa(partition.to_nfa(*this).concatenate(partition.to_nfa(aut)));
+	const size_t n{num_of_states()};
+	const size_t aut_n{aut.num_of_states()};
+	mata::check_num_of_states(n + aut_n);
+	delta.append_shifted(aut.delta, static_cast<State>(n));
+	// `aut` may be `*this`: its initial and final states are only read until the final states are replaced.
+	final = internal::connect_concatenation(delta, final, aut.initial, aut.final, static_cast<State>(n), n + aut_n);
 	return *this;
 }
 
 NfaIntv& NfaIntv::concatenate(NfaIntv&& aut) & {
-	concatenate(std::as_const(aut));
-	if (&aut != this) { aut.clear(); }
+	if (this == &aut) {
+		const NfaIntv snapshot{aut};
+		return concatenate(snapshot);
+	}
+	const size_t n{num_of_states()};
+	const size_t aut_n{aut.num_of_states()};
+	mata::check_num_of_states(n + aut_n);
+	delta.append_shifted(std::move(aut.delta), static_cast<State>(n));
+	final = internal::connect_concatenation(delta, final, aut.initial, aut.final, static_cast<State>(n), n + aut_n);
+	aut = NfaIntv{};
 	return *this;
 }
 
@@ -669,9 +782,37 @@ bool NfaIntv::is_minimal() const {
 }
 
 bool NfaIntv::is_complete(const std::span<const Interval> alphabet) const {
+	// Joined where they touch, so every entry inside the alphabet lies inside one of its intervals.
 	const std::vector<Interval> symbols{intervals_to_work_with(*this, alphabet)};
-	const AlphabetPartition partition{{*this}, symbols};
-	return partition.to_nfa(*this).is_complete(partition.to_symbols(symbols));
+	uint64_t num_of_symbols{0};
+	for (const Interval interval : symbols) { num_of_symbols += interval.size(); }
+	// Breadth-first search over the reachable states, as mata::nfa::Nfa::is_complete(): a symbol outside the alphabet
+	//  throws, which takes precedence over a missing symbol of the same state.
+	std::vector<State> worklist(initial.begin(), initial.end());
+	std::vector<char> visited(num_of_states(), 0);
+	const auto visit{[&visited](const State state) {
+		if (state >= visited.size()) { visited.resize(size_t{state} + 1, 0); }
+		if (visited[state] != 0) { return false; }
+		visited[state] = 1;
+		return true;
+	}};
+	for (const State state : initial) { visit(state); }
+	for (size_t head{0}; head < worklist.size(); ++head) {
+		auto symbols_it{symbols.begin()};
+		uint64_t covered{0};
+		for (const auto& entry : delta[worklist[head]]) {
+			while (symbols_it != symbols.end() && symbols_it->hi < entry.lo) { ++symbols_it; }
+			if (symbols_it == symbols.end() || symbols_it->lo > entry.lo || symbols_it->hi < entry.hi) {
+				throw std::runtime_error("is_complete: encountered a symbol that is not in the provided alphabet");
+			}
+			covered += entry.interval().size();
+			for (const State target : entry.targets) {
+				if (visit(target)) { worklist.push_back(target); }
+			}
+		}
+		if (covered != num_of_symbols) { return false; }
+	}
+	return true;
 }
 
 bool NfaIntv::is_flat() const {
@@ -713,19 +854,6 @@ std::vector<Interval> NfaIntv::get_used_intervals() const {
 		for (const auto& entry : delta[source]) { intervals.push_back(entry.interval()); }
 	}
 	return normalized(std::move(intervals));
-}
-
-bool NfaIntv::is_universal(const std::span<const Interval> alphabet, Run* const cex, const ParameterMap& params) const {
-	const std::vector<Interval> symbols{intervals_to_work_with(*this, alphabet)};
-	const AlphabetPartition partition{{*this}, symbols};
-	const EnumAlphabet numbers{partition.to_symbols(symbols)};
-	const bool universal{partition.to_nfa(*this).is_universal(numbers, cex, params)};
-	if (cex != nullptr) { cex->word = partition.to_word(cex->word); }
-	return universal;
-}
-
-bool NfaIntv::is_universal(const std::span<const Interval> alphabet, const ParameterMap& params) const {
-	return is_universal(alphabet, nullptr, params);
 }
 
 StateSet NfaIntv::read_word(const Run& run, const bool use_epsilon) const {
@@ -809,22 +937,137 @@ MATA_GENERATOR_COROUTINE_END
 #endif // MATA_HAS_GENERATOR_SUPPORT
 
 std::optional<Word> NfaIntv::get_word(const std::optional<Symbol> first_epsilon) const {
-	const std::vector<Interval> cut{epsilon_cut(first_epsilon)};
-	const AlphabetPartition partition{{*this}, cut};
-	return to_word(partition, partition.to_nfa(*this).get_word(to_number(partition, first_epsilon)));
+	if (initial.empty() || final.empty()) { return std::nullopt; }
+	if (initial.intersects_with(final)) { return Word{}; }
+
+	// The depth-first search of mata::nfa::Nfa::get_word(). An entry stands for its symbols: when the search leaves
+	//  its first symbol, the others have only searched targets. So a frame reads the lowest symbol of its entry.
+	using Entry = IntervalPost::Entry;
+	struct Frame {
+		const Entry* entry;
+		const Entry* entries_end;
+		const State* target;
+	};
+	std::vector<Frame> worklist;
+	std::vector<bool> searched(num_of_states(), false);
+	bool final_found{false};
+	for (const State initial_state : initial) {
+		if (searched[initial_state]) { continue; }
+		searched[initial_state] = true;
+		const std::span<const Entry> initial_entries{delta[initial_state].entries()};
+		const Entry* entry{initial_entries.data()};
+		const Entry* const entries_end{entry + initial_entries.size()};
+		while (worklist.empty() && entry != entries_end) {
+			const State* target{entry->targets.begin()};
+			do {
+				if (searched[*target]) {
+					++target;
+				} else {
+					worklist.push_back({entry, entries_end, target});
+					break;
+				}
+			} while (target != entry->targets.end());
+			if (target == entry->targets.end()) { ++entry; }
+		}
+
+		while (!worklist.empty()) {
+			Frame& frame{worklist.back()};
+			if (frame.entry == frame.entries_end) {
+				worklist.pop_back();
+				if (!worklist.empty()) { ++worklist.back().target; }
+				continue;
+			}
+			if (frame.target == frame.entry->targets.end()) {
+				++frame.entry;
+				if (frame.entry != frame.entries_end) { frame.target = frame.entry->targets.begin(); }
+				continue;
+			}
+			const State target{*frame.target};
+			if (searched[target]) {
+				++frame.target;
+				continue;
+			}
+			if (final.contains(target)) {
+				final_found = true;
+				break;
+			}
+			searched[target] = true;
+			const std::span<const Entry> entries{delta[target].entries()};
+			if (entries.empty()) {
+				++frame.target;
+			} else {
+				worklist.push_back({entries.data(), entries.data() + entries.size(), entries.front().targets.begin()});
+			}
+		}
+		if (final_found) { break; }
+	}
+
+	if (!final_found) { return std::nullopt; }
+	Word word;
+	word.reserve(worklist.size());
+	for (const Frame& frame : worklist) {
+		if (!first_epsilon.has_value() || frame.entry->lo < *first_epsilon) { word.push_back(frame.entry->lo); }
+	}
+	return word;
 }
 
 std::optional<Word> NfaIntv::get_shortest_word(const std::optional<Symbol> first_epsilon) const {
-	const std::vector<Interval> cut{epsilon_cut(first_epsilon)};
-	const AlphabetPartition partition{{*this}, cut};
-	return to_word(partition, partition.to_nfa(*this).get_shortest_word(to_number(partition, first_epsilon)));
-}
+	if (initial.empty() || final.empty()) { return std::nullopt; }
 
-std::optional<Word> NfaIntv::get_word_from_complement(const std::span<const Interval> alphabet) const {
-	const std::vector<Interval> symbols{intervals_to_work_with(*this, alphabet)};
-	const AlphabetPartition partition{{*this}, symbols};
-	const EnumAlphabet numbers{partition.to_symbols(symbols)};
-	return to_word(partition, partition.to_nfa(*this).get_word_from_complement(&numbers));
+	// The 0-1 breadth-first search of mata::nfa::Nfa::get_shortest_word(). Of the symbols of an entry, only the first
+	//  one below first_epsilon and the first one from it up can improve a distance.
+	struct Predecessor {
+		State prev;
+		Symbol symbol;
+	};
+	const size_t num_of_states{this->num_of_states()};
+	std::deque<State> worklist;
+	std::vector<int> dist(num_of_states, -1);
+	std::vector<bool> finalized(num_of_states, false);
+	std::vector<Predecessor> pred(num_of_states);
+	for (const State initial_state : initial) {
+		dist[initial_state] = 0;
+		pred[initial_state] = {.prev = initial_state, .symbol = 0};
+		worklist.push_back(initial_state);
+		if (final.contains(initial_state)) { return Word{}; }
+	}
+
+	while (!worklist.empty()) {
+		const State state{worklist.front()};
+		worklist.pop_front();
+		if (finalized[state]) { continue; }
+		finalized[state] = true;
+		// Finalize rather than return on discovery: an epsilon path can still reach another final state for free.
+		if (final.contains(state)) {
+			Word word;
+			for (State backtrack{state}; pred[backtrack].prev != backtrack; backtrack = pred[backtrack].prev) {
+				const Symbol symbol{pred[backtrack].symbol};
+				if (!first_epsilon.has_value() || symbol < *first_epsilon) { word.push_back(symbol); }
+			}
+			std::ranges::reverse(word);
+			return word;
+		}
+		for (const auto& entry : delta[state]) {
+			const auto relax{[&](const Symbol symbol, const bool is_epsilon) {
+				const int next_dist{dist[state] + (is_epsilon ? 0 : 1)};
+				for (const State target : entry.targets) {
+					if (finalized[target] || (dist[target] != -1 && dist[target] <= next_dist)) { continue; }
+					dist[target] = next_dist;
+					pred[target] = {.prev = state, .symbol = symbol};
+					if (is_epsilon) {
+						worklist.push_front(target);
+					} else {
+						worklist.push_back(target);
+					}
+				}
+			}};
+			if (!first_epsilon.has_value() || entry.lo < *first_epsilon) { relax(entry.lo, false); }
+			if (first_epsilon.has_value() && entry.hi >= *first_epsilon) {
+				relax(std::max(entry.lo, *first_epsilon), true);
+			}
+		}
+	}
+	return std::nullopt;
 }
 
 bool NfaIntv::make_complete(const std::span<const Interval> alphabet, const std::optional<State> sink_state) {
