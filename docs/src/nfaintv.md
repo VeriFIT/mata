@@ -37,6 +37,36 @@ are treated as labels only, so dense numbering does not require expanding a wide
 the existing epsilon handling remains valid. Result words use the lowest symbol of each elementary interval as their
 representative. Alphabet parameters are expressed as interval spans, not as a flat list of symbols.
 
+### Measured consequence of refinement
+
+The refinement wrappers pay for partitioning and converting on every operation. They are not the native implementation
+whose advantage was measured in the EXP-10 prototype. The table below compares the library implementation with
+`mata::nfa` on 3403 automata-lib-bench instances (every fifth `z3-noodler-intersect` instance), release build, 60 s and
+4 GiB per process. Product-state counts and inclusion verdicts agree everywhere they finish. Label-entry ratios are
+totals for inputs and products; time ratios compare total operation time. The one-time conversion from `Nfa` to
+`NfaIntv` is excluded because the operand already exists in either form, but each operation's internal conversion is
+included.
+
+| family               | input entries | intersection / Nfa | inclusion / Nfa |
+| -------------------- | ------------: | -----------------: | --------------: |
+| automata-inclusion   |         0.942 |              1.373 |           1.039 |
+| bool-comb-cox        |         1.000 |              1.472 |          21.784 |
+| email-filter         |         0.244 |              1.962 |           3.435 |
+| bool-comb-ere        |         0.303 |              1.677 |           2.397 |
+| bool-comb-intersect  |         0.040 |              1.650 |           4.930 |
+| z3-noodler-intersect |         0.240 |              3.286 |           1.416 |
+
+There are no differing outcomes. The minterm families (`automata-inclusion`, `bool-comb-cox`) have almost no symbol
+runs, so refinement cannot compress them. The explicit character-code families shrink substantially, but their
+currently measured operations are slower than mata: converting operands and results costs more than the saved loop
+iterations. This is the expected limitation of the refinement-first implementation, not evidence against the interval
+layout. Product, inclusion and determinization therefore need native interval implementations before evaluating a
+broader deployment. Emptiness remains a structural operation and is competitive.
+
+Raw data and a reproducible harness are in `tests-integration/src/nfaintv/`; run `bench-nfaintv` through `run.py` and
+summarize with `analyze.py`. The measurement summary is retained in `.tmp/nfaintv-bench/summary.md` in the working
+checkout used for this implementation.
+
 Operations that read symbol values need interval-specific code. They include printing, parsing, representative-word
 generation, and UTF-8 decoding. A word wholly contained in a maximal interval may also be represented as a
 `(word_without_last_symbol, interval)` pair, but the first implementation returns concrete representative words.
