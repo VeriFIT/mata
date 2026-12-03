@@ -83,7 +83,7 @@ impl TapeLabel {
 		}
 	}
 
-	fn intersects(&self, other: &TapeLabel) -> bool {
+	pub(super) fn intersects(&self, other: &TapeLabel) -> bool {
 		match (self, other) {
 			(TapeLabel::Simple(a), TapeLabel::Simple(b)) => merge(*a, *b).is_some(),
 			(TapeLabel::Simple(Symbol::ANY), TapeLabel::Set(_))
@@ -133,7 +133,7 @@ impl TapeLabel {
 	}
 
 	/// Splits `part`, which this label overlaps, into the covered and uncovered concrete symbols.
-	fn split(&self, part: &[Symbol]) -> (Vec<Symbol>, Vec<Symbol>) {
+	pub(super) fn split(&self, part: &[Symbol]) -> (Vec<Symbol>, Vec<Symbol>) {
 		match self {
 			TapeLabel::Simple(Symbol::ANY) => (part.to_vec(), Vec::new()),
 			TapeLabel::Simple(Symbol::EPSILON) => (Vec::new(), part.to_vec()),
@@ -611,6 +611,7 @@ impl Engine<'_> {
 			Op::Sync(a, b, spec) => self.product_post(node, a, b, state, Product::Sync(&spec)),
 			Op::Diagonal(u, x) => self.product_post(node, u, x, state, Product::Diagonal),
 			Op::Complement(child) => self.complement_post(node, child, state),
+			Op::Subset(branches) => self.subset_post(node, &branches, state),
 			Op::Identity(child) => self.identity_post(node, child, state),
 			Op::Project(child, tapes) => self.project_post(node, child, &tapes, state),
 			Op::PadClosure(child, pad) => self.pad_closure_post(node, child, &pad, state),

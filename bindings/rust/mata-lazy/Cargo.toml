@@ -30,6 +30,7 @@ rustfst = ["dep:rustfst"]
 serde = ["dep:serde", "dep:serde_json"]
 
 [dependencies]
+bit-set.workspace = true
 hashbrown.workspace = true
 indexmap.workspace = true
 parking_lot.workspace = true

@@ -113,6 +113,7 @@ fn tape_classes(
 			Op::Leaf(_) => {}
 			// Each tape reads what the same tape of every child reads.
 			Op::Union(_)
+			| Op::Subset(_)
 			| Op::Intersection(..)
 			| Op::Complement(_)
 			| Op::Explicit { .. }

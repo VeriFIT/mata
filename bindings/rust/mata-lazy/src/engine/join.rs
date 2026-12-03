@@ -186,7 +186,7 @@ fn shapes(exec: &Exec<'_>) -> TiVec<ExecId, Shape> {
 						.collect(),
 				}
 			}
-			Op::Complement(_) => Shape {
+			Op::Complement(_) | Op::Subset(_) => Shape {
 				distinct: true,
 				wild: vec![true; arity],
 			},

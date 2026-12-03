@@ -20,6 +20,7 @@
 //! | complement | a minimized set of child states | no member | symbolic Cartesian regions of the alphabets |
 //! | identity, projection | the child's | the child's | the child's moves, relabelled |
 //! | prefix closure | the child's | it reaches an accepting one (`prefixes`) | the child's moves |
+//! | subset (`combinations`) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
 //!
 //! # Successors
 //!
@@ -59,6 +60,7 @@ mod alphabet;
 mod budget;
 mod cache;
 mod closure;
+mod combinations;
 mod exec;
 mod initial;
 mod join;
@@ -68,6 +70,7 @@ mod post;
 mod prefixes;
 mod shortlex;
 mod store;
+mod subset;
 mod subsumption;
 
 use std::collections::VecDeque;
@@ -83,6 +86,7 @@ use typed_index_collections::TiVec;
 use self::alphabet::Alphabets;
 use self::budget::{Budget, Limit};
 use self::cache::CacheBudget;
+pub(crate) use self::combinations::CombinationSearch;
 use self::exec::{Exec, LeafRef, Op};
 use self::initial::{INITIAL_BATCH, batches};
 use self::join::{JoinPlan, Scratch};
@@ -245,6 +249,33 @@ impl<'f> Engine<'f> {
 		let budget = Budget::new(options, cancel);
 		let annotations = Annotations::new(formula, options)?;
 		let exec = exec::build(formula, root, &annotations);
+
+		Engine::with_exec(formula, exec, budget, options)
+	}
+
+	/// Prepares the subset construction over `roots`, of `arity` tapes, and returns the branch of each root.
+	pub(crate) fn subset(
+		formula: &'f Formula,
+		roots: &[NodeId],
+		arity: usize,
+		options: &Options,
+	) -> Result<(Engine<'f>, Vec<usize>), Error> {
+		let budget = Budget::new(options, None);
+		let annotations = Annotations::new(formula, options)?;
+		let (exec, branch_of) = exec::build_subset(formula, roots, arity, &annotations);
+
+		Ok((
+			Engine::with_exec(formula, exec, budget, options)?,
+			branch_of,
+		))
+	}
+
+	fn with_exec(
+		formula: &'f Formula,
+		exec: Exec<'f>,
+		budget: Budget,
+		options: &Options,
+	) -> Result<Engine<'f>, Error> {
 		let alphabets = Alphabets::new(&exec, &root_symbols(options, exec.nodes[exec.root].arity)?);
 
 		let num_nodes = exec.nodes.len();
@@ -257,6 +288,7 @@ impl<'f> Engine<'f> {
 					Store::Pair(IndexSet::default())
 				}
 				Op::Complement(_) => Store::Set(IndexSet::default()),
+				Op::Subset(_) => Store::Subset(IndexSet::default(), Vec::new()),
 				_ => Store::None,
 			})
 			.collect();
