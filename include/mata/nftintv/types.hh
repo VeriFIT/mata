@@ -28,6 +28,10 @@ using Interval = nfaintv::Interval;
 using Level = nft::Level;
 using Levels = nft::Levels;
 using JumpMode = nft::JumpMode;
+using EpsilonClosureOpt = nft::EpsilonClosureOpt;
+using PostWorkspace = mata::PostWorkspace;
+using BoolVector = mata::BoolVector;
+using StateRenaming = nfaintv::StateRenaming;
 
 using nfaintv::DONT_CARE;
 using nfaintv::EPSILON;
