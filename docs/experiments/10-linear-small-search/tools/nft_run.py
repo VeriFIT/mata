@@ -17,6 +17,7 @@ import json
 import pathlib
 import queue
 import random
+import shlex
 import subprocess
 import sys
 import threading
@@ -67,7 +68,7 @@ def main(seed, outpath, slugs):
     total, done, lock = tasks.qsize(), [0], threading.Lock()
 
     def command(slug, program, args, f):
-        return " ".join([f"build/versions/mata/{slug}/mata/programs/{program}", *args, f])
+        return shlex.join([f"build/versions/mata/{slug}/mata/programs/{program}", *args, f])
 
     def worker(cpu):
         wrng = random.Random(cpu)

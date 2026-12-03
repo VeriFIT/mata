@@ -26,7 +26,10 @@ LIMITS = [4, 8, 16, 32]
 
 
 def size_label(bucket):
-    return str(bucket) if bucket <= 64 else f"<={64 << (bucket - 64)}"
+    if bucket <= 64:
+        return str(bucket)
+    # Bucket 79 also holds every larger range clamped by SearchStats::bucket().
+    return ">1048576" if bucket == 79 else f"<={64 << (bucket - 64)}"
 
 
 def main(paths):

@@ -40,19 +40,20 @@ threshold per container ([`patches/`](patches/), each patch a base commit plus o
 
 The other binary searches in Mata (`lower_bound_from` in determinization, the symbol index of `operations.cc`,
 `delta-keys.tpp`, `binary_search` over simulators) run over specialised arrays and were not changed: the profiles
-below bound what any of them could gain.
+below estimate their sampled search cost.
 
 ## Method
 
 - **Where searches happen:** the `stats` build over a seeded sample of up to 40 instances per experiment
   ([`tools/sample.py`](tools/sample.py) for the TACAS'24 programs, drawn as EXP-1's profile drew them;
   [`tools/nft_sample.py`](tools/nft_sample.py) for the NFT suite's programs with z3-noodler's arguments), summarised
-  by [`tools/stats_report.py`](tools/stats_report.py). The build exits on `SIGTERM`, so instances stopped by
-  `timeout` still write their counts.
+  by [`tools/stats_report.py`](tools/stats_report.py). The build turns `SIGTERM` into normal termination at the next
+  search, so instances stopped by `timeout` still write their counts.
 - **What searches cost:** `perf record --freq 2000` of a `RelWithDebInfo` build of `devel` over the same samples,
   samples attributed to the source line of the innermost inlined frame. Every `std::lower_bound` instantiation
   inlines to `std::__lower_bound` in libstdc++'s `stl_algobase.h` (lines 1502–1525 in GCC 16.2), so its share
-  bounds the gain of any change to these searches ([`tools/lb_share.sh`](tools/lb_share.sh)).
+  estimates the sampled search cost. It excludes samples on other lines, such as inlined comparator code and caller
+  code, that a change can also affect ([`tools/lb_share.sh`](tools/lb_share.sh)).
 - **Microbenchmark:** [`tools/micro.cc`](tools/micro.cc), `std::lower_bound` vs the two linear scans on
   `uint32_t` keys and on real `SymbolPost` entries, `n` = 1–128, 65,536 elements in total split into sets of `n`,
   a random set per query. Keys either uniform (100/50/0% hits, pooled) or at the end (the last key or one above all,
@@ -95,7 +96,8 @@ Full tables in [`results.md`](results.md).
   `uint32_t`, 11.1–25.9 ns on `SymbolPost`, from 1 to 128 elements), as predictable branches would. Then the
   early-exit scan costs 1.09–2.19× at 8–32 elements, about the same at 4, and wins only at 1–2 elements on
   independent queries (0.88–0.94×).
-- **End to end, nothing moves past the A/A control.** Geometric means of the operation time against `devel`:
+- **End to end, only `count32` in NFT seed 2 moves farther from 1 than the A/A control.** Geometric means of the
+  operation time against `devel`:
 
   | run                           | instances | devel-aa | exit16 | exit32 | count32 | post16 | post8 | post4 |
   | ----------------------------- | --------: | -------: | -----: | -----: | ------: | -----: | ----: | ----: |
@@ -123,14 +125,16 @@ Everything else runs from a checkout of [automata-lib-bench](https://github.com/
 `./inputs`, `./emp-programs`, `./benchmarks` and `./build/versions` from the working directory.
 
 1. In `subjects/mata`, one branch per variant: `git switch --create exp/<variant> 093463b8` and
-   `git am "$record/patches/<variant>.patch"` for `stats`, `exit16`, `exit32`, `count32`, `post16`, `post8` and
-   `post4`; each patch holds the shared base commit and the variant.
+   `git am "$record/patches/<variant>.patch"` for `stats`, `exit16`, `exit32`, `count32`, `post16`, `post8`,
+   `post4`, `back16`, `back32`, `postback32` and `product-fwd-eps`; each patch holds the shared base commit and the
+   variant.
 2. Build the interpreters and the NFT programs of the baseline and every variant (slug = variant name), the
    `RelWithDebInfo` baseline for the profiles, and the A/A copies:
 
    ```sh
    for spec in 093463b8=devel exp/stats=stats exp/exit16=exit16 exp/exit32=exit32 exp/count32=count32 \
-       exp/post16=post16 exp/post8=post8 exp/post4=post4; do
+       exp/post16=post16 exp/post8=post8 exp/post4=post4 exp/back16=back16 exp/back32=back32 \
+       exp/postback32=postback32 exp/product-fwd-eps=product-fwd-eps; do
        ./scripts/build_version.sh mata "${spec%%=*}" "${spec#*=}"
        for p in nft-compose nft-apply nft-project; do
            ./scripts/build_version.sh --program "cc-programs/$p.cc" mata "${spec%%=*}" "${spec#*=}"
@@ -172,13 +176,29 @@ Everything else runs from a checkout of [automata-lib-bench](https://github.com/
    python3 "$record/tools/analyse.py" --min-time 1e-6 devel nft-seed3.jsonl
    ```
 
-5. Microbenchmark, against the installed headers and library of the `devel` build:
+5. Follow-up end to end, with the same memory cap:
+
+   ```sh
+   systemd-run --user --scope --quiet --property=MemoryMax=24G --property=MemorySwapMax=0 --collect sh -c "
+       python3 $record/tools/nft_run.py nft-back.jsonl devel devel-aa back16 back32 postback32 &&
+       python3 $run heavy heavy-back.jsonl devel devel-aa back16 back32 postback32 product-fwd-eps &&
+       python3 $run light light-back.jsonl devel devel-aa back16 back32 postback32 product-fwd-eps"
+   python3 "$record/tools/analyse.py" --min-time 1e-6 devel nft-back.jsonl
+   python3 "$record/tools/analyse.py" devel heavy-back.jsonl light-back.jsonl
+   ```
+
+6. Microbenchmarks, against the installed headers and library of the `devel` build. The second build uses the
+   archived backward scan in place of the count scan:
 
    ```sh
    prefix=build/versions/mata/devel/mata/prefix
-   g++ -std=gnu++23 -O3 -DNDEBUG -I "$prefix/include" "$record/tools/micro.cc" "$prefix/lib64/libmata.a" -o micro
-   for i in 1 2 3; do taskset --cpu-list 3 ./micro > "micro-$i.txt"; done
-   python3 "$record/tools/micro_summary.py" micro-*.txt
+   g++ -std=gnu++23 -O3 -DNDEBUG -I "$prefix/include" "$record/tools/micro.cc" "$prefix/lib64/libmata.a" -o micro-forward
+   for i in 1 2 3; do taskset --cpu-list 3 ./micro-forward > "micro-forward-$i.txt"; done
+   python3 "$record/tools/micro_summary.py" micro-forward-*.txt
+   g++ -std=gnu++23 -O3 -DNDEBUG -DMATA_LINEAR_BACK -I "$prefix/include" "$record/tools/micro.cc" \
+       "$prefix/lib64/libmata.a" -o micro-back
+   for i in 1 2 3; do taskset --cpu-list 3 ./micro-back > "micro-back-$i.txt"; done
+   python3 "$record/tools/micro_summary.py" micro-back-*.txt
    ```
 
 ## Conclusion
@@ -186,9 +206,10 @@ Everything else runs from a checkout of [automata-lib-bench](https://github.com/
 Rejected, for all three containers and every threshold tried. The idea holds in isolation, where a key is equally
 likely anywhere in a short range. Mata's real searches do not look like that. The TACAS'24 programs barely search at
 all, and the NFT programs search mostly for keys at or behind the end of a post, where binary search is cheap and a
-forward scan does the most work. Even there, `std::lower_bound` is at most 2.3% of the time, so no change to it can
-gain much. End to end no variant separates from the A/A control. The two experiments that do move, move in opposite
-directions regardless of the threshold.
+forward scan does the most work. Even there, `std::__lower_bound` accounts for at most 2.3% of the sampled profile;
+that share excludes other lines a change can affect. Only `count32` in NFT seed 2 moves farther from 1 than the A/A
+control, and no variant improves consistently. The two experiments that do move, move in opposite directions
+regardless of the threshold.
 
 Worth revisiting only if a profile shows `std::__lower_bound` (or `Post::find()`) taking a real share of time,
 say 5% or more, on keys spread over posts of up to about 32 entries; [`tools/sample.py`](tools/sample.py) or
@@ -219,9 +240,10 @@ Base `093463b8`, the same machine and runners as above. Patches in [`patches/`](
 | `postback32`      | the same in the posts of delta only                                                           |
 | `product-fwd-eps` | the product's merge stops at the first epsilon itself; no `first_epsilon_it()` scan before it |
 
-- **Microbenchmark** (`micro.cc` with `linear_count` replaced by the backward scan, 3 runs, median): keys at the end
-  of the range (the NFT pattern) take 0.59-0.98× of `std::lower_bound` from 2 to 64 elements; uniformly spread keys
-  0.80-1.06×. In isolation it beats both binary search and the forward scan wherever the NFT programs search.
+- **Microbenchmark** (`micro.cc` built with `MATA_LINEAR_BACK`, 3 runs, median; the `count` columns then report the
+  backward scan): keys at the end of the range (the NFT pattern) take 0.59-0.98× of `std::lower_bound` from 2 to 64
+  elements; uniformly spread keys 0.80-1.06×. In isolation it beats both binary search and the forward scan wherever
+  the NFT programs search.
 - **End to end, NFT** (seed 2, geometric mean vs `devel`, A/A at 0.997-1.002): `back16` 1.001, `back32` 0.999,
   `postback32` 0.996 overall. `nft-apply-language` 0.989-0.990, `nft-apply-literal` 0.976-0.992 (0.01 s in total),
   and `nft-apply-language-backward` again 1.013-1.020 slower, the same split as the forward scans.

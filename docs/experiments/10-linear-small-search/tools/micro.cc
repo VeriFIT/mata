@@ -37,12 +37,18 @@ template <class It, class T, class Less> It linear_exit(It first, const It last,
 	while (first != last && less(*first, v)) { ++first; }
 	return first;
 }
-// No early exit: counts the elements below v, which the compiler can vectorise
-// for plain integers.
+// Default: no early exit, counts the elements below v, which the compiler can vectorise for plain integers.
+// MATA_LINEAR_BACK: the follow-up's early-exit scan from the back, replacing the count scan.
 template <class It, class T, class Less> It linear_count(const It first, const It last, const T& v, Less less) {
+#ifdef MATA_LINEAR_BACK
+	It result{last};
+	while (result != first && !less(*(result - 1), v)) { --result; }
+	return result;
+#else
 	std::ptrdiff_t below{0};
 	for (It it{first}; it != last; ++it) { below += less(*it, v) ? 1 : 0; }
 	return first + below;
+#endif
 }
 
 template <class F> double time_ns(F&& f) {

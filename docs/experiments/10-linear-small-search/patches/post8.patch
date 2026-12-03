@@ -1,4 +1,4 @@
-From 0c5fca4d71d737cf1d6dabdf76a97d5cf51c722f Mon Sep 17 00:00:00 2001
+From 92181d5b3df6c8114ac5a7f2e147b23c5b3036a5 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
 Date: Thu, 3 Dec 2026 07:43:01 +0100
 Subject: [PATCH 1/2] EXPERIMENT utils: Route sorted-container searches through
@@ -7,9 +7,9 @@ Subject: [PATCH 1/2] EXPERIMENT utils: Route sorted-container searches through
 Per-site thresholds MATA_LINEAR_{SET,POST,SMALL}_MAX (0: std::lower_bound, as on devel).
 ---
  include/mata/core/post.hh              |   6 +-
- include/mata/utils/ord-vector.hh       | 107 ++++++++++++++++++++++++-
+ include/mata/utils/ord-vector.hh       | 113 ++++++++++++++++++++++++-
  include/mata/utils/small-ord-vector.hh |   6 +-
- 3 files changed, 109 insertions(+), 10 deletions(-)
+ 3 files changed, 115 insertions(+), 10 deletions(-)
 
 diff --git a/include/mata/core/post.hh b/include/mata/core/post.hh
 index 5c5ad9c83..bcd60a582 100644
@@ -29,10 +29,10 @@ index 5c5ad9c83..bcd60a582 100644
  	}
  }; // class mata::posts::Post.
 diff --git a/include/mata/utils/ord-vector.hh b/include/mata/utils/ord-vector.hh
-index 12bc4e567..eec48475c 100644
+index 12bc4e567..f6385b8cc 100644
 --- a/include/mata/utils/ord-vector.hh
 +++ b/include/mata/utils/ord-vector.hh
-@@ -15,6 +15,100 @@
+@@ -15,6 +15,106 @@
  #include "assert.hh"
  #include "utils.hh"
  
@@ -52,6 +52,7 @@ index 12bc4e567..eec48475c 100644
 +#endif
 +
 +#ifdef MATA_SEARCH_STATS
++	#include <atomic>
 +	#include <bit>
 +	#include <cstdio>
 +	#include <cstdlib>
@@ -74,16 +75,18 @@ index 12bc4e567..eec48475c 100644
 +struct SearchStats {
 +	static constexpr int sites{7};
 +	static constexpr int buckets{80};
-+	unsigned long long calls[sites][buckets]{};
-+	unsigned long long positions[sites][buckets]{};
++	std::atomic<unsigned long long> calls[sites][buckets]{};
++	std::atomic<unsigned long long> positions[sites][buckets]{};
 +	static int bucket(const std::ptrdiff_t n) {
 +		if (n <= 64) { return static_cast<int>(n); }
 +		return std::min(buckets - 1, 65 + static_cast<int>(std::bit_width(static_cast<size_t>(n - 1))) - 7);
 +	}
 +	void record(const SearchSite site, const std::ptrdiff_t n, const std::ptrdiff_t position) {
 +		const int b{bucket(n)};
-+		++calls[static_cast<int>(site)][b];
-+		positions[static_cast<int>(site)][b] += static_cast<unsigned long long>(position);
++		calls[static_cast<int>(site)][b].fetch_add(1, std::memory_order_relaxed);
++		positions[static_cast<int>(site)][b].fetch_add(
++			static_cast<unsigned long long>(position), std::memory_order_relaxed
++		);
 +	}
 +	~SearchStats() {
 +		const char* const path{std::getenv("MATA_SEARCH_STATS")};
@@ -92,7 +95,10 @@ index 12bc4e567..eec48475c 100644
 +		if (out == nullptr) { return; }
 +		for (int s{0}; s < sites; ++s) {
 +			for (int b{0}; b < buckets; ++b) {
-+				if (calls[s][b] != 0) { std::fprintf(out, "%d %d %llu %llu\n", s, b, calls[s][b], positions[s][b]); }
++				const auto count{calls[s][b].load(std::memory_order_relaxed)};
++				if (count != 0) {
++					std::fprintf(out, "%d %d %llu %llu\n", s, b, count, positions[s][b].load(std::memory_order_relaxed));
++				}
 +			}
 +		}
 +		std::fclose(out);
@@ -133,7 +139,7 @@ index 12bc4e567..eec48475c 100644
  namespace mata::utils {
  
  template <class Key, class Allocator = std::allocator<Key>> class OrdVector;
-@@ -74,6 +168,11 @@ template <class Key, class Allocator> class OrdVector {
+@@ -74,6 +174,11 @@ template <class Key, class Allocator> class OrdVector {
    private:
  	// Private data members
  	VectorType vec_;
@@ -145,7 +151,7 @@ index 12bc4e567..eec48475c 100644
  
  	// Private methods
  	bool is_sorted() const { return mata::utils::is_sorted(vec_); }
-@@ -196,7 +295,7 @@ template <class Key, class Allocator> class OrdVector {
+@@ -196,7 +301,7 @@ template <class Key, class Allocator> class OrdVector {
  
  		// An append fast path for keys above the maximum and a branchless lower bound were measured without an
  		//  end-to-end gain: see EXP-1 in docs/experiments/.
@@ -154,7 +160,7 @@ index 12bc4e567..eec48475c 100644
  		bool inserted{false};
  		if (pos == vec_.end() || x < *pos) { // lower_bound gives !(*pos < x), so `x < *pos` is the only way to differ.
  			pos = vec_.insert(pos, x);
-@@ -218,7 +317,7 @@ template <class Key, class Allocator> class OrdVector {
+@@ -218,7 +323,7 @@ template <class Key, class Allocator> class OrdVector {
  	std::pair<iterator, bool> insert(Key&& x) {
  		MATA_EXPENSIVE_ASSERT(is_sorted());
  
@@ -163,7 +169,7 @@ index 12bc4e567..eec48475c 100644
  		bool inserted{false};
  		if (pos == vec_.end() || x < *pos) { // lower_bound gives !(*pos < x), so `x < *pos` is the only way to differ.
  			pos = vec_.insert(pos, std::move(x));
-@@ -279,7 +378,7 @@ template <class Key, class Allocator> class OrdVector {
+@@ -279,7 +384,7 @@ template <class Key, class Allocator> class OrdVector {
  	const_iterator find(const Key& key) const {
  		MATA_EXPENSIVE_ASSERT(is_sorted());
  
@@ -172,7 +178,7 @@ index 12bc4e567..eec48475c 100644
  		if (it == vec_.end() || key < *it) { return vec_.end(); }
  		return it;
  	}
-@@ -287,7 +386,7 @@ template <class Key, class Allocator> class OrdVector {
+@@ -287,7 +392,7 @@ template <class Key, class Allocator> class OrdVector {
  	iterator find(const Key& key) {
  		MATA_EXPENSIVE_ASSERT(is_sorted());
  
@@ -212,8 +218,11 @@ index 89fcd518e..a91cb99b6 100644
  			if (lhs == lhs_end) {
  				union_size += static_cast<size_type>(rhs_end - rhs);
  				break;
+-- 
+2.56.0
 
-From 0466b120e9b6bc4ce04b94609cf4ebae4abb7a56 Mon Sep 17 00:00:00 2001
+
+From 8e63d575d54f657b8f5ab261715cdacf6f4acf6c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
 Date: Thu, 3 Dec 2026 09:17:59 +0100
 Subject: [PATCH 2/2] EXPERIMENT utils: Linear search with early exit up to 8
@@ -224,7 +233,7 @@ Subject: [PATCH 2/2] EXPERIMENT utils: Linear search with early exit up to 8
  1 file changed, 2 insertions(+)
 
 diff --git a/include/mata/utils/ord-vector.hh b/include/mata/utils/ord-vector.hh
-index eec48475c..91df858b8 100644
+index f6385b8cc..370ec1a8c 100644
 --- a/include/mata/utils/ord-vector.hh
 +++ b/include/mata/utils/ord-vector.hh
 @@ -15,6 +15,8 @@
@@ -236,3 +245,6 @@ index eec48475c..91df858b8 100644
  // EXPERIMENT: linear search below a per-site size threshold; 0 keeps std::lower_bound everywhere.
  #ifndef MATA_LINEAR_SET_MAX
  	#define MATA_LINEAR_SET_MAX 0
+-- 
+2.56.0
+

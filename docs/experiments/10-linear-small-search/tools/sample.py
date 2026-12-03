@@ -83,7 +83,12 @@ def main(mode, binary, out_dir):
         for line in rng.sample(lines, min(SAMPLE, len(lines))):
             fields = line.split(";")
             if program is None:
-                args = [fields[0]] + [f for pattern in fields[1:] for f in sorted(glob.glob(pattern))]
+                args = [fields[0]]
+                for pattern in fields[1:]:
+                    matches = sorted(glob.glob(pattern))
+                    if not matches:
+                        print(f"warning: no files match {pattern}", file=sys.stderr)
+                    args += matches
             else:
                 # The variadic inputs (noodler-inter) hold globs; expand them here so every argument is quoted.
                 args = [program] + [f for field in fields for f in (sorted(glob.glob(field)) or [field])]

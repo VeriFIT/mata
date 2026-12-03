@@ -6,8 +6,9 @@ the setup and how to reproduce them.
 ## Searched range sizes
 
 The `stats` build over the seeded samples ([`tools/stats_report.py`](tools/stats_report.py)): calls per site, the
-share of calls on ranges of at most `n` elements, the median size (`<=128`: the bucket (64, 128]), and the mean
-position of the result relative to the range on ranges of 2 to 64 elements (0: the first element, 1: past the last).
+share of calls on ranges of at most `n` elements, the median size (`<=128`: the bucket (64, 128], `>1048576`: the
+open-ended last bucket), and the mean position of the result relative to the range on ranges of 2 to 64 elements
+(0: the first element, 1: past the last).
 
 ### TACAS'24 programs, up to 40 instances per experiment
 
@@ -25,8 +26,8 @@ Experiments without a row (`armc-incl`, `email-filter`, `regexps-det-min`, `nood
 
 ### NFT programs, up to 40 inputs per experiment
 
-The cc-programs repeat an operation shorter than 10 ms in batches (`measure_auto`), so the counts include all the
-repetitions; the size distributions do not depend on them.
+The cc-programs repeat an operation shorter than 10 ms in batches (`measure_auto`), so the counts and distributions
+are repetition-weighted: operations with more repetitions contribute more calls.
 
 | experiment                  | site         |       calls |   <= 4 |   <= 8 |  <= 16 |  <= 32 | median n | position |
 | --------------------------- | ------------ | ----------: | -----: | -----: | -----: | -----: | -------: | -------: |
