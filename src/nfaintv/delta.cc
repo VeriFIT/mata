@@ -127,6 +127,12 @@ void IntervalPost::remove(const Interval interval, const State target) {
 	splice(entries_, static_cast<size_t>(first - entries_.begin()), static_cast<size_t>(last - first), std::move(out));
 }
 
+void IntervalPost::shift(const State offset) {
+	for (Entry& entry : entries_) {
+		for (State& target : entry.targets) { target += offset; }
+	}
+}
+
 bool IntervalPost::check_invariants() const {
 	for (size_t i{0}; i < entries_.size(); ++i) {
 		const Entry& e{entries_[i]};
@@ -138,6 +144,87 @@ bool IntervalPost::check_invariants() const {
 		if (internal::touches(prev.hi, e.lo) && prev.targets == e.targets) { return false; }
 	}
 	return true;
+}
+
+void IntervalPostBuilder::add(const Interval interval, const Targets& targets) {
+	for (const State target : targets) { items_.push_back({interval.lo, interval.hi, target}); }
+}
+
+void IntervalPostBuilder::add(const IntervalPost& post) {
+	for (const IntervalPost::Entry& entry : post.entries()) { add(entry.interval(), entry.targets); }
+}
+
+void IntervalPostBuilder::emit(IntervalPost& post, const uint64_t lo, const uint64_t hi) const {
+	std::vector<IntervalPost::Entry>& entries{post.entries_};
+	if (!entries.empty() && internal::touches(entries.back().hi, lo) &&
+		std::ranges::equal(entries.back().targets, active_)) {
+		entries.back().hi = static_cast<Symbol>(hi);
+	} else {
+		entries.push_back(
+			IntervalPost::Entry{
+				Targets{std::span<const State>{active_}}, static_cast<Symbol>(lo), static_cast<Symbol>(hi)
+			}
+		);
+	}
+}
+
+IntervalPost IntervalPostBuilder::build() {
+	IntervalPost post;
+	std::ranges::sort(items_, [](const Item& lhs, const Item& rhs) {
+		if (lhs.lo != rhs.lo) { return lhs.lo < rhs.lo; }
+		if (lhs.hi != rhs.hi) { return lhs.hi < rhs.hi; }
+		return lhs.target < rhs.target;
+	});
+	// Equal or disjoint intervals, as in one post or in the posts of a minterm alphabet, need no sweep.
+	const bool overlapping{std::ranges::adjacent_find(items_, [](const Item& prev, const Item& item) {
+							   return item.lo == prev.lo ? item.hi != prev.hi : item.lo <= prev.hi;
+						   }) != items_.end()};
+	if (overlapping) {
+		sweep(post);
+	} else {
+		for (size_t first{0}; first < items_.size();) {
+			active_.clear();
+			size_t last{first};
+			for (; last < items_.size() && items_[last].lo == items_[first].lo && items_[last].hi == items_[first].hi;
+				 ++last) {
+				if (active_.empty() || active_.back() != items_[last].target) {
+					active_.push_back(items_[last].target);
+				}
+			}
+			emit(post, items_[first].lo, items_[first].hi);
+			first = last;
+		}
+	}
+	items_.clear();
+	active_.clear();
+	return post;
+}
+
+void IntervalPostBuilder::sweep(IntervalPost& post) {
+	by_end_.assign(items_.begin(), items_.end());
+	std::ranges::sort(by_end_, {}, &Item::hi);
+	const State max_target{std::ranges::max(items_, {}, &Item::target).target};
+	if (active_count_.size() <= max_target) { active_count_.resize(size_t{max_target} + 1, 0); }
+	active_.clear();
+	const size_t size{items_.size()};
+	size_t next_start{0};
+	size_t next_end{0};
+	uint64_t from{0};
+	// Every piece between two consecutive bounds has the targets of the items active over it.
+	while (next_end < size) {
+		const uint64_t end_at{uint64_t{by_end_[next_end].hi} + 1};
+		const uint64_t at{next_start < size ? std::min<uint64_t>(items_[next_start].lo, end_at) : end_at};
+		if (!active_.empty() && from < at) { emit(post, from, at - 1); }
+		for (; next_start < size && items_[next_start].lo == at; ++next_start) {
+			const State target{items_[next_start].target};
+			if (active_count_[target]++ == 0) { active_.insert(std::ranges::upper_bound(active_, target), target); }
+		}
+		for (; next_end < size && uint64_t{by_end_[next_end].hi} + 1 == at; ++next_end) {
+			const State target{by_end_[next_end].target};
+			if (--active_count_[target] == 0) { active_.erase(std::ranges::lower_bound(active_, target)); }
+		}
+		from = at;
+	}
 }
 
 const IntervalPost& Delta::operator[](const State source) const {
@@ -176,11 +263,65 @@ bool Delta::has_self_loop(const State source) const {
 	return std::ranges::any_of((*this)[source].entries(), [&](const Entry& e) { return e.targets.contains(source); });
 }
 
-void Delta::defragment(const BoolVector& is_staying, const std::vector<State>& renaming) {
-	std::vector<IntervalPost> result;
+void Delta::append_shifted(const Delta& other, const State offset) {
+	// Indices, not iterators: @p other may be this relation.
+	const size_t count{other.posts_.size()};
+	allocate(offset);
+	posts_.reserve(size_t{offset} + count);
+	for (size_t source{0}; source < count; ++source) {
+		posts_.push_back(other.posts_[source]);
+		posts_.back().shift(offset);
+	}
+}
+
+void Delta::append_shifted(Delta&& other, const State offset) {
+	allocate(offset);
+	posts_.reserve(size_t{offset} + other.posts_.size());
+	for (IntervalPost& post : other.posts_) {
+		posts_.push_back(std::move(post));
+		posts_.back().shift(offset);
+	}
+	other.posts_.clear();
+}
+
+Delta Delta::reverted(const size_t num_of_states) const {
+	// The reversed transitions are bucketed by their new source, then each bucket is built into a post.
+	std::vector<size_t> bucket_begin(std::max(num_of_states, posts_.size()) + 1, 0);
+	for (const IntervalPost& post : posts_) {
+		for (const Entry& entry : post.entries()) {
+			for (const State target : entry.targets) {
+				if (size_t{target} + 1 >= bucket_begin.size()) { bucket_begin.resize(size_t{target} + 2, 0); }
+				++bucket_begin[size_t{target} + 1];
+			}
+		}
+	}
+	const size_t num_of_sources{bucket_begin.size() - 1};
+	for (size_t source{0}; source < num_of_sources; ++source) { bucket_begin[source + 1] += bucket_begin[source]; }
+	// The reversed transitions: interval and new target.
+	std::vector<std::pair<Interval, State>> moves(bucket_begin.back());
+	std::vector<size_t> next{bucket_begin.begin(), bucket_begin.end() - 1};
+	for (State source{0}; source < posts_.size(); ++source) {
+		for (const Entry& entry : posts_[source].entries()) {
+			for (const State target : entry.targets) { moves[next[target]++] = {entry.interval(), source}; }
+		}
+	}
+	Delta result(num_of_sources);
+	IntervalPostBuilder builder;
+	for (size_t source{0}; source < num_of_sources; ++source) {
+		const size_t begin{bucket_begin[source]};
+		const size_t end{bucket_begin[source + 1]};
+		if (begin == end) { continue; }
+		for (size_t move{begin}; move < end; ++move) { builder.add(moves[move].first, moves[move].second); }
+		result.posts_[source] = builder.build();
+	}
+	return result;
+}
+
+Delta Delta::defragmented(const BoolVector& is_staying, const std::vector<State>& renaming) const {
+	Delta result;
 	for (size_t source{0}; source < posts_.size(); ++source) {
 		if (source >= is_staying.size() || !is_staying[source]) { continue; }
-		IntervalPost post;
+		IntervalPost& post{result.posts_.emplace_back()};
 		for (const Entry& entry : posts_[source].entries()) {
 			Targets renamed;
 			for (const State target : entry.targets) {
@@ -189,9 +330,19 @@ void Delta::defragment(const BoolVector& is_staying, const std::vector<State>& r
 			// The renaming is ascending, so the renamed targets stay sorted.
 			if (!renamed.empty()) { post.append(entry.interval(), std::move(renamed)); }
 		}
-		result.push_back(std::move(post));
 	}
-	posts_ = std::move(result);
+	return result;
+}
+
+void Delta::shrink_to_used() {
+	if (posts_.empty() || !posts_.back().empty()) { return; }
+	size_t used{0};
+	for (size_t source{0}; source < posts_.size(); ++source) {
+		for (const Entry& entry : posts_[source].entries()) {
+			used = std::max({used, source + 1, size_t{entry.targets.back()} + 1});
+		}
+	}
+	posts_.resize(used);
 }
 
 bool Delta::operator==(const Delta& other) const {

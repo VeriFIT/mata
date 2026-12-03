@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <optional>
 #include <random>
 #include <span>
 #include <stdexcept>
@@ -131,6 +132,82 @@ template <typename Map> bool same_keys(const Map& lhs, const Map& rhs) {
 }
 
 bool is_final(const NfaIntv& aut, const State state) { return aut.final.contains(state); }
+
+/// A random automaton over singletons and intervals up to thousands of symbols, some with EPSILON or DONT_CARE.
+NfaIntv native_sample_aut(std::mt19937& rng) {
+	const State num_of_states{1 + static_cast<State>(rng() % 6)};
+	NfaIntv aut{num_of_states};
+	std::uniform_int_distribution<State> states{0, num_of_states - 1};
+	for (size_t i{0}; i < 2 * num_of_states; ++i) {
+		const State source{states(rng)};
+		const State target{states(rng)};
+		if (rng() % 7 == 0) {
+			aut.add_transition(source, Interval{EPSILON}, target);
+			continue;
+		}
+		const Symbol top{rng() % 3 == 0 ? DONT_CARE - 1 : 18};
+		const Symbol lo{static_cast<Symbol>(rng() % (top + 1))};
+		const uint64_t end{uint64_t{lo} + rng() % 1'300};
+		aut.add_transition(source, Interval{lo, static_cast<Symbol>(std::min<uint64_t>(top, end))}, target);
+	}
+	for (State state{0}; state < num_of_states; ++state) {
+		if (rng() % 3 == 0) { aut.final.insert(state); }
+	}
+	if (rng() % 12 == 0) { return aut; }
+	aut.initial.insert(0);
+	if (rng() % 3 == 0) { aut.initial.insert(states(rng)); }
+	return aut;
+}
+
+/// A random deterministic automaton of the same kind.
+NfaIntv native_sample_dfa(std::mt19937& rng) { return intv_alg::determinize_classical(native_sample_aut(rng)); }
+
+std::vector<NfaIntv> native_samples() {
+	std::mt19937 rng{2'026'120};
+	std::vector<NfaIntv> samples{};
+	for (size_t i{0}; i < 60; ++i) { samples.push_back(native_sample_aut(rng)); }
+	NfaIntv empty{};
+	samples.push_back(empty);
+	NfaIntv initial_only{1};
+	initial_only.initial.insert(0);
+	samples.push_back(initial_only);
+	initial_only.final.insert(0);
+	samples.push_back(initial_only);
+	NfaIntv touching{3};
+	touching.initial.insert(0);
+	touching.final.insert(1);
+	touching.add_transition(0, Interval{0, 3}, 1);
+	touching.add_transition(0, Symbol{4}, 2);
+	touching.add_transition(0, Interval{5, 100}, 1);
+	touching.add_transition(1, Interval{DONT_CARE - 3, DONT_CARE}, 1);
+	touching.add_transition(1, Interval{0, 2}, 2);
+	samples.push_back(touching);
+	return samples;
+}
+
+/// The symbols of @p intervals as an alphabet, EPSILON retained as an ordinary letter.
+EnumAlphabet alphabet_of(const std::span<const Interval> intervals) {
+	OrdVector<Symbol> symbols;
+	for (const Interval interval : intervals) {
+		for (uint64_t symbol{interval.lo}; symbol <= interval.hi; ++symbol) {
+			symbols.push_back(static_cast<Symbol>(symbol));
+		}
+	}
+	return EnumAlphabet{symbols};
+}
+
+/// The one-state complete universal automaton over @p interval.
+NfaIntv universal_over(const Interval interval) {
+	NfaIntv aut{1};
+	aut.initial.insert(0);
+	aut.final.insert(0);
+	aut.add_transition(0, interval, 0);
+	return aut;
+}
+
+void check_invariants(const NfaIntv& aut) {
+	for (State state{0}; state < aut.delta.num_of_states(); ++state) { CHECK(aut.delta[state].check_invariants()); }
+}
 
 } // namespace
 
@@ -685,4 +762,161 @@ TEST_CASE("mata::nfaintv::algorithms::reduce_qbf()") {
 	const NfaIntv reduced{reduce_or_skip([&] { return intv_alg::reduce_qbf(aut); })};
 	CHECK(reduced.num_of_states() == nfa_alg::reduce_qbf(aut.to_nfa()).num_of_states());
 	CHECK(same_language(reduced, aut.to_nfa()));
+}
+
+TEST_CASE("mata::nfaintv::algorithms native subset construction against mata on the expansion") {
+	for (const NfaIntv& aut : native_samples()) {
+		const Nfa expanded{aut.to_nfa()};
+
+		SECTION("determinize: identical results, subset maps and discovery order") {
+			std::unordered_map<StateSet, State> intv_map, nfa_map;
+			const NfaIntv classical{intv_alg::determinize_classical(aut, &intv_map)};
+			const Nfa expected{nfa_alg::determinize_classical(expanded, &nfa_map)};
+			CHECK(classical.to_nfa().is_identical(expected));
+			CHECK(intv_map == nfa_map);
+			check_invariants(classical);
+
+			std::vector<std::tuple<State, size_t, StateSet>> intv_seen, nfa_seen;
+			const NfaIntv traced{intv_alg::determinize_classical(
+				aut, nullptr, [&](const NfaIntv& partial, const State state, const StateSet& macrostate) {
+					intv_seen.emplace_back(state, partial.num_of_states(), macrostate);
+					return true;
+				}
+			)};
+			nfa_alg::determinize_classical(
+				expanded, nullptr, [&](const Nfa& partial, const State state, const StateSet& macrostate) {
+					nfa_seen.emplace_back(state, partial.num_of_states(), macrostate);
+					return true;
+				}
+			);
+			CHECK(intv_seen == nfa_seen);
+			CHECK(traced.is_identical(classical));
+
+			intv_map.clear();
+			nfa_map.clear();
+			const NfaIntv russians{intv_alg::determinize_four_russians(aut, {}, &intv_map)};
+			const Nfa expected_russians{nfa_alg::determinize_four_russians(expanded, {}, &nfa_map)};
+			CHECK(russians.to_nfa().is_identical(expected));
+			CHECK(intv_map == nfa_map);
+			CHECK(russians.num_of_states() == expected_russians.num_of_states());
+			CHECK(same_language(russians, expected_russians));
+
+			CHECK(mata::nfaintv::determinize(aut, ParameterMap{{"algorithm", "classical"}}).is_identical(classical));
+			CHECK(
+				mata::nfaintv::determinize(aut, ParameterMap{{"algorithm", "four_russians"}}).is_identical(classical)
+			);
+			CHECK(mata::nfaintv::as_dfa(aut).is_identical(classical));
+			NfaIntv consumed{aut};
+			CHECK(mata::nfaintv::as_dfa(std::move(consumed)).is_identical(classical));
+		}
+
+		SECTION("restrict_to_symbols") {
+			const std::vector<Interval> restriction{{0, 4}, {1'000, 2'000}, Interval{EPSILON}};
+			const OrdVector<Symbol> symbols{alphabet_of(restriction).get_alphabet_symbols()};
+			const NfaIntv restricted{intv_alg::determinize_classical(aut, nullptr, std::nullopt, &restriction)};
+			CHECK(restricted.to_nfa().is_identical(
+				nfa_alg::determinize_classical(expanded, nullptr, std::nullopt, &symbols)
+			));
+			const NfaIntv russians{intv_alg::determinize_four_russians(aut, {}, nullptr, std::nullopt, &restriction)};
+			CHECK(russians.is_identical(restricted));
+			CHECK(
+				mata::nfaintv::determinize(
+					aut, nullptr, std::nullopt, &restriction, ParameterMap{{"algorithm", "classical"}}
+				)
+					.is_identical(restricted)
+			);
+		}
+
+		SECTION("complement") {
+			const std::vector<Interval> alphabet{{0, 4}, {1'000, 2'000}, Interval{EPSILON}};
+			const OrdVector<Symbol> symbols{alphabet_of(alphabet).get_alphabet_symbols()};
+			const OrdVector<Symbol> used{expanded.delta.get_used_symbols()};
+			for (const std::string algorithm : {"classical", "brzozowski"}) {
+				const NfaIntv canned{
+					algorithm == "classical" ? intv_alg::complement_classical(aut, alphabet)
+											 : intv_alg::complement_brzozowski(aut, alphabet)
+				};
+				const Nfa reference{
+					algorithm == "classical" ? nfa_alg::complement_classical(expanded, symbols)
+											 : nfa_alg::complement_brzozowski(expanded, symbols)
+				};
+				CHECK(same_language(canned, reference));
+				CHECK(canned.num_of_states() == reference.num_of_states());
+				check_invariants(canned);
+				const NfaIntv used_complement{
+					algorithm == "classical" ? intv_alg::complement_classical(aut, {})
+											 : intv_alg::complement_brzozowski(aut, {})
+				};
+				CHECK(same_language(
+					used_complement, algorithm == "classical" ? nfa_alg::complement_classical(expanded, used)
+															  : nfa_alg::complement_brzozowski(expanded, used)
+				));
+				const ParameterMap params{{"algorithm", algorithm}};
+				const Nfa expected{mata::nfa::complement(expanded, symbols, params)};
+				const NfaIntv result{mata::nfaintv::complement(aut, alphabet, params)};
+				CHECK(same_language(result, expected));
+				CHECK(result.num_of_states() == expected.num_of_states());
+				NfaIntv consumed{aut};
+				CHECK(mata::nfaintv::complement(std::move(consumed), alphabet, params).is_identical(result));
+				OrdVector<Symbol> ordinary{used};
+				ordinary.erase(EPSILON);
+				CHECK(
+					same_language(mata::nfaintv::complement(aut, {}, params), mata::nfa::complement(expanded, ordinary))
+				);
+			}
+		}
+
+		SECTION("minimize") {
+			for (const std::string algorithm : {"auto", "brzozowski", "hopcroft_nondet"}) {
+				const ParameterMap params{{"algorithm", algorithm}};
+				const NfaIntv result{mata::nfaintv::minimize(aut, params)};
+				const Nfa expected{mata::nfa::minimize(expanded, params)};
+				CHECK(result.num_of_states() == expected.num_of_states());
+				CHECK(same_language(result, expected));
+				check_invariants(result);
+			}
+		}
+
+		SECTION("universality") {
+			const EnumAlphabet used{expanded.delta.get_used_symbols()};
+			Run reference{};
+			const bool expected{nfa_alg::is_universal_antichains(expanded, used, &reference)};
+			using UniversalFn = bool (*)(const NfaIntv&, std::span<const Interval>, Run*);
+			const std::initializer_list<UniversalFn> universal_fns{
+				intv_alg::is_universal_naive, intv_alg::is_universal_antichains
+			};
+			for (const UniversalFn algorithm : universal_fns) {
+				Run cex{};
+				CHECK(algorithm(aut, {}, &cex) == expected);
+				if (expected) {
+					CHECK(cex.word.empty());
+				} else {
+					CHECK(!expanded.is_in_lang(cex.word, true));
+					NfaIntv universe{universal_over(
+						aut.get_used_intervals().empty() ? Interval{0, 0} : aut.get_used_intervals().front()
+					)};
+					for (const Interval interval : aut.get_used_intervals()) {
+						universe.add_transition(0, interval, 0);
+					}
+					CHECK(universe.is_in_lang(cex.word, true));
+				}
+			}
+			const std::optional<Word> word{aut.get_word_from_complement()};
+			CHECK(word.has_value() == expanded.get_word_from_complement(&used).has_value());
+			if (word.has_value()) { CHECK_FALSE(expanded.is_in_lang(*word, true)); }
+		}
+	}
+}
+
+TEST_CASE("mata::nfaintv native determinize of deterministic inputs") {
+	const std::vector<NfaIntv> samples{native_samples()};
+	for (size_t i{0}; i < samples.size(); i += 4) {
+		const NfaIntv deterministic{intv_alg::determinize_classical(samples[i])};
+		const Nfa expanded{deterministic.to_nfa()};
+		std::unordered_map<StateSet, State> intv_map, nfa_map;
+		const NfaIntv result{intv_alg::determinize_classical(deterministic, &intv_map)};
+		CHECK(result.to_nfa().is_identical(nfa_alg::determinize_classical(expanded, &nfa_map)));
+		CHECK(intv_map == nfa_map);
+		CHECK(mata::nfaintv::as_dfa(deterministic).is_identical(deterministic));
+	}
 }

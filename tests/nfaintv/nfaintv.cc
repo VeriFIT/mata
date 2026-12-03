@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <random>
@@ -112,6 +113,44 @@ TEST_CASE("mata::nfaintv::IntervalPost add and remove keep the invariants") {
 			}
 		}
 	}
+}
+
+TEST_CASE("mata::nfaintv::IntervalPostBuilder") {
+	std::mt19937 rng{20'261'204};
+	IntervalPostBuilder builder;
+	for (int trial{0}; trial < 600; ++trial) {
+		// Low symbols, the top of the symbol space with DONT_CARE and EPSILON, and disjoint blocks without a sweep.
+		const Symbol base{trial % 3 == 0 ? EPSILON - 30 : Symbol{0}};
+		const bool blocks{trial % 3 == 2};
+		IntervalPost reference;
+		IntervalPost first;
+		IntervalPost second;
+		const size_t num_of_pairs{rng() % 25};
+		for (size_t i{0}; i < num_of_pairs; ++i) {
+			Interval interval{static_cast<Symbol>(base + rng() % 31)};
+			if (blocks) {
+				const auto block{static_cast<Symbol>(4 * (rng() % 8))};
+				interval = rng() % 2 == 0 ? Interval{block, block + 3} : Interval{block};
+			} else if (rng() % 4 != 0 && interval.lo != EPSILON) {
+				interval.hi = static_cast<Symbol>(std::min<uint64_t>(EPSILON - 1, uint64_t{interval.lo} + rng() % 10));
+			}
+			const auto target{static_cast<State>(rng() % 6)};
+			reference.add(interval, target);
+			// Every pair goes to the builder twice: directly, and through one of two posts united by it.
+			builder.add(interval, target);
+			(rng() % 2 == 0 ? first : second).add(interval, target);
+		}
+		const IntervalPost built{builder.build()};
+		CHECK(built.check_invariants());
+		CHECK(expand(built) == expand(reference));
+		CHECK(built == reference);
+		CHECK(builder.empty());
+
+		builder.add(first);
+		builder.add(second);
+		CHECK(builder.build() == reference);
+	}
+	CHECK(builder.build().empty());
 }
 
 TEST_CASE("mata::nfaintv::Delta") {

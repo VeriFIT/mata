@@ -3,6 +3,7 @@
  */
 
 #include "mata/nfa/nfa.hh"
+#include "mata/nfaintv/algorithms.hh"
 #include "mata/nfaintv/builder.hh"
 #include "mata/nfaintv/nfaintv.hh"
 
@@ -78,6 +79,81 @@ NfaIntv one_symbol(const Symbol lo, const Symbol hi) {
 	aut.final.insert(1);
 	aut.add_transition(0, Interval{lo, hi}, 1);
 	return aut;
+}
+
+/// The labels of the special automata below DONT_CARE, so that the expansions stay small.
+constexpr Symbol SPECIAL_MAX_SYMBOL{99};
+
+/**
+ * @brief A random automaton, possibly empty, with the labels the native operations must keep apart: wide, adjacent
+ *  and overlapping intervals, singletons, @c DONT_CARE next to an ordinary interval ending below it, and @c EPSILON.
+ */
+NfaIntv random_special_aut(std::mt19937& rng) {
+	const size_t num_of_states{rng() % 7};
+	NfaIntv aut{num_of_states};
+	if (num_of_states == 0) { return aut; }
+	const size_t num_of_transitions{rng() % (4 * num_of_states + 1)};
+	for (size_t i{0}; i < num_of_transitions; ++i) {
+		const auto source{static_cast<State>(rng() % num_of_states)};
+		const auto target{static_cast<State>(rng() % num_of_states)};
+		const auto lo{static_cast<Symbol>(rng() % 40)};
+		const auto block{static_cast<Symbol>(10 * (rng() % 4))};
+		switch (rng() % 6) {
+			case 0:
+				aut.add_transition(source, Interval{EPSILON}, target);
+				break;
+			case 1:
+				aut.add_transition(source, Interval{DONT_CARE}, target);
+				break;
+			case 2:
+				aut.add_transition(source, Interval{DONT_CARE - 3, DONT_CARE - 1}, target);
+				break;
+			case 3:
+				aut.add_transition(source, Interval{lo, static_cast<Symbol>(lo + rng() % 60)}, target);
+				break;
+			case 4:
+				aut.add_transition(source, Interval{block, block + 9}, target);
+				break;
+			default:
+				aut.add_transition(source, static_cast<Symbol>(rng() % (SPECIAL_MAX_SYMBOL + 1)), target);
+				break;
+		}
+	}
+	for (State state{0}; state < num_of_states; ++state) {
+		if (rng() % 3 == 0) { aut.initial.insert(state); }
+		if (rng() % 3 == 0) { aut.final.insert(state); }
+	}
+	return aut;
+}
+
+/// Every symbol of the special automata but EPSILON.
+OrdVector<Symbol> special_symbols() {
+	OrdVector<Symbol> symbols{};
+	for (Symbol symbol{0}; symbol <= SPECIAL_MAX_SYMBOL; ++symbol) { symbols.insert(symbol); }
+	for (Symbol symbol{DONT_CARE - 3}; symbol <= DONT_CARE; ++symbol) { symbols.insert(symbol); }
+	return symbols;
+}
+
+/// A random deterministic automaton complete over @c special_symbols().
+NfaIntv random_special_complete_dfa(std::mt19937& rng) {
+	Nfa dfa{nfa::determinize(nfa::remove_epsilon(random_special_aut(rng).to_nfa()))};
+	dfa.make_complete(special_symbols());
+	return NfaIntv::from_nfa(dfa);
+}
+
+/// Are the posts of @p aut valid, and is @p aut @p expected, state numbers and number of states included?
+bool same_automaton(const NfaIntv& aut, const Nfa& expected) {
+	for (State state{0}; state < aut.delta.num_of_states(); ++state) {
+		if (!aut.delta[state].check_invariants()) { return false; }
+	}
+	return aut.num_of_states() == expected.num_of_states() && aut.is_identical(NfaIntv::from_nfa(expected));
+}
+
+/// The result of @p is_complete, or nothing when it throws because a transition symbol is outside the alphabet.
+template <typename IsComplete> std::optional<bool> completeness(IsComplete&& is_complete) {
+	try {
+		return is_complete();
+	} catch (const std::runtime_error&) { return std::nullopt; }
 }
 
 } // namespace
@@ -654,4 +730,119 @@ TEST_CASE("mata::nfaintv::operator<<") {
 	std::ostringstream stream{};
 	stream << aut;
 	CHECK(stream.str() == print_to_mata(aut));
+}
+
+TEST_CASE("mata::nfaintv::symbol-blind operations on special labels") {
+	std::mt19937 rng{20};
+	const std::vector<Interval> special_alphabet{
+		Interval{0, SPECIAL_MAX_SYMBOL}, Interval{DONT_CARE - 3, DONT_CARE - 1}, Interval{DONT_CARE}
+	};
+	const OrdVector<Symbol> symbols{special_symbols()};
+	for (int trial{0}; trial < 400; ++trial) {
+		const NfaIntv lhs{random_special_aut(rng)};
+		const NfaIntv rhs{trial % 5 == 0 ? NfaIntv{} : random_special_aut(rng)};
+		const Nfa lhs_nfa{lhs.to_nfa()};
+		const Nfa rhs_nfa{rhs.to_nfa()};
+
+		CHECK(same_automaton(union_nondet(lhs, rhs), nfa::union_nondet(lhs_nfa, rhs_nfa)));
+		NfaIntv consumed_lhs{lhs};
+		NfaIntv consumed_rhs{rhs};
+		CHECK(same_automaton(
+			union_nondet(std::move(consumed_lhs), std::move(consumed_rhs)), nfa::union_nondet(lhs_nfa, rhs_nfa)
+		));
+		CHECK(same_automaton(revert(lhs), nfa::revert(lhs_nfa)));
+		for (const Symbol epsilon : {EPSILON, DONT_CARE, Symbol{15}, Symbol{0}}) {
+			CHECK(same_automaton(remove_epsilon(lhs, epsilon), nfa::remove_epsilon(lhs_nfa, epsilon)));
+		}
+
+		StateRenaming renaming{};
+		StateRenaming expected_renaming{};
+		CHECK(same_automaton(trim(lhs, &renaming), nfa::trim(lhs_nfa, &expected_renaming)));
+		CHECK(renaming == expected_renaming);
+		mata::utils::SparseSet<State> initial_states{};
+		mata::utils::SparseSet<State> final_states{};
+		for (State state{0}; state < lhs.num_of_states(); ++state) {
+			if (rng() % 2 == 0) { initial_states.insert(state); }
+			if (rng() % 2 == 0) { final_states.insert(state); }
+		}
+		CHECK(same_automaton(
+			trim(lhs, &renaming, std::cref(initial_states), std::cref(final_states)),
+			nfa::trim(lhs_nfa, &expected_renaming, std::cref(initial_states), std::cref(final_states))
+		));
+		CHECK(renaming == expected_renaming);
+
+		for (const bool use_epsilon : {false, true}) {
+			StateRenaming lhs_renaming{};
+			StateRenaming rhs_renaming{};
+			StateRenaming expected_lhs_renaming{};
+			StateRenaming expected_rhs_renaming{};
+			const Nfa expected{
+				nfa::concatenate(lhs_nfa, rhs_nfa, use_epsilon, &expected_lhs_renaming, &expected_rhs_renaming)
+			};
+			CHECK(same_automaton(concatenate(lhs, rhs, use_epsilon, &lhs_renaming, &rhs_renaming), expected));
+			CHECK(lhs_renaming == expected_lhs_renaming);
+			CHECK(rhs_renaming == expected_rhs_renaming);
+			NfaIntv moved_lhs{lhs};
+			CHECK(same_automaton(concatenate(std::move(moved_lhs), rhs, use_epsilon), expected));
+			CHECK(moved_lhs.num_of_states() == 0);
+			moved_lhs = lhs;
+			NfaIntv moved_rhs{rhs};
+			CHECK(same_automaton(concatenate(std::move(moved_lhs), std::move(moved_rhs), use_epsilon), expected));
+			CHECK(moved_rhs.num_of_states() == 0);
+			NfaIntv aliased{lhs};
+			CHECK(same_automaton(
+				concatenate(std::move(aliased), std::move(aliased), use_epsilon),
+				nfa::concatenate(lhs_nfa, lhs_nfa, use_epsilon)
+			));
+			// An ordinary symbol, also one inside an interval, as the connecting epsilon.
+			for (const Symbol epsilon : {Symbol{15}, DONT_CARE}) {
+				CHECK(same_automaton(
+					algorithms::concatenate_eps(lhs, rhs, epsilon, use_epsilon, &lhs_renaming, &rhs_renaming),
+					nfa::algorithms::concatenate_eps(
+						lhs_nfa, rhs_nfa, epsilon, use_epsilon, &expected_lhs_renaming, &expected_rhs_renaming
+					)
+				));
+				CHECK(lhs_renaming == expected_lhs_renaming);
+				CHECK(rhs_renaming == expected_rhs_renaming);
+			}
+		}
+		CHECK(same_automaton(NfaIntv{lhs}.concatenate(rhs), Nfa{lhs_nfa}.concatenate(rhs_nfa)));
+		NfaIntv self{lhs};
+		self.concatenate(self);
+		CHECK(same_automaton(self, Nfa{lhs_nfa}.concatenate(lhs_nfa)));
+		for (unsigned power{0}; power <= 3; ++power) {
+			CHECK(same_automaton(concatenate_nth_power(lhs, power), nfa::concatenate_nth_power(lhs_nfa, power)));
+		}
+
+		for (const std::optional<Symbol> first_epsilon :
+			 {std::optional<Symbol>{}, std::optional<Symbol>{EPSILON}, std::optional<Symbol>{DONT_CARE},
+			  std::optional<Symbol>{15}, std::optional<Symbol>{0}}) {
+			CHECK(lhs.get_word(first_epsilon) == lhs_nfa.get_word(first_epsilon));
+			CHECK(lhs.get_shortest_word(first_epsilon) == lhs_nfa.get_shortest_word(first_epsilon));
+		}
+
+		CHECK(completeness([&] { return lhs.is_complete(); }) == completeness([&] { return lhs_nfa.is_complete(); }));
+		CHECK(completeness([&] { return lhs.is_complete(special_alphabet); }) == completeness([&] {
+				  return lhs_nfa.is_complete(symbols);
+			  }));
+		const NfaIntv lhs_dfa{random_special_complete_dfa(rng)};
+		const NfaIntv rhs_dfa{random_special_complete_dfa(rng)};
+		CHECK(lhs_dfa.is_complete(special_alphabet) == lhs_dfa.to_nfa().is_complete(symbols));
+		CHECK(lhs_dfa.is_complete() == lhs_dfa.to_nfa().is_complete());
+		const Nfa lhs_dfa_nfa{lhs_dfa.to_nfa()};
+		const Nfa rhs_dfa_nfa{rhs_dfa.to_nfa()};
+		// Determinizing an automaton without initial states gives none, which is no deterministic automaton.
+		if (lhs_dfa_nfa.is_deterministic() && rhs_dfa_nfa.is_deterministic()) {
+			CHECK(
+				same_automaton(union_det_complete(lhs_dfa, rhs_dfa), nfa::union_det_complete(lhs_dfa_nfa, rhs_dfa_nfa))
+			);
+		} else {
+			CHECK_THROWS_AS(union_det_complete(lhs_dfa, rhs_dfa), std::invalid_argument);
+		}
+	}
+
+	NfaIntv incomplete{one_symbol(0, 10)};
+	incomplete.add_transition(1, Interval{0, 9}, 1);
+	CHECK_THROWS_AS(union_det_complete(incomplete, incomplete), std::invalid_argument);
+	CHECK_THROWS_AS(incomplete.is_complete(std::vector<Interval>{Interval{0, 9}}), std::runtime_error);
 }

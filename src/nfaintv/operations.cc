@@ -1,11 +1,13 @@
 /** @file
- * @brief Operations on interval NFAs. Products and antichain inclusion run on the intervals; the other operations run
- *  on @c mata::nfa::Nfa through an @c AlphabetPartition.
+ * @brief Operations on interval NFAs. Products, antichain inclusion, symbol-blind operations, determinization and
+ *  complement run on the intervals; the other operations run on @c mata::nfa::Nfa through an @c AlphabetPartition.
  */
 
 #include "mata/nfaintv/algorithms.hh"
 #include "mata/nfaintv/builder.hh"
 #include "mata/nfaintv/nfaintv.hh"
+
+#include "subset-construction.hh"
 
 #include <stdexcept>
 #include <string>
@@ -33,14 +35,35 @@ void write_run(const AlphabetPartition& partition, Run numbered, Run& run) {
 	run.path = std::move(numbered.path);
 }
 
-/// The numbers of @p alphabet, or of the ordinary symbols @p numbered uses when @p alphabet is empty.
-utils::OrdVector<Symbol> complement_symbols(
-	const AlphabetPartition& partition, const std::span<const Interval> alphabet, const Nfa& numbered
-) {
-	if (!alphabet.empty()) { return partition.to_symbols(alphabet); }
-	utils::OrdVector<Symbol> used{numbered.delta.get_used_symbols()};
-	used.erase(EPSILON);
+/// The alphabet of a complement: @p alphabet, or the ordinary intervals used by @p aut when it is empty.
+std::vector<Interval> complement_alphabet(const NfaIntv& aut, const std::span<const Interval> alphabet) {
+	if (!alphabet.empty()) { return internal::normalized({alphabet.begin(), alphabet.end()}); }
+	std::vector<Interval> used{aut.get_used_intervals()};
+	if (!used.empty() && used.back().is_epsilon()) { used.pop_back(); }
 	return used;
+}
+
+/// Is the classical complement selected by @p params rather than Brzozowski's? Throws as mata for other values.
+bool is_classical_complement(const ParameterMap& params) {
+	if (!utils::haskey(params, "algorithm")) {
+		throw std::runtime_error(
+			"complement requires setting the \"algorithm\" key in the \"params\" argument; "
+			"received: " +
+			utils::to_string(params)
+		);
+	}
+	const std::string& algorithm{params.at("algorithm")};
+	if (algorithm == "classical") { return true; }
+	if (algorithm == "brzozowski") { return false; }
+	throw std::runtime_error("complement received an unknown value of the \"algorithm\" key: " + algorithm);
+}
+
+/// Do @p params select a determinization without reduction, which runs on the intervals?
+bool is_native_determinization(const ParameterMap& params) {
+	if (!utils::haskey(params, "algorithm")) { return false; }
+	const std::string& algorithm{params.at("algorithm")};
+	return (algorithm == "classical" || algorithm == "four_russians") &&
+		   (!utils::haskey(params, "reduction") || params.at("reduction") == "none");
 }
 
 /// The numbers of @p alphabet as an alphabet, if it is not empty: @c nullptr stands for the used symbols.
@@ -77,31 +100,34 @@ const NfaIntv& epsilon_free(const NfaIntv& aut, NfaIntv& storage) {
 using namespace mata::nfaintv;
 
 NfaIntv mata::nfaintv::union_nondet(const NfaIntv& lhs, const NfaIntv& rhs) {
-	const AlphabetPartition partition{{lhs, rhs}};
-	return partition.from_nfa(nfa::union_nondet(partition.to_nfa(lhs), partition.to_nfa(rhs)));
+	NfaIntv result{lhs};
+	result.unite_nondet_with(rhs);
+	return result;
 }
 
 NfaIntv mata::nfaintv::union_nondet(NfaIntv&& lhs, const NfaIntv& rhs) {
-	const AlphabetPartition partition{{lhs, rhs}};
-	Nfa numbered_lhs{partition.to_nfa(lhs)};
-	const Nfa numbered_rhs{partition.to_nfa(rhs)};
-	// Both operands are numbered before, so an aliased rhs is not lost.
-	lhs.clear();
-	return partition.from_nfa(nfa::union_nondet(std::move(numbered_lhs), numbered_rhs));
+	// Aliased operands: snapshot `rhs` before `lhs` is consumed.
+	if (&lhs == &rhs) { return union_nondet(std::move(lhs), NfaIntv{rhs}); }
+	NfaIntv result{std::move(lhs)};
+	result.unite_nondet_with(rhs);
+	return result;
 }
 
 NfaIntv mata::nfaintv::union_nondet(NfaIntv&& lhs, NfaIntv&& rhs) {
-	const AlphabetPartition partition{{lhs, rhs}};
-	Nfa numbered_lhs{partition.to_nfa(lhs)};
-	Nfa numbered_rhs{partition.to_nfa(rhs)};
-	lhs.clear();
-	rhs.clear();
-	return partition.from_nfa(nfa::union_nondet(std::move(numbered_lhs), std::move(numbered_rhs)));
+	if (&lhs == &rhs) { return union_nondet(std::move(lhs), NfaIntv{rhs}); }
+	NfaIntv result{std::move(lhs)};
+	result.unite_nondet_with(std::move(rhs));
+	return result;
 }
 
 NfaIntv mata::nfaintv::union_det_complete(const NfaIntv& lhs, const NfaIntv& rhs) {
-	const AlphabetPartition partition{{lhs, rhs}};
-	return partition.from_nfa(nfa::union_det_complete(partition.to_nfa(lhs), partition.to_nfa(rhs)));
+	if (!lhs.is_deterministic() || !rhs.is_deterministic()) {
+		throw std::invalid_argument{"union_det_complete requires deterministic automata."};
+	}
+	if (!lhs.is_complete() || !rhs.is_complete()) {
+		throw std::invalid_argument{"union_det_complete requires complete automata."};
+	}
+	return product(lhs, rhs, ProductFinalStateCondition::Or, EPSILON);
 }
 
 NfaIntv mata::nfaintv::product(
@@ -216,12 +242,7 @@ NfaIntv mata::nfaintv::concatenate(
 	StateRenaming* const lhs_state_renaming,
 	StateRenaming* const rhs_state_renaming
 ) {
-	const AlphabetPartition partition{{lhs, rhs}};
-	return partition.from_nfa(
-		nfa::concatenate(
-			partition.to_nfa(lhs), partition.to_nfa(rhs), use_epsilon, lhs_state_renaming, rhs_state_renaming
-		)
-	);
+	return algorithms::concatenate_eps(lhs, rhs, EPSILON, use_epsilon, lhs_state_renaming, rhs_state_renaming);
 }
 
 NfaIntv mata::nfaintv::concatenate(
@@ -231,12 +252,8 @@ NfaIntv mata::nfaintv::concatenate(
 	StateRenaming* const lhs_state_renaming,
 	StateRenaming* const rhs_state_renaming
 ) {
-	const AlphabetPartition partition{{lhs, rhs}};
-	Nfa numbered_lhs{partition.to_nfa(lhs)};
-	const Nfa numbered_rhs{partition.to_nfa(rhs)};
-	lhs.clear();
-	return partition.from_nfa(
-		nfa::concatenate(std::move(numbered_lhs), numbered_rhs, use_epsilon, lhs_state_renaming, rhs_state_renaming)
+	return algorithms::concatenate_eps(
+		std::move(lhs), rhs, EPSILON, use_epsilon, lhs_state_renaming, rhs_state_renaming
 	);
 }
 
@@ -247,44 +264,55 @@ NfaIntv mata::nfaintv::concatenate(
 	StateRenaming* const lhs_state_renaming,
 	StateRenaming* const rhs_state_renaming
 ) {
-	const AlphabetPartition partition{{lhs, rhs}};
-	Nfa numbered_lhs{partition.to_nfa(lhs)};
-	Nfa numbered_rhs{partition.to_nfa(rhs)};
-	lhs.clear();
-	rhs.clear();
-	return partition.from_nfa(
-		nfa::concatenate(
-			std::move(numbered_lhs), std::move(numbered_rhs), use_epsilon, lhs_state_renaming, rhs_state_renaming
-		)
+	return algorithms::concatenate_eps(
+		std::move(lhs), std::move(rhs), EPSILON, use_epsilon, lhs_state_renaming, rhs_state_renaming
 	);
 }
 
-NfaIntv mata::nfaintv::concatenate_nth_power(NfaIntv nfa_to_concatenate, const unsigned power) {
-	const AlphabetPartition partition{{nfa_to_concatenate}};
-	Nfa numbered{partition.to_nfa(nfa_to_concatenate)};
-	nfa_to_concatenate.clear();
-	return partition.from_nfa(nfa::concatenate_nth_power(std::move(numbered), power));
+NfaIntv mata::nfaintv::concatenate_nth_power(NfaIntv nfa_to_concatenate, unsigned power) {
+	if (power == 0) { return builder::create_empty_string_nfa(); }
+	// Exponentiation by squaring, as mata::nfa::concatenate_nth_power().
+	NfaIntv result{builder::create_empty_string_nfa()};
+	NfaIntv base{std::move(nfa_to_concatenate)};
+	while (power > 0) {
+		if ((power & 1U) != 0) { result.concatenate(base); }
+		power >>= 1;
+		if (power != 0) { base.concatenate(base); }
+	}
+	return result;
 }
 
 NfaIntv mata::nfaintv::complement(
 	const NfaIntv& aut, const std::span<const Interval> alphabet, const ParameterMap& params
 ) {
-	const AlphabetPartition partition{{aut}, alphabet};
-	const Nfa numbered{partition.to_nfa(aut)};
-	return partition.from_nfa(nfa::complement(numbered, complement_symbols(partition, alphabet, numbered), params));
+	const std::vector<Interval> symbols{complement_alphabet(aut, alphabet)};
+	if (is_classical_complement(params)) { return internal::complement_classical(aut, symbols); }
+	return internal::complement_brzozowski(aut, symbols);
 }
 
 NfaIntv mata::nfaintv::complement(NfaIntv&& aut, const std::span<const Interval> alphabet, const ParameterMap& params) {
-	const AlphabetPartition partition{{aut}, alphabet};
-	Nfa numbered{partition.to_nfa(aut)};
+	const std::vector<Interval> symbols{complement_alphabet(aut, alphabet)};
+	NfaIntv result{
+		is_classical_complement(params) ? internal::complement_classical(std::move(aut), symbols)
+										: internal::complement_brzozowski(aut, symbols)
+	};
 	aut.clear();
-	const utils::OrdVector<Symbol> symbols{complement_symbols(partition, alphabet, numbered)};
-	return partition.from_nfa(nfa::complement(std::move(numbered), symbols, params));
+	return result;
 }
 
 NfaIntv mata::nfaintv::minimize(const NfaIntv& aut, const ParameterMap& params) {
-	const AlphabetPartition partition{{aut}};
-	return partition.from_nfa(nfa::minimize(partition.to_nfa(aut), params));
+	if (!utils::haskey(params, "algorithm")) {
+		throw std::runtime_error(
+			"minimize requires setting the \"algorithm\" key in the \"params\" argument; "
+			"received: " +
+			utils::to_string(params)
+		);
+	}
+	const std::string& algorithm{params.at("algorithm")};
+	if (algorithm == "auto" || algorithm == "hopcroft_nondet") { return algorithms::minimize_hopcroft_nondet(aut); }
+	if (algorithm == "brzozowski") { return algorithms::minimize_brzozowski(aut); }
+	if (algorithm == "hopcroft") { return algorithms::minimize_hopcroft(aut); }
+	throw std::runtime_error("minimize received an unknown value of the \"algorithm\" key: " + algorithm);
 }
 
 NfaIntv mata::nfaintv::collapse_by_length(const NfaIntv& aut, const size_t length, const ParameterMap& params) {
@@ -339,6 +367,10 @@ NfaIntv mata::nfaintv::determinize(
 	const std::vector<Interval>* const restrict_to_symbols,
 	const ParameterMap& params
 ) {
+	// The classical construction gives four russians' DFA up to the numbering of the states.
+	if (is_native_determinization(params)) {
+		return internal::determinize(aut, subset_map, macrostate_discover, restrict_to_symbols);
+	}
 	const AlphabetPartition partition{
 		{aut},
 		restrict_to_symbols != nullptr ? std::span<const Interval>{*restrict_to_symbols} : std::span<const Interval>{}
@@ -359,16 +391,11 @@ NfaIntv mata::nfaintv::determinize(
 	);
 }
 
-NfaIntv mata::nfaintv::as_dfa(const NfaIntv& aut) {
-	const AlphabetPartition partition{{aut}};
-	return partition.from_nfa(nfa::as_dfa(partition.to_nfa(aut)));
-}
+NfaIntv mata::nfaintv::as_dfa(const NfaIntv& aut) { return aut.is_deterministic() ? aut : determinize(aut); }
 
 NfaIntv mata::nfaintv::as_dfa(NfaIntv&& aut) {
-	const AlphabetPartition partition{{aut}};
-	Nfa numbered{partition.to_nfa(aut)};
-	aut.clear();
-	return partition.from_nfa(nfa::as_dfa(std::move(numbered)));
+	if (aut.is_deterministic()) { return std::move(aut); }
+	return determinize(aut);
 }
 
 NfaIntv mata::nfaintv::reduce(const NfaIntv& aut, StateRenaming* const state_renaming, const ParameterMap& params) {
@@ -432,14 +459,17 @@ bool mata::nfaintv::are_equivalent(const NfaIntv& lhs, const NfaIntv& rhs, const
 }
 
 NfaIntv mata::nfaintv::revert(const NfaIntv& aut) {
-	const AlphabetPartition partition{{aut}};
-	return partition.from_nfa(nfa::revert(partition.to_nfa(aut)));
+	NfaIntv result{};
+	result.delta = aut.delta.reverted(aut.num_of_states());
+	result.initial = aut.final;
+	result.final = aut.initial;
+	return result;
 }
 
 NfaIntv mata::nfaintv::remove_epsilon(const NfaIntv& aut, const Symbol epsilon) {
-	const Interval epsilon_interval{epsilon};
-	const AlphabetPartition partition{{aut}, std::span<const Interval>{&epsilon_interval, 1}};
-	return partition.from_nfa(nfa::remove_epsilon(partition.to_nfa(aut), partition.number(epsilon)));
+	NfaIntv result{aut};
+	result.remove_epsilon(epsilon);
+	return result;
 }
 
 std::optional<mata::Word>
@@ -458,8 +488,34 @@ NfaIntv mata::nfaintv::trim(
 	const std::optional<std::reference_wrapper<const utils::SparseSet<State>>> initial_states,
 	const std::optional<std::reference_wrapper<const utils::SparseSet<State>>> final_states
 ) {
-	const AlphabetPartition partition{{aut}};
-	return partition.from_nfa(nfa::trim(partition.to_nfa(aut), state_renaming, initial_states, final_states));
+	const utils::SparseSet<State>& used_initial{initial_states.has_value() ? initial_states->get() : aut.initial};
+	const utils::SparseSet<State>& used_final{final_states.has_value() ? final_states->get() : aut.final};
+	const BoolVector useful_states{aut.get_useful_states(used_initial, used_final)};
+	std::vector<State> renaming(useful_states.size());
+	for (State new_state{0}, orig_state{0}; orig_state < useful_states.size(); ++orig_state) {
+		if (useful_states[orig_state]) { renaming[orig_state] = new_state++; }
+	}
+
+	// Built from the useful states, as mata::nfa::trim(): copying and trimming in place copies every transition.
+	NfaIntv result{};
+	result.delta = aut.delta.defragmented(useful_states, renaming);
+	result.initial = used_initial;
+	result.final = used_final;
+	const auto is_state_useful{[&](const State state) { return state < useful_states.size() && useful_states[state]; }};
+	const auto rename_state{[&](const State state) { return renaming[state]; }};
+	for (utils::SparseSet<State>* const states : {&result.initial, &result.final}) {
+		states->filter(is_state_useful);
+		states->rename(rename_state);
+		states->truncate();
+	}
+	if (state_renaming != nullptr) {
+		state_renaming->clear();
+		state_renaming->reserve(useful_states.size());
+		for (State state{0}; state < useful_states.size(); ++state) {
+			if (useful_states[state]) { (*state_renaming)[state] = renaming[state]; }
+		}
+	}
+	return result;
 }
 
 std::ostream& mata::nfaintv::operator<<(std::ostream& os, const NfaIntv& nfa) {
