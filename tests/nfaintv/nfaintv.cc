@@ -3,6 +3,7 @@
  */
 
 #include "mata/nfa/nfa.hh"
+#include "mata/applications/strings.hh"
 #include "mata/nfaintv/nfaintv.hh"
 
 #include <catch2/catch_test_macros.hpp>
@@ -210,4 +211,23 @@ TEST_CASE("mata::nfaintv::AlphabetPartition") {
 	const mata::nfa::Nfa numbered{partition.to_nfa(rhs)};
 	CHECK(numbered.delta.num_of_transitions() == 3); // 2, 3 and EPSILON.
 	CHECK(partition.from_nfa(numbered).is_identical(rhs));
+}
+
+TEST_CASE("mata::nfaintv string helpers preserve concrete helper semantics") {
+	NfaIntv aut{2, {0}, {1}};
+	aut.add_transition(0, {'a', 'c'}, 1);
+	mata::nfa::Nfa widened{aut.to_nfa()};
+	CHECK(
+		mata::applications::strings::get_accepted_symbols(aut) ==
+		mata::applications::strings::get_accepted_symbols(widened)
+	);
+	CHECK_FALSE(mata::applications::strings::is_lang_eps(aut));
+	aut.add_transition(1, Interval{EPSILON}, 1);
+	widened.delta.add(1, mata::EPSILON, 1);
+	CHECK(mata::applications::strings::get_word_lengths(aut) == mata::applications::strings::get_word_lengths(widened));
+	CHECK(mata::applications::strings::get_word_lengths(aut) == std::set<std::pair<int, int>>{{1, 1}});
+
+	NfaIntv epsilon_only{2, {0}, {0}};
+	epsilon_only.add_transition(0, {'a', 'c'}, 1);
+	CHECK(mata::applications::strings::is_lang_eps(epsilon_only));
 }
