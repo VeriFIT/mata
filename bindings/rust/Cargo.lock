@@ -544,6 +544,7 @@ dependencies = [
 name = "mata-lazy"
 version = "0.1.0"
 dependencies = [
+ "bit-set",
  "hashbrown",
  "indexmap",
  "parking_lot",

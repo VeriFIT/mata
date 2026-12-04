@@ -9,6 +9,7 @@ use parking_lot::Mutex;
 use rustc_hash::{FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
+use crate::combinations::AcceptanceCombinationIter;
 use crate::engine;
 use crate::ids::{Id, LeafId, NodeId};
 use crate::leaf::Leaf;
@@ -685,6 +686,52 @@ impl Formula {
 			witness,
 			bounded,
 			stats: engine.stats(),
+		})
+	}
+
+	/// The combinations of `terms` that words are accepted by exactly, found lazily in the order of their witnesses.
+	/// Each witness is the shortlex-least word of its combination, in the order of [`shortlex`](Options::shortlex).
+	/// Without a `domain`, the words without padding count, and those with padding that a term accepts. With one, only
+	/// its words count, and its symbols join the terms' alphabets, as a leaf's do. With
+	/// [`max_length`](Options::max_length), only the words of at most that many steps count. Listing every combination
+	/// costs as much as the product of the terms' subset constructions, so stopping early saves the rest of the search.
+	///
+	/// ```
+	/// # #[cfg(feature = "regex")] {
+	/// use mata_lazy::{Formula, Options, Symbol};
+	/// use mata_lazy::regex::Regex;
+	///
+	/// let mut formula = Formula::new();
+	/// let starts_with_a = formula.leaf(&Regex::new("a.*")?)?;
+	/// let ends_with_b = formula.leaf(&Regex::new(".*b")?)?;
+	/// let terms = [starts_with_a, ends_with_b];
+	/// let combinations = formula.acceptance_combinations(&terms, None, &Options::new().shortlex(*b"ab"))?;
+	/// let found = combinations
+	///     .map(|combination| {
+	///         let combination = combination?;
+	///         Ok((combination.accepted.iter().collect(), combination.witness.tape(0).unwrap_or_default()))
+	///     })
+	///     .collect::<Result<Vec<(Vec<usize>, Vec<Symbol>)>, mata_lazy::Error>>()?;
+	/// let word = |bytes: &[u8]| bytes.iter().copied().map(Symbol::from).collect::<Vec<_>>();
+	/// assert_eq!(found[0], (vec![], word(b"")));
+	/// assert!(found.contains(&(vec![0, 1], word(b"ab"))));
+	/// # }
+	/// # Ok::<(), Box<dyn std::error::Error>>(())
+	/// ```
+	///
+	/// # Errors
+	///
+	/// [`ForeignTerm`](Error::ForeignTerm), [`Arity`](Error::Arity) for terms of different arities, and the errors of
+	/// [`check`](Formula::check) for `options`. The iterator yields the limit errors of `options`.
+	pub fn acceptance_combinations(
+		&self,
+		terms: &[Term],
+		domain: Option<Term>,
+		options: &Options,
+	) -> Result<AcceptanceCombinationIter<'_>, Error> {
+		Ok(AcceptanceCombinationIter {
+			search: engine::CombinationSearch::new(self, terms, domain, options)?,
+			done: false,
 		})
 	}
 

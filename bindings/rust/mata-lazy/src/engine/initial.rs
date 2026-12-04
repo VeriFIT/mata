@@ -44,7 +44,7 @@ impl Engine<'_> {
 			Op::Intersection(a, b) | Op::Sync(a, b, _) | Op::Diagonal(a, b) => {
 				self.initial_count(a).saturating_mul(self.initial_count(b))
 			}
-			Op::Complement(_) => 1,
+			Op::Complement(_) | Op::Subset(_) => 1,
 			Op::Identity(child)
 			| Op::Project(child, _)
 			| Op::PadClosure(child, _)
@@ -90,7 +90,9 @@ impl Engine<'_> {
 
 				Ok(self.pair_target(node, lhs, rhs))
 			}
-			Op::Complement(_) => unreachable!("a complement has one initial macrostate"),
+			Op::Complement(_) | Op::Subset(_) => {
+				unreachable!("a complement or subset has one initial macrostate")
+			}
 			Op::PadClosure(child, pad) => {
 				let target = self.initial_at(child, index)?;
 
@@ -160,6 +162,7 @@ impl Engine<'_> {
 				Ok(self.has_accepting_initial(a)? && self.has_accepting_initial(b)?)
 			}
 			Op::Complement(child) => Ok(!self.has_accepting_initial(child)?),
+			Op::Subset(_) => Ok(self.initial(node)?[0].accepting),
 			Op::PadClosure(..) => {
 				for index in 0..self.initial_count(node) {
 					if self.initial_at(node, index)?.accepting {
@@ -295,6 +298,16 @@ impl Engine<'_> {
 				let state = self.stores[node].intern_set(&members);
 
 				Rc::new([Target { state, accepting }])
+			}
+			Op::Subset(branches) => {
+				let mut members = Vec::new();
+				for (branch, &child) in (0_u32..).zip(branches.iter()) {
+					for index in 0..self.initial_count(child) {
+						members.push((branch, self.initial_at(child, index)?));
+					}
+				}
+
+				Rc::new([self.subset_target(node, members)])
 			}
 			Op::PadClosure(child, pad) => {
 				let mut initial = Vec::new();

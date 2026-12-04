@@ -1,12 +1,13 @@
 //! Macrostates of the nodes that build their own, numbered densely per node.
 
+use bit_set::BitSet;
 use indexmap::IndexSet;
 use rustc_hash::FxBuildHasher;
 
 use crate::ids::{Id, StateId};
 
 /// A macrostate of a union, a branch and a state of it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Tagged {
 	pub(crate) branch: u32,
 	pub(crate) state: StateId,
@@ -27,6 +28,9 @@ pub(crate) enum Store {
 	Pair(IndexSet<Pair, FxBuildHasher>),
 	/// A complement's sorted, minimized set of states of the child.
 	Set(IndexSet<Box<[StateId]>, FxBuildHasher>),
+	/// A subset construction's sorted sets of tagged states, minimized per branch, and the branches of each set
+	/// with an accepting member.
+	Subset(IndexSet<Box<[Tagged]>, FxBuildHasher>, Vec<BitSet>),
 }
 
 impl Store {
@@ -36,6 +40,7 @@ impl Store {
 			Store::Tagged(states) => states.len(),
 			Store::Pair(states) => states.len(),
 			Store::Set(states) => states.len(),
+			Store::Subset(states, _) => states.len(),
 		}
 	}
 
@@ -92,5 +97,36 @@ impl Store {
 		};
 
 		&states[state.index()]
+	}
+
+	pub(crate) fn intern_subset(&mut self, members: &[Tagged], accepting: BitSet) -> StateId {
+		let Store::Subset(states, accepting_branches) = self else {
+			unreachable!("not a subset node")
+		};
+
+		let index = states.get_index_of(members).unwrap_or_else(|| {
+			accepting_branches.push(accepting);
+
+			states.insert_full(members.into()).0
+		});
+
+		StateId::new(index)
+	}
+
+	pub(crate) fn subset(&self, state: StateId) -> &[Tagged] {
+		let Store::Subset(states, _) = self else {
+			unreachable!("not a subset node")
+		};
+
+		&states[state.index()]
+	}
+
+	/// The branches of the set `state` with an accepting member.
+	pub(crate) fn subset_accepting(&self, state: StateId) -> &BitSet {
+		let Store::Subset(_, accepting) = self else {
+			unreachable!("not a subset node")
+		};
+
+		&accepting[state.index()]
 	}
 }
