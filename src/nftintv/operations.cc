@@ -150,24 +150,6 @@ NftIntv union_nondet(NftIntv&& lhs, NftIntv&& rhs) {
 	return result;
 }
 
-NftIntv compose(
-	const NftIntv& lhs,
-	const NftIntv& rhs,
-	const utils::OrdVector<Level>& lhs_sync_levels,
-	const utils::OrdVector<Level>& rhs_sync_levels,
-	const bool project_out_sync_levels,
-	const JumpMode jump_mode,
-	const CompositionMode composition_mode,
-	const CompositionNormalization normalization
-) {
-	return NftIntv::from_nft(
-		nft::compose(
-			lhs.to_nft(), rhs.to_nft(), lhs_sync_levels, rhs_sync_levels, project_out_sync_levels, jump_mode,
-			composition_mode, normalization
-		)
-	);
-}
-
 NftIntv concatenate(
 	const NftIntv& lhs,
 	const NftIntv& rhs,

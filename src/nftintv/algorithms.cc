@@ -323,23 +323,6 @@ NftIntv algorithms::concatenate_eps(
 	);
 }
 
-NftIntv algorithms::compose_general(
-	const NftIntv& lhs,
-	const NftIntv& rhs,
-	const OrdVector<Level>& lhs_sync_levels,
-	const OrdVector<Level>& rhs_sync_levels,
-	const bool project_out_sync_levels,
-	const JumpMode jump_mode,
-	const CompositionNormalization normalization
-) {
-	return NftIntv::from_nft(
-		nft_algorithms::compose_general(
-			lhs.to_nft(), rhs.to_nft(), lhs_sync_levels, rhs_sync_levels, project_out_sync_levels, jump_mode,
-			normalization
-		)
-	);
-}
-
 NftIntv algorithms::compose_general_reference(
 	const NftIntv& lhs,
 	const NftIntv& rhs,
@@ -353,54 +336,6 @@ NftIntv algorithms::compose_general_reference(
 		nft_algorithms::compose_general_reference(
 			lhs.to_nft(), rhs.to_nft(), lhs_sync_levels, rhs_sync_levels, project_out_sync_levels, jump_mode,
 			normalization
-		)
-	);
-}
-
-std::optional<NftIntv> algorithms::compose_general_direct(
-	const NftIntv& lhs,
-	const NftIntv& rhs,
-	const OrdVector<Level>& lhs_sync_levels,
-	const OrdVector<Level>& rhs_sync_levels,
-	const bool project_out_sync_levels,
-	const JumpMode jump_mode,
-	const CompositionNormalization normalization
-) {
-	std::optional<Nft> result{nft_algorithms::compose_general_direct(
-		lhs.to_nft(), rhs.to_nft(), lhs_sync_levels, rhs_sync_levels, project_out_sync_levels, jump_mode, normalization
-	)};
-	if (!result.has_value()) { return std::nullopt; }
-	return NftIntv::from_nft(*result);
-}
-
-NftIntv algorithms::compose_fast(
-	const NftIntv& lhs,
-	const NftIntv& rhs,
-	const Level lhs_sync_level,
-	const Level rhs_sync_level,
-	const bool project_out_sync_levels,
-	const JumpMode jump_mode,
-	const CompositionNormalization normalization
-) {
-	return NftIntv::from_nft(
-		nft_algorithms::compose_fast(
-			lhs.to_nft(), rhs.to_nft(), lhs_sync_level, rhs_sync_level, project_out_sync_levels, jump_mode,
-			normalization
-		)
-	);
-}
-
-NftIntv algorithms::compose_fast_no_jump(
-	const NftIntv& lhs,
-	const NftIntv& rhs,
-	const Level lhs_sync_level,
-	const Level rhs_sync_level,
-	const bool project_out_sync_levels,
-	const CompositionNormalization normalization
-) {
-	return NftIntv::from_nft(
-		nft_algorithms::compose_fast_no_jump(
-			lhs.to_nft(), rhs.to_nft(), lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalization
 		)
 	);
 }
