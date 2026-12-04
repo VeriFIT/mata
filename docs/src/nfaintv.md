@@ -137,9 +137,10 @@ jump labels are singleton classes to preserve substitution semantics. Determiniz
 inclusion/equivalence/universality, application to an NFA and semantic flattening are checked differentially on this
 refined representation. Projection, level insertion and inversion are native too: they append canonical interval posts,
 taking explicit AppendDontCares paths where required. When insertion splits an original label whose later levels repeat
-it, that transition uses concrete per-symbol paths rather than losing the copy correlation. Composition remains the
-one widening-based operation, because the release partition implementation failed differential tests for pending-symbol
-and DONT_CARE/EPSILON interactions.
+it, that transition uses concrete per-symbol paths rather than losing the copy correlation. No-jump fast composition
+runs natively where interval labels reduce entries by at least twofold. General composition, jumped fast composition
+and GeneratedOnly/Full normalization remain widened; a narrower pending interval would have to participate in the
+jump configuration identity, which is not implemented.
 
 For example, product tracks a pending jump symbol in intermediate states, and determinization tracks partially consumed
 jumps. Mapping those separate edges back as independent interval choices would accept `(a,b)` where only `(x,x)` is
@@ -170,9 +171,12 @@ faster across the board except for random single-level projection (1.18×):
 | classes       |        0.08 |          0.06 |         0.06 |
 | classes-jumps |        0.09 |          0.06 |         0.21 |
 
-Composition is still 1.04–1.85× on these inputs, compared with 1.63–1.87× before; the product equivalent case is
-substantially smaller without widening. Raw measurements are in `.tmp/nfaintv-native-ops/nft-summary.md` and
-`.tmp/nfaintv-native-ops/nft-levels-results.txt`.
+Composition remains up to 1.85× for jumped inputs on the 200-state workload, though the intersection of such operands
+is smaller without widening. On a smaller no-jump case, intervals reduce entries by more than twofold and composition
+takes 0.022× mata; the default dispatch stays with widening when compression does not pay off (1.06× there and for
+jumped operands). Full/general composition is not accelerated yet. Raw measurements are in
+`.tmp/nfaintv-native-ops/nft-summary.md`, `.tmp/nfaintv-native-ops/nft-levels-results.txt` and
+`.tmp/nfaintv-native-ops/nft-compose-results.txt`.
 
 ## Next iteration: registers scoped to a level transition
 
