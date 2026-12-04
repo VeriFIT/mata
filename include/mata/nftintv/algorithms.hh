@@ -184,8 +184,8 @@ std::optional<NftIntv> compose_general_direct(
 	CompositionNormalization normalization = CompositionNormalization::Auto
 );
 
-/// Fast single-synchronization-level composition, including lazy handling of pending jumps, through an alphabet
-/// partition.
+/// Fast single-synchronization-level composition natively on interval posts. Jumped operands and generated-state
+/// normalization use exact widening; plain operands preserve lazy states and interval labels throughout.
 NftIntv compose_fast(
 	const NftIntv& lhs,
 	const NftIntv& rhs,
@@ -196,7 +196,8 @@ NftIntv compose_fast(
 	CompositionNormalization normalization = CompositionNormalization::Auto
 );
 
-/// Fast composition with @c JumpMode::NoJump and the NFT algorithm's transition-shape preconditions.
+/// Native fast composition with @c JumpMode::NoJump and the NFT algorithm's transition-shape preconditions;
+/// generated-state normalization uses exact widening.
 NftIntv compose_fast_no_jump(
 	const NftIntv& lhs,
 	const NftIntv& rhs,

@@ -396,6 +396,161 @@ TEST_CASE("mata::nftintv::compose vector and single-level overloads") {
 	));
 }
 
+TEST_CASE("mata::nftintv native fast composition matches widening on random no-jump operands") {
+	using test::check_equivalent;
+	const std::vector<CompositionNormalization> normalizations{
+		CompositionNormalization::None, CompositionNormalization::GeneratedOnly, CompositionNormalization::Full,
+		CompositionNormalization::Trim
+	};
+	for (uint32_t seed{0}; seed < 40; ++seed) {
+		CAPTURE(seed);
+		std::mt19937 rng{seed + 31'000};
+		const size_t num_of_levels{1 + seed % 3};
+		const NftIntv lhs{test::random_nftintv(rng, num_of_levels, 3, false)};
+		const NftIntv rhs{test::random_nftintv(rng, num_of_levels, 3, false)};
+		const Level lhs_sync{static_cast<Level>(seed % num_of_levels)};
+		const Level rhs_sync{static_cast<Level>((seed / 3) % num_of_levels)};
+		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+			CAPTURE(jump_mode);
+			for (const bool project_out : {false, true}) {
+				if (project_out && lhs.levels.num_of_levels == 1 && rhs.levels.num_of_levels == 1) { continue; }
+				for (const CompositionNormalization normalization : normalizations) {
+					CAPTURE(project_out, normalization);
+					check_equivalent(
+						[&] {
+							return algorithms::compose_fast(
+								lhs, rhs, lhs_sync, rhs_sync, project_out, jump_mode, normalization
+							);
+						},
+						[&] {
+							return NftIntv::from_nft(
+								nft::algorithms::compose_fast(
+									lhs.to_nft(), rhs.to_nft(), lhs_sync, rhs_sync, project_out, jump_mode,
+									normalization
+								)
+							);
+						}
+					);
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE("mata::nftintv composition distinguishes fast and general DONT_CARE EPSILON matching") {
+	using test::check_equivalent;
+	NftIntv lhs{wildcard_aut()};
+	NftIntv rhs{NftIntv::with_levels(Levels{2, {0, 1, 0}}, 3, {0}, {2})};
+	rhs.add_transition(0, Interval{EPSILON}, 1);
+	rhs.add_transition(1, 'c', 2);
+	for (const bool project_out : {false, true}) {
+		CAPTURE(project_out);
+		check_equivalent(
+			[&] { return algorithms::compose_fast(lhs, rhs, 0, 0, project_out, JumpMode::RepeatSymbol); },
+			[&] {
+				return NftIntv::from_nft(
+					nft::algorithms::compose_fast(lhs.to_nft(), rhs.to_nft(), 0, 0, project_out, JumpMode::RepeatSymbol)
+				);
+			}
+		);
+		check_equivalent(
+			[&] { return compose(lhs, rhs, 0, 0, project_out, JumpMode::RepeatSymbol, CompositionMode::General); },
+			[&] {
+				return NftIntv::from_nft(
+					nft::compose(
+						lhs.to_nft(), rhs.to_nft(), {0}, {0}, project_out, JumpMode::RepeatSymbol,
+						CompositionMode::General
+					)
+				);
+			}
+		);
+	}
+}
+
+TEST_CASE("mata::nftintv native fast composition of empty operands") {
+	const NftIntv empty{NftIntv::with_levels(3)};
+	NftIntv no_final{pair_aut()};
+	no_final.final.clear();
+	for (const NftIntv* const aut : std::vector<const NftIntv*>{&empty, &no_final}) {
+		const NftIntv result{algorithms::compose_fast_no_jump(*aut, pair_aut(), 1, 0, true)};
+		CHECK(result.to_nft().is_lang_empty());
+		CHECK(
+			nft::are_equivalent(
+				result.to_nft(), nft::algorithms::compose_fast_no_jump(aut->to_nft(), pair_aut().to_nft(), 1, 0, true)
+			)
+		);
+	}
+}
+
+TEST_CASE("mata::nftintv native fast composition matches widening without jumps") {
+	std::mt19937 rng{0xf0'41};
+	for (size_t trial{0}; trial < 500; ++trial) {
+		const size_t num_of_levels{1 + rng() % 3};
+		const Level lhs_sync{static_cast<Level>(rng() % num_of_levels)};
+		const Level rhs_sync{static_cast<Level>(rng() % num_of_levels)};
+		const bool project_out_sync_levels{rng() % 2 == 0};
+		for (size_t operands{0}; operands < 2; ++operands) {
+			NftIntv aut{NftIntv::with_levels(num_of_levels)};
+			if (rng() % 2 == 0) {
+				const State source{aut.add_state_with_level(0)};
+				aut.initial.insert(source);
+				if (rng() % 2 == 0) { aut.final.insert(source); }
+				for (size_t transition{0}; transition < 3; ++transition) {
+					State target{aut.add_state_with_level(0)};
+					if (rng() % 2 == 0) { target = source; }
+					State inner{target};
+					for (Level level{0}; level < num_of_levels; ++level) {
+						const Symbol lo{static_cast<Symbol>(rng() % 6)};
+						const Symbol symbol{rng() % 5 == 0 ? DONT_CARE : rng() % 5 == 0 ? EPSILON : lo + rng() % 4};
+						State next{level + 1 == num_of_levels ? target : aut.add_state_with_level(level + 1)};
+						aut.add_transition(inner, Interval{symbol}, next);
+						if (rng() % 2 == 0) {
+							State alternative{
+								rng() % 2 == 0 ? next
+											   : aut.add_state_with_level(
+													 next == target	 ? 0
+													 : next == inner ? 0
+																	 : num_of_levels - 1
+												 )
+							};
+							aut.delta.add(inner, Interval{symbol}, alternative);
+						}
+						inner = next;
+					}
+				}
+			}
+			NftIntv other{aut};
+			for (const bool project_out : {project_out_sync_levels, !project_out_sync_levels}) {
+				if (num_of_levels < 2 && project_out) { continue; }
+				const auto run = [&](JumpMode jump_mode, CompositionNormalization normalization) {
+					return algorithms::compose_fast(
+						aut, other, lhs_sync, rhs_sync, project_out, jump_mode, normalization
+					);
+				};
+				const auto reference = [&](JumpMode jump_mode, CompositionNormalization normalization) {
+					return NftIntv::from_nft(
+						nft::algorithms::compose_fast(
+							aut.to_nft(), other.to_nft(), lhs_sync, rhs_sync, project_out, jump_mode, normalization
+						)
+					);
+				};
+				for (const auto normalization :
+					 {CompositionNormalization::None, CompositionNormalization::Auto,
+					  CompositionNormalization::GeneratedOnly, CompositionNormalization::Full,
+					  CompositionNormalization::Trim}) {
+					for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+						CHECK(
+							nft::are_equivalent(
+								run(jump_mode, normalization).to_nft(), reference(jump_mode, normalization).to_nft()
+							)
+						);
+					}
+				}
+			}
+		}
+	}
+}
+
 TEST_CASE("mata::nftintv::concatenate overloads and nth power") {
 	const NftIntv lhs{pair_aut()};
 	const NftIntv rhs{epsilon_aut()};
