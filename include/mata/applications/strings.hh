@@ -10,6 +10,7 @@
 #include <span>
 
 #include "mata/nfa/nfa.hh"
+#include "mata/nfaintv/nfaintv.hh"
 #include "mata/nft/nft.hh"
 #include "mata/utils/generator-support.hh"
 #include "mata/utils/lazy-generator.hh"
@@ -123,6 +124,9 @@ std::optional<std::vector<Word>> get_words_of_lengths(const Nft& nft, const std:
  * @brief Get all the one symbol words accepted by @p nfa.
  */
 std::set<Symbol> get_accepted_symbols(const Nfa& nfa);
+/// All concrete symbols on transitions from an initial to a final state of an interval NFA.
+/// @note This enumerates the returned symbols; interval processing is not used for the output set.
+std::set<Symbol> get_accepted_symbols(const nfaintv::NfaIntv& nfa);
 
 /**
  * @brief Get the lengths of all words in the automaton @p aut. The function returns a set of pairs <u,v> where for each
@@ -133,6 +137,8 @@ std::set<Symbol> get_accepted_symbols(const Nfa& nfa);
  * @return Set of pairs describing lengths
  */
 std::set<std::pair<int, int>> get_word_lengths(const Nfa& aut);
+/// Interval-automaton variant. It abstract labels before invoking the concrete helper, without expanding intervals.
+std::set<std::pair<int, int>> get_word_lengths(const nfaintv::NfaIntv& aut);
 
 /**
  * @brief Checks if the automaton @p nfa accepts only a single word \eps.
@@ -141,6 +147,8 @@ std::set<std::pair<int, int>> get_word_lengths(const Nfa& aut);
  * @return true iff L(nfa) = {\eps}
  */
 bool is_lang_eps(const Nfa& nfa);
+/// Interval-automaton variant of @c is_lang_eps().
+bool is_lang_eps(const nfaintv::NfaIntv& nfa);
 
 /**
  * Segment Automata including structs and algorithms.
