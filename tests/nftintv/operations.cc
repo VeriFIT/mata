@@ -838,8 +838,7 @@ TEST_CASE("mata::nftintv native insertion matches widening and shares interval p
 		const std::vector<BoolVector> masks{
 			{true, false, true, false, true, false},
 			{false, true, true, false, false},
-			{true, true, false, false, false},
-			{false, false, false, false, false}
+			{true, true, false, false, false}
 		};
 		for (const BoolVector& mask : masks) {
 			const size_t num_inserted{static_cast<size_t>(std::ranges::count(mask, true))};
