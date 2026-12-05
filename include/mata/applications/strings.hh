@@ -12,6 +12,7 @@
 #include "mata/nfa/nfa.hh"
 #include "mata/nfaintv/nfaintv.hh"
 #include "mata/nft/nft.hh"
+#include "mata/nftintv/nftintv.hh"
 #include "mata/utils/generator-support.hh"
 #include "mata/utils/lazy-generator.hh"
 
@@ -962,6 +963,75 @@ class ReluctantReplace {
 		ReplaceMode replace_mode = ReplaceMode::All
 	);
 };
+
+/**
+ * @name Replace transducers over interval alphabets
+ *
+ * Interval counterparts of the transducers above. @p alphabet holds sorted disjoint intervals without @c EPSILON
+ *  and @c DONT_CARE; it may be wide, as no interval is enumerated. A result relates the same words as the
+ *  transducer above over an @c EnumAlphabet of every symbol of @p alphabet, without markers.
+ *
+ * Shape of a result (2 levels): an identity over a symbol range is one @c JumpMode::RepeatSymbol jump between
+ *  level-zero states. Every other edge reads an interval or @c EPSILON on level zero into a level-one state that
+ *  writes one concrete symbol or @c EPSILON; such an interval is an independent choice, as nothing copies it.
+ * @throws std::invalid_argument When @p alphabet is not as described above.
+ * @{
+ */
+
+/// Identity over @p alphabet with @p num_of_levels levels: one state with one jump per interval.
+nftintv::NftIntv create_identity(std::span<const nfaintv::Interval> alphabet, size_t num_of_levels = 2);
+
+/// Identity over @p alphabet with @p from_symbol replaced with @p replacement.
+nftintv::NftIntv create_identity_with_single_symbol_replace(
+	std::span<const nfaintv::Interval> alphabet,
+	Symbol from_symbol,
+	Symbol replacement,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Identity over @p alphabet with @p from_symbol replaced with @p replacement.
+/// @throws std::runtime_error When @p alphabet does not contain @p from_symbol.
+nftintv::NftIntv create_identity_with_single_symbol_replace(
+	std::span<const nfaintv::Interval> alphabet,
+	Symbol from_symbol,
+	const Word& replacement,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Reluctant leftmost replace of the regex @p aut, which is determinized when it is not deterministic.
+nftintv::NftIntv replace_reluctant_regex(
+	nfaintv::NfaIntv aut,
+	const Word& replacement,
+	std::span<const nfaintv::Interval> alphabet,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Leftmost replace of @p literal, by a KMP automaton: for a literal of length n with d distinct symbols, a
+///  replacement of length m and k intervals in @p alphabet, O(n^2 d + n k + m) transitions.
+nftintv::NftIntv replace_reluctant_literal(
+	const Word& literal,
+	const Word& replacement,
+	std::span<const nfaintv::Interval> alphabet,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Replace of @p from_symbol with @p replacement.
+nftintv::NftIntv replace_reluctant_single_symbol(
+	Symbol from_symbol,
+	Symbol replacement,
+	std::span<const nfaintv::Interval> alphabet,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Replace of @p from_symbol with @p replacement.
+nftintv::NftIntv replace_reluctant_single_symbol(
+	Symbol from_symbol,
+	const Word& replacement,
+	std::span<const nfaintv::Interval> alphabet,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// @}
 
 } // namespace replace
 
