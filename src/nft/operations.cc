@@ -936,6 +936,8 @@ Nft mata::nft::project_to(const Nft& nft, const OrdVector<Level>& levels_to_proj
 	for (Level level{0}; level < nft.levels.num_of_levels; ++level) { all_levels.push_back(level); }
 	OrdVector<Level> levels_to_project_out{OrdVector<Level>::with_reserved(nft.levels.num_of_levels)};
 	std::ranges::set_difference(all_levels, levels_to_project, std::back_inserter(levels_to_project_out));
+	// Keeping every level projects nothing out, which project_out() does not accept.
+	if (levels_to_project_out.empty()) { return nft; }
 	return project_out(nft, levels_to_project_out, jump_mode);
 }
 
