@@ -1035,6 +1035,93 @@ nftintv::NftIntv replace_reluctant_single_symbol(
 
 } // namespace replace
 
+/**
+ * Noodlification of interval automata: @c seg_nfa for @c nfaintv::NfaIntv and @c nftintv::NftIntv, on symbol
+ *  intervals instead of single symbols. The noodles are those of @c seg_nfa on the widened automata, up to the
+ *  languages of their segments.
+ */
+namespace seg_nfaintv {
+
+using NfaIntv = nfaintv::NfaIntv;
+using NftIntv = nftintv::NftIntv;
+
+/// @c seg_nfa::NoodleSegment over interval automata.
+struct NoodleSegment {
+	std::shared_ptr<const NfaIntv> automaton;
+	State initial;
+
+	/// The segment as an automaton of its own: @c automaton trimmed to the states reachable from @c initial.
+	NfaIntv to_nfa() const;
+	/// Whether the language of the segment is {ε}.
+	bool is_epsilon_only() const;
+
+	bool operator==(const NoodleSegment&) const = default;
+};
+
+using Noodle = std::vector<NoodleSegment>;
+using SegmentWithEpsilonsCounter = std::pair<NoodleSegment, seg_nfa::VisitedEpsilonsCounterVector>;
+using NoodleWithEpsilonsCounter = std::vector<SegmentWithEpsilonsCounter>;
+
+/**
+ * @brief @c seg_nfa::noodlify_for_equation() for a sequence of left side automata and one right side automaton.
+ * @note Modifies @p lhs_automata: their initial and final states are unified in place.
+ */
+std::vector<Noodle> noodlify_for_equation(
+	const std::vector<std::reference_wrapper<NfaIntv>>& lhs_automata,
+	const NfaIntv& rhs_automaton,
+	bool include_empty = false,
+	const ParameterMap& params = {{"reduce", "false"}}
+);
+
+/**
+ * @brief @c seg_nfa::noodlify_for_equation() for both sides given as sequences of automata.
+ * @note Modifies the automata of both sides: their initial and final states are unified in place, each automaton
+ *  once even if it occurs several times.
+ */
+std::vector<NoodleWithEpsilonsCounter> noodlify_for_equation(
+	const std::vector<std::shared_ptr<NfaIntv>>& lhs_automata,
+	const std::vector<std::shared_ptr<NfaIntv>>& rhs_automata,
+	bool include_empty = false,
+	const ParameterMap& params = {{"reduce", "false"}}
+);
+
+/// @c seg_nfa::TransducerNoodleElement over interval automata.
+struct TransducerNoodleElement {
+	std::shared_ptr<NftIntv> transducer;
+	std::shared_ptr<NfaIntv> input_aut;
+	unsigned input_index;
+	std::shared_ptr<NfaIntv> output_aut;
+	unsigned output_index;
+};
+
+using TransducerNoodle = std::vector<TransducerNoodleElement>;
+
+/**
+ * @brief @c seg_nfa::noodlify_for_transducer() for an interval transducer.
+ *
+ * @p nft may contain @c JumpMode::RepeatSymbol jumps; they are unwound into per-symbol paths first, which enumerates
+ *  the symbols of their intervals. The other transitions stay intervals throughout.
+ * @note Modifies @p input_automata and @p output_automata: their initial and final states are unified in place, each
+ *  automaton once even if it occurs several times.
+ */
+std::vector<TransducerNoodle> noodlify_for_transducer(
+	const std::shared_ptr<NftIntv>& nft,
+	const std::vector<std::shared_ptr<NfaIntv>>& input_automata,
+	const std::vector<std::shared_ptr<NfaIntv>>& output_automata,
+	bool reduce_intersection = true,
+	bool use_homomorphic_heuristic = true
+);
+
+/**
+ * @brief Whether the two-level transducer @p nft is for sure homomorphic: T(u.v) = T(u).T(v) for all words u, v.
+ *
+ * A heuristic, as in @c seg_nfa: it holds when @p nft has one state that is both its only initial and only final
+ *  state, and every transition leaving another level-0 state reads EPSILON on the first level.
+ */
+bool is_nft_homomorphic(const NftIntv& nft);
+
+} // namespace seg_nfaintv
+
 } // namespace mata::applications::strings.
 
 #endif // MATA_STRING_SOLVING_HH_.
