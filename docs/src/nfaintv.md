@@ -321,6 +321,25 @@ a separate mechanism. If a use for cross-position equality appears, the label fo
 and the algorithms change. Removing `RepeatSymbol` then costs an identity one edge per level instead of one jump: a
 `k`-fold increase, independent of the alphabet size.
 
+## String solving applications
+
+`mata::applications::strings` builds the automata of string solving directly on the intervals.
+
+`replace` builds reluctant replace transducers over an interval alphabet, as ranges from the smallest to the largest
+Unicode code point. Single-symbol, literal and regex replaces build the composition of the marker and replacing
+transducers directly instead of composing them. Identity on a range is one `RepeatSymbol` jump; the other branches
+of a literal match are intersections of the alphabet with the elementary intervals the literal distinguishes. A
+six-rule replace chain over 230 symbols builds in 46 µs where the per-symbol builder takes 9294 µs.
+
+`seg_nfaintv` runs segmentation and noodlification of equations and transducers on the intervals. Products and
+segmentation stay interval-based and noodles carry the levels of the product, so `RepeatSymbol` jumps of the
+original transducer survive into its noodles instead of being unwound. When the interval form does not compress,
+cost is dominated by per-segment simulation reduction rather than by the representation.
+
+The consumers of these APIs are in z3-noodler on its `noodler-intervals` branch. Identity relations and
+replace transducers are built in this form and composed, applied and noodlified without widening. Jumps are unwound
+only where readings are transition-wise: Parikh images and model word extraction.
+
 ## Naming
 
 **NFT transition** or **level transition** means the complete tuple across levels. **Per-level edge** means one edge in
