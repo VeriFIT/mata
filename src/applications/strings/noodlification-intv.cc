@@ -256,30 +256,79 @@ std::shared_ptr<const NfaIntv> make_empty_segment_automaton() {
 }
 
 /// The segment of all initial states of trimmed @p segment, which are unified into one; std::nullopt if @p segment
-///  is empty and @p include_empty is false.
-std::optional<NoodleSegment> make_whole_segment(NfaIntv&& segment, const bool include_empty) {
+///  is empty and @p include_empty is false. Non-empty @p levels, the NFT levels of the states, get the new state.
+std::optional<NoodleSegment>
+	make_whole_segment(NfaIntv&& segment, const bool include_empty, std::vector<Level>* const levels = nullptr) {
 	if (segment.initial.empty()) {
 		if (!include_empty) { return std::nullopt; }
 		return NoodleSegment{.automaton = make_empty_segment_automaton(), .initial = 0};
 	}
 	segment.unify_initial();
+	if (levels != nullptr && !levels->empty()) { levels->resize(segment.num_of_states(), nft::DEFAULT_LEVEL); }
 	const State initial{*segment.initial.begin()};
 	return NoodleSegment{.automaton = std::make_shared<const NfaIntv>(std::move(segment)), .initial = initial};
 }
 
+/// @p levels of the states kept through @p renaming, for @p num_of_states states.
+std::vector<Level>
+	renamed_levels(const std::span<const Level> levels, const StateRenaming& renaming, const size_t num_of_states) {
+	std::vector<Level> result(num_of_states, nft::DEFAULT_LEVEL);
+	for (const auto& [old_state, new_state] : renaming) { result[new_state] = levels[old_state]; }
+	return result;
+}
+
+/// @p nft as an NFA over its per-level edges.
+NfaIntv per_level_nfa(NftIntv&& nft) {
+	return NfaIntv{std::move(nft.delta), std::move(nft.initial), std::move(nft.final)};
+}
+
+/// The two-level transducer whose NFA view over its per-level edges is @p aut, with @p levels.
+NftIntv two_level_nft(const NfaIntv& aut, const std::span<const Level> levels) {
+	std::vector<Level> all_levels(levels.begin(), levels.end());
+	all_levels.resize(aut.num_of_states(), nft::DEFAULT_LEVEL);
+	return NftIntv{aut.delta, aut.initial, aut.final, nft::Levels{2, std::move(all_levels)}};
+}
+
+/**
+ * @brief Simulation reduction of a segment; @p levels are the NFT levels of its states, or empty for an NFA.
+ *
+ * The NFA view of a transducer cannot tell a level-0 jump from an edge to level 1 over the same interval, so its
+ *  simulation could merge states of different levels. The NFT reduction only relates states of one level; it also
+ *  gives the levels of the result in @p reduced_levels.
+ */
+NfaIntv reduce_segment(
+	const NfaIntv& aut,
+	const std::span<const Level> levels,
+	StateRenaming& state_renaming,
+	std::vector<Level>& reduced_levels
+) {
+	if (levels.empty()) { return nfaintv::algorithms::reduce_simulation(aut, state_renaming); }
+	NftIntv reduced{nftintv::reduce(two_level_nft(aut, levels), &state_renaming)};
+	reduced_levels.assign(reduced.levels.begin(), reduced.levels.end());
+	reduced_levels.resize(reduced.num_of_states(), nft::DEFAULT_LEVEL);
+	return per_level_nfa(std::move(reduced));
+}
+
 /// Calls @p emit with each initial state s of @p segment and the segment of s in one shared
 ///  reduce(trim(segment, all initial states, final_states)), or std::nullopt if s reaches none of @p final_states.
-///  See share_per_initial_state() of noodlification.cc.
+///  See share_per_initial_state() of noodlification.cc. With the NFT @p levels of the states of @p segment, returns
+///  the levels of the shared automaton.
 template <class Emit>
-void share_per_initial_state(
+std::vector<Level> share_per_initial_state(
 	const NfaIntv& segment,
 	const std::optional<std::reference_wrapper<const utils::SparseSet<State>>> final_states,
+	const std::span<const Level> levels,
 	Emit emit
 ) {
 	StateRenaming to_useful;
 	const NfaIntv useful{nfaintv::trim(segment, &to_useful, std::nullopt, final_states)};
+	std::vector<Level> useful_levels{};
+	if (!levels.empty()) { useful_levels = renamed_levels(levels, to_useful, useful.num_of_states()); }
 	StateRenaming to_reduced;
-	const auto reduced{std::make_shared<const NfaIntv>(nfaintv::algorithms::reduce_simulation(useful, to_reduced))};
+	std::vector<Level> reduced_levels{};
+	const auto reduced{
+		std::make_shared<const NfaIntv>(reduce_segment(useful, useful_levels, to_reduced, reduced_levels))
+	};
 	for (const State init_state : segment.initial) {
 		if (const auto useful_init{to_useful.find(init_state)}; useful_init != to_useful.end()) {
 			emit(
@@ -290,6 +339,7 @@ void share_per_initial_state(
 			emit(init_state, std::optional<NoodleSegment>{});
 		}
 	}
+	return reduced_levels;
 }
 
 /**
@@ -303,15 +353,27 @@ class NoodleEnumerator {
   public:
 	enum class Mode { MultEps, Single };
 
-	NoodleEnumerator(const NfaIntv& aut, const std::set<Symbol>& epsilons, const bool include_empty, const Mode mode)
+	NoodleEnumerator(
+		const NfaIntv& aut,
+		const std::set<Symbol>& epsilons,
+		const bool include_empty,
+		const Mode mode,
+		const std::span<const Level> levels = {}
+	)
 		: segmentation_{aut, epsilons},
+		  levels_(levels.begin(), levels.end()),
 		  segments_{segmentation_.get_untrimmed_segments()},
 		  include_empty_{include_empty},
 		  mode_{mode},
 		  unused_state_{static_cast<State>(aut.num_of_states())},
 		  def_eps_vector_(epsilons.size(), 0) {
 		if (segments_.size() == 1) {
-			if (auto whole{make_whole_segment(nfaintv::trim(segments_[0]), include_empty_)}) {
+			StateRenaming to_trimmed{};
+			NfaIntv trimmed{nfaintv::trim(segments_[0], levels_.empty() ? nullptr : &to_trimmed)};
+			std::vector<Level> trimmed_levels{};
+			if (!levels_.empty()) { trimmed_levels = renamed_levels(levels_, to_trimmed, trimmed.num_of_states()); }
+			if (auto whole{make_whole_segment(std::move(trimmed), include_empty_, &trimmed_levels)}) {
+				record_levels(whole->automaton.get(), std::move(trimmed_levels));
 				noodle_.emplace_back(std::move(*whole), def_eps_vector_);
 				single_pending_ = true;
 			}
@@ -345,6 +407,12 @@ class NoodleEnumerator {
 	NoodleEnumerator& operator=(const NoodleEnumerator&) = delete;
 	NoodleEnumerator& operator=(NoodleEnumerator&&) = delete;
 	~NoodleEnumerator() = default;
+
+	/// The NFT levels of the states of a segment automaton of a noodle; empty without levels or for the empty segment.
+	std::span<const Level> levels_of(const NfaIntv* const automaton) const {
+		const auto found{automaton_levels_.find(automaton)};
+		return found == automaton_levels_.end() ? std::span<const Level>{} : std::span<const Level>{found->second};
+	}
 
 	/// The next noodle, or std::nullopt if there is none left.
 	std::optional<NoodleWithEpsilonsCounter> next() {
@@ -391,6 +459,8 @@ class NoodleEnumerator {
 	};
 
 	Segmentation segmentation_;
+	/// The NFT levels behind the NFA view, for interval-segment reductions; empty in equation noodlification.
+	const std::vector<Level> levels_;
 	const std::vector<NfaIntv>& segments_;
 	const bool include_empty_;
 	const Mode mode_;
@@ -409,6 +479,14 @@ class NoodleEnumerator {
 	/// The final states (unused_state_ in the last segment) reached from each initial state.
 	std::unordered_map<State, std::vector<State>> reached_finals_{};
 	std::shared_ptr<const NfaIntv> empty_automaton_{};
+	/// The NFT levels of the states of each shared segment automaton, when the automaton is an NFT view.
+	std::unordered_map<const NfaIntv*, std::vector<Level>> automaton_levels_{};
+
+	void record_levels(const NfaIntv* const automaton, std::vector<Level>&& levels) {
+		if (!levels_.empty() && automaton != nullptr) {
+			automaton_levels_.insert_or_assign(automaton, std::move(levels));
+		}
+	}
 	std::vector<bool> is_target_{};
 
 	std::vector<Frame> frames_{};
@@ -581,9 +659,20 @@ class NoodleEnumerator {
 		const NfaIntv& segment{segments_[seg_id]};
 		const utils::SparseSet<State> final_states{fin};
 		if (seg_id == 0) {
-			if (auto whole{make_whole_segment(
-					nfaintv::reduce(nfaintv::trim(segment, nullptr, std::nullopt, final_states)), false
-				)}) {
+			StateRenaming to_trimmed{};
+			const NfaIntv trimmed{nfaintv::trim(segment, &to_trimmed, std::nullopt, final_states)};
+			std::vector<Level> reduced_levels{};
+			NfaIntv reduced{};
+			if (levels_.empty()) {
+				reduced = nfaintv::reduce(trimmed);
+			} else {
+				StateRenaming to_reduced{};
+				reduced = reduce_segment(
+					trimmed, renamed_levels(levels_, to_trimmed, trimmed.num_of_states()), to_reduced, reduced_levels
+				);
+			}
+			if (auto whole{make_whole_segment(std::move(reduced), false, &reduced_levels)}) {
+				record_levels(whole->automaton.get(), std::move(reduced_levels));
 				part.automaton = whole->automaton;
 				part.state_of_initial = {whole->initial};
 			}
@@ -592,14 +681,17 @@ class NoodleEnumerator {
 		std::optional<std::reference_wrapper<const utils::SparseSet<State>>> part_finals{};
 		if (seg_id + 1 < segments_.size()) { part_finals = final_states; }
 		part.state_of_initial.reserve(segment.initial.size());
-		share_per_initial_state(segment, part_finals, [&](State, std::optional<NoodleSegment>&& seg) {
-			if (seg) {
-				part.automaton = std::move(seg->automaton);
-				part.state_of_initial.push_back(seg->initial);
-			} else {
-				part.state_of_initial.push_back(Limits::max_state);
-			}
-		});
+		std::vector<Level> part_levels{
+			share_per_initial_state(segment, part_finals, levels_, [&](State, std::optional<NoodleSegment>&& seg) {
+				if (seg) {
+					part.automaton = std::move(seg->automaton);
+					part.state_of_initial.push_back(seg->initial);
+				} else {
+					part.state_of_initial.push_back(Limits::max_state);
+				}
+			})
+		};
+		record_levels(part.automaton.get(), std::move(part_levels));
 		return part;
 	}
 
@@ -749,70 +841,155 @@ NftIntv one_level_nft(NfaIntv&& nfa) {
 	return NftIntv{std::move(nfa.delta), std::move(nfa.initial), std::move(nfa.final), nft::Levels{1}};
 }
 
-/// @p nft as an NFA over its per-level edges.
-NfaIntv per_level_nfa(NftIntv&& nft) {
-	return NfaIntv{std::move(nft.delta), std::move(nft.initial), std::move(nft.final)};
-}
-
-/// Adds the transition (@p symbol, ..., @p symbol) as a self-loop to every state of level 0 of @p nft.
-void add_self_loop_for_every_default_state(NftIntv& nft, const Symbol symbol) {
+/// Adds the transition (@p symbol, ..., @p symbol) as a self-loop to every state of level 0 of @p nft: as a jump when
+///  @p as_jump, which is the identity on @p symbol, otherwise as a chain through new states.
+void add_self_loop_for_every_default_state(NftIntv& nft, const Symbol symbol, const bool as_jump) {
 	const Word word(nft.levels.num_of_levels, symbol);
 	const size_t original_num_of_states{nft.num_of_states()};
 	for (State state{0}; state < original_num_of_states; ++state) {
-		if (nft.levels[state] == nft::DEFAULT_LEVEL) { nft.insert_word(state, word, state); }
+		if (nft.levels[state] != nft::DEFAULT_LEVEL) { continue; }
+		if (as_jump) {
+			nft.add_transition(state, symbol, state);
+		} else {
+			nft.insert_word(state, word, state);
+		}
 	}
 }
 
 /**
- * @brief @c nft::builder::from_nfa_with_levels_advancing() on interval posts: the level of a state is one more than
- *  the level of its predecessors, modulo @p num_of_levels, starting with level 0 at the initial states.
+ * @brief Removes the rounds (EPSILON, EPSILON) between states of level 0 of the two-level @p nft, replacing them by
+ *  their closure, as @c NfaIntv::remove_epsilon() does; the relation does not change.
  *
- * The NFT builder's interval overload widens; this one does not.
+ * A round is a jump over EPSILON or an edge over EPSILON to a level-1 state followed by one over EPSILON. The native
+ *  composition of identity jumps builds the former, and the latter may share its middle state with other rounds.
+ *  @c nftintv::remove_epsilon(), as @c nft::remove_epsilon(), removes only two-edge rounds through a middle state of
+ *  their own, so its result may still read (EPSILON, EPSILON) where the widened path does not.
  */
-NftIntv from_nfa_with_levels_advancing(NfaIntv&& nfa, const size_t num_of_levels) {
-	const auto unassigned{static_cast<Level>(num_of_levels)};
-	std::vector<Level> levels(nfa.num_of_states(), unassigned);
-	std::vector<State> worklist{};
-	worklist.reserve(nfa.initial.size());
-	for (const State initial_state : nfa.initial) {
-		levels[initial_state] = 0;
-		worklist.push_back(initial_state);
+void remove_epsilon_rounds(NftIntv& nft) {
+	const auto num_of_states{static_cast<State>(nft.num_of_states())};
+	const auto is_default = [&](const State state) { return nft.levels[state] == nft::DEFAULT_LEVEL; };
+	const auto epsilon_targets = [&](const State state) -> const nfaintv::Targets* {
+		const IntervalPost& post{nft.delta[state]};
+		if (post.empty() || !post.entries().back().interval().is_epsilon()) { return nullptr; }
+		return &post.entries().back().targets;
+	};
+	// The targets of the rounds from @p state, a state of level 0.
+	std::vector<State> round_targets{};
+	const auto collect_round_targets = [&](const State state) {
+		round_targets.clear();
+		const nfaintv::Targets* const first{epsilon_targets(state)};
+		if (first == nullptr) { return; }
+		for (const State target : *first) {
+			if (is_default(target)) {
+				round_targets.push_back(target);
+			} else if (const nfaintv::Targets* const second{epsilon_targets(target)}) {
+				round_targets.insert(round_targets.end(), second->begin(), second->end());
+			}
+		}
+	};
+	bool has_round{false};
+	for (State state{0}; state < num_of_states && !has_round; ++state) {
+		if (!is_default(state)) { continue; }
+		collect_round_targets(state);
+		has_round = !round_targets.empty();
 	}
-	while (!worklist.empty()) {
-		const State state{worklist.back()};
-		worklist.pop_back();
-		auto next_level{static_cast<Level>(levels[state] + 1)};
-		if (next_level == num_of_levels) { next_level = 0; }
-		for (const IntervalPost::Entry& entry : nfa.delta[state]) {
+	if (!has_round) { return; }
+
+	// A middle state reached over EPSILON that also reads an ordinary symbol keeps those rounds in a copy without its
+	//  EPSILON edge.
+	std::vector<State> middle_copy(num_of_states, Limits::max_state);
+	for (State state{0}; state < num_of_states; ++state) {
+		if (is_default(state)) { continue; }
+		const IntervalPost& post{nft.delta[state]};
+		if (post.empty() || !post.entries().back().interval().is_epsilon() || post.size() == 1) { continue; }
+		IntervalPost without_epsilon{};
+		for (const IntervalPost::Entry& entry : post) {
+			if (!entry.interval().is_epsilon()) { without_epsilon.append(entry.interval(), entry.targets); }
+		}
+		// Adding the state may move the posts.
+		middle_copy[state] = nft.add_state_with_level(nft.levels[state]);
+		nft.delta.mutable_post(middle_copy[state]) = std::move(without_epsilon);
+	}
+
+	nfaintv::Delta result(nft.num_of_states());
+	nfaintv::IntervalPostBuilder builder{};
+	BoolVector in_closure(nft.num_of_states(), false);
+	std::vector<State> closure{};
+	std::vector<State> worklist{};
+	utils::SparseSet<State> final{nft.final};
+	// The post of a state of level 0 without its rounds: EPSILON edges to middle states go to their copies.
+	const auto add_without_rounds = [&](const State state) {
+		for (const IntervalPost::Entry& entry : nft.delta[state]) {
 			for (const State target : entry.targets) {
-				if (levels[target] == unassigned) {
-					if (next_level != 0 && nfa.final.contains(target)) {
-						throw std::runtime_error(
-							"Creating NftIntv from NfaIntv that does not represent a valid NFT (final state is not at "
-							"level 0) in seg_nfaintv"
-						);
-					}
-					levels[target] = next_level;
-					worklist.push_back(target);
-				} else if (levels[target] != next_level) {
-					throw std::runtime_error(
-						"Creating NftIntv from NfaIntv that does not represent a valid NFT (a state has more possible "
-						"levels) in seg_nfaintv"
-					);
+				if (!entry.interval().is_epsilon()) {
+					builder.add(entry.interval(), target);
+				} else if (is_default(target)) {
+					continue; // An EPSILON jump: a round.
+				} else if (target < num_of_states && middle_copy[target] != Limits::max_state) {
+					builder.add(entry.interval(), middle_copy[target]);
+				} else if (epsilon_targets(target) == nullptr) {
+					builder.add(entry.interval(), target); // (EPSILON, x) rounds only.
 				}
 			}
 		}
-	}
-	std::ranges::replace(levels, unassigned, nft::DEFAULT_LEVEL);
-	return NftIntv{
-		std::move(nfa.delta), std::move(nfa.initial), std::move(nfa.final),
-		nft::Levels{num_of_levels, std::move(levels)}
 	};
+	for (State state{0}; state < nft.num_of_states(); ++state) {
+		if (!is_default(state)) {
+			result.mutable_post(state) = nft.delta[state];
+			continue;
+		}
+		closure.assign(1, state);
+		worklist.assign(1, state);
+		in_closure[state] = true;
+		while (!worklist.empty()) {
+			collect_round_targets(worklist.back());
+			worklist.pop_back();
+			for (const State target : round_targets) {
+				if (!in_closure[target]) {
+					in_closure[target] = true;
+					closure.push_back(target);
+					worklist.push_back(target);
+				}
+			}
+		}
+		for (const State member : closure) {
+			in_closure[member] = false;
+			if (nft.final.contains(member)) { final.insert(state); }
+			add_without_rounds(member);
+		}
+		if (!builder.empty()) { result.mutable_post(state) = builder.build(); }
+	}
+	nft.delta = std::move(result);
+	nft.final = std::move(final);
 }
+
+/// @c nftintv::compose() keeping the synchronization level. Identity jumps in an operand make it a
+///  @c JumpMode::RepeatSymbol composition, which runs natively on such operands; without jumps it stays the
+///  @c JumpMode::NoJump composition of noodlification.cc.
+NftIntv compose_keeping(
+	const NftIntv& lhs,
+	const NftIntv& rhs,
+	const Level lhs_sync_level,
+	const Level rhs_sync_level,
+	const nft::CompositionNormalization normalization
+) {
+	const bool jumps{lhs.contains_jump_transitions() || rhs.contains_jump_transitions()};
+	return nftintv::compose(
+		lhs, rhs, lhs_sync_level, rhs_sync_level, false, jumps ? nft::JumpMode::RepeatSymbol : nft::JumpMode::NoJump,
+		nft::CompositionMode::Auto, normalization
+	);
+}
+
+/// The segment automaton of noodlify_for_transducer(): the per-level edges of the product, each delimiter one edge
+///  between states of level 0, and the NFT level of every state.
+struct TransducerProduct {
+	NfaIntv nfa;
+	std::vector<Level> levels;
+};
 
 /// The segment automaton whose noodles noodlify_for_transducer() turns into transducer noodles; std::nullopt if its
 ///  language is empty. See transducer_product() of noodlification.cc.
-std::optional<NfaIntv> transducer_product(
+std::optional<TransducerProduct> transducer_product(
 	const std::shared_ptr<NftIntv>& nft,
 	const std::vector<std::shared_ptr<NfaIntv>>& input_automata,
 	const std::vector<std::shared_ptr<NfaIntv>>& output_automata,
@@ -825,24 +1002,20 @@ std::optional<NfaIntv> transducer_product(
 	unify_initial_and_final_states(input_automata, unified_nfas);
 	unify_initial_and_final_states(output_automata, unified_nfas);
 
-	// The compositions below run with JumpMode::NoJump. A RepeatSymbol jump copies one symbol to both levels, which
-	//  only per-symbol paths express without jumps.
-	// TODO(nftintv): Keep the jumps once compose(), remove_epsilon(), reduce() and the level-advancing segments
-	//  handle them natively.
-	const NftIntv transducer{nft->contains_jump_transitions() ? nft->unwind_jumps() : *nft};
-
 	// Concatenations of the inputs and the outputs over INPUT_DELIMITER and OUTPUT_DELIMITER. The transducer gets
 	//  (delimiter, delimiter) self-loops, so that a delimiter is on both tracks together, as an ε-transition of the
-	//  transducer would be.
+	//  transducer would be. With identity jumps in the transducer, the loops are jumps too: the identity on the
+	//  delimiter, which keeps the operand in the shape of the native composition.
+	const NftIntv& transducer{*nft};
 	NftIntv intersection;
 	if (use_homomorphic_heuristic && is_nft_homomorphic(transducer)) {
 		// T(I1).T(I2)...T(In) connected with INPUT_DELIMITER instead of the composition with the concatenation.
-		intersection = nftintv::compose(
-			one_level_nft(NfaIntv{*input_automata[0]}), transducer, 0, 0, false, nft::JumpMode::NoJump
+		intersection = compose_keeping(
+			one_level_nft(NfaIntv{*input_automata[0]}), transducer, 0, 0, nft::CompositionNormalization::Auto
 		);
 		for (size_t i{1}; i < input_automata.size(); ++i) {
-			NftIntv composition{nftintv::compose(
-				one_level_nft(NfaIntv{*input_automata[i]}), transducer, 0, 0, false, nft::JumpMode::NoJump
+			NftIntv composition{compose_keeping(
+				one_level_nft(NfaIntv{*input_automata[i]}), transducer, 0, 0, nft::CompositionNormalization::Auto
 			)};
 			intersection = nftintv::algorithms::concatenate_eps(
 				std::move(intersection), std::move(composition), INPUT_DELIMITER, true
@@ -850,10 +1023,10 @@ std::optional<NfaIntv> transducer_product(
 		}
 	} else {
 		intersection = transducer;
-		add_self_loop_for_every_default_state(intersection, INPUT_DELIMITER);
-		intersection = nftintv::compose(
-			one_level_nft(concatenate_with(input_automata, INPUT_DELIMITER)), intersection, 0, 0, false,
-			nft::JumpMode::NoJump, nft::CompositionMode::Auto, nft::CompositionNormalization::Trim
+		add_self_loop_for_every_default_state(intersection, INPUT_DELIMITER, intersection.contains_jump_transitions());
+		intersection = compose_keeping(
+			one_level_nft(concatenate_with(input_automata, INPUT_DELIMITER)), intersection, 0, 0,
+			nft::CompositionNormalization::Trim
 		);
 	}
 	intersection.trim();
@@ -865,39 +1038,38 @@ std::optional<NfaIntv> transducer_product(
 		 ++state) {
 		concatenated_output.add_transition(state, INPUT_DELIMITER, state);
 	}
-	add_self_loop_for_every_default_state(intersection, OUTPUT_DELIMITER);
-	intersection = nftintv::compose(
-		concatenated_output, intersection, 0, 1, false, nft::JumpMode::NoJump, nft::CompositionMode::Auto,
-		nft::CompositionNormalization::Trim
-	);
+	add_self_loop_for_every_default_state(intersection, OUTPUT_DELIMITER, intersection.contains_jump_transitions());
+	intersection = compose_keeping(concatenated_output, intersection, 0, 1, nft::CompositionNormalization::Trim);
 	if (intersection.final.empty()) { return std::nullopt; }
-	MATA_ASSERT(!intersection.contains_jump_transitions());
 
 	if (reduce_intersection) {
+		// Without jumps, nftintv::remove_epsilon() leaves the rounds noodlification.cc leaves.
+		if (intersection.contains_jump_transitions()) { remove_epsilon_rounds(intersection); }
 		NftIntv without_epsilon{nftintv::remove_epsilon(intersection)};
 		without_epsilon.trim();
 		intersection = nftintv::reduce(without_epsilon);
 		intersection.trim();
 	}
 
-	// A delimiter is a path source -DELIMITER-> middle -DELIMITER-> target from level 0 through level 1 to level 0.
-	//  Each such pair becomes one transition source -DELIMITER-> target of the NFA over the per-level edges, which
-	//  then is a chain of transducers connected by the delimiters.
+	// A delimiter is a jump between states of level 0, or a path source -DELIMITER-> middle -DELIMITER-> target from
+	//  level 0 through level 1 to level 0, which becomes one transition source -DELIMITER-> target of the NFA over the
+	//  per-level edges. That NFA then is a chain of transducers connected by the delimiters.
+	std::vector<Level> levels(intersection.levels.begin(), intersection.levels.end());
+	levels.resize(intersection.num_of_states(), nft::DEFAULT_LEVEL);
 	const std::set<Symbol> delimiters{OUTPUT_DELIMITER, INPUT_DELIMITER};
 	std::map<State, std::vector<Transition>> delimiter_transitions_to_middle;
 	std::map<State, std::vector<Transition>> delimiter_transitions_from_middle;
 	for (State source{0}, num_of_states{static_cast<State>(intersection.num_of_states())}; source < num_of_states;
 		 ++source) {
-		const bool from_default_level{intersection.levels[source] == nft::DEFAULT_LEVEL};
 		for (const IntervalPost::Entry& entry : intersection.delta[source]) {
 			split_by_epsilons(
 				entry.interval(), delimiters, [](Interval) {},
 				[&](const Symbol delimiter) {
 					for (const State target : entry.targets) {
-						if (from_default_level) {
-							delimiter_transitions_to_middle[target].emplace_back(source, delimiter, target);
-						} else {
+						if (levels[source] != nft::DEFAULT_LEVEL) {
 							delimiter_transitions_from_middle[source].emplace_back(source, delimiter, target);
+						} else if (levels[target] != nft::DEFAULT_LEVEL) {
+							delimiter_transitions_to_middle[target].emplace_back(source, delimiter, target);
 						}
 					}
 				}
@@ -925,17 +1097,18 @@ std::optional<NfaIntv> transducer_product(
 			}
 		}
 	}
-	return intersection_nfa;
+	return TransducerProduct{.nfa = std::move(intersection_nfa), .levels = std::move(levels)};
 }
 
 /**
- * @brief The reduced projection of the two-level @p transducer without jumps to @p level, as an NFA without EPSILON.
+ * @brief The reduced projection of the two-level @p transducer to @p level, as an NFA without EPSILON.
  *
  * The language of nfa::reduce(nfa::remove_epsilon(nft::project_to(transducer, level))), as noodlification.cc builds
  *  it, built differently: every transition (x, y) becomes one edge over x or y between level-0 states, EPSILON
- *  included, and the result is reduced before the removal of EPSILON too, which the simulation quotient allows as it
- *  keeps the language with EPSILON read as a letter. For Noodler's per-symbol transducers, project_to() and the
- *  EPSILON closure have tens of times more transitions than the transducer.
+ *  included, and a jump [a,b] one edge over [a,b] on either side. The result is reduced before the removal of EPSILON
+ *  too, which the simulation quotient allows as it keeps the language with EPSILON read as a letter. For Noodler's
+ *  per-symbol transducers, project_to() and the EPSILON closure have tens of times more transitions than the
+ *  transducer.
  */
 NfaIntv projection(const NftIntv& transducer, const Level level) {
 	NfaIntv projected{transducer.num_of_states(), transducer.initial, transducer.final};
@@ -945,9 +1118,13 @@ NfaIntv projection(const NftIntv& transducer, const Level level) {
 		 ++source) {
 		if (transducer.levels[source] != nft::DEFAULT_LEVEL) { continue; }
 		for (const IntervalPost::Entry& first : transducer.delta[source]) {
-			for (const State middle : first.targets) {
-				MATA_ASSERT(transducer.levels[middle] == 1);
-				for (const IntervalPost::Entry& second : transducer.delta[middle]) {
+			for (const State target : first.targets) {
+				if (transducer.levels[target] == nft::DEFAULT_LEVEL) { // A jump: its symbol on both levels.
+					has_epsilon = has_epsilon || first.interval().is_epsilon();
+					builder.add(first.interval(), target);
+					continue;
+				}
+				for (const IntervalPost::Entry& second : transducer.delta[target]) {
 					const Interval label{level == 0 ? first.interval() : second.interval()};
 					has_epsilon = has_epsilon || label.is_epsilon();
 					builder.add(label, second.targets);
@@ -961,11 +1138,26 @@ NfaIntv projection(const NftIntv& transducer, const Level level) {
 	return nfaintv::reduce(projected);
 }
 
+/// The transducer of @p segment, whose automaton has the NFT @p levels; empty @p levels are all level 0 (the empty
+///  segment). The states keep their levels, so a jump stays a jump.
+NftIntv segment_transducer(const NoodleSegment& segment, const std::span<const Level> levels) {
+	StateRenaming renaming{};
+	const utils::SparseSet<State> initial_states{segment.initial};
+	NfaIntv trimmed{nfaintv::trim(*segment.automaton, &renaming, initial_states, std::nullopt)};
+	std::vector<Level> trimmed_levels(trimmed.num_of_states(), nft::DEFAULT_LEVEL);
+	if (!levels.empty()) { trimmed_levels = renamed_levels(levels, renaming, trimmed.num_of_states()); }
+	return NftIntv{
+		std::move(trimmed.delta), std::move(trimmed.initial), std::move(trimmed.final),
+		nft::Levels{2, std::move(trimmed_levels)}
+	};
+}
+
 /// Turns noodles of transducer_product() into transducer noodles; the transducer and the projections of a segment are
 ///  built once while any of them is held. See TransducerElements of noodlification.cc.
 class TransducerElements {
   public:
-	TransducerNoodle make(const NoodleWithEpsilonsCounter& noodle) {
+	/// @p levels_of gives the NFT levels of the states of a segment automaton.
+	template <class LevelsOf> TransducerNoodle make(const NoodleWithEpsilonsCounter& noodle, LevelsOf&& levels_of) {
 		TransducerNoodle result;
 		result.reserve(noodle.size());
 		for (const auto& [segment, indices] : noodle) {
@@ -973,7 +1165,7 @@ class TransducerElements {
 			std::weak_ptr<Element>& cached{elements_[{segment.automaton.get(), segment.initial}]};
 			std::shared_ptr<Element> element{cached.lock()};
 			if (element == nullptr) {
-				NftIntv transducer{from_nfa_with_levels_advancing(segment.to_nfa(), 2)};
+				NftIntv transducer{segment_transducer(segment, levels_of(segment.automaton.get()))};
 				// The input and output automata are the projections to the input and output track.
 				NfaIntv input_aut{projection(transducer, 0)};
 				NfaIntv output_aut{projection(transducer, 1)};
@@ -1069,14 +1261,17 @@ std::vector<TransducerNoodle> noodlify_for_transducer(
 	const bool reduce_intersection,
 	const bool use_homomorphic_heuristic
 ) {
-	const std::optional<NfaIntv> product{
+	const std::optional<TransducerProduct> product{
 		transducer_product(nft, input_automata, output_automata, reduce_intersection, use_homomorphic_heuristic)
 	};
 	if (!product) { return {}; }
-	NoodleEnumerator noodles{*product, {OUTPUT_DELIMITER, INPUT_DELIMITER}, false, NoodleEnumerator::Mode::MultEps};
+	NoodleEnumerator noodles{
+		product->nfa, {OUTPUT_DELIMITER, INPUT_DELIMITER}, false, NoodleEnumerator::Mode::MultEps, product->levels
+	};
 	TransducerElements elements{};
 	std::vector<TransducerNoodle> result;
-	while (auto noodle{noodles.next()}) { result.push_back(elements.make(*noodle)); }
+	const auto levels_of = [&](const NfaIntv* const automaton) { return noodles.levels_of(automaton); };
+	while (auto noodle{noodles.next()}) { result.push_back(elements.make(*noodle, levels_of)); }
 	return result;
 }
 
