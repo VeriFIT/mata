@@ -13,9 +13,8 @@
  *    (level 0 is the deepest) stays in its source, inside its jump, and the other side moves. The new pair is pending
  *    on the label of the waiting side, and it has the level of the moving side. From a pair pending on a symbol a, a
  *    round reads a: α = β = a, or one of them is DONT_CARE and the other one a. From a pair pending on DONT_CARE, the
- *    waiting side, on the lower level, takes DONT_CARE transitions and the moving side anything but EPSILON. EPSILON
- *    is the value meaning "nothing pending", so a pair pending on EPSILON is a plain pair on two levels, whose rounds
- *    are not restricted.
+ *    waiting side, on the lower level, takes DONT_CARE transitions and the moving side anything but EPSILON. From a
+ *    pair pending on EPSILON, which DONT_CARE does not match, a round reads EPSILON on both sides.
  *  - AppendDontCares: both sides move and the pair has the less advanced of their levels. A pair on two levels moves
  *    the less advanced side by its transitions alone, while the other side reads the DONT_CAREs of its jump. Pending
  *    pairs only arise from self-loops there, and behave as the plain pair.
@@ -29,8 +28,9 @@
  *  appears, intersecting the labels read on the way. That region becomes one product jump, labelled by the
  *  intersection, from the pair where the region starts to the pair where it ends; a final pending pair inside the
  *  region becomes a jump to a final sink on its level. Levels grow in every round, so a region ends within one level
- *  cycle. DONT_CARE matches each symbol of the other side on its own, so a pair pending on DONT_CARE is a product
- * state. Where nothing is pending, product states are created in the order of the NFT construction.
+ *  cycle. DONT_CARE matches each symbol of the other side on its own, and EPSILON is a single symbol, so a pair
+ *  pending on DONT_CARE or on EPSILON is a product state. Where nothing is pending, product states are created in the
+ *  order of the NFT construction.
  */
 
 #include "mata/nftintv/algorithms.hh"
@@ -126,7 +126,7 @@ class Product {
 			for (const State rhs_state : rhs_.initial) {
 				// As in the NFT product, initial states keep the default level whatever the levels of their pair.
 				const State state{result_.add_state()};
-				pairs_.push_back(Pair{lhs_state, rhs_state, false});
+				pairs_.push_back(Pair{lhs_state, rhs_state, Pending::Nothing});
 				plain_states_.insert(lhs_state, rhs_state, state);
 				if (product_map_ != nullptr) { (*product_map_)[{lhs_state, rhs_state}] = state; }
 				worklist_.push_back(state);
@@ -138,12 +138,14 @@ class Product {
 			const State source{worklist_.back()};
 			worklist_.pop_back();
 			const Pair pair{pairs_[source]};
-			if (!pair.pending_dont_care && try_direct_round(pair.lhs, pair.rhs)) {
+			if (pair.pending == Pending::Nothing && try_direct_round(pair.lhs, pair.rhs)) {
 				if (!direct_post_.empty()) { result_.delta.mutable_post(source) = std::move(direct_post_); }
 				continue;
 			}
-			if (pair.pending_dont_care) {
+			if (pair.pending == Pending::DontCare) {
 				dont_care_round(pair.lhs, pair.rhs);
+			} else if (pair.pending == Pending::Epsilon) {
+				epsilon_round(pair.lhs, pair.rhs);
 			} else if (repeat_ || lhs_.levels[pair.lhs] == rhs_.levels[pair.rhs]) {
 				plain_round(pair.lhs, pair.rhs);
 			} else {
@@ -156,11 +158,13 @@ class Product {
 	}
 
   private:
+	/// The symbol a product state is pending on.
+	enum class Pending : uint8_t { Nothing, DontCare, Epsilon };
 	/// The operand states of a product state. A final sink has no pair and is never processed.
 	struct Pair {
 		State lhs;
 		State rhs;
-		bool pending_dont_care;
+		Pending pending;
 	};
 	/// A product transition from the state being processed.
 	struct Item {
@@ -169,9 +173,9 @@ class Product {
 		State target;
 	};
 
-	State create(const State lhs_state, const State rhs_state, const bool pending_dont_care, const Level level) {
+	State create(const State lhs_state, const State rhs_state, const Pending pending, const Level level) {
 		const State state{result_.add_state_with_level(level)};
-		pairs_.push_back(Pair{lhs_state, rhs_state, pending_dont_care});
+		pairs_.push_back(Pair{lhs_state, rhs_state, pending});
 		// The first state created for a pair wins, plain or pending, as in the NFT product.
 		if (product_map_ != nullptr) { product_map_->emplace(std::pair{lhs_state, rhs_state}, state); }
 		worklist_.push_back(state);
@@ -188,15 +192,18 @@ class Product {
 			repeat_ || lhs_level == 0 || rhs_level == 0 ? std::max(lhs_level, rhs_level)
 														: std::min(lhs_level, rhs_level)
 		};
-		const State state{create(lhs_state, rhs_state, false, level)};
+		const State state{create(lhs_state, rhs_state, Pending::Nothing, level)};
 		plain_states_.insert(lhs_state, rhs_state, state);
 		return state;
 	}
 
-	State dont_care_state(const State lhs_state, const State rhs_state) {
-		const auto [it, inserted]{dont_care_states_.try_emplace(std::pair{lhs_state, rhs_state}, Limits::max_state)};
+	/// The product state of the pair (@p lhs_state, @p rhs_state) pending on DONT_CARE or on EPSILON.
+	State pending_state(const State lhs_state, const State rhs_state, const Pending pending) {
+		auto& states{pending == Pending::DontCare ? dont_care_states_ : epsilon_states_};
+		const auto [it, inserted]{states.try_emplace(std::pair{lhs_state, rhs_state}, Limits::max_state)};
 		if (inserted) {
-			it->second = create(lhs_state, rhs_state, true, std::max(lhs_.levels[lhs_state], rhs_.levels[rhs_state]));
+			it->second =
+				create(lhs_state, rhs_state, pending, std::max(lhs_.levels[lhs_state], rhs_.levels[rhs_state]));
 		}
 		return it->second;
 	}
@@ -204,7 +211,7 @@ class Product {
 	State sink(const Level level) {
 		if (sinks_[level] == Limits::max_state) {
 			sinks_[level] = result_.add_state_with_level(level);
-			pairs_.push_back(Pair{Limits::max_state, Limits::max_state, false});
+			pairs_.push_back(Pair{Limits::max_state, Limits::max_state, Pending::Nothing});
 			result_.final.insert(sinks_[level]);
 		}
 		return sinks_[level];
@@ -238,9 +245,9 @@ class Product {
 				const State rhs_state{lhs_waits ? rhs_target : rhs_source};
 				const Entry& waiting_entry{lhs_waits ? lhs_entry : rhs_entry};
 				if (is_dont_care(waiting_entry)) {
-					add(label, dont_care_state(lhs_state, rhs_state));
+					add(label, pending_state(lhs_state, rhs_state, Pending::DontCare));
 				} else if (waiting_entry.interval().is_epsilon()) {
-					add(label, plain_state(lhs_state, rhs_state));
+					add(label, pending_state(lhs_state, rhs_state, Pending::Epsilon));
 				} else {
 					region(lhs_state, rhs_state, label);
 				}
@@ -354,6 +361,15 @@ class Product {
 		}
 	}
 
+	/// The waiting side is bound to its EPSILON jump, and DONT_CARE does not match EPSILON: both sides read EPSILON.
+	void epsilon_round(const State lhs_state, const State rhs_state) {
+		const Entry* const lhs_epsilon{special_entry(lhs_.delta[lhs_state], EPSILON)};
+		const Entry* const rhs_epsilon{special_entry(rhs_.delta[rhs_state], EPSILON)};
+		if (lhs_epsilon != nullptr && rhs_epsilon != nullptr) {
+			land(*lhs_epsilon, *rhs_epsilon, Interval{EPSILON}, lhs_state, rhs_state);
+		}
+	}
+
 	/// AppendDontCares on two levels: the less advanced side moves alone.
 	void append_round(const State lhs_state, const State rhs_state) {
 		const Level lhs_level{lhs_.levels[lhs_state]};
@@ -428,6 +444,7 @@ class Product {
 	NftIntv result_;
 	mata::utils::TwoDimensionalMap<State, false> plain_states_;
 	std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>> dont_care_states_{};
+	std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>> epsilon_states_{};
 	/// The final sink of each level, or @c Limits::max_state.
 	std::vector<State> sinks_;
 	std::vector<Pair> pairs_{};

@@ -292,6 +292,29 @@ TEST_CASE("mata::nftintv::intersection of overlapping jump regions") {
 	CHECK_FALSE(repeated.is_in_lang_by_levels({Word{'g'}, Word{'f'}, Word{'f'}}));
 }
 
+TEST_CASE("mata::nftintv::intersection resumes a pending EPSILON jump") {
+	// lhs: the whole-round jumps (EPSILON, EPSILON) and [a, c] copied. rhs: EPSILON, then a or EPSILON.
+	NftIntv lhs{NftIntv::with_levels(Levels{2, {0, 0}}, 2, {0}, {1})};
+	lhs.add_transition(0, Interval{EPSILON}, 1);
+	lhs.add_transition(0, {'a', 'c'}, 1);
+	NftIntv rhs{NftIntv::with_levels(Levels{2, {0, 1, 0}}, 3, {0}, {2})};
+	rhs.add_transition(0, Interval{EPSILON}, 1);
+	rhs.add_transition(1, 'a', 2);
+	rhs.add_transition(1, Interval{EPSILON}, 2);
+	const auto both_final{[&](const State l, const State r) { return lhs.final.contains(l) && rhs.final.contains(r); }};
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+		ProductMap actual_map{};
+		ProductMap expected_map{};
+		const NftIntv actual{intersection(lhs, rhs, &actual_map, jump_mode)};
+		const Nft expected{nft::intersection(lhs.to_nft(), rhs.to_nft(), &expected_map, jump_mode)};
+		check_product(lhs, rhs, actual, actual_map, expected, expected_map, jump_mode, both_final);
+	}
+	// Waiting inside its EPSILON jump, the lhs reads EPSILON on level 1, not a by its other jump.
+	const Nft repeated{intersection(lhs, rhs).to_nft()};
+	CHECK_FALSE(repeated.is_in_lang_by_levels({Word{}, Word{'a'}}));
+	CHECK(repeated.is_in_lang_by_levels({Word{}, Word{}}));
+}
+
 TEST_CASE("mata::nftintv::intersection and algorithms::product agree with the NFT product on random operands") {
 	std::mt19937 rng{20'261'203};
 	OrdVector<Symbol> symbols{};
