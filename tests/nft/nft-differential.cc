@@ -515,7 +515,7 @@ TEST_CASE("mata::nft differential: the direct general composition is the pipelin
 	size_t num_of_nonempty_with_epsilon{0};
 	size_t num_of_nonempty_with_dont_care{0};
 	size_t num_of_nonempty_with_jumps{0};
-	// With jumps kept by the pipeline outside AppendDontCares, which product() lets choose again.
+	// With jumps kept by the pipeline in an operand reading every aligned level, which product() has to continue.
 	size_t num_of_nonempty_with_kept_jumps{0};
 	size_t num_of_nonempty_multi_sync{0};
 	for (unsigned seed{0}; seed < 500; ++seed) {
@@ -572,10 +572,16 @@ TEST_CASE("mata::nft differential: the direct general composition is the pipelin
 				const std::set<std::vector<Word>> tuples{
 					bounded_tuples(pipeline.unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 2)
 				};
-				const std::set<std::vector<Word>> direct_tuples{
-					bounded_tuples(direct->unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 2)
-				};
-				CHECK(direct_tuples == tuples);
+				CHECK(bounded_tuples(direct->unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 2) == tuples);
+				// The relation of the operands with their jumps spelled out: a jump reads one symbol on every level it
+				//  covers, so composing it may not combine it with another transition of its source state.
+				if (has_jumps) {
+					const Nft unwound{algorithms::compose_general_reference(
+						lhs.unwind_jumps(keep_dont_care, jump_mode), rhs.unwind_jumps(keep_dont_care, jump_mode),
+						lhs_sync_levels, rhs_sync_levels, project_out, jump_mode
+					)};
+					CHECK(bounded_tuples(unwound.unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 2) == tuples);
+				}
 				if (!tuples.empty()) {
 					++num_of_nonempty;
 					if (with_epsilon) { ++num_of_nonempty_with_epsilon; }
@@ -720,7 +726,6 @@ TEST_CASE("mata::nft differential: the fast composition reads jump transitions",
 	size_t num_of_nonempty_projected{0};
 	size_t num_of_nonempty_alike_with_jumps{0};
 	size_t num_of_nonempty_equivalent_with_jumps{0};
-	size_t num_of_differing_choosing_jump_again{0};
 	size_t num_of_differing_dont_care_on_sync{0};
 	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
 		size_t num_of_nonempty_in_mode{0};
@@ -748,17 +753,12 @@ TEST_CASE("mata::nft differential: the fast composition reads jump transitions",
 			const bool has_jumps{lhs.contains_jump_transitions() || rhs.contains_jump_transitions()};
 			const bool has_epsilon{has_epsilon_transition(lhs) || has_epsilon_transition(rhs)};
 			const bool has_dont_care{has_dont_care_transition(lhs) || has_dont_care_transition(rhs)};
-			// What the general composition reads otherwise: DONT_CARE, which it matches with EPSILON (#561), and the
-			//  jumps of an operand composed with a one-level one, which product() lets choose again.
+			// What the general composition reads otherwise: DONT_CARE, which it matches with EPSILON (#561).
 			const bool reads_dont_care_on_sync{
 				has_dont_care || (jump_mode == JumpMode::AppendDontCares &&
 								  (jumps_over(lhs, lhs_sync_level) || jumps_over(rhs, rhs_sync_level)))
 			};
-			const bool chooses_jump_again{
-				jump_mode == JumpMode::RepeatSymbol && ((lhs_num_of_levels == 1 && rhs.contains_jump_transitions()) ||
-														(rhs_num_of_levels == 1 && lhs.contains_jump_transitions()))
-			};
-			const bool alike{!reads_dont_care_on_sync && !chooses_jump_again};
+			const bool alike{!reads_dont_care_on_sync};
 			INFO(describe(seed, lhs) + "\n---\n" + describe(seed, rhs));
 			for (const bool project_out : {false, true}) {
 				INFO(
@@ -800,7 +800,7 @@ TEST_CASE("mata::nft differential: the fast composition reads jump transitions",
 					CHECK(are_equivalent(fast, general, jump_mode));
 				} else if (!has_epsilon && !has_dont_care && !are_equivalent(fast, general, jump_mode)) {
 					// The relations the general composition reads otherwise do differ.
-					++(chooses_jump_again ? num_of_differing_choosing_jump_again : num_of_differing_dont_care_on_sync);
+					++num_of_differing_dont_care_on_sync;
 				}
 				if (tuples.empty()) { continue; }
 				++num_of_nonempty_in_mode;
@@ -820,7 +820,6 @@ TEST_CASE("mata::nft differential: the fast composition reads jump transitions",
 	CHECK(num_of_nonempty_projected > 0);
 	CHECK(num_of_nonempty_alike_with_jumps > 0);
 	CHECK(num_of_nonempty_equivalent_with_jumps > 0);
-	CHECK(num_of_differing_choosing_jump_again > 0);
 	CHECK(num_of_differing_dont_care_on_sync > 0);
 }
 
