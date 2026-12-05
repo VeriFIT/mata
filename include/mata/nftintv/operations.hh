@@ -58,6 +58,8 @@ NftIntv intersection(
  *
  * The synchronization-level vectors must be nonempty, equally long and strictly increasing, every level must be in
  * range, and at least one level must remain. Other mode-specific restrictions are those of @c mata::nft::compose().
+ * Under @c CompositionMode::Auto and @c JumpMode::RepeatSymbol, operands with two-level identity jumps compose
+ * without widening when @c algorithms::compose_identity_jumps() accepts them.
  */
 NftIntv compose(
 	const NftIntv& lhs,

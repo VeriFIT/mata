@@ -452,7 +452,9 @@ class NftIntv : public AutomatonBase<nfaintv::Delta> {
 	) const;
 #endif
 
-	/// Applies an interval NFA through exact widening of both operands. Explicitly instantiated for nfaintv::NfaIntv.
+	/// Applies an interval NFA as @c nft::Nft::apply() does. With @c JumpMode::RepeatSymbol and two-level identity
+	///  jumps, natively through @c algorithms::compose_identity_jumps(); otherwise through the alphabet partition.
+	///  Explicitly instantiated for nfaintv::NfaIntv.
 	template <typename NfaIntv>
 	NftIntv apply(
 		const NfaIntv& nfa,

@@ -13,13 +13,14 @@ using mata::nft::Nft;
 
 AlphabetPartition::AlphabetPartition(
 	const std::initializer_list<std::reference_wrapper<const NftIntv>> automata,
-	const std::span<const Interval> intervals
+	const std::span<const Interval> intervals,
+	const JumpClasses jump_classes
 ) {
 	for (const NftIntv& aut : automata) {
 		for (State source{0}; source < aut.delta.num_of_states(); ++source) {
 			for (const auto& entry : aut.delta[source].entries()) { cut(entry.interval()); }
 		}
-		cut_jumps(aut);
+		if (jump_classes == JumpClasses::Singletons) { cut_jumps(aut); }
 	}
 	for (const Interval interval : intervals) { cut(interval); }
 	starts_.push_back(0);
