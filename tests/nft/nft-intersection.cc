@@ -880,6 +880,24 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::RepeatSymbol") 
 				CHECK(res.is_in_lang_by_levels({mata::Word{'b'}, mata::Word{'b'}}));
 			}
 		}
+
+		// EPSILON is a symbol of a jump too: a side waiting inside its EPSILON jump must read EPSILON on the next
+		//  level, not another jump of its source state. The LHS has only the rounds (EPSILON, EPSILON) and (a, a).
+		SECTION("The waiting side resumes its own EPSILON jump") {
+			Nft lhs{Nft::with_levels(Levels{2, {0, 0}}, 2, {0}, {1})};
+			lhs.delta.add(0, EPSILON, 1);
+			lhs.delta.add(0, 'a', 1);
+
+			Nft rhs{Nft::with_levels(Levels{2, {0, 1, 0}}, 3, {0}, {2})};
+			rhs.delta.add(0, EPSILON, 1);
+			rhs.delta.add(1, 'a', 2);
+			rhs.delta.add(1, EPSILON, 2);
+
+			res = intersection(lhs, rhs);
+			CHECK(!res.is_in_lang_by_levels({mata::Word{}, mata::Word{'a'}}));
+			// Through its own EPSILON jump, the LHS meets the round (EPSILON, EPSILON) of the RHS.
+			CHECK(res.is_in_lang_by_levels({mata::Word{}, mata::Word{}}));
+		}
 	}
 }
 

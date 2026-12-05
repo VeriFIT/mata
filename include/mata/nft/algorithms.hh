@@ -383,8 +383,7 @@ Nft compose_general_reference(
  * operands: an operand reads its own levels and waits on the others, and a jump transition is read level by level.
  *  It covers operands whose transitions all go to a later level of the round or end it, under every @p jump_mode,
  *  with more than one aligned level. DONT_CARE matches every symbol of the other operand, EPSILON included, as in
- *  @c product() (#561); an operand the pipeline inserts no level into may choose its jump again inside it under
- *  @c JumpMode::RepeatSymbol and @c JumpMode::NoJump, as @c product() lets it.
+ *  @c product() (#561).
  *
  * @return The composition, or @c std::nullopt for operands outside that domain.
  * @throws std::invalid_argument When the request is invalid, as @c compose_general().
@@ -419,11 +418,9 @@ std::optional<Nft> compose_general_direct(
  * The result has no jump transitions: a jump is unwound into one transition per level, through the result states of
  *  the configurations with its cursors, so it reads the same in every jump mode. Its relation is the one of
  *  @c compose_fast_no_jump() on the operands with their jumps unwound in @p jump_mode (DONT_CARE kept), which is the
- *  relation of @c compose_general() whenever the operands have no EPSILON or DONT_CARE, no jump of @p jump_mode
- *  @c JumpMode::AppendDontCares reads DONT_CARE on a synchronization level, and, under @c JumpMode::RepeatSymbol,
- *  neither operand with a jump is composed with a one-level operand. The two compositions place EPSILON differently,
- *  and @c compose_general() matches DONT_CARE with EPSILON (#561) and lets an operand composed with a one-level
- *  operand choose its jump again inside it.
+ *  relation of @c compose_general() whenever the operands have no EPSILON or DONT_CARE and no jump of @p jump_mode
+ *  @c JumpMode::AppendDontCares reads DONT_CARE on a synchronization level. The two compositions place EPSILON
+ *  differently, and @c compose_general() matches DONT_CARE with EPSILON (#561).
  *
  * @param[in] lhs First transducer to compose.
  * @param[in] rhs Second transducer to compose.
