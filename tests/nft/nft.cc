@@ -5540,6 +5540,15 @@ TEST_CASE("mata::nft::project_out(jump_mode == JumpMode::RepeatSymbol)") {
 	}
 }
 
+TEST_CASE("mata::nft::project_to() onto every level keeps the transducer") {
+	Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	nft.delta.add(0, 'a', 1);
+	nft.delta.add(1, 'b', 2);
+	for (const JumpMode jump_mode : {JumpMode::AppendDontCares, JumpMode::RepeatSymbol}) {
+		CHECK(project_to(nft, OrdVector<Level>{0, 1}, jump_mode).is_identical(nft));
+	}
+}
+
 TEST_CASE("mata::nft::project_out() preserves a sole retained post when projecting all nonzero levels") {
 	const Nft input{[] {
 		Nft nft{Nft::with_levels({3, {0, 1, 2, 2, 0, 0}}, 6, {0}, {5})};

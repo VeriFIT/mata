@@ -753,6 +753,8 @@ NftIntv project_to(const NftIntv& aut, const utils::OrdVector<Level>& levels_to_
 	for (Level level{0}; level < aut.levels.num_of_levels; ++level) { all_levels.push_back(level); }
 	utils::OrdVector<Level> levels_to_project_out{utils::OrdVector<Level>::with_reserved(aut.levels.num_of_levels)};
 	std::ranges::set_difference(all_levels, levels_to_project, std::back_inserter(levels_to_project_out));
+	// Keeping every level projects nothing out, which project_out() does not accept.
+	if (levels_to_project_out.empty()) { return aut; }
 	return project_out(aut, levels_to_project_out, jump_mode);
 }
 
