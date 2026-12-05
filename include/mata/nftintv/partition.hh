@@ -17,9 +17,21 @@
 
 namespace mata::nftintv {
 
+/// How an @c AlphabetPartition cuts the labels of jumps.
+enum class JumpClasses : uint8_t {
+	/// Every symbol a jump reads is a class of its own. Needed by every operation that may unwind a jump into a chain
+	///  of per-level edges or combine it with independent edges over the same class.
+	Singletons,
+	/// A jump label is cut like any other label. Only for operations that treat numbers as opaque labels and keep
+	///  every numbered jump whole, such as simulation reduction and EPSILON removal: a numbered jump over a class
+	///  then stands for the union over the class of the jumps of each symbol, which @c from_nft() restores.
+	Labels,
+};
+
 /**
  * @brief The coarsest partition of the ordinary symbols (those below @c DONT_CARE) that respects the labels of
- *  interval NFTs and a set of symbol intervals, and puts every symbol read by a jump into a class of its own.
+ *  interval NFTs and a set of symbol intervals, and by default puts every symbol read by a jump into a class of its
+ *  own.
  *
  * Classes are numbered densely in symbol order, all below @c DONT_CARE; @c DONT_CARE and @c EPSILON keep their values.
  * A one-level edge over a class number stands for an independent choice of any symbol of the class, so the
@@ -27,13 +39,16 @@ namespace mata::nftintv {
  * their result on the widened NFT. A @c JumpMode::RepeatSymbol jump repeats one symbol on every level it crosses
  * instead, and @c mata::nft splits jumps into chains of the repeated symbol: on a class of one symbol, the chain and
  * the jump mean the same. Turning a single one-level edge into a jump keeps its meaning too, as the union over the
- * class of the jumps of each symbol.
+ * class of the jumps of each symbol. @c JumpClasses::Labels drops the singleton classes for operations that never
+ * split or unwind a jump.
  */
 class AlphabetPartition {
   public:
 	/// The partition respecting the labels and jumps of @p automata and the symbols of @p intervals.
 	explicit AlphabetPartition(
-		std::initializer_list<std::reference_wrapper<const NftIntv>> automata, std::span<const Interval> intervals = {}
+		std::initializer_list<std::reference_wrapper<const NftIntv>> automata,
+		std::span<const Interval> intervals = {},
+		JumpClasses jump_classes = JumpClasses::Singletons
 	);
 
 	/// The number of ordinary classes.

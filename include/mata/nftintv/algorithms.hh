@@ -207,6 +207,31 @@ NftIntv compose_fast_no_jump(
 	CompositionNormalization normalization = CompositionNormalization::Auto
 );
 
+/**
+ * @brief Native single-synchronization-level @c JumpMode::RepeatSymbol composition of operands whose jumps are
+ *  two-level identities, without enumerating the symbols of any interval.
+ *
+ * Each operand has one level, or two levels and only edges from level 0 to 1, edges from level 1 to 0, and jumps
+ * from level 0 to level 0 (`[a,b]` reads one `x` on both levels; EPSILON reads EPSILON on both); no label holds
+ * @c DONT_CARE. The synchronization levels are `(1, 0)`, `(0, 1)` or `(0, 0)`. The result has the tuples of
+ * @c mata::nft::algorithms::compose_general() on the widened operands with their jumps unwound; a jump meeting an
+ * edge synchronizes on the overlap of the labels and stays a jump over the levels that keep its symbol.
+ *
+ * @return @c std::nullopt outside that domain; when neither operand has a jump over ordinary symbols, which
+ *  @c compose() leaves to the fast composition as @c mata::nft does; and for kept `(0, 0)` synchronization of
+ *  two-level operands when the rhs has a symbol jump: its copies would sit on non-adjacent levels, around the lhs
+ *  free level.
+ * @throws std::invalid_argument When a synchronization level is out of range or no level would remain.
+ */
+std::optional<NftIntv> compose_identity_jumps(
+	const NftIntv& lhs,
+	const NftIntv& rhs,
+	Level lhs_sync_level = 1,
+	Level rhs_sync_level = 0,
+	bool project_out_sync_levels = true,
+	CompositionNormalization normalization = CompositionNormalization::Auto
+);
+
 } // namespace mata::nftintv::algorithms
 
 #endif // MATA_NFTINTV_ALGORITHMS_HH

@@ -4,6 +4,7 @@
 
 #include "mata/nftintv/operations.hh"
 #include "mata/alphabet.hh"
+#include "mata/nfa/builder.hh"
 #include "mata/nft/algorithms.hh"
 #include "mata/nftintv/algorithms.hh"
 #include "mata/nftintv/builder.hh"
@@ -13,7 +14,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <functional>
+#include <optional>
 #include <random>
 #include <set>
 #include <span>
@@ -402,10 +405,14 @@ TEST_CASE("mata::nftintv::compose vector and single-level overloads") {
 	CHECK(result.to_nft().is_in_lang_by_levels({Word{'a'}, Word{'c'}}));
 	CHECK_FALSE(result.to_nft().is_in_lang_by_levels({Word{'a'}, Word{'b'}}));
 
+	// A jump operand takes the identity-jump product, which builds other states than the widened composition.
 	const NftIntv jump{copy_aut('b', 'b')};
-	CHECK(same_structure(
-		compose(jump, rhs, lhs_sync, rhs_sync), nft::compose(jump.to_nft(), rhs.to_nft(), lhs_sync, rhs_sync)
-	));
+	CHECK(
+		nft::are_equivalent(
+			compose(jump, rhs, lhs_sync, rhs_sync).to_nft(),
+			nft::compose(jump.to_nft(), rhs.to_nft(), lhs_sync, rhs_sync), JumpMode::RepeatSymbol
+		)
+	);
 
 	const NftIntv padded_lhs{epsilon_aut()};
 	NftIntv padded_rhs{NftIntv::with_levels(Levels{2, {0, 1, 0}}, 3)};
@@ -1188,4 +1195,312 @@ TEST_CASE("mata::nftintv::native concatenation matches widening on random automa
 			);
 		}
 	}
+}
+
+namespace {
+
+/// A random two-level NFT whose jumps are identities from level 0 to level 0, with EPSILON, and with DONT_CARE when
+///  @p dont_care is set.
+NftIntv random_identity_jump_nft(std::mt19937& rng, const size_t per_level, const bool dont_care = false) {
+	NftIntv aut{NftIntv::with_levels(2)};
+	for (size_t index{0}; index < 2 * per_level; ++index) { aut.add_state_with_level(index < per_level ? 0 : 1); }
+	const auto state_on = [&](const size_t level) { return static_cast<State>(level * per_level + rng() % per_level); };
+	aut.initial.insert(0);
+	aut.final.insert(state_on(0));
+	if (rng() % 2 == 0) { aut.final.insert(state_on(0)); }
+	const auto label = [&] {
+		if (rng() % 6 == 0) { return Interval{EPSILON}; }
+		Interval result{test::random_interval(rng)};
+		while (!dont_care && result.lo == DONT_CARE) { result = test::random_interval(rng); }
+		return result;
+	};
+	for (State source{0}; source < 2 * per_level; ++source) {
+		for (size_t edge{0}, edges{1 + rng() % 3}; edge < edges; ++edge) {
+			// A third of the level-0 transitions are jumps.
+			const bool to_level_1{source < per_level && rng() % 3 != 0};
+			aut.add_transition(source, label(), state_on(to_level_1 ? 1 : 0));
+		}
+	}
+	return aut;
+}
+
+/// A random one-level NFT over the labels of @c random_identity_jump_nft() without DONT_CARE.
+NftIntv random_one_level_nft(std::mt19937& rng, const size_t num_of_states) {
+	NftIntv aut{NftIntv::with_levels(Levels{1, num_of_states, 0}, num_of_states, {0})};
+	aut.final.insert(static_cast<State>(rng() % num_of_states));
+	for (State source{0}; source < num_of_states; ++source) {
+		for (size_t edge{0}, edges{rng() % 3}; edge < edges; ++edge) {
+			Interval label{rng() % 6 == 0 ? Interval{EPSILON} : test::random_interval(rng)};
+			while (label.lo == DONT_CARE) { label = test::random_interval(rng); }
+			aut.add_transition(source, label, static_cast<State>(rng() % num_of_states));
+		}
+	}
+	return aut;
+}
+
+bool has_symbol_jump(const NftIntv& aut) {
+	if (aut.levels.num_of_levels != 2) { return false; }
+	for (State source{0}; source < aut.num_of_states(); ++source) {
+		if (aut.levels[source] != 0) { continue; }
+		for (const auto& entry : aut.delta[source]) {
+			for (const State target : entry.targets) {
+				if (aut.levels[target] == 0 && !entry.interval().is_epsilon()) { return true; }
+			}
+		}
+	}
+	return false;
+}
+
+/// The identity over [0, @p max] as one jump.
+NftIntv wide_identity(const Symbol max) {
+	NftIntv aut{NftIntv::with_levels(Levels{2, {0}}, 1, {0}, {0})};
+	aut.add_transition(0, Interval{0, max}, 0);
+	return aut;
+}
+
+/// Replaces every 'a' by "bc" and copies every other symbol of [0, @p max], as a string replace builds it.
+NftIntv replace_a_by_bc(const Symbol max) {
+	NftIntv aut{NftIntv::with_levels(Levels{2, {0, 1, 0, 1}}, 4, {0}, {0})};
+	aut.add_transition(0, Interval{0, 'a' - 1}, 0);
+	aut.add_transition(0, Interval{'a' + 1, max}, 0);
+	aut.add_transition(0, 'a', 1);
+	aut.add_transition(1, 'b', 2);
+	aut.add_transition(2, EPSILON, 3);
+	aut.add_transition(3, 'c', 0);
+	return aut;
+}
+
+/// @c random_identity_jump_nft() with at least one jump over ordinary symbols.
+NftIntv random_jumping_nft(std::mt19937& rng, const size_t per_level, const bool dont_care = false) {
+	NftIntv aut{random_identity_jump_nft(rng, per_level, dont_care)};
+	while (!has_symbol_jump(aut)) { aut = random_identity_jump_nft(rng, per_level, dont_care); }
+	return aut;
+}
+
+} // namespace
+
+// The references below compose the operands with their jumps unwound into chains repeating the symbol, which is what
+//  RepeatSymbol means. The general composition of mata::nft on the jumped operands agrees for two-level operands,
+//  whose jumps it spells out level by level, but not with a one-level operand, against which it keeps the jumps and
+//  drops their pending symbol: compose_general(nfa, copy, {0}, {1}, false) of the NFA of the empty word and
+//  `0 -[a]-> 1, 0 -[EPSILON]-> 0` (both jumps, 0 initial and final) accepts `(a, EPSILON)`, which no run of the
+//  unwound copy reads.
+TEST_CASE("mata::nftintv::compose keeps the copy of a jump against a one-level operand") {
+	NftIntv identity{NftIntv::with_levels(Levels{2, {0}}, 1, {0}, {0})};
+	identity.add_transition(0, 'a', 0);
+	identity.add_transition(0, 'b', 0);
+	NftIntv word{NftIntv::with_levels(Levels{1, {0, 0, 0}}, 3, {0}, {2})};
+	word.add_transition(0, 'a', 1);
+	word.add_transition(1, 'b', 2);
+	const NftIntv kept{compose(word, identity, 0, 0, false, JumpMode::RepeatSymbol)};
+	CHECK(kept.is_in_lang_by_levels({Word{'a', 'b'}, Word{'a', 'b'}}));
+	CHECK_FALSE(kept.is_in_lang_by_levels({Word{'a', 'b'}, Word{'a', 'a'}}));
+	const NftIntv image{compose(word, identity, 0, 0, true, JumpMode::RepeatSymbol)};
+	CHECK(image.is_in_lang_by_levels({Word{'a', 'b'}}));
+	for (const Word& other : {Word{'a', 'a'}, Word{'b', 'a'}, Word{'b', 'b'}}) {
+		CHECK_FALSE(image.is_in_lang_by_levels({other}));
+		CHECK_FALSE(identity.apply(Word{'a', 'b'}).is_in_lang_by_levels({other}));
+	}
+}
+
+TEST_CASE("mata::nftintv::algorithms::compose_identity_jumps matches the composition of unwound operands") {
+	size_t num_of_native{0};
+	for (uint32_t seed{0}; seed < 200; ++seed) {
+		CAPTURE(seed);
+		std::mt19937 rng{seed};
+		const size_t per_level{1 + seed % 4};
+		NftIntv lhs{random_identity_jump_nft(rng, per_level)};
+		NftIntv rhs{random_identity_jump_nft(rng, per_level)};
+		if (seed % 5 == 0) { lhs = random_one_level_nft(rng, per_level + 1); }
+		if (seed % 5 == 1) { rhs = random_one_level_nft(rng, per_level + 1); }
+		const Nft lhs_nft{lhs.to_nft()};
+		const Nft rhs_nft{rhs.to_nft()};
+		const Nft lhs_unwound{lhs_nft.unwind_jumps()};
+		const Nft rhs_unwound{rhs_nft.unwind_jumps()};
+		const bool symbol_jump{has_symbol_jump(lhs) || has_symbol_jump(rhs)};
+		const bool both_two_levels{lhs.levels.num_of_levels == 2 && rhs.levels.num_of_levels == 2};
+		for (Level lhs_sync{0}; lhs_sync < lhs.levels.num_of_levels; ++lhs_sync) {
+			for (Level rhs_sync{0}; rhs_sync < rhs.levels.num_of_levels; ++rhs_sync) {
+				for (const bool project_out : {false, true}) {
+					CAPTURE(lhs_sync, rhs_sync, project_out);
+					const bool expect_native{
+						symbol_jump && !(lhs_sync == 1 && rhs_sync == 1) &&
+						!(lhs_sync == 0 && rhs_sync == 0 && !project_out && both_two_levels && has_symbol_jump(rhs))
+					};
+					const std::optional<NftIntv> actual{
+						algorithms::compose_identity_jumps(lhs, rhs, lhs_sync, rhs_sync, project_out)
+					};
+					REQUIRE(actual.has_value() == expect_native);
+					if (!actual) { continue; }
+					++num_of_native;
+					const Nft expected{nft::algorithms::compose_general(
+						lhs_unwound, rhs_unwound, {lhs_sync}, {rhs_sync}, project_out, JumpMode::RepeatSymbol
+					)};
+					CHECK(nft::are_equivalent(actual->to_nft(), expected, JumpMode::RepeatSymbol));
+					if (both_two_levels) {
+						CHECK(
+							nft::are_equivalent(
+								actual->to_nft(),
+								nft::algorithms::compose_general(
+									lhs_nft, rhs_nft, {lhs_sync}, {rhs_sync}, project_out, JumpMode::RepeatSymbol
+								),
+								JumpMode::RepeatSymbol
+							)
+						);
+					}
+					const std::optional<NftIntv> full{algorithms::compose_identity_jumps(
+						lhs, rhs, lhs_sync, rhs_sync, project_out, CompositionNormalization::Full
+					)};
+					REQUIRE(full.has_value());
+					CHECK(nft::are_equivalent(full->to_nft(), expected, JumpMode::RepeatSymbol));
+				}
+			}
+		}
+	}
+	CHECK(num_of_native > 400);
+}
+
+TEST_CASE("mata::nftintv::compose of identity jumps matches widening in every mode") {
+	using test::check_equivalent;
+	for (uint32_t seed{0}; seed < 120; ++seed) {
+		CAPTURE(seed);
+		std::mt19937 rng{seed};
+		const bool dont_care{seed % 3 == 0};
+		const NftIntv lhs{random_jumping_nft(rng, 1 + seed % 3, dont_care)};
+		const NftIntv rhs{random_identity_jump_nft(rng, 1 + seed % 3, dont_care)};
+		const Nft lhs_nft{lhs.to_nft()};
+		const Nft rhs_nft{rhs.to_nft()};
+		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::NoJump}) {
+			for (const auto& [lhs_sync, rhs_sync] : std::array<std::pair<Level, Level>, 3>{{{1, 0}, {0, 0}, {0, 1}}}) {
+				for (const bool project_out : {false, true}) {
+					CAPTURE(jump_mode, lhs_sync, rhs_sync, project_out);
+					check_equivalent(
+						[&] { return compose(lhs, rhs, lhs_sync, rhs_sync, project_out, jump_mode); },
+						[&] {
+							return NftIntv::from_nft(
+								nft::compose(lhs_nft, rhs_nft, {lhs_sync}, {rhs_sync}, project_out, jump_mode)
+							);
+						}
+					);
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE("mata::nftintv::compose of a wide identity jump does not enumerate it") {
+	for (const bool identity_first : {true, false}) {
+		for (const bool project_out : {false, true}) {
+			CAPTURE(identity_first, project_out);
+			const auto composed = [&](const Symbol max) {
+				const NftIntv identity{wide_identity(max)};
+				const NftIntv replace{replace_a_by_bc(max)};
+				return identity_first ? compose(identity, replace, 1, 0, project_out, JumpMode::RepeatSymbol)
+									  : compose(replace, identity, 1, 0, project_out, JumpMode::RepeatSymbol);
+			};
+			const NftIntv narrow{composed(0xFF)};
+			const NftIntv wide{composed(0x2'FF'FF)};
+			CHECK(wide.num_of_states() == narrow.num_of_states());
+			CHECK(wide.delta.num_of_transitions() == narrow.delta.num_of_transitions());
+			CHECK(wide.delta.num_of_transitions() < 20);
+			const Nft expected{nft::compose(
+				wide_identity(0xFF).to_nft(), replace_a_by_bc(0xFF).to_nft(), 1, 0, project_out, JumpMode::RepeatSymbol
+			)};
+			const Nft expected_reversed{nft::compose(
+				replace_a_by_bc(0xFF).to_nft(), wide_identity(0xFF).to_nft(), 1, 0, project_out, JumpMode::RepeatSymbol
+			)};
+			CHECK(
+				nft::are_equivalent(
+					narrow.to_nft(), identity_first ? expected : expected_reversed, JumpMode::RepeatSymbol
+				)
+			);
+			// Reduction and EPSILON removal keep the jumps whole too.
+			const NftIntv reduced{reduce(wide)};
+			CHECK(reduced.delta.num_of_transitions() <= wide.delta.num_of_transitions());
+			CHECK(reduced.delta.num_of_transitions() == reduce(narrow).delta.num_of_transitions());
+			const NftIntv without_epsilon{remove_epsilon(wide)};
+			CHECK(without_epsilon.delta.num_of_transitions() == remove_epsilon(narrow).delta.num_of_transitions());
+		}
+	}
+	CHECK(project_out(wide_identity(0x2'FF'FF), 1).delta.num_of_transitions() == 1);
+	CHECK(project_to(wide_identity(0x2'FF'FF), 1).delta.num_of_transitions() == 1);
+}
+
+TEST_CASE("mata::nftintv reduce, remove_epsilon and projection of identity jumps match widening") {
+	using test::check_identical;
+	for (uint32_t seed{0}; seed < 150; ++seed) {
+		CAPTURE(seed);
+		std::mt19937 rng{seed};
+		const NftIntv aut{random_identity_jump_nft(rng, 1 + seed % 5, seed % 4 == 0)};
+		const Nft aut_nft{aut.to_nft()};
+		StateRenaming actual_renaming{};
+		StateRenaming expected_renaming{};
+		check_identical(
+			[&] { return reduce(aut, &actual_renaming); },
+			[&] { return NftIntv::from_nft(nft::reduce(aut_nft, &expected_renaming)); }
+		);
+		CHECK(actual_renaming == expected_renaming);
+		for (const Symbol epsilon : {EPSILON, Symbol{20}}) {
+			check_identical(
+				[&] { return remove_epsilon(aut, epsilon); },
+				[&] { return NftIntv::from_nft(nft::remove_epsilon(aut_nft, epsilon)); }
+			);
+		}
+		for (const Level level : {Level{0}, Level{1}}) {
+			check_identical(
+				[&] { return project_out(aut, level); },
+				[&] { return NftIntv::from_nft(nft::project_out(aut_nft, level)); }
+			);
+			check_identical(
+				[&] { return project_to(aut, level); },
+				[&] { return NftIntv::from_nft(nft::project_to(aut_nft, level)); }
+			);
+		}
+	}
+}
+
+// As in the composition test, the reference applies to the unwound NFT: nft::Nft::apply() composes generally.
+TEST_CASE("mata::nftintv::NftIntv::apply on identity jumps matches application to the unwound NFT") {
+	size_t num_of_checks{0};
+	for (uint32_t seed{0}; seed < 150; ++seed) {
+		CAPTURE(seed);
+		std::mt19937 rng{seed};
+		const NftIntv aut{random_jumping_nft(rng, 1 + seed % 4)};
+		const Nft unwound{aut.to_nft().unwind_jumps()};
+		const NftIntv input_nft{random_one_level_nft(rng, 1 + seed % 3)};
+		mata::nfaintv::NfaIntv input{input_nft.num_of_states()};
+		input.initial = input_nft.initial;
+		input.final = input_nft.final;
+		input.delta = input_nft.delta;
+		Word word{};
+		for (size_t index{0}, length{rng() % 4}; index < length; ++index) {
+			word.push_back(rng() % 5 == 0 ? EPSILON : static_cast<Symbol>(rng() % (test::MAX_RANDOM_SYMBOL + 1)));
+		}
+		const Nft input_reference{input.to_nfa()};
+		const Nft word_reference{mata::nfa::builder::create_single_word_nfa(word)};
+		for (const Level level : {Level{0}, Level{1}}) {
+			for (const bool project_out : {false, true}) {
+				CAPTURE(level, project_out);
+				CHECK(
+					nft::are_equivalent(
+						aut.apply(input, level, project_out).to_nft(),
+						nft::algorithms::compose_general(input_reference, unwound, {0}, {level}, project_out),
+						JumpMode::RepeatSymbol
+					)
+				);
+				CHECK(
+					nft::are_equivalent(
+						aut.apply(word, level, project_out).to_nft(),
+						nft::algorithms::compose_general(word_reference, unwound, {0}, {level}, project_out),
+						JumpMode::RepeatSymbol
+					)
+				);
+				num_of_checks += 2;
+			}
+		}
+	}
+	CHECK(num_of_checks == 1'200);
+	const NftIntv image{wide_identity(0x2'FF'FF).apply(Word{'a', 0x2'00'00})};
+	CHECK(image.is_in_lang_by_levels({Word{'a', 0x2'00'00}}));
+	CHECK(image.delta.num_of_transitions() == 2);
 }

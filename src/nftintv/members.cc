@@ -10,6 +10,7 @@
 #include "../nft/nft-internal.hh"
 #include "../nft/post-by-words.hh"
 #include "mata/nfaintv/nfaintv.hh"
+#include "mata/nftintv/algorithms.hh"
 #include "mata/nftintv/operations.hh"
 #include "mata/nftintv/partition.hh"
 #include "mata/utils/assert.hh"
@@ -1506,10 +1507,33 @@ std::generator<std::vector<Interval>>
 MATA_GENERATOR_COROUTINE_END
 #endif
 
+namespace {
+/// As @c nft::Nft::apply() with @c JumpMode::RepeatSymbol: the composition of the one-level @p input on its level 0
+///  with @p aut on @p level_to_apply_on, natively when @p aut has identity jumps; @c std::nullopt elsewhere.
+std::optional<NftIntv> apply_identity_jumps(
+	const NftIntv& input, const NftIntv& aut, const Level level_to_apply_on, const bool project_out_applied_level
+) {
+	return algorithms::compose_identity_jumps(
+		input, aut, 0, level_to_apply_on, project_out_applied_level,
+		project_out_applied_level ? CompositionNormalization::Trim : CompositionNormalization::Auto
+	);
+}
+} // namespace
+
 template <typename NfaIntv>
 NftIntv NftIntv::apply(
 	const NfaIntv& nfa, const Level level_to_apply_on, const bool project_out_applied_level, const JumpMode jump_mode
 ) const {
+	if (jump_mode == JumpMode::RepeatSymbol && contains_jump_transitions()) {
+		const NftIntv input{NftIntv::with_levels(
+			Levels{1, nfa.num_of_states(), DEFAULT_LEVEL}, Delta{nfa.delta}, nfa.initial, nfa.final
+		)};
+		if (std::optional<NftIntv> result{
+				apply_identity_jumps(input, *this, level_to_apply_on, project_out_applied_level)
+			}) {
+			return std::move(*result);
+		}
+	}
 	std::vector<Interval> nfa_intervals{};
 	for (State source{0}; source < nfa.delta.num_of_states(); ++source) {
 		for (const auto& entry : nfa.delta[source].entries()) { nfa_intervals.push_back(entry.interval()); }
@@ -1525,6 +1549,16 @@ template NftIntv NftIntv::apply<nfaintv::NfaIntv>(const nfaintv::NfaIntv&, Level
 NftIntv NftIntv::apply(
 	const Word& word, const Level level_to_apply_on, const bool project_out_applied_level, const JumpMode jump_mode
 ) const {
+	if (jump_mode == JumpMode::RepeatSymbol && contains_jump_transitions()) {
+		const auto last{static_cast<State>(word.size())};
+		NftIntv input{NftIntv::with_levels(Levels{1, word.size() + 1, DEFAULT_LEVEL}, word.size() + 1, {0}, {last})};
+		for (State state{0}; state < word.size(); ++state) { input.add_transition(state, word[state], state + 1); }
+		if (std::optional<NftIntv> result{
+				apply_identity_jumps(input, *this, level_to_apply_on, project_out_applied_level)
+			}) {
+			return std::move(*result);
+		}
+	}
 	// Each symbol of the word gets a class of its own, so that the numbered word reads exactly it.
 	std::vector<Interval> word_symbols{};
 	word_symbols.reserve(word.size());

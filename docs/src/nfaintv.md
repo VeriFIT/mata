@@ -132,15 +132,26 @@ jump to the corresponding final sink. This keeps correlations without storing an
 pending-symbol states. Non-default auxiliary-state boundaries use widening. The native product is language-equivalent
 to mata rather than structurally identical and can be smaller; `prod_map` covers reachable non-pending pairs.
 
-`AlphabetPartition` numbers common interval classes densely, preserving DONT_CARE and EPSILON. Symbols occurring in
-jump labels are singleton classes to preserve substitution semantics. Determinization, reduction, complement,
-inclusion/equivalence/universality, application to an NFA and semantic flattening are checked differentially on this
-refined representation. Projection, level insertion and inversion are native too: they append canonical interval posts,
-taking explicit AppendDontCares paths where required. When insertion splits an original label whose later levels repeat
-it, that transition uses concrete per-symbol paths rather than losing the copy correlation. No-jump fast composition
-runs natively where interval labels reduce entries by at least twofold. General composition, jumped fast composition
-and GeneratedOnly/Full normalization remain widened; a narrower pending interval would have to participate in the
-jump configuration identity, which is not implemented.
+`AlphabetPartition` numbers common interval classes densely, preserving DONT_CARE and EPSILON. By default, symbols
+occurring in jump labels are singleton classes to preserve substitution semantics. Determinization, complement,
+inclusion/equivalence/universality and semantic flattening are checked differentially on this refined representation.
+Simulation reduction and EPSILON removal use `JumpClasses::Labels` instead, which cuts a jump label like any other
+label: both read numbers as opaque labels and copy or merge whole transitions, so a numbered jump keeps standing for
+the union of the jumps of the symbols of its class. Projection, level insertion and inversion are native too: they
+append canonical interval posts, taking explicit AppendDontCares paths where required. When insertion splits an
+original label whose later levels repeat it, that transition uses concrete per-symbol paths rather than losing the
+copy correlation. No-jump fast composition runs natively where interval labels reduce entries by at least twofold.
+
+RepeatSymbol composition on synchronization levels `(1, 0)`, `(0, 1)` or `(0, 0)` of operands with one level, or two
+levels whose jumps go from level 0 to level 0, without DONT_CARE, runs natively in
+`algorithms::compose_identity_jumps()` when an operand has a symbol jump, and so does application of an NFA or a word
+to such an NFT. A jump meeting an edge synchronizes on the overlap of the labels; the result keeps a jump over the
+levels that hold its symbol, and the projected synchronization only constrains that symbol to the overlap, so no
+state remembers a symbol. The result has the tuples of the general composition of the operands with their jumps
+unwound. Kept `(0, 0)` synchronization of two two-level operands where the rhs jumps falls back: its copies would be
+on non-adjacent levels. General composition, other jumped compositions and GeneratedOnly/Full normalization
+of the fast composition remain widened; a narrower pending interval would have to participate in the jump
+configuration identity, which is not implemented.
 
 For example, product tracks a pending jump symbol in intermediate states, and determinization tracks partially consumed
 jumps. Mapping those separate edges back as independent interval choices would accept `(a,b)` where only `(x,x)` is

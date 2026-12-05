@@ -209,8 +209,10 @@ NftIntv determinize(const NftIntv& aut, std::unordered_map<StateSet, State>* con
 	return partition.from_nft(nft::determinize(partition.to_nft(aut), subset_map));
 }
 
+// Simulation and its quotient read numbers as opaque labels and keep every jump whole, so jump labels need no
+//  singleton classes: a numbered jump keeps standing for the union of the jumps of the symbols of its class.
 NftIntv reduce(const NftIntv& aut, StateRenaming* const state_renaming, const ParameterMap& params) {
-	const AlphabetPartition partition{{aut}};
+	const AlphabetPartition partition{{aut}, {}, JumpClasses::Labels};
 	return partition.from_nft(nft::reduce(partition.to_nft(aut), state_renaming, params));
 }
 
@@ -500,9 +502,10 @@ NftIntv invert_levels(const NftIntv& aut, const JumpMode jump_mode) {
 	);
 }
 
+// EPSILON removal copies whole transitions, jumps included, from the closure to its sources: see reduce().
 NftIntv remove_epsilon(const NftIntv& aut, const Symbol epsilon) {
 	const Interval epsilon_class{epsilon};
-	const AlphabetPartition partition{{aut}, {&epsilon_class, 1}};
+	const AlphabetPartition partition{{aut}, {&epsilon_class, 1}, JumpClasses::Labels};
 	return partition.from_nft(nft::remove_epsilon(partition.to_nft(aut), partition.number(epsilon)));
 }
 
