@@ -1,13 +1,17 @@
 /* Tests of the noodlification of interval automata against seg_nfa on the widened automata. */
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <set>
+#include <span>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -178,11 +182,44 @@ size_t check_equation(
 	return actual.size();
 }
 
+/**
+ * @brief Whether the jump-free two-level @p lhs and @p rhs relate the same pairs of words, EPSILON being padding.
+ *
+ * @c nft::are_equivalent() reads EPSILON as a letter, so it tells apart transducers that differ only in rounds
+ *  (EPSILON, EPSILON), which the reductions remove in different places. Each round (x, y) becomes one letter of an
+ *  NFA over pairs, the round (EPSILON, EPSILON) an EPSILON transition.
+ */
+bool same_relation(const Nft& lhs, const Nft& rhs) {
+	std::map<std::pair<Symbol, Symbol>, Symbol> letters{};
+	const auto pair_nfa = [&](const Nft& nft) -> std::optional<Nfa> {
+		Nfa result{nft.num_of_states(), nft.initial, nft.final};
+		for (State source{0}; source < nft.num_of_states(); ++source) {
+			if (nft.levels[source] != 0) { continue; }
+			for (const auto& first : nft.delta[source]) {
+				for (const State middle : first.targets) {
+					if (nft.levels[middle] != 1) { return std::nullopt; }
+					for (const auto& second : nft.delta[middle]) {
+						Symbol letter{EPSILON};
+						if (first.symbol != EPSILON || second.symbol != EPSILON) {
+							letter = letters.try_emplace({first.symbol, second.symbol}, letters.size()).first->second;
+						}
+						for (const State target : second.targets) { result.delta.add(source, letter, target); }
+					}
+				}
+			}
+		}
+		return mata::nfa::remove_epsilon(result);
+	};
+	const std::optional<Nfa> lhs_pairs{pair_nfa(lhs)};
+	const std::optional<Nfa> rhs_pairs{pair_nfa(rhs)};
+	return lhs_pairs && rhs_pairs && mata::nfa::are_equivalent(*lhs_pairs, *rhs_pairs);
+}
+
 bool same_element(
 	const seg_nfaintv::TransducerNoodleElement& actual, const seg_nfa::TransducerNoodleElement& expected
 ) {
 	return actual.input_index == expected.input_index && actual.output_index == expected.output_index &&
-		   mata::nft::are_equivalent(actual.transducer->to_nft(), *expected.transducer) &&
+		   same_relation(actual.transducer->to_nft().unwind_jumps(), expected.transducer->unwind_jumps()) &&
 		   mata::nfa::are_equivalent(actual.input_aut->to_nfa(), *expected.input_aut) &&
 		   mata::nfa::are_equivalent(actual.output_aut->to_nfa(), *expected.output_aut);
 }
@@ -462,19 +499,107 @@ TEST_CASE("seg_nfaintv::noodlify_for_transducer() with RepeatSymbol identity jum
 		}
 	}
 
+	// 100 seeds, every combination of the flags; jumps added to random transducers, also over EPSILON.
 	std::mt19937 rng{1'205U};
 	size_t num_of_noodles{0};
-	for (size_t round{0}; round < 40; ++round) {
+	for (size_t round{0}; round < 100; ++round) {
 		NftIntv random{random_transducer(rng, 1 + rng() % 3, 7, round % 2 == 0)};
+		for (size_t jump{0}, jumps{1 + rng() % 3}; jump < jumps; ++jump) {
+			const State source{static_cast<State>(rng() % random.num_of_states())};
+			if (random.levels[source] != 0) { continue; }
+			random.add_transition(
+				source, rng() % 7 == 0 ? Interval{EPSILON} : random_interval(rng, 7),
+				static_cast<State>(rng() % (round % 2 == 0 ? 1 : random.num_of_states()))
+			);
+		}
 		random.add_transition(0, random_interval(rng, 7), 0);
 		std::vector<std::shared_ptr<NfaIntv>> input{shared(random_nfa(rng, 1 + rng() % 3, 7))};
+		if (rng() % 2 == 0) { input.push_back(shared(random_nfa(rng, 1 + rng() % 3, 7))); }
 		std::vector<std::shared_ptr<NfaIntv>> output{
 			shared(random_nfa(rng, 1 + rng() % 3, 7)), shared(random_nfa(rng, 1 + rng() % 3, 7))
 		};
-		num_of_noodles +=
-			check_transducer(random, random.to_nft().unwind_jumps(), input, output, round % 3 != 0, round % 4 != 1);
+		REQUIRE(random.contains_jump_transitions());
+		num_of_noodles += check_transducer(
+			random, random.to_nft().unwind_jumps(), input, output, round % 2 == 0, (round / 2) % 2 == 0
+		);
+	}
+	CHECK(num_of_noodles > 50);
+}
+
+TEST_CASE("seg_nfaintv::noodlify_for_transducer() on interval replace transducers") {
+	const std::array<Interval, 3> alphabet{Interval{'0', '9'}, Interval{'a', 'z'}, Interval{0x1'00, 0x2'FF}};
+	const auto shared = [](const NfaIntv& aut) { return std::make_shared<NfaIntv>(aut); };
+	NftIntv identity{replace::create_identity(alphabet)};
+	NftIntv amp{replace::replace_reluctant_literal(Word{'&', 'a', 'm', 'p'}, Word{'&'}, alphabet)};
+	NftIntv lt{replace::replace_reluctant_literal(Word{'l', 't'}, Word{'<'}, alphabet)};
+	NftIntv single{
+		replace::replace_reluctant_literal(Word{'a', 'b'}, Word{'x', 'y', 'z'}, alphabet, replace::ReplaceMode::Single)
+	};
+	REQUIRE(identity.contains_jump_transitions());
+	REQUIRE(lt.contains_jump_transitions());
+	NfaIntv contains_lt{3};
+	contains_lt.initial.insert(0);
+	contains_lt.final.insert(2);
+	contains_lt.delta.add(0, Interval{'0', 'z'}, 0);
+	contains_lt.delta.add(0, Interval{'l'}, 1);
+	contains_lt.delta.add(1, Interval{'t'}, 2);
+	contains_lt.delta.add(2, Interval{'0', 'z'}, 2);
+	NfaIntv words{sigma_star({'a', 'z'})};
+	NfaIntv digits{sigma_star({'0', '9'})};
+	NfaIntv everything{sigma_star({0, 0x2'FF})};
+	size_t num_of_noodles{0};
+	for (const NftIntv* const nft : {&identity, &amp, &lt, &single}) {
+		for (const bool reduce_intersection : {false, true}) {
+			for (const bool homomorphic_heuristic : {false, true}) {
+				num_of_noodles += check_transducer(
+					*nft, nft->to_nft().unwind_jumps(), {shared(contains_lt), shared(digits)},
+					{shared(everything), shared(words)}, reduce_intersection, homomorphic_heuristic
+				);
+				num_of_noodles += check_transducer(
+					*nft, nft->to_nft().unwind_jumps(), {shared(words)}, {shared(words), shared(digits), shared(words)},
+					reduce_intersection, homomorphic_heuristic
+				);
+			}
+		}
 	}
 	CHECK(num_of_noodles > 20);
+}
+
+TEST_CASE("seg_nfaintv::noodlify_for_transducer() keeps wide identity jumps") {
+	const Interval sigma{0, WIDE_MAX};
+	const NftIntv identity{replace::create_identity(std::span{&sigma, 1})};
+	REQUIRE(identity.contains_jump_transitions());
+	NfaIntv starts_with_a{2};
+	starts_with_a.initial.insert(0);
+	starts_with_a.final.insert(1);
+	starts_with_a.delta.add(0, Interval{'a'}, 1);
+	starts_with_a.delta.add(1, sigma, 1);
+	for (const bool reduce_intersection : {false, true}) {
+		for (const bool homomorphic_heuristic : {false, true}) {
+			const auto start{std::chrono::steady_clock::now()};
+			const auto noodles{seg_nfaintv::noodlify_for_transducer(
+				std::make_shared<NftIntv>(identity),
+				{std::make_shared<NfaIntv>(sigma_star(sigma)), std::make_shared<NfaIntv>(sigma_star(sigma))},
+				{std::make_shared<NfaIntv>(starts_with_a), std::make_shared<NfaIntv>(sigma_star(sigma))},
+				reduce_intersection, homomorphic_heuristic
+			)};
+			CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds{50});
+			// Input words u1 u2 = output words v1 v2 with v1 starting with 'a': the cut is in u1, at u1 = v1, or in u2.
+			REQUIRE(!noodles.empty());
+			CHECK(noodles.size() <= 4);
+			for (const auto& noodle : noodles) {
+				for (const auto& element : noodle) {
+					CHECK(element.transducer->num_of_states() <= 6);
+					CHECK(element.transducer->delta.num_of_transitions() <= 10);
+					CHECK(num_of_transitions(*element.input_aut) <= 6);
+					CHECK(num_of_transitions(*element.output_aut) <= 6);
+					// The copy stays a jump: no symbol is enumerated and (x, y) with x != y is not accepted.
+					CHECK(element.transducer->contains_jump_transitions());
+					CHECK(!element.transducer->is_in_lang_by_levels({Word{'a'}, Word{'b'}}));
+				}
+			}
+		}
+	}
 }
 
 TEST_CASE("seg_nfaintv::noodlify_for_transducer() does not enumerate wide ranges") {

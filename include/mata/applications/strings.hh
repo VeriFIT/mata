@@ -1099,8 +1099,12 @@ using TransducerNoodle = std::vector<TransducerNoodleElement>;
 /**
  * @brief @c seg_nfa::noodlify_for_transducer() for an interval transducer.
  *
- * @p nft may contain @c JumpMode::RepeatSymbol jumps; they are unwound into per-symbol paths first, which enumerates
- *  the symbols of their intervals. The other transitions stay intervals throughout.
+ * @p nft has two levels; besides edges between the levels it may contain @c JumpMode::RepeatSymbol identity jumps
+ *  `[a,b]` from level 0 to level 0. They stay jumps throughout, so no interval is enumerated: the compositions run in
+ *  @c JumpMode::RepeatSymbol mode, and the noodle transducers keep the levels of the product, so a jump stays a jump
+ *  and projects to an edge `[a,b]` on either side. With jumps, @p reduce_intersection also removes the rounds
+ *  (EPSILON, EPSILON) that the native composition builds; a noodle transducer may then differ from the one of
+ *  @c seg_nfa on the unwound transducer in such rounds only, which relate no symbols.
  * @note Modifies @p input_automata and @p output_automata: their initial and final states are unified in place, each
  *  automaton once even if it occurs several times.
  */
