@@ -36,7 +36,7 @@
 <a href=#36 id=36 data-nosnippet>36</a>		<span class="prelude-val">Ok</span>(SymbolOrder { positions })
 <a href=#37 id=37 data-nosnippet>37</a>	}
 <a href=#38 id=38 data-nosnippet>38</a>
-<a href=#39 id=39 data-nosnippet>39</a>	<span class="kw">fn </span>key(<span class="kw-2">&amp;</span><span class="self">self</span>, symbol: Symbol) -&gt; (u8, u32) {
+<a href=#39 id=39 data-nosnippet>39</a>	<span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>key(<span class="kw-2">&amp;</span><span class="self">self</span>, symbol: Symbol) -&gt; (u8, u32) {
 <a href=#40 id=40 data-nosnippet>40</a>		<span class="kw">if </span>symbol == Symbol::EPSILON {
 <a href=#41 id=41 data-nosnippet>41</a>			(<span class="number">0</span>, <span class="number">0</span>)
 <a href=#42 id=42 data-nosnippet>42</a>		} <span class="kw">else if let </span><span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>position) = <span class="self">self</span>.positions.get(<span class="kw-2">&amp;</span>symbol) {
@@ -46,7 +46,7 @@
 <a href=#46 id=46 data-nosnippet>46</a>		}
 <a href=#47 id=47 data-nosnippet>47</a>	}
 <a href=#48 id=48 data-nosnippet>48</a>
-<a href=#49 id=49 data-nosnippet>49</a>	<span class="kw">fn </span>compare(<span class="kw-2">&amp;</span><span class="self">self</span>, lhs: <span class="kw-2">&amp;</span>[Symbol], rhs: <span class="kw-2">&amp;</span>[Symbol]) -&gt; Ordering {
+<a href=#49 id=49 data-nosnippet>49</a>	<span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>compare(<span class="kw-2">&amp;</span><span class="self">self</span>, lhs: <span class="kw-2">&amp;</span>[Symbol], rhs: <span class="kw-2">&amp;</span>[Symbol]) -&gt; Ordering {
 <a href=#50 id=50 data-nosnippet>50</a>		lhs.iter()
 <a href=#51 id=51 data-nosnippet>51</a>			.map(|<span class="kw-2">&amp;</span>symbol| <span class="self">self</span>.key(symbol))
 <a href=#52 id=52 data-nosnippet>52</a>			.cmp(rhs.iter().map(|<span class="kw-2">&amp;</span>symbol| <span class="self">self</span>.key(symbol)))
