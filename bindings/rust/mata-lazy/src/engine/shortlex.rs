@@ -36,7 +36,7 @@ impl SymbolOrder {
 		Ok(SymbolOrder { positions })
 	}
 
-	fn key(&self, symbol: Symbol) -> (u8, u32) {
+	pub(super) fn key(&self, symbol: Symbol) -> (u8, u32) {
 		if symbol == Symbol::EPSILON {
 			(0, 0)
 		} else if let Some(&position) = self.positions.get(&symbol) {
@@ -46,7 +46,7 @@ impl SymbolOrder {
 		}
 	}
 
-	fn compare(&self, lhs: &[Symbol], rhs: &[Symbol]) -> Ordering {
+	pub(super) fn compare(&self, lhs: &[Symbol], rhs: &[Symbol]) -> Ordering {
 		lhs.iter()
 			.map(|&symbol| self.key(symbol))
 			.cmp(rhs.iter().map(|&symbol| self.key(symbol)))

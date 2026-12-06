@@ -26,7 +26,8 @@ use std::collections::{BTreeMap, btree_map};
 use std::ops::Deref;
 use std::sync::Arc;
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use indexmap::IndexSet;
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
 use crate::formula::{Formula, Node, Pad, ResultTape, SyncSpec, TapePair};
@@ -78,13 +79,16 @@ pub(crate) enum Op<'f> {
 	Transparent(ExecId),
 	/// The prefix closure, whose macrostates are its child's, accepting when they reach an accepting one.
 	Prefixes(ExecId),
+	/// The subset construction over the branches, each state tagged with its branch. Only the root of
+	/// [`acceptance_combinations`](crate::Formula::acceptance_combinations) is one.
+	Subset(Arc<[ExecId]>),
 }
 
 impl Op<'_> {
 	pub(crate) fn children(&self) -> impl Iterator<Item = ExecId> {
 		let (operands, branches): ([Option<ExecId>; 2], &[ExecId]) = match self {
 			Op::Leaf(_) => ([None, None], &[]),
-			Op::Union(branches) => ([None, None], branches),
+			Op::Union(branches) | Op::Subset(branches) => ([None, None], branches),
 			Op::Intersection(a, b) | Op::Sync(a, b, _) | Op::Diagonal(a, b) => {
 				([Some(*a), Some(*b)], &[])
 			}
@@ -242,11 +246,11 @@ impl Rewriter<'_> {
 		}
 	}
 
-	/// The decision of every source node that `root` depends on, in an order where dependencies come first (a
+	/// The decision of every source node that `roots` depend on, in an order where dependencies come first (a
 	/// smaller node, or the same node in an earlier form).
-	fn decide_all(&self, root: NodeId) -> BTreeMap<Src, Decision> {
+	fn decide_all(&self, roots: &[NodeId]) -> BTreeMap<Src, Decision> {
 		let mut decisions = BTreeMap::new();
-		let mut stack = vec![plain(root)];
+		let mut stack: Vec<Src> = roots.iter().map(|&root| plain(root)).collect();
 		while let Some(src) = stack.pop() {
 			if let btree_map::Entry::Vacant(entry) = decisions.entry(src) {
 				let decision = self.decide(src);
@@ -460,6 +464,7 @@ enum Key {
 	Diagonal(ExecId, ExecId),
 	Explicit(ExecId, NodeId),
 	Prefixes(ExecId),
+	Subset(Arc<[ExecId]>),
 }
 
 /// A bound on the number of macrostates, and the depth, to order operands: the smaller bound goes left, depth only
@@ -855,14 +860,57 @@ fn log2_sum(logs: impl Iterator<Item = f64> + Clone) -> f64 {
 
 /// Builds the execution DAG of `root`, with the query's `annotations`.
 pub(crate) fn build<'f>(formula: &'f Formula, root: NodeId, annotations: &Annotations) -> Exec<'f> {
+	let (emitter, built) = emit(formula, &[root], annotations);
+	let root = built[&plain(root)];
+
+	finish(emitter, root, &built)
+}
+
+/// The DAG of the subset construction over `roots`, of `arity` tapes, and the branch of each root. Roots that
+/// build the same node share a branch.
+pub(crate) fn build_subset<'f>(
+	formula: &'f Formula,
+	roots: &[NodeId],
+	arity: usize,
+	annotations: &Annotations,
+) -> (Exec<'f>, Vec<usize>) {
+	let (mut emitter, built) = emit(formula, roots, annotations);
+	let mut branches: IndexSet<ExecId, FxBuildHasher> = IndexSet::default();
+	let branch_of = roots
+		.iter()
+		.map(|&root| branches.insert_full(built[&plain(root)]).0)
+		.collect();
+	let branches: Arc<[ExecId]> = branches.into_iter().collect();
+	// No operand order to decide above the root.
+	let cost = Cost {
+		depth: 0,
+		log_states: 0.0,
+	};
+	let root = emitter.emit(
+		Key::Subset(Arc::clone(&branches)),
+		Op::Subset(branches),
+		arity,
+		cost,
+	);
+
+	(finish(emitter, root, &built), branch_of)
+}
+
+/// The nodes of `roots`, with equal subterms built once, and the node of each source node.
+fn emit<'f>(
+	formula: &'f Formula,
+	roots: &[NodeId],
+	annotations: &Annotations,
+) -> (Emitter<'f>, FxHashMap<Src, ExecId>) {
 	let decisions = Rewriter {
 		formula,
 		annotations,
 	}
-	.decide_all(root);
+	.decide_all(roots);
 	let aliases = aliases(&decisions);
 	let resolve = |src: Src| aliases.get(&src).copied().unwrap_or(src);
-	let inner_unions = inner_unions(&decisions, &aliases, resolve(plain(root)));
+	let roots: Vec<Src> = roots.iter().map(|&root| resolve(plain(root))).collect();
+	let inner_unions = inner_unions(&decisions, &aliases, &roots);
 	let mut emitter = Emitter::default();
 	let mut built = FxHashMap::default();
 	// The branches of the unions that only one union above uses, which get no node of their own.
@@ -902,14 +950,18 @@ pub(crate) fn build<'f>(formula: &'f Formula, root: NodeId, annotations: &Annota
 		}
 	}
 
-	let root = built[&plain(root)];
+	(emitter, built)
+}
+
+/// The DAG of `root`, without the nodes emitted after it.
+fn finish<'f>(emitter: Emitter<'f>, root: ExecId, built: &FxHashMap<Src, ExecId>) -> Exec<'f> {
 	let mut nodes = emitter.nodes;
 	nodes.truncate(root.index() + 1);
 	let reachable = reachable(&nodes, root);
 	let mut sources: Vec<(NodeId, ExecId)> = built
-		.into_iter()
-		.filter(|&((_, form), id)| form == Form::Plain && id <= root && reachable[id])
-		.map(|((node, _), id)| (node, id))
+		.iter()
+		.filter(|&(&(_, form), &id)| form == Form::Plain && id <= root && reachable[id])
+		.map(|(&(node, _), &id)| (node, id))
 		.collect();
 	sources.sort_unstable();
 
@@ -934,11 +986,11 @@ fn aliases(decisions: &BTreeMap<Src, Decision>) -> FxHashMap<Src, Src> {
 	aliases
 }
 
-/// The unions, other than `root`, whose only user is one union, counting the users of their aliases.
+/// The unions, other than `roots`, whose only user is one union, counting the users of their aliases.
 fn inner_unions(
 	decisions: &BTreeMap<Src, Decision>,
 	aliases: &FxHashMap<Src, Src>,
-	root: Src,
+	roots: &[Src],
 ) -> FxHashSet<Src> {
 	let mut users: FxHashMap<Src, (usize, bool)> = FxHashMap::default();
 	for decision in decisions.values() {
@@ -958,8 +1010,8 @@ fn inner_unions(
 	decisions
 		.iter()
 		.filter(|&(&src, decision)| {
-			src != root
-				&& matches!(decision, Decision::Boolean(Boolean::Union, ..))
+			matches!(decision, Decision::Boolean(Boolean::Union, ..))
+				&& !roots.contains(&src)
 				&& users.get(&src) == Some(&(1, true))
 		})
 		.map(|(&src, _)| src)

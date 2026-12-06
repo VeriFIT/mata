@@ -67,6 +67,7 @@
 #![forbid(unsafe_code)]
 
 mod automaton;
+mod combinations;
 mod engine;
 mod error;
 mod explicit;
@@ -86,6 +87,8 @@ mod view;
 mod witness;
 
 pub use automaton::Automaton;
+pub use bit_set::BitSet;
+pub use combinations::{AcceptanceCombination, AcceptanceCombinationIter};
 pub use error::Error;
 pub use explicit::ExplicitAutomaton;
 pub use formula::{Formula, Pad, Tape, Term};
