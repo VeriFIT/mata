@@ -232,6 +232,33 @@ impl Nodes {
 		Some(done[&root])
 	}
 
+	/// `root` with each atom that `known` gives a value replaced by that value, except under quantifiers that bind
+	/// one of `vars`, the variables of those atoms.
+	pub(crate) fn assume(
+		&mut self,
+		root: NodeId,
+		known: &FxHashMap<NodeId, bool>,
+		vars: &BTreeSet<Var>,
+	) -> NodeId {
+		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
+
+		for id in self.post_order(root) {
+			let children = self.children(id);
+			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
+
+			let node = match &self.arena[id] {
+				Node::Atom(_) => known.get(&id).map_or(id, |&value| self.constant(value)),
+				Node::Quant { vars: bound, .. } if bound.iter().any(|var| vars.contains(var)) => id,
+				_ if rewritten == children => id,
+				_ => self.with_children(id, &rewritten),
+			};
+
+			done.insert(id, node);
+		}
+
+		done[&root]
+	}
+
 	/// Whether a quantifier under `root` binds one of `vars`.
 	pub(crate) fn binds_any(&self, root: NodeId, vars: &BTreeSet<Var>) -> bool {
 		self.post_order(root).into_iter().any(|id| {
@@ -358,12 +385,50 @@ impl Nodes {
 		flat.sort_unstable();
 		flat.dedup();
 
+		if flat
+			.iter()
+			.any(|&id| self.contradicts(id, &flat, conjunction))
+		{
+			return self.constant(!conjunction);
+		}
+
 		match flat.len() {
 			0 => self.constant(conjunction),
 			1 => flat[0],
 			_ if conjunction => self.intern(Node::And(flat.into())),
 			_ => self.intern(Node::Or(flat.into())),
 		}
+	}
+
+	/// Whether the operand `id` of a junction over the sorted operands `flat` makes it constant. In a conjunction
+	/// that is `not a` beside `a`, `not (a and b)` beside all of its operands or `not (a or b)` beside one, and the
+	/// dual in a disjunction.
+	fn contradicts(&self, id: NodeId, flat: &[NodeId], conjunction: bool) -> bool {
+		let present = |other: &NodeId| flat.binary_search(other).is_ok();
+
+		match &self.arena[id] {
+			Node::Atom(atom) => self
+				.find(&Node::Atom(atom.negate()))
+				.is_some_and(|negated| present(&negated)),
+			Node::Not(inner) => match &self.arena[*inner] {
+				_ if present(inner) => true,
+				Node::And(operands) if conjunction => operands.iter().all(present),
+				Node::And(operands) => operands.iter().any(present),
+				Node::Or(operands) if conjunction => operands.iter().any(present),
+				Node::Or(operands) => operands.iter().all(present),
+				_ => false,
+			},
+			_ => false,
+		}
+	}
+
+	/// The node equal to `node`, if there is one.
+	fn find(&self, node: &Node) -> Option<NodeId> {
+		let hash = FxBuildHasher.hash_one(node);
+
+		self.interned
+			.find(hash, |&id| self.arena[id] == *node)
+			.copied()
 	}
 
 	fn intern(&mut self, node: Node) -> NodeId {
