@@ -12,14 +12,23 @@
 //! - Divisibility. An atom `k_1*b_1 + ... + k_n*b_n + t REL 0` whose bound `b_j` appear in no other conjunct becomes
 //!   what holds for some `b_j`, by Bezout's identity. That is `t = 0 (mod g)` for an equation, where g is the gcd of
 //!   the `k_j`, `t = 0 (mod gcd(g, m))` for a congruence modulo m, and true for the other relations.
+//! - Bounds and Fourier-Motzkin, in [`bounds`].
+//! - Assumption. Each atom among the conjuncts is assumed in the others, so that it and its negation become true and
+//!   false there. Two conjuncts that negate each other make the block false.
+//!
+//! Then an inner block is miniscoped, in [`scope`]. The top block is not, since its variables are opened.
 //!
 //! A variable that a rule removes from the top block leaves a recipe, which computes its value from the values of the
 //! variables left. The recipes run last first.
+
+mod bounds;
+mod scope;
 
 use std::collections::BTreeSet;
 
 use rustc_hash::FxHashMap;
 
+use self::bounds::Bounds;
 use super::atom::{Modulus, Relation, gcd};
 use super::expr::{Node, NodeId, Nodes, Quantifier};
 use super::linear::Linear;
@@ -35,6 +44,8 @@ pub(crate) enum Recipe {
 		rest: Linear,
 		relation: Relation,
 	},
+	/// A value of a variable within bounds.
+	Bounds(Bounds),
 }
 
 /// The conjuncts of the top block after the rules, and the recipes of the variables they removed.
@@ -108,6 +119,10 @@ pub(crate) fn reconstruct(
 					.and_then(|target| solve(own, target, *relation))
 					.ok_or(first)?;
 				values.extend(own.terms.keys().copied().zip(found));
+			}
+			Recipe::Bounds(bounds) => {
+				let value = bounds.value(values).ok_or(bounds.var)?;
+				values.insert(bounds.var, value);
 			}
 		}
 	}
@@ -268,7 +283,7 @@ impl<'a> Simplifier<'a> {
 		self.done[&root]
 	}
 
-	/// The block `quantifier vars. body` after the rules.
+	/// The block `quantifier vars. body` after the rules and miniscoping.
 	fn quantifier(&mut self, quantifier: Quantifier, vars: &[Var], body: NodeId) -> NodeId {
 		let matrix = match quantifier {
 			Quantifier::Exists => body,
@@ -280,13 +295,25 @@ impl<'a> Simplifier<'a> {
 			conjuncts: self.conjuncts(&[matrix]),
 		};
 
-		if !self.rules(&mut block, &mut Vec::new()) {
-			return self.nodes.quantifier(quantifier, vars.into(), body);
+		self.block(quantifier, &mut block)
+			.unwrap_or_else(|| self.nodes.quantifier(quantifier, vars.into(), body))
+	}
+
+	/// `block` under `quantifier` after the rules and miniscoping, or `None` if neither changed it.
+	fn block(&mut self, quantifier: Quantifier, block: &mut Block) -> Option<NodeId> {
+		let fired = self.rules(block, &mut Vec::new());
+		if let Some(scoped) = self.scope(quantifier, block) {
+			return Some(scoped);
 		}
 
-		// `not (a and b)` is rebuilt as `not a or not b`, so that a forall keeps the shape of its body.
+		fired.then(|| self.close(quantifier, block))
+	}
+
+	/// The node of `block` under `quantifier`. A forall is built as `forall B. not a or not b`, which keeps the shape
+	/// of its body.
+	fn close(&mut self, quantifier: Quantifier, block: &Block) -> NodeId {
 		let body = match quantifier {
-			Quantifier::Exists => self.nodes.and(block.conjuncts),
+			Quantifier::Exists => self.nodes.and(block.conjuncts.iter().copied()),
 			Quantifier::Forall => {
 				let negated: Vec<NodeId> = block
 					.conjuncts
@@ -297,10 +324,12 @@ impl<'a> Simplifier<'a> {
 				self.nodes.or(negated)
 			}
 		};
+
 		let free = self.free(body);
 		let vars: Box<[Var]> = block
 			.vars
-			.into_iter()
+			.iter()
+			.copied()
 			.filter(|var| free.contains(var))
 			.collect();
 
@@ -345,6 +374,24 @@ impl<'a> Simplifier<'a> {
 			}
 
 			if self.divisibility(block, recipes) {
+				fired = true;
+
+				continue;
+			}
+
+			if self.crossing(block) {
+				fired = true;
+
+				continue;
+			}
+
+			if self.fourier_motzkin(block, recipes) {
+				fired = true;
+
+				continue;
+			}
+
+			if self.assume(block) {
 				fired = true;
 
 				continue;
@@ -493,6 +540,55 @@ impl<'a> Simplifier<'a> {
 		}
 
 		false
+	}
+
+	/// Assumes the atoms among the conjuncts of `block` in the other conjuncts.
+	fn assume(&mut self, block: &mut Block) -> bool {
+		let mut known: FxHashMap<NodeId, bool> = FxHashMap::default();
+		let mut vars = BTreeSet::new();
+
+		for &conjunct in &block.conjuncts {
+			let Node::Atom(atom) = &self.nodes[conjunct] else {
+				continue;
+			};
+
+			vars.extend(atom.vars());
+
+			if known.get(&conjunct) == Some(&false) {
+				block.conjuncts = vec![self.nodes.constant(false)];
+
+				return true;
+			}
+
+			let negated = self.nodes.not(conjunct);
+			known.insert(conjunct, true);
+			known.insert(negated, false);
+		}
+
+		if known.is_empty() {
+			return false;
+		}
+
+		let mut fired = false;
+
+		for index in 0..block.conjuncts.len() {
+			let conjunct = block.conjuncts[index];
+			if matches!(self.nodes[conjunct], Node::Atom(_)) {
+				continue;
+			}
+
+			let assumed = self.nodes.assume(conjunct, &known, &vars);
+			if assumed != conjunct {
+				block.conjuncts[index] = assumed;
+				fired = true;
+			}
+		}
+
+		if fired {
+			block.conjuncts = self.conjuncts(&block.conjuncts);
+		}
+
+		fired
 	}
 
 	/// `rest = 0 (mod g)`, or `None` if `rest` is too large for an atom.

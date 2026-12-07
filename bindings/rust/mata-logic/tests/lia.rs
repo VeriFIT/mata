@@ -264,11 +264,12 @@ fn unknown() -> Result<(), Error> {
 fn length_limit() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");
-	// 2^20 <= x <= 2^20 with x = 1 (mod 3), which no rule removes, holds only at 2^20.
+	// 2^20 <= x <= 2^20 + 2 with x = 1 (mod 3) and x even, which no rule removes, holds only at 2^20.
 	let low = lia.compare(x, Cmp::Ge, 1_048_576)?;
-	let high = lia.compare(x, Cmp::Le, 1_048_576)?;
+	let high = lia.compare(x, Cmp::Le, 1_048_578)?;
 	let residue = lia.congruent(x, 1, 3)?;
-	let large = lia.and([low, high, residue])?;
+	let even = lia.congruent(x, 0, 2)?;
+	let large = lia.and([low, high, residue, even])?;
 	let short = Options::new().max_length(8);
 	assert_eq!(
 		lia.check(large, &short)?,
@@ -524,6 +525,178 @@ fn divisibility() -> Result<(), Error> {
 	let found = model(lia.check(witness, &Options::new())?);
 	let [f, b, c] = [f, b, c].map(|var| found.get(var).expect("an opened variable"));
 	assert!(f == 6 * b + 10 * c + 1 && f > 0, "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn fourier_motzkin() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let cases = [
+		// `exists y. x <= y and 2y <= z` is `2x <= z`.
+		(x - y, 2 * y - z, 2 * x - z, 0),
+		// `exists y. x <= 2y and 2y <= x` is x even.
+		(x - 2 * y, 2 * y - x, IntTerm::from(x), 2),
+	];
+
+	for (low, high, expected, modulus) in cases {
+		let low = lia.compare(low, Cmp::Le, 0)?;
+		let high = lia.compare(high, Cmp::Le, 0)?;
+		let between = lia.and([low, high])?;
+		let some = lia.exists([y], between)?;
+
+		let expected = if modulus == 0 {
+			lia.compare(expected, Cmp::Le, 0)?
+		} else {
+			lia.congruent(expected, 0, modulus)?
+		};
+
+		let equivalence = lia.iff(some, expected)?;
+		assert_eq!(
+			lia.counterexample(equivalence, &Options::new())?,
+			Answer::Unsat
+		);
+	}
+
+	// Every x has a y with x - 4 <= 5y <= x.
+	let low = lia.compare(x - 4, Cmp::Le, 5 * y)?;
+	let high = lia.compare(5 * y, Cmp::Le, x)?;
+	let window = lia.and([low, high])?;
+	let some = lia.exists([y], window)?;
+	assert_eq!(lia.counterexample(some, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn bound_models() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let low = lia.compare(x, Cmp::Le, y)?;
+	let high = lia.compare(2 * y, Cmp::Le, z)?;
+	let start = lia.compare(x, Cmp::Ge, 7)?;
+	let chain = lia.and([low, high, start])?;
+	let found = model(lia.check(chain, &Options::new())?);
+	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	assert!(x <= y && 2 * y <= z && x >= 7, "{found}");
+
+	let [rising, falling] = ["rising", "falling"].map(|name| lia.int(name));
+	let above = lia.compare(rising, Cmp::Ge, 5)?;
+	let residue = lia.congruent(rising, 2, 7)?;
+	let below = lia.compare(falling, Cmp::Le, -3)?;
+	let even = lia.congruent(falling, 0, 2)?;
+	let odd = lia.not(even)?;
+	let both = lia.and([above, residue, below, odd])?;
+	let found = model(lia.check(both, &Options::new())?);
+	let [rising, falling] = [rising, falling].map(|var| found.get(var).expect("a free variable"));
+	assert!(
+		rising >= 5 && rising.rem_euclid(7) == 2 && falling <= -3 && falling.rem_euclid(2) == 1,
+		"{found}"
+	);
+
+	Ok(())
+}
+
+#[test]
+fn crossing_bounds() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	// x is even.
+	let doubled = lia.compare(x + y, Cmp::Eq, 3 * y)?;
+
+	for (lower, upper, holds) in [(5, 3, false), (4, 4, true), (3, 3, false), (3, 4, true)] {
+		let low = lia.compare(x, Cmp::Ge, lower)?;
+		let high = lia.compare(x, Cmp::Le, upper)?;
+		let body = lia.and([low, high, doubled])?;
+		let some = lia.exists([y], body)?;
+
+		match lia.check(some, &Options::new())? {
+			Answer::Sat(found) => {
+				let x = found.get(x).expect("a free variable");
+				assert!(holds && x == 4, "{found}");
+			}
+			answer => assert!(!holds && answer == Answer::Unsat, "{answer}"),
+		}
+
+		let none = lia.not(some)?;
+		let valid = lia.counterexample(none, &Options::new())? == Answer::Unsat;
+		assert_eq!(valid, !holds);
+	}
+
+	Ok(())
+}
+
+#[test]
+fn assumed_literals() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let small = lia.compare(x, Cmp::Le, 3)?;
+	let large = lia.not(small)?;
+	let one = lia.compare(y, Cmp::Eq, 1)?;
+	let two = lia.compare(y, Cmp::Eq, 2)?;
+	let first = lia.implies(small, one)?;
+	let second = lia.implies(large, two)?;
+	let all = lia.and([small, first, second])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(x_value <= 3 && y_value == 1, "{found}");
+
+	let both = lia.and([small, large])?;
+	assert_eq!(lia.check(both, &Options::new())?, Answer::Unsat);
+
+	// The inner x is another variable, so the free x <= 3 says nothing about it. The free
+	// x keeps both bounds and a parity, so no rule removes its literals first.
+	let floor = lia.compare(x, Cmp::Ge, -20)?;
+	let odd = lia.congruent(x, 1, 2)?;
+	let low = lia.compare(x, Cmp::Ge, -1)?;
+	let residue = lia.congruent(x, 5, 7)?;
+	let body = lia.and([small, low, residue])?;
+	let none = lia.exists([x], body)?;
+	let shadowed = lia.and([small, floor, odd, none])?;
+	assert_eq!(lia.check(shadowed, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn miniscoping() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+
+	// `exists y. (y = 2x and y >= 4) or 3y = x` is `x >= 2 or x = 0 (mod 3)`.
+	let double = lia.compare(y, Cmp::Eq, 2 * x)?;
+	let large = lia.compare(y, Cmp::Ge, 4)?;
+	let left = lia.and([double, large])?;
+	let third = lia.compare(3 * y, Cmp::Eq, x)?;
+	let either = lia.or([left, third])?;
+	let some = lia.exists([y], either)?;
+	let at_least = lia.compare(x, Cmp::Ge, 2)?;
+	let multiple = lia.congruent(x, 0, 3)?;
+	let expected = lia.or([at_least, multiple])?;
+	let equivalence = lia.iff(some, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	// `forall y. (y >= 0 => x + y >= 1) and (y <= 0 => z - y >= 1)` is `x >= 1 and z >= 1`.
+	let natural = lia.compare(y, Cmp::Ge, 0)?;
+	let reaches = lia.compare(x + y, Cmp::Ge, 1)?;
+	let right = lia.implies(natural, reaches)?;
+	let negative = lia.compare(y, Cmp::Le, 0)?;
+	let stays = lia.compare(z - y, Cmp::Ge, 1)?;
+	let left = lia.implies(negative, stays)?;
+	let both = lia.and([right, left])?;
+	let every = lia.forall([y], both)?;
+	let x_positive = lia.compare(x, Cmp::Ge, 1)?;
+	let z_positive = lia.compare(z, Cmp::Ge, 1)?;
+	let expected = lia.and([x_positive, z_positive])?;
+	let equivalence = lia.iff(every, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
 
 	Ok(())
 }

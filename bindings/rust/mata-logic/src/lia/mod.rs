@@ -46,12 +46,12 @@
 //! the free variables and the variables of the existential quantifiers at the top of the formula, whose values are a
 //! witness, unless another conjunct has one of those variables free. It is checked against the quantifier-free part of
 //! the formula before it is returned. Before a query, variables that an equation with the coefficient 1 or -1 defines,
-//! or that only divisibility constrains, are removed, and a model computes their values from the others. The limits
-//! apply to each query of the engine, and a quantifier block that binds every free variable of its body is decided by
-//! a query of its own. Every query searches breadth first, so that the values it finds have the fewest bits, without
-//! the [antichain](Options::antichain) of the checked term, and under its own [plan](Options::plan), which replaces
-//! the plan of the options. The plan builds small terms explicitly, and each quantifier block that a negation reads
-//! too, within a budget of states.
+//! that only divisibility constrains, or whose bounds Fourier-Motzkin removes exactly, are removed, and a model
+//! computes their values from the others. The limits apply to each query of the engine, and a quantifier block that
+//! binds every free variable of its body is decided by a query of its own. Every query searches breadth first, so that
+//! the values it finds have the fewest bits, without the [antichain](Options::antichain) of the checked term, and under
+//! its own [plan](Options::plan), which replaces the plan of the options. The plan builds small terms explicitly, and
+//! each quantifier block that a negation reads too, within a budget of states.
 //!
 //! # Encoding
 //!
