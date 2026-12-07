@@ -830,10 +830,9 @@ impl Engine<'_> {
 	) -> Post {
 		let plan = &self.plans[node];
 		// Sized for one move per left move, as a join that drops tapes has at least as many.
-		let mut seen = plan
-			.dedup
-			.then(|| HashTable::with_capacity(left.len().min(SEEN_CAPACITY)));
-		let mut post = Post::new(self.exec.nodes[node].arity);
+		let capacity = left.len().min(SEEN_CAPACITY);
+		let mut seen = plan.dedup.then(|| HashTable::with_capacity(capacity));
+		let mut post = Post::with_capacity(self.exec.nodes[node].arity, capacity);
 		let mut candidates = Candidates::new(right, &plan.right_tapes, indexed);
 		let store = &mut self.stores[node];
 		let start = store.len();
