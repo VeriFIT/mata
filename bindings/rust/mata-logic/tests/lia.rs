@@ -191,6 +191,7 @@ fn errors() -> Result<(), Error> {
 	);
 	assert_eq!(lia.compare(x, Cmp::Le, 1_i128 << 126), Err(Error::Overflow));
 	assert_eq!(lia.congruent(x, 0, u128::MAX), Err(Error::Overflow));
+	assert_eq!(lia.congruent(x * i128::MAX * 2, 0, 1), Err(Error::Overflow));
 	assert_eq!(lia.rem_euclid(x, 0), Err(Error::DivisionByZero));
 	assert_eq!(lia.div_euclid(x, i128::MIN), Err(Error::Overflow));
 	assert_eq!(

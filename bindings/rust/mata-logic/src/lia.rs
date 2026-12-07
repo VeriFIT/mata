@@ -306,6 +306,7 @@ impl Lia {
 
 		match modulus {
 			0 => self.atom(&difference, Relation::Eq),
+			1 if difference.0.is_none() => Err(Error::Overflow),
 			1 => Ok(self.constant(true)),
 			_ => {
 				let modulus = i128::try_from(modulus)
