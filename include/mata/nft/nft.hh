@@ -900,7 +900,7 @@ class Nft : public Automaton {
 	/**
 	 * @brief Unwinds jump transitions in the given transducer.
 	 *
-	 * @param[out] result A transducer with only one level.
+	 * @param[out] result The transducer with the same levels and every jump unwound into single-level transitions.
 	 * @param[in] dont_care_symbol_replacements Vector of symbols to replace @c DONT_CARE symbols with.
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
