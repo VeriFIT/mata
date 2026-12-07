@@ -116,13 +116,9 @@ impl Engine<'_> {
 			let mut next = Vec::with_capacity(parts.len() + 1);
 
 			for part in parts {
-				let (covered, uncovered) = active_move.tuple[tape].split(&part);
-
-				if covered.is_empty() || uncovered.is_empty() {
-					next.push(part);
-				} else {
-					next.push(covered.into());
-					next.push(uncovered.into());
+				match active_move.tuple[tape].split(&part) {
+					Some(split) => next.extend([split.covered, split.uncovered]),
+					None => next.push(part),
 				}
 			}
 

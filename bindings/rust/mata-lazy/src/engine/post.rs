@@ -145,43 +145,36 @@ impl TapeLabel {
 		}
 	}
 
-	/// Splits `part`, which this label overlaps, into the covered and uncovered concrete symbols.
-	pub(super) fn split(&self, part: &[Symbol]) -> (Vec<Symbol>, Vec<Symbol>) {
-		match self {
-			TapeLabel::Simple(Symbol::ANY) => (part.to_vec(), Vec::new()),
-			TapeLabel::Simple(Symbol::EPSILON) => (Vec::new(), part.to_vec()),
-			TapeLabel::Simple(symbol) => {
-				let mut covered = Vec::new();
-				let mut uncovered = Vec::new();
-				for &letter in part {
-					if letter == *symbol {
-						covered.push(letter);
-					} else {
-						uncovered.push(letter);
-					}
-				}
-
-				(covered, uncovered)
-			}
-			TapeLabel::Set(symbols) => {
-				let mut covered = Vec::new();
-				let mut uncovered = Vec::new();
-				let mut next = 0;
-				for &letter in part {
-					while next < symbols.len() && symbols[next] < letter {
-						next += 1;
-					}
-					if next < symbols.len() && symbols[next] == letter {
-						covered.push(letter);
-					} else {
-						uncovered.push(letter);
-					}
-				}
-
-				(covered, uncovered)
-			}
+	/// Splits `part` into the concrete symbols this label covers and those it does not, or `None` if it covers
+	/// all or none of them.
+	pub(super) fn split(&self, part: &[Symbol]) -> Option<Split> {
+		// The wildcard covers every symbol and epsilon none.
+		if matches!(self, TapeLabel::Simple(Symbol::ANY | Symbol::EPSILON)) {
+			return None;
 		}
+
+		let covers = |letter: &&Symbol| match self {
+			TapeLabel::Simple(symbol) => *letter == symbol,
+			TapeLabel::Set(symbols) => symbols.binary_search(letter).is_ok(),
+		};
+		let count = part.iter().filter(covers).count();
+		if count == 0 || count == part.len() {
+			return None;
+		}
+
+		let (covered, uncovered): (Vec<Symbol>, Vec<Symbol>) = part.iter().partition(covers);
+
+		Some(Split {
+			covered: covered.into(),
+			uncovered: uncovered.into(),
+		})
 	}
+}
+
+/// The concrete symbols of a part that a label covers, and those it does not.
+pub(super) struct Split {
+	pub(super) covered: Rc<[Symbol]>,
+	pub(super) uncovered: Rc<[Symbol]>,
 }
 
 /// Calls `visit` for each concrete tuple of `labels`, without collecting their Cartesian product.
@@ -926,14 +919,10 @@ impl Engine<'_> {
 				for active_move in active {
 					let mut next = Vec::with_capacity(parts.len() + 1);
 					for part in &parts {
-						let (covered, uncovered) = active_move.tuple[tape].split(part);
-						if covered.is_empty() || uncovered.is_empty() {
-							next.push(Rc::clone(part));
-							continue;
+						match active_move.tuple[tape].split(part) {
+							Some(split) => next.extend([split.covered, split.uncovered]),
+							None => next.push(Rc::clone(part)),
 						}
-
-						next.push(covered.into());
-						next.push(uncovered.into());
 					}
 					parts = next;
 				}
