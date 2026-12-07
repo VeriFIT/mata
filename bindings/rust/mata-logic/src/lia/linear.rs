@@ -32,7 +32,7 @@ impl From<i128> for Linear {
 
 impl Linear {
 	/// `self + other`, or `None` on overflow.
-	fn checked_add(mut self, other: &Linear) -> Option<Linear> {
+	pub(crate) fn checked_add(mut self, other: &Linear) -> Option<Linear> {
 		for (&var, &a) in &other.terms {
 			let sum = self.terms.entry(var).or_default();
 			*sum = sum.checked_add(a)?;
@@ -45,7 +45,7 @@ impl Linear {
 	}
 
 	/// `factor * self`, or `None` on overflow.
-	fn checked_mul(mut self, factor: i128) -> Option<Linear> {
+	pub(crate) fn checked_mul(mut self, factor: i128) -> Option<Linear> {
 		for a in self.terms.values_mut() {
 			*a = a.checked_mul(factor)?;
 		}
