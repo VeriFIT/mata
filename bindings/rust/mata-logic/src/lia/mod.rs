@@ -48,9 +48,9 @@
 //! the formula before it is returned. Before a query, variables that an equation with the coefficient 1 or -1 defines,
 //! that only divisibility constrains, or whose bounds Fourier-Motzkin removes exactly, are removed, and a model
 //! computes their values from the others. The limits apply to each query of the engine, and a quantifier block that
-//! binds every free variable of its body is decided by a query of its own. A conjunct at the top of the formula that
-//! holds a quantifier joins the query only once a model of the others falsifies it, which such a query checks if
-//! evaluating it does not. Every query searches breadth first, so that
+//! binds every free variable of its body is decided by a query of its own. Conjuncts at the top of the formula that
+//! share no variable are decided apart. A conjunct there that holds a quantifier joins the query only once a model of
+//! the others falsifies it, which such a query checks if evaluating it does not. Every query searches breadth first, so that
 //! the values it finds have the fewest bits, without the [antichain](Options::antichain) of the checked term, and under
 //! its own [plan](Options::plan), which replaces the plan of the options. The plan builds small terms explicitly, and
 //! each quantifier block that a negation reads too, within a budget of states.
@@ -69,6 +69,7 @@ mod expr;
 mod linear;
 mod simplify;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -588,9 +589,27 @@ impl Lia {
 		let assertion = self.nodes.and(conjuncts.iter().copied());
 		self.shallow(assertion)?;
 
-		let Some(mut values) = self.values(&conjuncts, &top.vars, options)? else {
-			return Ok(Answer::Unsat);
-		};
+		let mut values = FxHashMap::default();
+
+		// Groups that share no variable hold together when each holds.
+		for group in groups(&self.nodes, &conjuncts) {
+			let members: Vec<NodeId> = group
+				.indices
+				.iter()
+				.map(|&index| conjuncts[index])
+				.collect();
+
+			let Some(found) = self.values(&members, &group.vars, options)? else {
+				return Ok(Answer::Unsat);
+			};
+
+			values.extend(found);
+		}
+
+		// The variables that no conjunct reads are free to be anything.
+		for &var in &top.vars {
+			values.entry(var).or_insert(0);
+		}
 
 		simplify::reconstruct(&recipes, &mut values).map_err(|var| self.too_large(var))?;
 
@@ -622,7 +641,7 @@ impl Lia {
 	fn values(
 		&mut self,
 		conjuncts: &[NodeId],
-		vars: &[Var],
+		vars: &BTreeSet<Var>,
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
 		let mut joined: Vec<bool> = conjuncts
@@ -721,6 +740,47 @@ impl Lia {
 			name: self.name(var).to_owned(),
 		}
 	}
+}
+
+/// The positions of top conjuncts that share no variable with the others, and their variables.
+struct Group {
+	indices: Vec<usize>,
+	vars: BTreeSet<Var>,
+}
+
+/// The groups of `conjuncts` that share no variable, in the order of their first conjuncts.
+fn groups(nodes: &Nodes, conjuncts: &[NodeId]) -> Vec<Group> {
+	let mut groups: Vec<Group> = Vec::new();
+
+	for (index, &id) in conjuncts.iter().enumerate() {
+		let vars = nodes
+			.free_vars(id)
+			.remove(&id)
+			.expect("the free variables of the conjunct");
+
+		let (joined, mut apart): (Vec<Group>, Vec<Group>) = groups
+			.into_iter()
+			.partition(|group| !group.vars.is_disjoint(&vars));
+
+		let mut group = Group {
+			indices: vec![index],
+			vars,
+		};
+
+		for other in joined {
+			group.indices.extend(other.indices);
+			group.vars.extend(other.vars);
+		}
+
+		// The order of the conjuncts shapes the conjunction that a query builds.
+		group.indices.sort_unstable();
+		apart.push(group);
+		groups = apart;
+	}
+
+	groups.sort_unstable_by_key(|group| group.indices[0]);
+
+	groups
 }
 
 /// The integer of a two's complement word, least significant bit first, or `None` beyond 127 bits.
