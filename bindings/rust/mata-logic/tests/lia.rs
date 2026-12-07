@@ -250,7 +250,7 @@ fn unknown() -> Result<(), Error> {
 		.iter()
 		.map(|&var| lia.compare(var, Cmp::Ge, 0))
 		.collect::<Result<Vec<Expr>, Error>>()?;
-	conjuncts.push(lia.compare(sum, Cmp::Eq, 1)?);
+	conjuncts.push(lia.compare(sum, Cmp::Eq, 31)?);
 	let wide = lia.and(conjuncts)?;
 	assert_eq!(
 		lia.check(wide, &Options::new())?,
@@ -264,12 +264,11 @@ fn unknown() -> Result<(), Error> {
 fn length_limit() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");
-	// 2^20 <= x <= 2^20 + 2 with x = 1 (mod 3) and x even, which no rule removes, holds only at 2^20.
+	// x >= 2^20 with x = 1 (mod 3) and x even, which no rule removes, needs 22 bits.
 	let low = lia.compare(x, Cmp::Ge, 1_048_576)?;
-	let high = lia.compare(x, Cmp::Le, 1_048_578)?;
 	let residue = lia.congruent(x, 1, 3)?;
 	let even = lia.congruent(x, 0, 2)?;
-	let large = lia.and([low, high, residue, even])?;
+	let large = lia.and([low, residue, even])?;
 	let short = Options::new().max_length(8);
 	assert_eq!(
 		lia.check(large, &short)?,
@@ -284,7 +283,9 @@ fn length_limit() -> Result<(), Error> {
 	);
 
 	let long = Options::new().max_length(32);
-	assert_eq!(model(lia.check(large, &long)?).get(x), Some(1_048_576));
+	let found = model(lia.check(large, &long)?);
+	let value = found.get(x).expect("x is free");
+	assert!(value >= 1_048_576 && value % 6 == 4, "{found}");
 	assert_eq!(lia.check(no_large, &long)?, Answer::Unsat);
 
 	Ok(())
@@ -697,6 +698,258 @@ fn miniscoping() -> Result<(), Error> {
 		lia.counterexample(equivalence, &Options::new())?,
 		Answer::Unsat
 	);
+
+	Ok(())
+}
+
+#[test]
+fn large_moduli() -> Result<(), Error> {
+	// A congruence modulo 299993 over unbounded terms keeps more residues than this
+	// limit allows.
+	let options = Options::new().max_states(100_000);
+	let mut lia = Lia::new();
+	let [x, rest, q, m, f] = ["x", "rest", "q", "m", "f"].map(|name| lia.int(name));
+
+	let residue = lia.congruent(x, rest, 299_993)?;
+	let r_low = lia.compare(rest, Cmp::Ge, 0)?;
+	let r_high = lia.compare(rest, Cmp::Le, 299_992)?;
+	let large = lia.compare(5 * x, Cmp::Ge, 1_947_903)?;
+	let remainder = lia.and([residue, r_low, r_high, large])?;
+	let found = model(lia.check(remainder, &options)?);
+	let x_value = found.get(x).expect("x is free");
+	let r_value = found.get(rest).expect("rest is free");
+	assert_eq!((x_value - r_value) % 299_993, 0);
+	assert!((0..299_993).contains(&r_value) && 5 * x_value >= 1_947_903);
+
+	let first = lia.congruent(4 * q, m, 299_978)?;
+	let second = lia.congruent(4 * q + 4, 0, 299_978)?;
+	let m_low = lia.compare(m, Cmp::Ge, 0)?;
+	let m_high = lia.compare(m, Cmp::Le, 299_977)?;
+	let other = lia.compare(m, Cmp::Ne, 299_974)?;
+	let both = lia.and([first, second, m_low, m_high, other])?;
+	assert_eq!(lia.check(both, &options)?, Answer::Unsat);
+
+	let condition = lia.compare(rest, Cmp::Le, 7)?;
+	let then = lia.compare(f, Cmp::Eq, q - 10)?;
+	let otherwise = lia.compare(f, Cmp::Eq, q - 11)?;
+	let defined = lia.ite(condition, then, otherwise)?;
+	let natural = lia.compare(q, Cmp::Ge, 0)?;
+	let periodic = lia.congruent(q, rest, 299_993)?;
+	let low = lia.compare(f, Cmp::Lt, -20)?;
+	let hull = lia.and([defined, natural, periodic, low])?;
+	assert_eq!(lia.check(hull, &options)?, Answer::Unsat);
+
+	let high = lia.compare(f, Cmp::Lt, 20)?;
+	let kept = lia.and([defined, natural, periodic, high])?;
+	let found = model(lia.check(kept, &options)?);
+	let f_value = found.get(f).expect("f is free");
+	assert!(f_value < 20);
+
+	Ok(())
+}
+
+#[test]
+fn branch_intervals() -> Result<(), Error> {
+	// The then branch fixes x at 5, where x = 2 (mod 3) holds. The else branch
+	// needs x = 0 (mod 1000), which no odd x up to 10 meets.
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let low = lia.compare(x, Cmp::Ge, 0)?;
+	let high = lia.compare(x, Cmp::Le, 10)?;
+	let odd = lia.congruent(x, 1, 2)?;
+	let five = lia.compare(x, Cmp::Eq, 5)?;
+	let holds = lia.congruent(x, 2, 3)?;
+	let round = lia.congruent(x, 0, 1000)?;
+	let choice = lia.ite(five, holds, round)?;
+	let all = lia.and([low, high, odd, choice])?;
+	let found = model(lia.check(all, &Options::new())?);
+	assert_eq!(found.get(x), Some(5), "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn branch_context() -> Result<(), Error> {
+	// x = 1 (mod 3) is false where x is 5, but not outside the branch, where it
+	// leaves x = 7. Both orders of the branch and the outside are tried.
+	for branch_first in [true, false] {
+		let mut lia = Lia::new();
+		let x = lia.int("x");
+		let low = lia.compare(x, Cmp::Ge, 0)?;
+		let high = lia.compare(x, Cmp::Le, 10)?;
+		let odd = lia.congruent(x, 1, 2)?;
+		let five = lia.compare(x, Cmp::Eq, 5)?;
+		let one = lia.congruent(x, 1, 3)?;
+		let seven = lia.compare(x, Cmp::Eq, 7)?;
+		let far = lia.compare(x, Cmp::Eq, 99)?;
+		let [branch, open] = if branch_first {
+			let branch = lia.ite(five, one, seven)?;
+
+			[branch, lia.or([one, far])?]
+		} else {
+			let open = lia.or([one, far])?;
+
+			[lia.ite(five, one, seven)?, open]
+		};
+
+		let all = lia.and([low, high, odd, branch, open])?;
+		let found = model(lia.check(all, &Options::new())?);
+		assert_eq!(found.get(x), Some(7), "{found}");
+	}
+
+	Ok(())
+}
+
+#[test]
+fn equation_split() -> Result<(), Error> {
+	// `exists y. (y = x or y = x + 1) and y >= 10` splits on its equations and
+	// is x >= 9. Under a negation it stays an inner block.
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let equal = lia.compare(y, Cmp::Eq, x)?;
+	let next = lia.compare(y, Cmp::Eq, x + 1)?;
+	let either = lia.or([equal, next])?;
+	let large = lia.compare(y, Cmp::Ge, 10)?;
+	let body = lia.and([either, large])?;
+	let shifted = lia.exists([y], body)?;
+
+	let small = lia.compare(x, Cmp::Le, 8)?;
+	let too_small = lia.and([small, shifted])?;
+	assert_eq!(lia.check(too_small, &Options::new())?, Answer::Unsat);
+
+	let nine = lia.compare(x, Cmp::Eq, 9)?;
+	let fits = lia.and([nine, shifted])?;
+	assert!(matches!(lia.check(fits, &Options::new())?, Answer::Sat(_)));
+
+	let unshifted = lia.not(shifted)?;
+	let below = lia.and([small, unshifted])?;
+	assert!(matches!(lia.check(below, &Options::new())?, Answer::Sat(_)));
+
+	let at_nine = lia.and([nine, unshifted])?;
+	assert_eq!(lia.check(at_nine, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn window_bounds() -> Result<(), Error> {
+	// The only models have |x| = 599991, one period of the two congruences past
+	// the bound on x. Two congruences keep Fourier-Motzkin from removing x.
+	let options = Options::new().max_states(100_000);
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let odd = lia.congruent(x, 1, 2)?;
+
+	let above = lia.compare(x, Cmp::Ge, 6)?;
+	let residue = lia.congruent(x, 5, 299_993)?;
+	let below_y = lia.compare(x, Cmp::Le, y)?;
+	let y_low = lia.compare(y, Cmp::Ge, 0)?;
+	let y_high = lia.compare(y, Cmp::Le, 10_000_000)?;
+	let y_triple = lia.congruent(y, 0, 3)?;
+	let up = lia.and([above, residue, odd, below_y, y_low, y_high, y_triple])?;
+	let found = model(lia.check(up, &options)?);
+	assert_eq!(found.get(x), Some(599_991), "{found}");
+
+	let below = lia.compare(x, Cmp::Le, -6)?;
+	let negative = lia.congruent(x, -5, 299_993)?;
+	let down = lia.and([below, negative, odd])?;
+	let found = model(lia.check(down, &options)?);
+	assert_eq!(found.get(x), Some(-599_991), "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn mutual_bounds() -> Result<(), Error> {
+	// Each disjunction bounds x and y in all its branches, and the block needs those
+	// bounds.
+	let mut lia = Lia::new();
+	let [x, y, tag, mark, above] = ["x", "y", "tag", "mark", "above"].map(|name| lia.int(name));
+	let branches = |lia: &mut Lia, var: IntVar| -> Result<Expr, Error> {
+		let x_small = lia.compare(x, Cmp::Le, 2)?;
+		let y_small = lia.compare(y, Cmp::Le, 1)?;
+		let zero = lia.compare(var, Cmp::Eq, 0)?;
+		let one = lia.compare(var, Cmp::Eq, 1)?;
+		let first = lia.and([x_small, y_small, zero])?;
+		let second = lia.and([x_small, y_small, one])?;
+
+		lia.or([first, second])
+	};
+
+	let first = branches(&mut lia, tag)?;
+	let second = branches(&mut lia, mark)?;
+	let large = lia.compare(above, Cmp::Ge, 100)?;
+	let below = lia.compare(above, Cmp::Le, x)?;
+	let body = lia.and([large, below])?;
+	let beyond = lia.exists([above], body)?;
+	let all = lia.and([first, second, beyond])?;
+	assert_eq!(lia.check(all, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn narrowing_cycle() -> Result<(), Error> {
+	// Narrowing by x < y and y < x tightens the bounds a little each round and never
+	// ends by itself.
+	let mut lia = Lia::new();
+	let [x, y, tag] = ["x", "y", "tag"].map(|name| lia.int(name));
+	let mut conjuncts = Vec::new();
+
+	for var in [x, y] {
+		conjuncts.push(lia.compare(var, Cmp::Ge, 0)?);
+		conjuncts.push(lia.compare(var, Cmp::Le, 1_i64 << 40)?);
+	}
+
+	let below = lia.compare(x, Cmp::Lt, y)?;
+	let above = lia.compare(y, Cmp::Lt, x)?;
+	let far_above = lia.compare(y + 1, Cmp::Lt, x)?;
+	let zero = lia.compare(tag, Cmp::Eq, 0)?;
+	let one = lia.compare(tag, Cmp::Eq, 1)?;
+	let first = lia.and([below, above, zero])?;
+	let second = lia.and([below, far_above, one])?;
+	conjuncts.push(lia.or([first, second])?);
+
+	let all = lia.and(conjuncts)?;
+	assert_eq!(lia.check(all, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn forall_remainder() -> Result<(), Error> {
+	// The negated block is split before a congruence is built, and its part
+	// `exists y. y < 0` is true.
+	let options = Options::new().max_states(100_000);
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let residue = lia.congruent(x, y, 299_993)?;
+	let low = lia.compare(y, Cmp::Ge, 0)?;
+	let high = lia.compare(y, Cmp::Le, 299_992)?;
+	let body = lia.and([residue, low, high])?;
+	let every = lia.forall([y], body)?;
+	assert_eq!(lia.check(every, &options)?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn wide_window() -> Result<(), Error> {
+	// A window for x leaves its congruence modulo 299993 and decides nothing, so it
+	// is not added.
+	let options = Options::new().max_states(100_000);
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let residue = lia.congruent(x, y, 299_993)?;
+	let low = lia.compare(y, Cmp::Ge, 0)?;
+	let high = lia.compare(y, Cmp::Le, 299_992)?;
+	let apart = lia.compare(x, Cmp::Ne, 183_796)?;
+	let small = lia.congruent(2 * x, z, 5)?;
+	let all = lia.and([residue, low, high, apart, small])?;
+	let found = model(lia.check(all, &options)?);
+	let x_value = found.get(x).expect("x is free");
+	let y_value = found.get(y).expect("y is free");
+	assert_eq!((x_value - y_value).rem_euclid(299_993), 0);
 
 	Ok(())
 }
