@@ -1352,11 +1352,19 @@ TEST_CASE("mata::nft differential: wind_jumps() keeps the relation and undoes un
 		Nft trimmed{nft};
 		trimmed.trim();
 		if (trimmed.contains_jump_transitions()) { ++num_with_jumps; }
+		// Under AppendDontCares, an EPSILON jump unwinds into EPSILON followed by DONT_CARE, which no EPSILON jump
+		//  stands for again.
+		const bool has_epsilon_jump{std::ranges::any_of(trimmed.delta.transitions(), [&](const Transition& transition) {
+			const Level target_level{trimmed.levels[transition.target]};
+			return transition.symbol == EPSILON && (target_level == 0 ? trimmed.levels.num_of_levels : target_level) >
+													   static_cast<size_t>(trimmed.levels[transition.source]) + 1;
+		})};
 		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
 			INFO("seed " << seed << ", jump mode " << static_cast<int>(jump_mode));
 			CHECK(are_equivalent(nft.wind_jumps(jump_mode), nft, jump_mode));
 			Nft rewound{nft.unwind_jumps({DONT_CARE}, jump_mode).wind_jumps(jump_mode)};
 			CHECK(are_equivalent(rewound, nft, jump_mode));
+			if (jump_mode == JumpMode::AppendDontCares && has_epsilon_jump) { continue; }
 			// Each chain unwinding adds is collapsed again, so no added state stays useful.
 			rewound.trim();
 			CHECK(rewound.num_of_states() <= trimmed.num_of_states());

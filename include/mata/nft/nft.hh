@@ -919,7 +919,8 @@ class Nft : public Automaton {
 	 *  the letter (or on level 0) is skipped: a transition @c p -s-> @c q with @c q on a later level than @c p becomes
 	 *  a jump from @c p to the targets of @c q when
 	 *  - @c JumpMode::RepeatSymbol: @c s is @c a, as the jump repeats its symbol on every level it spans;
-	 *  - @c JumpMode::AppendDontCares: @c a is @c DONT_CARE, as the jump reads @c s and then @c DONT_CARE.
+	 *  - @c JumpMode::AppendDontCares: @c a is @c DONT_CARE and @c s is not @c EPSILON, as the jump reads @c s and then
+	 *    @c DONT_CARE, while an @c EPSILON jump reads nothing on every level it spans.
 	 * Whole chains collapse into single jumps. @c JumpMode::NoJump leaves the transducer unchanged. The relation, read
 	 *  with @p jump_mode, stays the same. Skipped states left unreachable stay in the transducer; @c trim() removes
 	 *  them.

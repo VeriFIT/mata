@@ -7491,6 +7491,32 @@ TEST_CASE("mata::nft::Nft::wind_jumps()") {
 		CHECK(repeated.delta.num_of_transitions() == 2);
 	}
 
+	SECTION("an EPSILON transition keeps reading the DONT_CARE after it under AppendDontCares") {
+		// An EPSILON jump reads nothing on every level it spans, so it cannot stand for EPSILON followed by DONT_CARE.
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, EPSILON, 1);
+		nft.delta.add(1, DONT_CARE, 2);
+		const Nft wound{nft.wind_jumps(JumpMode::AppendDontCares)};
+		CHECK(wound.delta.contains(0, EPSILON, 1));
+		CHECK(!wound.delta.contains(0, EPSILON, 2));
+		for (const Nft* const automaton : std::initializer_list<const Nft*>{&nft, &wound}) {
+			CHECK(automaton->is_in_lang_by_levels({Word{}, Word{'a'}}, false, JumpMode::AppendDontCares));
+			CHECK(!automaton->is_in_lang_by_levels({Word{}, Word{}}, false, JumpMode::AppendDontCares));
+		}
+	}
+
+	SECTION("an EPSILON chain becomes one EPSILON jump under RepeatSymbol") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, EPSILON, 1);
+		nft.delta.add(1, EPSILON, 2);
+		const Nft wound{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(wound.delta.contains(0, EPSILON, 2));
+		for (const Nft* const automaton : std::initializer_list<const Nft*>{&nft, &wound}) {
+			CHECK(automaton->is_in_lang_by_levels({Word{}, Word{}}, false, JumpMode::RepeatSymbol));
+			CHECK(!automaton->is_in_lang_by_levels({Word{}, Word{'a'}}, false, JumpMode::RepeatSymbol));
+		}
+	}
+
 	SECTION("a state reached by different symbols is skipped only by the matching one") {
 		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
 		nft.delta.add(0, 'a', 1);

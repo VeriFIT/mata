@@ -739,9 +739,11 @@ void Nft::wind_jumps_inplace(const JumpMode jump_mode) {
 	BoolVector skipped(num_of_states, false);
 	std::vector<Symbol> skipped_symbol(num_of_states);
 	std::vector<std::vector<State>> bypass(num_of_states);
+	// An EPSILON jump reads nothing on every level it spans, so under AppendDontCares it cannot stand for EPSILON
+	//  followed by DONT_CARE.
 	const auto skips = [&](const State source, const Symbol symbol, const State target) {
 		return skipped[target] && levels[target] > levels[source] &&
-			   (jump_mode == JumpMode::AppendDontCares || symbol == skipped_symbol[target]);
+			   (jump_mode == JumpMode::AppendDontCares ? symbol != EPSILON : symbol == skipped_symbol[target]);
 	};
 	const auto resolve = [&](const State source, const SymbolPost& symbol_post) {
 		std::vector<State> resolved{};
