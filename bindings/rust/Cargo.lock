@@ -564,10 +564,12 @@ dependencies = [
 name = "mata-logic"
 version = "0.1.0"
 dependencies = [
+ "hashbrown",
  "mata-lazy",
  "rand 0.10.3",
  "rustc-hash",
  "thiserror",
+ "typed-index-collections",
 ]
 
 [[package]]

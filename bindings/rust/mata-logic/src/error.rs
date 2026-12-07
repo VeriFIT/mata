@@ -34,6 +34,40 @@ pub enum Error {
 		/// What is wrong.
 		message: String,
 	},
+	/// An expression of another [`Lia`](crate::lia::Lia).
+	#[error("the expression belongs to another LIA solver")]
+	ForeignExpr,
+	/// A term or atom whose coefficients or constant do not fit, such as an
+	/// [`IntTerm`](crate::lia::IntTerm) beyond 128 bits.
+	#[error("a coefficient or constant overflows")]
+	Overflow,
+	/// A formula of a front-end that nests its connectives and quantifiers deeper than `max` levels.
+	#[error("the formula nests deeper than {max} levels")]
+	NestingTooDeep {
+		/// The deepest nesting allowed.
+		max: u32,
+	},
+	/// An atom over more variables than an automaton reads columns of at each step, `2^vars`.
+	#[error("an atom over {vars} variables, more than {max}")]
+	AtomTooWide {
+		/// The number of variables of the atom.
+		vars: usize,
+		/// The most variables an atom may have.
+		max: usize,
+	},
+	/// A search that stopped at the [length limit](mata_lazy::Options::max_length) of its options without a
+	/// model, so a longer model may exist.
+	#[error("the search stopped at the length limit without a model")]
+	LengthLimit,
+	/// A value of a model that does not fit 128 bits.
+	#[error("the value of {name} does not fit 128 bits")]
+	ValueTooLarge {
+		/// The variable.
+		name: String,
+	},
+	/// A model that does not satisfy the formula it was found for. This is a bug.
+	#[error("the model found does not satisfy the formula")]
+	WrongModel,
 	/// An error of the formula, including the limits of a query.
 	#[error(transparent)]
 	Lazy(#[from] mata_lazy::Error),

@@ -4,11 +4,7 @@
 use std::ops::Range;
 
 use super::atom::{Atom, Cmp};
-use crate::Error;
-
-/// The deepest nesting of connectives and quantifiers in a formula. The engine recurses once per level of a
-/// term, and a WebAssembly stack cannot grow.
-pub(crate) const MAX_DEPTH: u32 = 1000;
+use crate::{Error, MAX_DEPTH};
 
 const QUANTIFIERS: [&str; 4] = ["ex1", "ex2", "all1", "all2"];
 const KEYWORDS: [&str; 9] = [

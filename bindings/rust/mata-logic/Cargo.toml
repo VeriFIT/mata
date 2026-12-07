@@ -14,9 +14,11 @@ categories = ["algorithms", "mathematics"]
 publish = false
 
 [dependencies]
+hashbrown.workspace = true
 mata-lazy.workspace = true
 rustc-hash.workspace = true
 thiserror.workspace = true
+typed-index-collections.workspace = true
 
 [dev-dependencies]
 rand.workspace = true

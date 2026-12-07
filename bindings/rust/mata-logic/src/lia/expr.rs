@@ -1,0 +1,383 @@
+//! Formulas as a hash-consed DAG, simplified while they are built.
+//!
+//! Every node is made by a constructor of [`Nodes`] that folds constants, flattens and sorts `and` and `or`,
+//! removes double negations and negates atoms in place, then looks the node up, so equal formulas are one node.
+//! `Not` stays a node above anything but an atom, as the builder pushes negations down by polarity instead.
+
+use std::collections::BTreeSet;
+use std::hash::BuildHasher;
+use std::ops::Index;
+
+use hashbrown::HashTable;
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+use typed_index_collections::TiVec;
+
+use super::atom::{Atom, Normal, Relation};
+use super::linear::Linear;
+use crate::Var;
+
+/// A node of [`Nodes`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct NodeId(u32);
+
+impl From<usize> for NodeId {
+	fn from(index: usize) -> NodeId {
+		NodeId(u32::try_from(index).expect("fewer than 2^32 nodes"))
+	}
+}
+
+impl From<NodeId> for usize {
+	fn from(id: NodeId) -> usize {
+		id.0 as usize
+	}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Quantifier {
+	Exists,
+	Forall,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Node {
+	Const(bool),
+	Atom(Atom),
+	Not(NodeId),
+	/// At least two operands, ascending.
+	And(Box<[NodeId]>),
+	/// At least two operands, ascending.
+	Or(Box<[NodeId]>),
+	Iff(NodeId, NodeId),
+	Ite(NodeId, NodeId, NodeId),
+	Quant {
+		quantifier: Quantifier,
+		vars: Box<[Var]>,
+		body: NodeId,
+	},
+}
+
+/// The nodes of all formulas of a solver.
+#[derive(Debug, Default)]
+pub(crate) struct Nodes {
+	arena: TiVec<NodeId, Node>,
+	/// The Boolean nesting depth of each node, as the props built from it nest.
+	depths: TiVec<NodeId, u32>,
+	interned: HashTable<NodeId>,
+}
+
+impl Index<NodeId> for Nodes {
+	type Output = Node;
+
+	fn index(&self, id: NodeId) -> &Node {
+		&self.arena[id]
+	}
+}
+
+impl Nodes {
+	pub(crate) fn depth(&self, id: NodeId) -> u32 {
+		self.depths[id]
+	}
+
+	pub(crate) fn constant(&mut self, value: bool) -> NodeId {
+		self.intern(Node::Const(value))
+	}
+
+	/// `linear relation 0`, or `None` if its coefficients or constant are too large for an atom.
+	pub(crate) fn atom(&mut self, linear: &Linear, relation: Relation) -> Option<NodeId> {
+		Some(match Atom::normalize(linear, relation)? {
+			Normal::Const(value) => self.constant(value),
+			Normal::Atom(atom) => self.intern(Node::Atom(atom)),
+		})
+	}
+
+	pub(crate) fn not(&mut self, id: NodeId) -> NodeId {
+		match &self.arena[id] {
+			&Node::Const(value) => self.constant(!value),
+			&Node::Not(inner) => inner,
+			Node::Atom(atom) => {
+				let negated = Node::Atom(atom.negate());
+
+				self.intern(negated)
+			}
+			_ => self.intern(Node::Not(id)),
+		}
+	}
+
+	pub(crate) fn and(&mut self, operands: impl IntoIterator<Item = NodeId>) -> NodeId {
+		self.junction(operands, true)
+	}
+
+	pub(crate) fn or(&mut self, operands: impl IntoIterator<Item = NodeId>) -> NodeId {
+		self.junction(operands, false)
+	}
+
+	pub(crate) fn implies(&mut self, lhs: NodeId, rhs: NodeId) -> NodeId {
+		let not_lhs = self.not(lhs);
+
+		self.or([not_lhs, rhs])
+	}
+
+	pub(crate) fn iff(&mut self, lhs: NodeId, rhs: NodeId) -> NodeId {
+		if lhs == rhs {
+			return self.constant(true);
+		}
+
+		match (&self.arena[lhs], &self.arena[rhs]) {
+			(&Node::Const(value), _) => self.equal_to(rhs, value),
+			(_, &Node::Const(value)) => self.equal_to(lhs, value),
+			_ => self.intern(Node::Iff(lhs.min(rhs), lhs.max(rhs))),
+		}
+	}
+
+	pub(crate) fn ite(&mut self, condition: NodeId, then: NodeId, otherwise: NodeId) -> NodeId {
+		if then == otherwise {
+			return then;
+		}
+
+		match (
+			&self.arena[condition],
+			&self.arena[then],
+			&self.arena[otherwise],
+		) {
+			(&Node::Const(value), _, _) => {
+				if value {
+					then
+				} else {
+					otherwise
+				}
+			}
+			(_, &Node::Const(true), _) => self.or([condition, otherwise]),
+			(_, &Node::Const(false), _) => {
+				let not_condition = self.not(condition);
+
+				self.and([not_condition, otherwise])
+			}
+			(_, _, &Node::Const(true)) => {
+				let not_condition = self.not(condition);
+
+				self.or([not_condition, then])
+			}
+			(_, _, &Node::Const(false)) => self.and([condition, then]),
+			_ => self.intern(Node::Ite(condition, then, otherwise)),
+		}
+	}
+
+	pub(crate) fn quantifier(
+		&mut self,
+		quantifier: Quantifier,
+		vars: Box<[Var]>,
+		body: NodeId,
+	) -> NodeId {
+		if vars.is_empty() || matches!(self.arena[body], Node::Const(_)) {
+			return body;
+		}
+
+		self.intern(Node::Quant {
+			quantifier,
+			vars,
+			body,
+		})
+	}
+
+	/// The free variables of `root` and of every node under it.
+	pub(crate) fn free_vars(&self, root: NodeId) -> FxHashMap<NodeId, BTreeSet<Var>> {
+		bottom_up::<BTreeSet<Var>>(
+			root,
+			|id| self.children(id),
+			|id, free| {
+				let mut vars: BTreeSet<Var> = self
+					.children(id)
+					.iter()
+					.flat_map(|child| free[child].iter().copied())
+					.collect();
+
+				match &self.arena[id] {
+					Node::Atom(atom) => vars.extend(atom.vars()),
+					Node::Quant { vars: bound, .. } => vars.retain(|var| !bound.contains(var)),
+					_ => {}
+				}
+
+				vars
+			},
+		)
+	}
+
+	/// Whether `root` holds under `values`, or `None` if that is not known. The existentials in `opened` were
+	/// opened, so the values of their variables are a witness. Other quantifiers, a variable without a value and a
+	/// sum that overflows are not known.
+	pub(crate) fn eval(
+		&self,
+		root: NodeId,
+		values: &impl Fn(Var) -> Option<i128>,
+		opened: &FxHashSet<NodeId>,
+	) -> Option<bool> {
+		let known = bottom_up(
+			root,
+			|id| self.evaluated_children(id, opened),
+			|id, known| self.eval_node(id, known, values, opened),
+		);
+
+		known[&root]
+	}
+
+	fn eval_node(
+		&self,
+		id: NodeId,
+		known: &FxHashMap<NodeId, Option<bool>>,
+		values: &impl Fn(Var) -> Option<i128>,
+		opened: &FxHashSet<NodeId>,
+	) -> Option<bool> {
+		let get = |child: &NodeId| known[child];
+
+		match &self.arena[id] {
+			Node::Const(value) => Some(*value),
+			Node::Atom(atom) => atom.eval(values),
+			Node::Not(inner) => get(inner).map(|value| !value),
+			Node::And(operands) => three_valued(operands.iter().map(get), false),
+			Node::Or(operands) => three_valued(operands.iter().map(get), true),
+			Node::Iff(lhs, rhs) => Some(get(lhs)? == get(rhs)?),
+			Node::Ite(condition, then, otherwise) => {
+				if get(condition)? {
+					get(then)
+				} else {
+					get(otherwise)
+				}
+			}
+			Node::Quant { body, .. } if opened.contains(&id) => get(body),
+			Node::Quant { .. } => None,
+		}
+	}
+
+	/// The children that evaluating `id` reads.
+	fn evaluated_children(&self, id: NodeId, opened: &FxHashSet<NodeId>) -> Vec<NodeId> {
+		match &self.arena[id] {
+			Node::Quant { .. } if !opened.contains(&id) => Vec::new(),
+			_ => self.children(id),
+		}
+	}
+
+	fn children(&self, id: NodeId) -> Vec<NodeId> {
+		match &self.arena[id] {
+			Node::Const(_) | Node::Atom(_) => Vec::new(),
+			Node::Not(inner) => vec![*inner],
+			Node::And(operands) | Node::Or(operands) => operands.to_vec(),
+			Node::Iff(lhs, rhs) => vec![*lhs, *rhs],
+			Node::Ite(condition, then, otherwise) => vec![*condition, *then, *otherwise],
+			Node::Quant { body, .. } => vec![*body],
+		}
+	}
+
+	/// `id`, or its negation if `value` is false.
+	fn equal_to(&mut self, id: NodeId, value: bool) -> NodeId {
+		if value { id } else { self.not(id) }
+	}
+
+	/// The conjunction (or disjunction if not `conjunction`) of `operands`.
+	fn junction(
+		&mut self,
+		operands: impl IntoIterator<Item = NodeId>,
+		conjunction: bool,
+	) -> NodeId {
+		let mut flat = Vec::new();
+
+		for operand in operands {
+			match &self.arena[operand] {
+				&Node::Const(value) if value == conjunction => {}
+				Node::Const(_) => return self.constant(!conjunction),
+				Node::And(inner) if conjunction => flat.extend_from_slice(inner),
+				Node::Or(inner) if !conjunction => flat.extend_from_slice(inner),
+				_ => flat.push(operand),
+			}
+		}
+
+		flat.sort_unstable();
+		flat.dedup();
+
+		match flat.len() {
+			0 => self.constant(conjunction),
+			1 => flat[0],
+			_ if conjunction => self.intern(Node::And(flat.into())),
+			_ => self.intern(Node::Or(flat.into())),
+		}
+	}
+
+	fn intern(&mut self, node: Node) -> NodeId {
+		let hash = FxBuildHasher.hash_one(&node);
+		if let Some(&id) = self.interned.find(hash, |&id| self.arena[id] == node) {
+			return id;
+		}
+
+		let depth = self.depth_of(&node);
+		let id = self.arena.push_and_get_key(node);
+		self.depths.push(depth);
+		self.interned
+			.insert_unique(hash, id, |&id| FxBuildHasher.hash_one(&self.arena[id]));
+
+		id
+	}
+
+	fn depth_of(&self, node: &Node) -> u32 {
+		let depth = |id: &NodeId| self.depths[*id];
+
+		match node {
+			Node::Const(_) | Node::Atom(_) => 1,
+			Node::Not(inner) => depth(inner) + 1,
+			// A balanced tree of binary connectives.
+			Node::And(operands) | Node::Or(operands) => {
+				operands.iter().map(depth).max().unwrap_or(0)
+					+ operands.len().next_power_of_two().trailing_zeros()
+			}
+			Node::Iff(lhs, rhs) => depth(lhs).max(depth(rhs)) + 2,
+			Node::Ite(condition, then, otherwise) => {
+				depth(condition).max(depth(then)).max(depth(otherwise)) + 2
+			}
+			Node::Quant { body, .. } => depth(body) + 2,
+		}
+	}
+}
+
+/// The conjunction of three-valued `values`, or their disjunction if `absorbing` is true. An absorbing value
+/// decides, and otherwise an unknown value makes the result unknown.
+/// The value of `root` and of each node under it that `children` reaches, computed by `value` from the values of
+/// its children.
+fn bottom_up<T>(
+	root: NodeId,
+	children: impl Fn(NodeId) -> Vec<NodeId>,
+	value: impl Fn(NodeId, &FxHashMap<NodeId, T>) -> T,
+) -> FxHashMap<NodeId, T> {
+	let mut values = FxHashMap::default();
+	let mut stack = vec![root];
+
+	while let Some(&id) = stack.last() {
+		let missing: Vec<NodeId> = children(id)
+			.into_iter()
+			.filter(|child| !values.contains_key(child))
+			.collect();
+
+		if !missing.is_empty() {
+			stack.extend(missing);
+
+			continue;
+		}
+
+		stack.pop();
+		let computed = value(id, &values);
+		values.insert(id, computed);
+	}
+
+	values
+}
+
+fn three_valued(values: impl Iterator<Item = Option<bool>>, absorbing: bool) -> Option<bool> {
+	let mut unknown = false;
+
+	for value in values {
+		match value {
+			Some(value) if value == absorbing => return Some(absorbing),
+			Some(_) => {}
+			None => unknown = true,
+		}
+	}
+
+	(!unknown).then_some(!absorbing)
+}
