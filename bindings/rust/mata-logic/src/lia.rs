@@ -812,12 +812,12 @@ fn groups(nodes: &Nodes, conjuncts: &[NodeId]) -> Vec<Group> {
 	groups
 }
 
-/// The value of a two's complement word, low bit first, if it fits 127 bits.
+/// The value of a two's complement word, low bit first, if it fits 128 bits.
 fn decode(bits: &[bool]) -> Option<i128> {
 	let (&sign, rest) = bits.split_last()?;
 	// The bits next to the sign that repeat it do not change the value.
 	let significant = rest.len() - rest.iter().rev().take_while(|&&bit| bit == sign).count();
-	if significant > 126 {
+	if significant > 127 {
 		return None;
 	}
 
@@ -827,10 +827,38 @@ fn decode(bits: &[bool]) -> Option<i128> {
 		.fold(0_i128, |value, &bit| value << 1 | i128::from(bit));
 
 	let value = if sign {
-		magnitude - (1 << significant)
+		(-1 << significant) + magnitude
 	} else {
 		magnitude
 	};
 
 	Some(value)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::decode;
+
+	/// The two's complement word of `value` with `len` bits, low bit first.
+	fn word(value: i128, len: usize) -> Vec<bool> {
+		(0..len)
+			.map(|bit| (value >> bit.min(127)) & 1 == 1)
+			.collect()
+	}
+
+	#[test]
+	fn decoding() {
+		for value in [0, 1, -1, 1 << 126, -(1 << 126) - 1, i128::MAX, i128::MIN] {
+			assert_eq!(decode(&word(value, 128)), Some(value));
+			assert_eq!(decode(&word(value, 140)), Some(value));
+		}
+
+		let mut above = vec![false; 129];
+		above[127] = true;
+		assert_eq!(decode(&above), None);
+
+		let mut below = vec![true; 129];
+		below[127] = false;
+		assert_eq!(decode(&below), None);
+	}
 }
