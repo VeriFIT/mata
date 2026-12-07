@@ -930,6 +930,32 @@ fn lazy_blocks_rebinding() -> Result<(), Error> {
 }
 
 #[test]
+fn separate_groups() -> Result<(), Error> {
+	// x and y share no conjunct, so each part is decided apart. Only 4 and 7
+	// are above 2 and no sum of threes and fives, and none is above 7.
+	let mut lia = Lia::new();
+	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
+	let negative_y = lia.compare(y, Cmp::Lt, 0)?;
+	let negative_z = lia.compare(z, Cmp::Lt, 0)?;
+	let other = lia.compare(3 * y + 5 * z, Cmp::Ne, x)?;
+	let body = lia.or([negative_y, negative_z, other])?;
+	let gap = lia.forall([y, z], body)?;
+	let five = lia.compare(w, Cmp::Eq, 5)?;
+
+	let three = lia.compare(x, Cmp::Ge, 3)?;
+	let both = lia.and([three, gap, five])?;
+	let found = model(lia.check(both, &Options::new())?);
+	assert!(matches!(found.get(x), Some(4 | 7)), "{found}");
+	assert_eq!(found.get(w), Some(5), "{found}");
+
+	let eight = lia.compare(x, Cmp::Ge, 8)?;
+	let beyond = lia.and([eight, gap, five])?;
+	assert_eq!(lia.check(beyond, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
 fn mutual_bounds() -> Result<(), Error> {
 	// Each disjunction bounds x and y in all its branches, and the block needs those
 	// bounds.
