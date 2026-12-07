@@ -6,11 +6,12 @@
 //! [`Padding`]: natural numbers or finite sets (WS1S) pad with zeros, integers in two's complement (Presburger
 //! arithmetic, LIA) repeat the sign.
 //!
-//! The front-end [`ws1s`] parses and decides formulas of WS1S. This crate is pure Rust. `mata` re-exports it as
-//! `mata::logic`.
+//! The front-end [`ws1s`] parses and decides formulas of WS1S, and [`lia`] builds and decides formulas of linear
+//! integer arithmetic. This crate is pure Rust. `mata` re-exports it as `mata::logic`.
 
 mod closure;
 mod error;
+pub mod lia;
 mod logic;
 mod model;
 pub mod ws1s;
@@ -18,3 +19,7 @@ pub mod ws1s;
 pub use error::Error;
 pub use logic::{Logic, ONE, Padding, Prop, Var, ZERO};
 pub use model::Model;
+
+/// The deepest nesting of connectives and quantifiers in a formula of a front-end. The engine recurses once per
+/// level of a term, and a WebAssembly stack cannot grow.
+pub(crate) const MAX_DEPTH: u32 = 1000;

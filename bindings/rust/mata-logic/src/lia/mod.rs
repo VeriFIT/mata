@@ -1,0 +1,559 @@
+//! Linear integer arithmetic (Presburger arithmetic), decided by automata over the two's complement encodings of
+//! the variables, in a [`Logic`] with [`Sign`](Padding::Sign) padding.
+//!
+//! ```
+//! use mata_lazy::Options;
+//! use mata_logic::lia::{Answer, Cmp, Lia};
+//!
+//! let mut lia = Lia::new();
+//! let x = lia.int("x");
+//! let y = lia.int("y");
+//! let sum = lia.compare(x + y, Cmp::Eq, 5)?;
+//! let difference = lia.compare(x - y, Cmp::Eq, 1)?;
+//! let both = lia.and([sum, difference])?;
+//! let Answer::Sat(model) = lia.check(both, &Options::new())? else { panic!("satisfiable") };
+//! assert_eq!((model.get(x), model.get(y)), (Some(3), Some(2)));
+//!
+//! // Every amount from 8 on can be paid with coins of 3 and 5.
+//! let [n, a, b] = ["n", "a", "b"].map(|name| lia.int(name));
+//! let paid = lia.compare(3 * a + 5 * b, Cmp::Eq, n)?;
+//! let a_natural = lia.compare(a, Cmp::Ge, 0)?;
+//! let b_natural = lia.compare(b, Cmp::Ge, 0)?;
+//! let body = lia.and([paid, a_natural, b_natural])?;
+//! let payable = lia.exists([a, b], body)?;
+//! let large = lia.compare(n, Cmp::Ge, 8)?;
+//! let claim = lia.implies(large, payable)?;
+//! let every = lia.forall([n], claim)?;
+//! assert_eq!(lia.counterexample(every, &Options::new())?, Answer::Unsat);
+//! # Ok::<(), mata_logic::Error>(())
+//! ```
+//!
+//! # Formulas
+//!
+//! An [`IntTerm`] is a linear term over [`IntVar`]s, built with `+`, `-` and `*` by a constant. A formula, an
+//! [`Expr`], compares two terms ([`compare`](Lia::compare), [`congruent`](Lia::congruent)) and combines formulas
+//! with the connectives and quantifiers of [`Lia`]. Quantifiers range over all integers. A variable is free in a
+//! formula unless a quantifier of it binds it; the same variable may be free in one formula and bound in another.
+//! The connectives and quantifiers nest at most 1000 deep, counting a long chain of `and` or `or` as a balanced
+//! tree.
+//!
+//! # Answers
+//!
+//! [`check`](Lia::check) answers [`Sat`](Answer::Sat) with a model, [`Unsat`](Answer::Unsat), or
+//! [`Unknown`](Answer::Unknown) when a limit of the options is hit or an atom has more than 16 variables. A model gives
+//! the free variables and the variables of the existential quantifiers at the top of the formula, whose values are a
+//! witness, unless another conjunct has one of those variables free. It is checked against the quantifier-free part of
+//! the formula before it is returned. The limits apply to each query of the engine, and a quantifier block that binds
+//! every free variable of its body is decided by a query of its own. Every query searches breadth first, so that the
+//! values of a model have the fewest bits, without the [antichain](Options::antichain) of the checked term, and under
+//! its own [plan](Options::plan), which replaces the plan of the options. The plan builds small terms explicitly, and
+//! each quantifier block that a negation reads too, within a budget of states.
+//!
+//! # Encoding
+//!
+//! An integer is a word of bits in two's complement, least significant bit first, and the variables are read in
+//! lock step, one tape each. An atom `a_1*x_1 + ... + a_k*x_k <= c`, or `=`, `!=` or a congruence, is an automaton
+//! whose state is the constant that the bits not read yet must reach, so it reads `2^k` columns at each step.
+//! Negations are pushed into the atoms, and only quantifier alternations build complements.
+
+mod atom;
+mod build;
+mod expr;
+mod linear;
+
+use std::fmt;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use mata_lazy::Options;
+use rustc_hash::FxHashMap;
+
+pub use self::linear::{IntTerm, IntVar};
+
+use self::atom::{Modulus, Relation};
+use self::build::{Builder, Props};
+use self::expr::{NodeId, Nodes, Quantifier};
+use crate::{Error, Logic, MAX_DEPTH, Padding, Prop, Var};
+
+/// How [`compare`](Lia::compare) relates two terms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Cmp {
+	/// `=`
+	Eq,
+	/// `!=`
+	Ne,
+	/// `<=`
+	Le,
+	/// `<`
+	Lt,
+	/// `>=`
+	Ge,
+	/// `>`
+	Gt,
+}
+
+/// A formula of a [`Lia`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Expr {
+	lia: u32,
+	node: NodeId,
+}
+
+/// Values of variables, displayed as `x = 3, y = -2`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Assignment {
+	values: Vec<Binding>,
+}
+
+/// The value of one variable of an [`Assignment`].
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Binding {
+	var: IntVar,
+	name: String,
+	value: i128,
+}
+
+impl Assignment {
+	/// The value of `var`, or `None` if the assignment does not give it one.
+	#[must_use]
+	pub fn get(&self, var: IntVar) -> Option<i128> {
+		self.values
+			.iter()
+			.find(|binding| binding.var == var)
+			.map(|binding| binding.value)
+	}
+
+	/// The variables with their names and values, in the order they were made.
+	pub fn iter(&self) -> impl ExactSizeIterator<Item = (IntVar, &str, i128)> {
+		self.values
+			.iter()
+			.map(|binding| (binding.var, binding.name.as_str(), binding.value))
+	}
+}
+
+impl fmt::Display for Assignment {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		for (index, (_, name, value)) in self.iter().enumerate() {
+			if index > 0 {
+				f.write_str(", ")?;
+			}
+
+			write!(f, "{name} = {value}")?;
+		}
+
+		Ok(())
+	}
+}
+
+/// The answer to a satisfiability query.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Answer {
+	/// Satisfiable, with a model.
+	Sat(Assignment),
+	/// Unsatisfiable.
+	Unsat,
+	/// Not decided.
+	Unknown(Reason),
+}
+
+impl fmt::Display for Answer {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.write_str(match self {
+			Answer::Sat(_) => "sat",
+			Answer::Unsat => "unsat",
+			Answer::Unknown(_) => "unknown",
+		})
+	}
+}
+
+/// Why a query was not decided.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Reason {
+	/// The query hit the time limit of its options.
+	TimeLimit,
+	/// The query hit the state limit of its options.
+	StateLimit,
+	/// The query stopped at the length limit of its options without a model, and a longer one may exist.
+	LengthLimit,
+	/// An atom has more variables than an automaton can read the columns of.
+	AtomTooWide,
+}
+
+/// Builds and decides formulas of linear integer arithmetic; see the [module](self).
+#[derive(Debug)]
+pub struct Lia {
+	id: u32,
+	logic: Logic,
+	nodes: Nodes,
+	props: Props,
+}
+
+impl Default for Lia {
+	fn default() -> Lia {
+		Lia::new()
+	}
+}
+
+impl Lia {
+	/// A solver without variables.
+	#[must_use]
+	pub fn new() -> Lia {
+		static NEXT_ID: AtomicU32 = AtomicU32::new(0);
+		Lia {
+			id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+			logic: Logic::new(Padding::Sign),
+			nodes: Nodes::default(),
+			props: Props::default(),
+		}
+	}
+
+	/// The logic that holds the props, for its [`formula`](Logic::formula) and the names of the variables.
+	#[must_use]
+	pub fn logic(&self) -> &Logic {
+		&self.logic
+	}
+
+	/// The logic that holds the props, to combine them with its connectives.
+	pub fn logic_mut(&mut self) -> &mut Logic {
+		&mut self.logic
+	}
+
+	/// A new integer variable. Names are for display only; two variables may share one.
+	pub fn int(&mut self, name: impl Into<String>) -> IntVar {
+		IntVar(self.logic.var(name))
+	}
+
+	/// The formula without variables that is `value`.
+	pub fn constant(&mut self, value: bool) -> Expr {
+		let node = self.nodes.constant(value);
+
+		self.wrap(node)
+	}
+
+	/// `lhs cmp rhs`.
+	///
+	/// # Errors
+	///
+	/// [`Overflow`](Error::Overflow) if a term overflowed, or the atom's coefficients reach `2^126`.
+	pub fn compare(
+		&mut self,
+		lhs: impl Into<IntTerm>,
+		cmp: Cmp,
+		rhs: impl Into<IntTerm>,
+	) -> Result<Expr, Error> {
+		let lhs = lhs.into();
+		let rhs = rhs.into();
+
+		// Atoms compare a term with 0; `<` is `<= -1`, and `>=`, `>` swap the sides.
+		let (difference, relation) = match cmp {
+			Cmp::Eq => (lhs - rhs, Relation::Eq),
+			Cmp::Ne => (lhs - rhs, Relation::Ne),
+			Cmp::Le => (lhs - rhs, Relation::Le),
+			Cmp::Lt => (lhs - rhs + 1, Relation::Le),
+			Cmp::Ge => (rhs - lhs, Relation::Le),
+			Cmp::Gt => (rhs - lhs + 1, Relation::Le),
+		};
+
+		self.atom(&difference, relation)
+	}
+
+	/// `lhs = rhs (mod modulus)`, which is `lhs = rhs` for the modulus 0 and true for 1.
+	///
+	/// # Errors
+	///
+	/// [`Overflow`](Error::Overflow) if a term overflowed, or the modulus or the atom's coefficients reach
+	/// `2^126`.
+	pub fn congruent(
+		&mut self,
+		lhs: impl Into<IntTerm>,
+		rhs: impl Into<IntTerm>,
+		modulus: u128,
+	) -> Result<Expr, Error> {
+		let difference = lhs.into() - rhs;
+
+		match modulus {
+			0 => self.atom(&difference, Relation::Eq),
+			1 => Ok(self.constant(true)),
+			_ => {
+				let modulus = i128::try_from(modulus)
+					.ok()
+					.and_then(Modulus::new)
+					.ok_or(Error::Overflow)?;
+
+				self.atom(&difference, Relation::Cong(modulus))
+			}
+		}
+	}
+
+	/// `not expr`.
+	///
+	/// # Errors
+	///
+	/// [`ForeignExpr`](Error::ForeignExpr) if `expr` belongs to another solver.
+	pub fn not(&mut self, expr: Expr) -> Result<Expr, Error> {
+		let node = self.node(expr)?;
+		let node = self.nodes.not(node);
+
+		self.nested(node)
+	}
+
+	/// The conjunction of `exprs`, true if there are none.
+	///
+	/// # Errors
+	///
+	/// [`ForeignExpr`](Error::ForeignExpr), or [`NestingTooDeep`](Error::NestingTooDeep).
+	pub fn and(&mut self, exprs: impl IntoIterator<Item = Expr>) -> Result<Expr, Error> {
+		let nodes = self.nodes_of(exprs)?;
+		let node = self.nodes.and(nodes);
+
+		self.nested(node)
+	}
+
+	/// The disjunction of `exprs`, false if there are none.
+	///
+	/// # Errors
+	///
+	/// As [`and`](Lia::and).
+	pub fn or(&mut self, exprs: impl IntoIterator<Item = Expr>) -> Result<Expr, Error> {
+		let nodes = self.nodes_of(exprs)?;
+		let node = self.nodes.or(nodes);
+
+		self.nested(node)
+	}
+
+	/// `lhs => rhs`.
+	///
+	/// # Errors
+	///
+	/// As [`and`](Lia::and).
+	pub fn implies(&mut self, lhs: Expr, rhs: Expr) -> Result<Expr, Error> {
+		let lhs = self.node(lhs)?;
+		let rhs = self.node(rhs)?;
+		let node = self.nodes.implies(lhs, rhs);
+
+		self.nested(node)
+	}
+
+	/// `lhs <=> rhs`.
+	///
+	/// # Errors
+	///
+	/// As [`and`](Lia::and).
+	pub fn iff(&mut self, lhs: Expr, rhs: Expr) -> Result<Expr, Error> {
+		let lhs = self.node(lhs)?;
+		let rhs = self.node(rhs)?;
+		let node = self.nodes.iff(lhs, rhs);
+
+		self.nested(node)
+	}
+
+	/// `then` if `condition` holds, `otherwise` if not.
+	///
+	/// # Errors
+	///
+	/// As [`and`](Lia::and).
+	pub fn ite(&mut self, condition: Expr, then: Expr, otherwise: Expr) -> Result<Expr, Error> {
+		let condition = self.node(condition)?;
+		let then = self.node(then)?;
+		let otherwise = self.node(otherwise)?;
+		let node = self.nodes.ite(condition, then, otherwise);
+
+		self.nested(node)
+	}
+
+	/// `exists vars. body`.
+	///
+	/// # Errors
+	///
+	/// As [`and`](Lia::and).
+	pub fn exists(
+		&mut self,
+		vars: impl IntoIterator<Item = IntVar>,
+		body: Expr,
+	) -> Result<Expr, Error> {
+		self.quantifier(Quantifier::Exists, vars, body)
+	}
+
+	/// `forall vars. body`.
+	///
+	/// # Errors
+	///
+	/// As [`and`](Lia::and).
+	pub fn forall(
+		&mut self,
+		vars: impl IntoIterator<Item = IntVar>,
+		body: Expr,
+	) -> Result<Expr, Error> {
+		self.quantifier(Quantifier::Forall, vars, body)
+	}
+
+	/// Whether `expr` is satisfiable, with a model if it is.
+	///
+	/// # Errors
+	///
+	/// [`ForeignExpr`](Error::ForeignExpr) if `expr` belongs to another solver,
+	/// [`ValueTooLarge`](Error::ValueTooLarge) if a value of the model does not fit 128 bits, and
+	/// [`WrongModel`](Error::WrongModel) if the model fails the formula, which is a bug.
+	pub fn check(&mut self, expr: Expr, options: &Options) -> Result<Answer, Error> {
+		let node = self.node(expr)?;
+
+		self.answer(node, options)
+	}
+
+	/// Whether `expr` has a counterexample. The answer is [`Unsat`](Answer::Unsat) if `expr` is valid, and an
+	/// assignment that falsifies it otherwise.
+	///
+	/// # Errors
+	///
+	/// As [`check`](Lia::check).
+	pub fn counterexample(&mut self, expr: Expr, options: &Options) -> Result<Answer, Error> {
+		let node = self.node(expr)?;
+		let negation = self.nodes.not(node);
+
+		self.answer(negation, options)
+	}
+
+	/// The prop of `expr` in [`logic`](Lia::logic), over its free variables.
+	///
+	/// # Errors
+	///
+	/// [`ForeignExpr`](Error::ForeignExpr), [`AtomTooWide`](Error::AtomTooWide), and a limit of `options` as
+	/// [`Lazy`](Error::Lazy) or [`LengthLimit`](Error::LengthLimit) when it decides a quantifier block that binds
+	/// every free variable of its body.
+	pub fn prop(&mut self, expr: Expr, options: &Options) -> Result<Prop, Error> {
+		let node = self.node(expr)?;
+		let mut builder = Builder {
+			logic: &mut self.logic,
+			props: &mut self.props,
+			options,
+		};
+
+		builder.prop(&self.nodes, node)
+	}
+
+	fn atom(&mut self, difference: &IntTerm, relation: Relation) -> Result<Expr, Error> {
+		let node = difference
+			.0
+			.as_ref()
+			.and_then(|linear| self.nodes.atom(linear, relation))
+			.ok_or(Error::Overflow)?;
+
+		Ok(self.wrap(node))
+	}
+
+	fn quantifier(
+		&mut self,
+		quantifier: Quantifier,
+		vars: impl IntoIterator<Item = IntVar>,
+		body: Expr,
+	) -> Result<Expr, Error> {
+		let body = self.node(body)?;
+		let mut vars: Vec<Var> = vars.into_iter().map(Var::from).collect();
+		vars.sort_unstable();
+		vars.dedup();
+		let node = self.nodes.quantifier(quantifier, vars.into(), body);
+
+		self.nested(node)
+	}
+
+	fn nodes_of(&self, exprs: impl IntoIterator<Item = Expr>) -> Result<Vec<NodeId>, Error> {
+		exprs.into_iter().map(|expr| self.node(expr)).collect()
+	}
+
+	fn node(&self, expr: Expr) -> Result<NodeId, Error> {
+		if expr.lia == self.id {
+			Ok(expr.node)
+		} else {
+			Err(Error::ForeignExpr)
+		}
+	}
+
+	/// `node` as an expression, if it does not nest too deep.
+	fn nested(&self, node: NodeId) -> Result<Expr, Error> {
+		if self.nodes.depth(node) > MAX_DEPTH {
+			return Err(Error::NestingTooDeep { max: MAX_DEPTH });
+		}
+
+		Ok(self.wrap(node))
+	}
+
+	fn wrap(&self, node: NodeId) -> Expr {
+		Expr { lia: self.id, node }
+	}
+
+	/// The answer for `node`, with the limits turned into [`Unknown`](Answer::Unknown).
+	fn answer(&mut self, node: NodeId, options: &Options) -> Result<Answer, Error> {
+		match self.solve(node, options) {
+			Err(Error::Lazy(mata_lazy::Error::TimeLimit { .. })) => {
+				Ok(Answer::Unknown(Reason::TimeLimit))
+			}
+			Err(Error::Lazy(mata_lazy::Error::StateLimit { .. })) => {
+				Ok(Answer::Unknown(Reason::StateLimit))
+			}
+			Err(Error::LengthLimit) => Ok(Answer::Unknown(Reason::LengthLimit)),
+			Err(Error::AtomTooWide { .. }) => Ok(Answer::Unknown(Reason::AtomTooWide)),
+			result => result,
+		}
+	}
+
+	fn solve(&mut self, node: NodeId, options: &Options) -> Result<Answer, Error> {
+		let mut builder = Builder {
+			logic: &mut self.logic,
+			props: &mut self.props,
+			options,
+		};
+		let assertion = builder.assertion(&self.nodes, node)?;
+		let Some(model) = build::model(&self.logic, &assertion.prop, options)? else {
+			return Ok(Answer::Unsat);
+		};
+
+		let mut values = FxHashMap::default();
+		let mut assignment = Vec::with_capacity(model.vars().len());
+
+		for &var in model.vars() {
+			let bits = model.bits(var).expect("a variable of the model");
+			let name = self.logic.name(var).expect("a variable of the logic");
+			let value = decode(bits).ok_or_else(|| Error::ValueTooLarge {
+				name: name.to_owned(),
+			})?;
+			values.insert(var, value);
+			assignment.push(Binding {
+				var: IntVar(var),
+				name: name.to_owned(),
+				value,
+			});
+		}
+
+		if self
+			.nodes
+			.eval(node, &|var| values.get(&var).copied(), &assertion.opened)
+			== Some(false)
+		{
+			return Err(Error::WrongModel);
+		}
+
+		Ok(Answer::Sat(Assignment { values: assignment }))
+	}
+}
+
+/// The integer of a two's complement word, least significant bit first, or `None` beyond 127 bits.
+fn decode(bits: &[bool]) -> Option<i128> {
+	let (&sign, rest) = bits.split_last()?;
+	// The bits next to the sign that repeat it do not change the value.
+	let significant = rest.len() - rest.iter().rev().take_while(|&&bit| bit == sign).count();
+	if significant > 126 {
+		return None;
+	}
+
+	let magnitude = rest[..significant]
+		.iter()
+		.rev()
+		.fold(0_i128, |value, &bit| value << 1 | i128::from(bit));
+
+	Some(if sign {
+		magnitude - (1 << significant)
+	} else {
+		magnitude
+	})
+}

@@ -1,0 +1,322 @@
+//! Props of formulas. Negations are pushed into the atoms by polarity, so only quantifier alternations
+//! complement, and a quantifier block that binds every free variable of its body is decided right away, under
+//! the options of the query.
+
+use mata_lazy::{Annotation, Heuristic, NodeKind, Options, Plan, PlanView, Policy};
+use rustc_hash::{FxHashMap, FxHashSet};
+
+use super::atom::Atom;
+use super::expr::{Node, NodeId, Nodes, Quantifier};
+use crate::{Error, Logic, Model, Prop, Var};
+
+/// The most variables of an atom. Its automaton reads `2^vars` columns per state, and the logic copies it whole,
+/// outside the limits of a query.
+const MAX_ATOM_VARS: usize = 16;
+
+/// The most states of a complemented quantifier block that a query builds explicitly. A larger block stays lazy.
+const BLOCK_STATES: usize = 65_536;
+
+/// Whether a node is built as it is or negated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Polarity {
+	Positive,
+	Negative,
+}
+
+impl std::ops::Not for Polarity {
+	type Output = Polarity;
+
+	fn not(self) -> Polarity {
+		match self {
+			Polarity::Positive => Polarity::Negative,
+			Polarity::Negative => Polarity::Positive,
+		}
+	}
+}
+
+/// The props built so far, by node and polarity.
+pub(crate) type Props = FxHashMap<(NodeId, Polarity), Prop>;
+
+/// Builds the props of nodes in a logic.
+pub(crate) struct Builder<'a> {
+	pub(crate) logic: &'a mut Logic,
+	pub(crate) props: &'a mut Props,
+	pub(crate) options: &'a Options,
+}
+
+/// The prop of an assertion and the existentials at its top that it opened.
+pub(crate) struct Assertion {
+	pub(crate) prop: Prop,
+	pub(crate) opened: FxHashSet<NodeId>,
+}
+
+/// An existential block, decided if it bound every free variable of its body.
+enum Block {
+	Decided(bool),
+	Open(Prop),
+}
+
+enum Task {
+	Enter(NodeId, Polarity),
+	Exit(NodeId, Polarity),
+}
+
+impl Builder<'_> {
+	/// The prop of `root` as an assertion. The existential quantifiers at its top keep their variables free, which
+	/// is the same for satisfiability and saves deciding them apart. A block stays closed if another conjunct has
+	/// one of its variables free.
+	pub(crate) fn assertion(&mut self, nodes: &Nodes, root: NodeId) -> Result<Assertion, Error> {
+		let free = nodes.free_vars(root);
+		let mut conjuncts = Vec::new();
+		let mut opened = FxHashSet::default();
+		let mut open = vec![root];
+
+		while let Some(id) = open.pop() {
+			match &nodes[id] {
+				Node::And(operands) => open.extend_from_slice(operands),
+				Node::Quant {
+					quantifier: Quantifier::Exists,
+					vars,
+					body,
+				} if !conjuncts
+					.iter()
+					.chain(&open)
+					.any(|other| vars.iter().any(|var| free[other].contains(var))) =>
+				{
+					opened.insert(id);
+					open.push(*body);
+				}
+				_ => conjuncts.push(id),
+			}
+		}
+
+		let props = conjuncts
+			.into_iter()
+			.map(|id| self.prop(nodes, id))
+			.collect::<Result<_, _>>()?;
+		let prop = self.balanced(props, true)?;
+
+		Ok(Assertion { prop, opened })
+	}
+
+	/// The prop of `root`.
+	pub(crate) fn prop(&mut self, nodes: &Nodes, root: NodeId) -> Result<Prop, Error> {
+		let mut tasks = vec![Task::Enter(root, Polarity::Positive)];
+
+		while let Some(task) = tasks.pop() {
+			match task {
+				Task::Enter(id, polarity) => {
+					if self.props.contains_key(&(id, polarity)) {
+						continue;
+					}
+
+					tasks.push(Task::Exit(id, polarity));
+					tasks.extend(
+						operands(nodes, id, polarity)
+							.into_iter()
+							.filter(|key| !self.props.contains_key(key))
+							.map(|(child, polarity)| Task::Enter(child, polarity)),
+					);
+				}
+				Task::Exit(id, polarity) => {
+					if !self.props.contains_key(&(id, polarity)) {
+						let prop = self.combine(nodes, id, polarity)?;
+						self.props.insert((id, polarity), prop);
+					}
+				}
+			}
+		}
+
+		Ok(self.get(root, Polarity::Positive))
+	}
+
+	/// The prop of `id` under `polarity`, from the props of its operands.
+	fn combine(&mut self, nodes: &Nodes, id: NodeId, polarity: Polarity) -> Result<Prop, Error> {
+		let positive = polarity == Polarity::Positive;
+
+		match &nodes[id] {
+			Node::Const(value) => self.logic.constant(*value == positive),
+			Node::Atom(atom) => self.atom(atom, polarity),
+			Node::Not(inner) => Ok(self.get(*inner, !polarity)),
+			Node::And(operands) | Node::Or(operands) => {
+				let conjunction = matches!(nodes[id], Node::And(_)) == positive;
+				let props = operands
+					.iter()
+					.map(|&operand| self.get(operand, polarity))
+					.collect();
+
+				self.balanced(props, conjunction)
+			}
+			// `l <=> r` is `(l and r) or (not l and not r)`, and its negation swaps the polarity of `r`.
+			Node::Iff(lhs, rhs) => {
+				let lhs_true = self.get(*lhs, Polarity::Positive);
+				let lhs_false = self.get(*lhs, Polarity::Negative);
+				let rhs_same = self.get(*rhs, polarity);
+				let rhs_other = self.get(*rhs, !polarity);
+				let same = self.logic.and(&lhs_true, &rhs_same)?;
+				let other = self.logic.and(&lhs_false, &rhs_other)?;
+
+				self.logic.or(&same, &other)
+			}
+			Node::Ite(condition, then, otherwise) => {
+				let holds = self.get(*condition, Polarity::Positive);
+				let fails = self.get(*condition, Polarity::Negative);
+				let then = self.get(*then, polarity);
+				let otherwise = self.get(*otherwise, polarity);
+				let then = self.logic.and(&holds, &then)?;
+				let otherwise = self.logic.and(&fails, &otherwise)?;
+
+				self.logic.or(&then, &otherwise)
+			}
+			Node::Quant {
+				quantifier,
+				vars,
+				body,
+			} => {
+				let body = self.get(*body, body_polarity(*quantifier));
+				let block = self.exists(&body, vars)?;
+				// A positive existential and a negative universal are the block, the others its negation.
+				let negated = (*quantifier == Quantifier::Exists) != positive;
+
+				self.block(block, negated)
+			}
+		}
+	}
+
+	fn get(&self, id: NodeId, polarity: Polarity) -> Prop {
+		self.props[&(id, polarity)].clone()
+	}
+
+	fn atom(&mut self, atom: &Atom, polarity: Polarity) -> Result<Prop, Error> {
+		let vars: Vec<Var> = atom.vars().collect();
+
+		if vars.len() > MAX_ATOM_VARS {
+			return Err(Error::AtomTooWide {
+				vars: vars.len(),
+				max: MAX_ATOM_VARS,
+			});
+		}
+
+		match polarity {
+			Polarity::Positive => self.logic.atom(atom, &vars),
+			Polarity::Negative => self.logic.atom(&atom.negate(), &vars),
+		}
+	}
+
+	/// `exists vars. prop`, decided under the options of the query if it binds every free variable of `prop`.
+	fn exists(&mut self, prop: &Prop, vars: &[Var]) -> Result<Block, Error> {
+		if !prop.vars().is_empty() && prop.vars().iter().all(|var| vars.contains(var)) {
+			let holds = model(self.logic, prop, self.options)?.is_some();
+
+			return Ok(Block::Decided(holds));
+		}
+
+		Ok(Block::Open(self.logic.exists(prop, vars)?))
+	}
+
+	fn block(&mut self, block: Block, negated: bool) -> Result<Prop, Error> {
+		match block {
+			Block::Decided(holds) => self.logic.constant(holds != negated),
+			Block::Open(prop) if negated => self.logic.not(&prop),
+			Block::Open(prop) => Ok(prop),
+		}
+	}
+
+	/// The conjunction (or disjunction if not `conjunction`) of `props`, as a balanced tree.
+	fn balanced(&mut self, mut props: Vec<Prop>, conjunction: bool) -> Result<Prop, Error> {
+		if props.is_empty() {
+			return self.logic.constant(conjunction);
+		}
+
+		while props.len() > 1 {
+			let mut next = Vec::with_capacity(props.len().div_ceil(2));
+
+			for pair in props.chunks(2) {
+				next.push(match pair {
+					[lhs, rhs] if conjunction => self.logic.and(lhs, rhs)?,
+					[lhs, rhs] => self.logic.or(lhs, rhs)?,
+					[single] => single.clone(),
+					_ => unreachable!("chunks of at most 2"),
+				});
+			}
+
+			props = next;
+		}
+
+		Ok(props.pop().expect("one prop"))
+	}
+}
+
+/// A model of `prop` under `options`, or `None` if it has none. A search that stops at the length limit of
+/// `options` without a model is [`LengthLimit`](Error::LengthLimit), as a longer model may exist.
+///
+/// The search is breadth first, so that a model has the fewest bits, and without the antichain, whose comparisons
+/// cost more than they save on products of atoms.
+pub(crate) fn model(logic: &Logic, prop: &Prop, options: &Options) -> Result<Option<Model>, Error> {
+	let view = logic.formula().view(prop.term())?;
+	let options = options
+		.clone()
+		.shortest(true)
+		.antichain(false)
+		.plan(plan(&view));
+	let outcome = logic.formula().check(prop.term(), &options)?;
+
+	if outcome.bounded {
+		return Err(Error::LengthLimit);
+	}
+
+	Ok(outcome
+		.witness
+		.map(|witness| Model::new(prop.vars().into(), &witness)))
+}
+
+/// The plan of a query, the [heuristic](Heuristic) one with each quantifier block that a complement reads built
+/// explicitly within [`BLOCK_STATES`], so that the complement reads a reduced automaton. A block is the pad closure
+/// of a projection, and a complemented one is the operand of a complement.
+fn plan(view: &PlanView) -> Plan {
+	let block = Annotation::eager_within(BLOCK_STATES);
+
+	view.nodes
+		.iter()
+		.filter(|node| node.kind == NodeKind::Complement)
+		.filter_map(|node| node.children.first().and_then(|&child| view.node(child)))
+		.filter(|operand| operand.kind == NodeKind::PadClosure)
+		.fold(Heuristic::new().plan(view), |plan, operand| {
+			plan.annotate(operand.term, block)
+		})
+}
+
+/// The operands that building `id` under `polarity` needs, with their polarities.
+fn operands(nodes: &Nodes, id: NodeId, polarity: Polarity) -> Vec<(NodeId, Polarity)> {
+	match &nodes[id] {
+		Node::Const(_) | Node::Atom(_) => Vec::new(),
+		Node::Not(inner) => vec![(*inner, !polarity)],
+		Node::And(operands) | Node::Or(operands) => operands
+			.iter()
+			.map(|&operand| (operand, polarity))
+			.collect(),
+		Node::Iff(lhs, rhs) => vec![
+			(*lhs, Polarity::Positive),
+			(*lhs, Polarity::Negative),
+			(*rhs, polarity),
+			(*rhs, !polarity),
+		],
+		Node::Ite(condition, then, otherwise) => vec![
+			(*condition, Polarity::Positive),
+			(*condition, Polarity::Negative),
+			(*then, polarity),
+			(*otherwise, polarity),
+		],
+		Node::Quant {
+			quantifier, body, ..
+		} => vec![(*body, body_polarity(*quantifier))],
+	}
+}
+
+/// The polarity of the body of a quantifier, as `forall x. p` is `not exists x. not p`.
+fn body_polarity(quantifier: Quantifier) -> Polarity {
+	match quantifier {
+		Quantifier::Exists => Polarity::Positive,
+		Quantifier::Forall => Polarity::Negative,
+	}
+}

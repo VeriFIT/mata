@@ -11,7 +11,7 @@ assignment and `counterexample` a falsifying one. The atoms and the `Padding` ch
 - `Padding::Zero`: natural numbers or finite sets of positions, least significant bit first, padded with zeros
   (WS1S).
 - `Padding::Sign`: integers in two's complement, least significant bit first, padded by repeating the sign
-  (Presburger arithmetic, LIA).
+  (Presburger arithmetic, LIA, the module `lia`).
 
 An atom must accept exactly the encodings of the assignments that satisfy it, with every padding; the connectives
 keep that invariant.
@@ -49,10 +49,41 @@ fn main() -> Result<(), mata_logic::Error> {
 - **Answers.** `valid` and `satisfiable`; `model` and `counterexample` decode the witness into an assignment such
   as `x = 3, X = {1, 4}`.
 
+## LIA
+
+The module `lia` builds and decides formulas of linear integer arithmetic (Presburger arithmetic) over integers in two's complement (`Padding::Sign`):
+
+```rust
+use mata_lazy::Options;
+use mata_logic::lia::{Answer, Cmp, Lia};
+
+fn main() -> Result<(), mata_logic::Error> {
+	let mut lia = Lia::new();
+	let [n, a, b] = ["n", "a", "b"].map(|name| lia.int(name));
+	// Every amount from 8 on can be paid with coins of 3 and 5.
+	let paid = lia.compare(3 * a + 5 * b, Cmp::Eq, n)?;
+	let a_natural = lia.compare(a, Cmp::Ge, 0)?;
+	let b_natural = lia.compare(b, Cmp::Ge, 0)?;
+	let body = lia.and([paid, a_natural, b_natural])?;
+	let payable = lia.exists([a, b], body)?;
+	let large = lia.compare(n, Cmp::Ge, 8)?;
+	let claim = lia.implies(large, payable)?;
+	let every = lia.forall([n], claim)?;
+	assert_eq!(lia.counterexample(every, &Options::new())?, Answer::Unsat);
+	Ok(())
+}
+```
+
+- **Terms and formulas.** An `IntTerm` is a linear term over `IntVar`s, built with `+`, `-` and `*` by a constant, with exact coefficients; a term that leaves 128 bits is an `Overflow` error when it is compared. `compare` (`=`, `!=`, `<=`, `<`, `>=`, `>`) and `congruent` make atoms, and `not`, `and`, `or`, `implies`, `iff`, `ite`, `exists` and `forall` combine them. Quantifiers range over all integers.
+- **Atoms.** An atom `a_1*x_1 + ... + a_k*x_k <= c` (or `=`, `!=`, a congruence) is an automaton whose state is the constant that the bits not read yet must reach, after dividing the coefficients by their gcd. It reads `2^k` columns per state, and an atom over more than 16 variables makes the answer unknown.
+- **Negations** are pushed into the atoms, so a quantifier-free formula is only products and unions of atoms, and only quantifier alternations build complements.
+- **Answers.** `check` answers `Sat` with a model, `Unsat`, or `Unknown` when a limit of the options is hit. A model is checked against the quantifier-free part of the formula before it is returned. Every query searches breadth first, so that a model has the fewest bits, without the antichain of the checked term, and under its own plan, which builds small terms explicitly, and each quantifier block that a negation reads too, within a budget of states.
+
 ## Limits
 
 - `exists` (and so `forall`) decides a formula without free variables right away; otherwise it stays lazy, closing
-  the projection under padding with `mata_lazy::Formula::pad_closure`.
+  the projection under padding with `mata_lazy::Formula::pad_closure`. The `lia` module decides such blocks itself,
+  under the options of the query.
 - A complement reads all 2ᵏ columns of its k tapes at each step.
 
 ## License
