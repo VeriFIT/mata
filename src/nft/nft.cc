@@ -566,6 +566,18 @@ void mata::nft::internal::validate_nft_levels(const Nft& nft, const char* const 
 			);
 		}
 	}
+	const auto require_level_zero = [&](const auto& states, const char* const kind) {
+		for (const State state : states) {
+			if (nft.levels[state] != 0) {
+				throw std::invalid_argument(
+					std::string{operation} + ": " + kind + " state " + std::to_string(state) + " has level " +
+					std::to_string(nft.levels[state]) + ", expected 0"
+				);
+			}
+		}
+	};
+	require_level_zero(nft.initial, "initial");
+	require_level_zero(nft.final, "final");
 }
 
 void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode) {

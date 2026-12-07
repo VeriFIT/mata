@@ -874,7 +874,8 @@ class Nft : public Automaton {
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
-	 * @throw std::invalid_argument when the level vector does not cover all states or a level is out of range.
+	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, or an
+	 *  initial or final state has a non-zero level.
 	 */
 	void unwind_jumps_inplace(
 		const utils::OrdVector<Symbol>& dont_care_symbol_replacements = {DONT_CARE},
@@ -888,7 +889,8 @@ class Nft : public Automaton {
 	 * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
 	 * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a
 	 * sequence of @c DONT_CARE symbols.
-	 * @throw std::invalid_argument when the level vector does not cover all states or a level is out of range.
+	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, or an
+	 *  initial or final state has a non-zero level.
 	 */
 	Nft unwind_jumps(
 		const utils::OrdVector<Symbol>& dont_care_symbol_replacements = {DONT_CARE},
@@ -2150,8 +2152,8 @@ Nft reduce(
  * @param[in] params Optional parameters to control the inclusion check algorithm:
  * - "algorithm": "naive", "antichains" (Default: "antichains")
  * @return True if @p smaller is included in @p bigger, false otherwise.
- * @throw std::invalid_argument when the level vector of an operand does not cover all its states or holds a level
- *  that is out of range.
+ * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
+ *  that is out of range, or assigns a non-zero level to an initial or final state.
  */
 bool is_included(
 	const Nft& smaller,
@@ -2174,8 +2176,8 @@ bool is_included(
  * @param[in] params Optional parameters to control the inclusion check algorithm:
  * - "algorithm": "naive", "antichains" (Default: "antichains")
  * @return True if @p smaller is included in @p bigger, false otherwise.
- * @throw std::invalid_argument when the level vector of an operand does not cover all its states or holds a level
- *  that is out of range.
+ * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
+ *  that is out of range, or assigns a non-zero level to an initial or final state.
  */
 inline bool is_included(
 	const Nft& smaller,
@@ -2199,8 +2201,8 @@ inline bool is_included(
  * @param[in] params Optional parameters to control the equivalence check algorithm:
  * - "algorithm": "naive", "antichains" (Default: "antichains")
  * @return True if @p lhs and @p rhs are equivalent, false otherwise.
- * @throw std::invalid_argument when the level vector of an operand does not cover all its states or holds a level
- *  that is out of range.
+ * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
+ *  that is out of range, or assigns a non-zero level to an initial or final state.
  */
 bool are_equivalent(
 	const Nft& lhs,
@@ -2229,8 +2231,8 @@ bool are_equivalent(
  * @param[in] params Optional parameters to control the equivalence check algorithm:
  * - "algorithm": "naive", "antichains" (Default: "antichains")
  * @return True if @p lhs and @p rhs are equivalent, false otherwise.
- * @throw std::invalid_argument when the level vector of an operand does not cover all its states or holds a level
- *  that is out of range.
+ * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
+ *  that is out of range, or assigns a non-zero level to an initial or final state.
  */
 bool are_equivalent(
 	const Nft& lhs,

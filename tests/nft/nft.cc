@@ -1222,7 +1222,7 @@ TEST_CASE("mata::nft::make_complete()") {
 
 	SECTION("make_complete with levels.num_of_levels == 3") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels.set({0, 1, 2, 0, 1, 0});
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(1, 'b', 2);
@@ -1237,7 +1237,7 @@ TEST_CASE("mata::nft::make_complete()") {
 
 	SECTION("self loops and jumps") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels.set({0, 1, 2, 0, 1, 0});
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(0, 'b', 0);
@@ -1255,7 +1255,7 @@ TEST_CASE("mata::nft::make_complete()") {
 
 	SECTION("with sinks") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels = {0, 1, 2, 0, 1, 0, 0, 1, 2};
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(0, 'b', 0);
@@ -4349,8 +4349,9 @@ TEST_CASE("mata::nft::print_to_mata() with names that need quoting (#1021)") {
 		// A name ending in a backslash cannot be quoted: the reader reads the closing \" as an escaped quote.
 		auto alphabet{std::make_shared<OnTheFlyAlphabet>()};
 		alphabet->add_new_symbol(name);
-		Nft nft{Nft::with_levels(Levels{2, {0, 1}}, 2, {0}, {1}, std::make_shared<AlphabetLevels>(alphabet))};
+		Nft nft{Nft::with_levels(Levels{2, {0, 1, 0}}, 3, {0}, {2}, std::make_shared<AlphabetLevels>(alphabet))};
 		nft.delta.add(0, alphabet->translate_symb(name), 1);
+		nft.delta.add(1, alphabet->translate_symb(name), 2);
 		const std::string printed{nft.print_to_mata()};
 
 		auto read_alphabet{std::make_shared<OnTheFlyAlphabet>()};
@@ -7421,6 +7422,18 @@ TEST_CASE("mata::nft inclusion and equivalence validate level metadata") {
 		Nft out_of_range{valid};
 		out_of_range.levels[1] = static_cast<Level>(out_of_range.levels.num_of_levels);
 		require_rejected(out_of_range);
+	}
+
+	SECTION("an initial state above level 0 is rejected") {
+		Nft initial_at_one{valid};
+		initial_at_one.initial.insert(1);
+		require_rejected(initial_at_one);
+	}
+
+	SECTION("a final state above level 0 is rejected") {
+		Nft final_at_one{valid};
+		final_at_one.final.insert(1);
+		require_rejected(final_at_one);
 	}
 
 	SECTION("malformed levels are rejected before the level counts are compared") {

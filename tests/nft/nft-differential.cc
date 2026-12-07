@@ -1142,8 +1142,7 @@ namespace {
 /// A random NFT over {0, ..., num_of_symbols - 1} with jumps: a transition from level l goes to any of the levels
 ///  l + 1, ..., num_of_levels (level 0 standing for num_of_levels), so it spans one level or jumps over several.
 ///  @p with_dont_care and @p with_epsilon add DONT_CARE and EPSILON transitions; @p with_odd_spans lets a transition
-///  also stay on its level or go back, and makes a few states on other levels than 0 final, which unwind_jumps()
-///  unwinds as well.
+///  also stay on its level or go back, which unwind_jumps() unwinds as well.
 Nft random_nft_with_jumps(
 	std::mt19937& rng,
 	const size_t num_of_states_per_level,
@@ -1168,7 +1167,8 @@ Nft random_nft_with_jumps(
 	}
 	for (size_t level{0}; level < num_of_levels; ++level) {
 		for (const State source : states_by_level[level]) {
-			if (with_odd_spans && draw(rng, 10) == 0) { nft.final.insert(source); }
+			// Only level-0 states may be final; the draw stays so that the seeds keep their transducers.
+			if (with_odd_spans && draw(rng, 10) == 0 && level == 0) { nft.final.insert(source); }
 			for (size_t transition{0}, transitions{draw(rng, 4)}; transition < transitions; ++transition) {
 				Symbol symbol{static_cast<Symbol>(draw(rng, num_of_symbols))};
 				if (const size_t kind{draw(rng, 6)}; with_dont_care && kind == 0) {
