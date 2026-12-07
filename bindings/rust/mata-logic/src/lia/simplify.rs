@@ -15,6 +15,9 @@
 //! - Bounds and Fourier-Motzkin, in [`bounds`].
 //! - Assumption. Each atom among the conjuncts is assumed in the others, so that it and its negation become true and
 //!   false there. Two conjuncts that negate each other make the block false.
+//! - Intervals, in [`intervals`]. The intervals that the inequalities and
+//!   equations among the conjuncts give the variables decide atoms and turn
+//!   congruences into a few equations.
 //!
 //! Then an inner block is miniscoped, in [`scope`]. The top block is not, since its variables are opened.
 //!
@@ -22,6 +25,7 @@
 //! variables left. The recipes run last first.
 
 mod bounds;
+mod intervals;
 mod scope;
 
 use std::collections::BTreeSet;
@@ -392,6 +396,12 @@ impl<'a> Simplifier<'a> {
 			}
 
 			if self.assume(block) {
+				fired = true;
+
+				continue;
+			}
+
+			if self.bounded(block) {
 				fired = true;
 
 				continue;
