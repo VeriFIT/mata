@@ -90,7 +90,7 @@ pub(crate) use self::combinations::CombinationSearch;
 use self::exec::{Exec, LeafRef, Op};
 use self::initial::{INITIAL_BATCH, batches};
 use self::join::{JoinPlan, Scratch};
-use self::post::{JoinBuffers, Post, Target, for_each_concrete};
+use self::post::{JoinBuffers, Post, TapeLabel, Target, for_each_concrete};
 use self::shortlex::SymbolOrder;
 use self::store::Store;
 use self::subsumption::{Antichain, Subsumption};
@@ -188,10 +188,25 @@ struct Search<'f> {
 	tuples: Vec<Symbol>,
 	/// The selected label of the current post, resolved to concrete symbols once.
 	tuple: Vec<Symbol>,
+	/// The alphabet of each tape of the root, which resolves a label.
+	universes: Vec<Rc<[Symbol]>>,
 	/// The macrostates to expand and the steps that reached them; a stack, or a queue breadth first.
 	work: VecDeque<(StateId, usize)>,
 	/// Whether a macrostate was left unexpanded at the length bound.
 	bounded: bool,
+}
+
+impl Search<'_> {
+	/// Resolves `labels` to the first concrete symbol of each tape into `tuple`.
+	fn resolve(&mut self, labels: &[TapeLabel]) {
+		self.tuple.clear();
+		self.tuple.extend(
+			labels
+				.iter()
+				.zip(&self.universes)
+				.map(|(label, universe)| label.symbol_at(universe, 0).unwrap_or(Symbol::ANY)),
+		);
+	}
 }
 
 #[derive(Debug)]
@@ -565,6 +580,9 @@ impl<'f> Engine<'f> {
 			reached: FxHashMap::default(),
 			tuples: Vec::new(),
 			tuple: Vec::with_capacity(arity),
+			universes: (0..arity)
+				.map(|tape| Rc::clone(self.alphabets.universe(root, tape)))
+				.collect(),
 			work: VecDeque::new(),
 			bounded: false,
 		};
@@ -655,15 +673,8 @@ impl<'f> Engine<'f> {
 			let post = self.post(root, state)?;
 			self.stats.explored += 1;
 			for (labels, target) in post.iter() {
-				search.tuple.clear();
-				search
-					.tuple
-					.extend(labels.iter().enumerate().map(|(tape, label)| {
-						label
-							.symbol_at(self.alphabets.universe(root, tape), 0)
-							.unwrap_or(Symbol::ANY)
-					}));
 				if target.accepting {
+					search.resolve(labels);
 					return Ok(Some(self.witness(
 						&search.reached,
 						&search.tuples,
@@ -693,6 +704,8 @@ impl<'f> Engine<'f> {
 					Entry::Occupied(_) => continue,
 				}
 
+				// A label is resolved to concrete symbols only for the steps the search keeps.
+				search.resolve(labels);
 				search.tuples.extend_from_slice(&search.tuple);
 				self.enqueue(search, target.state, depth + 1);
 				self.stopped()?;
