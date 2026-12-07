@@ -32,7 +32,9 @@
 //!
 //! An [`IntTerm`] is a linear term over [`IntVar`]s, built with `+`, `-` and `*` by a constant. A formula, an
 //! [`Expr`], compares two terms ([`compare`](Lia::compare), [`congruent`](Lia::congruent)) and combines formulas
-//! with the connectives and quantifiers of [`Lia`]. Quantifiers range over all integers. A variable is free in a
+//! with the connectives and quantifiers of [`Lia`]. A term may also divide a term by a constant
+//! ([`rem_euclid`](Lia::rem_euclid), [`div_euclid`](Lia::div_euclid)), through variables that the solver defines and
+//! that no model shows. Quantifiers range over all integers. A variable is free in a
 //! formula unless a quantifier of it binds it; the same variable may be free in one formula and bound in another.
 //! The connectives and quantifiers nest at most 1000 deep, counting a long chain of `and` or `or` as a balanced
 //! tree.
@@ -58,6 +60,7 @@
 
 mod atom;
 mod build;
+mod define;
 mod expr;
 mod linear;
 
@@ -71,6 +74,7 @@ pub use self::linear::{IntTerm, IntVar};
 
 use self::atom::{Modulus, Relation};
 use self::build::{Builder, Props};
+use self::define::{Divisions, Part};
 use self::expr::{NodeId, Nodes, Quantifier};
 use crate::{Error, Logic, MAX_DEPTH, Padding, Prop, Var};
 
@@ -187,6 +191,7 @@ pub struct Lia {
 	logic: Logic,
 	nodes: Nodes,
 	props: Props,
+	divisions: Divisions,
 }
 
 impl Default for Lia {
@@ -205,6 +210,7 @@ impl Lia {
 			logic: Logic::new(Padding::Sign),
 			nodes: Nodes::default(),
 			props: Props::default(),
+			divisions: Divisions::default(),
 		}
 	}
 
@@ -284,6 +290,50 @@ impl Lia {
 				self.atom(&difference, Relation::Cong(modulus))
 			}
 		}
+	}
+
+	/// The remainder of `dividend` divided by `divisor`, from 0 to `|divisor| - 1`, as
+	/// [`rem_euclid`](i128::rem_euclid) and the `mod` of SMT-LIB define it.
+	///
+	/// ```
+	/// use mata_lazy::Options;
+	/// use mata_logic::lia::{Answer, Cmp, Lia};
+	///
+	/// let mut lia = Lia::new();
+	/// let x = lia.int("x");
+	/// let remainder = lia.rem_euclid(x, -3)?;
+	/// let two = lia.compare(remainder, Cmp::Eq, 2)?;
+	/// let negative = lia.compare(x, Cmp::Lt, 0)?;
+	/// let both = lia.and([two, negative])?;
+	/// let Answer::Sat(model) = lia.check(both, &Options::new())? else { panic!("satisfiable") };
+	/// assert_eq!(model.get(x).map(|x| x.rem_euclid(3)), Some(2));
+	/// # Ok::<(), mata_logic::Error>(())
+	/// ```
+	///
+	/// # Errors
+	///
+	/// [`DivisionByZero`](Error::DivisionByZero) if `divisor` is 0, and [`Overflow`](Error::Overflow) if `dividend`
+	/// overflowed or its coefficients reach `2^126` in the definition of the remainder.
+	pub fn rem_euclid(
+		&mut self,
+		dividend: impl Into<IntTerm>,
+		divisor: i128,
+	) -> Result<IntTerm, Error> {
+		self.division(dividend.into(), divisor, Part::Remainder)
+	}
+
+	/// The quotient of `dividend` divided by `divisor`, rounded so that the remainder is not negative, as
+	/// [`div_euclid`](i128::div_euclid) and the `div` of SMT-LIB define it.
+	///
+	/// # Errors
+	///
+	/// As [`rem_euclid`](Lia::rem_euclid).
+	pub fn div_euclid(
+		&mut self,
+		dividend: impl Into<IntTerm>,
+		divisor: i128,
+	) -> Result<IntTerm, Error> {
+		self.division(dividend.into(), divisor, Part::Quotient)
 	}
 
 	/// `not expr`.
@@ -393,6 +443,7 @@ impl Lia {
 	/// # Errors
 	///
 	/// [`ForeignExpr`](Error::ForeignExpr) if `expr` belongs to another solver,
+	/// [`NestingTooDeep`](Error::NestingTooDeep) if the definitions of its divisions nest it too deep,
 	/// [`ValueTooLarge`](Error::ValueTooLarge) if a value of the model does not fit 128 bits, and
 	/// [`WrongModel`](Error::WrongModel) if the model fails the formula, which is a bug.
 	pub fn check(&mut self, expr: Expr, options: &Options) -> Result<Answer, Error> {
@@ -418,11 +469,13 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`ForeignExpr`](Error::ForeignExpr), [`AtomTooWide`](Error::AtomTooWide), and a limit of `options` as
+	/// [`ForeignExpr`](Error::ForeignExpr), [`NestingTooDeep`](Error::NestingTooDeep) as for
+	/// [`check`](Lia::check), [`AtomTooWide`](Error::AtomTooWide), and a limit of `options` as
 	/// [`Lazy`](Error::Lazy) or [`LengthLimit`](Error::LengthLimit) when it decides a quantifier block that binds
 	/// every free variable of its body.
 	pub fn prop(&mut self, expr: Expr, options: &Options) -> Result<Prop, Error> {
 		let node = self.node(expr)?;
+		let node = self.placed(node)?;
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
@@ -430,6 +483,15 @@ impl Lia {
 		};
 
 		builder.prop(&self.nodes, node)
+	}
+
+	fn division(&mut self, dividend: IntTerm, divisor: i128, part: Part) -> Result<IntTerm, Error> {
+		let dividend = dividend.0.ok_or(Error::Overflow)?;
+		let term =
+			self.divisions
+				.term(&mut self.logic, &mut self.nodes, dividend, divisor, part)?;
+
+		Ok(IntTerm(Some(term)))
 	}
 
 	fn atom(&mut self, difference: &IntTerm, relation: Relation) -> Result<Expr, Error> {
@@ -471,11 +533,22 @@ impl Lia {
 
 	/// `node` as an expression, if it does not nest too deep.
 	fn nested(&self, node: NodeId) -> Result<Expr, Error> {
+		self.shallow(node).map(|node| self.wrap(node))
+	}
+
+	/// `node` with the definitions of its divisions placed, if it does not nest too deep then.
+	fn placed(&mut self, node: NodeId) -> Result<NodeId, Error> {
+		let node = self.divisions.place(&mut self.nodes, node);
+
+		self.shallow(node)
+	}
+
+	fn shallow(&self, node: NodeId) -> Result<NodeId, Error> {
 		if self.nodes.depth(node) > MAX_DEPTH {
 			return Err(Error::NestingTooDeep { max: MAX_DEPTH });
 		}
 
-		Ok(self.wrap(node))
+		Ok(node)
 	}
 
 	fn wrap(&self, node: NodeId) -> Expr {
@@ -498,6 +571,7 @@ impl Lia {
 	}
 
 	fn solve(&mut self, node: NodeId, options: &Options) -> Result<Answer, Error> {
+		let node = self.placed(node)?;
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
@@ -518,11 +592,14 @@ impl Lia {
 				name: name.to_owned(),
 			})?;
 			values.insert(var, value);
-			assignment.push(Binding {
-				var: IntVar(var),
-				name: name.to_owned(),
-				value,
-			});
+
+			if !self.divisions.defines(var) {
+				assignment.push(Binding {
+					var: IntVar(var),
+					name: name.to_owned(),
+					value,
+				});
+			}
 		}
 
 		if self

@@ -181,6 +181,12 @@ fn errors() -> Result<(), Error> {
 	);
 	assert_eq!(lia.compare(x, Cmp::Le, 1_i128 << 126), Err(Error::Overflow));
 	assert_eq!(lia.congruent(x, 0, u128::MAX), Err(Error::Overflow));
+	assert_eq!(lia.rem_euclid(x, 0), Err(Error::DivisionByZero));
+	assert_eq!(lia.div_euclid(x, i128::MIN), Err(Error::Overflow));
+	assert_eq!(
+		lia.div_euclid((1_i128 << 126) * x + 1, 3),
+		Err(Error::Overflow)
+	);
 
 	let mut other = Lia::new();
 	let foreign = other.constant(true);
@@ -292,6 +298,115 @@ fn shadowed_existentials() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn divisions() -> Result<(), Error> {
+	for (remainder, quotient) in [(true, false), (false, true), (true, true)] {
+		for divisor in [-3_i128, 2, 5] {
+			let mut lia = Lia::new();
+			let x = lia.int("x");
+
+			for value in -7_i128..=7 {
+				let dividend = 2 * value + 1;
+				let pinned = lia.compare(x, Cmp::Eq, value)?;
+				let mut right = vec![pinned];
+				let mut wrong = Vec::new();
+
+				if remainder {
+					let term = lia.rem_euclid(2 * x + 1, divisor)?;
+					let expected = dividend.rem_euclid(divisor);
+					right.push(lia.compare(term.clone(), Cmp::Eq, expected)?);
+					wrong.push(lia.compare(term, Cmp::Ne, expected)?);
+				}
+
+				if quotient {
+					let term = lia.div_euclid(2 * x + 1, divisor)?;
+					let expected = dividend.div_euclid(divisor);
+					right.push(lia.compare(term.clone(), Cmp::Eq, expected)?);
+					wrong.push(lia.compare(term, Cmp::Ne, expected)?);
+				}
+
+				let right = lia.and(right)?;
+				let some_wrong = lia.or(wrong)?;
+				let wrong = lia.and([pinned, some_wrong])?;
+				assert!(matches!(lia.check(right, &Options::new())?, Answer::Sat(_)));
+				assert_eq!(
+					lia.check(wrong, &Options::new())?,
+					Answer::Unsat,
+					"{dividend} by {divisor}"
+				);
+			}
+		}
+	}
+
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let constant = lia.rem_euclid(-7, 3)?;
+	assert_eq!(lia.compare(constant, Cmp::Eq, 2)?, lia.constant(true));
+	let constant = lia.div_euclid(7, -3)?;
+	assert_eq!(lia.compare(constant, Cmp::Eq, -2)?, lia.constant(true));
+	let unit = lia.rem_euclid(x, -1)?;
+	assert_eq!(lia.compare(unit, Cmp::Eq, 0)?, lia.constant(true));
+	let unit = lia.div_euclid(x, -1)?;
+	assert_eq!(lia.compare(unit, Cmp::Eq, -x)?, lia.constant(true));
+
+	Ok(())
+}
+
+#[test]
+fn divisions_under_quantifiers() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let y = lia.int("y");
+	let quotient = lia.div_euclid(x, 3)?;
+	let remainder = lia.rem_euclid(x, 3)?;
+	let split = lia.compare(x, Cmp::Eq, 3 * quotient.clone() + remainder.clone())?;
+	let every = lia.forall([x], split)?;
+	assert_eq!(lia.counterexample(every, &Options::new())?, Answer::Unsat);
+
+	let sum = lia.rem_euclid(x + y, 5)?;
+	let zero = lia.compare(sum, Cmp::Eq, 0)?;
+	let some_y = lia.exists([y], zero)?;
+	let every_x = lia.forall([x], some_y)?;
+	assert_eq!(lia.counterexample(every_x, &Options::new())?, Answer::Unsat);
+
+	let every_y = lia.forall([y], zero)?;
+	let some_x = lia.exists([x], every_y)?;
+	assert_eq!(lia.check(some_x, &Options::new())?, Answer::Unsat);
+
+	let one = lia.compare(remainder.clone(), Cmp::Eq, 1)?;
+	let two = lia.compare(remainder, Cmp::Eq, 2)?;
+	let some_two = lia.exists([x], two)?;
+	let free_and_bound = lia.and([one, some_two])?;
+	let found = model(lia.check(free_and_bound, &Options::new())?);
+	assert_eq!(found.get(x).map(|x| x.rem_euclid(3)), Some(1));
+	assert!(found.iter().all(|(var, _, _)| var == x));
+
+	let every_one = lia.forall([x], one)?;
+	let contradiction = lia.and([one, every_one])?;
+	assert_eq!(lia.check(contradiction, &Options::new())?, Answer::Unsat);
+
+	let half = lia.rem_euclid(quotient, 2)?;
+	let odd = lia.compare(half, Cmp::Eq, 1)?;
+	let low = lia.compare(x, Cmp::Ge, 0)?;
+	let high = lia.compare(x, Cmp::Lt, 6)?;
+	let window = lia.and([odd, low, high])?;
+	let found = model(lia.check(window, &Options::new())?);
+	assert!(found.get(x).is_some_and(|x| (3..6).contains(&x)));
+
+	let inner = lia.rem_euclid(y, 3)?;
+	let outer = lia.rem_euclid(x + inner, 5)?;
+	let four = lia.compare(outer, Cmp::Eq, 4)?;
+	let some_x = lia.exists([x], four)?;
+	let every_y = lia.forall([y], some_x)?;
+	assert_eq!(lia.counterexample(every_y, &Options::new())?, Answer::Unsat);
+
+	let every_y = lia.forall([y], four)?;
+	let some_x = lia.exists([x], every_y)?;
+	assert_eq!(lia.check(some_x, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
 // Random formulas over the free variables x0, x1, x2 and up to two bound variables.
 
 const FREE: usize = 3;
@@ -299,9 +414,24 @@ const VARS: usize = 5;
 /// Bound variables range over -BOUND..=BOUND in the enumerated formulas.
 const BOUND: i128 = 3;
 
+/// What random formulas may contain besides comparisons, congruences and connectives.
+#[derive(Clone, Copy)]
+struct Kinds {
+	quantifiers: bool,
+	divisions: bool,
+}
+
 #[derive(Clone, Debug)]
 enum Tree {
 	Compare(Vec<i128>, Cmp, i128),
+	/// The remainder, or the quotient if not `remainder`, of the sum by `divisor`, compared with `constant`.
+	Divided {
+		coefficients: Vec<i128>,
+		divisor: i128,
+		remainder: bool,
+		cmp: Cmp,
+		constant: i128,
+	},
 	Congruent(Vec<i128>, i128, u128),
 	Not(Box<Tree>),
 	And(Vec<Tree>),
@@ -314,28 +444,30 @@ enum Tree {
 }
 
 const CMPS: [Cmp; 6] = [Cmp::Eq, Cmp::Ne, Cmp::Le, Cmp::Lt, Cmp::Ge, Cmp::Gt];
+const DIVISORS: [i128; 8] = [-4, -3, -2, -1, 1, 2, 3, 5];
 
 impl Tree {
-	/// A random formula over the variables before `scope`; quantifiers bind the next one if `quantifiers`.
-	fn random(rng: &mut StdRng, depth: u32, scope: usize, quantifiers: bool) -> Tree {
-		let kinds = if depth == 0 {
+	/// A random formula over the variables before `scope`; quantifiers bind the next one.
+	fn random(rng: &mut StdRng, depth: u32, scope: usize, kinds: Kinds) -> Tree {
+		let count = if depth == 0 {
 			2
-		} else if quantifiers && scope < VARS {
+		} else if kinds.quantifiers && scope < VARS {
 			10
 		} else {
 			8
 		};
 
-		let sub = |rng: &mut StdRng| {
-			Box::new(Tree::random(
-				rng,
-				depth.saturating_sub(1),
-				scope,
-				quantifiers,
-			))
-		};
+		let sub =
+			|rng: &mut StdRng| Box::new(Tree::random(rng, depth.saturating_sub(1), scope, kinds));
 
-		match rng.random_range(0..kinds) {
+		match rng.random_range(0..count) {
+			0 if kinds.divisions => Tree::Divided {
+				coefficients: (0..scope).map(|_| rng.random_range(-3..=3)).collect(),
+				divisor: DIVISORS[rng.random_range(0..DIVISORS.len())],
+				remainder: rng.random_bool(0.5),
+				cmp: CMPS[rng.random_range(0..6)],
+				constant: rng.random_range(-4..=4),
+			},
 			0 => {
 				let coefficients = (0..scope).map(|_| rng.random_range(-3..=3)).collect();
 				Tree::Compare(
@@ -359,7 +491,7 @@ impl Tree {
 			6 => Tree::Iff(sub(rng), sub(rng)),
 			7 => Tree::Ite(sub(rng), sub(rng), sub(rng)),
 			kind => {
-				let body = Box::new(Tree::random(rng, depth - 1, scope + 1, quantifiers));
+				let body = Box::new(Tree::random(rng, depth - 1, scope + 1, kinds));
 
 				if kind == 8 {
 					Tree::Exists(scope, body)
@@ -382,6 +514,21 @@ impl Tree {
 		match self {
 			Tree::Compare(coefficients, cmp, constant) => {
 				lia.compare(term(coefficients), *cmp, *constant)
+			}
+			Tree::Divided {
+				coefficients,
+				divisor,
+				remainder,
+				cmp,
+				constant,
+			} => {
+				let part = if *remainder {
+					lia.rem_euclid(term(coefficients), *divisor)?
+				} else {
+					lia.div_euclid(term(coefficients), *divisor)?
+				};
+
+				lia.compare(part, *cmp, *constant)
 			}
 			Tree::Congruent(coefficients, constant, modulus) => {
 				lia.congruent(term(coefficients), *constant, *modulus)
@@ -455,16 +602,23 @@ impl Tree {
 
 		match self {
 			Tree::Compare(coefficients, cmp, constant) => {
-				let lhs = sum(coefficients, values);
+				holds(sum(coefficients, values), *cmp, *constant)
+			}
+			Tree::Divided {
+				coefficients,
+				divisor,
+				remainder,
+				cmp,
+				constant,
+			} => {
+				let sum = sum(coefficients, values);
+				let part = if *remainder {
+					sum.rem_euclid(*divisor)
+				} else {
+					sum.div_euclid(*divisor)
+				};
 
-				match cmp {
-					Cmp::Eq => lhs == *constant,
-					Cmp::Ne => lhs != *constant,
-					Cmp::Le => lhs <= *constant,
-					Cmp::Lt => lhs < *constant,
-					Cmp::Ge => lhs >= *constant,
-					Cmp::Gt => lhs > *constant,
-				}
+				holds(part, *cmp, *constant)
 			}
 			Tree::Congruent(coefficients, constant, modulus) => {
 				let difference = sum(coefficients, values) - constant;
@@ -518,22 +672,19 @@ impl Tree {
 
 		match self {
 			Tree::Compare(coefficients, cmp, constant) => {
-				let (op, negated) = match cmp {
-					Cmp::Eq => ("=", false),
-					Cmp::Ne => ("=", true),
-					Cmp::Le => ("<=", false),
-					Cmp::Lt => ("<", false),
-					Cmp::Ge => (">=", false),
-					Cmp::Gt => (">", false),
-				};
+				smtlib_compare(&term(coefficients), *cmp, *constant)
+			}
+			Tree::Divided {
+				coefficients,
+				divisor,
+				remainder,
+				cmp,
+				constant,
+			} => {
+				let op = if *remainder { "mod" } else { "div" };
+				let part = format!("({op} {} {})", term(coefficients), numeral(*divisor));
 
-				let atom = format!("({op} {} {})", term(coefficients), numeral(*constant));
-
-				if negated {
-					format!("(not {atom})")
-				} else {
-					atom
-				}
+				smtlib_compare(&part, *cmp, *constant)
 			}
 			Tree::Congruent(coefficients, constant, modulus) => {
 				let difference = format!("(- {} {})", term(coefficients), numeral(*constant));
@@ -567,6 +718,36 @@ impl Tree {
 			Tree::Exists(var, body) => format!("(exists ((x{var} Int)) {})", body.smtlib()),
 			Tree::Forall(var, body) => format!("(forall ((x{var} Int)) {})", body.smtlib()),
 		}
+	}
+}
+
+fn holds(lhs: i128, cmp: Cmp, rhs: i128) -> bool {
+	match cmp {
+		Cmp::Eq => lhs == rhs,
+		Cmp::Ne => lhs != rhs,
+		Cmp::Le => lhs <= rhs,
+		Cmp::Lt => lhs < rhs,
+		Cmp::Ge => lhs >= rhs,
+		Cmp::Gt => lhs > rhs,
+	}
+}
+
+fn smtlib_compare(lhs: &str, cmp: Cmp, constant: i128) -> String {
+	let (op, negated) = match cmp {
+		Cmp::Eq => ("=", false),
+		Cmp::Ne => ("=", true),
+		Cmp::Le => ("<=", false),
+		Cmp::Lt => ("<", false),
+		Cmp::Ge => (">=", false),
+		Cmp::Gt => (">", false),
+	};
+
+	let atom = format!("({op} {lhs} {})", numeral(constant));
+
+	if negated {
+		format!("(not {atom})")
+	} else {
+		atom
 	}
 }
 
@@ -640,11 +821,11 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 	Ok(())
 }
 
-#[test]
-fn random_quantifier_free() -> Result<(), Error> {
-	let mut rng = StdRng::seed_from_u64(1);
-	for _ in 0..60 {
-		let tree = Tree::random(&mut rng, 3, FREE, false);
+/// Checks `count` random formulas of `kinds` against enumeration.
+fn random(seed: u64, count: usize, kinds: Kinds) -> Result<(), Error> {
+	let mut rng = StdRng::seed_from_u64(seed);
+	for _ in 0..count {
+		let tree = Tree::random(&mut rng, 3, FREE, kinds);
 		agrees(&mut rng, &tree)?;
 	}
 
@@ -652,24 +833,74 @@ fn random_quantifier_free() -> Result<(), Error> {
 }
 
 #[test]
-fn random_bounded_quantifiers() -> Result<(), Error> {
-	let mut rng = StdRng::seed_from_u64(2);
-	for _ in 0..40 {
-		let tree = Tree::random(&mut rng, 3, FREE, true);
-		agrees(&mut rng, &tree)?;
-	}
+fn random_quantifier_free() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: false,
+		divisions: false,
+	};
 
-	Ok(())
+	random(1, 60, kinds)
+}
+
+#[test]
+fn random_bounded_quantifiers() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+	};
+
+	random(2, 40, kinds)
+}
+
+#[test]
+fn random_divisions() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: false,
+		divisions: true,
+	};
+
+	random(4, 60, kinds)
+}
+
+#[test]
+fn random_bounded_divisions() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: true,
+	};
+
+	random(5, 40, kinds)
 }
 
 /// Random formulas with unbounded quantifiers against z3 on `PATH`.
 #[test]
 #[ignore = "needs z3 on PATH"]
 fn random_against_z3() -> Result<(), Error> {
-	let mut rng = StdRng::seed_from_u64(3);
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+	};
+
+	against_z3(3, kinds)
+}
+
+/// Random formulas with divisions and unbounded quantifiers against z3 on `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_divisions_against_z3() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: true,
+	};
+
+	against_z3(6, kinds)
+}
+
+fn against_z3(seed: u64, kinds: Kinds) -> Result<(), Error> {
+	let mut rng = StdRng::seed_from_u64(seed);
 
 	for _ in 0..200 {
-		let tree = Tree::random(&mut rng, 3, FREE, true);
+		let tree = Tree::random(&mut rng, 3, FREE, kinds);
 		let mut lia = Lia::new();
 		let vars: Vec<IntVar> = (0..VARS)
 			.map(|index| lia.int(format!("x{index}")))

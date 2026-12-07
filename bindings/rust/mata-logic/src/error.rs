@@ -41,6 +41,9 @@ pub enum Error {
 	/// [`IntTerm`](crate::lia::IntTerm) beyond 128 bits.
 	#[error("a coefficient or constant overflows")]
 	Overflow,
+	/// A division of a term by 0, such as [`rem_euclid`](crate::lia::Lia::rem_euclid).
+	#[error("division by zero")]
+	DivisionByZero,
 	/// A formula of a front-end that nests its connectives and quantifiers deeper than `max` levels.
 	#[error("the formula nests deeper than {max} levels")]
 	NestingTooDeep {

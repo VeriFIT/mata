@@ -179,6 +179,32 @@ impl Nodes {
 		})
 	}
 
+	/// The node of the kind of `id` over `children`, simplified as its constructor simplifies it.
+	pub(crate) fn with_children(&mut self, id: NodeId, children: &[NodeId]) -> NodeId {
+		match &self.arena[id] {
+			Node::Const(_) | Node::Atom(_) => id,
+			Node::Not(_) => self.not(children[0]),
+			Node::And(_) => self.and(children.iter().copied()),
+			Node::Or(_) => self.or(children.iter().copied()),
+			Node::Iff(..) => self.iff(children[0], children[1]),
+			Node::Ite(..) => self.ite(children[0], children[1], children[2]),
+			&Node::Quant {
+				quantifier,
+				ref vars,
+				..
+			} => {
+				let vars = vars.clone();
+
+				self.quantifier(quantifier, vars, children[0])
+			}
+		}
+	}
+
+	/// `root` and every node under it, each after its children.
+	pub(crate) fn post_order(&self, root: NodeId) -> Vec<NodeId> {
+		post_order(root, |id| self.children(id))
+	}
+
 	/// The free variables of `root` and of every node under it.
 	pub(crate) fn free_vars(&self, root: NodeId) -> FxHashMap<NodeId, BTreeSet<Var>> {
 		bottom_up::<BTreeSet<Var>>(
@@ -256,7 +282,7 @@ impl Nodes {
 		}
 	}
 
-	fn children(&self, id: NodeId) -> Vec<NodeId> {
+	pub(crate) fn children(&self, id: NodeId) -> Vec<NodeId> {
 		match &self.arena[id] {
 			Node::Const(_) | Node::Atom(_) => Vec::new(),
 			Node::Not(inner) => vec![*inner],
@@ -336,22 +362,22 @@ impl Nodes {
 	}
 }
 
-/// The conjunction of three-valued `values`, or their disjunction if `absorbing` is true. An absorbing value
-/// decides, and otherwise an unknown value makes the result unknown.
-/// The value of `root` and of each node under it that `children` reaches, computed by `value` from the values of
-/// its children.
-fn bottom_up<T>(
-	root: NodeId,
-	children: impl Fn(NodeId) -> Vec<NodeId>,
-	value: impl Fn(NodeId, &FxHashMap<NodeId, T>) -> T,
-) -> FxHashMap<NodeId, T> {
-	let mut values = FxHashMap::default();
+/// `root` and each node under it that `children` reaches, each once and after its children.
+fn post_order(root: NodeId, children: impl Fn(NodeId) -> Vec<NodeId>) -> Vec<NodeId> {
+	let mut order = Vec::new();
+	let mut done = FxHashSet::default();
 	let mut stack = vec![root];
 
 	while let Some(&id) = stack.last() {
+		if done.contains(&id) {
+			stack.pop();
+
+			continue;
+		}
+
 		let missing: Vec<NodeId> = children(id)
 			.into_iter()
-			.filter(|child| !values.contains_key(child))
+			.filter(|child| !done.contains(child))
 			.collect();
 
 		if !missing.is_empty() {
@@ -361,6 +387,23 @@ fn bottom_up<T>(
 		}
 
 		stack.pop();
+		done.insert(id);
+		order.push(id);
+	}
+
+	order
+}
+
+/// The value of `root` and of each node under it that `children` reaches, computed by `value` from the values of
+/// its children.
+fn bottom_up<T>(
+	root: NodeId,
+	children: impl Fn(NodeId) -> Vec<NodeId>,
+	value: impl Fn(NodeId, &FxHashMap<NodeId, T>) -> T,
+) -> FxHashMap<NodeId, T> {
+	let mut values = FxHashMap::default();
+
+	for id in post_order(root, children) {
 		let computed = value(id, &values);
 		values.insert(id, computed);
 	}
@@ -368,6 +411,8 @@ fn bottom_up<T>(
 	values
 }
 
+/// The conjunction of three-valued `values`, or their disjunction if `absorbing` is true. An absorbing value
+/// decides, and otherwise an unknown value makes the result unknown.
 fn three_valued(values: impl Iterator<Item = Option<bool>>, absorbing: bool) -> Option<bool> {
 	let mut unknown = false;
 
