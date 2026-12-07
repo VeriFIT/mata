@@ -1,11 +1,11 @@
 //! The successors of every node, built from those of its children.
 
-use std::hash::BuildHasher;
+use std::hash::{BuildHasher, Hasher};
 use std::rc::Rc;
 use std::time::Instant;
 
 use hashbrown::HashTable;
-use rustc_hash::FxBuildHasher;
+use rustc_hash::{FxBuildHasher, FxHasher};
 
 use super::budget::Limit;
 use super::exec::Op;
@@ -452,11 +452,18 @@ impl ByKey {
 	}
 }
 
-/// `letters` folded into one number, `None` if one is the wildcard; past two letters, keys may collide.
-fn key(mut letters: impl Iterator<Item = Symbol>) -> Option<u64> {
-	letters.try_fold(0_u64, |key, letter| {
-		(letter != Symbol::ANY).then(|| key.rotate_left(32) ^ u64::from(letter.value()))
-	})
+/// `letters` hashed into one number, `None` if one is the wildcard; different letters may still collide.
+fn key(letters: impl Iterator<Item = Symbol>) -> Option<u64> {
+	let mut hasher = FxHasher::default();
+	for letter in letters {
+		if letter == Symbol::ANY {
+			return None;
+		}
+
+		hasher.write_u32(letter.value());
+	}
+
+	Some(hasher.finish())
 }
 
 #[derive(Clone, Copy)]
