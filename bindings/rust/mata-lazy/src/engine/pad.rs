@@ -51,13 +51,13 @@ impl Engine<'_> {
 		}
 	}
 
-	/// Whether a final state of `child` is reachable from `state` on the padding step of `branch`, which takes
-	/// at least one step.
+	/// Whether a final state of `child` is reachable from `state` in one or more padding steps of `branch`, and
+	/// false if `branch` has no padding step.
 	fn pad_reaches(
 		&mut self,
 		node: ExecId,
 		child: ExecId,
-		step: &[Symbol],
+		pad: &Pad,
 		branch: u32,
 		state: StateId,
 	) -> Result<bool, Limit> {
@@ -65,12 +65,16 @@ impl Engine<'_> {
 			return Ok(known);
 		}
 
+		let Some(step) = self.pad_step(node, pad, branch) else {
+			return Ok(false);
+		};
+
 		let mut seen = FxHashSet::default();
 		seen.insert(state);
 		let mut stack = vec![state];
 		while let Some(from) = stack.pop() {
 			for (tuple, target) in self.post(child, from)?.iter() {
-				if !reads(tuple, step) {
+				if !reads(tuple, &step) {
 					continue;
 				}
 
@@ -102,11 +106,8 @@ impl Engine<'_> {
 		branch: u32,
 		target: Target,
 	) -> Result<Target, Limit> {
-		let accepting = target.accepting
-			|| match self.pad_step(node, pad, branch) {
-				Some(step) => self.pad_reaches(node, child, &step, branch, target.state)?,
-				None => false,
-			};
+		let accepting =
+			target.accepting || self.pad_reaches(node, child, pad, branch, target.state)?;
 		let state = self.stores[node].intern_tagged(Tagged {
 			branch,
 			state: target.state,
@@ -142,7 +143,10 @@ impl Engine<'_> {
 					for_each_concrete(&universes, tuple, |step| {
 						self.budget.step(self.stores[node].len() - start);
 						self.stopped()?;
-						let index = self.pad_steps[node].steps.insert_full(step.into()).0;
+						let steps = &mut self.pad_steps[node].steps;
+						let index = steps
+							.get_index_of(step)
+							.unwrap_or_else(|| steps.insert_full(step.into()).0);
 						let branch = u32::try_from(index + 1).expect("fewer than 2^32 steps");
 						post.push(step, self.pad_target(node, child, pad, branch, target)?);
 
