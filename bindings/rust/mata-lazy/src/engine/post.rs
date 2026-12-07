@@ -364,10 +364,22 @@ impl Post {
 
 	/// Sorts the moves by exact structural label and target, without repeats.
 	pub(super) fn dedup(&mut self) {
-		let key = |index: usize| (self.tuple(index), self.state(index));
-		let mut order: Vec<usize> = (0..self.len()).collect();
-		order.sort_unstable_by_key(|&index| key(index));
-		order.dedup_by_key(|index| key(*index));
+		let order = if self.wholly_simple() {
+			// Simple labels sort as their symbols, which compare as plain numbers.
+			let symbols: Vec<Symbol> = self.labels.iter().map(TapeLabel::symbol).collect();
+
+			sorted_unique(self.len(), |index| {
+				let tuple = &symbols[index * self.arity..(index + 1) * self.arity];
+
+				(tuple, self.state(index))
+			})
+		} else {
+			sorted_unique(self.len(), |index| (self.tuple(index), self.state(index)))
+		};
+
+		if order.iter().copied().eq(0..self.len()) {
+			return;
+		}
 
 		let mut unique = Post::with_capacity(self.arity, order.len());
 		for index in order {
@@ -376,6 +388,15 @@ impl Post {
 
 		*self = unique;
 	}
+}
+
+/// The indices below `len` sorted by `key`, the first of each key.
+fn sorted_unique<K: Ord>(len: usize, key: impl Fn(usize) -> K) -> Vec<usize> {
+	let mut order: Vec<usize> = (0..len).collect();
+	order.sort_unstable_by_key(|&index| key(index));
+	order.dedup_by_key(|index| key(*index));
+
+	order
 }
 
 /// The most moves that the table of new moves of a join is sized for up front.
