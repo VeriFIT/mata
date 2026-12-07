@@ -8,6 +8,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::ops::Bound;
 
+use bit_vec::BitVec;
 use rustc_hash::{FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
@@ -18,7 +19,7 @@ use super::memo::Memo;
 use super::store::Store;
 use crate::ids::{ExecId, Id, StateId};
 use crate::leaf::Leaf;
-use crate::simulation::{IDENTITY, Simulation, StateBits, TimedOut, Until};
+use crate::simulation::{IDENTITY, Simulation, TimedOut, Until};
 
 /// Comparisons of [`minimize`](Subsumption::minimize) between two reads of the clock.
 const CLOCK_COMPARISONS: usize = 4096;
@@ -245,7 +246,8 @@ impl Subsumption {
 		// A kept state below a later member of its rank has the same states above
 		// it, so the member is below the kept state as well. A member is thus
 		// maximal when no kept state is above it, and kept states never leave.
-		let mut kept = StateBits::new(states);
+		let mut kept: BitVec<u64> = BitVec::from_elem_general(states, false);
+		let words = kept.storage().len();
 		let mut compared = 0;
 		set.clear();
 
@@ -254,11 +256,11 @@ impl Subsumption {
 			// Past the deadline the query fails anyway, so the rest stay without
 			// comparisons.
 			if self.late || !simulation.above_any(member, &kept) {
-				kept.insert(member);
+				kept.set(member.index(), true);
 				set.push(member);
 			}
 
-			compared += kept.words();
+			compared += words;
 		}
 
 		set.sort_unstable();
