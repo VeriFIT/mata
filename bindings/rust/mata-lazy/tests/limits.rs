@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use mata_lazy::{Automaton, Error, Formula, Options, Symbol, Term};
+use mata_lazy::{Automaton, Error, Formula, Options, Pad, Symbol, Term};
 
 /// The words over {0, 1} with a 1, guessing it. State 0 loops on both and moves to 1 on 1, where both loop.
 struct HasAOne;
@@ -272,9 +272,11 @@ fn a_query_whose_simulation_passes_the_deadline_does_not_answer() -> Result<(), 
 fn a_time_limit_stops_the_minimization_of_a_large_set() -> Result<(), Error> {
 	let mut formula = Formula::new();
 	let leaf = formula.leaf(&Bits { starts: 1 << 16 })?;
-	let complement = formula.complement(leaf)?;
+	let closed = formula.pad_closure(leaf, Pad::Step([Symbol::new(0)].into()))?;
+	let complement = formula.complement(closed)?;
 
-	// The complement's initial set holds every start, so minimizing it compares every pair of them.
+	// The complement's initial set holds every start, tagged by the closure, so minimizing it compares every pair
+	// of them; sets of leaf states alone compare as bits and take no time.
 	let limit = Duration::from_millis(50);
 	let start = Instant::now();
 	match formula.check(complement, &Options::new().time_limit(limit)) {

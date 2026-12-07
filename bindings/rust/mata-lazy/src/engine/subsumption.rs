@@ -18,7 +18,7 @@ use super::memo::Memo;
 use super::store::Store;
 use crate::ids::{ExecId, Id, StateId};
 use crate::leaf::Leaf;
-use crate::simulation::{IDENTITY, Simulation, TimedOut, Until};
+use crate::simulation::{IDENTITY, Simulation, StateBits, TimedOut, Until};
 
 /// Comparisons of [`minimize`](Subsumption::minimize) between two reads of the clock.
 const CLOCK_COMPARISONS: usize = 4096;
@@ -224,43 +224,63 @@ impl Subsumption {
 		// The states of a leaf compare by its simulation alone, so it is looked up once, not per pair.
 		if let Op::Leaf(leaf) = &exec.nodes[exec.owner(node)].op {
 			let simulation = self.simulation(leaf);
-			let ranked = set
-				.iter()
-				.map(|&member| (above_rank(simulation.count_above(member)), member))
-				.collect();
-			self.keep_maximal(ranked, set, |_, s1, s2| simulation.le(s1, s2));
+			self.keep_maximal_states(simulation, leaf.num_states(), set);
 		} else {
-			let ranked = set
-				.iter()
-				.map(|&member| (self.rank(exec, stores, node, member), member))
-				.collect();
-			self.keep_maximal(ranked, set, |subsumption, s1, s2| {
-				subsumption.subsumed(exec, stores, node, s1, s2)
-			});
+			self.keep_maximal(exec, stores, node, set);
 		}
 	}
 
-	/// Replaces `set` by the members of `ranked` below no other by `le`, in the order of their states.
+	/// Replaces `set`, states of a leaf, by those below no other by `simulation`, in the order of their states.
+	fn keep_maximal_states(
+		&mut self,
+		simulation: &Simulation,
+		states: usize,
+		set: &mut Vec<StateId>,
+	) {
+		let mut ranked: Vec<(i64, StateId)> = set
+			.iter()
+			.map(|&member| (above_rank(simulation.count_above(member)), member))
+			.collect();
+		ranked.sort_unstable_by_key(|&(rank, member)| (Reverse(rank), member));
+
+		// A kept state below a later one of its rank has the same states above it, so it is above it too. A state
+		// is thus maximal when no kept state is above it, and no kept state ever goes.
+		let mut kept = StateBits::new(states);
+		let mut compared = 0;
+		set.clear();
+		for (_, member) in ranked {
+			self.read_clock(&mut compared);
+			// Past the deadline the query fails anyway, so the rest stay without comparisons.
+			if self.late || !simulation.above_any(member, &kept) {
+				kept.insert(member);
+				set.push(member);
+			}
+
+			compared += kept.words();
+		}
+
+		set.sort_unstable();
+	}
+
+	/// Replaces `set` by its members below no other, in the order of their states.
 	fn keep_maximal(
 		&mut self,
-		mut ranked: Vec<(i64, StateId)>,
+		exec: &Exec<'_>,
+		stores: &TiVec<ExecId, Store>,
+		node: ExecId,
 		set: &mut Vec<StateId>,
-		mut le: impl FnMut(&mut Self, StateId, StateId) -> bool,
 	) {
+		let mut ranked: Vec<(i64, StateId)> = set
+			.iter()
+			.map(|&member| (self.rank(exec, stores, node, member), member))
+			.collect();
 		// In decreasing rank a member can only be below a kept one, and only cover kept ones of its rank.
 		ranked.sort_unstable_by_key(|&(rank, member)| (Reverse(rank), member));
 
 		let mut kept: Vec<(i64, StateId)> = Vec::with_capacity(ranked.len());
-		// The comparisons since the clock was last read.
 		let mut compared = 0;
 		for (rank, member) in ranked {
-			if compared >= CLOCK_COMPARISONS {
-				compared = 0;
-				if self.until.passed() {
-					self.late = true;
-				}
-			}
-
+			self.read_clock(&mut compared);
 			// Past the deadline the query fails anyway, so the rest stay without comparisons.
 			if self.late {
 				kept.push((rank, member));
@@ -269,20 +289,35 @@ impl Subsumption {
 			}
 
 			compared += kept.len();
-			if kept.iter().any(|&(_, other)| le(self, member, other)) {
+			if kept
+				.iter()
+				.any(|&(_, other)| self.subsumed(exec, stores, node, member, other))
+			{
 				continue;
 			}
 
 			// Kept members come in decreasing rank, and only those of this rank can be below this one.
 			let same = kept.partition_point(|&(other_rank, _)| other_rank > rank);
-			kept.extract_if(same.., |&mut (_, other)| le(self, other, member))
-				.for_each(drop);
+			kept.extract_if(same.., |&mut (_, other)| {
+				self.subsumed(exec, stores, node, other, member)
+			})
+			.for_each(drop);
 			kept.push((rank, member));
 		}
 
 		set.clear();
 		set.extend(kept.iter().map(|&(_, member)| member));
 		set.sort_unstable();
+	}
+
+	/// Reads the clock once `compared`, the comparisons since it was last read, reaches [`CLOCK_COMPARISONS`].
+	fn read_clock(&mut self, compared: &mut usize) {
+		if *compared >= CLOCK_COMPARISONS {
+			*compared = 0;
+			if self.until.passed() {
+				self.late = true;
+			}
+		}
 	}
 
 	/// A number that `⊑` never decreases, so `s1 ⊑ s2` implies `rank(s1) <= rank(s2)`.

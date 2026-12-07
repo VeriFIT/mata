@@ -253,6 +253,33 @@ fn set_bit(words: &mut [u64], bit: usize) {
 	words[bit / WORD_BITS] |= 1 << (bit % WORD_BITS);
 }
 
+/// A set of states of one leaf, a bit each.
+#[derive(Debug)]
+pub(crate) struct StateBits {
+	words: Vec<u64>,
+}
+
+impl StateBits {
+	pub(crate) fn new(states: usize) -> StateBits {
+		StateBits {
+			words: vec![0; states.div_ceil(WORD_BITS)],
+		}
+	}
+
+	pub(crate) fn insert(&mut self, state: StateId) {
+		set_bit(&mut self.words, state.index());
+	}
+
+	fn contains(&self, state: StateId) -> bool {
+		self.words[state.index() / WORD_BITS] & (1 << (state.index() % WORD_BITS)) != 0
+	}
+
+	/// The words of the set, which one comparison with it reads.
+	pub(crate) fn words(&self) -> usize {
+		self.words.len()
+	}
+}
+
 /// `p ≤ q` when every word accepted from `p` is accepted from `q`.
 #[derive(Debug)]
 pub(crate) struct Simulation {
@@ -292,6 +319,18 @@ impl Simulation {
 		match &self.relation {
 			Some(relation) => relation.get(p.index(), q.index()),
 			None => p == q,
+		}
+	}
+
+	/// Whether a state of `set` is above `p`.
+	pub(crate) fn above_any(&self, p: StateId, set: &StateBits) -> bool {
+		match &self.relation {
+			Some(relation) => relation
+				.row_words(p.index())
+				.iter()
+				.zip(&set.words)
+				.any(|(row, members)| row & members != 0),
+			None => set.contains(p),
 		}
 	}
 
