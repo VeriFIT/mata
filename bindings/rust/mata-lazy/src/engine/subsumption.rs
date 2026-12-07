@@ -241,6 +241,12 @@ impl Subsumption {
 		states: usize,
 		set: &mut Vec<StateId>,
 	) {
+		// Under the identity no member of the sorted set is below another, so
+		// it needs no ranking and no bit per state of the leaf.
+		if simulation.is_identity() {
+			return;
+		}
+
 		let ranked = by_rank(set, |member| above_rank(simulation.count_above(member)));
 
 		// A kept state below a later member of its rank has the same states above
