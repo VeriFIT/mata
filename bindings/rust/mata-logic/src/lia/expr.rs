@@ -12,7 +12,7 @@ use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
-use super::atom::{Atom, Normal, Relation};
+use super::atom::{Atom, MAX_ATOM_VARS, Normal, Relation};
 use super::linear::Linear;
 use crate::Var;
 
@@ -198,6 +198,45 @@ impl Nodes {
 				self.quantifier(quantifier, vars, children[0])
 			}
 		}
+	}
+
+	/// `root` with `term` in place of `var`, or `None` if an atom overflows or gets more than
+	/// [`MAX_ATOM_VARS`] variables. No quantifier under `root` may bind `var` or a variable of `term`.
+	pub(crate) fn substitute(&mut self, root: NodeId, var: Var, term: &Linear) -> Option<NodeId> {
+		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
+
+		for id in self.post_order(root) {
+			let children = self.children(id);
+			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
+
+			let node = match &self.arena[id] {
+				Node::Atom(atom) if atom.coefficient(var) != 0 => {
+					let coefficient = atom.coefficient(var);
+					let relation = atom.relation();
+					let mut linear = atom.linear();
+					linear.terms.remove(&var);
+					let linear = linear.checked_add(&term.clone().checked_mul(coefficient)?)?;
+					if linear.terms.len() > MAX_ATOM_VARS {
+						return None;
+					}
+
+					self.atom(&linear, relation)?
+				}
+				_ if rewritten == children => id,
+				_ => self.with_children(id, &rewritten),
+			};
+
+			done.insert(id, node);
+		}
+
+		Some(done[&root])
+	}
+
+	/// Whether a quantifier under `root` binds one of `vars`.
+	pub(crate) fn binds_any(&self, root: NodeId, vars: &BTreeSet<Var>) -> bool {
+		self.post_order(root).into_iter().any(|id| {
+			matches!(&self.arena[id], Node::Quant { vars: bound, .. } if bound.iter().any(|var| vars.contains(var)))
+		})
 	}
 
 	/// `root` and every node under it, each after its children.

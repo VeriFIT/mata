@@ -5,13 +5,9 @@
 use mata_lazy::{Annotation, Heuristic, NodeKind, Options, Plan, PlanView, Policy};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::atom::Atom;
+use super::atom::{Atom, MAX_ATOM_VARS};
 use super::expr::{Node, NodeId, Nodes, Quantifier};
 use crate::{Error, Logic, Model, Prop, Var};
-
-/// The most variables of an atom. Its automaton reads `2^vars` columns per state, and the logic copies it whole,
-/// outside the limits of a query.
-const MAX_ATOM_VARS: usize = 16;
 
 /// The most states of a complemented quantifier block that a query builds explicitly. A larger block stays lazy.
 const BLOCK_STATES: usize = 65_536;
@@ -44,10 +40,12 @@ pub(crate) struct Builder<'a> {
 	pub(crate) options: &'a Options,
 }
 
-/// The prop of an assertion and the existentials at its top that it opened.
-pub(crate) struct Assertion {
-	pub(crate) prop: Prop,
+/// The conjuncts at the top of a formula, with the existentials there opened.
+pub(crate) struct Top {
+	pub(crate) conjuncts: Vec<NodeId>,
 	pub(crate) opened: FxHashSet<NodeId>,
+	/// The free variables of the formula and the variables of the opened existentials, ascending.
+	pub(crate) vars: Vec<Var>,
 }
 
 /// An existential block, decided if it bound every free variable of its body.
@@ -61,42 +59,54 @@ enum Task {
 	Exit(NodeId, Polarity),
 }
 
-impl Builder<'_> {
-	/// The prop of `root` as an assertion. The existential quantifiers at its top keep their variables free, which
-	/// is the same for satisfiability and saves deciding them apart. A block stays closed if another conjunct has
-	/// one of its variables free.
-	pub(crate) fn assertion(&mut self, nodes: &Nodes, root: NodeId) -> Result<Assertion, Error> {
-		let free = nodes.free_vars(root);
-		let mut conjuncts = Vec::new();
-		let mut opened = FxHashSet::default();
-		let mut open = vec![root];
+/// The conjuncts at the top of `root`. The existential quantifiers there are opened, their variables kept free,
+/// which is the same for satisfiability and saves deciding them apart. A block stays closed if another conjunct has
+/// one of its variables free.
+pub(crate) fn open(nodes: &Nodes, root: NodeId) -> Top {
+	let free = nodes.free_vars(root);
+	let mut conjuncts = Vec::new();
+	let mut opened = FxHashSet::default();
+	let mut vars: Vec<Var> = free[&root].iter().copied().collect();
+	let mut open = vec![root];
 
-		while let Some(id) = open.pop() {
-			match &nodes[id] {
-				Node::And(operands) => open.extend_from_slice(operands),
-				Node::Quant {
-					quantifier: Quantifier::Exists,
-					vars,
-					body,
-				} if !conjuncts
-					.iter()
-					.chain(&open)
-					.any(|other| vars.iter().any(|var| free[other].contains(var))) =>
-				{
-					opened.insert(id);
-					open.push(*body);
-				}
-				_ => conjuncts.push(id),
+	while let Some(id) = open.pop() {
+		match &nodes[id] {
+			Node::And(operands) => open.extend_from_slice(operands),
+			Node::Quant {
+				quantifier: Quantifier::Exists,
+				vars: bound,
+				body,
+			} if !conjuncts
+				.iter()
+				.chain(&open)
+				.any(|other| bound.iter().any(|var| free[other].contains(var))) =>
+			{
+				opened.insert(id);
+				vars.extend_from_slice(bound);
+				open.push(*body);
 			}
+			_ => conjuncts.push(id),
 		}
+	}
 
+	vars.sort_unstable();
+
+	Top {
+		conjuncts,
+		opened,
+		vars,
+	}
+}
+
+impl Builder<'_> {
+	/// The prop of the conjunction of `conjuncts`.
+	pub(crate) fn assertion(&mut self, nodes: &Nodes, conjuncts: &[NodeId]) -> Result<Prop, Error> {
 		let props = conjuncts
-			.into_iter()
-			.map(|id| self.prop(nodes, id))
+			.iter()
+			.map(|&id| self.prop(nodes, id))
 			.collect::<Result<_, _>>()?;
-		let prop = self.balanced(props, true)?;
 
-		Ok(Assertion { prop, opened })
+		self.balanced(props, true)
 	}
 
 	/// The prop of `root`.
