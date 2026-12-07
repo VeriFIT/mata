@@ -51,7 +51,7 @@ fn main() -> Result<(), mata_logic::Error> {
 
 ## LIA
 
-The module `lia` builds and decides formulas of linear integer arithmetic (Presburger arithmetic) over integers in two's complement (`Padding::Sign`):
+The module `lia` builds and decides formulas of linear integer arithmetic (Presburger arithmetic):
 
 ```rust
 use mata_lazy::Options;
@@ -74,16 +74,14 @@ fn main() -> Result<(), mata_logic::Error> {
 }
 ```
 
-- **Terms and formulas.** An `IntTerm` is a linear term over `IntVar`s, built with `+`, `-` and `*` by a constant, with exact coefficients; a term that leaves 128 bits is an `Overflow` error when it is compared. `rem_euclid` and `div_euclid` divide a term by a constant, as `mod` and `div` of SMT-LIB. `compare` (`=`, `!=`, `<=`, `<`, `>=`, `>`) and `congruent` make atoms, and `not`, `and`, `or`, `implies`, `iff`, `ite`, `exists` and `forall` combine them. Quantifiers range over all integers.
-- **Atoms.** An atom `a_1*x_1 + ... + a_k*x_k <= c` (or `=`, `!=`, a congruence) is an automaton whose state is the constant that the bits not read yet must reach, after dividing the coefficients by their gcd. It reads `2^k` columns per state, and an atom over more than 16 variables makes the answer unknown.
-- **Negations** are pushed into the atoms, so a quantifier-free formula is only products and unions of atoms, and only quantifier alternations build complements.
-- **Answers.** `check` answers `Sat` with a model, `Unsat`, or `Unknown` when a limit of the options is hit. A model is checked against the quantifier-free part of the formula before it is returned. Every query searches breadth first, so that a model has the fewest bits, without the antichain of the checked term, and under its own plan, which builds small terms explicitly, and each quantifier block that a negation reads too, within a budget of states.
+- **Terms.** An `IntTerm` is a linear term over `IntVar`s, built with `+`, `-` and `*` by a constant, with exact coefficients; a term that leaves 128 bits is an `Overflow` error when it is compared. `rem_euclid` and `div_euclid` divide a term by a constant, as `mod` and `div` of SMT-LIB.
+- **Formulas.** `compare` (`=`, `!=`, `<=`, `<`, `>=`, `>`) and `congruent` make atoms, and `not`, `and`, `or`, `implies`, `iff`, `ite`, `exists` and `forall` combine them. Quantifiers range over all integers.
+- **Answers.** `check` answers `Sat` with a model, `Unsat`, or `Unknown` when a limit of the options is hit or an atom has more than 16 variables. `counterexample` looks for an assignment that falsifies a formula. A model gives the free variables and the variables of the existential quantifiers at the top of the formula.
 
 ## Limits
 
 - `exists` (and so `forall`) decides a formula without free variables right away; otherwise it stays lazy, closing
-  the projection under padding with `mata_lazy::Formula::pad_closure`. The `lia` module decides such blocks itself,
-  under the options of the query.
+  the projection under padding with `mata_lazy::Formula::pad_closure`.
 - A complement reads all 2ᵏ columns of its k tapes at each step.
 
 ## License
