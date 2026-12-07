@@ -860,6 +860,76 @@ fn window_bounds() -> Result<(), Error> {
 }
 
 #[test]
+fn lazy_blocks() -> Result<(), Error> {
+	// Above 2, only 4 and 7 are no sum of threes and fives. The bound alone has
+	// the model 3, which the block rules out.
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let negative_y = lia.compare(y, Cmp::Lt, 0)?;
+	let negative_z = lia.compare(z, Cmp::Lt, 0)?;
+	let other = lia.compare(3 * y + 5 * z, Cmp::Ne, x)?;
+	let body = lia.or([negative_y, negative_z, other])?;
+	let gap = lia.forall([y, z], body)?;
+
+	let three = lia.compare(x, Cmp::Ge, 3)?;
+	let above = lia.and([three, gap])?;
+	let found = model(lia.check(above, &Options::new())?);
+	assert!(matches!(found.get(x), Some(4 | 7)), "{found}");
+
+	let eight = lia.compare(x, Cmp::Ge, 8)?;
+	let beyond = lia.and([eight, gap])?;
+	assert_eq!(lia.check(beyond, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn lazy_blocks_overflow() -> Result<(), Error> {
+	// The least x of the bound alone puts 2^128 into the block, too large to
+	// substitute. Every multiple of 8 from 8 on is a sum of threes and fives.
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let negative_y = lia.compare(y, Cmp::Lt, 0)?;
+	let negative_z = lia.compare(z, Cmp::Lt, 0)?;
+	let other = lia.compare(3 * y + 5 * z, Cmp::Ne, 8 * x)?;
+	let body = lia.or([negative_y, negative_z, other])?;
+	let gap = lia.forall([y, z], body)?;
+
+	let large = lia.compare(x, Cmp::Ge, 1_i128 << 125)?;
+	let both = lia.and([large, gap])?;
+	assert_eq!(lia.check(both, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn lazy_blocks_rebinding() -> Result<(), Error> {
+	// The inner x is bound, so it does not take the value of the outer x. No
+	// even x lies in every window of two, so the block says x is no sum of
+	// threes and fives.
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let below = lia.compare(x, Cmp::Le, y)?;
+	let beyond = lia.compare(x, Cmp::Gt, y + 2)?;
+	let odd = lia.congruent(x, 1, 2)?;
+	let window = lia.or([below, beyond, odd])?;
+	let no_even = lia.forall([x], window)?;
+
+	let negative_y = lia.compare(y, Cmp::Lt, 0)?;
+	let negative_z = lia.compare(z, Cmp::Lt, 0)?;
+	let other = lia.compare(3 * y + 5 * z, Cmp::Ne, x)?;
+	let body = lia.or([negative_y, negative_z, other, no_even])?;
+	let gap = lia.forall([y, z], body)?;
+
+	let three = lia.compare(x, Cmp::Ge, 3)?;
+	let above = lia.and([three, gap])?;
+	let found = model(lia.check(above, &Options::new())?);
+	assert!(matches!(found.get(x), Some(4 | 7)), "{found}");
+
+	Ok(())
+}
+
+#[test]
 fn mutual_bounds() -> Result<(), Error> {
 	// Each disjunction bounds x and y in all its branches, and the block needs those
 	// bounds.

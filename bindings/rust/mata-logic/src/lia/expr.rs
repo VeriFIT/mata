@@ -204,8 +204,8 @@ impl Nodes {
 		}
 	}
 
-	/// `root` with `term` in place of `var`, or `None` if an atom overflows or gets more than
-	/// [`MAX_ATOM_VARS`] variables. No quantifier under `root` may bind `var` or a variable of `term`.
+	/// `root` with `term` in place of the free `var`, or `None` if an atom overflows or gets more than
+	/// [`MAX_ATOM_VARS`] variables. No quantifier under `root` may bind a variable of `term`.
 	pub(crate) fn substitute(&mut self, root: NodeId, var: Var, term: &Linear) -> Option<NodeId> {
 		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
 
@@ -214,6 +214,7 @@ impl Nodes {
 			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
 
 			let node = match &self.arena[id] {
+				Node::Quant { vars, .. } if vars.contains(&var) => id,
 				Node::Atom(atom) if atom.coefficient(var) != 0 => {
 					let coefficient = atom.coefficient(var);
 					let relation = atom.relation();
@@ -234,6 +235,29 @@ impl Nodes {
 		}
 
 		Some(done[&root])
+	}
+
+	/// `root` with its free variables replaced by their values, or `None` if one has no value or an atom overflows.
+	pub(crate) fn instantiate(
+		&mut self,
+		root: NodeId,
+		values: &impl Fn(Var) -> Option<i128>,
+	) -> Option<NodeId> {
+		let free = self
+			.free_vars(root)
+			.remove(&root)
+			.expect("the free variables of the root");
+
+		free.into_iter().try_fold(root, |node, var| {
+			self.substitute(node, var, &Linear::from(values(var)?))
+		})
+	}
+
+	/// Whether `root` holds a quantifier.
+	pub(crate) fn quantified(&self, root: NodeId) -> bool {
+		self.post_order(root)
+			.into_iter()
+			.any(|id| matches!(self.arena[id], Node::Quant { .. }))
 	}
 
 	/// `root` with each atom that `known` gives a value replaced by that value, except under quantifiers that bind

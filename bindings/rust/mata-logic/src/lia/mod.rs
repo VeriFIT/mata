@@ -48,7 +48,9 @@
 //! the formula before it is returned. Before a query, variables that an equation with the coefficient 1 or -1 defines,
 //! that only divisibility constrains, or whose bounds Fourier-Motzkin removes exactly, are removed, and a model
 //! computes their values from the others. The limits apply to each query of the engine, and a quantifier block that
-//! binds every free variable of its body is decided by a query of its own. Every query searches breadth first, so that
+//! binds every free variable of its body is decided by a query of its own. A conjunct at the top of the formula that
+//! holds a quantifier joins the query only once a model of the others falsifies it, which such a query checks if
+//! evaluating it does not. Every query searches breadth first, so that
 //! the values it finds have the fewest bits, without the [antichain](Options::antichain) of the checked term, and under
 //! its own [plan](Options::plan), which replaces the plan of the options. The plan builds small terms explicitly, and
 //! each quantifier block that a negation reads too, within a budget of states.
@@ -71,7 +73,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use mata_lazy::Options;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub use self::linear::{IntTerm, IntVar};
 
@@ -586,28 +588,9 @@ impl Lia {
 		let assertion = self.nodes.and(conjuncts.iter().copied());
 		self.shallow(assertion)?;
 
-		let mut builder = Builder {
-			logic: &mut self.logic,
-			props: &mut self.props,
-			options,
-		};
-		let prop = builder.assertion(&self.nodes, &conjuncts)?;
-		let Some(model) = build::model(&self.logic, &prop, options)? else {
+		let Some(mut values) = self.values(&conjuncts, &top.vars, options)? else {
 			return Ok(Answer::Unsat);
 		};
-
-		let mut values = FxHashMap::default();
-
-		for &var in model.vars() {
-			let bits = model.bits(var).expect("a variable of the model");
-			let value = decode(bits).ok_or_else(|| self.too_large(var))?;
-			values.insert(var, value);
-		}
-
-		// The variables that no conjunct reads are free to be anything.
-		for &var in &top.vars {
-			values.entry(var).or_insert(0);
-		}
 
 		simplify::reconstruct(&recipes, &mut values).map_err(|var| self.too_large(var))?;
 
@@ -631,6 +614,102 @@ impl Lia {
 			.collect();
 
 		Ok(Answer::Sat(Assignment { values: assignment }))
+	}
+
+	/// Values of `vars` that satisfy `conjuncts`, or `None` if none do. A conjunct with a quantifier joins the
+	/// query only once the values of the query without it falsify it, so that a query builds only the blocks it
+	/// needs.
+	fn values(
+		&mut self,
+		conjuncts: &[NodeId],
+		vars: &[Var],
+		options: &Options,
+	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+		let mut joined: Vec<bool> = conjuncts
+			.iter()
+			.map(|&id| !self.nodes.quantified(id))
+			.collect();
+
+		loop {
+			let query: Vec<NodeId> = conjuncts
+				.iter()
+				.zip(&joined)
+				.filter(|&(_, &joined)| joined)
+				.map(|(&id, _)| id)
+				.collect();
+			let mut builder = Builder {
+				logic: &mut self.logic,
+				props: &mut self.props,
+				options,
+			};
+			let prop = builder.assertion(&self.nodes, &query)?;
+			let Some(model) = build::model(&self.logic, &prop, options)? else {
+				return Ok(None);
+			};
+
+			let mut values = FxHashMap::default();
+
+			for &var in model.vars() {
+				let bits = model.bits(var).expect("a variable of the model");
+				let value = decode(bits).ok_or_else(|| self.too_large(var))?;
+				values.insert(var, value);
+			}
+
+			// The variables that the query does not read are free to be anything.
+			for &var in vars {
+				values.entry(var).or_insert(0);
+			}
+
+			let mut violated = Vec::new();
+
+			for (index, &id) in conjuncts.iter().enumerate() {
+				if joined[index] {
+					continue;
+				}
+
+				if !self.holds(id, &values, options)? {
+					violated.push(index);
+				}
+			}
+
+			if violated.is_empty() {
+				return Ok(Some(values));
+			}
+
+			for index in violated {
+				joined[index] = true;
+			}
+		}
+	}
+
+	/// Whether `id` holds at `values`, by evaluation or else by a query on `id` with the values in place. An
+	/// atom that overflows there makes it false, so that it joins the query.
+	fn holds(
+		&mut self,
+		id: NodeId,
+		values: &FxHashMap<Var, i128>,
+		options: &Options,
+	) -> Result<bool, Error> {
+		let value = |var: Var| values.get(&var).copied();
+
+		if let Some(holds) = self.nodes.eval(id, &value, &FxHashSet::default()) {
+			return Ok(holds);
+		}
+
+		let Some(closed) = self.nodes.instantiate(id, &value) else {
+			return Ok(false);
+		};
+
+		let closed = simplify::formula(&mut self.nodes, closed);
+		let closed = self.shallow(closed)?;
+		let mut builder = Builder {
+			logic: &mut self.logic,
+			props: &mut self.props,
+			options,
+		};
+		let prop = builder.prop(&self.nodes, closed)?;
+
+		Ok(build::model(&self.logic, &prop, options)?.is_some())
 	}
 
 	fn name(&self, var: Var) -> &str {
