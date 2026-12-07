@@ -1,0 +1,515 @@
+//! Rules that remove quantified variables before a formula is built, and the values that the removed variables of
+//! the top block get in a model.
+//!
+//! A query decides `exists V. phi`, where V holds the free variables of `phi` and those of the existentials opened
+//! at its top. This top block and every quantifier block under it are rewritten on the conjuncts of their bodies,
+//! innermost first, until no rule applies. A universal block `forall B. psi` is read as `not exists B. not psi`.
+//! The rules read only conjuncts, which hold positively in their block.
+//!
+//! - Unit. A conjunct `x + t = 0` or `-x + t = 0` with x bound removes x, which becomes `-t` or `t` in the other
+//!   conjuncts. It is skipped if a quantifier in them binds x or a variable of t, which would capture it, or if an
+//!   atom would overflow or get too wide.
+//! - Divisibility. An atom `k_1*b_1 + ... + k_n*b_n + t REL 0` whose bound `b_j` appear in no other conjunct becomes
+//!   what holds for some `b_j`, by Bezout's identity. That is `t = 0 (mod g)` for an equation, where g is the gcd of
+//!   the `k_j`, `t = 0 (mod gcd(g, m))` for a congruence modulo m, and true for the other relations.
+//!
+//! A variable that a rule removes from the top block leaves a recipe, which computes its value from the values of the
+//! variables left. The recipes run last first.
+
+use std::collections::BTreeSet;
+
+use rustc_hash::FxHashMap;
+
+use super::atom::{Modulus, Relation, gcd};
+use super::expr::{Node, NodeId, Nodes, Quantifier};
+use super::linear::Linear;
+use crate::Var;
+
+/// How to compute the values of variables that a rule removed from the top block.
+pub(crate) enum Recipe {
+	/// `var = term`.
+	Term { var: Var, term: Linear },
+	/// Values of the variables of `own`, whose constant is 0, that make `own + rest relation 0` hold.
+	Solve {
+		own: Linear,
+		rest: Linear,
+		relation: Relation,
+	},
+}
+
+/// The conjuncts of the top block after the rules, and the recipes of the variables they removed.
+pub(crate) struct Simplified {
+	pub(crate) conjuncts: Vec<NodeId>,
+	pub(crate) recipes: Vec<Recipe>,
+}
+
+/// A block `exists vars. conjuncts` under rewriting.
+struct Block {
+	vars: BTreeSet<Var>,
+	conjuncts: Vec<NodeId>,
+}
+
+/// Rewrites the blocks of formulas, each node once.
+struct Simplifier<'a> {
+	nodes: &'a mut Nodes,
+	done: FxHashMap<NodeId, NodeId>,
+	free: FxHashMap<NodeId, BTreeSet<Var>>,
+}
+
+/// `root` with its blocks rewritten.
+pub(crate) fn formula(nodes: &mut Nodes, root: NodeId) -> NodeId {
+	Simplifier::new(nodes).node(root)
+}
+
+/// The top block over `vars` and `conjuncts` with the rules applied, the conjuncts kept in order if none applies.
+pub(crate) fn top(nodes: &mut Nodes, conjuncts: &[NodeId], vars: &[Var]) -> Simplified {
+	let mut simplifier = Simplifier::new(nodes);
+	let rewritten: Vec<NodeId> = conjuncts.iter().map(|&id| simplifier.node(id)).collect();
+	let mut block = Block {
+		vars: vars.iter().copied().collect(),
+		conjuncts: simplifier.conjuncts(&rewritten),
+	};
+
+	let mut recipes = Vec::new();
+	let fired = simplifier.rules(&mut block, &mut recipes);
+
+	let conjuncts = if fired || rewritten != conjuncts {
+		block.conjuncts
+	} else {
+		rewritten
+	};
+
+	Simplified { conjuncts, recipes }
+}
+
+/// Gives the variables that `recipes` removed their values, from the values of the others, which `values` holds.
+///
+/// # Errors
+///
+/// A variable whose value overflows.
+pub(crate) fn reconstruct(
+	recipes: &[Recipe],
+	values: &mut FxHashMap<Var, i128>,
+) -> Result<(), Var> {
+	for recipe in recipes.iter().rev() {
+		match recipe {
+			Recipe::Term { var, term } => {
+				let value = eval(term, values).ok_or(*var)?;
+				values.insert(*var, value);
+			}
+			Recipe::Solve {
+				own,
+				rest,
+				relation,
+			} => {
+				let first = *own.terms.keys().next().expect("a removed variable");
+				let found = eval(rest, values)
+					.and_then(i128::checked_neg)
+					.and_then(|target| solve(own, target, *relation))
+					.ok_or(first)?;
+				values.extend(own.terms.keys().copied().zip(found));
+			}
+		}
+	}
+
+	Ok(())
+}
+
+/// The value of `linear`, or `None` if it overflows.
+fn eval(linear: &Linear, values: &FxHashMap<Var, i128>) -> Option<i128> {
+	linear
+		.terms
+		.iter()
+		.try_fold(linear.constant, |sum, (var, &coefficient)| {
+			let value = values.get(var).expect("a variable of the top block");
+
+			sum.checked_add(coefficient.checked_mul(*value)?)
+		})
+}
+
+/// Values of the variables of `own`, in order, whose sum with the coefficients of `own` meets `relation` against
+/// `target`, or `None` if none fits 128 bits.
+fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
+	let coefficients: Vec<i128> = own.terms.values().copied().collect();
+	let mut values = vec![0; coefficients.len()];
+	let first = coefficients[0];
+
+	match relation {
+		// `a*b <= target` from the floor of `target / a` down for a positive a, from its ceiling up for a negative a.
+		Relation::Le if first > 0 => values[0] = target.div_euclid(first),
+		Relation::Le => values[0] = target.div_euclid(-first).checked_neg()?,
+		Relation::Ne => values[0] = i128::from(target == 0),
+		// The coefficients of a congruence are below the modulus and not 0.
+		Relation::Incong(modulus) => values[0] = i128::from(target.rem_euclid(modulus.get()) == 0),
+		Relation::Eq | Relation::Cong(_) => {
+			// Bezout coefficients with `sum a*value = g`, the gcd of the coefficients and of the modulus.
+			let mut g = 0;
+
+			for (index, &coefficient) in coefficients.iter().enumerate() {
+				let bezout = extended(g, coefficient)?;
+				for value in &mut values[..index] {
+					*value = value.checked_mul(bezout.x)?;
+				}
+
+				values[index] = bezout.y;
+				g = bezout.value;
+			}
+
+			if let Relation::Cong(modulus) = relation {
+				let bezout = extended(g, modulus.get())?;
+				for value in &mut values {
+					*value = value.checked_mul(bezout.x)?;
+				}
+
+				g = bezout.value;
+			}
+
+			if target % g != 0 {
+				return None;
+			}
+
+			for value in &mut values {
+				*value = value.checked_mul(target / g)?;
+			}
+		}
+	}
+
+	Some(values)
+}
+
+/// `value = a*x + b*y` for the inputs `a` and `b` of [`extended`].
+#[derive(Clone, Copy)]
+struct Bezout {
+	value: i128,
+	x: i128,
+	y: i128,
+}
+
+impl Bezout {
+	/// `self - quotient*other`, or `None` on overflow.
+	fn minus(self, quotient: i128, other: Bezout) -> Option<Bezout> {
+		let minus = |own: i128, other: i128| own.checked_sub(quotient.checked_mul(other)?);
+
+		Some(Bezout {
+			value: minus(self.value, other.value)?,
+			x: minus(self.x, other.x)?,
+			y: minus(self.y, other.y)?,
+		})
+	}
+}
+
+/// The gcd of `a` and `b`, at least 0, with its Bezout coefficients, or `None` on overflow.
+fn extended(a: i128, b: i128) -> Option<Bezout> {
+	let mut previous = Bezout {
+		value: a,
+		x: 1,
+		y: 0,
+	};
+	let mut current = Bezout {
+		value: b,
+		x: 0,
+		y: 1,
+	};
+
+	while current.value != 0 {
+		let quotient = previous.value.div_euclid(current.value);
+		let next = previous.minus(quotient, current)?;
+		previous = current;
+		current = next;
+	}
+
+	if previous.value < 0 {
+		return Some(Bezout {
+			value: previous.value.checked_neg()?,
+			x: previous.x.checked_neg()?,
+			y: previous.y.checked_neg()?,
+		});
+	}
+
+	Some(previous)
+}
+
+impl<'a> Simplifier<'a> {
+	fn new(nodes: &'a mut Nodes) -> Simplifier<'a> {
+		Simplifier {
+			nodes,
+			done: FxHashMap::default(),
+			free: FxHashMap::default(),
+		}
+	}
+
+	/// `root` with its blocks rewritten.
+	fn node(&mut self, root: NodeId) -> NodeId {
+		for id in self.nodes.post_order(root) {
+			if self.done.contains_key(&id) {
+				continue;
+			}
+
+			let children = self.nodes.children(id);
+			let rewritten: Vec<NodeId> = children.iter().map(|child| self.done[child]).collect();
+
+			let node = match &self.nodes[id] {
+				&Node::Quant {
+					quantifier,
+					ref vars,
+					..
+				} => {
+					let vars = vars.clone();
+
+					self.quantifier(quantifier, &vars, rewritten[0])
+				}
+				_ if rewritten == children => id,
+				_ => self.nodes.with_children(id, &rewritten),
+			};
+
+			self.done.insert(id, node);
+		}
+
+		self.done[&root]
+	}
+
+	/// The block `quantifier vars. body` after the rules.
+	fn quantifier(&mut self, quantifier: Quantifier, vars: &[Var], body: NodeId) -> NodeId {
+		let matrix = match quantifier {
+			Quantifier::Exists => body,
+			Quantifier::Forall => self.nodes.not(body),
+		};
+
+		let mut block = Block {
+			vars: vars.iter().copied().collect(),
+			conjuncts: self.conjuncts(&[matrix]),
+		};
+
+		if !self.rules(&mut block, &mut Vec::new()) {
+			return self.nodes.quantifier(quantifier, vars.into(), body);
+		}
+
+		// `not (a and b)` is rebuilt as `not a or not b`, so that a forall keeps the shape of its body.
+		let body = match quantifier {
+			Quantifier::Exists => self.nodes.and(block.conjuncts),
+			Quantifier::Forall => {
+				let negated: Vec<NodeId> = block
+					.conjuncts
+					.iter()
+					.map(|&conjunct| self.nodes.not(conjunct))
+					.collect();
+
+				self.nodes.or(negated)
+			}
+		};
+		let free = self.free(body);
+		let vars: Box<[Var]> = block
+			.vars
+			.into_iter()
+			.filter(|var| free.contains(var))
+			.collect();
+
+		self.nodes.quantifier(quantifier, vars, body)
+	}
+
+	/// The conjuncts of the conjunction of `ids`, in order, with `not (a or b)` read as `not a and not b`.
+	fn conjuncts(&mut self, ids: &[NodeId]) -> Vec<NodeId> {
+		let mut conjuncts = Vec::new();
+		let mut stack: Vec<NodeId> = ids.iter().rev().copied().collect();
+
+		while let Some(id) = stack.pop() {
+			match &self.nodes[id] {
+				Node::And(operands) => stack.extend(operands.iter().rev()),
+				Node::Const(true) => {}
+				&Node::Not(inner) => match &self.nodes[inner] {
+					Node::Or(operands) => {
+						let operands = operands.clone();
+						for &operand in operands.iter().rev() {
+							let negated = self.nodes.not(operand);
+							stack.push(negated);
+						}
+					}
+					_ => conjuncts.push(id),
+				},
+				_ => conjuncts.push(id),
+			}
+		}
+
+		conjuncts
+	}
+
+	/// Applies the rules to `block` until none applies, and whether one did.
+	fn rules(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+		let mut fired = false;
+
+		loop {
+			if self.unit(block, recipes) {
+				fired = true;
+
+				continue;
+			}
+
+			if self.divisibility(block, recipes) {
+				fired = true;
+
+				continue;
+			}
+
+			return fired;
+		}
+	}
+
+	/// Removes a variable of `block` that an equation among the conjuncts defines with the coefficient 1 or -1.
+	fn unit(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+		for index in 0..block.conjuncts.len() {
+			let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
+				continue;
+			};
+
+			if atom.relation() != Relation::Eq {
+				continue;
+			}
+
+			let atom = atom.clone();
+			let units: Vec<(Var, i128)> = atom
+				.terms()
+				.filter(|&(var, coefficient)| {
+					coefficient.unsigned_abs() == 1 && block.vars.contains(&var)
+				})
+				.collect();
+
+			for (var, coefficient) in units {
+				// `coefficient*var + rest = 0` gives `var = -coefficient*rest`.
+				let mut rest = atom.linear();
+				rest.terms.remove(&var);
+				let Some(term) = rest.checked_mul(-coefficient) else {
+					continue;
+				};
+
+				if let Some(conjuncts) = self.substituted(block, index, var, &term) {
+					block.conjuncts = conjuncts;
+					block.vars.remove(&var);
+					recipes.push(Recipe::Term { var, term });
+
+					return true;
+				}
+			}
+		}
+
+		false
+	}
+
+	/// The conjuncts of `block` but the one at `skip`, with `term` in place of `var`, or `None` if a quantifier
+	/// would capture a variable or an atom overflows or gets too wide.
+	fn substituted(
+		&mut self,
+		block: &Block,
+		skip: usize,
+		var: Var,
+		term: &Linear,
+	) -> Option<Vec<NodeId>> {
+		let mut captured: BTreeSet<Var> = term.terms.keys().copied().collect();
+		captured.insert(var);
+		let mut conjuncts = Vec::with_capacity(block.conjuncts.len());
+
+		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
+			if index == skip {
+				continue;
+			}
+
+			if !self.free(conjunct).contains(&var) {
+				conjuncts.push(conjunct);
+
+				continue;
+			}
+
+			if self.nodes.binds_any(conjunct, &captured) {
+				return None;
+			}
+
+			conjuncts.push(self.nodes.substitute(conjunct, var, term)?);
+		}
+
+		Some(self.conjuncts(&conjuncts))
+	}
+
+	/// Projects away the variables of `block` that only one atom among the conjuncts reads.
+	fn divisibility(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+		let mut readers: FxHashMap<Var, usize> = FxHashMap::default();
+		for &conjunct in &block.conjuncts {
+			for &var in self.free(conjunct).intersection(&block.vars) {
+				*readers.entry(var).or_insert(0) += 1;
+			}
+		}
+
+		for index in 0..block.conjuncts.len() {
+			let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
+				continue;
+			};
+
+			let relation = atom.relation();
+			let mut rest = atom.linear();
+			let own = Linear {
+				terms: rest
+					.terms
+					.extract_if(.., |var, _| readers.get(var) == Some(&1))
+					.collect(),
+				constant: 0,
+			};
+
+			if own.terms.is_empty() {
+				continue;
+			}
+
+			// The sums of the coefficients times any integers are the multiples of their gcd.
+			let g = own
+				.terms
+				.values()
+				.fold(0, |g, coefficient| gcd(g, coefficient.unsigned_abs()));
+
+			let projected = match relation {
+				Relation::Eq => self.divisible(&rest, g),
+				Relation::Cong(modulus) => {
+					self.divisible(&rest, gcd(g, modulus.get().unsigned_abs()))
+				}
+				Relation::Le | Relation::Ne | Relation::Incong(_) => {
+					Some(self.nodes.constant(true))
+				}
+			};
+
+			let Some(projected) = projected else {
+				continue;
+			};
+
+			if projected == self.nodes.constant(true) {
+				block.conjuncts.remove(index);
+			} else {
+				block.conjuncts[index] = projected;
+			}
+
+			block.vars.retain(|var| !own.terms.contains_key(var));
+			recipes.push(Recipe::Solve {
+				own,
+				rest,
+				relation,
+			});
+
+			return true;
+		}
+
+		false
+	}
+
+	/// `rest = 0 (mod g)`, or `None` if `rest` is too large for an atom.
+	fn divisible(&mut self, rest: &Linear, g: u128) -> Option<NodeId> {
+		match Modulus::new(i128::try_from(g).expect("below the coefficients")) {
+			Some(modulus) => self.nodes.atom(rest, Relation::Cong(modulus)),
+			None => Some(self.nodes.constant(true)),
+		}
+	}
+
+	/// The free variables of `id`.
+	fn free(&mut self, id: NodeId) -> &BTreeSet<Var> {
+		if !self.free.contains_key(&id) {
+			let computed = self.nodes.free_vars(id);
+			self.free.extend(computed);
+		}
+
+		&self.free[&id]
+	}
+}

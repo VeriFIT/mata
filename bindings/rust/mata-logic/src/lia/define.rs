@@ -9,13 +9,18 @@
 //!
 //! A remainder alone is defined by `t = r (mod |k|)` and `0 <= r < |k|`, which needs no quotient. A quotient alone is
 //! defined by `0 <= t - |k|*q < |k|`, and both together by `t = |k|*q + r` and the bounds of `r`.
+//!
+//! No variable is made when `|k|` divides every coefficient of `t`, since the division is then exact but for the
+//! constant of `t`. An atom `r = c` or `r != c` over a remainder alone is placed as the congruence `t = c (mod |k|)`
+//! or its negation, which is false or true for a c out of `0..|k|`. When the quotient of `t` is read too, the atom
+//! stays, as its definition is placed anyway.
 
 use std::collections::BTreeSet;
 
 use rustc_hash::FxHashMap;
 use typed_index_collections::TiVec;
 
-use super::atom::{Modulus, Relation};
+use super::atom::{Atom, Modulus, Relation};
 use super::expr::{Node, NodeId, Nodes, Quantifier};
 use super::linear::Linear;
 use crate::{Error, Logic, Var};
@@ -111,8 +116,8 @@ struct Placed {
 }
 
 impl Divisions {
-	/// The term of `part` of `dividend` divided by `divisor`, a fresh variable unless `dividend` is a constant or the
-	/// divisor is 1 or -1.
+	/// The term of `part` of `dividend` divided by `divisor`, a fresh variable unless the division is exact but for
+	/// the constant of `dividend`.
 	pub(crate) fn term(
 		&mut self,
 		logic: &mut Logic,
@@ -125,21 +130,14 @@ impl Divisions {
 			return Err(Error::DivisionByZero);
 		}
 
-		if dividend.terms.is_empty() {
-			let value = match part {
-				Part::Remainder => dividend.constant.checked_rem_euclid(divisor),
-				Part::Quotient => dividend.constant.checked_div_euclid(divisor),
-			};
-
-			return value.map(Linear::from).ok_or(Error::Overflow);
-		}
-
 		let size = divisor.checked_abs().ok_or(Error::Overflow)?;
-		if size == 1 {
-			return match part {
-				Part::Remainder => Ok(Linear::from(0)),
-				Part::Quotient => dividend.checked_mul(divisor).ok_or(Error::Overflow),
-			};
+
+		if dividend
+			.terms
+			.values()
+			.all(|coefficient| coefficient % size == 0)
+		{
+			return exact(&dividend, divisor, part).ok_or(Error::Overflow);
 		}
 
 		let var = match self.by_dividend.get(&(dividend.clone(), size)) {
@@ -183,9 +181,13 @@ impl Divisions {
 
 			let node = match &nodes[id] {
 				Node::Atom(atom) => {
-					reads.extend(self.read_by(atom.vars()));
+					let atom = atom.clone();
+					let node = self.direct(nodes, &atom).unwrap_or(id);
+					if let Node::Atom(placed) = &nodes[node] {
+						reads.extend(self.read_by(placed.vars()));
+					}
 
-					id
+					node
 				}
 				&Node::Quant {
 					quantifier,
@@ -207,6 +209,41 @@ impl Divisions {
 		let top = &placed[&root];
 
 		self.quantifier(nodes, Quantifier::Exists, &[], top.node, &top.reads)
+	}
+
+	/// The congruence that `atom` is if it compares a remainder alone with a constant.
+	fn direct(&self, nodes: &mut Nodes, atom: &Atom) -> Option<NodeId> {
+		let equal = match atom.relation() {
+			Relation::Eq => true,
+			Relation::Ne => false,
+			_ => return None,
+		};
+
+		let terms: Vec<(Var, i128)> = atom.terms().collect();
+		let [(var, 1)] = terms.as_slice() else {
+			return None;
+		};
+
+		let division = &self.entries[*self.by_var.get(var)?];
+		let Parts::Remainder(_) = division.parts else {
+			return None;
+		};
+
+		let value = -atom.linear().constant;
+
+		let holds = if (0..division.size).contains(&value) {
+			let modulus = Modulus::new(division.size).expect("a size of at least 2");
+			let difference = division
+				.dividend
+				.clone()
+				.checked_add(&Linear::from(-value))?;
+
+			nodes.atom(&difference, Relation::Cong(modulus))?
+		} else {
+			nodes.constant(false)
+		};
+
+		Some(if equal { holds } else { nodes.not(holds) })
 	}
 
 	/// The divisions that `vars` read, with the divisions that their dividends read in turn.
@@ -348,6 +385,27 @@ impl Part {
 			Part::Remainder => "mod",
 			Part::Quotient => "div",
 		}
+	}
+}
+
+/// The term of `part` of `dividend` divided by `divisor`, where the divisor divides every coefficient of `dividend`,
+/// or `None` on overflow.
+fn exact(dividend: &Linear, divisor: i128, part: Part) -> Option<Linear> {
+	let remainder = dividend.constant.checked_rem_euclid(divisor)?;
+
+	match part {
+		Part::Remainder => Some(Linear::from(remainder)),
+		Part::Quotient => Some(Linear {
+			terms: dividend
+				.terms
+				.iter()
+				.map(|(&var, &coefficient)| (var, coefficient / divisor))
+				.collect(),
+			constant: dividend
+				.constant
+				.checked_sub(remainder)?
+				.checked_div(divisor)?,
+		}),
 	}
 }
 

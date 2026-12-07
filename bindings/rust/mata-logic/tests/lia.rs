@@ -158,13 +158,22 @@ fn large_values() -> Result<(), Error> {
 		Some(-(1 << 120))
 	);
 
-	// y >= x + 2^125 >= 2^126 needs 128 bits.
+	// z >= 2y >= 2^127 does not fit 128 bits, whether a rule or the search finds z.
 	let y = lia.int("y");
+	let z = lia.int("z");
 	let half = lia.compare(x, Cmp::Ge, 1_i128 << 125)?;
 	let above = lia.compare(y, Cmp::Ge, x + (1_i128 << 125))?;
-	let both = lia.and([half, above])?;
+	let double = lia.compare(z, Cmp::Ge, 2 * y)?;
+	let removed = lia.and([half, above, double])?;
 	assert!(matches!(
-		lia.check(both, &Options::new()),
+		lia.check(removed, &Options::new()),
+		Err(Error::ValueTooLarge { .. })
+	));
+
+	let even = lia.congruent(z, 0, 2)?;
+	let searched = lia.and([removed, even])?;
+	assert!(matches!(
+		lia.check(searched, &Options::new()),
 		Err(Error::ValueTooLarge { .. })
 	));
 
@@ -228,9 +237,21 @@ fn unknown() -> Result<(), Error> {
 		Answer::Unknown(Reason::StateLimit)
 	);
 
+	// Coefficients 2 and 3 and bounds on every variable leave the equation over 17 variables to the search.
 	let vars: Vec<IntVar> = (0..17).map(|index| lia.int(format!("x{index}"))).collect();
-	let sum = vars.iter().fold(IntTerm::from(0), |sum, &var| sum + var);
-	let wide = lia.compare(sum, Cmp::Eq, 1)?;
+	let sum = vars
+		.iter()
+		.zip([2, 3].into_iter().cycle())
+		.fold(IntTerm::from(0), |sum, (&var, coefficient)| {
+			sum + coefficient * var
+		});
+
+	let mut conjuncts = vars
+		.iter()
+		.map(|&var| lia.compare(var, Cmp::Ge, 0))
+		.collect::<Result<Vec<Expr>, Error>>()?;
+	conjuncts.push(lia.compare(sum, Cmp::Eq, 1)?);
+	let wide = lia.and(conjuncts)?;
 	assert_eq!(
 		lia.check(wide, &Options::new())?,
 		Answer::Unknown(Reason::AtomTooWide)
@@ -243,7 +264,11 @@ fn unknown() -> Result<(), Error> {
 fn length_limit() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");
-	let large = lia.compare(x, Cmp::Eq, 1_048_576)?;
+	// 2^20 <= x <= 2^20 with x = 1 (mod 3), which no rule removes, holds only at 2^20.
+	let low = lia.compare(x, Cmp::Ge, 1_048_576)?;
+	let high = lia.compare(x, Cmp::Le, 1_048_576)?;
+	let residue = lia.congruent(x, 1, 3)?;
+	let large = lia.and([low, high, residue])?;
 	let short = Options::new().max_length(8);
 	assert_eq!(
 		lia.check(large, &short)?,
@@ -403,6 +428,102 @@ fn divisions_under_quantifiers() -> Result<(), Error> {
 	let every_y = lia.forall([y], four)?;
 	let some_x = lia.exists([x], every_y)?;
 	assert_eq!(lia.check(some_x, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn exact_divisions() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let cases = [
+		(lia.div_euclid(6 * x + 7, 3)?, 2 * x + 2),
+		(lia.div_euclid(6 * x + 7, -3)?, -2 * x - 2),
+		(lia.div_euclid(6 * x - 7, 3)?, 2 * x - 3),
+		(lia.rem_euclid(6 * x - 7, 3)?, IntTerm::from(2)),
+	];
+
+	for (division, expected) in cases {
+		let equal = lia.compare(division, Cmp::Eq, expected)?;
+		assert_eq!(lia.counterexample(equal, &Options::new())?, Answer::Unsat);
+	}
+
+	Ok(())
+}
+
+#[test]
+fn defined_variables() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let next = lia.compare(y, Cmp::Eq, x + 1)?;
+	let after = lia.compare(z, Cmp::Eq, y + 1)?;
+	let large = lia.compare(z, Cmp::Ge, 10)?;
+	let aligned = lia.congruent(x, 0, 4)?;
+	let chain = lia.and([next, after, large, aligned])?;
+	let found = model(lia.check(chain, &Options::new())?);
+	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	assert!(y == x + 1 && z == y + 1 && z >= 10 && x % 4 == 0, "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn defined_variables_not_captured() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let next = lia.compare(x, Cmp::Eq, y + 1)?;
+	let negative = lia.compare(y, Cmp::Le, -1)?;
+	// x is no multiple of 3 or at least 15.
+	let tripled = lia.compare(x, Cmp::Eq, 3 * y)?;
+	let large = lia.compare(y, Cmp::Ge, 5)?;
+	let claim = lia.implies(tripled, large)?;
+	let every = lia.forall([y], claim)?;
+	let both = lia.and([next, negative, every])?;
+	let found = model(lia.check(both, &Options::new())?);
+	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(
+		x_value == y_value + 1 && y_value <= -1 && x_value % 3 != 0,
+		"{found}"
+	);
+
+	let multiple = lia.congruent(x, 0, 3)?;
+	let pinned = lia.and([both, multiple])?;
+	assert_eq!(lia.check(pinned, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn divisibility() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [f, b, c] = ["f", "b", "c"].map(|name| lia.int(name));
+	let sum = lia.compare(f, Cmp::Eq, 8 * b + 8 * c)?;
+	let multiple = lia.exists([b, c], sum)?;
+
+	for (value, holds) in [(12, false), (16, true), (-24, true)] {
+		let pinned = lia.compare(f, Cmp::Eq, value)?;
+		let both = lia.and([pinned, multiple])?;
+		assert_eq!(
+			matches!(lia.check(both, &Options::new())?, Answer::Sat(_)),
+			holds
+		);
+	}
+
+	let four = lia.compare(f, Cmp::Eq, 4 * b)?;
+	let by_four = lia.exists([b], four)?;
+	let two = lia.compare(f, Cmp::Eq, 2 * c)?;
+	let by_two = lia.exists([c], two)?;
+	let implied = lia.implies(by_four, by_two)?;
+	let every = lia.forall([f], implied)?;
+	assert_eq!(lia.counterexample(every, &Options::new())?, Answer::Unsat);
+
+	let odd = lia.compare(f, Cmp::Eq, 6 * b + 10 * c + 1)?;
+	let positive = lia.compare(f, Cmp::Gt, 0)?;
+	let body = lia.and([odd, positive])?;
+	let witness = lia.exists([b, c], body)?;
+	let found = model(lia.check(witness, &Options::new())?);
+	let [f, b, c] = [f, b, c].map(|var| found.get(var).expect("an opened variable"));
+	assert!(f == 6 * b + 10 * c + 1 && f > 0, "{found}");
 
 	Ok(())
 }
@@ -612,6 +733,7 @@ impl Tree {
 				constant,
 			} => {
 				let sum = sum(coefficients, values);
+
 				let part = if *remainder {
 					sum.rem_euclid(*divisor)
 				} else {

@@ -13,6 +13,10 @@ use crate::{ONE, Var, ZERO};
 /// Bounds the coefficients and constants of an atom, so that `q + s` and `q - s` never overflow.
 const BOUND: u128 = 1 << 126;
 
+/// The most variables of an atom. Its automaton reads `2^vars` columns per state, and the logic copies it whole,
+/// outside the limits of a query.
+pub(crate) const MAX_ATOM_VARS: usize = 16;
+
 /// How an atom compares the sum of `a_i * x_i` with its constant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Relation {
@@ -33,7 +37,7 @@ impl Modulus {
 		(m >= 2).then_some(Modulus(m))
 	}
 
-	fn get(self) -> i128 {
+	pub(crate) fn get(self) -> i128 {
 		self.0
 	}
 }
@@ -202,6 +206,30 @@ impl Atom {
 		self.terms.iter().map(|term| term.var)
 	}
 
+	/// The variables with their coefficients, ascending.
+	pub(crate) fn terms(&self) -> impl Iterator<Item = (Var, i128)> {
+		self.terms.iter().map(|term| (term.var, term.coefficient))
+	}
+
+	/// The coefficient of `var`, 0 if the atom does not read it.
+	pub(crate) fn coefficient(&self, var: Var) -> i128 {
+		self.terms
+			.binary_search_by_key(&var, |term| term.var)
+			.map_or(0, |index| self.terms[index].coefficient)
+	}
+
+	pub(crate) fn relation(&self) -> Relation {
+		self.relation
+	}
+
+	/// The atom as `linear relation 0`.
+	pub(crate) fn linear(&self) -> Linear {
+		Linear {
+			terms: self.terms().collect(),
+			constant: -self.constant,
+		}
+	}
+
 	/// Whether the atom holds under `values`, or `None` if a variable has no value or the sum overflows.
 	pub(crate) fn eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
 		let sum = self.terms.iter().try_fold(0_i128, |sum, term| {
@@ -361,7 +389,7 @@ fn halve(x: i128, modulus: i128) -> Option<State> {
 	}
 }
 
-fn gcd(mut a: u128, mut b: u128) -> u128 {
+pub(crate) fn gcd(mut a: u128, mut b: u128) -> u128 {
 	while b != 0 {
 		(a, b) = (b, a % b);
 	}

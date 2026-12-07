@@ -45,11 +45,13 @@
 //! [`Unknown`](Answer::Unknown) when a limit of the options is hit or an atom has more than 16 variables. A model gives
 //! the free variables and the variables of the existential quantifiers at the top of the formula, whose values are a
 //! witness, unless another conjunct has one of those variables free. It is checked against the quantifier-free part of
-//! the formula before it is returned. The limits apply to each query of the engine, and a quantifier block that binds
-//! every free variable of its body is decided by a query of its own. Every query searches breadth first, so that the
-//! values of a model have the fewest bits, without the [antichain](Options::antichain) of the checked term, and under
-//! its own [plan](Options::plan), which replaces the plan of the options. The plan builds small terms explicitly, and
-//! each quantifier block that a negation reads too, within a budget of states.
+//! the formula before it is returned. Before a query, variables that an equation with the coefficient 1 or -1 defines,
+//! or that only divisibility constrains, are removed, and a model computes their values from the others. The limits
+//! apply to each query of the engine, and a quantifier block that binds every free variable of its body is decided by
+//! a query of its own. Every query searches breadth first, so that the values it finds have the fewest bits, without
+//! the [antichain](Options::antichain) of the checked term, and under its own [plan](Options::plan), which replaces
+//! the plan of the options. The plan builds small terms explicitly, and each quantifier block that a negation reads
+//! too, within a budget of states.
 //!
 //! # Encoding
 //!
@@ -63,6 +65,7 @@ mod build;
 mod define;
 mod expr;
 mod linear;
+mod simplify;
 
 use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -76,6 +79,7 @@ use self::atom::{Modulus, Relation};
 use self::build::{Builder, Props};
 use self::define::{Divisions, Part};
 use self::expr::{NodeId, Nodes, Quantifier};
+use self::simplify::Simplified;
 use crate::{Error, Logic, MAX_DEPTH, Padding, Prop, Var};
 
 /// How [`compare`](Lia::compare) relates two terms.
@@ -476,6 +480,8 @@ impl Lia {
 	pub fn prop(&mut self, expr: Expr, options: &Options) -> Result<Prop, Error> {
 		let node = self.node(expr)?;
 		let node = self.placed(node)?;
+		let node = simplify::formula(&mut self.nodes, node);
+		let node = self.shallow(node)?;
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
@@ -572,45 +578,69 @@ impl Lia {
 
 	fn solve(&mut self, node: NodeId, options: &Options) -> Result<Answer, Error> {
 		let node = self.placed(node)?;
+		let top = build::open(&self.nodes, node);
+		let Simplified { conjuncts, recipes } =
+			simplify::top(&mut self.nodes, &top.conjuncts, &top.vars);
+
+		// Flattening conjunctions can deepen the tree that the assertion builds.
+		let assertion = self.nodes.and(conjuncts.iter().copied());
+		self.shallow(assertion)?;
+
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
 			options,
 		};
-		let assertion = builder.assertion(&self.nodes, node)?;
-		let Some(model) = build::model(&self.logic, &assertion.prop, options)? else {
+		let prop = builder.assertion(&self.nodes, &conjuncts)?;
+		let Some(model) = build::model(&self.logic, &prop, options)? else {
 			return Ok(Answer::Unsat);
 		};
 
 		let mut values = FxHashMap::default();
-		let mut assignment = Vec::with_capacity(model.vars().len());
 
 		for &var in model.vars() {
 			let bits = model.bits(var).expect("a variable of the model");
-			let name = self.logic.name(var).expect("a variable of the logic");
-			let value = decode(bits).ok_or_else(|| Error::ValueTooLarge {
-				name: name.to_owned(),
-			})?;
+			let value = decode(bits).ok_or_else(|| self.too_large(var))?;
 			values.insert(var, value);
-
-			if !self.divisions.defines(var) {
-				assignment.push(Binding {
-					var: IntVar(var),
-					name: name.to_owned(),
-					value,
-				});
-			}
 		}
+
+		// The variables that no conjunct reads are free to be anything.
+		for &var in &top.vars {
+			values.entry(var).or_insert(0);
+		}
+
+		simplify::reconstruct(&recipes, &mut values).map_err(|var| self.too_large(var))?;
 
 		if self
 			.nodes
-			.eval(node, &|var| values.get(&var).copied(), &assertion.opened)
+			.eval(node, &|var| values.get(&var).copied(), &top.opened)
 			== Some(false)
 		{
 			return Err(Error::WrongModel);
 		}
 
+		let assignment = top
+			.vars
+			.iter()
+			.filter(|&&var| !self.divisions.defines(var))
+			.map(|&var| Binding {
+				var: IntVar(var),
+				name: self.name(var).to_owned(),
+				value: values[&var],
+			})
+			.collect();
+
 		Ok(Answer::Sat(Assignment { values: assignment }))
+	}
+
+	fn name(&self, var: Var) -> &str {
+		self.logic.name(var).expect("a variable of the logic")
+	}
+
+	fn too_large(&self, var: Var) -> Error {
+		Error::ValueTooLarge {
+			name: self.name(var).to_owned(),
+		}
 	}
 }
 
