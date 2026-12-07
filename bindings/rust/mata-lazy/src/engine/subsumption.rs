@@ -221,11 +221,33 @@ impl Subsumption {
 			return;
 		}
 
+		// The states of a leaf compare by its simulation alone, so it is looked up once, not per pair.
+		if let Op::Leaf(leaf) = &exec.nodes[exec.owner(node)].op {
+			let simulation = self.simulation(leaf);
+			let ranked = set
+				.iter()
+				.map(|&member| (above_rank(simulation.count_above(member)), member))
+				.collect();
+			self.keep_maximal(ranked, set, |_, s1, s2| simulation.le(s1, s2));
+		} else {
+			let ranked = set
+				.iter()
+				.map(|&member| (self.rank(exec, stores, node, member), member))
+				.collect();
+			self.keep_maximal(ranked, set, |subsumption, s1, s2| {
+				subsumption.subsumed(exec, stores, node, s1, s2)
+			});
+		}
+	}
+
+	/// Replaces `set` by the members of `ranked` below no other by `le`, in the order of their states.
+	fn keep_maximal(
+		&mut self,
+		mut ranked: Vec<(i64, StateId)>,
+		set: &mut Vec<StateId>,
+		mut le: impl FnMut(&mut Self, StateId, StateId) -> bool,
+	) {
 		// In decreasing rank a member can only be below a kept one, and only cover kept ones of its rank.
-		let mut ranked: Vec<(i64, StateId)> = set
-			.iter()
-			.map(|&member| (self.rank(exec, stores, node, member), member))
-			.collect();
 		ranked.sort_unstable_by_key(|&(rank, member)| (Reverse(rank), member));
 
 		let mut kept: Vec<(i64, StateId)> = Vec::with_capacity(ranked.len());
@@ -247,16 +269,14 @@ impl Subsumption {
 			}
 
 			compared += kept.len();
-			if kept
-				.iter()
-				.any(|&(_, other)| self.subsumed(exec, stores, node, member, other))
-			{
+			if kept.iter().any(|&(_, other)| le(self, member, other)) {
 				continue;
 			}
 
-			kept.retain(|&(other_rank, other)| {
-				other_rank > rank || !self.subsumed(exec, stores, node, other, member)
-			});
+			// Kept members come in decreasing rank, and only those of this rank can be below this one.
+			let same = kept.partition_point(|&(other_rank, _)| other_rank > rank);
+			kept.extract_if(same.., |&mut (_, other)| le(self, other, member))
+				.for_each(drop);
 			kept.push((rank, member));
 		}
 
@@ -282,10 +302,7 @@ impl Subsumption {
 			let store = &stores[node];
 			match exec.nodes[node].op {
 				// The states above a state are above every state below it.
-				Op::Leaf(ref leaf) => {
-					let above = self.simulation(leaf).count_above(state);
-					rank -= i64::try_from(above).unwrap_or(i64::MAX);
-				}
+				Op::Leaf(ref leaf) => rank += above_rank(self.simulation(leaf).count_above(state)),
 				Op::Union(ref branches) => {
 					let tagged = store.tagged(state);
 					self.pending
@@ -308,6 +325,12 @@ impl Subsumption {
 
 		rank
 	}
+}
+
+/// The rank of a leaf state with `above` states above it; a state below another has every state above that one
+/// above it too, so it ranks no higher.
+fn above_rank(above: usize) -> i64 {
+	-i64::try_from(above).unwrap_or(i64::MAX)
 }
 
 /// The group and size under which the antichain keeps a root macrostate.
