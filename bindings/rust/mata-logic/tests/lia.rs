@@ -1477,8 +1477,9 @@ fn against_z3(seed: u64, kinds: Kinds) -> Result<(), Error> {
 			.expect("z3 reads the script");
 
 		let output = z3.wait_with_output().expect("z3 answers");
-		let theirs = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-		if matches!(theirs.as_str(), "sat" | "unsat") {
+		let stdout = String::from_utf8_lossy(&output.stdout);
+		let theirs = stdout.trim();
+		if matches!(theirs, "sat" | "unsat") {
 			assert_eq!(ours.to_string(), theirs, "{script}");
 		}
 	}

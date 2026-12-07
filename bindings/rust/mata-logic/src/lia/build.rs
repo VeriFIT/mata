@@ -158,23 +158,23 @@ impl Builder<'_> {
 				self.balanced(props, conjunction)
 			}
 			// `l <=> r` is `(l and r) or (not l and not r)`, and its negation swaps the polarity of `r`.
-			Node::Iff(lhs, rhs) => {
-				let lhs_true = self.get(*lhs, Polarity::Positive);
-				let lhs_false = self.get(*lhs, Polarity::Negative);
-				let rhs_same = self.get(*rhs, polarity);
-				let rhs_other = self.get(*rhs, !polarity);
-				let same = self.logic.and(&lhs_true, &rhs_same)?;
-				let other = self.logic.and(&lhs_false, &rhs_other)?;
+			Node::Iff([lhs, rhs]) => {
+				let lhs_true = &self.props[&(*lhs, Polarity::Positive)];
+				let lhs_false = &self.props[&(*lhs, Polarity::Negative)];
+				let rhs_same = &self.props[&(*rhs, polarity)];
+				let rhs_other = &self.props[&(*rhs, !polarity)];
+				let same = self.logic.and(lhs_true, rhs_same)?;
+				let other = self.logic.and(lhs_false, rhs_other)?;
 
 				self.logic.or(&same, &other)
 			}
-			Node::Ite(condition, then, otherwise) => {
-				let holds = self.get(*condition, Polarity::Positive);
-				let fails = self.get(*condition, Polarity::Negative);
-				let then = self.get(*then, polarity);
-				let otherwise = self.get(*otherwise, polarity);
-				let then = self.logic.and(&holds, &then)?;
-				let otherwise = self.logic.and(&fails, &otherwise)?;
+			Node::Ite([condition, then, otherwise]) => {
+				let holds = &self.props[&(*condition, Polarity::Positive)];
+				let fails = &self.props[&(*condition, Polarity::Negative)];
+				let then = &self.props[&(*then, polarity)];
+				let otherwise = &self.props[&(*otherwise, polarity)];
+				let then = self.logic.and(holds, then)?;
+				let otherwise = self.logic.and(fails, otherwise)?;
 
 				self.logic.or(&then, &otherwise)
 			}
@@ -240,13 +240,13 @@ impl Builder<'_> {
 
 		while props.len() > 1 {
 			let mut next = Vec::with_capacity(props.len().div_ceil(2));
+			let mut level = props.into_iter();
 
-			for pair in props.chunks(2) {
-				next.push(match pair {
-					[lhs, rhs] if conjunction => self.logic.and(lhs, rhs)?,
-					[lhs, rhs] => self.logic.or(lhs, rhs)?,
-					[single] => single.clone(),
-					_ => unreachable!("chunks of at most 2"),
+			while let Some(lhs) = level.next() {
+				next.push(match level.next() {
+					Some(rhs) if conjunction => self.logic.and(&lhs, &rhs)?,
+					Some(rhs) => self.logic.or(&lhs, &rhs)?,
+					None => lhs,
 				});
 			}
 
@@ -305,13 +305,13 @@ fn operands(nodes: &Nodes, id: NodeId, polarity: Polarity) -> Vec<(NodeId, Polar
 			.iter()
 			.map(|&operand| (operand, polarity))
 			.collect(),
-		Node::Iff(lhs, rhs) => vec![
+		Node::Iff([lhs, rhs]) => vec![
 			(*lhs, Polarity::Positive),
 			(*lhs, Polarity::Negative),
 			(*rhs, polarity),
 			(*rhs, !polarity),
 		],
-		Node::Ite(condition, then, otherwise) => vec![
+		Node::Ite([condition, then, otherwise]) => vec![
 			(*condition, Polarity::Positive),
 			(*condition, Polarity::Negative),
 			(*then, polarity),

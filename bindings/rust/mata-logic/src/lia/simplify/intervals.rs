@@ -355,13 +355,13 @@ impl Simplifier<'_> {
 
 				self.nodes.or(rewritten)
 			}
-			&Node::Iff(lhs, rhs) => {
+			&Node::Iff([lhs, rhs]) => {
 				let lhs = self.under(lhs, context, memo);
 				let rhs = self.under(rhs, context, memo);
 
 				self.nodes.iff(lhs, rhs)
 			}
-			&Node::Ite(condition, then, otherwise) => {
+			&Node::Ite([condition, then, otherwise]) => {
 				let condition = self.under(condition, context, memo);
 				let assumed = self.conjuncts(&[condition]);
 				let then = self.branch(then, &assumed, context, memo);
@@ -403,7 +403,7 @@ impl Simplifier<'_> {
 		};
 
 		// The atom compares `sum` with `constant`.
-		let constant = -atom.linear().constant;
+		let constant = atom.constant();
 		let sum = intervals.range(atom.terms());
 		let below = sum.high.is_some_and(|high| high < constant);
 		let above = sum.low.is_some_and(|low| low > constant);
@@ -441,7 +441,7 @@ impl Simplifier<'_> {
 			.terms()
 			.map(|(var, coefficient)| (var, nearest(coefficient, modulus)))
 			.collect();
-		let target = -atom.linear().constant;
+		let target = atom.constant();
 		let sum = intervals.range(terms.iter().map(|(&var, &coefficient)| (var, coefficient)));
 		let low = sum.low?;
 		let high = sum.high?;
@@ -673,12 +673,12 @@ impl Simplifier<'_> {
 					self.occurrences(operand, var, occurrences, seen);
 				}
 			}
-			&Node::Iff(lhs, rhs) => {
+			&Node::Iff([lhs, rhs]) => {
 				for side in both(lhs).into_iter().chain(both(rhs)) {
 					self.occurrences(side, var, occurrences, seen);
 				}
 			}
-			&Node::Ite(condition, then, otherwise) => {
+			&Node::Ite([condition, then, otherwise]) => {
 				let branches = [then, otherwise].map(|id| Signed { id, ..signed });
 				for part in both(condition).into_iter().chain(branches) {
 					self.occurrences(part, var, occurrences, seen);
@@ -706,7 +706,7 @@ impl Occurrences {
 		}
 
 		// The atom compares `coefficient*var` and the other terms with `constant`.
-		let constant = -atom.linear().constant;
+		let constant = atom.constant();
 		let alone = atom.terms().count() == 1;
 
 		match atom.relation() {

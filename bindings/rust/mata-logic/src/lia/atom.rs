@@ -222,6 +222,11 @@ impl Atom {
 		self.relation
 	}
 
+	/// The constant that the sum is compared with.
+	pub(crate) fn constant(&self) -> i128 {
+		self.constant
+	}
+
 	/// The atom as `linear relation 0`.
 	pub(crate) fn linear(&self) -> Linear {
 		Linear {

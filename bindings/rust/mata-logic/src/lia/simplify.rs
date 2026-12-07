@@ -273,9 +273,9 @@ impl<'a> Simplifier<'a> {
 					ref vars,
 					..
 				} => {
-					let vars = vars.clone();
+					let vars = vars.iter().copied().collect();
 
-					self.quantifier(quantifier, &vars, rewritten[0])
+					self.quantifier(quantifier, vars, rewritten[0])
 				}
 				_ if rewritten == children => id,
 				_ => self.nodes.with_children(id, &rewritten),
@@ -288,19 +288,22 @@ impl<'a> Simplifier<'a> {
 	}
 
 	/// The block `quantifier vars. body` after the rules and miniscoping.
-	fn quantifier(&mut self, quantifier: Quantifier, vars: &[Var], body: NodeId) -> NodeId {
+	fn quantifier(&mut self, quantifier: Quantifier, vars: BTreeSet<Var>, body: NodeId) -> NodeId {
 		let matrix = match quantifier {
 			Quantifier::Exists => body,
 			Quantifier::Forall => self.nodes.not(body),
 		};
 
 		let mut block = Block {
-			vars: vars.iter().copied().collect(),
+			vars,
 			conjuncts: self.conjuncts(&[matrix]),
 		};
 
-		self.block(quantifier, &mut block)
-			.unwrap_or_else(|| self.nodes.quantifier(quantifier, vars.into(), body))
+		self.block(quantifier, &mut block).unwrap_or_else(|| {
+			let vars = block.vars.into_iter().collect();
+
+			self.nodes.quantifier(quantifier, vars, body)
+		})
 	}
 
 	/// `block` under `quantifier` after the rules and miniscoping, or `None` if neither changed it.
@@ -351,10 +354,10 @@ impl<'a> Simplifier<'a> {
 				Node::Const(true) => {}
 				&Node::Not(inner) => match &self.nodes[inner] {
 					Node::Or(operands) => {
-						let operands = operands.clone();
-						for &operand in operands.iter().rev() {
-							let negated = self.nodes.not(operand);
-							stack.push(negated);
+						let first = stack.len();
+						stack.extend(operands.iter().rev());
+						for operand in &mut stack[first..] {
+							*operand = self.nodes.not(*operand);
 						}
 					}
 					_ => conjuncts.push(id),
@@ -422,7 +425,6 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			let atom = atom.clone();
 			let units: Vec<(Var, i128)> = atom
 				.terms()
 				.filter(|&(var, coefficient)| {
@@ -430,9 +432,15 @@ impl<'a> Simplifier<'a> {
 				})
 				.collect();
 
+			if units.is_empty() {
+				continue;
+			}
+
+			let linear = atom.linear();
+
 			for (var, coefficient) in units {
 				// `coefficient*var + rest = 0` gives `var = -coefficient*rest`.
-				let mut rest = atom.linear();
+				let mut rest = linear.clone();
 				rest.terms.remove(&var);
 				let Some(term) = rest.checked_mul(-coefficient) else {
 					continue;
@@ -499,12 +507,10 @@ impl<'a> Simplifier<'a> {
 				continue;
 			};
 
-			let relation = atom.relation();
-			let mut rest = atom.linear();
 			let own = Linear {
-				terms: rest
-					.terms
-					.extract_if(.., |var, _| readers.get(var) == Some(&1))
+				terms: atom
+					.terms()
+					.filter(|(var, _)| readers.get(var) == Some(&1))
 					.collect(),
 				constant: 0,
 			};
@@ -512,6 +518,10 @@ impl<'a> Simplifier<'a> {
 			if own.terms.is_empty() {
 				continue;
 			}
+
+			let relation = atom.relation();
+			let mut rest = atom.linear();
+			rest.terms.retain(|var, _| !own.terms.contains_key(var));
 
 			// The sums of the coefficients times any integers are the multiples of their gcd.
 			let g = own

@@ -105,15 +105,15 @@ impl Simplifier<'_> {
 				continue;
 			};
 
-			// A normalized bound is `x + c <= 0` or `-x + c <= 0`.
-			let constant = atom.linear().constant;
+			// A normalized bound is `x <= c` or `-x <= c`.
+			let constant = atom.constant();
 			let range = ranges.entry(var).or_default();
 			range.bounds.push(index);
 
 			if coefficient > 0 {
-				range.upper = Some(range.upper.map_or(-constant, |upper| upper.min(-constant)));
+				range.upper = Some(range.upper.map_or(constant, |upper| upper.min(constant)));
 			} else {
-				range.lower = Some(range.lower.map_or(constant, |lower| lower.max(constant)));
+				range.lower = Some(range.lower.map_or(-constant, |lower| lower.max(-constant)));
 			}
 		}
 

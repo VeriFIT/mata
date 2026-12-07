@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 use std::hash::BuildHasher;
 use std::ops::Index;
+use std::slice;
 
 use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
@@ -47,10 +48,13 @@ pub(crate) enum Node {
 	And(Box<[NodeId]>),
 	/// At least two operands, ascending.
 	Or(Box<[NodeId]>),
-	Iff(NodeId, NodeId),
-	Ite(NodeId, NodeId, NodeId),
+	/// The two sides, ascending.
+	Iff([NodeId; 2]),
+	/// The condition and the branches where it holds and where it fails.
+	Ite([NodeId; 3]),
 	Quant {
 		quantifier: Quantifier,
+		/// Ascending.
 		vars: Box<[Var]>,
 		body: NodeId,
 	},
@@ -125,7 +129,7 @@ impl Nodes {
 		match (&self.arena[lhs], &self.arena[rhs]) {
 			(&Node::Const(value), _) => self.equal_to(rhs, value),
 			(_, &Node::Const(value)) => self.equal_to(lhs, value),
-			_ => self.intern(Node::Iff(lhs.min(rhs), lhs.max(rhs))),
+			_ => self.intern(Node::Iff([lhs.min(rhs), lhs.max(rhs)])),
 		}
 	}
 
@@ -158,7 +162,7 @@ impl Nodes {
 				self.or([not_condition, then])
 			}
 			(_, _, &Node::Const(false)) => self.and([condition, then]),
-			_ => self.intern(Node::Ite(condition, then, otherwise)),
+			_ => self.intern(Node::Ite([condition, then, otherwise])),
 		}
 	}
 
@@ -327,8 +331,8 @@ impl Nodes {
 			Node::Not(inner) => get(inner).map(|value| !value),
 			Node::And(operands) => three_valued(operands.iter().map(get), false),
 			Node::Or(operands) => three_valued(operands.iter().map(get), true),
-			Node::Iff(lhs, rhs) => Some(get(lhs)? == get(rhs)?),
-			Node::Ite(condition, then, otherwise) => {
+			Node::Iff([lhs, rhs]) => Some(get(lhs)? == get(rhs)?),
+			Node::Ite([condition, then, otherwise]) => {
 				if get(condition)? {
 					get(then)
 				} else {
@@ -341,21 +345,20 @@ impl Nodes {
 	}
 
 	/// The children that evaluating `id` reads.
-	fn evaluated_children(&self, id: NodeId, opened: &FxHashSet<NodeId>) -> Vec<NodeId> {
+	fn evaluated_children(&self, id: NodeId, opened: &FxHashSet<NodeId>) -> &[NodeId] {
 		match &self.arena[id] {
-			Node::Quant { .. } if !opened.contains(&id) => Vec::new(),
+			Node::Quant { .. } if !opened.contains(&id) => &[],
 			_ => self.children(id),
 		}
 	}
 
-	pub(crate) fn children(&self, id: NodeId) -> Vec<NodeId> {
+	pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
 		match &self.arena[id] {
-			Node::Const(_) | Node::Atom(_) => Vec::new(),
-			Node::Not(inner) => vec![*inner],
-			Node::And(operands) | Node::Or(operands) => operands.to_vec(),
-			Node::Iff(lhs, rhs) => vec![*lhs, *rhs],
-			Node::Ite(condition, then, otherwise) => vec![*condition, *then, *otherwise],
-			Node::Quant { body, .. } => vec![*body],
+			Node::Const(_) | Node::Atom(_) => &[],
+			Node::Not(inner) | Node::Quant { body: inner, .. } => slice::from_ref(inner),
+			Node::And(operands) | Node::Or(operands) => operands,
+			Node::Iff(sides) => sides,
+			Node::Ite(operands) => operands,
 		}
 	}
 
@@ -457,8 +460,8 @@ impl Nodes {
 				operands.iter().map(depth).max().unwrap_or(0)
 					+ operands.len().next_power_of_two().trailing_zeros()
 			}
-			Node::Iff(lhs, rhs) => depth(lhs).max(depth(rhs)) + 2,
-			Node::Ite(condition, then, otherwise) => {
+			Node::Iff([lhs, rhs]) => depth(lhs).max(depth(rhs)) + 2,
+			Node::Ite([condition, then, otherwise]) => {
 				depth(condition).max(depth(then)).max(depth(otherwise)) + 2
 			}
 			Node::Quant { body, .. } => depth(body) + 2,
@@ -467,7 +470,7 @@ impl Nodes {
 }
 
 /// `root` and each node under it that `children` reaches, each once and after its children.
-fn post_order(root: NodeId, children: impl Fn(NodeId) -> Vec<NodeId>) -> Vec<NodeId> {
+fn post_order<'n>(root: NodeId, children: impl Fn(NodeId) -> &'n [NodeId]) -> Vec<NodeId> {
 	let mut order = Vec::new();
 	let mut done = FxHashSet::default();
 	let mut stack = vec![root];
@@ -479,14 +482,9 @@ fn post_order(root: NodeId, children: impl Fn(NodeId) -> Vec<NodeId>) -> Vec<Nod
 			continue;
 		}
 
-		let missing: Vec<NodeId> = children(id)
-			.into_iter()
-			.filter(|child| !done.contains(child))
-			.collect();
-
-		if !missing.is_empty() {
-			stack.extend(missing);
-
+		let height = stack.len();
+		stack.extend(children(id).iter().filter(|child| !done.contains(*child)));
+		if stack.len() > height {
 			continue;
 		}
 
@@ -500,9 +498,9 @@ fn post_order(root: NodeId, children: impl Fn(NodeId) -> Vec<NodeId>) -> Vec<Nod
 
 /// The value of `root` and of each node under it that `children` reaches, computed by `value` from the values of
 /// its children.
-fn bottom_up<T>(
+fn bottom_up<'n, T>(
 	root: NodeId,
-	children: impl Fn(NodeId) -> Vec<NodeId>,
+	children: impl Fn(NodeId) -> &'n [NodeId],
 	value: impl Fn(NodeId, &FxHashMap<NodeId, T>) -> T,
 ) -> FxHashMap<NodeId, T> {
 	let mut values = FxHashMap::default();

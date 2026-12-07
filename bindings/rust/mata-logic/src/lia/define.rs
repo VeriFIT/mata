@@ -20,7 +20,7 @@ use std::collections::BTreeSet;
 use rustc_hash::FxHashMap;
 use typed_index_collections::TiVec;
 
-use super::atom::{Atom, Modulus, Relation};
+use super::atom::{Modulus, Relation};
 use super::expr::{Node, NodeId, Nodes, Quantifier};
 use super::linear::Linear;
 use crate::{Error, Logic, Var};
@@ -180,9 +180,8 @@ impl Divisions {
 				.collect();
 
 			let node = match &nodes[id] {
-				Node::Atom(atom) => {
-					let atom = atom.clone();
-					let node = self.direct(nodes, &atom).unwrap_or(id);
+				Node::Atom(_) => {
+					let node = self.direct(nodes, id).unwrap_or(id);
 					if let Node::Atom(placed) = &nodes[node] {
 						reads.extend(self.read_by(placed.vars()));
 					}
@@ -194,10 +193,10 @@ impl Divisions {
 					ref vars,
 					..
 				} => {
-					let vars = vars.clone();
+					let vars = vars.to_vec();
 					let bound = self.bind(&vars, &mut reads);
 
-					self.quantifier(nodes, quantifier, &vars, rewritten[0], &bound)
+					self.quantifier(nodes, quantifier, vars, rewritten[0], &bound)
 				}
 				_ if rewritten == children => id,
 				_ => nodes.with_children(id, &rewritten),
@@ -208,11 +207,15 @@ impl Divisions {
 
 		let top = &placed[&root];
 
-		self.quantifier(nodes, Quantifier::Exists, &[], top.node, &top.reads)
+		self.quantifier(nodes, Quantifier::Exists, Vec::new(), top.node, &top.reads)
 	}
 
-	/// The congruence that `atom` is if it compares a remainder alone with a constant.
-	fn direct(&self, nodes: &mut Nodes, atom: &Atom) -> Option<NodeId> {
+	/// The congruence that atom `id` is if it compares a remainder alone with a constant.
+	fn direct(&self, nodes: &mut Nodes, id: NodeId) -> Option<NodeId> {
+		let Node::Atom(atom) = &nodes[id] else {
+			return None;
+		};
+
 		let equal = match atom.relation() {
 			Relation::Eq => true,
 			Relation::Ne => false,
@@ -224,12 +227,11 @@ impl Divisions {
 			return None;
 		};
 
+		let value = atom.constant();
 		let division = &self.entries[*self.by_var.get(var)?];
 		let Parts::Remainder(_) = division.parts else {
 			return None;
 		};
-
-		let value = -atom.linear().constant;
 
 		let holds = if (0..division.size).contains(&value) {
 			let modulus = Modulus::new(division.size).expect("a size of at least 2");
@@ -302,7 +304,7 @@ impl Divisions {
 		&self,
 		nodes: &mut Nodes,
 		quantifier: Quantifier,
-		vars: &[Var],
+		mut vars: Vec<Var>,
 		body: NodeId,
 		bound: &BTreeSet<DivisionId>,
 	) -> NodeId {
@@ -313,11 +315,7 @@ impl Divisions {
 			Quantifier::Forall => nodes.implies(definition, body),
 		};
 
-		let mut vars: Vec<Var> = vars
-			.iter()
-			.copied()
-			.chain(bound.iter().flat_map(|&id| self.entries[id].parts.vars()))
-			.collect();
+		vars.extend(bound.iter().flat_map(|&id| self.entries[id].parts.vars()));
 		vars.sort_unstable();
 
 		nodes.quantifier(quantifier, vars.into(), body)
@@ -422,16 +420,19 @@ fn definition(nodes: &mut Nodes, dividend: &Linear, size: i128, parts: Parts) ->
 
 	let minus = |var: Var, factor: i128| Linear::from(var).checked_mul(-factor);
 
-	let atoms = match parts {
+	match parts {
 		Parts::Remainder(r) => {
 			let modulus = Modulus::new(size).expect("a size of at least 2");
 			let difference = dividend.clone().checked_add(&minus(r, 1)?)?;
 			let [low, high] = within(nodes, Linear::from(r))?;
+			let congruence = nodes.atom(&difference, Relation::Cong(modulus))?;
 
-			vec![nodes.atom(&difference, Relation::Cong(modulus))?, low, high]
+			Some(nodes.and([congruence, low, high]))
 		}
 		Parts::Quotient(q) => {
-			within(nodes, dividend.clone().checked_add(&minus(q, size)?)?)?.to_vec()
+			let bounds = within(nodes, dividend.clone().checked_add(&minus(q, size)?)?)?;
+
+			Some(nodes.and(bounds))
 		}
 		Parts::Both {
 			remainder,
@@ -442,10 +443,9 @@ fn definition(nodes: &mut Nodes, dividend: &Linear, size: i128, parts: Parts) ->
 				.checked_add(&minus(quotient, size)?)?
 				.checked_add(&minus(remainder, 1)?)?;
 			let [low, high] = within(nodes, Linear::from(remainder))?;
+			let sum = nodes.atom(&rest, Relation::Eq)?;
 
-			vec![nodes.atom(&rest, Relation::Eq)?, low, high]
+			Some(nodes.and([sum, low, high]))
 		}
-	};
-
-	Some(nodes.and(atoms))
+	}
 }
