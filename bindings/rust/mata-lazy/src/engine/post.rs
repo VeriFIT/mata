@@ -38,7 +38,8 @@ impl Target {
 	}
 }
 
-/// One tape of a move. A set denotes every concrete symbol in it, sorted without repetitions.
+/// One tape of a move. A set denotes every concrete symbol in it, sorted without repetitions. A post labels a
+/// single symbol as simple, never as a set, so that a product can index it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum TapeLabel {
 	Simple(Symbol),
@@ -51,7 +52,19 @@ impl TapeLabel {
 		symbols.dedup();
 		debug_assert!(symbols.iter().all(|symbol| symbol.is_concrete()));
 
-		(!symbols.is_empty()).then(|| TapeLabel::Set(symbols.into()))
+		match *symbols {
+			[] => None,
+			[symbol] => Some(TapeLabel::Simple(symbol)),
+			_ => Some(TapeLabel::Set(symbols.into())),
+		}
+	}
+
+	/// The same label, simple if it is a set of one symbol.
+	fn simplified(&self) -> TapeLabel {
+		match self {
+			TapeLabel::Set(symbols) if symbols.len() == 1 => TapeLabel::Simple(symbols[0]),
+			label => label.clone(),
+		}
 	}
 
 	pub(super) fn symbol(&self) -> Symbol {
@@ -297,6 +310,13 @@ impl Post {
 	pub(super) fn push_labels(&mut self, tuple: &[TapeLabel], target: Target) {
 		debug_assert_eq!(tuple.len(), self.arity);
 		self.labels.extend_from_slice(tuple);
+		self.targets.push(target.state.pack(target.accepting));
+	}
+
+	/// Pushes a complement region, whose parts of one symbol become simple labels.
+	fn push_region(&mut self, region: &[TapeLabel], target: Target) {
+		debug_assert_eq!(region.len(), self.arity);
+		self.labels.extend(region.iter().map(TapeLabel::simplified));
 		self.targets.push(target.state.pack(target.accepting));
 	}
 
@@ -943,7 +963,7 @@ impl Engine<'_> {
 		self.subsumption
 			.minimize(&self.exec, &self.stores, child, &mut successors);
 		let state = self.stores[node].intern_set(&successors);
-		post.push_labels(region, Target { state, accepting });
+		post.push_region(region, Target { state, accepting });
 
 		Ok(())
 	}
