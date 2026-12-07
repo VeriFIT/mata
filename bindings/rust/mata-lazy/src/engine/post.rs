@@ -38,8 +38,9 @@ impl Target {
 	}
 }
 
-/// One tape of a move. A set denotes every concrete symbol in it, sorted without repetitions. A post labels a
-/// single symbol as simple, never as a set, so that a product can index it.
+/// One tape of a move. A set denotes every concrete symbol in it, sorted without
+/// repetitions. A post labels a single symbol as simple, never as a set, so that
+/// a product can index it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum TapeLabel {
 	Simple(Symbol),
@@ -145,8 +146,8 @@ impl TapeLabel {
 		}
 	}
 
-	/// Splits `part` into the concrete symbols this label covers and those it does not, or `None` if it covers
-	/// all or none of them.
+	/// Splits `part` into the concrete symbols this label covers and those it
+	/// does not, or `None` if it covers all or none of them.
 	pub(super) fn split(&self, part: &[Symbol]) -> Option<Split> {
 		// The wildcard covers every symbol and epsilon none.
 		if matches!(self, TapeLabel::Simple(Symbol::ANY | Symbol::EPSILON)) {
@@ -163,11 +164,12 @@ impl TapeLabel {
 		}
 
 		let (covered, uncovered): (Vec<Symbol>, Vec<Symbol>) = part.iter().partition(covers);
-
-		Some(Split {
+		let split = Split {
 			covered: covered.into(),
 			uncovered: uncovered.into(),
-		})
+		};
+
+		Some(split)
 	}
 }
 
@@ -306,7 +308,7 @@ impl Post {
 		self.targets.push(target.state.pack(target.accepting));
 	}
 
-	/// Pushes a complement region, whose parts of one symbol become simple labels.
+	/// Pushes a complement region, its one-symbol parts as simple labels.
 	fn push_region(&mut self, region: &[TapeLabel], target: Target) {
 		debug_assert_eq!(region.len(), self.arity);
 		self.labels.extend(region.iter().map(TapeLabel::simplified));
@@ -365,12 +367,11 @@ impl Post {
 	/// Sorts the moves by exact structural label and target, without repeats.
 	pub(super) fn dedup(&mut self) {
 		let order = if self.wholly_simple() {
-			// Simple labels sort as their symbols, which compare as plain numbers.
+			// Simple labels sort as their symbols, which compare as numbers.
 			let symbols: Vec<Symbol> = self.labels.iter().map(TapeLabel::symbol).collect();
 
 			sorted_unique(self.len(), |index| {
 				let tuple = &symbols[index * self.arity..(index + 1) * self.arity];
-
 				(tuple, self.state(index))
 			})
 		} else {
@@ -466,9 +467,11 @@ impl ByKey {
 	}
 }
 
-/// `letters` hashed into one number, `None` if one is the wildcard; different letters may still collide.
+/// `letters` hashed into one number, `None` if one is the wildcard; different
+/// letters may still collide.
 fn key(letters: impl Iterator<Item = Symbol>) -> Option<u64> {
 	let mut hasher = FxHasher::default();
+
 	for letter in letters {
 		if letter == Symbol::ANY {
 			return None;

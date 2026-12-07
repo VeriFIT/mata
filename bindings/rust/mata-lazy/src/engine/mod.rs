@@ -675,12 +675,10 @@ impl<'f> Engine<'f> {
 			for (labels, target) in post.iter() {
 				if target.accepting {
 					search.resolve(labels);
-					return Ok(Some(self.witness(
-						&search.reached,
-						&search.tuples,
-						state,
-						&search.tuple,
-					)));
+					let witness =
+						self.witness(&search.reached, &search.tuples, state, &search.tuple);
+
+					return Ok(Some(witness));
 				}
 
 				let reached = Reached {
@@ -704,7 +702,7 @@ impl<'f> Engine<'f> {
 					Entry::Occupied(_) => continue,
 				}
 
-				// A label is resolved to concrete symbols only for the steps the search keeps.
+				// Labels are resolved only for the steps the search keeps.
 				search.resolve(labels);
 				search.tuples.extend_from_slice(&search.tuple);
 				self.enqueue(search, target.state, depth + 1);

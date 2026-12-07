@@ -275,8 +275,9 @@ fn a_time_limit_stops_the_minimization_of_a_large_set() -> Result<(), Error> {
 	let closed = formula.pad_closure(leaf, Pad::Step([Symbol::new(0)].into()))?;
 	let complement = formula.complement(closed)?;
 
-	// The complement's initial set holds every start, tagged by the closure, so minimizing it compares every pair
-	// of them; sets of leaf states alone compare as bits and take no time.
+	// The complement's initial set holds every start, tagged by the closure, so
+	// minimizing it compares every pair of them; sets of leaf states alone
+	// compare as bits and take no time.
 	let limit = Duration::from_millis(50);
 	let start = Instant::now();
 	match formula.check(complement, &Options::new().time_limit(limit)) {

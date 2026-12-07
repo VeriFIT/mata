@@ -171,7 +171,8 @@ impl Subsumption {
 							.any(|&y| self.subsumed(exec, stores, child, x, y))
 					})
 			}
-			// The same padding step, and the child's states compare.
+			// The same tag (the padding step, or whether a last-step macrostate
+			// accepts), and the child's states compare.
 			Op::PadClosure(child, _) => {
 				let (smaller, larger) = (store.tagged(s1), store.tagged(s2));
 
@@ -221,7 +222,8 @@ impl Subsumption {
 			return;
 		}
 
-		// The states of a leaf compare by its simulation alone, so it is looked up once, not per pair.
+		// The states of a leaf compare by its simulation alone, so it is looked
+		// up once, not per pair.
 		if let Op::Leaf(leaf) = &exec.nodes[exec.owner(node)].op {
 			let simulation = self.simulation(leaf);
 			self.keep_maximal_states(simulation, leaf.num_states(), set);
@@ -230,27 +232,27 @@ impl Subsumption {
 		}
 	}
 
-	/// Replaces `set`, states of a leaf, by those below no other by `simulation`, in the order of their states.
+	/// Replaces `set`, states of a leaf, by those below no other by `simulation`,
+	/// sorted by state.
 	fn keep_maximal_states(
 		&mut self,
 		simulation: &Simulation,
 		states: usize,
 		set: &mut Vec<StateId>,
 	) {
-		let mut ranked: Vec<(i64, StateId)> = set
-			.iter()
-			.map(|&member| (above_rank(simulation.count_above(member)), member))
-			.collect();
-		ranked.sort_unstable_by_key(|&(rank, member)| (Reverse(rank), member));
+		let ranked = by_rank(set, |member| above_rank(simulation.count_above(member)));
 
-		// A kept state below a later one of its rank has the same states above it, so it is above it too. A state
-		// is thus maximal when no kept state is above it, and no kept state ever goes.
+		// A kept state below a later member of its rank has the same states above
+		// it, so the member is below the kept state as well. A member is thus
+		// maximal when no kept state is above it, and kept states never leave.
 		let mut kept = StateBits::new(states);
 		let mut compared = 0;
 		set.clear();
+
 		for (_, member) in ranked {
 			self.read_clock(&mut compared);
-			// Past the deadline the query fails anyway, so the rest stay without comparisons.
+			// Past the deadline the query fails anyway, so the rest stay without
+			// comparisons.
 			if self.late || !simulation.above_any(member, &kept) {
 				kept.insert(member);
 				set.push(member);
@@ -262,7 +264,7 @@ impl Subsumption {
 		set.sort_unstable();
 	}
 
-	/// Replaces `set` by its members below no other, in the order of their states.
+	/// Replaces `set` by its members below no other, sorted by state.
 	fn keep_maximal(
 		&mut self,
 		exec: &Exec<'_>,
@@ -270,15 +272,12 @@ impl Subsumption {
 		node: ExecId,
 		set: &mut Vec<StateId>,
 	) {
-		let mut ranked: Vec<(i64, StateId)> = set
-			.iter()
-			.map(|&member| (self.rank(exec, stores, node, member), member))
-			.collect();
-		// In decreasing rank a member can only be below a kept one, and only cover kept ones of its rank.
-		ranked.sort_unstable_by_key(|&(rank, member)| (Reverse(rank), member));
-
+		// In decreasing rank a member can only be below a kept one, and only
+		// cover kept ones of its rank.
+		let ranked = by_rank(set, |member| self.rank(exec, stores, node, member));
 		let mut kept: Vec<(i64, StateId)> = Vec::with_capacity(ranked.len());
 		let mut compared = 0;
+
 		for (rank, member) in ranked {
 			self.read_clock(&mut compared);
 			// Past the deadline the query fails anyway, so the rest stay without comparisons.
@@ -296,7 +295,8 @@ impl Subsumption {
 				continue;
 			}
 
-			// Kept members come in decreasing rank, and only those of this rank can be below this one.
+			// Kept members come in decreasing rank, and only those of this rank
+			// can be below this one.
 			let same = kept.partition_point(|&(other_rank, _)| other_rank > rank);
 			kept.extract_if(same.., |&mut (_, other)| {
 				self.subsumed(exec, stores, node, other, member)
@@ -310,7 +310,8 @@ impl Subsumption {
 		set.sort_unstable();
 	}
 
-	/// Reads the clock once `compared`, the comparisons since it was last read, reaches [`CLOCK_COMPARISONS`].
+	/// Reads the clock once `compared`, the comparisons since it was last read,
+	/// reaches [`CLOCK_COMPARISONS`].
 	fn read_clock(&mut self, compared: &mut usize) {
 		if *compared >= CLOCK_COMPARISONS {
 			*compared = 0;
@@ -362,8 +363,16 @@ impl Subsumption {
 	}
 }
 
-/// The rank of a leaf state with `above` states above it; a state below another has every state above that one
-/// above it too, so it ranks no higher.
+/// The members of `set` with their ranks, in decreasing rank and then by state.
+fn by_rank(set: &[StateId], mut rank: impl FnMut(StateId) -> i64) -> Vec<(i64, StateId)> {
+	let mut ranked: Vec<_> = set.iter().map(|&member| (rank(member), member)).collect();
+	ranked.sort_unstable_by_key(|&(rank, member)| (Reverse(rank), member));
+
+	ranked
+}
+
+/// The rank of a leaf state with `above` states above it. A state below another
+/// has every state above that one above it too, so it ranks no higher.
 fn above_rank(above: usize) -> i64 {
 	-i64::try_from(above).unwrap_or(i64::MAX)
 }
