@@ -12,17 +12,23 @@
 //! - the operand of the smaller bound on its macrostates goes left, and an automatic intersection reassociates,
 //!   `(A ∩ B) ∩ C` becoming the cheapest of the three pairwise shapes;
 //! - a composition chain is re-associated to minimize its estimated intermediate macrostate bounds, without
-//!   changing the order of the relations.
+//!   changing the order of the relations;
+//! - a tree of sync products that keep every tape of their operands (natural
+//!   joins) is flattened from the top, to at most 16 operands, and joined again
+//!   pairwise, each time the two parts that share a tape, where two do, whose
+//!   join reads the fewest tapes, then synchronizes the most, then has the
+//!   smallest bound.
 //!
-//! Explicit nodes and nodes with a fixed operand order stop composition-chain flattening.
+//! Explicit nodes and nodes with a fixed operand order stop composition-chain and
+//! join flattening.
 //!
 //! Explicit nodes stop the rewrites from looking into them. The query's annotations make nodes explicit, keep
 //! explicit nodes of the formula lazy, and fix the operand order of an intersection (not one that De Morgan
 //! turns into a union) or of a synchronized product.
 
-use std::cmp::Ordering;
+use std::cmp::{Ordering, Reverse};
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, btree_map};
+use std::collections::{BTreeMap, VecDeque, btree_map};
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -177,6 +183,25 @@ impl Boolean {
 	}
 }
 
+/// The most operands of a flattened natural join, as joining them costs the cube
+/// of their number.
+const JOIN_OPERANDS: usize = 16;
+
+/// An operand of a natural join, with the tape of the join's result that each of
+/// its tapes reads.
+#[derive(Debug)]
+struct JoinOperand {
+	src: Src,
+	columns: Box<[usize]>,
+}
+
+/// A node of the DAG in a natural join, with the result tape that each of its
+/// tapes reads.
+struct Joined {
+	node: ExecId,
+	columns: Vec<usize>,
+}
+
 /// What a source node in one form becomes in the DAG.
 #[derive(Debug)]
 enum Decision {
@@ -195,6 +220,9 @@ enum Decision {
 	Sync(Src, Src, Arc<SyncSpec>),
 	/// Binary compositions in their original order; explicit and fixed-order nodes are opaque.
 	CompositionChain(Box<[Src]>, Arc<SyncSpec>),
+	/// The operands of nested natural joins; explicit and fixed-order nodes are
+	/// opaque.
+	Join(Box<[JoinOperand]>),
 	Explicit(Src, ExplicitOptions, NodeId),
 	Prefixes(Src),
 }
@@ -215,6 +243,7 @@ impl Decision {
 			| Decision::Diagonal(a, b)
 			| Decision::Sync(a, b, _) => vec![*a, *b],
 			Decision::CompositionChain(leaves, _) => leaves.to_vec(),
+			Decision::Join(operands) => operands.iter().map(|operand| operand.src).collect(),
 			Decision::DiagonalSync(u, a, b, _) => vec![*u, *a, *b],
 		}
 	}
@@ -304,6 +333,7 @@ impl Rewriter<'_> {
 			Node::Sync(a, b, spec) if self.order(node) == Order::Swapped => {
 				Decision::Sync(plain(*b), plain(*a), Arc::new(spec.swapped()))
 			}
+			Node::Sync(a, b, spec) if self.joins(node) => self.decide_join(node, *a, *b, spec),
 			Node::Sync(a, b, spec) => Decision::Sync(plain(*a), plain(*b), Arc::clone(spec)),
 			Node::Explicit(child, options) => {
 				let options = self.annotations.explicit.get(&node).unwrap_or(options);
@@ -346,6 +376,101 @@ impl Rewriter<'_> {
 
 		if leaves.len() > 2 {
 			Decision::CompositionChain(leaves.into(), Arc::clone(spec))
+		} else {
+			Decision::Sync(plain(a), plain(b), Arc::clone(spec))
+		}
+	}
+
+	/// Whether `node` is a natural join that no order annotation fixes, a sync
+	/// product that keeps every tape of both operands.
+	fn joins(&self, node: NodeId) -> bool {
+		let Node::Sync(a, b, spec) = &self.formula.nodes[node] else {
+			return false;
+		};
+
+		let kept: usize = spec
+			.layout
+			.iter()
+			.map(|tape| 1 + usize::from(tape.peer.is_some()))
+			.sum();
+
+		self.order(node) == Order::Auto
+			&& kept == self.formula.arities[*a] + self.formula.arities[*b]
+	}
+
+	/// The operands of `node` if it is a natural join that no annotation touches.
+	fn join_parts(&self, node: NodeId) -> Option<(NodeId, NodeId, &SyncSpec)> {
+		match &self.formula.nodes[node] {
+			Node::Sync(a, b, spec) if self.joins(node) && !self.is_marked(node) => {
+				Some((*a, *b, spec))
+			}
+			_ => None,
+		}
+	}
+
+	/// The result tape that each tape of `a` and of `b` reads in their natural
+	/// join by `spec`, whose own tapes read `columns`.
+	fn operand_columns(
+		&self,
+		a: NodeId,
+		b: NodeId,
+		spec: &SyncSpec,
+		columns: &[usize],
+	) -> (Vec<usize>, Vec<usize>) {
+		let mut lhs = vec![0; self.formula.arities[a]];
+		let mut rhs = vec![0; self.formula.arities[b]];
+
+		for (tape, &column) in spec.layout.iter().zip(columns) {
+			let (i, j) = match tape.source {
+				Tape::Lhs(i) => (Some(i), tape.peer),
+				Tape::Rhs(j) => (tape.peer, Some(j)),
+			};
+
+			if let Some(i) = i {
+				lhs[i] = column;
+			}
+
+			if let Some(j) = j {
+				rhs[j] = column;
+			}
+		}
+
+		(lhs, rhs)
+	}
+
+	/// Flattens the natural joins below the natural join `node` that no
+	/// annotation touches into their operands, each with the result tape that
+	/// each of its tapes reads.
+	fn decide_join(&self, node: NodeId, a: NodeId, b: NodeId, spec: &Arc<SyncSpec>) -> Decision {
+		let columns: Vec<usize> = (0..self.formula.arities[node]).collect();
+		let (lhs, rhs) = self.operand_columns(a, b, spec, &columns);
+		let mut pending = VecDeque::from([(a, lhs), (b, rhs)]);
+		let mut operands = Vec::new();
+		// A relation joined again on the same tapes adds nothing.
+		let mut seen = FxHashSet::default();
+
+		// Top down, so that the joins left whole are joined on their own.
+		while let Some((at, columns)) = pending.pop_front() {
+			if !seen.insert((at, columns.clone())) {
+				continue;
+			}
+
+			let room = operands.len() + pending.len() + 2 <= JOIN_OPERANDS;
+
+			match self.join_parts(at) {
+				Some((left, right, inner)) if room => {
+					let (lhs, rhs) = self.operand_columns(left, right, inner, &columns);
+					pending.extend([(left, lhs), (right, rhs)]);
+				}
+				_ => operands.push(JoinOperand {
+					src: plain(at),
+					columns: columns.into(),
+				}),
+			}
+		}
+
+		if operands.len() > 2 {
+			Decision::Join(operands.into())
 		} else {
 			Decision::Sync(plain(a), plain(b), Arc::clone(spec))
 		}
@@ -561,6 +686,7 @@ impl<'f> Emitter<'f> {
 
 				self.compose_chain(&leaves, spec)
 			}
+			Decision::Join(operands) => self.join(operands, built),
 			Decision::Prefixes(src) => self.prefixes(built[src]),
 			Decision::Explicit(src, options, origin) => {
 				self.explicit(built[src], *options, *origin)
@@ -818,6 +944,93 @@ impl<'f> Emitter<'f> {
 		trees[0][leaves.len() - 1]
 	}
 
+	/// The natural join of `operands`, whose nodes are `built`, joined pairwise.
+	/// Each step joins the two parts that share a tape, where two do, whose join
+	/// reads the fewest tapes, then synchronizes the most, then has the smallest
+	/// bound, as operands that read the same tapes reach far fewer pairs of
+	/// states than the bound. The result reads the tapes in order.
+	fn join(&mut self, operands: &[JoinOperand], built: &FxHashMap<Src, ExecId>) -> ExecId {
+		let mut parts: Vec<Joined> = operands
+			.iter()
+			.map(|operand| Joined {
+				node: built[&operand.src],
+				columns: operand.columns.to_vec(),
+			})
+			.collect();
+
+		while parts.len() > 1 {
+			let pairs = (1..parts.len()).flat_map(|j| (0..j).map(move |i| (i, j)));
+			let (i, j) = pairs
+				.min_by_key(|&(i, j)| {
+					let a = &parts[i];
+					let b = &parts[j];
+					let shared = a
+						.columns
+						.iter()
+						.filter(|column| b.columns.contains(column))
+						.count();
+
+					(
+						shared == 0,
+						a.columns.len() + b.columns.len() - shared,
+						Reverse(shared),
+						self.product_cost(a.node, b.node),
+					)
+				})
+				.expect("at least two parts");
+
+			let b = parts.swap_remove(j);
+			let a = parts.swap_remove(i);
+
+			let joined = if self.costs[a.node] <= self.costs[b.node] {
+				self.join_step(&a, &b)
+			} else {
+				self.join_step(&b, &a)
+			};
+
+			parts.push(joined);
+		}
+
+		parts.pop().expect("a join has operands").node
+	}
+
+	/// The natural join of `a` and `b`, `a` on the left.
+	fn join_step(&mut self, a: &Joined, b: &Joined) -> Joined {
+		let position = |tapes: &[usize], column: usize| tapes.iter().position(|&c| c == column);
+		let mut columns: Vec<usize> = a.columns.iter().chain(&b.columns).copied().collect();
+
+		columns.sort_unstable();
+		columns.dedup();
+
+		let pairs = a
+			.columns
+			.iter()
+			.enumerate()
+			.filter_map(|(lhs, &column)| {
+				position(&b.columns, column).map(|rhs| TapePair { lhs, rhs })
+			})
+			.collect();
+
+		let layout = columns
+			.iter()
+			.map(|&column| match position(&a.columns, column) {
+				Some(lhs) => ResultTape {
+					source: Tape::Lhs(lhs),
+					peer: position(&b.columns, column),
+				},
+				None => ResultTape {
+					source: Tape::Rhs(position(&b.columns, column).expect("a tape of b")),
+					peer: None,
+				},
+			})
+			.collect();
+
+		let spec = Arc::new(SyncSpec { pairs, layout });
+		let node = self.sync(a.node, b.node, &spec);
+
+		Joined { node, columns }
+	}
+
 	fn sync(&mut self, a: ExecId, b: ExecId, spec: &Arc<SyncSpec>) -> ExecId {
 		let cost = self.product_cost(a, b);
 		let key = Key::Sync(a, b, Arc::clone(spec));
@@ -1035,9 +1248,10 @@ pub(crate) fn reachable(nodes: &TiVec<ExecId, ExecNode<'_>>, from: ExecId) -> Ti
 
 #[cfg(test)]
 mod tests {
-	use super::{Op, build};
+	use super::{Exec, Op, build};
+	use crate::ids::{ExecId, NodeId};
 	use crate::plan::Annotations;
-	use crate::{Annotation, Automaton, Formula, Options, Order, Plan, Symbol};
+	use crate::{Annotation, Automaton, Formula, Options, Order, Plan, Symbol, Tape};
 
 	/// The empty word.
 	struct Epsilon;
@@ -1130,6 +1344,134 @@ mod tests {
 		}
 
 		(formula, root, inner)
+	}
+
+	/// A chain of `states` final states reading 0 on each of `arity` tapes.
+	struct Chain {
+		states: u32,
+		arity: usize,
+	}
+
+	impl Automaton for Chain {
+		type State = u32;
+
+		fn arity(&self) -> usize {
+			self.arity
+		}
+
+		fn initial_states(&self) -> impl IntoIterator<Item = u32> {
+			[0]
+		}
+
+		fn is_final(&self, _: u32) -> bool {
+			true
+		}
+
+		fn for_each_move(&self, state: u32, mut visit: impl FnMut(&[Symbol], u32)) {
+			if state + 1 < self.states {
+				visit(&vec![Symbol::new(0); self.arity], state + 1);
+			}
+		}
+	}
+
+	/// The natural join of `operands` in a left-deep tree, each with the tapes of
+	/// the result it reads.
+	fn join(formula: &mut Formula, operands: &[(u32, &[usize])]) -> NodeId {
+		let leaf = |formula: &mut Formula, states: u32, arity: usize| {
+			formula
+				.leaf(&Chain { states, arity })
+				.expect("a chain leaf")
+		};
+
+		let (states, columns) = operands[0];
+		let mut root = leaf(formula, states, columns.len());
+		let mut joined = columns.to_vec();
+
+		for &(states, columns) in &operands[1..] {
+			let next = leaf(formula, states, columns.len());
+			let synchronized: Vec<(usize, usize)> = joined
+				.iter()
+				.enumerate()
+				.filter_map(|(i, column)| columns.iter().position(|c| c == column).map(|j| (i, j)))
+				.collect();
+
+			let mut layout: Vec<Tape> = (0..joined.len()).map(Tape::Lhs).collect();
+
+			for (j, column) in columns.iter().enumerate() {
+				if !joined.contains(column) {
+					layout.push(Tape::Rhs(j));
+					joined.push(*column);
+				}
+			}
+
+			root = formula
+				.sync_product(root, next, &synchronized, &layout)
+				.expect("a natural join");
+		}
+
+		formula.node(root).expect("a product term")
+	}
+
+	/// The states of the leaf operands of each sync product of `exec`, `None` for
+	/// other operands.
+	fn joined_leaves(exec: &Exec<'_>) -> Vec<[Option<usize>; 2]> {
+		let states = |id: ExecId| match &exec.nodes[id].op {
+			Op::Leaf(leaf) => Some(leaf.num_states()),
+			_ => None,
+		};
+
+		exec.nodes
+			.iter()
+			.filter_map(|node| match &node.op {
+				Op::Sync(a, b, _) => Some([states(*a), states(*b)]),
+				_ => None,
+			})
+			.collect()
+	}
+
+	#[test]
+	fn cartesian_last() {
+		let mut formula = Formula::new();
+		let root = join(&mut formula, &[(1, &[0]), (2, &[1]), (4, &[0, 2, 3])]);
+		let exec = build(&formula, root, &Annotations::default());
+
+		let Op::Sync(a, b, spec) = &exec.nodes[exec.root].op else {
+			panic!("a product root")
+		};
+
+		let children = [a, b].map(|&child| &exec.nodes[child].op);
+
+		assert!(spec.pairs.is_empty());
+		assert!(
+			children
+				.iter()
+				.any(|op| matches!(op, Op::Sync(_, _, inner) if !inner.pairs.is_empty()))
+		);
+	}
+
+	#[test]
+	fn same_tapes_first() {
+		let mut formula = Formula::new();
+		let root = join(
+			&mut formula,
+			&[(2, &[0, 2]), (2, &[1, 2]), (64, &[0, 1]), (64, &[0, 1])],
+		);
+		let exec = build(&formula, root, &Annotations::default());
+
+		assert!(joined_leaves(&exec).contains(&[Some(64), Some(64)]));
+	}
+
+	#[test]
+	fn more_shared_tapes_first() {
+		let mut formula = Formula::new();
+		let root = join(&mut formula, &[(64, &[0, 1, 2]), (16, &[1, 2]), (2, &[0])]);
+		let exec = build(&formula, root, &Annotations::default());
+
+		assert!(
+			joined_leaves(&exec)
+				.iter()
+				.any(|leaves| leaves.contains(&Some(64)) && leaves.contains(&Some(16)))
+		);
 	}
 
 	#[test]

@@ -428,6 +428,137 @@ fn random_plans_keep_the_answers_of_brute_force() -> Result<(), Error> {
 	Ok(())
 }
 
+/// A relation over some of the variables, which its tapes read in increasing
+/// order.
+struct Operand {
+	tuples: Tuples,
+	negated: bool,
+	vars: Vec<usize>,
+}
+
+impl Operand {
+	fn holds(&self, words: &[Vec<Symbol>]) -> bool {
+		let read: Words = self.vars.iter().map(|&var| words[var].clone()).collect();
+		self.tuples.accepts(&read) != self.negated
+	}
+}
+
+/// A term and the variables that its tapes read, in increasing order.
+struct Prop {
+	term: Term,
+	vars: Vec<usize>,
+}
+
+/// The natural join of `lhs` and `rhs`, each variable read once, a shared one by
+/// the tape of `rhs` if `by_rhs`.
+fn and(formula: &mut Formula, lhs: &Prop, rhs: &Prop, by_rhs: bool) -> Result<Prop, Error> {
+	let mut vars: Vec<usize> = lhs.vars.iter().chain(&rhs.vars).copied().collect();
+	vars.sort_unstable();
+	vars.dedup();
+
+	let position = |prop: &Prop, var: usize| prop.vars.iter().position(|&other| other == var);
+	let synchronized: Vec<(usize, usize)> = lhs
+		.vars
+		.iter()
+		.enumerate()
+		.filter_map(|(i, &var)| position(rhs, var).map(|j| (i, j)))
+		.collect();
+
+	let layout: Vec<Tape> = vars
+		.iter()
+		.map(|&var| match (position(lhs, var), position(rhs, var)) {
+			(Some(_), Some(j)) if by_rhs => Tape::Rhs(j),
+			(Some(i), _) => Tape::Lhs(i),
+			(None, j) => Tape::Rhs(j.expect("a variable of rhs")),
+		})
+		.collect();
+
+	let term = formula.sync_product(lhs.term, rhs.term, &synchronized, &layout)?;
+
+	Ok(Prop { term, vars })
+}
+
+#[test]
+fn random_natural_joins() -> Result<(), Error> {
+	const VARS: usize = 3;
+
+	for seed in 0..SEEDS {
+		let mut rng = StdRng::seed_from_u64(seed);
+		let mut formula = Formula::new();
+		let mut operands = Vec::new();
+		let mut props = Vec::new();
+
+		for _ in 0..rng.random_range(3..=5) {
+			let vars: Vec<usize> = (0..VARS).filter(|_| rng.random_bool(0.5)).collect();
+			if vars.is_empty() {
+				continue;
+			}
+
+			let tuples = Tuples::random(&mut rng, vars.len());
+			let negated = rng.random_bool(0.25);
+			let leaf = formula.leaf_over(&tuples, [SYMBOLS])?;
+
+			let term = if negated {
+				formula.complement(leaf)?
+			} else {
+				leaf
+			};
+
+			props.push(Prop {
+				term,
+				vars: vars.clone(),
+			});
+			operands.push(Operand {
+				tuples,
+				negated,
+				vars,
+			});
+		}
+
+		// Joined in a random tree.
+		while props.len() > 1 {
+			let lhs = props.remove(rng.random_range(0..props.len()));
+			let rhs = props.remove(rng.random_range(0..props.len()));
+			let by_rhs = rng.random_bool(0.5);
+			props.push(and(&mut formula, &lhs, &rhs, by_rhs)?);
+		}
+
+		let Some(root) = props.pop() else {
+			continue;
+		};
+
+		let expected: BTreeSet<Words> = (0..=MAX_LENGTH)
+			.flat_map(|length| universe(VARS, length))
+			.filter(|words| operands.iter().all(|operand| operand.holds(words)))
+			.map(|words| root.vars.iter().map(|&var| words[var].clone()).collect())
+			.collect();
+
+		let bound = formula.leaf_over(&Tuples::bounded(root.vars.len()), [SYMBOLS])?;
+		let bounded = formula.intersection(root.term, bound)?;
+		let view = formula.view(bounded)?;
+		let mut plans = vec![
+			Plan::new(),
+			AllLazy.plan(&view),
+			Heuristic::new().max_states(8).plan(&view),
+		];
+		plans.extend((0..PLANS_PER_FORMULA).map(|_| random_plan(&mut rng, &view)));
+
+		for plan in plans {
+			let options = Options::new().max_states(BUDGET).plan(plan);
+			let Some(outcome) = within_limit(formula.check(bounded, &options)) else {
+				continue;
+			};
+
+			assert_eq!(outcome.is_empty(), expected.is_empty(), "seed {seed}");
+			if let Some(words) = witness_words(&outcome) {
+				assert!(expected.contains(&words), "seed {seed}: witness {words:?}");
+			}
+		}
+	}
+
+	Ok(())
+}
+
 /// The words over {0, 1} of length at least `length` that have 1 at position `index`.
 fn one_at(index: u32, length: u32) -> Tuples {
 	let last = length.max(index + 1);
