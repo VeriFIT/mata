@@ -7458,6 +7458,69 @@ TEST_CASE("mata::nft::Nft::unwind_jumps() on a transducer without jumps or DONT_
 	CHECK(unwound.delta.num_of_transitions() == nft.delta.num_of_transitions());
 }
 
+TEST_CASE("mata::nft::Nft::wind_jumps()") {
+	SECTION("a chain repeating one symbol becomes one jump under RepeatSymbol") {
+		Nft nft{Nft::with_levels({3, {0, 1, 2, 0}}, 4, {0}, {3})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(2, 'a', 3);
+		Nft wound{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(are_equivalent(wound, nft, JumpMode::RepeatSymbol));
+		wound.trim();
+		CHECK(wound.num_of_states() == 2);
+		CHECK(wound.delta.num_of_transitions() == 1);
+		CHECK(wound.contains_jump_transitions());
+		// The jump does not read (a, DONT_CARE, DONT_CARE), so AppendDontCares has nothing to collapse.
+		CHECK(nft.wind_jumps(JumpMode::AppendDontCares).delta.num_of_transitions() == 3);
+	}
+
+	SECTION("a symbol followed by DONT_CARE becomes one jump under AppendDontCares") {
+		Nft nft{Nft::with_levels({3, {0, 1, 2, 0}}, 4, {0}, {3})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, DONT_CARE, 2);
+		nft.delta.add(2, DONT_CARE, 3);
+		Nft wound{nft.wind_jumps(JumpMode::AppendDontCares)};
+		CHECK(are_equivalent(wound, nft, JumpMode::AppendDontCares));
+		wound.trim();
+		CHECK(wound.delta.num_of_transitions() == 1);
+		CHECK(wound.delta.contains(0, 'a', 1));
+		// Under RepeatSymbol, only the DONT_CARE tail collapses.
+		Nft repeated{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(are_equivalent(repeated, nft, JumpMode::RepeatSymbol));
+		repeated.trim();
+		CHECK(repeated.delta.num_of_transitions() == 2);
+	}
+
+	SECTION("a state reached by different symbols is skipped only by the matching one") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(0, 'b', 1);
+		nft.delta.add(1, 'a', 2);
+		const Nft wound{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(are_equivalent(wound, nft, JumpMode::RepeatSymbol));
+		CHECK(wound.delta.contains(0, 'a', 2));
+		CHECK(wound.delta.contains(0, 'b', 1));
+		CHECK(!wound.delta.contains(0, 'a', 1));
+	}
+
+	SECTION("a state reading several symbols is kept") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(1, 'b', 2);
+		const Nft wound{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(wound.delta.num_of_transitions() == 3);
+		CHECK(!wound.contains_jump_transitions());
+	}
+
+	SECTION("NoJump leaves the transducer unchanged") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		CHECK(nft.wind_jumps(JumpMode::NoJump).delta.num_of_transitions() == 2);
+	}
+}
+
 TEST_CASE("mata::nft::Nft::to_nfa_update_copy() flattens exactly as unwind_jumps()") {
 	const OrdVector<Symbol> symbols{'a', 'b'};
 	const auto require_flattened_as_unwound = [&](const Nft& nft, const OrdVector<Symbol>& replacements) {

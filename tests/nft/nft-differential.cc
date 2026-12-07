@@ -1340,6 +1340,32 @@ TEST_CASE("mata::nft differential: lazy jump exploration with cursors numbered o
 	check_lazy_inclusion(3'790, 8, 16, stats);
 }
 
+TEST_CASE("mata::nft differential: wind_jumps() keeps the relation and undoes unwind_jumps()", "[differential]") {
+	size_t num_with_jumps{0};
+	for (unsigned seed{0}; seed < 600; ++seed) {
+		std::mt19937 rng{seed};
+		// At least two levels, so that there are jumps to unwind and chains to collapse.
+		const size_t num_of_levels{2 + seed % 7};
+		const Nft nft{
+			random_nft_with_jumps(rng, 1 + seed % 3, 1 + seed % 3, num_of_levels, seed % 2 == 0, seed % 3 == 0, false)
+		};
+		Nft trimmed{nft};
+		trimmed.trim();
+		if (trimmed.contains_jump_transitions()) { ++num_with_jumps; }
+		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+			INFO("seed " << seed << ", jump mode " << static_cast<int>(jump_mode));
+			CHECK(are_equivalent(nft.wind_jumps(jump_mode), nft, jump_mode));
+			Nft rewound{nft.unwind_jumps({DONT_CARE}, jump_mode).wind_jumps(jump_mode)};
+			CHECK(are_equivalent(rewound, nft, jump_mode));
+			// Each chain unwinding adds is collapsed again, so no added state stays useful.
+			rewound.trim();
+			CHECK(rewound.num_of_states() <= trimmed.num_of_states());
+		}
+	}
+	// The corpus has jumps to unwind and collapse again.
+	CHECK(num_with_jumps > 100);
+}
+
 // A hidden sweep over more seeds; the default run stays fast.
 TEST_CASE("mata::nft differential: lazy jump exploration in a larger sweep", "[.differential-sweep]") {
 	LazyInclusionStats stats{};

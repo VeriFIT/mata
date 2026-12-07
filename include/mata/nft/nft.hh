@@ -913,6 +913,33 @@ class Nft : public Automaton {
 	) const;
 
 	/**
+	 * @brief Collapses chains of transitions into jump transitions, the opposite of @c unwind_jumps_inplace().
+	 *
+	 * A state @c q on a level other than 0 whose transitions all read one symbol @c a into states on later levels of
+	 *  the letter (or on level 0) is skipped: a transition @c p -s-> @c q with @c q on a later level than @c p becomes
+	 *  a jump from @c p to the targets of @c q when
+	 *  - @c JumpMode::RepeatSymbol: @c s is @c a, as the jump repeats its symbol on every level it spans;
+	 *  - @c JumpMode::AppendDontCares: @c a is @c DONT_CARE, as the jump reads @c s and then @c DONT_CARE.
+	 * Whole chains collapse into single jumps. @c JumpMode::NoJump leaves the transducer unchanged. The relation, read
+	 *  with @p jump_mode, stays the same. Skipped states left unreachable stay in the transducer; @c trim() removes
+	 *  them.
+	 *
+	 * @param[in] jump_mode The reading of the jumps to create.
+	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, or an
+	 *  initial or final state has a non-zero level.
+	 */
+	void wind_jumps_inplace(JumpMode jump_mode = JumpMode::RepeatSymbol);
+
+	/**
+	 * @brief Creates a transducer with chains of transitions collapsed into jumps; see @c wind_jumps_inplace().
+	 *
+	 * @param[in] jump_mode The reading of the jumps to create.
+	 * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, or an
+	 *  initial or final state has a non-zero level.
+	 */
+	Nft wind_jumps(JumpMode jump_mode = JumpMode::RepeatSymbol) const;
+
+	/**
 	 * @brief Prints the automaton in DOT format
 	 *
 	 * @param[in] decode_ascii_chars Whether to use ASCII characters for the output.
