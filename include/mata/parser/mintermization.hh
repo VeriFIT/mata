@@ -8,10 +8,11 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string_view>
 
-#include "mata/cudd/cuddObj.hh"
+#include "mata/utils/bdd.hh"
 #include "mata/utils/utils.hh"
 
 #include "inter-aut.hh"
@@ -41,10 +42,11 @@ class Mintermization {
 	using DisjunctStatesPair = std::pair<const FormulaGraph*, const FormulaGraph*>;
 #endif
 
-	Cudd bdd_mng_{}; // Manager of BDDs from lib cubdd, it allocates and manages BDDs.
+	/// Behind a pointer, so that moving this object keeps its BDDs valid.
+	std::unique_ptr<BddManager> bdd_mng_{std::make_unique<BddManager>()};
 	/// The constants, apart from @c symbol_to_bddvar_: a symbol may have the name of a constant, as `a\true` does.
-	BDD true_bdd_{bdd_mng_.bddOne()};
-	BDD false_bdd_{bdd_mng_.bddZero()};
+	BDD true_bdd_{bdd_mng_->one()};
+	BDD false_bdd_{bdd_mng_->zero()};
 	/// The variables of the symbols, by name.
 	utils::StringMap<BDD> symbol_to_bddvar_{};
 	/// The BDDs of the formulas @c graph_to_bdd_nfa() converted, keyed by a serialization of the formula. A formula
@@ -84,7 +86,7 @@ class Mintermization {
 	 * The minterm partition of a sequence of source BDDs together with the incidence between the two.
 	 *
 	 * The minterms are numbered by their position in @c minterms, which is the order in which the refinement
-	 * created them and therefore depends only on the input, not on the addresses CUDD assigned to the nodes.
+	 * created them and therefore depends only on the input.
 	 */
 	struct MintermPartition {
 		/// Minterms of the source BDDs, in creation order.
@@ -197,18 +199,12 @@ class Mintermization {
 	);
 #endif
 
-	/// The manager starts with a small cache, which CUDD grows on demand: allocating and clearing the default one
-	///  dominates the mintermization of a small automaton.
-	Mintermization() : bdd_mng_(0, 0, CUDD_UNIQUE_SLOTS, INITIAL_CACHE_SLOTS) {}
+	Mintermization() = default;
 	// A copy would keep pointers to the keys of the original's maps in @c added_symbols_ and @c added_formulas_.
 	Mintermization(const Mintermization&) = delete;
 	Mintermization& operator=(const Mintermization&) = delete;
 	Mintermization(Mintermization&&) = default;
-	// An assignment would replace the manager first, freeing the old one, and then release the old BDDs through it.
 	Mintermization& operator=(Mintermization&&) = delete;
-
-  private:
-	static constexpr unsigned INITIAL_CACHE_SLOTS{4'096};
 };
 
 } // namespace mata

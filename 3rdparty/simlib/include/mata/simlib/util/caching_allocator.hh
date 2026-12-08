@@ -96,10 +96,10 @@ private:
 
 public:
 
-    __attribute__((unused)) explicit CachingArrayAllocator(size_t size) : store_(), size_(size), byteSize_(size*sizeof(T)),
+    [[maybe_unused]] explicit CachingArrayAllocator(size_t size) : store_(), size_(size), byteSize_(size*sizeof(T)),
 		initializer_([](T*){}) {}
 
-    __attribute__((unused)) CachingArrayAllocator(size_t size, Initializer initializer) : store_(), size_(size),
+    [[maybe_unused]] CachingArrayAllocator(size_t size, Initializer initializer) : store_(), size_(size),
 		byteSize_(size*sizeof(T)), initializer_(initializer) {}
 
 	~CachingArrayAllocator() {

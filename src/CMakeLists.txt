@@ -24,9 +24,7 @@ file (GLOB_RECURSE MATA_HEADERS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include
 
 # Static unless `BUILD_SHARED_LIBS` is on. The third-party objects go into libmata in both cases, so libmata is the only
 #  library to install and export.
-add_library (
-	libmata ${MATA_SOURCES} "${MATA_CONFIG_CC}" $<TARGET_OBJECTS:cudd> $<TARGET_OBJECTS:simlib> $<TARGET_OBJECTS:re2>
-)
+add_library (libmata ${MATA_SOURCES} "${MATA_CONFIG_CC}" $<TARGET_OBJECTS:simlib> $<TARGET_OBJECTS:re2>)
 
 # Same spelling for `add_subdirectory()`/`FetchContent` consumers and for `find_package(mata)` ones.
 add_library (mata::libmata ALIAS libmata)
@@ -48,7 +46,7 @@ if (MATA_LIBRARY_TYPE STREQUAL "SHARED_LIBRARY")
 	set_target_properties (
 		libmata PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
 	)
-	# CUDD and simlib types are part of Mata's public headers; RE2 is not. Keep the bundled RE2 out of the dynamic
+	# Simlib types are part of Mata's public headers; RE2 is not. Keep the bundled RE2 out of the dynamic
 	#  symbol table so that it cannot interpose on (or be interposed by) another RE2 in the same process.
 	if (APPLE)
 		set (MATA_SYMBOL_FILE "${CMAKE_CURRENT_SOURCE_DIR}/libmata.exp")
@@ -68,7 +66,7 @@ endif ()
 find_package (Threads REQUIRED)
 target_link_libraries (libmata PRIVATE Threads::Threads)
 
-target_link_libraries (libmata PUBLIC cudd_headers simlib_headers)
+target_link_libraries (libmata PUBLIC simlib_headers)
 
 if (MATA_USE_MIMALLOC AND EMSCRIPTEN)
 	# The allocator is a property of the whole module, so every link that consumes libmata selects it.
@@ -90,8 +88,7 @@ target_include_directories (
 	#  path outside the install prefix (e.g. a separate Nix `dev` output).
 	PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include> $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>
 	# we need to add include files from the libraries
-	PRIVATE $<TARGET_PROPERTY:cudd,INTERFACE_INCLUDE_DIRECTORIES>
-			$<TARGET_PROPERTY:simlib,INTERFACE_INCLUDE_DIRECTORIES>
+	PRIVATE $<TARGET_PROPERTY:simlib,INTERFACE_INCLUDE_DIRECTORIES>
 			$<TARGET_PROPERTY:re2,INTERFACE_INCLUDE_DIRECTORIES>
 )
 

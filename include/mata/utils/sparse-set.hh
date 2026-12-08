@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <ranges>
@@ -75,9 +76,9 @@ template <typename Number> class SparseSet {
 
 	const_iterator begin() const { return dense_.begin(); }
 
-	iterator end() { return dense_.begin() + static_cast<long>(size_); }
+	iterator end() { return dense_.begin() + static_cast<std::ptrdiff_t>(size_); }
 
-	const_iterator end() const { return dense_.begin() + static_cast<long>(size_); }
+	const_iterator end() const { return dense_.begin() + static_cast<std::ptrdiff_t>(size_); }
 
 	size_t size() const { return size_; }
 	size_t domain_size() const { return domain_size_; }
@@ -181,7 +182,7 @@ template <typename Number> class SparseSet {
 	explicit SparseSet(const BoolVector& bv) {
 		reserve(bv.size());
 		for (size_t i = 0; i < bv.size(); i++) {
-			if (bv[i]) { insert(i); }
+			if (bv[i]) { insert(static_cast<Number>(i)); }
 		}
 		MATA_ASSERT(consistent());
 	}
@@ -316,7 +317,7 @@ template <typename Number> class SparseSet {
 	}
 
 	void sort() {
-		std::sort(dense_.begin(), dense_.begin() + static_cast<long>(size_));
+		std::sort(dense_.begin(), dense_.begin() + static_cast<std::ptrdiff_t>(size_));
 		for (size_t i = 0; i < size_; ++i) { sparse_[dense_[i]] = static_cast<Number>(i); }
 
 		MATA_ASSERT(consistent());

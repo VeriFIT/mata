@@ -321,18 +321,27 @@ class SmallOrdVector {
 		buffer_.block_ = block;
 		mark_heap();
 	}
+	/// Copies the object representation of a @c Buffer.
+	static void copy_buffer(Buffer* const target, const Buffer* const source) noexcept {
+		// __builtin_memcpy, not std::memcpy: under _FORTIFY_SOURCE, a set whose tail padding holds an entry's
+		//  [[no_unique_address]] key gets no static object size, and the copy becomes a __memcpy_chk call. MSVC has
+		//  neither the builtin nor the fortified copy.
+#if defined(__GNUC__) || defined(__clang__)
+		__builtin_memcpy(target, source, sizeof(Buffer));
+#else
+		std::memcpy(target, source, sizeof(Buffer));
+#endif
+	}
 	void steal(SmallOrdVector& other) noexcept {
 		// `Buffer` is an implicit-lifetime type, so copying its object representation is well-defined regardless of
 		//  which member is active, and it does not inspect bytes past the active representation.
-		// __builtin_memcpy, not std::memcpy: under _FORTIFY_SOURCE, a set whose tail padding holds an entry's
-		//  [[no_unique_address]] key gets no static object size, and the copy becomes a __memcpy_chk call.
-		__builtin_memcpy(&buffer_, &other.buffer_, sizeof(buffer_));
+		copy_buffer(&buffer_, &other.buffer_);
 		size_ = other.size_;
 		other.size_ = 0;
 		// Reset the bytes too: GCC otherwise reads the stale block while destroying a moved-from set. Do not
 		//  assign the union: a trivially copyable Key with a const member deletes its assignment.
 		const Buffer empty{};
-		__builtin_memcpy(&other.buffer_, &empty, sizeof(empty));
+		copy_buffer(&other.buffer_, &empty);
 	}
 	/// Replace the content with the sorted, duplicate-free @p keys, which must not alias this set.
 	void assign_sorted(const std::span<const Key> keys) {

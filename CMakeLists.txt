@@ -36,8 +36,8 @@ project (
 	libMATA
 	VERSION ${MATA_VERSION}
 	DESCRIPTION "A fast and simple automata library"
-	LANGUAGES C CXX
-) # C is needed for CUDD
+	LANGUAGES CXX
+)
 
 if (EXISTS "${PROJECT_SOURCE_DIR}/VERSION")
 	set_property (
@@ -74,7 +74,15 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_VERSION VER
 			"Mata requires Clang >= 18 (found ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}) for C++23. "
 			"Note AppleClang version numbers differ from upstream LLVM."
 	)
+elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19.44)
+	message (FATAL_ERROR "Mata requires MSVC >= 19.44, Visual Studio 2022 17.14 (found ${CMAKE_CXX_COMPILER_VERSION}).")
 endif ()
+
+# Standard conformance (two-phase lookup, a truthful `__cplusplus`, the conforming preprocessor), UTF-8 sources, and
+#  object files beyond the default limit of 2^16 sections.
+add_compile_options ("$<$<CXX_COMPILER_ID:MSVC>:/permissive-;/Zc:__cplusplus;/Zc:preprocessor;/utf-8;/bigobj>")
+# <windows.h>, which RE2 includes, otherwise defines `min` and `max` macros that break `std::numeric_limits<T>::max()`.
+add_compile_definitions ("$<$<PLATFORM_ID:Windows>:NOMINMAX>")
 
 # Whether the standard library implements std::generator. Written into the installed `mata/config.hh`: the layout of
 #  the exported `mata::utils::LazyGenerator` depends on it, so a consumer must see the value the library was built
@@ -121,7 +129,13 @@ option (MATA_ENABLE_IPO "Build Mata with interprocedural (link-time) optimizatio
 #  reaches `mataTargets.cmake` and therefore no consumer of an installed Mata inherits it.
 option (MATA_ARCH_NATIVE "Optimize for the architecture of the building machine (local use only)" OFF)
 
-option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" ON)
+# Off on Windows: mimalloc cannot replace the allocator of a static library there.
+if (WIN32)
+	set (MATA_USE_MIMALLOC_DEFAULT OFF)
+else ()
+	set (MATA_USE_MIMALLOC_DEFAULT ON)
+endif ()
+option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" ${MATA_USE_MIMALLOC_DEFAULT})
 if (MATA_USE_MIMALLOC
 	AND EMSCRIPTEN
 	AND MATA_SANITIZE MATCHES "(^|,)address(,|$)"
@@ -359,7 +373,7 @@ function (mata_add_optimizations TARGET)
 endfunction ()
 
 # Registering the install rules unconditionally means a `FetchContent`/`add_subdirectory()` consumer
-#  installs libmata and the Mata, CUDD and simlib headers along with its own artefacts.
+#  installs libmata and the Mata and simlib headers along with its own artefacts.
 if (CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
 	set (MATA_INSTALL_DEFAULT ON)
 else ()
@@ -424,6 +438,9 @@ if (CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
 			list (APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/contrib)
 			get_target_property (catch2_includes Catch2 INTERFACE_INCLUDE_DIRECTORIES)
 			target_include_directories (Catch2 SYSTEM INTERFACE ${catch2_includes})
+			# The standard of the tests: a compiler defaulting to an older one (MSVC: C++14) would otherwise build
+			#  Catch2 without the std::string_view support its headers declare to the tests.
+			target_compile_features (Catch2 PUBLIC cxx_std_23)
 		endif ()
 		include (Catch) # Adds Catch2::Catch2WithMain and Catch2::Catch2
 	endif ()
@@ -433,30 +450,42 @@ endif ()
 # -fPIC, needed for python binding
 set (CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Common warnings compiler flags.
-set (
-	MATA_COMMON_WARNINGS
-	-Wextra
-	-Wall
-	-Wfloat-equal
-	-Wctor-dtor-privacy
-	-Weffc++
-	-Woverloaded-virtual
-	-Wold-style-cast
-	-Wunused-parameter
-	-Wsign-compare
-	-Wpedantic
-	-Wconversion
-	-Wsign-conversion
-	-Wreturn-type
-)
-# Clang-specific warnings compiler flags.
-set (MATA_CLANG_WARNINGS -Winconsistent-missing-override -Wgnu-anonymous-struct -Wnested-anon-types -Wno-system-headers)
+if (MSVC)
+	# MSVC and clang-cl. C4068: the vendored headers carry `#pragma GCC diagnostic`.
+	set (MATA_COMMON_WARNINGS /W4 /wd4068)
+	set (MATA_CLANG_WARNINGS)
+	if (MATA_WERROR)
+		message ("-- Treating warnings in mata as errors")
+		list (APPEND MATA_COMMON_WARNINGS /WX)
+	endif ()
+else ()
+	# Common warnings compiler flags.
+	set (
+		MATA_COMMON_WARNINGS
+		-Wextra
+		-Wall
+		-Wfloat-equal
+		-Wctor-dtor-privacy
+		-Weffc++
+		-Woverloaded-virtual
+		-Wold-style-cast
+		-Wunused-parameter
+		-Wsign-compare
+		-Wpedantic
+		-Wconversion
+		-Wsign-conversion
+		-Wreturn-type
+	)
+	# Clang-specific warnings compiler flags.
+	set (MATA_CLANG_WARNINGS -Winconsistent-missing-override -Wgnu-anonymous-struct -Wnested-anon-types
+							 -Wno-system-headers
+	)
 
-# Set whether to treat warnings as errors.
-if (MATA_WERROR)
-	message ("-- Treating warnings in mata as errors")
-	list (APPEND MATA_COMMON_WARNINGS -Werror)
+	# Set whether to treat warnings as errors.
+	if (MATA_WERROR)
+		message ("-- Treating warnings in mata as errors")
+		list (APPEND MATA_COMMON_WARNINGS -Werror)
+	endif ()
 endif ()
 
 # Attach Mata's warning flags to a target in every build configuration.
@@ -485,14 +514,13 @@ find_package (Git QUIET)
 add_subdirectory (src)
 add_subdirectory (3rdparty/re2 EXCLUDE_FROM_ALL)
 add_subdirectory (3rdparty/simlib EXCLUDE_FROM_ALL)
-add_subdirectory (3rdparty/cudd EXCLUDE_FROM_ALL)
 
 # The bundled sources end up inside `libmata.a` as plain objects, so they stay invisible to the
 #  sanitizers unless they are instrumented here too; mata exercises them through its own API, and an
 #  uninstrumented object is a hole in exactly the coverage the sanitizers job exists to provide. Only
 #  the sanitizer flags are shared: warnings and the other optimization toggles remain upstream's call.
 if (NOT MATA_SANITIZE STREQUAL "")
-	foreach (MATA_BUNDLED re2 simlib cudd)
+	foreach (MATA_BUNDLED re2 simlib)
 		target_compile_options (${MATA_BUNDLED} PRIVATE ${MATA_SANITIZE_FLAGS})
 	endforeach ()
 endif ()
@@ -515,7 +543,7 @@ if (MATA_INSTALL)
 	include (CMakePackageConfigHelpers)
 
 	install (
-		TARGETS libmata cudd_headers simlib_headers
+		TARGETS libmata simlib_headers
 		EXPORT mataTargets
 		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 		LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}

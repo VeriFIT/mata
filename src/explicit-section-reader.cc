@@ -128,13 +128,12 @@ std::optional<size_t> mata::parser::StateNameMap::number_of(const std::string_vi
 	return static_cast<size_t>(number);
 }
 
-std::optional<mata::parser::StateNameMap::State> mata::parser::StateNameMap::find(const std::string_view name) {
+mata::parser::StateNameMap::State mata::parser::StateNameMap::find(const std::string_view name) {
 	if (const std::optional<size_t> number{number_of(name)}) {
-		if (*number < numbered_.size() && numbered_[*number] != NO_STATE) { return numbered_[*number]; }
-		return std::nullopt;
+		return *number < numbered_.size() ? numbered_[*number] : NO_STATE;
 	}
 	if (const auto it{others_.find(name)}; it != others_.end()) { return it->second; }
-	return std::nullopt;
+	return NO_STATE;
 }
 
 void mata::parser::StateNameMap::insert(const std::string_view name, const State state) {

@@ -23,6 +23,7 @@
 #include <unordered_set>
 
 using namespace mata::nfa;
+using mata::BDD;
 using mata::Symbol;
 using mata::nfa::Nfa;
 
@@ -160,7 +161,9 @@ std::optional<Nfa> read_explicit_nfa(
 	Nfa aut;
 	// See builder::construct(): a name mapped by the caller allocates its state, a new name skips the mapped states.
 	const auto get_state{[&](const std::string_view name) {
-		if (const std::optional<State> state{state_names.find(name)}) { return aut.add_state(*state); }
+		if (const State state{state_names.find(name)}; state != mata::parser::StateNameMap::NO_STATE) {
+			return aut.add_state(state);
+		}
 		const State state{aut.add_state(state_names.new_state(aut.num_of_states()))};
 		state_names.insert(name, state);
 		return state;
@@ -445,7 +448,9 @@ std::optional<BitvectorAutomaton> builder::BitvectorNfaReader::Impl::parse(
 	aut.state_map = state_map;
 	mata::parser::StateNameMap& state_names{*aut.state_names};
 	const auto get_state{[&](const std::string_view name) {
-		if (const std::optional<State> state{state_names.find(name)}) { return aut.nfa.add_state(*state); }
+		if (const State state{state_names.find(name)}; state != mata::parser::StateNameMap::NO_STATE) {
+			return aut.nfa.add_state(state);
+		}
 		const State state{aut.nfa.add_state(state_names.new_state(aut.nfa.num_of_states()))};
 		state_names.insert(name, state);
 		return state;
@@ -526,7 +531,7 @@ std::optional<BitvectorAutomaton> builder::BitvectorNfaReader::Impl::parse(
 					if (!bdd.has_value()) { return std::nullopt; }
 					predicate =
 						formula_predicates
-							.emplace(*formula_text, bdd->IsZero() ? std::nullopt : std::optional{predicate_of(*bdd)})
+							.emplace(*formula_text, bdd->is_zero() ? std::nullopt : std::optional{predicate_of(*bdd)})
 							.first;
 				}
 				// Mintermization drops a transition over an unsatisfiable predicate before construct() sees it, and
@@ -585,7 +590,7 @@ builder::BitvectorNfaReader::Read builder::BitvectorNfaReader::add(
 	try {
 		for (const auto& transition : inter_aut.transitions) {
 			const BDD bdd{impl_->mintermization.graph_to_bdd_nfa(inter_aut.get_symbol_part_of_transition(transition))};
-			if (!bdd.IsZero()) { impl_->predicate_of(bdd); }
+			if (!bdd.is_zero()) { impl_->predicate_of(bdd); }
 		}
 	} catch (...) {
 		// A malformed later transition throws after the earlier ones were added.
@@ -632,7 +637,7 @@ std::vector<Nfa> builder::BitvectorNfaReader::build(Alphabet* alphabet) {
 				const BDD bdd{
 					impl_->mintermization.graph_to_bdd_nfa(inter_aut.get_symbol_part_of_transition(transition))
 				};
-				if (bdd.IsZero()) { continue; }
+				if (bdd.is_zero()) { continue; }
 				// The symbol part checked the target to be a single state.
 				const FormulaNode target{transition.second.children()[1].node()};
 				for (const size_t minterm : partition.minterms_of_source[impl_->predicate_index.at(bdd)]) {
@@ -667,9 +672,8 @@ std::vector<Nfa> builder::BitvectorNfaReader::build(Alphabet* alphabet) {
 			size_t num_of_mapped_states{0};
 			for (size_t local{0}; local < num_of_states; ++local) {
 				const std::string& name{local_names[local]};
-				const std::optional<State> mapped{names->find(name)};
-				if (mapped.has_value()) {
-					mapped_states[local] = *mapped;
+				if (const State mapped{names->find(name)}; mapped != mata::parser::StateNameMap::NO_STATE) {
+					mapped_states[local] = mapped;
 				} else {
 					const State added{names->new_state(num_of_mapped_states)};
 					names->insert(name, added);
@@ -707,8 +711,8 @@ std::vector<Nfa> builder::BitvectorNfaReader::build(Alphabet* alphabet) {
 				break;
 			case StateFormula::Kind::States:
 				for (const std::string& name : aut.final.names) {
-					if (const std::optional<State> state{state_names.find(name)}) {
-						nfa.final.insert(nfa.add_state(*state));
+					if (const State state{state_names.find(name)}; state != mata::parser::StateNameMap::NO_STATE) {
+						nfa.final.insert(nfa.add_state(state));
 					} else {
 						const State added{nfa.add_state(state_names.new_state(nfa.num_of_states()))};
 						state_names.insert(name, added);

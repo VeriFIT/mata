@@ -8,7 +8,12 @@
 #include "mata/utils/assert.hh"
 
 #include <algorithm>
+#include <cstdint>
 #include <ranges>
+#include <variant>
+#include <vector>
+
+using mata::BDD;
 
 // TODO(afa): Re-add the alternating automata support. The AFA code is kept, but not compiled: `MATA_AFA_SUPPORT` is
 //  never defined.
@@ -65,7 +70,7 @@ void mata::Mintermization::trans_to_bdd_nfa(const IntermediateAut& aut) {
 		// Foreach transition create a BDD
 		const FormulaGraphView symbol_part{aut.get_symbol_part_of_transition(trans)};
 		const BDD bdd = graph_to_bdd_nfa(symbol_part);
-		if (bdd.IsZero()) { continue; }
+		if (bdd.is_zero()) { continue; }
 		add_source_bdd(bdd);
 		trans_to_bddvar_[&symbol_part.node()] = bdd;
 	}
@@ -104,11 +109,11 @@ void mata::Mintermization::trans_to_bdd_afa(const IntermediateAut& aut) {
 		for (const auto& [disjunct_lhs, disjunct_rhs] : lhs_to_disjuncts_and_states_[&formula_node]) {
 			// create bdd for the whole disjunct
 			const auto bdd = (disjunct_lhs == disjunct_rhs) ? // disjunct contains only states
-								 OptionalBdd(bdd_mng_.bddOne())
+								 OptionalBdd(bdd_mng_->one())
 															: // transition from state to states -> add true as symbol
 								 graph_to_bdd_afa(*disjunct_lhs);
 			MATA_ASSERT(bdd.type == OptionalBdd::Type::BddE);
-			if (bdd.val.IsZero()) { continue; }
+			if (bdd.val.is_zero()) { continue; }
 			trans_to_bddvar_[disjunct_lhs] = bdd.val;
 			add_source_bdd(bdd.val);
 		}
@@ -117,7 +122,7 @@ void mata::Mintermization::trans_to_bdd_afa(const IntermediateAut& aut) {
 #endif
 
 std::unordered_set<BDD> mata::Mintermization::compute_minterms(const std::unordered_set<BDD>& source_bdds) const {
-	std::unordered_set<BDD> stack{bdd_mng_.bddOne()};
+	std::unordered_set<BDD> stack{bdd_mng_->one()};
 	for (const BDD& b : source_bdds) {
 		std::unordered_set<BDD> next;
 		/**
@@ -126,8 +131,8 @@ std::unordered_set<BDD> mata::Mintermization::compute_minterms(const std::unorde
 		 * in copy of this function and this one keep clean and straightforward.
 		 */
 		for (const auto& minterm : stack) {
-			if (BDD const b1 = minterm * b; !b1.IsZero()) { next.insert(b1); }
-			if (BDD const b0 = minterm * !b; !b0.IsZero()) { next.insert(b0); }
+			if (BDD const b1 = minterm * b; !b1.is_zero()) { next.insert(b1); }
+			if (BDD const b0 = minterm * !b; !b0.is_zero()) { next.insert(b0); }
 		}
 		stack = next;
 	}
@@ -139,7 +144,7 @@ mata::Mintermization::MintermPartition
 	mata::Mintermization::compute_minterms_with_incidence(const std::vector<BDD>& source_bdds) const {
 	if (source_bdds.empty()) {
 		return {
-			.minterms = std::vector<BDD>{bdd_mng_.bddOne()}, .minterms_of_source = std::vector<std::vector<size_t>>{}
+			.minterms = std::vector<BDD>{bdd_mng_->one()}, .minterms_of_source = std::vector<std::vector<size_t>>{}
 		};
 	}
 
@@ -170,7 +175,7 @@ mata::Mintermization::MintermPartition
 	};
 
 	std::vector<Region> current;
-	current.push_back({bdd_mng_.bddOne(), make_incidence()});
+	current.push_back({bdd_mng_->one(), make_incidence()});
 
 	// Refinement loop. Two Leq tests per (region, source) pair: a region is usually disjoint from the source or
 	//  inside it, and only a region that properly overlaps it pays for the two products. Disjointness is tested
@@ -192,14 +197,14 @@ mata::Mintermization::MintermPartition
 				set_bit(next.back().incidence, i);
 				continue;
 			}
-			if (const BDD b1 = region.value * source; !b1.IsZero()) {
+			if (const BDD b1 = region.value * source; !b1.is_zero()) {
 				auto new_incidence = region.incidence;
 				set_bit(new_incidence, i);
 				next.push_back({b1, std::move(new_incidence)});
 			}
 
 			// Negative child: outside source (incidence unchanged, moved: last use of the region)
-			if (const BDD b0 = region.value * not_source; !b0.IsZero()) {
+			if (const BDD b0 = region.value * not_source; !b0.is_zero()) {
 				next.push_back({b0, std::move(region.incidence)});
 			}
 		}
@@ -269,7 +274,7 @@ mata::Mintermization::OptionalBdd mata::Mintermization::graph_to_bdd_afa(const F
 const BDD& mata::Mintermization::symbol_bdd(const std::string_view name, const std::optional<bool> constant) {
 	if (constant.has_value()) { return *constant ? true_bdd_ : false_bdd_; }
 	if (const auto it{symbol_to_bddvar_.find(name)}; it != symbol_to_bddvar_.end()) { return it->second; }
-	const auto it{symbol_to_bddvar_.emplace(name, bdd_mng_.bddVar()).first};
+	const auto it{symbol_to_bddvar_.emplace(name, bdd_mng_->new_var()).first};
 	added_symbols_.push_back(&it->first);
 	return it->second;
 }
@@ -332,7 +337,7 @@ BDD mata::Mintermization::convert_graph_to_bdd_nfa(const FormulaGraphView graph)
 				node.name(),
 				node.is_true() ? std::optional{true} : (node.is_false() ? std::optional{false} : std::nullopt)
 			)};
-			// The negations of the operand, folded in, spare a reassignment each; BDD has no move.
+			// The negations of the operand, folded in, spare a reassignment each.
 			bool negated{false};
 			for (; i + 1 < entries.size() && entries[i + 1].node.is_neg(); ++i) { negated = !negated; }
 			if (negated) {

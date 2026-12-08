@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <mutex>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -165,14 +164,10 @@ std::vector<Nfa> parse_nfas(const std::string_view text, mata::Alphabet& alphabe
 	auto bitvector_nfas = std::vector<Nfa>();
 	auto is_bitvector = std::vector<bool>(sections.size(), false);
 	{
-		auto cudd_lock = std::unique_lock<std::mutex>();
 		auto reader = std::optional<mata::nfa::builder::BitvectorNfaReader>();
 		for (std::size_t i = 0; i < sections.size(); ++i) {
 			if (sections[i].type != "NFA-bits") { continue; }
-			if (!reader.has_value()) {
-				cudd_lock = std::unique_lock(detail::cudd_mutex());
-				reader.emplace();
-			}
+			if (!reader.has_value()) { reader.emplace(); }
 			is_bitvector[i] = reader->add(sections[i].text) != mata::nfa::builder::BitvectorNfaReader::Read::Rejected;
 		}
 		if (reader.has_value()) { bitvector_nfas = reader->build(); }

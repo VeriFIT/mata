@@ -26,8 +26,13 @@ TEST_CASE("mata::utils::SmallOrdVector stores a single target inline") {
 	STATIC_CHECK(Set::inline_capacity == 1);
 	STATIC_CHECK(sizeof(Set) == 16);
 	STATIC_CHECK(SmallOrdVector<std::uint32_t>::inline_capacity == 2);
+#ifdef _MSC_VER
+	// The MSVC ABI never places a member in the tail padding of another, not even with `msvc::no_unique_address`.
+	STATIC_CHECK(sizeof(mata::nfa::SymbolPost) == 24);
+#else
 	// `symbol` fills the tail padding of the inline target set.
 	STATIC_CHECK(sizeof(mata::nfa::SymbolPost) == 16);
+#endif
 
 	Set set{};
 	CHECK(set.empty());
