@@ -38,11 +38,18 @@ Nft minimize_brzozowski(const Nft& aut);
 /**
  * Complement implemented by determinization, adding sink state and making automaton complete. Then it adds final states
  *  which were non-final in the original automaton.
+ *
+ * Jumps are read under @c JumpMode::RepeatSymbol and DONT_CARE as every symbol of @p symbols, as by
+ *  @c Nft::unwind_jumps(), but without unwinding them. The result is complete over @p symbols, so it keeps a state on
+ *  every level of a jump where another symbol leaves the jump; where none does, it reads the run as one jump.
  * @param[in] aut Automaton to be complemented.
- * @param[in] symbols Symbols needed to make the automaton complete.
+ * @param[in] symbols Symbols needed to make the automaton complete. A @c DONT_CARE among other symbols stands for any
+ *  of them and is no letter of its own.
  * @param[in] minimize_during_determinization Whether the determinized automaton is computed by (Brzozowski)
  * minimization.
  * @return Complemented automaton.
+ * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level
+ *  nor level 0.
  */
 Nft complement_classical(
 	const Nft& aut, const utils::OrdVector<Symbol>& symbols, bool minimize_during_determinization = false
@@ -54,7 +61,7 @@ Nft complement_classical(
  * @param[in] smaller Automaton which language should be included in the bigger one.
  * @param[in] bigger Automaton which language should include the smaller one.
  * @param[in] alphabet Alphabet of both automata (it is computed automatically, but it is more efficient to set it if
- *  you have it).
+ *  you have it). A @c DONT_CARE among other symbols stands for any of them and is no letter of its own.
  * @param[out] cex A potential counterexample word which breaks inclusion
  * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
  *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence
@@ -62,7 +69,8 @@ Nft complement_classical(
  * @return True if smaller language is included, i.e., if the final intersection of smaller complement of bigger is
  * empty.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool is_included_naive(
 	const Nft& smaller,
@@ -82,8 +90,8 @@ bool is_included_naive(
  *  @c is_included_antichains_unwound().
  * @param[in] smaller Automaton which language should be included in the bigger one
  * @param[in] bigger Automaton which language should include the smaller one
- * @param[in] alphabet Alphabet whose symbols replace @c DONT_CARE; @c nullptr for the symbols of both automata
- *  without @c DONT_CARE.
+ * @param[in] alphabet Alphabet whose symbols replace @c DONT_CARE (a @c DONT_CARE among them is no replacement of its
+ *  own); @c nullptr for the symbols of both automata without @c DONT_CARE.
  * @param[out] cex A potential counterexample word which breaks inclusion, one symbol per level. When the jumps are
  *  explored lazily, the positions of @c cex->path inside a jump hold @c Limits::max_state.
  * @param[out] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
@@ -92,7 +100,8 @@ bool is_included_naive(
  * @return True if smaller language is included, i.e., if the final intersection of smaller complement of bigger is
  * empty.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool is_included_antichains(
 	const Nft& smaller,
@@ -107,15 +116,16 @@ bool is_included_antichains(
  *  inclusion on the results; the reference for @c is_included_antichains().
  * @param[in] smaller Automaton which language should be included in the bigger one
  * @param[in] bigger Automaton which language should include the smaller one
- * @param[in] alphabet Alphabet whose symbols replace @c DONT_CARE; @c nullptr for the symbols of both automata
- *  without @c DONT_CARE.
+ * @param[in] alphabet Alphabet whose symbols replace @c DONT_CARE (a @c DONT_CARE among them is no replacement of its
+ *  own); @c nullptr for the symbols of both automata without @c DONT_CARE.
  * @param[out] cex A potential counterexample word which breaks inclusion, and a path through the unwound @p smaller.
  * @param[out] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)
  *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence
  *  of @c DONT_CARE.
  * @return True if smaller language is included.
  * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
- *  that is out of range, or assigns a non-zero level to an initial or final state.
+ *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state
+ *  with a nonzero level reaching neither a higher level nor level 0.
  */
 bool is_included_antichains_unwound(
 	const Nft& smaller,
@@ -136,10 +146,17 @@ bool is_universal_naive(const Nft& aut, const Alphabet& alphabet, Run* cex);
 
 /**
  * Universality checking based on subset construction with antichain.
+ *
+ * Jumps are read under @c JumpMode::RepeatSymbol and DONT_CARE as every symbol of @p alphabet, as by
+ *  @c Nft::unwind_jumps(), but without unwinding them: a subset of positions inside jumps moves in one step to the
+ *  level where the nearest of them ends.
  * @param[in] aut Automaton which universality is checked
- * @param[in] alphabet Alphabet of the automaton
+ * @param[in] alphabet Alphabet of the automaton. A @c DONT_CARE among other symbols stands for any of them and is no
+ *  letter of its own.
  * @param[out] cex Counterexample word which eventually breaks the universality
  * @return True if the automaton is universal, otherwise false.
+ * @throw std::invalid_argument when a transition out of a state with a nonzero level reaches neither a higher level
+ *  nor level 0.
  */
 bool is_universal_antichains(const Nft& aut, const Alphabet& alphabet, Run* cex);
 
@@ -380,11 +397,18 @@ Nft compose_general_reference(
  * @brief The general composition by a direct traversal of the aligned configurations of the two NFTs.
  *
  * Builds a result with the relation of @c compose_general_reference(), EPSILON included, without padding copies of the
- * operands: an operand reads its own levels and waits on the others, and a jump transition is read level by level.
+ * operands: an operand reads its own levels and waits on the others.
  *  It covers operands whose transitions all go to a later level of the round or end it, under every @p jump_mode,
  *  with more than one aligned level. DONT_CARE matches every symbol of the other operand, EPSILON included, as in
  *  @c product() (#561); an operand the pipeline inserts no level into may choose its jump again inside it under
  *  @c JumpMode::RepeatSymbol and @c JumpMode::NoJump, as @c product() lets it.
+ *
+ * Once an operand has a jump spanning many aligned levels, a jump is not read level by level: where the operands stay
+ *  inside their jumps or wait for their next level, the composition goes on at once to the next level where anything
+ *  can change. Under @c JumpMode::RepeatSymbol and @c JumpMode::AppendDontCares, a run of levels with a single move
+ *  each becomes one result jump transition as far as it emits what such a jump reads, so a longer jump costs no more
+ *  result states. Under @c JumpMode::NoJump, the result has no jump transitions: such a run gets a state per level.
+ *  Operands with shorter jumps only, or none, are read level by level, which is cheaper for them.
  *
  * @return The composition, or @c std::nullopt for operands outside that domain.
  * @throws std::invalid_argument When the request is invalid, as @c compose_general().
@@ -409,21 +433,24 @@ std::optional<Nft> compose_general_direct(
  *  - levels of `lhs` after its synchronization level
  *  - levels of `rhs` after its synchronization level
  *
- * A jump transition is read lazily, one level at a time: the jumps of a symbol post share a cursor per level they cover
- *  after their first one, which reads the symbol of the jump under @c JumpMode::RepeatSymbol and DONT_CARE under
- *  @c JumpMode::AppendDontCares, and a configuration of the composition pairs such cursors as it pairs states. A level
- *  inside a jump thus synchronizes on the symbol the jump reads there. The operands are not copied, and DONT_CARE is
- *  not spelled out. Under @c JumpMode::RepeatSymbol, an EPSILON transition between two zero-level states is a whole
- *  round of EPSILON, as under @c JumpMode::NoJump.
+ * A jump transition is read without unwinding it. The levels of an operand before its synchronization level, and those
+ *  after it, are consecutive levels of the result, so a jump that stays among either is read in one step and copied
+ *  into one jump of the result. A jump that covers the synchronization level after its first level, or the level
+ *  after it, is read through a cursor of its symbol post on each of these two levels, which reads the symbol of the
+ *  jump under @c JumpMode::RepeatSymbol and DONT_CARE under @c JumpMode::AppendDontCares, and a configuration of the
+ *  composition pairs such cursors as it pairs states. A level inside a jump thus synchronizes on the symbol the jump
+ *  reads there. The operands are not copied, DONT_CARE is not spelled out, and the cost of a jump does not grow with
+ *  its length. Under @c JumpMode::RepeatSymbol, an EPSILON transition between two zero-level states is a whole round
+ *  of EPSILON, as under @c JumpMode::NoJump.
  *
- * The result has no jump transitions: a jump is unwound into one transition per level, through the result states of
- *  the configurations with its cursors, so it reads the same in every jump mode. Its relation is the one of
- *  @c compose_fast_no_jump() on the operands with their jumps unwound in @p jump_mode (DONT_CARE kept), which is the
- *  relation of @c compose_general() whenever the operands have no EPSILON or DONT_CARE, no jump of @p jump_mode
- *  @c JumpMode::AppendDontCares reads DONT_CARE on a synchronization level, and, under @c JumpMode::RepeatSymbol,
- *  neither operand with a jump is composed with a one-level operand. The two compositions place EPSILON differently,
- *  and @c compose_general() matches DONT_CARE with EPSILON (#561) and lets an operand composed with a one-level
- *  operand choose its jump again inside it.
+ * The result reads its jump transitions in @p jump_mode. A jump either covers levels of one operand and reads there
+ *  what the operand reads, or, under @c JumpMode::RepeatSymbol, reads the EPSILON the composition pads a round with
+ *  where an operand moves alone. With them unwound, its relation is the one of @c compose_fast_no_jump() on the
+ *  operands with their jumps unwound in @p jump_mode (DONT_CARE kept), which is the relation of @c compose_general()
+ *  whenever the operands have no EPSILON or DONT_CARE, no jump of @p jump_mode @c JumpMode::AppendDontCares reads
+ *  DONT_CARE on a synchronization level, and, under @c JumpMode::RepeatSymbol, neither operand with a jump is composed
+ *  with a one-level operand. The two compositions place EPSILON differently, and @c compose_general() matches DONT_CARE
+ *  with EPSILON (#561) and lets an operand composed with a one-level operand choose its jump again inside it.
  *
  * @param[in] lhs First transducer to compose.
  * @param[in] rhs Second transducer to compose.

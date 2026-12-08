@@ -593,6 +593,73 @@ TEST_CASE("mata::nft differential: the direct general composition is the pipelin
 	CHECK(num_of_nonempty_multi_sync > 0);
 }
 
+// The direct general composition steps over the levels where the operands stay inside their jumps, and turns such a
+//  run into a result jump transition under JumpMode::RepeatSymbol and JumpMode::AppendDontCares, once a jump spans
+//  enough aligned levels. With more levels, jumps of mixed lengths and whole-round jumps (identities under
+//  JumpMode::RepeatSymbol), it keeps the relation of the pipeline.
+TEST_CASE("mata::nft differential: the direct general composition reads long jumps as the pipeline", "[differential]") {
+	size_t num_of_nonempty{0};
+	size_t num_of_results_with_jumps{0};
+	for (unsigned seed{0}; seed < 300; ++seed) {
+		std::mt19937 rng{seed};
+		const size_t num_of_symbols{1 + seed % 2};
+		const size_t lhs_num_of_levels{6 + draw(rng, 6)};
+		const size_t rhs_num_of_levels{6 + draw(rng, 6)};
+		const size_t num_of_sync_levels{1 + draw(rng, std::min({size_t{3}, lhs_num_of_levels, rhs_num_of_levels}))};
+		const bool with_epsilon{seed % 3 != 0};
+		const bool with_dont_care{seed % 4 == 1};
+		const auto random_operand{[&](const size_t num_of_levels) {
+			const size_t num_of_states_per_level{1 + draw(rng, 2)};
+			Nft nft{random_nft(
+				rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, true
+			)};
+			// random_nft() numbers the zero-level states first.
+			for (State state{0}; state < num_of_states_per_level; ++state) {
+				if (draw(rng, 2) == 0) { nft.delta.add(state, static_cast<Symbol>(draw(rng, num_of_symbols)), state); }
+			}
+			return nft;
+		}};
+		const Nft lhs{random_operand(lhs_num_of_levels)};
+		const Nft rhs{random_operand(rhs_num_of_levels)};
+		const OrdVector<Level> lhs_sync_levels{random_levels(rng, lhs_num_of_levels, num_of_sync_levels)};
+		const OrdVector<Level> rhs_sync_levels{random_levels(rng, rhs_num_of_levels, num_of_sync_levels)};
+		INFO(describe(seed, lhs) + "\n---\n" + describe(seed, rhs));
+		for (const bool project_out : {false, true}) {
+			if (project_out && lhs_num_of_levels + rhs_num_of_levels == 2 * num_of_sync_levels) { continue; }
+			for (const JumpMode jump_mode : {JumpMode::NoJump, JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+				INFO(
+					"sync " << lhs_sync_levels << " / " << rhs_sync_levels << " project_out " << project_out
+							<< " jump mode " << static_cast<int>(jump_mode)
+				);
+				const std::optional<Nft> direct{algorithms::compose_general_direct(
+					lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out, jump_mode
+				)};
+				REQUIRE(direct.has_value());
+				const Nft pipeline{algorithms::compose_general_reference(
+					lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out, jump_mode
+				)};
+				REQUIRE(direct->levels.num_of_levels == pipeline.levels.num_of_levels);
+				CHECK(are_equivalent(*direct, pipeline, jump_mode));
+				// The tuples of a round are compared where they are few enough.
+				if (pipeline.levels.num_of_levels <= 12) {
+					const OrdVector<Symbol> keep_dont_care{DONT_CARE};
+					const std::set<std::vector<Word>> tuples{
+						bounded_tuples(pipeline.unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 1)
+					};
+					CHECK(bounded_tuples(direct->unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 1) == tuples);
+					if (!tuples.empty()) { ++num_of_nonempty; }
+				}
+				if (jump_mode == JumpMode::NoJump) { CHECK(!direct->contains_jump_transitions()); }
+				if (jump_mode != JumpMode::NoJump && direct->contains_jump_transitions()) {
+					++num_of_results_with_jumps;
+				}
+			}
+		}
+	}
+	CHECK(num_of_nonempty > 0);
+	CHECK(num_of_results_with_jumps > 0);
+}
+
 namespace {
 /// Whether a transition of @p nft reads @p level after its first level, i.e., it is a jump over @p level.
 bool jumps_over(const Nft& nft, const Level level) {
@@ -634,11 +701,11 @@ Nft unwind_jumps_but_fast_epsilon(const Nft& nft, const JumpMode jump_mode) {
 }
 } // namespace
 
-// compose_fast() reads a jump transition level by level. Its result has no jumps, and it accepts the relation of
-//  compose_fast_no_jump() on the operands with their jumps unwound in the jump mode (but for the fast EPSILON
-//  transitions under RepeatSymbol), EPSILON placement included: are_equivalent() reads EPSILON as a letter. Wherever
-//  the general composition reads the operands alike, which compose_fast() documents, it accepts the general relation
-//  too, as EPSILON-erased bounded tuples, and as a whole without EPSILON.
+// compose_fast() reads a jump transition without unwinding it, and its result reads its jumps in the jump mode. With
+//  them unwound, it accepts the relation of compose_fast_no_jump() on the operands with their jumps unwound in the
+//  jump mode (but for the fast EPSILON transitions under RepeatSymbol), EPSILON placement included: are_equivalent()
+//  reads EPSILON as a letter. Wherever the general composition reads the operands alike, which compose_fast()
+//  documents, it accepts the general relation too, as EPSILON-erased bounded tuples, and as a whole without EPSILON.
 TEST_CASE("mata::nft differential: the fast composition reads jump transitions", "[differential]") {
 	size_t num_of_nonempty_with_jumps{0};
 	size_t num_of_nonempty_with_epsilon{0};
@@ -694,21 +761,32 @@ TEST_CASE("mata::nft differential: the fast composition reads jump transitions",
 				const Nft fast{
 					algorithms::compose_fast(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out, jump_mode)
 				};
-				CHECK(!fast.contains_jump_transitions());
+				const OrdVector<Symbol> keep_dont_care{DONT_CARE};
+				const Nft fast_unwound{fast.unwind_jumps(keep_dont_care, jump_mode)};
 				const Nft unwound{algorithms::compose_fast_no_jump(
 					unwind_jumps_but_fast_epsilon(lhs, jump_mode), unwind_jumps_but_fast_epsilon(rhs, jump_mode),
 					lhs_sync_level, rhs_sync_level, project_out
 				)};
 				REQUIRE(fast.levels.num_of_levels == unwound.levels.num_of_levels);
-				CHECK(are_equivalent(fast, unwound));
-				const std::set<std::vector<Word>> tuples{bounded_tuples(fast, num_of_symbols, 2)};
+				CHECK(are_equivalent(fast_unwound, unwound));
+				const std::set<std::vector<Word>> tuples{bounded_tuples(fast_unwound, num_of_symbols, 2)};
 				CHECK(bounded_tuples(unwound, num_of_symbols, 2) == tuples);
+				// The other normalizations keep the relation, though not the placement of EPSILON.
+				for (const CompositionNormalization normalization :
+					 {CompositionNormalization::GeneratedOnly, CompositionNormalization::Full}) {
+					const Nft normalized{algorithms::compose_fast(
+						lhs, rhs, lhs_sync_level, rhs_sync_level, project_out, jump_mode, normalization
+					)};
+					INFO("normalization " << static_cast<int>(normalization));
+					CHECK(
+						bounded_tuples(normalized.unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 2) == tuples
+					);
+				}
 
 				const Nft general{
 					algorithms::compose_general(lhs, rhs, {lhs_sync_level}, {rhs_sync_level}, project_out, jump_mode)
 				};
 				if (alike) {
-					const OrdVector<Symbol> keep_dont_care{DONT_CARE};
 					CHECK(bounded_tuples(general.unwind_jumps(keep_dont_care, jump_mode), num_of_symbols, 2) == tuples);
 				}
 				if (alike && !has_epsilon) {
@@ -1141,8 +1219,8 @@ namespace {
 
 /// A random NFT over {0, ..., num_of_symbols - 1} with jumps: a transition from level l goes to any of the levels
 ///  l + 1, ..., num_of_levels (level 0 standing for num_of_levels), so it spans one level or jumps over several.
-///  @p with_dont_care and @p with_epsilon add DONT_CARE and EPSILON transitions; @p with_odd_spans lets a transition
-///  also stay on its level or go back, which unwind_jumps() unwinds as well.
+///  @p with_dont_care and @p with_epsilon add DONT_CARE and EPSILON transitions; @p with_extra_finals makes more
+///  level-0 states final.
 Nft random_nft_with_jumps(
 	std::mt19937& rng,
 	const size_t num_of_states_per_level,
@@ -1150,7 +1228,7 @@ Nft random_nft_with_jumps(
 	const size_t num_of_levels,
 	const bool with_dont_care,
 	const bool with_epsilon,
-	const bool with_odd_spans
+	const bool with_extra_finals
 ) {
 	Nft nft{Nft::with_levels(num_of_levels)};
 	std::vector<std::vector<State>> states_by_level(num_of_levels);
@@ -1168,7 +1246,7 @@ Nft random_nft_with_jumps(
 	for (size_t level{0}; level < num_of_levels; ++level) {
 		for (const State source : states_by_level[level]) {
 			// Only level-0 states may be final; the draw stays so that the seeds keep their transducers.
-			if (with_odd_spans && draw(rng, 10) == 0 && level == 0) { nft.final.insert(source); }
+			if (with_extra_finals && draw(rng, 10) == 0 && level == 0) { nft.final.insert(source); }
 			for (size_t transition{0}, transitions{draw(rng, 4)}; transition < transitions; ++transition) {
 				Symbol symbol{static_cast<Symbol>(draw(rng, num_of_symbols))};
 				if (const size_t kind{draw(rng, 6)}; with_dont_care && kind == 0) {
@@ -1177,7 +1255,6 @@ Nft random_nft_with_jumps(
 					symbol = EPSILON;
 				}
 				size_t target_level{(level + 1 + draw(rng, num_of_levels - level)) % num_of_levels};
-				if (with_odd_spans && draw(rng, 6) == 0) { target_level = draw(rng, num_of_levels); }
 				nft.delta.add(source, symbol, states_by_level[target_level][draw(rng, num_of_states_per_level)]);
 			}
 		}
@@ -1206,22 +1283,26 @@ void check_lazy_inclusion(
 	const size_t num_of_states_per_level{1 + (seed / 2) % max_states_per_level};
 	const bool with_dont_care{seed % 2 == 0};
 	const bool with_epsilon{seed % 3 == 0};
-	const bool with_odd_spans{seed % 5 == 0};
+	const bool with_extra_finals{seed % 5 == 0};
 	const Nft lhs{random_nft_with_jumps(
-		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_odd_spans
+		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_extra_finals
 	)};
 	Nft rhs{random_nft_with_jumps(
-		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_odd_spans
+		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_extra_finals
 	)};
 	if (seed % 3 == 1) {
-		// rhs grows lhs by a few transitions, so lhs is included in it.
+		// rhs grows lhs by a few transitions, so lhs is included in it. Each goes to level 0 or a higher level, as
+		//  inclusion requires.
 		rhs = lhs;
 		const size_t num_of_states{rhs.num_of_states()};
 		for (size_t transition{0}, transitions{draw(rng, 4)}; transition < transitions; ++transition) {
 			const Symbol symbol{draw(rng, 4) == 0 ? DONT_CARE : static_cast<Symbol>(draw(rng, num_of_symbols))};
-			rhs.delta.add(
-				static_cast<State>(draw(rng, num_of_states)), symbol, static_cast<State>(draw(rng, num_of_states))
-			);
+			const auto source{static_cast<State>(draw(rng, num_of_states))};
+			std::vector<State> targets{};
+			for (State target{0}; target < num_of_states; ++target) {
+				if (rhs.levels[target] == 0 || rhs.levels[target] > rhs.levels[source]) { targets.push_back(target); }
+			}
+			rhs.delta.add(source, symbol, targets[draw(rng, targets.size())]);
 		}
 	}
 	if (lhs.contains_jump_transitions() || rhs.contains_jump_transitions()) {
@@ -1378,4 +1459,270 @@ TEST_CASE("mata::nft differential: wind_jumps() keeps the relation and undoes un
 TEST_CASE("mata::nft differential: lazy jump exploration in a larger sweep", "[.differential-sweep]") {
 	LazyInclusionStats stats{};
 	for (unsigned seed{2'000}; seed < 30'000; ++seed) { check_lazy_inclusion(seed, 8, 16, stats); }
+}
+
+namespace {
+
+/// The complement as complement() built it over the unwound copy before it read jumps lazily: unwind, determinize,
+///  complete over @p symbols, and make exactly the level-0 states that were not final final.
+Nft unwound_complement(const Nft& nft, const OrdVector<Symbol>& symbols) {
+	Nft result{determinize(nft.unwind_jumps(symbols, JumpMode::RepeatSymbol))};
+	result.make_complete(symbols);
+	mata::utils::SparseSet<State> final_states{};
+	for (State state{0}; state < result.num_of_states(); ++state) {
+		if (result.levels[state] == 0 && !result.final.contains(state)) { final_states.insert(state); }
+	}
+	result.final = final_states;
+	return result;
+}
+
+/// Whether the deterministic, jump-free @p dfa accepts @p word, each symbol, also EPSILON, read as a letter.
+bool dfa_accepts(const Nft& dfa, const Word& word) {
+	State state{*dfa.initial.begin()};
+	for (const Symbol symbol : word) {
+		const auto symbol_post{dfa.delta[state].find(symbol)};
+		if (symbol_post == dfa.delta[state].end()) { return false; }
+		state = *symbol_post->targets.begin();
+	}
+	return dfa.final.contains(state);
+}
+
+/// Words of one or two rounds of @p num_of_levels levels over {0, ..., num_of_symbols - 1}, made of runs of one symbol,
+///  which follow jumps over many levels.
+std::vector<Word>
+	run_words(std::mt19937& rng, const size_t num_of_symbols, const size_t num_of_levels, const size_t num_of_words) {
+	std::vector<Word> words{};
+	for (size_t index{0}; index < num_of_words; ++index) {
+		const size_t length{num_of_levels * (1 + draw(rng, 2))};
+		Word word{};
+		while (word.size() < length) {
+			const auto symbol{static_cast<Symbol>(draw(rng, num_of_symbols))};
+			word.insert(word.end(), std::min(1 + draw(rng, num_of_levels), length - word.size()), symbol);
+		}
+		words.push_back(std::move(word));
+	}
+	return words;
+}
+
+/// Statistics of the complement and universality checks, so that the corpus provably covers both answers.
+struct JumpComplementStats {
+	size_t universal{0};
+	size_t not_universal{0};
+	size_t with_jumps{0};
+	/// Transducers whose complement was compared with their own membership.
+	size_t membership_checked{0};
+};
+
+/// Checks the complement and the universality of the transducer of @p seed, with up to @p max_states_per_level states
+///  per level and up to @p max_levels levels, against the complement built over its unwound copy, and replays each
+///  counterexample of universality on that complement.
+void check_jump_complement(
+	const unsigned seed, const size_t max_states_per_level, const size_t max_levels, JumpComplementStats& stats
+) {
+	std::mt19937 rng{seed};
+	const size_t num_of_symbols{1 + seed % 3};
+	const size_t num_of_levels{1 + (seed / 3) % max_levels};
+	const size_t num_of_states_per_level{1 + (seed / 2) % max_states_per_level};
+	const bool with_dont_care{seed % 2 == 0};
+	const bool with_epsilon{seed % 3 == 0};
+	const Nft nft{random_nft_with_jumps(
+		rng, num_of_states_per_level, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, false
+	)};
+	if (nft.contains_jump_transitions()) { ++stats.with_jumps; }
+
+	// The symbols to complement over: all of them, all of them and a DONT_CARE among them (no letter then), a part,
+	//  with EPSILON, none, and DONT_CARE alone (a letter then).
+	OrdVector<Symbol> symbols{};
+	const size_t variant{seed % 6};
+	for (Symbol symbol{0}; symbol < (variant == 2 ? 1 : num_of_symbols); ++symbol) { symbols.insert(symbol); }
+	const OrdVector<Symbol> letters{symbols};
+	if (variant == 1) { symbols.insert(DONT_CARE); }
+	if (variant == 3) { symbols.insert(EPSILON); }
+	if (variant == 4) { symbols.clear(); }
+	if (variant == 5) { symbols = {DONT_CARE}; }
+	const EnumAlphabet alphabet{symbols};
+	INFO(describe(seed, nft) + "\nsymbols variant " + std::to_string(variant));
+
+	const Nft complemented{complement(nft, symbols)};
+	const Nft reference{unwound_complement(nft, variant == 1 ? letters : symbols)};
+	CHECK(complemented.num_of_states() <= reference.num_of_states());
+	CHECK(are_equivalent(complemented, reference, &alphabet, JumpMode::RepeatSymbol));
+	// Membership reads EPSILON as no symbol, unlike the unwinding, so only the transducers without it are compared with
+	//  their own membership, over the words of the symbols.
+	if (!with_epsilon && variant <= 2) {
+		++stats.membership_checked;
+		const std::vector<Word> words{
+			num_of_levels <= 3 ? all_level_words(letters.size(), 2 * num_of_levels, num_of_levels)
+							   : run_words(rng, letters.size(), num_of_levels, 64)
+		};
+		for (const Word& word : words) { CHECK(nft.is_in_lang(word) != complemented.is_in_lang(word)); }
+	}
+
+	// Universality reads the alphabet {DONT_CARE} as any symbol, while the complement reads it as a letter.
+	if (variant == 5) { return; }
+	Run cex{};
+	const bool universal{nft.is_universal(alphabet, &cex, {{"algorithm", "antichains"}})};
+	// Universal exactly when no word of the symbols reaches a final state of the complement.
+	Nft over_symbols{reference};
+	over_symbols.delta.clear();
+	for (const Transition& transition : reference.delta.transitions()) {
+		if (symbols.contains(transition.symbol)) { over_symbols.delta.add(transition); }
+	}
+	CHECK(universal == over_symbols.is_lang_empty());
+	if (universal) {
+		++stats.universal;
+	} else {
+		++stats.not_universal;
+		// The counterexample is a word of whole rounds over the symbols, which the complement accepts.
+		CHECK(cex.word.size() % num_of_levels == 0);
+		CHECK(std::ranges::all_of(cex.word, [&](const Symbol symbol) { return symbols.contains(symbol); }));
+		CHECK(dfa_accepts(reference, cex.word));
+	}
+}
+
+} // namespace
+
+TEST_CASE("mata::nft differential: complement and universality read jumps as unwinding does", "[differential]") {
+	JumpComplementStats stats{};
+	for (unsigned seed{0}; seed < 1'500; ++seed) { check_jump_complement(seed, 4, 4, stats); }
+	// The corpus has both answers and jumps.
+	CHECK(stats.universal > 50);
+	CHECK(stats.not_universal > 500);
+	CHECK(stats.with_jumps > 500);
+	CHECK(stats.membership_checked > 100);
+}
+
+TEST_CASE("mata::nft differential: complement and universality over long jumps", "[differential]") {
+	// Up to 40 levels, so jumps of up to 40 levels, of different lengths into the same target.
+	JumpComplementStats stats{};
+	for (unsigned seed{0}; seed < 600; ++seed) { check_jump_complement(seed, 3, 40, stats); }
+	CHECK(stats.not_universal > 300);
+	CHECK(stats.with_jumps > 300);
+	CHECK(stats.membership_checked > 50);
+}
+
+// A hidden sweep over more seeds; the default run stays fast.
+TEST_CASE("mata::nft differential: complement and universality of jumps in a larger sweep", "[.differential-sweep]") {
+	JumpComplementStats stats{};
+	for (unsigned seed{1'500}; seed < 15'000; ++seed) { check_jump_complement(seed, 6, 24, stats); }
+}
+
+namespace {
+
+/// Statistics of the fast compositions of operands with long jumps, so that the corpus provably covers them.
+struct LongJumpCompositionStats {
+	size_t nonempty{0};
+	size_t nonempty_with_long_jumps{0}; ///< Nonempty compositions of an operand with a jump over four levels or more.
+	size_t nonempty_with_result_jumps{0};
+	size_t compared_with_reference{0};
+};
+
+/// The number of levels the longest transition of @p nft covers.
+size_t longest_transition(const Nft& nft) {
+	size_t longest{0};
+	for (const Transition& transition : nft.delta.transitions()) {
+		const size_t end{nft.levels[transition.target] == 0 ? nft.levels.num_of_levels : nft.levels[transition.target]};
+		longest = std::max(longest, end - nft.levels[transition.source]);
+	}
+	return longest;
+}
+
+/// Composes the transducers of @p seed, of up to @p max_levels levels with transitions of every length, by
+///  compose_fast() in both jump modes and every normalization. The result read in the jump mode is the composition of
+///  the operands with their jumps unwound, EPSILON placement included where the normalization keeps it, and the
+///  general reference composition wherever the general composition reads the operands alike.
+void check_fast_composition_of_long_jumps(
+	const unsigned seed, const size_t max_levels, LongJumpCompositionStats& stats
+) {
+	std::mt19937 rng{seed};
+	const size_t num_of_symbols{1 + seed % 2};
+	const size_t lhs_num_of_levels{1 + draw(rng, max_levels)};
+	const size_t rhs_num_of_levels{1 + draw(rng, max_levels)};
+	if (lhs_num_of_levels + rhs_num_of_levels < 3) { return; }
+	const bool with_epsilon{seed % 3 == 1};
+	const bool with_dont_care{seed % 4 == 2};
+	const Nft lhs{random_nft_with_jumps(
+		rng, 1 + draw(rng, 2), num_of_symbols, lhs_num_of_levels, with_dont_care, with_epsilon, false
+	)};
+	const Nft rhs{random_nft_with_jumps(
+		rng, 1 + draw(rng, 2), num_of_symbols, rhs_num_of_levels, with_dont_care, with_epsilon, false
+	)};
+	const auto lhs_sync_level{static_cast<Level>(draw(rng, lhs_num_of_levels))};
+	const auto rhs_sync_level{static_cast<Level>(draw(rng, rhs_num_of_levels))};
+	const bool has_epsilon{has_epsilon_transition(lhs) || has_epsilon_transition(rhs)};
+	const bool has_dont_care{has_dont_care_transition(lhs) || has_dont_care_transition(rhs)};
+	const bool has_long_jumps{std::max(longest_transition(lhs), longest_transition(rhs)) >= 4};
+	INFO(describe(seed, lhs) + "\n---\n" + describe(seed, rhs));
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+		// As in the test case of the fast composition reading jump transitions above.
+		const bool alike{
+			!has_epsilon && !has_dont_care &&
+			!(jump_mode == JumpMode::AppendDontCares &&
+			  (jumps_over(lhs, lhs_sync_level) || jumps_over(rhs, rhs_sync_level))) &&
+			!(jump_mode == JumpMode::RepeatSymbol && ((lhs_num_of_levels == 1 && rhs.contains_jump_transitions()) ||
+													  (rhs_num_of_levels == 1 && lhs.contains_jump_transitions())))
+		};
+		for (const bool project_out : {false, true}) {
+			INFO(
+				"sync " << lhs_sync_level << " / " << rhs_sync_level << " project_out " << project_out << " jump mode "
+						<< static_cast<int>(jump_mode)
+			);
+			const Nft unwound{algorithms::compose_fast_no_jump(
+				unwind_jumps_but_fast_epsilon(lhs, jump_mode), unwind_jumps_but_fast_epsilon(rhs, jump_mode),
+				lhs_sync_level, rhs_sync_level, project_out
+			)};
+			const Nft fast{algorithms::compose_fast(
+				lhs, rhs, lhs_sync_level, rhs_sync_level, project_out, jump_mode, CompositionNormalization::None
+			)};
+			REQUIRE(fast.levels.num_of_levels == unwound.levels.num_of_levels);
+			CHECK(are_equivalent(fast, unwound, jump_mode));
+			// Trim keeps the placement of EPSILON, and a result without EPSILON keeps it under every normalization.
+			for (const CompositionNormalization normalization :
+				 {CompositionNormalization::Trim, CompositionNormalization::GeneratedOnly,
+				  CompositionNormalization::Full}) {
+				if (has_epsilon && normalization != CompositionNormalization::Trim) { continue; }
+				INFO("normalization " << static_cast<int>(normalization));
+				CHECK(are_equivalent(
+					algorithms::compose_fast(
+						lhs, rhs, lhs_sync_level, rhs_sync_level, project_out, jump_mode, normalization
+					),
+					unwound, jump_mode
+				));
+			}
+			if (alike) {
+				CHECK(are_equivalent(
+					fast,
+					algorithms::compose_general_reference(
+						lhs, rhs, {lhs_sync_level}, {rhs_sync_level}, project_out, jump_mode
+					),
+					jump_mode
+				));
+				++stats.compared_with_reference;
+			}
+			if (fast.is_lang_empty()) { continue; }
+			++stats.nonempty;
+			if (has_long_jumps) { ++stats.nonempty_with_long_jumps; }
+			if (fast.contains_jump_transitions()) { ++stats.nonempty_with_result_jumps; }
+		}
+	}
+}
+
+} // namespace
+
+// compose_fast() reads a jump in one step wherever it does not synchronize inside it, and copies it into one jump of
+//  the result: operands of up to 12 levels, with jumps of up to 12 levels and of different lengths into one target.
+TEST_CASE("mata::nft differential: the fast composition over long jumps", "[differential]") {
+	LongJumpCompositionStats stats{};
+	for (unsigned seed{0}; seed < 400; ++seed) { check_fast_composition_of_long_jumps(seed, 12, stats); }
+	CHECK(stats.nonempty > 200);
+	CHECK(stats.nonempty_with_long_jumps > 100);
+	CHECK(stats.nonempty_with_result_jumps > 100);
+	CHECK(stats.compared_with_reference > 50);
+}
+
+// A hidden sweep over more seeds and levels; the default run stays fast.
+TEST_CASE("mata::nft differential: the fast composition over long jumps in a larger sweep", "[.differential-sweep]") {
+	LongJumpCompositionStats stats{};
+	for (unsigned seed{400}; seed < 4'000; ++seed) { check_fast_composition_of_long_jumps(seed, 24, stats); }
+	CHECK(stats.nonempty_with_result_jumps > 1'000);
 }

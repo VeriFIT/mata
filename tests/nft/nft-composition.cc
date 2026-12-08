@@ -4,7 +4,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <format>
+#include <initializer_list>
 #include <random>
 #include <set>
 #include <utility>
@@ -3396,6 +3398,105 @@ TEST_CASE("mata::nft::algorithms::compose_general_direct() looks ahead to synchr
 	}
 }
 
+TEST_CASE("mata::nft::algorithms::compose_general_direct() reads a jump in one step") {
+	// A whole-round jump per symbol from a single zero-level state: the identity under JumpMode::RepeatSymbol.
+	const auto identity{[](const size_t num_of_levels) {
+		Nft nft{Nft::with_levels(num_of_levels)};
+		const State state{nft.add_state_with_level(0)};
+		nft.initial.insert(state);
+		nft.final.insert(state);
+		for (const mata::Symbol symbol : std::initializer_list<mata::Symbol>{'a', 'b', 'c'}) {
+			nft.delta.add(state, symbol, state);
+		}
+		return nft;
+	}};
+	// Per symbol, a jump from level 0 to the middle level, and one from there to the end of the round.
+	const auto halves{[](const size_t num_of_levels) {
+		Nft nft{Nft::with_levels(num_of_levels)};
+		const State start{nft.add_state_with_level(0)};
+		const State middle{nft.add_state_with_level(static_cast<Level>(num_of_levels / 2))};
+		nft.initial.insert(start);
+		nft.final.insert(start);
+		for (const mata::Symbol symbol : std::initializer_list<mata::Symbol>{'a', 'b', 'c'}) {
+			nft.delta.add(start, symbol, middle);
+			nft.delta.add(middle, symbol, start);
+		}
+		return nft;
+	}};
+	struct Layout {
+		bool halves;
+		bool first_and_last_synchronized;
+		JumpMode jump_mode;
+	};
+	const auto compose{[&](const Layout& layout, const size_t num_of_levels) {
+		const Nft operand{layout.halves ? halves(num_of_levels) : identity(num_of_levels)};
+		const auto last{static_cast<Level>(num_of_levels - 1)};
+		// Either the last level of the LHS against the first one of the RHS, or both first and last levels.
+		const OrdVector<Level> lhs_sync_levels{
+			layout.first_and_last_synchronized ? OrdVector<Level>{0, last} : OrdVector<Level>{last}
+		};
+		const OrdVector<Level> rhs_sync_levels{
+			layout.first_and_last_synchronized ? OrdVector<Level>{0, last} : OrdVector<Level>{0}
+		};
+		const std::optional<Nft> direct{algorithms::compose_general_direct(
+			operand, operand, lhs_sync_levels, rhs_sync_levels, false, layout.jump_mode
+		)};
+		REQUIRE(direct.has_value());
+		CHECK(are_equivalent(
+			*direct,
+			algorithms::compose_general_reference(
+				operand, operand, lhs_sync_levels, rhs_sync_levels, false, layout.jump_mode
+			),
+			layout.jump_mode
+		));
+		return *direct;
+	}};
+
+	SECTION("A longer jump costs no more result states") {
+		// A round of one operand against the waiting other one emits EPSILON on the levels of the waiting one, which
+		//  no jump reads under JumpMode::AppendDontCares; synchronizing on the first and last levels has no such
+		//  round.
+		for (const Layout& layout : {
+				 Layout{false, false, JumpMode::RepeatSymbol},
+				 Layout{false, true, JumpMode::RepeatSymbol},
+				 Layout{false, true, JumpMode::AppendDontCares},
+				 Layout{true, false, JumpMode::RepeatSymbol},
+				 Layout{true, true, JumpMode::RepeatSymbol},
+				 Layout{true, true, JumpMode::AppendDontCares},
+			 }) {
+			INFO(
+				"halves " << layout.halves << " first and last " << layout.first_and_last_synchronized << " mode "
+						  << static_cast<int>(layout.jump_mode)
+			);
+			// Both lengths span enough aligned levels for runs to be followed.
+			CHECK(compose(layout, 32).num_of_states() == compose(layout, 64).num_of_states());
+		}
+	}
+
+	SECTION("The identities compose to the identity") {
+		const Nft composed{compose(Layout{false, false, JumpMode::RepeatSymbol}, 64)};
+		CHECK(composed.num_of_states() == 1);
+		std::vector<mata::Word> round(composed.levels.num_of_levels, mata::Word{'b'});
+		CHECK(composed.is_in_lang_by_levels(round));
+		round[70] = {'a'};
+		CHECK(!composed.is_in_lang_by_levels(round));
+	}
+
+	SECTION("Short jumps and every jump mode keep the relation") {
+		for (const size_t num_of_levels : {size_t{2}, size_t{3}, size_t{5}}) {
+			for (const bool with_halves : {false, true}) {
+				for (const bool first_and_last : {false, true}) {
+					for (const JumpMode jump_mode :
+						 {JumpMode::NoJump, JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+						const Nft composed{compose(Layout{with_halves, first_and_last, jump_mode}, num_of_levels)};
+						if (jump_mode == JumpMode::NoJump) { CHECK(!composed.contains_jump_transitions()); }
+					}
+				}
+			}
+		}
+	}
+}
+
 TEST_CASE("mata::nft::compose_fast_no_jump()") {
 	SECTION("Issue #670") {
 		const Nft lhs{mata::nft::builder::parse_from_mata(
@@ -3538,7 +3639,8 @@ TEST_CASE("mata::nft::algorithms::compose_fast() reads jump transitions") {
 		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
 			const Nft fast{algorithms::compose_fast(lhs, rhs, 1, 0, true, jump_mode)};
 			CHECK(are_equivalent(
-				fast, algorithms::compose_fast_no_jump(lhs.unwind_jumps(keep_dont_care, jump_mode), rhs, 1, 0, true)
+				fast, algorithms::compose_fast_no_jump(lhs.unwind_jumps(keep_dont_care, jump_mode), rhs, 1, 0, true),
+				jump_mode
 			));
 			if (jump_mode == JumpMode::RepeatSymbol) {
 				CHECK(
@@ -3549,9 +3651,9 @@ TEST_CASE("mata::nft::algorithms::compose_fast() reads jump transitions") {
 				CHECK(!fast.is_in_lang_by_levels({{a}, {b}, {b}}));
 			} else {
 				// X reads DONT_CARE, which matches a and x, and C reads DONT_CARE.
-				CHECK(fast.is_in_lang_by_levels({{a}, {b}, {b}}));
-				CHECK(fast.is_in_lang_by_levels({{a}, {a}, {c}}));
-				CHECK(!fast.is_in_lang_by_levels({{b}, {a}, {b}}));
+				CHECK(fast.is_in_lang_by_levels({{a}, {b}, {b}}, false, jump_mode));
+				CHECK(fast.is_in_lang_by_levels({{a}, {a}, {c}}, false, jump_mode));
+				CHECK(!fast.is_in_lang_by_levels({{b}, {a}, {b}}, false, jump_mode));
 			}
 		}
 	}
@@ -3576,9 +3678,11 @@ TEST_CASE("mata::nft::algorithms::compose_fast() reads jump transitions") {
 			for (const bool project_out : {false, true}) {
 				const Nft fast{algorithms::compose_fast(lhs, rhs, 1, 0, project_out, jump_mode)};
 				CHECK(are_equivalent(
-					fast, algorithms::compose_fast_no_jump(
-							  lhs.unwind_jumps(keep_dont_care, jump_mode), rhs, 1, 0, project_out
-						  )
+					fast,
+					algorithms::compose_fast_no_jump(
+						lhs.unwind_jumps(keep_dont_care, jump_mode), rhs, 1, 0, project_out
+					),
+					jump_mode
 				));
 				if (jump_mode == JumpMode::RepeatSymbol) {
 					CHECK(are_equivalent(
@@ -3587,13 +3691,161 @@ TEST_CASE("mata::nft::algorithms::compose_fast() reads jump transitions") {
 				}
 				if (!project_out) { continue; }
 				// Projected tracks [A, C, D, B]. The jump to state 1 and the one-level transition, then b and c.
-				CHECK(fast.is_in_lang_by_levels({{a}, {b}, {c}, {b}}));
-				CHECK(fast.is_in_lang_by_levels({{a}, {b}, {c}, {c}}));
+				CHECK(fast.is_in_lang_by_levels({{a}, {b}, {c}, {b}}, false, jump_mode));
+				CHECK(fast.is_in_lang_by_levels({{a}, {b}, {c}, {c}}, false, jump_mode));
 				// The whole-round jump reads a on X under RepeatSymbol, DONT_CARE, which matches x, otherwise.
-				CHECK(fast.is_in_lang_by_levels({{a}, {a}, {a}, {b}}));
-				CHECK(fast.is_in_lang_by_levels({{a}, {a}, {a}, {c}}) == (jump_mode == JumpMode::AppendDontCares));
+				CHECK(fast.is_in_lang_by_levels({{a}, {a}, {a}, {b}}, false, jump_mode));
+				CHECK(
+					fast.is_in_lang_by_levels({{a}, {a}, {a}, {c}}, false, jump_mode) ==
+					(jump_mode == JumpMode::AppendDontCares)
+				);
 			}
 		}
+	}
+
+	SECTION("the result does not grow with the length of the jumps") {
+		// An NFT of n levels: the identity of whole-round jumps of Nft::insert_identity(), and a round of three jumps,
+		//  a up to level n / 4, b up to level 3n / 4, and a to the end, synchronizing on level n / 2, inside the b
+		//  jump. It is composed with a two-level NFT swapping a and b.
+		Nft swap{Nft::with_levels({2, {0, 1, 1, 1}}, 4, {0}, {0})};
+		swap.delta.add(0, a, 1);
+		swap.delta.add(1, b, 0);
+		swap.delta.add(0, b, 2);
+		swap.delta.add(2, a, 0);
+		swap.delta.add(0, c, 3);
+		swap.delta.add(3, c, 0);
+		const auto jumping = [&](const size_t num_of_levels) {
+			Nft nft{Nft::with_levels(num_of_levels)};
+			const State root{nft.add_state_with_level(0)};
+			nft.initial.insert(root);
+			nft.final.insert(root);
+			nft.insert_identity(root, symbols, JumpMode::RepeatSymbol);
+			const State quarter{nft.add_state_with_level(static_cast<Level>(num_of_levels / 4))};
+			const State three_quarters{nft.add_state_with_level(static_cast<Level>(3 * num_of_levels / 4))};
+			nft.delta.add(root, a, quarter);
+			nft.delta.add(quarter, b, three_quarters);
+			nft.delta.add(three_quarters, a, root);
+			return nft;
+		};
+		// With EPSILON for c, the LHS swap reads EPSILON on its synchronization level, where the NFT waits a round.
+		Nft swap_with_epsilon{swap};
+		swap_with_epsilon.delta.add(3, EPSILON, 0);
+		const auto compose_with = [&](const Nft& two_levels, const Nft& nft, const bool nft_first,
+									  const bool project_out, const JumpMode jump_mode) {
+			const auto sync_level{static_cast<Level>(nft.levels.num_of_levels / 2)};
+			return nft_first ? algorithms::compose_fast(nft, two_levels, sync_level, 0, project_out, jump_mode)
+							 : algorithms::compose_fast(two_levels, nft, 1, sync_level, project_out, jump_mode);
+		};
+		const auto compose_with_swap = [&](const Nft& nft, const bool nft_first, const bool project_out,
+										   const JumpMode jump_mode) {
+			return compose_with(swap, nft, nft_first, project_out, jump_mode);
+		};
+		const Nft short_jumps{jumping(8)};
+		const Nft long_jumps{jumping(256)};
+		const Nft mid_jumps{jumping(64)};
+		const auto sync_level{static_cast<Level>(mid_jumps.levels.num_of_levels / 2)};
+		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+			const Nft mid_jumps_unwound{mid_jumps.unwind_jumps(keep_dont_care, jump_mode)};
+			for (const bool project_out : {false, true}) {
+				for (const bool nft_first : {false, true}) {
+					CHECK(
+						compose_with_swap(long_jumps, nft_first, project_out, jump_mode).num_of_states() <=
+						compose_with_swap(short_jumps, nft_first, project_out, jump_mode).num_of_states()
+					);
+					CHECK(are_equivalent(
+						compose_with_swap(mid_jumps, nft_first, project_out, jump_mode),
+						nft_first
+							? algorithms::compose_fast_no_jump(mid_jumps_unwound, swap, sync_level, 0, project_out)
+							: algorithms::compose_fast_no_jump(swap, mid_jumps_unwound, 1, sync_level, project_out),
+						jump_mode
+					));
+				}
+				// Only RepeatSymbol reads an EPSILON jump as EPSILON on every level, so the round the NFT waits is
+				//  one jump there, and one transition per level otherwise.
+				if (jump_mode == JumpMode::RepeatSymbol) {
+					CHECK(
+						compose_with(swap_with_epsilon, long_jumps, false, project_out, jump_mode).num_of_states() <=
+						compose_with(swap_with_epsilon, short_jumps, false, project_out, jump_mode).num_of_states()
+					);
+				}
+				CHECK(are_equivalent(
+					compose_with(swap_with_epsilon, mid_jumps, false, project_out, jump_mode),
+					algorithms::compose_fast_no_jump(swap_with_epsilon, mid_jumps_unwound, 1, sync_level, project_out),
+					jump_mode
+				));
+			}
+		}
+		// Under RepeatSymbol, the round of three jumps reads b on the synchronization level, which the swap outputs
+		//  as a. The 256 result levels: LHS levels 0 to 127, 129 to 255, and the output of the swap.
+		const Nft composed{compose_with_swap(long_jumps, true, true, JumpMode::RepeatSymbol)};
+		REQUIRE(composed.levels.num_of_levels == 256);
+		std::vector<mata::Word> level_words(256, mata::Word{a});
+		std::fill(level_words.begin() + 64, level_words.begin() + 191, mata::Word{b});
+		CHECK(composed.is_in_lang_by_levels(level_words));
+		level_words.back() = {b};
+		CHECK(!composed.is_in_lang_by_levels(level_words));
+	}
+
+	SECTION("runs sharing an explicit suffix reuse its endpoint") {
+		// Every spine state branches to the next spine state or into the shared a-only suffix. Following each run
+		// independently would read the suffix a quadratic number of times.
+		constexpr size_t num_of_levels{8'192};
+		Nft lhs{Nft::with_levels(num_of_levels)};
+		const State root{lhs.add_state_with_level(0)};
+		lhs.initial.insert(root);
+		lhs.final.insert(root);
+		std::vector<State> spine{root};
+		std::vector<State> tail(num_of_levels, root);
+		for (size_t level{1}; level < num_of_levels; ++level) {
+			spine.push_back(lhs.add_state_with_level(static_cast<Level>(level)));
+			tail[level] = lhs.add_state_with_level(static_cast<Level>(level));
+		}
+		lhs.delta.add(root, c, root);
+		for (size_t level{0}; level + 1 < num_of_levels; ++level) {
+			lhs.delta.add(spine[level], a, tail[level + 1]);
+			lhs.delta.add(spine[level], b, spine[level + 1]);
+			lhs.delta.add(tail[level], a, tail[level + 1]);
+		}
+		lhs.delta.add(spine.back(), a, root);
+		lhs.delta.add(spine.back(), b, root);
+		lhs.delta.add(tail.back(), a, root);
+		Nft rhs{Nft::with_levels(1)};
+		const State rhs_root{rhs.add_state_with_level(0)};
+		rhs.initial.insert(rhs_root);
+		rhs.final.insert(rhs_root);
+		for (const mata::Symbol symbol : symbols) { rhs.delta.add(rhs_root, symbol, rhs_root); }
+		const std::optional<Nft> composed{algorithms::compose_general_direct(
+			lhs, rhs, {static_cast<Level>(num_of_levels - 1)}, {0}, false, JumpMode::RepeatSymbol
+		)};
+		REQUIRE(composed.has_value());
+		std::vector<mata::Word> round(num_of_levels, mata::Word{a});
+		CHECK(composed->is_in_lang_by_levels(round));
+		std::ranges::fill(round, mata::Word{b});
+		CHECK(composed->is_in_lang_by_levels(round));
+		round.front() = {a};
+		CHECK(!composed->is_in_lang_by_levels(round));
+		std::ranges::fill(round, mata::Word{c});
+		CHECK(composed->is_in_lang_by_levels(round));
+	}
+
+	SECTION("GeneratedOnly with no generated states visits no empty levels") {
+		// Two whole-round jumps compose to one semantic configuration; there are no generated states to bucket.
+		constexpr size_t num_of_levels{size_t{1} << 16};
+		Nft lhs{Nft::with_levels(num_of_levels)};
+		const State root{lhs.add_state_with_level(0)};
+		lhs.initial.insert(root);
+		lhs.final.insert(root);
+		lhs.delta.add(root, a, root);
+		Nft rhs{Nft::with_levels(1)};
+		const State rhs_root{rhs.add_state_with_level(0)};
+		rhs.initial.insert(rhs_root);
+		rhs.final.insert(rhs_root);
+		rhs.delta.add(rhs_root, a, rhs_root);
+		const Nft composed{algorithms::compose_fast(
+			lhs, rhs, static_cast<Level>(num_of_levels - 1), 0, false, JumpMode::RepeatSymbol,
+			CompositionNormalization::GeneratedOnly
+		)};
+		CHECK(are_equivalent(composed, lhs, JumpMode::RepeatSymbol));
 	}
 
 	SECTION("a transition back to an earlier level is rejected") {

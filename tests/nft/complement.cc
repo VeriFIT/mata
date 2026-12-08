@@ -200,3 +200,50 @@ TEST_CASE("mata::nft::complement()") {
 		CHECK(complemented.is_in_lang_by_levels({Word{}, Word{'a'}}));
 	}
 }
+
+TEST_CASE("mata::nft::complement() of long jumps") {
+	constexpr size_t num_of_levels{256};
+	// 0 -a-> 1 -a-> 2 with 2 final: two jumps of 128 levels each, accepting only the word a^256.
+	Nft nft{Nft::with_levels(Levels{num_of_levels, {0, 128, 0}}, 3, {0}, {2})};
+	nft.delta.add(0, 'a', 1);
+	nft.delta.add(1, 'a', 2);
+	const Word a_round(num_of_levels, 'a');
+	Word two_rounds{a_round};
+	two_rounds.insert(two_rounds.end(), a_round.begin(), a_round.end());
+
+	SECTION("one symbol") {
+		// No symbol leaves a jump, so the complement has no state per level the jumps cover.
+		const Nft complemented{complement(nft, EnumAlphabet{'a'})};
+		CHECK(complemented.num_of_states() < 16);
+		CHECK(complemented.is_in_lang(Word{}));
+		CHECK_FALSE(complemented.is_in_lang(a_round));
+		CHECK(complemented.is_in_lang(two_rounds));
+	}
+
+	SECTION("two symbols") {
+		const Nft complemented{complement(nft, EnumAlphabet{'a', 'b'})};
+		CHECK(complemented.is_in_lang(Word{}));
+		CHECK_FALSE(complemented.is_in_lang(a_round));
+		CHECK(complemented.is_in_lang(two_rounds));
+		Word leaving{a_round};
+		leaving[200] = 'b';
+		CHECK(complemented.is_in_lang(leaving));
+		CHECK(complemented.is_in_lang(Word(num_of_levels, 'b')));
+	}
+
+	SECTION("a DONT_CARE jump") {
+		// 0 -DONT_CARE-> 1 reads any symbol on each of the first 128 levels.
+		Nft dont_care{Nft::with_levels(Levels{num_of_levels, {0, 128, 0}}, 3, {0}, {2})};
+		dont_care.delta.add(0, DONT_CARE, 1);
+		dont_care.delta.add(1, 'a', 2);
+		const Nft complemented{complement(dont_care, EnumAlphabet{'a', 'b'})};
+		Word mixed{};
+		for (size_t level{0}; level < 128; ++level) { mixed.push_back(level % 2 == 0 ? 'a' : 'b'); }
+		mixed.insert(mixed.end(), 128, 'a');
+		CHECK_FALSE(complemented.is_in_lang(mixed));
+		mixed.back() = 'b';
+		CHECK(complemented.is_in_lang(mixed));
+		CHECK_FALSE(complemented.is_in_lang(a_round));
+		CHECK(complemented.is_in_lang(Word{}));
+	}
+}

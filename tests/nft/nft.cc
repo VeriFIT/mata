@@ -1547,6 +1547,50 @@ TEST_CASE("mata::nft::is_universal()") {
 	}
 } // }}}
 
+TEST_CASE("mata::nft::is_universal() over long jumps") {
+	constexpr size_t num_of_levels{256};
+	const EnumAlphabet alphabet{'a', 'b'};
+	const ParameterMap params{{"algorithm", "antichains"}};
+	Run cex{};
+
+	SECTION("a DONT_CARE jump over the whole round") {
+		Nft aut{Nft::with_levels(Levels{num_of_levels, {0}}, 1, {0}, {0})};
+		aut.delta.add(0, DONT_CARE, 0);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+
+	SECTION("jumps over the whole round repeating one symbol") {
+		Nft aut{Nft::with_levels(Levels{num_of_levels, {0}}, 1, {0}, {0})};
+		aut.delta.add(0, 'a', 0);
+		aut.delta.add(0, 'b', 0);
+		CHECK_FALSE(aut.is_universal(alphabet, &cex, params));
+		CHECK(cex.word.size() == num_of_levels);
+		CHECK_FALSE(aut.is_in_lang(cex.word));
+	}
+
+	SECTION("jumps of different lengths") {
+		// 0 -DONT_CARE-> 1 -x-> 0 for x = a, b, and 0 -a-> 0, from level 0 to level 100 and the end of the round.
+		Nft aut{Nft::with_levels(Levels{num_of_levels, {0, 100}}, 2, {0}, {0})};
+		aut.delta.add(0, DONT_CARE, 1);
+		aut.delta.add(0, 'a', 0);
+		aut.delta.add(1, 'a', 0);
+		aut.delta.add(1, 'b', 0);
+		CHECK_FALSE(aut.is_universal(alphabet, &cex, params));
+		CHECK(cex.word.size() % num_of_levels == 0);
+		CHECK_FALSE(aut.is_in_lang(cex.word));
+
+		aut.delta.add(1, DONT_CARE, 0);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+
+	SECTION("the alphabet of DONT_CARE alone reads any symbol") {
+		// A jump over the whole round repeating 'a', which the DONT_CARE letter matches on every level.
+		Nft aut{Nft::with_levels(Levels{num_of_levels, {0}}, 1, {0}, {0})};
+		aut.delta.add(0, 'a', 0);
+		CHECK(aut.is_universal(EnumAlphabet{DONT_CARE}, params));
+	}
+}
+
 TEST_CASE("mata::nft::is_included()") { // {{{
 	Nft smaller(10);
 	Nft bigger(16);
@@ -7392,6 +7436,25 @@ TEST_CASE("mata::nft::Nft::unwind_jumps() validates level metadata") {
 		REQUIRE_THROWS_AS(nft.unwind_jumps(), std::invalid_argument);
 	}
 
+	SECTION("a transition back from the last level is rejected instead of unwound to a level that does not exist") {
+		// 2 -> 1 walks over levels 2 and 0 without stopping at a level-0 state; unwinding gave its inner state level 3.
+		Nft nft{Nft::with_levels({3, {0, 1, 2}}, 3, {0}, {0})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(2, 'a', 1);
+		nft.delta.add(2, 'a', 0);
+		REQUIRE_THROWS_AS(nft.unwind_jumps(), std::invalid_argument);
+		REQUIRE_THROWS_AS(nft.unwind_jumps_inplace({'a'}), std::invalid_argument);
+	}
+
+	SECTION("a transition that stays on its nonzero level is rejected") {
+		Nft nft{Nft::with_levels({2, {0, 1, 1}}, 3, {0}, {0})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(2, 'a', 0);
+		REQUIRE_THROWS_AS(nft.unwind_jumps(), std::invalid_argument);
+	}
+
 	SECTION("an empty transducer has trivially consistent levels") {
 		Nft nft{Nft::with_levels(2)};
 		CHECK(nft.unwind_jumps().is_lang_empty());
@@ -7464,6 +7527,43 @@ TEST_CASE("mata::nft inclusion and equivalence validate level metadata") {
 		out_of_range.delta.add(2, 'a', 3);
 		out_of_range.levels[2] = 3;
 		require_rejected(out_of_range);
+	}
+
+	SECTION("a transition that reaches neither a higher level nor level 0 is rejected") {
+		Nft same_level{valid};
+		same_level.delta.add(1, 'b', 1);
+		require_rejected(same_level);
+	}
+}
+
+TEST_CASE("mata::nft complement() and is_universal() accept only layered transducers") {
+	const OrdVector<Symbol> symbols{'a', 'b'};
+	const EnumAlphabet alphabet{symbols};
+	SECTION("a transition back from the last level is rejected") {
+		// Its complement used to hold a state on level 3 of 3, on which is_in_lang() crashed.
+		Nft wrapping{Nft::with_levels({3, {0, 1, 2}}, 3, {0}, {0})};
+		wrapping.delta.add(0, 'a', 1);
+		wrapping.delta.add(1, 'a', 2);
+		wrapping.delta.add(2, 'a', 1);
+		wrapping.delta.add(2, 'b', 0);
+		CHECK_THROWS_AS(complement(wrapping, symbols), std::invalid_argument);
+		CHECK_THROWS_AS(wrapping.is_universal(alphabet), std::invalid_argument);
+	}
+
+	SECTION("a final state above level 0 is rejected also when jumps are read directly") {
+		Nft final_at_one{Nft::with_levels({3, {0, 1, 0}}, 3, {0}, {2})};
+		final_at_one.delta.add(0, 'a', 1);
+		final_at_one.delta.add(1, 'a', 2);
+		final_at_one.final.insert(1);
+		CHECK_THROWS_AS(complement(final_at_one, symbols), std::invalid_argument);
+		CHECK_THROWS_AS(final_at_one.is_universal(alphabet), std::invalid_argument);
+	}
+
+	SECTION("the complement of a transducer without initial states is layered and universal") {
+		Nft empty{Nft::with_levels(3)};
+		const Nft complemented{complement(empty, symbols)};
+		CHECK(complemented.is_universal(alphabet));
+		CHECK(complemented.is_in_lang({'a', 'b', 'a'}));
 	}
 }
 
@@ -7565,6 +7665,18 @@ TEST_CASE("mata::nft::Nft::wind_jumps()") {
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(1, 'a', 2);
 		CHECK(nft.wind_jumps(JumpMode::NoJump).delta.num_of_transitions() == 2);
+	}
+}
+
+TEST_CASE("mata::nft::Nft::unwind_jumps() reads a DONT_CARE among other replacements as no letter") {
+	// A DONT_CARE over one level, then a DONT_CARE jump over levels 1 and 2.
+	Nft nft{Nft::with_levels({3, {0, 1, 0}}, 3, {0}, {2})};
+	nft.delta.add(0, DONT_CARE, 1);
+	nft.delta.add(1, DONT_CARE, 2);
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+		const Nft with_dont_care{nft.unwind_jumps({'a', DONT_CARE}, jump_mode)};
+		CHECK(with_dont_care.delta.get_used_symbols() == OrdVector<Symbol>{'a'});
+		CHECK(nfa::are_equivalent(with_dont_care.to_nfa_copy(), nft.unwind_jumps({'a'}, jump_mode).to_nfa_copy()));
 	}
 }
 
