@@ -438,6 +438,9 @@ if (CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
 			list (APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/contrib)
 			get_target_property (catch2_includes Catch2 INTERFACE_INCLUDE_DIRECTORIES)
 			target_include_directories (Catch2 SYSTEM INTERFACE ${catch2_includes})
+			# The standard of the tests: a compiler defaulting to an older one (MSVC: C++14) would otherwise build
+			#  Catch2 without the std::string_view support its headers declare to the tests.
+			target_compile_features (Catch2 PUBLIC cxx_std_23)
 		endif ()
 		include (Catch) # Adds Catch2::Catch2WithMain and Catch2::Catch2
 	endif ()
