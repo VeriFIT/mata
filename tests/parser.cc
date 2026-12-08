@@ -1113,6 +1113,19 @@ TEST_CASE("mata::IntermediateAut streaming a negated compound formula - #760") {
 	}
 } // }}}
 
+TEST_CASE("legacy explicit alphabet declarations read as enumerations") {
+	const std::string prefix{"@NFA-explicit\n%Alphabet-"};
+	const std::string suffix{" 97 98\n%Initial q0\n%Final q1\nq0 97 q1\n"};
+	const auto explicit_auts = mata::IntermediateAut::parse_from_mf(parse_mf(prefix + "explicit" + suffix));
+	const auto enum_auts = mata::IntermediateAut::parse_from_mf(parse_mf(prefix + "enum" + suffix));
+	REQUIRE(explicit_auts.size() == 1);
+	REQUIRE(enum_auts.size() == 1);
+	const auto explicit_nfa = mata::nfa::builder::construct(explicit_auts[0]);
+	const auto enum_nfa = mata::nfa::builder::construct(enum_auts[0]);
+	CHECK(mata::nfa::are_equivalent(explicit_nfa, enum_nfa));
+	CHECK_FALSE(explicit_nfa.is_lang_empty());
+}
+
 TEST_CASE("mata::IntermediateAut keeps the names of its formula nodes") { // {{{
 	// A node keeps a view of its name into the name storage of its automaton instead of a string of its own, so a copy
 	//  and a move have to keep that storage alive.

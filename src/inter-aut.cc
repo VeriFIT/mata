@@ -444,7 +444,7 @@ mata::IntermediateAut mf_to_aut(const mata::parser::ParsedSection& section) {
 
 	for (const auto& [key, symbol_names] : section.dict) {
 		if (key.find("Alphabet") != std::string::npos) {
-			aut.symbol_naming = get_naming_type(key);
+			aut.symbol_naming = key == "Alphabet-explicit" ? mata::IntermediateAut::Naming::Enum : get_naming_type(key);
 			if (aut.are_symbols_enum_type()) { aut.symbols_names.insert(symbol_names.begin(), symbol_names.end()); }
 		} else if (key.find("States") != std::string::npos) {
 			aut.state_naming = get_naming_type(key);

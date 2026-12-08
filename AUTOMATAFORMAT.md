@@ -58,6 +58,7 @@ The transition and alphabet type is encoded in the name of a section, e.g., `@NF
   - By **type-markers** (default). The literal is preceeded by a single character that specifies the type, we use `q` for states, `a` for symbols, and `n` for shared nodes. The marker _is_ a part of the thing's name.
   - **Automatic**. If all the other types are specified by enumeration or by markers, the third type may be marked as automatic, the parser will assign it to everything which is not of the two previous types.
 - The typing scheme is specified as a key value line with the key `<Thing>-<Scheme>` where `<Thing>` may be `Alphabet`, `States`, or `Nodes`. `<Scheme>` may be `marked`, `enum`, or `auto`. The scheme `enum` is followed by an enumeration. For instance, we can have `%Alphabet-enum a b c karel`, `%Alphabet-auto`, `%Alphabet-marked`.
+- The legacy `%Alphabet-explicit` declaration is accepted as an alias of `%Alphabet-enum`.
 - Moreverover, in case of alphabet one can also use `utf-8`, `chars`, or `numbers` as typing scheme to denote that an alphabet is all utf-8 symbols, all characters, or all numbers respectively.
 - Shared nodes are used to share same formula or part of formula among more transitions.
 
