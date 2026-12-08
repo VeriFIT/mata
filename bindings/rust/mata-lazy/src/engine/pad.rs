@@ -86,7 +86,12 @@ impl Engine<'_> {
 					return Ok(true);
 				}
 
-				if seen.insert(target.state) {
+				if !seen.insert(target.state) {
+					continue;
+				}
+
+				// A state known not to reach a final one has nothing to explore.
+				if self.pad_steps[node].reaches.get(&(target.state, branch)) != Some(&false) {
 					stack.push(target.state);
 				}
 			}
