@@ -1,5 +1,9 @@
 var NAVTREEINDEX9 =
 {
+"classmata_1_1nft_1_1Nft.html#affb3e6ae15c0ecf5112d5217f5a9fed9":[14,0,0,4,1,26],
+"classmata_1_1nft_1_1Nft.html#affeea892149b8e1f42d8360a43469777":[12,0,0,4,4,137],
+"classmata_1_1nft_1_1Nft.html#affeea892149b8e1f42d8360a43469777":[14,0,0,4,1,137],
+"classmata_1_1parser_1_1ExplicitSectionReader.html":[12,0,0,5,6],
 "classmata_1_1parser_1_1ExplicitSectionReader.html":[14,0,0,5,6],
 "classmata_1_1parser_1_1ExplicitSectionReader.html#a1c6ac9fd33cf9c518b3f36604d96a93a":[12,0,0,5,6,8],
 "classmata_1_1parser_1_1ExplicitSectionReader.html#a1c6ac9fd33cf9c518b3f36604d96a93a":[14,0,0,5,6,8],
@@ -245,9 +249,5 @@ var NAVTREEINDEX9 =
 "classmata_1_1posts_1_1DeltaBase.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6":[14,0,0,1,7,77],
 "classmata_1_1posts_1_1DeltaBase.html#aba5768078336d93d2b7558f95acaef1b":[12,0,0,1,7,29],
 "classmata_1_1posts_1_1DeltaBase.html#aba5768078336d93d2b7558f95acaef1b":[14,0,0,1,7,29],
-"classmata_1_1posts_1_1DeltaBase.html#abbd32a959fc44736c918af7c2e407f91":[12,0,0,1,7,6],
-"classmata_1_1posts_1_1DeltaBase.html#abbd32a959fc44736c918af7c2e407f91":[14,0,0,1,7,6],
-"classmata_1_1posts_1_1DeltaBase.html#ac78e7ac2769ae7db473853223241cf1d":[12,0,0,1,7,75],
-"classmata_1_1posts_1_1DeltaBase.html#ac78e7ac2769ae7db473853223241cf1d":[14,0,0,1,7,75],
-"classmata_1_1posts_1_1DeltaBase.html#ac7c7c8afeae297c3cccd58448f0f3be3":[12,0,0,1,7,3]
+"classmata_1_1posts_1_1DeltaBase.html#abbd32a959fc44736c918af7c2e407f91":[12,0,0,1,7,6]
 };

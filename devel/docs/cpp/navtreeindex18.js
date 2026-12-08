@@ -1,5 +1,9 @@
 var NAVTREEINDEX18 =
 {
+"namespacemata_1_1nft.html#afdf43c73ef1a41781f6454aaa6e1878ea0db377921f4ce762c62526131097968f":[12,0,0,4,28,0],
+"namespacemata_1_1nft.html#afdf43c73ef1a41781f6454aaa6e1878ea5506ac2b57f3c90e5822cf1c347d4f1b":[12,0,0,4,28,1],
+"namespacemata_1_1nft.html#afe904a4b3d3f85fe30fdba678d987145":[12,0,0,4,51],
+"namespacemata_1_1nft_1_1algorithms.html":[12,0,0,4,0],
 "namespacemata_1_1nft_1_1algorithms.html#a172229825b2cbefc9b8c7d35c585a19d":[12,0,0,4,0,8],
 "namespacemata_1_1nft_1_1algorithms.html#a1784563c9bf3d6a6605df5181b604554":[12,0,0,4,0,10],
 "namespacemata_1_1nft_1_1algorithms.html#a20027d158eed79752ce1108587694fef":[12,0,0,4,0,15],
@@ -245,9 +249,5 @@ var NAVTREEINDEX18 =
 "nfa_2plumbing_8hh.html":[15,0,1,0,2,4],
 "nfa_2plumbing_8hh_source.html":[15,0,1,0,2,4],
 "nfa_2types_8hh.html":[15,0,1,0,2,5],
-"nfa_2types_8hh_source.html":[15,0,1,0,2,5],
-"nfa_8hh.html":[15,0,1,0,2,3],
-"nfa_8hh_source.html":[15,0,1,0,2,3],
-"nft-internal_8hh.html":[15,0,2,1,0],
-"nft-internal_8hh_source.html":[15,0,2,1,0]
+"nfa_2types_8hh_source.html":[15,0,1,0,2,5]
 };

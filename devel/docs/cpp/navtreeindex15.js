@@ -1,5 +1,9 @@
 var NAVTREEINDEX15 =
 {
+"classmata_1_1utils_1_1SparseSet.html#a85705d7a825cbe91070d0b680a4af642":[14,0,0,7,5,36],
+"classmata_1_1utils_1_1SparseSet.html#a85afe67177c190d627461d0261bcf226":[12,0,0,7,5,25],
+"classmata_1_1utils_1_1SparseSet.html#a85afe67177c190d627461d0261bcf226":[14,0,0,7,5,25],
+"classmata_1_1utils_1_1SparseSet.html#a8711f9b27a12bdfdfd33243d0097a42a":[12,0,0,7,5,5],
 "classmata_1_1utils_1_1SparseSet.html#a8711f9b27a12bdfdfd33243d0097a42a":[14,0,0,7,5,5],
 "classmata_1_1utils_1_1SparseSet.html#a873de7dc4867ba4e6ec4f2e14d0f3792":[12,0,0,7,5,35],
 "classmata_1_1utils_1_1SparseSet.html#a873de7dc4867ba4e6ec4f2e14d0f3792":[14,0,0,7,5,35],
@@ -245,9 +249,5 @@ var NAVTREEINDEX15 =
 "contributing.html":[4],
 "contributing.html#bug-fixes":[4,2],
 "contributing.html#code-and-design-style":[4,5],
-"contributing.html#code-formatting":[4,5,0],
-"contributing.html#code-quality":[4,5,3],
-"contributing.html#commit-messages":[4,4,0],
-"contributing.html#development-tips":[4,6],
-"contributing.html#for-maintainers":[4,7]
+"contributing.html#code-formatting":[4,5,0]
 };

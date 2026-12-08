@@ -281,7 +281,7 @@ template&lt;typename T, typename... Ts&gt; </div>
 
 <p>Check that all types in a sequence of parameters <code class="param">Ts</code> are of type <code class="param">T</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01764">1764</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01794">1794</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -319,7 +319,7 @@ template&lt;typename... Ts&gt; </div>
 
 <p>Check that for all values in a pack <code class="param">Ts</code> are 'true'. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01762">1762</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01792">1792</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -759,7 +759,7 @@ template&lt;typename... Ts&gt; </div>
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">lhs</code> and <code class="param">rhs</code> are equivalent, false otherwise. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states or holds a level that is out of range. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
   </table>
   </dd>
 </dl>
@@ -813,7 +813,7 @@ template&lt;typename... Ts&gt; </div>
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">lhs</code> and <code class="param">rhs</code> are equivalent, false otherwise. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states or holds a level that is out of range. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
   </table>
   </dd>
 </dl>
@@ -991,7 +991,7 @@ template&lt;typename... Ts&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01975">1975</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02005">2005</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1328,7 +1328,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Created alphabet. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01773">1773</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01803">1803</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1764,12 +1764,12 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">smaller</code> is included in <code class="param">bigger</code>, false otherwise. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states or holds a level that is out of range. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02180">2180</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02210">2210</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1830,7 +1830,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">smaller</code> is included in <code class="param">bigger</code>, false otherwise. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states or holds a level that is out of range. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
   </table>
   </dd>
 </dl>

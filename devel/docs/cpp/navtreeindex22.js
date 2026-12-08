@@ -1,5 +1,9 @@
 var NAVTREEINDEX22 =
 {
+"structmata_1_1utils_1_1DeltaAllocator.html#ab4afa97a69c40dfdd3654cfe2b5a27a8":[14,0,0,7,0,4],
+"structmata_1_1utils_1_1DeltaAllocator.html#afb9ded5f49336ae503bb9f2035ea902b":[12,0,0,7,0,1],
+"structmata_1_1utils_1_1DeltaAllocator.html#afb9ded5f49336ae503bb9f2035ea902b":[14,0,0,7,0,1],
+"structmata_1_1utils_1_1PairHash.html":[12,0,0,7,12],
 "structmata_1_1utils_1_1PairHash.html":[14,0,0,7,12],
 "structmata_1_1utils_1_1PairHash.html#a3222b90799e9c708bd23ee57a91406c5":[12,0,0,7,12,0],
 "structmata_1_1utils_1_1PairHash.html#a3222b90799e9c708bd23ee57a91406c5":[14,0,0,7,12,0],

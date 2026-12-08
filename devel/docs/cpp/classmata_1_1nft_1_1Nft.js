@@ -137,6 +137,8 @@ var classmata_1_1nft_1_1Nft =
     [ "unwind_jumps", "classmata_1_1nft_1_1Nft.html#ad6553df2a4adfd54afa89fdd05e0ebcd", null ],
     [ "unwind_jumps", "classmata_1_1nft_1_1Nft.html#a660d98f7360c34aa56d3ce80b350c84f", null ],
     [ "unwind_jumps_inplace", "classmata_1_1nft_1_1Nft.html#a2a809de4510fbaa8958028fd47ffa292", null ],
+    [ "wind_jumps", "classmata_1_1nft_1_1Nft.html#affeea892149b8e1f42d8360a43469777", null ],
+    [ "wind_jumps_inplace", "classmata_1_1nft_1_1Nft.html#adc1623593a7c26a793020d9c19cdaafc", null ],
     [ "with_levels", "classmata_1_1nft_1_1Nft.html#abe32e03a083683a132a4d87839cb130a", null ],
     [ "with_levels", "classmata_1_1nft_1_1Nft.html#a5493d9a2548117309a033fb0b7e7b8dd", null ],
     [ "with_levels", "classmata_1_1nft_1_1Nft.html#ae2762c4767afc98a714971a77bcd8957", null ],

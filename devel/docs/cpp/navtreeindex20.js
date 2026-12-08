@@ -1,5 +1,9 @@
 var NAVTREEINDEX20 =
 {
+"structmata_1_1PostWorkspace.html#a25c46a9aaf912de7875cb16c2c23d8d8":[14,0,0,14,1],
+"structmata_1_1PostWorkspace.html#a92883128f1cc0f5a4fbede93d37a0a2e":[12,0,0,14,0],
+"structmata_1_1PostWorkspace.html#a92883128f1cc0f5a4fbede93d37a0a2e":[14,0,0,14,0],
+"structmata_1_1PostWorkspace.html#a9e4a31684dfeeeaa0798325e6e209419":[12,0,0,14,2],
 "structmata_1_1PostWorkspace.html#a9e4a31684dfeeeaa0798325e6e209419":[14,0,0,14,2],
 "structmata_1_1ReservedKeys.html":[12,0,0,16],
 "structmata_1_1ReservedKeys.html":[14,0,0,16],
@@ -245,9 +249,5 @@ var NAVTREEINDEX20 =
 "structmata_1_1parser_1_1ExplicitToken.html#a9d1ca0934fbcd65975742949a31cc8a1":[14,0,0,5,5,0],
 "structmata_1_1parser_1_1ExplicitToken.html#ab43737ecee6b757b4e5ed141055d8f2d":[12,0,0,5,5,1],
 "structmata_1_1parser_1_1ExplicitToken.html#ab43737ecee6b757b4e5ed141055d8f2d":[14,0,0,5,5,1],
-"structmata_1_1parser_1_1ParsedSection.html":[12,0,0,5,1],
-"structmata_1_1parser_1_1ParsedSection.html":[14,0,0,5,1],
-"structmata_1_1parser_1_1ParsedSection.html#a18447eb8c675d0eb6c16b37242960d89":[12,0,0,5,1,4],
-"structmata_1_1parser_1_1ParsedSection.html#a18447eb8c675d0eb6c16b37242960d89":[14,0,0,5,1,4],
-"structmata_1_1parser_1_1ParsedSection.html#a2af03f1fedea01a09959ca92376fe590":[12,0,0,5,1,5]
+"structmata_1_1parser_1_1ParsedSection.html":[12,0,0,5,1]
 };
