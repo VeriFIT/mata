@@ -3786,6 +3786,68 @@ TEST_CASE("mata::nft::algorithms::compose_fast() reads jump transitions") {
 		CHECK(!composed.is_in_lang_by_levels(level_words));
 	}
 
+	SECTION("runs sharing an explicit suffix reuse its endpoint") {
+		// Every spine state branches to the next spine state or into the shared a-only suffix. Following each run
+		// independently would read the suffix a quadratic number of times.
+		constexpr size_t num_of_levels{8'192};
+		Nft lhs{Nft::with_levels(num_of_levels)};
+		const State root{lhs.add_state_with_level(0)};
+		lhs.initial.insert(root);
+		lhs.final.insert(root);
+		std::vector<State> spine{root};
+		std::vector<State> tail(num_of_levels, root);
+		for (size_t level{1}; level < num_of_levels; ++level) {
+			spine.push_back(lhs.add_state_with_level(static_cast<Level>(level)));
+			tail[level] = lhs.add_state_with_level(static_cast<Level>(level));
+		}
+		lhs.delta.add(root, c, root);
+		for (size_t level{0}; level + 1 < num_of_levels; ++level) {
+			lhs.delta.add(spine[level], a, tail[level + 1]);
+			lhs.delta.add(spine[level], b, spine[level + 1]);
+			lhs.delta.add(tail[level], a, tail[level + 1]);
+		}
+		lhs.delta.add(spine.back(), a, root);
+		lhs.delta.add(spine.back(), b, root);
+		lhs.delta.add(tail.back(), a, root);
+		Nft rhs{Nft::with_levels(1)};
+		const State rhs_root{rhs.add_state_with_level(0)};
+		rhs.initial.insert(rhs_root);
+		rhs.final.insert(rhs_root);
+		for (const mata::Symbol symbol : symbols) { rhs.delta.add(rhs_root, symbol, rhs_root); }
+		const std::optional<Nft> composed{algorithms::compose_general_direct(
+			lhs, rhs, {static_cast<Level>(num_of_levels - 1)}, {0}, false, JumpMode::RepeatSymbol
+		)};
+		REQUIRE(composed.has_value());
+		std::vector<mata::Word> round(num_of_levels, mata::Word{a});
+		CHECK(composed->is_in_lang_by_levels(round));
+		std::ranges::fill(round, mata::Word{b});
+		CHECK(composed->is_in_lang_by_levels(round));
+		round.front() = {a};
+		CHECK(!composed->is_in_lang_by_levels(round));
+		std::ranges::fill(round, mata::Word{c});
+		CHECK(composed->is_in_lang_by_levels(round));
+	}
+
+	SECTION("GeneratedOnly with no generated states visits no empty levels") {
+		// Two whole-round jumps compose to one semantic configuration; there are no generated states to bucket.
+		constexpr size_t num_of_levels{size_t{1} << 16};
+		Nft lhs{Nft::with_levels(num_of_levels)};
+		const State root{lhs.add_state_with_level(0)};
+		lhs.initial.insert(root);
+		lhs.final.insert(root);
+		lhs.delta.add(root, a, root);
+		Nft rhs{Nft::with_levels(1)};
+		const State rhs_root{rhs.add_state_with_level(0)};
+		rhs.initial.insert(rhs_root);
+		rhs.final.insert(rhs_root);
+		rhs.delta.add(rhs_root, a, rhs_root);
+		const Nft composed{algorithms::compose_fast(
+			lhs, rhs, static_cast<Level>(num_of_levels - 1), 0, false, JumpMode::RepeatSymbol,
+			CompositionNormalization::GeneratedOnly
+		)};
+		CHECK(are_equivalent(composed, lhs, JumpMode::RepeatSymbol));
+	}
+
 	SECTION("a transition back to an earlier level is rejected") {
 		Nft backwards{Nft::with_levels({2, {0, 1, 1}}, 3, {0}, {0})};
 		backwards.delta.add(0, a, 1);

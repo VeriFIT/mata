@@ -946,22 +946,19 @@ class GeneratedStatesNormalizer {
 	}
 
 	void merge_identical_states() {
-		const size_t num_of_levels{result_.levels.num_of_levels};
-		if (num_of_levels < 2) { return; }
-		// Bucket the live generated states by level.
-		std::vector<size_t> level_begin(num_of_levels + 1, 0);
+		if (result_.levels.num_of_levels < 2) { return; }
+		size_t num_live{0};
 		for (const State state : generated_.states) {
-			if (generated_.in_degree_of(state) != 0) { ++level_begin[result_.levels[state] + 1]; }
+			if (generated_.in_degree_of(state) != 0) { ++num_live; }
 		}
-		for (size_t level{1}; level <= num_of_levels; ++level) { level_begin[level] += level_begin[level - 1]; }
-		if (level_begin[num_of_levels] < 2) { return; }
-		std::vector<State> by_level(level_begin[num_of_levels]);
-		{
-			std::vector<size_t> position{level_begin.begin(), level_begin.end() - 1};
-			for (const State state : generated_.states) {
-				if (generated_.in_degree_of(state) != 0) { by_level[position[result_.levels[state]]++] = state; }
-			}
+		if (num_live < 2) { return; }
+		// Stable sorting keeps creation order within a level and visits only occupied levels.
+		std::vector<State> by_level{};
+		by_level.reserve(num_live);
+		for (const State state : generated_.states) {
+			if (generated_.in_degree_of(state) != 0) { by_level.push_back(state); }
 		}
+		std::ranges::stable_sort(by_level, {}, [&](const State state) { return result_.levels[state]; });
 
 		representative_.assign(result_.num_of_states(), Limits::max_state);
 		// Most generated states forward one symbol to one target: those are grouped by sorting, the rest by hashing.
@@ -979,11 +976,18 @@ class GeneratedStatesNormalizer {
 			representative_[state] = representative;
 			++num_of_merged_states_;
 		}};
-		for (size_t level{num_of_levels - 1}; level >= 1; --level) {
+		auto level_end{by_level.end()};
+		while (level_end != by_level.begin()) {
+			const Level level{result_.levels[*std::prev(level_end)]};
+			const auto level_begin{std::find_if_not(
+									   std::make_reverse_iterator(level_end),
+									   std::make_reverse_iterator(by_level.begin()),
+									   [&](const State state) { return result_.levels[state] == level; }
+			).base()};
 			single_transitions.clear();
 			by_flat_post.clear();
-			for (size_t i{level_begin[level]}; i < level_begin[level + 1]; ++i) {
-				const State state{by_level[i]};
+			for (auto state_it{level_begin}; state_it != level_end; ++state_it) {
+				const State state{*state_it};
 				MATA_ASSERT(!result_.initial.contains(state) && !result_.final.contains(state));
 				const StatePost& state_post{result_.delta[state]};
 				if (state_post.size() == 1 && state_post.front().targets.size() == 1) {
@@ -1014,6 +1018,7 @@ class GeneratedStatesNormalizer {
 					merge(transition.state, first.state);
 				}
 			}
+			level_end = level_begin;
 		}
 	}
 
@@ -3449,6 +3454,28 @@ class DirectGeneralComposer {
 		State rhs;
 		size_t position;
 	};
+	/// The start of a run whose emitted symbol is fixed by @c RunStart::symbol.
+	struct RunStart {
+		Symbol symbol;
+		State lhs;
+		State rhs;
+		size_t position;
+		Mode mode;
+		bool operator==(const RunStart&) const = default;
+	};
+	struct RunStartHash {
+		size_t operator()(const RunStart& start) const {
+			size_t hash{std::hash<Symbol>{}(start.symbol)};
+			const auto mix{[&](const size_t value) {
+				hash ^= value + 0x9e'37'79'b9'7f'4a'7c'15ULL + (hash << 6) + (hash >> 2);
+			}};
+			mix(start.lhs);
+			mix(start.rhs);
+			mix(start.position);
+			mix(static_cast<size_t>(start.mode));
+			return hash;
+		}
+	};
 
 	/**
 	 * @brief The symbol emitted in @p mode on an aligned level of @p owner that neither operand reads from a state, or
@@ -3553,14 +3580,29 @@ class DirectGeneralComposer {
 	[[gnu::noinline]] std::optional<RunEnd> follow_run(
 		State lhs_place, State rhs_place, size_t position, const Mode mode, const std::optional<Symbol> symbol
 	) {
+		run_cache_origins_.clear();
+		if (symbol.has_value()) {
+			const RunStart start{*symbol, lhs_place, rhs_place, position, mode};
+			if (const auto cached{run_cache_.find(start)}; cached != run_cache_.end()) { return cached->second; }
+		}
+		// A suffix has the same stop unless it starts after that stop, where it has a newer last kept level.
+		const auto finish{[&](std::optional<RunEnd> end) {
+			if (symbol.has_value()) {
+				for (const RunStart& origin : run_cache_origins_) {
+					if (!end.has_value() || origin.position <= end->position) { run_cache_.try_emplace(origin, end); }
+				}
+			}
+			return end;
+		}};
 		RunEnd stop{lhs_place, rhs_place, position};
 		while (position < num_of_positions_) {
+			if (symbol.has_value()) { run_cache_origins_.push_back({*symbol, lhs_place, rhs_place, position, mode}); }
 			const bool is_kept{!is_projected_[position]};
 			if (is_kept) { stop = {lhs_place, rhs_place, position}; }
 			size_t end{next_change(lhs_place, rhs_place, position, mode)};
 			if (end > position) {
 				if (position + 1 < num_of_positions_) {
-					if (!can_finish(lhs_place, rhs_place, position + 1, mode)) { return std::nullopt; }
+					if (!can_finish(lhs_place, rhs_place, position + 1, mode)) { return finish(std::nullopt); }
 					end = std::min(end, same_flags_until_[position + 1]);
 				}
 				size_t symbol_change{end};
@@ -3569,12 +3611,17 @@ class DirectGeneralComposer {
 					const std::optional<Symbol> emitted{
 						symbol_on(static_cast<CompositionSchedule::Owner>(owner), lhs_place, rhs_place, mode)
 					};
-					if (!emitted.has_value()) { return std::nullopt; }
+					if (!emitted.has_value()) { return finish(std::nullopt); }
 					if (symbol.has_value() && *emitted != *symbol) {
 						symbol_change = std::min(symbol_change, next_kept_of_owner_[owner][position]);
 					}
 				}
-				if (symbol_change < end) { return RunEnd{lhs_place, rhs_place, symbol_change}; }
+				if (symbol.has_value()) {
+					for (size_t skipped{position + 1}; skipped < end; ++skipped) {
+						run_cache_origins_.push_back({*symbol, lhs_place, rhs_place, skipped, mode});
+					}
+				}
+				if (symbol_change < end) { return finish(RunEnd{lhs_place, rhs_place, symbol_change}); }
 				if (const size_t kept{last_kept_[end - 1]}; kept < num_of_positions_ && kept >= position) {
 					stop = {lhs_place, rhs_place, kept};
 				}
@@ -3586,7 +3633,7 @@ class DirectGeneralComposer {
 				!may_have_single_move(
 					lhs_place, rhs_place, position, mode, is_kept ? symbol : std::optional<Symbol>{}
 				)) {
-				return stop;
+				return finish(stop);
 			}
 			// The single move, if it is one; a projected level emits nothing.
 			std::vector<Step>& moves{run_steps_};
@@ -3595,13 +3642,13 @@ class DirectGeneralComposer {
 			std::ranges::sort(moves);
 			const auto [duplicates_begin, duplicates_end]{std::ranges::unique(moves)};
 			moves.erase(duplicates_begin, duplicates_end);
-			if (moves.empty()) { return std::nullopt; }
-			if (moves.size() > 1 || (is_kept && moves.front().symbol != *symbol)) { return stop; }
+			if (moves.empty()) { return finish(std::nullopt); }
+			if (moves.size() > 1 || (is_kept && moves.front().symbol != *symbol)) { return finish(stop); }
 			lhs_place = moves.front().lhs;
 			rhs_place = moves.front().rhs;
 			++position;
 		}
-		return RunEnd{lhs_place, rhs_place, num_of_positions_};
+		return finish(RunEnd{lhs_place, rhs_place, num_of_positions_});
 	}
 
 	/// Read the aligned level @p position in @p mode from the places of @p step into @p next_steps: the moves that can
@@ -3902,6 +3949,8 @@ class DirectGeneralComposer {
 	std::vector<Step> next_steps_{};
 	/// The moves follow_run() reads on a level.
 	std::vector<Step> run_steps_{};
+	std::unordered_map<RunStart, std::optional<RunEnd>, RunStartHash> run_cache_{};
+	std::vector<RunStart> run_cache_origins_{};
 	/// Indexed by aligned level: the reads of each operand on a synchronization level both operands read.
 	std::vector<DirectOperand::Reads> lhs_reads_;
 	std::vector<DirectOperand::Reads> rhs_reads_;
