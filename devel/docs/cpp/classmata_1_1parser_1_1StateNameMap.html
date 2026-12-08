@@ -115,8 +115,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a49b8ba78ec02334894d1fe57d39bb691" id="r_a49b8ba78ec02334894d1fe57d39bb691"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a49b8ba78ec02334894d1fe57d39bb691">StateNameMap</a> (const <a class="el" href="#aa284596724a51a493bf31c82e29a14c1">Map</a> &amp;names, size_t max_number)</td></tr>
 <tr class="memitem:aa25f582fae0577dad82c3caf1f5197b1" id="r_aa25f582fae0577dad82c3caf1f5197b1"><td class="memItemLeft"><a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa25f582fae0577dad82c3caf1f5197b1">new_state</a> (const size_t num_of_states)</td></tr>
 <tr class="memdesc:aa25f582fae0577dad82c3caf1f5197b1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The state of a new name in an automaton of <code class="param">num_of_states</code> states, see <code><a class="el" href="classmata_1_1parser_1_1NewStates.html" title="The states the readers give to the names they meet first, given the names the caller mapped to states...">NewStates</a></code>.  <br /></td></tr>
-<tr class="memitem:ac5fcebdc8f8235213dd82ae259eedddb" id="r_ac5fcebdc8f8235213dd82ae259eedddb"><td class="memItemLeft">std::optional&lt; <a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac5fcebdc8f8235213dd82ae259eedddb">find</a> (std::string_view name)</td></tr>
-<tr class="memdesc:ac5fcebdc8f8235213dd82ae259eedddb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The state named <code class="param">name</code>, if any.  <br /></td></tr>
+<tr class="memitem:a03e28d3ca3cd0a243f3514624d3ea203" id="r_a03e28d3ca3cd0a243f3514624d3ea203"><td class="memItemLeft"><a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a>&#160;</td><td class="memItemRight"><a class="el" href="#a03e28d3ca3cd0a243f3514624d3ea203">find</a> (std::string_view name)</td></tr>
+<tr class="memdesc:a03e28d3ca3cd0a243f3514624d3ea203"><td class="mdescLeft">&#160;</td><td class="mdescRight">The state named <code class="param">name</code>, or <code>NO_STATE</code>.  <br /></td></tr>
 <tr class="memitem:a05bcb409cae826d8b6463aae54ef0745" id="r_a05bcb409cae826d8b6463aae54ef0745"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a05bcb409cae826d8b6463aae54ef0745">insert</a> (std::string_view name, <a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a> state)</td></tr>
 <tr class="memdesc:a05bcb409cae826d8b6463aae54ef0745"><td class="mdescLeft">&#160;</td><td class="mdescRight">Maps <code class="param">name</code>, which has no state yet, to <code class="param">state</code>.  <br /></td></tr>
 <tr class="memitem:a431ed5805c8d068e4d937fcefa231ad2" id="r_a431ed5805c8d068e4d937fcefa231ad2"><td class="memItemLeft"><a class="el" href="#aa284596724a51a493bf31c82e29a14c1">Map</a>&#160;</td><td class="memItemRight"><a class="el" href="#a431ed5805c8d068e4d937fcefa231ad2">to_map</a> () const</td></tr>
@@ -124,6 +124,11 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a4a1709834f4527bbb28722210aa3a92f" id="r_a4a1709834f4527bbb28722210aa3a92f"><td class="memTemplParams" colspan="2">template&lt;class Function&gt; </td></tr>
 <tr class="memitem:a4a1709834f4527bbb28722210aa3a92f template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4a1709834f4527bbb28722210aa3a92f">for_each</a> (Function &amp;&amp;function) const</td></tr>
 <tr class="memdesc:a4a1709834f4527bbb28722210aa3a92f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calls <code class="param">function</code> with every name and its state.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-attribs" class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
+Static Public Attributes</h2></td></tr>
+<tr class="memitem:aada74581b43b29c2f2a960f9a0b58d96" id="r_aada74581b43b29c2f2a960f9a0b58d96"><td class="memItemLeft">static constexpr <a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a>&#160;</td><td class="memItemRight"><a class="el" href="#aada74581b43b29c2f2a960f9a0b58d96">NO_STATE</a> {static_cast&lt;<a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a>&gt;(-1)}</td></tr>
+<tr class="memdesc:aada74581b43b29c2f2a960f9a0b58d96"><td class="mdescLeft">&#160;</td><td class="mdescRight">No state, what <code><a class="el" href="#a03e28d3ca3cd0a243f3514624d3ea203" title="The state named name, or NO_STATE.">find()</a></code> returns for a name without one.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pri-methods" class="groupheader"><a id="pri-methods" name="pri-methods"></a>
 Private Member Functions</h2></td></tr>
@@ -138,10 +143,6 @@ Private Attributes</h2></td></tr>
 <tr class="memdesc:a8ff4f8cfa0339d0c0a58d4d64e4937ec"><td class="mdescLeft">&#160;</td><td class="mdescRight">The state of each numbered name, or <code>NO_STATE</code>.  <br /></td></tr>
 <tr class="memitem:ac7cd12c71287b0abf6619387a5140772" id="r_ac7cd12c71287b0abf6619387a5140772"><td class="memItemLeft"><a class="el" href="#aa284596724a51a493bf31c82e29a14c1">Map</a>&#160;</td><td class="memItemRight"><a class="el" href="#ac7cd12c71287b0abf6619387a5140772">others_</a> {}</td></tr>
 <tr class="memitem:a92c6f8935095419ece21bb2ea52132a9" id="r_a92c6f8935095419ece21bb2ea52132a9"><td class="memItemLeft"><a class="el" href="classmata_1_1parser_1_1NewStates.html">NewStates</a>&#160;</td><td class="memItemRight"><a class="el" href="#a92c6f8935095419ece21bb2ea52132a9">new_states_</a></td></tr>
-</table><table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-pri-static-attribs" class="groupheader"><a id="pri-static-attribs" name="pri-static-attribs"></a>
-Static Private Attributes</h2></td></tr>
-<tr class="memitem:aada74581b43b29c2f2a960f9a0b58d96" id="r_aada74581b43b29c2f2a960f9a0b58d96"><td class="memItemLeft">static constexpr <a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a>&#160;</td><td class="memItemRight"><a class="el" href="#aada74581b43b29c2f2a960f9a0b58d96">NO_STATE</a> {static_cast&lt;<a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a>&gt;(-1)}</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The map from state names to states of the readers, which behaves as the <code>std::unordered_map</code> it is built from and turns into, but finds the names of printed automata, a fixed prefix followed by a number, in a vector. </p>
@@ -210,14 +211,14 @@ Static Private Attributes</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
-<a id="ac5fcebdc8f8235213dd82ae259eedddb" name="ac5fcebdc8f8235213dd82ae259eedddb"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac5fcebdc8f8235213dd82ae259eedddb">&#9670;&#160;</a></span>find()</h2>
+<a id="a03e28d3ca3cd0a243f3514624d3ea203" name="a03e28d3ca3cd0a243f3514624d3ea203"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a03e28d3ca3cd0a243f3514624d3ea203">&#9670;&#160;</a></span>find()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::optional&lt; <a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a> &gt; find </td>
+          <td class="memname"><a class="el" href="#abc4ffeac9a73ea9a3d839946d331f452">State</a> find </td>
           <td>(</td>
           <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>name</em></span></td><td>)</td>
           <td></td>
@@ -225,7 +226,8 @@ Static Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The state named <code class="param">name</code>, if any. </p>
+<p>The state named <code class="param">name</code>, or <code>NO_STATE</code>. </p>
+<p>Not a <code>std::optional&lt;State&gt;</code>: MSVC 19.52 at /O2 indexed with all 8 bytes of a returned one, its engaged flag and padding included, in the explicit NFT reader. </p>
 
 </div>
 </div>
@@ -256,7 +258,7 @@ template&lt;class Function&gt; </div>
 
 <p>Calls <code class="param">function</code> with every name and its state. </p>
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00077">77</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00085">85</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -379,7 +381,7 @@ template&lt;class Function&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00095">95</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00102">102</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -403,7 +405,7 @@ template&lt;class Function&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00100">100</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00107">107</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -422,12 +424,14 @@ template&lt;class Function&gt; </div>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel constexpr">constexpr</span><span class="mlabel private">private</span></span>  </td>
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel constexpr">constexpr</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00094">94</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p>No state, what <code><a class="el" href="#a03e28d3ca3cd0a243f3514624d3ea203" title="The state named name, or NO_STATE.">find()</a></code> returns for a name without one. </p>
+
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00068">68</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -453,7 +457,7 @@ template&lt;class Function&gt; </div>
 
 <p>The state of each numbered name, or <code>NO_STATE</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00098">98</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00105">105</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -477,7 +481,7 @@ template&lt;class Function&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00099">99</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00106">106</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -501,7 +505,7 @@ template&lt;class Function&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00096">96</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00103">103</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>

@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="TuplePrinter\< Tuple, 1 \>",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1utils_1_1TuplePrinter_3_01Tuple_00_011_01_4.html",tooltip=" "];
+  Node0 [id="Node000000",label="tuple_element\< 0, mata\l::SymbolPost \>",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structstd_1_1tuple__element_3_010_00_01mata_1_1SymbolPost_01_4.html",tooltip=" "];
 }

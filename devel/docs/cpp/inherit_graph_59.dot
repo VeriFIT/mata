@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="NameStore::Chunk",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1NameStore_1_1Chunk.html",tooltip="One block of the storage; the bytes of the blocks handed out earlier stay where they are."];
+  Node0 [id="Node000000",label="Move\< K, T \>",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$classmata_1_1posts_1_1Move.html",tooltip="A move is a (key, target) pair, as yielded by PostMoves."];
 }

@@ -147,8 +147,8 @@ Public Member Functions</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pro-attribs" class="groupheader"><a id="pro-attribs" name="pro-attribs"></a>
 Protected Attributes</h2></td></tr>
-<tr class="memitem:a1afb6cff90d3b5241ad3bdfdffca7d43" id="r_a1afb6cff90d3b5241ad3bdfdffca7d43"><td class="memItemLeft">N&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a1afb6cff90d3b5241ad3bdfdffca7d43">targets</a> {}</td></tr>
-<tr class="memdesc:a1afb6cff90d3b5241ad3bdfdffca7d43"><td class="mdescLeft">&#160;</td><td class="mdescRight">The nested post, a target set only at <code>key_arity</code> 1.  <br /></td></tr>
+<tr class="memitem:a3e5188b5e82e5b5378c00d587b7038e1" id="r_a3e5188b5e82e5b5378c00d587b7038e1"><td class="memItemLeft"><a class="el" href="compiler_8hh.html#aecec2963eb7e65e342f9d3734c4a97f6">MATA_NO_UNIQUE_ADDRESS</a> N&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a3e5188b5e82e5b5378c00d587b7038e1">targets</a> {}</td></tr>
+<tr class="memdesc:a3e5188b5e82e5b5378c00d587b7038e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The nested post, a target set only at <code>key_arity</code> 1.  <br /></td></tr>
 <tr class="memitem:ab37c2e7a9ff4fc76a75959396755f4d7" id="r_ab37c2e7a9ff4fc76a75959396755f4d7"><td class="memItemLeft">K&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1posts_1_1internal_1_1PostEntryCore.html#ab37c2e7a9ff4fc76a75959396755f4d7">symbol</a> {}</td></tr>
 <tr class="memdesc:ab37c2e7a9ff4fc76a75959396755f4d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The key.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -170,7 +170,7 @@ Post protocol</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename K, typename N&gt;<br />
 class mata::posts::PostEntry&lt; K, N &gt;</div><p>One entry of a post: a single key, and the post nested under it. </p>
-<p>When <code class="param">N</code> is a <code><a class="el" href="conceptmata_1_1posts_1_1TargetSetLike.html" title="A concept for a set of targets that can be iterated, updated, and queried.">mata::posts::TargetSetLike</a></code> (an entry of a relation of <code>key_arity</code> 1), the entry also names its key <code>symbol</code> and its targets <code>targets</code>, following the NFA's naming, and supports structured bindings: <span class="tt">auto&amp; [<a class="el" href="classmata_1_1posts_1_1internal_1_1PostEntryCore.html#ab37c2e7a9ff4fc76a75959396755f4d7" title="The key.">symbol</a>, <a class="el" href="classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a1afb6cff90d3b5241ad3bdfdffca7d43" title="The nested post, a target set only at key_arity 1.">targets</a>] = entry</span>.</p>
+<p>When <code class="param">N</code> is a <code><a class="el" href="conceptmata_1_1posts_1_1TargetSetLike.html" title="A concept for a set of targets that can be iterated, updated, and queried.">mata::posts::TargetSetLike</a></code> (an entry of a relation of <code>key_arity</code> 1), the entry also names its key <code>symbol</code> and its targets <code>targets</code>, following the NFA's naming, and supports structured bindings: <span class="tt">auto&amp; [<a class="el" href="classmata_1_1posts_1_1internal_1_1PostEntryCore.html#ab37c2e7a9ff4fc76a75959396755f4d7" title="The key.">symbol</a>, <a class="el" href="classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a3e5188b5e82e5b5378c00d587b7038e1" title="The nested post, a target set only at key_arity 1.">targets</a>] = entry</span>.</p>
 <dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">K</td><td>What this entry is keyed by. </td></tr>
@@ -179,7 +179,7 @@ class mata::posts::PostEntry&lt; K, N &gt;</div><p>One entry of a post: a single
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00243">243</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00245">245</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="ade620e89a7c8a0a5fbe8c865c38cc365" name="ade620e89a7c8a0a5fbe8c865c38cc365"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ade620e89a7c8a0a5fbe8c865c38cc365">&#9670;&#160;</a></span>Key</h2>
@@ -205,7 +205,7 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>What this entry is keyed by. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00071">71</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00073">73</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -233,7 +233,7 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>The post nested under this key. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00072">72</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00074">74</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -261,7 +261,7 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>The target type, in the innermost post. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00073">73</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00075">75</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -291,9 +291,9 @@ template&lt;typename K, typename N&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00113">113</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00115">115</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -322,9 +322,9 @@ template&lt;typename K, typename N&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00116">116</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00118">118</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -353,9 +353,9 @@ template&lt;typename K, typename N&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00117">117</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00119">119</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -385,9 +385,9 @@ template&lt;typename K, typename N&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">s</code> was inserted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00125">125</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00127">127</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -419,7 +419,7 @@ template&lt;typename... Args&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">s</code> was inserted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00154">154</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00156">156</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -448,9 +448,9 @@ template&lt;typename K, typename N&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00119">119</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00121">121</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -479,9 +479,9 @@ template&lt;typename K, typename N&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00114">114</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00116">116</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -511,7 +511,7 @@ template&lt;typename K, typename N&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">s</code> was erased. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00160">160</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00162">162</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -541,7 +541,7 @@ template&lt;typename K, typename N&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">s</code> was inserted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00180">180</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00182">182</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -571,7 +571,7 @@ template&lt;typename K, typename N&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">s</code> was inserted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00175">175</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00177">177</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -605,7 +605,7 @@ template&lt;typename Fn&gt; </div>
 <p>Apply <code class="param">fn</code> to every target of this entry. </p>
 <p>The innermost step of the traversal that <code><a class="el" href="classmata_1_1AutomatonBase.html" title="A class representing the structural part of an automaton.">mata::AutomatonBase</a></code> is written against. Callers above it never need to know how the targets are stored. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00194">194</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00196">196</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -643,7 +643,7 @@ template&lt;typename K, typename N&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">target</code> is among the targets of this entry, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00204">204</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00206">206</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -760,9 +760,9 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>What this entry is keyed by. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00075">75</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00077">77</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00066">symbol</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00068">symbol</a>.</p>
 
 </div>
 </div>
@@ -793,9 +793,9 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>What this entry is keyed by. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00077">77</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00079">79</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -826,9 +826,9 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>What this entry is keyed by. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00076">76</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00078">78</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -858,9 +858,9 @@ template&lt;typename K, typename N&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">s</code> was inserted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00130">130</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00132">132</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -891,9 +891,9 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>A key needs only to be totally ordered: without its own <code>&lt;=&gt;</code>, the ordering is built from <code>==</code> and <code>&lt;</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00107">107</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00109">109</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00066">symbol</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00068">symbol</a>.</p>
 
 </div>
 </div>
@@ -922,9 +922,9 @@ template&lt;typename K, typename N&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00110">110</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00112">112</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00066">symbol</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00068">symbol</a>.</p>
 
 </div>
 </div>
@@ -954,9 +954,9 @@ template&lt;typename K, typename N&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">s</code> was inserted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00146">146</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00148">148</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="post_8hh_source.html#l00065">targets</a>.</p>
+<p class="reference">References <a class="el" href="post_8hh_source.html#l00067">targets</a>.</p>
 
 </div>
 </div>
@@ -988,7 +988,7 @@ template&lt;typename K, typename N&gt; </div>
 <p>Return targets as a contiguous span. </p>
 <p>For iteration without exposing storage. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00215">215</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00217">217</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
 </div>
 </div>
@@ -1017,14 +1017,14 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>The key. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00066">66</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00068">68</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="post_8hh_source.html#l00075">key()</a>, <a class="el" href="post_8hh_source.html#l00107">operator&lt;=&gt;()</a>, <a class="el" href="post_8hh_source.html#l00110">operator==()</a>, <a class="el" href="post_8hh_source.html#l00081">PostEntryCore()</a>, <a class="el" href="post_8hh_source.html#l00092">PostEntryCore()</a>, and <a class="el" href="post_8hh_source.html#l00082">PostEntryCore()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="post_8hh_source.html#l00077">key()</a>, <a class="el" href="post_8hh_source.html#l00109">operator&lt;=&gt;()</a>, <a class="el" href="post_8hh_source.html#l00112">operator==()</a>, <a class="el" href="post_8hh_source.html#l00083">PostEntryCore()</a>, <a class="el" href="post_8hh_source.html#l00094">PostEntryCore()</a>, and <a class="el" href="post_8hh_source.html#l00084">PostEntryCore()</a>.</p>
 
 </div>
 </div>
-<a id="a1afb6cff90d3b5241ad3bdfdffca7d43" name="a1afb6cff90d3b5241ad3bdfdffca7d43"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a1afb6cff90d3b5241ad3bdfdffca7d43">&#9670;&#160;</a></span>targets</h2>
+<a id="a3e5188b5e82e5b5378c00d587b7038e1" name="a3e5188b5e82e5b5378c00d587b7038e1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3e5188b5e82e5b5378c00d587b7038e1">&#9670;&#160;</a></span>targets</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1035,7 +1035,7 @@ template&lt;typename K, typename N&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">N targets {}</td>
+          <td class="memname"><a class="el" href="compiler_8hh.html#aecec2963eb7e65e342f9d3734c4a97f6">MATA_NO_UNIQUE_ADDRESS</a> N targets {}</td>
         </tr>
       </table>
   </td>
@@ -1047,9 +1047,9 @@ template&lt;typename K, typename N&gt; </div>
 
 <p>The nested post, a target set only at <code>key_arity</code> 1. </p>
 
-<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00065">65</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="post_8hh_source.html#l00067">67</a> of file <a class="el" href="post_8hh_source.html">post.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="post_8hh_source.html#l00113">begin()</a>, <a class="el" href="post_8hh_source.html#l00116">cbegin()</a>, <a class="el" href="post_8hh_source.html#l00117">cend()</a>, <a class="el" href="post_8hh_source.html#l00125">count()</a>, <a class="el" href="post_8hh_source.html#l00119">empty()</a>, <a class="el" href="post_8hh_source.html#l00114">end()</a>, <a class="el" href="post_8hh_source.html#l00077">nested()</a>, <a class="el" href="post_8hh_source.html#l00076">nested()</a>, <a class="el" href="post_8hh_source.html#l00130">num_of_targets()</a>, <a class="el" href="post_8hh_source.html#l00092">PostEntryCore()</a>, <a class="el" href="post_8hh_source.html#l00082">PostEntryCore()</a>, <a class="el" href="post_8hh_source.html#l00096">PostEntryCore()</a>, and <a class="el" href="post_8hh_source.html#l00146">push_back()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="post_8hh_source.html#l00115">begin()</a>, <a class="el" href="post_8hh_source.html#l00118">cbegin()</a>, <a class="el" href="post_8hh_source.html#l00119">cend()</a>, <a class="el" href="post_8hh_source.html#l00127">count()</a>, <a class="el" href="post_8hh_source.html#l00121">empty()</a>, <a class="el" href="post_8hh_source.html#l00116">end()</a>, <a class="el" href="post_8hh_source.html#l00079">nested()</a>, <a class="el" href="post_8hh_source.html#l00078">nested()</a>, <a class="el" href="post_8hh_source.html#l00132">num_of_targets()</a>, <a class="el" href="post_8hh_source.html#l00094">PostEntryCore()</a>, <a class="el" href="post_8hh_source.html#l00084">PostEntryCore()</a>, <a class="el" href="post_8hh_source.html#l00098">PostEntryCore()</a>, and <a class="el" href="post_8hh_source.html#l00148">push_back()</a>.</p>
 
 </div>
 </div>

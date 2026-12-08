@@ -28,6 +28,8 @@ var NAVTREEINDEX0 =
 "automata-format.html#transducer":[6,5],
 "automaton_8hh.html":[15,0,1,0,1,0],
 "automaton_8hh_source.html":[15,0,1,0,1,0],
+"bdd_8hh.html":[15,0,1,0,6,2],
+"bdd_8hh_source.html":[15,0,1,0,6,2],
 "benchmarking.html":[5],
 "benchmarking.html#additional-benchmarking-options":[5,1,0,4],
 "benchmarking.html#benchmarking-in-verifitmata":[5,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX0 =
 "classmata_1_1AutomatonBase.html#ab22963a2883227f1c6cf4185f0121626":[14,0,0,13,17],
 "classmata_1_1AutomatonBase.html#abd4d8bbeabb3fc599f76e044e4939753":[12,0,0,13,25],
 "classmata_1_1AutomatonBase.html#abd4d8bbeabb3fc599f76e044e4939753":[14,0,0,13,25],
-"classmata_1_1AutomatonBase.html#ac8bb3912a3ce86b15842e79d0b421204":[12,0,0,13,13],
-"classmata_1_1AutomatonBase.html#ac8bb3912a3ce86b15842e79d0b421204":[14,0,0,13,13],
-"classmata_1_1AutomatonBase.html#ad58c5681cd3badbc60d1dbd710758853":[12,0,0,13,11]
+"classmata_1_1AutomatonBase.html#ac8bb3912a3ce86b15842e79d0b421204":[12,0,0,13,13]
 };

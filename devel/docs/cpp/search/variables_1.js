@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['bdd_5fmng_5f_0',['bdd_mng_',['../classmata_1_1Mintermization.html#ae49a4f14785969e88025b13e27c21d7e',1,'mata::Mintermization']]],
+  ['bdd_5fmng_5f_0',['bdd_mng_',['../classmata_1_1Mintermization.html#ad2cc28c3365466f74ff38bdbe63de804',1,'mata::Mintermization']]],
   ['begin_1',['begin',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#aac83a4c2da46afd4932602be91f84961',1,'mata::applications::strings::seg_nfa::Segmentation::EpsilonTransitionSpan::begin'],['../structmata_1_1NameStore_1_1Range.html#a5857113734639342b5d7ecc9a7dd614e',1,'mata::NameStore::Range::begin']]],
   ['begin_5fmarker_2',['BEGIN_MARKER',['../namespacemata_1_1applications_1_1strings_1_1replace.html#aca4abc4fb3ea7e410a8ac6559f3481a9',1,'mata::applications::strings::replace']]],
   ['bigger_5fset_3',['bigger_set',['../structmata_1_1nfa_1_1internal_1_1Node.html#a1a9f9f770bfc29a5d674e6ecae6c940c',1,'mata::nfa::internal::Node']]],

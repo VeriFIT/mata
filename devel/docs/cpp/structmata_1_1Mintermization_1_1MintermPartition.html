@@ -101,16 +101,16 @@ $(function(){initNavTree('structmata_1_1Mintermization_1_1MintermPartition.html'
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
-<tr class="memitem:a42fde0663083abf7242cbfa1367abc24" id="r_a42fde0663083abf7242cbfa1367abc24"><td class="memItemLeft">std::vector&lt; BDD &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a42fde0663083abf7242cbfa1367abc24">minterms</a> {}</td></tr>
+<tr class="memitem:a42fde0663083abf7242cbfa1367abc24" id="r_a42fde0663083abf7242cbfa1367abc24"><td class="memItemLeft">std::vector&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a42fde0663083abf7242cbfa1367abc24">minterms</a> {}</td></tr>
 <tr class="memdesc:a42fde0663083abf7242cbfa1367abc24"><td class="mdescLeft">&#160;</td><td class="mdescRight">Minterms of the source BDDs, in creation order.  <br /></td></tr>
 <tr class="memitem:a8f7a335236cbc06c7f26f8e0a2ae07e4" id="r_a8f7a335236cbc06c7f26f8e0a2ae07e4"><td class="memItemLeft">std::vector&lt; std::vector&lt; size_t &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8f7a335236cbc06c7f26f8e0a2ae07e4">minterms_of_source</a> {}</td></tr>
-<tr class="memdesc:a8f7a335236cbc06c7f26f8e0a2ae07e4"><td class="mdescLeft">&#160;</td><td class="mdescRight">For each source BDD, the ascending numbers of the minterms below it.  <br /></td></tr>
+<tr class="memdesc:a8f7a335236cbc06c7f26f8e0a2ae07e4"><td class="mdescLeft">&#160;</td><td class="mdescRight">For each source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, the ascending numbers of the minterms below it.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The minterm partition of a sequence of source BDDs together with the incidence between the two. </p>
-<p>The minterms are numbered by their position in <code>minterms</code>, which is the order in which the refinement created them and therefore depends only on the input, not on the addresses CUDD assigned to the nodes. </p>
+<p>The minterms are numbered by their position in <code>minterms</code>, which is the order in which the refinement created them and therefore depends only on the input. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00089">89</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00091">91</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a42fde0663083abf7242cbfa1367abc24" name="a42fde0663083abf7242cbfa1367abc24"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a42fde0663083abf7242cbfa1367abc24">&#9670;&#160;</a></span>minterms</h2>
@@ -119,14 +119,14 @@ Public Attributes</h2></td></tr>
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::vector&lt;BDD&gt; minterms {}</td>
+          <td class="memname">std::vector&lt;<a class="el" href="classmata_1_1BDD.html">BDD</a>&gt; minterms {}</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
 <p>Minterms of the source BDDs, in creation order. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00091">91</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00093">93</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -142,9 +142,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>For each source BDD, the ascending numbers of the minterms below it. </p>
+<p>For each source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, the ascending numbers of the minterms below it. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00093">93</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00095">95</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>

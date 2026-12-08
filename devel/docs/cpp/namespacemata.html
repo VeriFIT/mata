@@ -162,6 +162,10 @@ Classes</h2></td></tr>
 <tr class="memitem:Run" id="r_Run"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1Run.html">Run</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A finite length run of an automaton, consisting of states and a word.  <a href="structmata_1_1Run.html#details">More...</a><br /></td></tr>
 <tr class="memitem:Limits" id="r_Limits"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1Limits.html">Limits</a></td></tr>
+<tr class="memitem:BDD" id="r_BDD"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1BDD.html">BDD</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A Boolean function, a handle to a node of the BDDs of a <code><a class="el" href="classmata_1_1BddManager.html" title="Owns the nodes of BDDs and creates their variables and constants.">BddManager</a></code>.  <a href="classmata_1_1BDD.html#details">More...</a><br /></td></tr>
+<tr class="memitem:BddManager" id="r_BddManager"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1BddManager.html">BddManager</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Owns the nodes of BDDs and creates their variables and constants.  <a href="classmata_1_1BddManager.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ClosedSet" id="r_ClosedSet"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1ClosedSet.html">ClosedSet</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Closed set.  <a href="structmata_1_1ClosedSet.html#details">More...</a><br /></td></tr>
 <tr class="memitem:BoolVector" id="r_BoolVector"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1BoolVector.html">BoolVector</a></td></tr>
@@ -201,7 +205,7 @@ Typedefs</h2></td></tr>
 <tr class="memitem:a307b97c54d8606207779165be720c256" id="r_a307b97c54d8606207779165be720c256"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a307b97c54d8606207779165be720c256">SmallStateSet</a></td></tr>
 <tr class="memdesc:a307b97c54d8606207779165be720c256"><td class="mdescLeft">&#160;</td><td class="mdescRight">A set of automaton states/targets. Target states of a <code><a class="el" href="classmata_1_1SymbolPost.html" title="Target states keyed by symbols.">SymbolPost</a>:</code> an ordered set that stores small sets inline.  <br /></td></tr>
 <tr class="memitem:a7bc29ef86c92eec2d3d6cc26dd6b19f5" id="r_a7bc29ef86c92eec2d3d6cc26dd6b19f5"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a7bc29ef86c92eec2d3d6cc26dd6b19f5">Level</a> = unsigned</td></tr>
-<tr class="memdesc:a7bc29ef86c92eec2d3d6cc26dd6b19f5"><td class="mdescLeft">&#160;</td><td class="mdescRight">A level of a state in an automaton with a level structure (e.g. NFA, NFT, BDD, etc.).  <br /></td></tr>
+<tr class="memdesc:a7bc29ef86c92eec2d3d6cc26dd6b19f5"><td class="mdescLeft">&#160;</td><td class="mdescRight">A level of a state in an automaton with a level structure (e.g. NFA, NFT, <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, etc.).  <br /></td></tr>
 <tr class="memitem:a50fb6a6d4e205026dc120f9d2feefee4" id="r_a50fb6a6d4e205026dc120f9d2feefee4"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> = unsigned</td></tr>
 <tr class="memdesc:a50fb6a6d4e205026dc120f9d2feefee4"><td class="mdescLeft">&#160;</td><td class="mdescRight">A symbol used by an automaton.  <br /></td></tr>
 <tr class="memitem:a1bf7558ef13ecef51d92b42cb264cc14" id="r_a1bf7558ef13ecef51d92b42cb264cc14"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> = std::vector&lt;<a class="el" href="#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a>&gt;</td></tr>
@@ -347,7 +351,7 @@ Options for algorithms and functions in Mata.</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>A level of a state in an automaton with a level structure (e.g. NFA, NFT, BDD, etc.). </p>
+<p>A level of a state in an automaton with a level structure (e.g. NFA, NFT, <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, etc.). </p>
 
 <p class="definition">Definition at line <a class="el" href="types_8hh_source.html#l00038">38</a> of file <a class="el" href="types_8hh_source.html">types.hh</a>.</p>
 

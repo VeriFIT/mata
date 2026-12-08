@@ -37,5 +37,5 @@ var classmata_1_1posts_1_1internal_1_1PostEntryCore =
     [ "push_back", "classmata_1_1posts_1_1internal_1_1PostEntryCore.html#abe54ab3d9a5322ea65942a95125868c1", null ],
     [ "target_span", "classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a6c606aac842c7b9c597d4dacd61c0725", null ],
     [ "symbol", "classmata_1_1posts_1_1internal_1_1PostEntryCore.html#ab37c2e7a9ff4fc76a75959396755f4d7", null ],
-    [ "targets", "classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a1afb6cff90d3b5241ad3bdfdffca7d43", null ]
+    [ "targets", "classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a3e5188b5e82e5b5378c00d587b7038e1", null ]
 ];

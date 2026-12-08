@@ -25,6 +25,8 @@ var hierarchy =
       [ "Nfa", "classmata_1_1nfa_1_1Nfa.html", null ],
       [ "Nft", "classmata_1_1nft_1_1Nft.html", null ]
     ] ],
+    [ "BDD", "classmata_1_1BDD.html", null ],
+    [ "BddManager", "classmata_1_1BddManager.html", null ],
     [ "ClosedSet&lt; T &gt;", "structmata_1_1ClosedSet.html", null ],
     [ "FormulaGraph", "classmata_1_1FormulaGraph.html", null ],
     [ "FormulaGraphChildren", "classmata_1_1FormulaGraphChildren.html", null ],
@@ -170,6 +172,7 @@ var hierarchy =
     [ "formatter&lt; mata::posts::KeyedTransition&lt; St, std::tuple&lt; Ks... &gt;, T &gt; &gt;", "structstd_1_1formatter_3_01mata_1_1posts_1_1KeyedTransition_3_01St_00_01std_1_1tuple_3_01Ks_8_8_8_01_4_00_01T_01_4_01_4.html", null ],
     [ "formatter&lt; mata::posts::Transition&lt; St, K, T &gt; &gt;", "structstd_1_1formatter_3_01mata_1_1posts_1_1Transition_3_01St_00_01K_00_01T_01_4_01_4.html", null ],
     [ "formatter&lt; mata::Transition &gt;", "structstd_1_1formatter_3_01mata_1_1Transition_01_4.html", null ],
+    [ "hash&lt; mata::BDD &gt;", "structstd_1_1hash_3_01mata_1_1BDD_01_4.html", null ],
     [ "hash&lt; mata::posts::KeyedTransition&lt; St, std::tuple&lt; Ks... &gt;, T &gt; &gt;", "structstd_1_1hash_3_01mata_1_1posts_1_1KeyedTransition_3_01St_00_01std_1_1tuple_3_01Ks_8_8_8_01_4_00_01T_01_4_01_4.html", null ],
     [ "hash&lt; mata::posts::Transition&lt; St, K, T &gt; &gt;", "structstd_1_1hash_3_01mata_1_1posts_1_1Transition_3_01St_00_01K_00_01T_01_4_01_4.html", null ],
     [ "hash&lt; mata::Transition &gt;", "structstd_1_1hash_3_01mata_1_1Transition_01_4.html", null ],

@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="hash\< mata::posts::\lTransition\< St, K, T \> \>",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structstd_1_1hash_3_01mata_1_1posts_1_1Transition_3_01St_00_01K_00_01T_01_4_01_4.html",tooltip=" "];
+  Node0 [id="Node000000",label="FourRussiansOptions",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html",tooltip="Options of determinize_four_russians()."];
 }

@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="Requirement",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1ta_1_1detail_1_1Requirement.html",tooltip=" "];
+  Node0 [id="Node000000",label="RankedAlphabet",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$classmata_1_1ta_1_1RankedAlphabet.html",tooltip="A ranked symbol table. Adding an existing symbol with a different arity is an error."];
 }

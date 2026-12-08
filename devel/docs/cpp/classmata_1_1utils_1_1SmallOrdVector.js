@@ -29,6 +29,7 @@ var classmata_1_1utils_1_1SmallOrdVector =
     [ "cend", "classmata_1_1utils_1_1SmallOrdVector.html#a9859a454bb6f50c654e280274d6a9d13", null ],
     [ "clear", "classmata_1_1utils_1_1SmallOrdVector.html#a03bfacfaaba9195e4498375659f43531", null ],
     [ "contains", "classmata_1_1utils_1_1SmallOrdVector.html#a126e4f9cf9cf1888f953c52cb66999a3", null ],
+    [ "copy_buffer", "classmata_1_1utils_1_1SmallOrdVector.html#a146b3fbbb5ff37c53bb3ac94b8044584", null ],
     [ "count", "classmata_1_1utils_1_1SmallOrdVector.html#ae62d4d9e07747a8f9e04b457a18de260", null ],
     [ "data", "classmata_1_1utils_1_1SmallOrdVector.html#aba62c71814d82bdf4588a58c796a8264", null ],
     [ "data", "classmata_1_1utils_1_1SmallOrdVector.html#a3ca6984bdf1f5e3bd0c373ac4a729ad0", null ],

@@ -146,7 +146,7 @@ Private Attributes</h2></td></tr>
 <div class="textblock"><p>Reads the single section of a <span class="tt">.<a class="el" href="namespacemata.html" title="Main namespace including structs and algorithms for all automata.">mata</a></span> input line by line, tokenizing every line as <code><a class="el" href="namespacemata_1_1parser.html#ae8e2170397d8605d7546f3cab8556a8f" title="Parses a string into an intermediary structure.">parse_mf()</a></code> does. </p>
 <p>The reader covers only lines that are lists of names, and in the formula mode also the operators and parentheses of transition formulas (<span class="tt">&amp;</span>, <span class="tt">|</span>, <span class="tt">!</span>, <span class="tt">(</span>, <span class="tt">)</span>), which it splits off as tokens of their own, as <code><a class="el" href="namespacemata_1_1parser.html#ae8e2170397d8605d7546f3cab8556a8f" title="Parses a string into an intermediary structure.">parse_mf()</a></code> does. It gives up on anything else <code><a class="el" href="namespacemata_1_1parser.html#ae8e2170397d8605d7546f3cab8556a8f" title="Parses a string into an intermediary structure.">parse_mf()</a></code> would turn into an operator, on a second section, on a line continuation left open at the end of the input, and on every input <code><a class="el" href="namespacemata_1_1parser.html#ae8e2170397d8605d7546f3cab8556a8f" title="Parses a string into an intermediary structure.">parse_mf()</a></code> rejects. Giving up is reported as <code><a class="el" href="#a1eaab656caed8a37e17852de9b1b967fab4080bdf74febf04d578ff105cce9d3f" title="The input leaves the subset this reader covers.">Line::Unsupported</a></code>, so that the caller can hand the input to the general reader, which then either reads it or reports the error. </p>
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00121">121</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00128">128</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 </div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Member Enumeration Documentation</h2>
 <a id="a1eaab656caed8a37e17852de9b1b967f" name="a1eaab656caed8a37e17852de9b1b967f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1eaab656caed8a37e17852de9b1b967f">&#9670;&#160;</a></span>Line</h2>
@@ -178,7 +178,7 @@ Private Attributes</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00123">123</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00130">130</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -212,11 +212,11 @@ Private Attributes</h2></td></tr>
 
 <p><code class="param">input</code> has to outlive the reader and the tokens it returns. <code class="param">formulas</code> Whether to read the operators and parentheses of transition formulas. </p>
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00136">136</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00143">143</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="explicit-section-reader_8hh_source.html#l00136">ExplicitSectionReader()</a>.</p>
+<p class="reference">References <a class="el" href="explicit-section-reader_8hh_source.html#l00143">ExplicitSectionReader()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="explicit-section-reader_8hh_source.html#l00136">ExplicitSectionReader()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="explicit-section-reader_8hh_source.html#l00143">ExplicitSectionReader()</a>.</p>
 
 </div>
 </div>
@@ -246,7 +246,7 @@ Private Attributes</h2></td></tr>
 
 <p>The key of the last <code><a class="el" href="#a1eaab656caed8a37e17852de9b1b967fa897356954c2cd3d41b221e3f24f99bba" title="A KEY values... line; see key() and tokens().">Line::Key</a></code> line, without the leading <span class="tt">%</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00148">148</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00155">155</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -362,7 +362,7 @@ Private Attributes</h2></td></tr>
 
 <p>The values of the last <code><a class="el" href="#a1eaab656caed8a37e17852de9b1b967fa897356954c2cd3d41b221e3f24f99bba" title="A KEY values... line; see key() and tokens().">Line::Key</a></code> line, or the tokens of the last <code><a class="el" href="#a1eaab656caed8a37e17852de9b1b967faac101b32dda4448cf13a93fe283dddd8" title="A body line; see tokens().">Line::Body</a></code> line. Valid until the next call of <code><a class="el" href="#a7374479068b40b13d5fba668a658f3e4" title="Reads the next line, joining the lines continued by a trailing \.">read_line()</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00152">152</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00159">159</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -387,7 +387,7 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00167">167</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00174">174</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -411,7 +411,7 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00166">166</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00173">173</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -435,7 +435,7 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00169">169</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00176">176</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -459,7 +459,7 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00168">168</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00175">175</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -483,7 +483,7 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00170">170</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00177">177</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>
@@ -509,7 +509,7 @@ Private Attributes</h2></td></tr>
 
 <p>Storage of the quoted tokens whose escapes had to be resolved; a deque keeps the views into it valid. </p>
 
-<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00172">172</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="explicit-section-reader_8hh_source.html#l00179">179</a> of file <a class="el" href="explicit-section-reader_8hh_source.html">explicit-section-reader.hh</a>.</p>
 
 </div>
 </div>

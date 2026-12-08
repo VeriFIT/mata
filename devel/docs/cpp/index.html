@@ -140,7 +140,6 @@ Building and installing from sources</h2>
 <p>For a successful installation of Mata, <span class="tt">cmake</span> of version <span class="tt">3.23.0</span> (or higher) and a C++ compiler with a support of C++-20 standard is required. From optional requirements, <span class="tt">doxygen</span> is required for a generation of the documentation and <span class="tt">catch2</span> is required for the unit testing (Mata can still be compiled without these optional dependencies).</p>
 <p>The Mata library further depends on the following libraries, included in the <span class="tt">./3rdparty/</span> directory:</p>
 <ul>
-<li><span class="tt">cudd</span> for BDD manipulation,</li>
 <li><span class="tt">re2</span> for regular expression parsing and the corresponding automata construction, and</li>
 <li><span class="tt">simlib</span> for a simulation computation.</li>
 </ul>
@@ -165,7 +164,12 @@ Building and installing from sources</h2>
 <div class="fragment"><div class="line">sudo make install</div>
 </div><!-- fragment --><p>In order to verify the functionality of the library, you can run the test suite:</p>
 <div class="fragment"><div class="line">make test</div>
-</div><!-- fragment --><p>You might, need to install the dependencies to measure the coverage of the tests. Run the following to install the dependencies for macOS:</p>
+</div><!-- fragment --><p>On Windows, build with CMake directly, using MinGW-w64 GCC (e.g., from MSYS2 UCRT64) or MSVC from Visual Studio 2022 17.14 or newer:</p>
+<div class="fragment"><div class="line">cmake -B build -S . -DCMAKE_BUILD_TYPE=Release</div>
+<div class="line">cmake --build build --config Release</div>
+<div class="line">ctest --test-dir build --build-config Release</div>
+</div><!-- fragment --><p>Only the static library is supported on Windows. mimalloc is off by default there, and the reduction with external SAT and QBF solvers is unavailable. The Python binding is not supported on Windows yet.</p>
+<p>You might, need to install the dependencies to measure the coverage of the tests. Run the following to install the dependencies for macOS:</p>
 <div class="fragment"><div class="line">brew install lcov gcovr</div>
 </div><!-- fragment --><p>Run the following to install the dependencies for Ubuntu:</p>
 <div class="fragment"><div class="line">sudo apt install -y build-essential lcov gcovr xdg-utils</div>
@@ -227,7 +231,7 @@ Getting started</h1>
 <div class="line">jupyter notebook</div>
 </div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="using-the-library"></a>
 Using the library</h2>
-<p>The library can be used directly in the C/C++ code. The result of compilation is a static library <span class="tt">libmata.a</span> by default, or a shared library <span class="tt">libmata.so</span> when configured with <span class="tt">-DBUILD_SHARED_LIBS=ON</span> (not supported on Windows). The 3rd party libraries it depends on (<span class="tt">re2</span>, <span class="tt">simlib</span>, and <span class="tt">cudd</span>) are included in the repository and built into <span class="tt">libmata</span> itself. The shared library does not export the bundled <span class="tt">re2</span>, and its soname carries the major and minor version, because the ABI changes between minor releases.</p>
+<p>The library can be used directly in the C/C++ code. The result of compilation is a static library <span class="tt">libmata.a</span> by default, or a shared library <span class="tt">libmata.so</span> when configured with <span class="tt">-DBUILD_SHARED_LIBS=ON</span> (not supported on Windows). The 3rd party libraries it depends on (<span class="tt">re2</span> and <span class="tt">simlib</span>) are included in the repository and built into <span class="tt">libmata</span> itself. The shared library does not export the bundled <span class="tt">re2</span>, and its soname carries the major and minor version, because the ABI changes between minor releases.</p>
 <p>First import the library in your code. If the library is properly installed, you can use the standard include.</p>
 <div class="fragment"><div class="line"><span class="preprocessor">#include &lt;<a class="code" href="nfa_8hh.html">mata/nfa/nfa.hh</a>&gt;</span></div>
 <div class="ttc" id="anfa_8hh_html"><div class="ttname"><a href="nfa_8hh.html">nfa.hh</a></div><div class="ttdoc">Nondeterministic Finite Automata including structures, transitions and algorithms.</div></div>

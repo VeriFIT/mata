@@ -150,6 +150,8 @@ var annotated_dup =
       [ "SynchronizedExistentialSymbolPostIterator", "classmata_1_1SynchronizedExistentialSymbolPostIterator.html", "classmata_1_1SynchronizedExistentialSymbolPostIterator" ],
       [ "Run", "structmata_1_1Run.html", "structmata_1_1Run" ],
       [ "Limits", "structmata_1_1Limits.html", "structmata_1_1Limits" ],
+      [ "BDD", "classmata_1_1BDD.html", "classmata_1_1BDD" ],
+      [ "BddManager", "classmata_1_1BddManager.html", "classmata_1_1BddManager" ],
       [ "ClosedSet", "structmata_1_1ClosedSet.html", "structmata_1_1ClosedSet" ],
       [ "BoolVector", "classmata_1_1BoolVector.html", "classmata_1_1BoolVector" ]
     ] ],
@@ -166,6 +168,7 @@ var annotated_dup =
       [ "tuple_size&lt; mata::SymbolPost &gt;", "structstd_1_1tuple__size_3_01mata_1_1SymbolPost_01_4.html", null ],
       [ "tuple_element&lt; 0, mata::SymbolPost &gt;", "structstd_1_1tuple__element_3_010_00_01mata_1_1SymbolPost_01_4.html", "structstd_1_1tuple__element_3_010_00_01mata_1_1SymbolPost_01_4" ],
       [ "tuple_element&lt; 1, mata::SymbolPost &gt;", "structstd_1_1tuple__element_3_011_00_01mata_1_1SymbolPost_01_4.html", "structstd_1_1tuple__element_3_011_00_01mata_1_1SymbolPost_01_4" ],
+      [ "hash&lt; mata::BDD &gt;", "structstd_1_1hash_3_01mata_1_1BDD_01_4.html", "structstd_1_1hash_3_01mata_1_1BDD_01_4" ],
       [ "hash&lt; mata::utils::OrdVector&lt; Key, Allocator &gt; &gt;", "structstd_1_1hash_3_01mata_1_1utils_1_1OrdVector_3_01Key_00_01Allocator_01_4_01_4.html", "structstd_1_1hash_3_01mata_1_1utils_1_1OrdVector_3_01Key_00_01Allocator_01_4_01_4" ]
     ] ]
 ];

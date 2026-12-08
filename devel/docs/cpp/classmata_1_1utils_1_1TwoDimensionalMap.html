@@ -181,7 +181,7 @@ Private Attributes</h2></td></tr>
 <tr class="memitem:adc57b5fc1c0a7682ab1a90b4bd53f47e" id="r_adc57b5fc1c0a7682ab1a90b4bd53f47e"><td class="memItemLeft"><a class="el" href="#a5cafc8a236252f9695539a1d4b3c7175">HashStorage</a>&#160;</td><td class="memItemRight"><a class="el" href="#adc57b5fc1c0a7682ab1a90b4bd53f47e">hash_storage_</a> {}</td></tr>
 <tr class="memitem:a95bc303cf7efde9aee94cba90059bd6c" id="r_a95bc303cf7efde9aee94cba90059bd6c"><td class="memItemLeft">size_t&#160;</td><td class="memItemRight"><a class="el" href="#a95bc303cf7efde9aee94cba90059bd6c">hash_size_</a> {0}</td></tr>
 <tr class="memdesc:a95bc303cf7efde9aee94cba90059bd6c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Number of pairs stored in the hash table.  <br /></td></tr>
-<tr class="memitem:a1e3d8861d2cee174f0e1c28d3736798d" id="r_a1e3d8861d2cee174f0e1c28d3736798d"><td class="memItemLeft">unsigned&#160;</td><td class="memItemRight"><a class="el" href="#a1e3d8861d2cee174f0e1c28d3736798d">hash_shift_</a> {64 - std::countr_zero(<a class="el" href="#aeb357c9bd264e572b7810f322098c941">min_hash_capacity</a>)}</td></tr>
+<tr class="memitem:a1e3d8861d2cee174f0e1c28d3736798d" id="r_a1e3d8861d2cee174f0e1c28d3736798d"><td class="memItemLeft">unsigned&#160;</td><td class="memItemRight"><a class="el" href="#a1e3d8861d2cee174f0e1c28d3736798d">hash_shift_</a> {static_cast&lt;unsigned&gt;(64 - std::countr_zero(<a class="el" href="#aeb357c9bd264e572b7810f322098c941">min_hash_capacity</a>))}</td></tr>
 <tr class="memdesc:a1e3d8861d2cee174f0e1c28d3736798d"><td class="mdescLeft">&#160;</td><td class="mdescRight">64 - log2 of the number of slots of the hash table.  <br /></td></tr>
 <tr class="memitem:a3efc27b628ea299e7cf8bf463d98fcfb" id="r_a3efc27b628ea299e7cf8bf463d98fcfb"><td class="memItemLeft"><a class="el" href="#a8a12c600903489a8ebcc400c8e51c156">InvertedStorage</a>&#160;</td><td class="memItemRight"><a class="el" href="#a3efc27b628ea299e7cf8bf463d98fcfb">first_dim_inverted_</a> {}</td></tr>
 <tr class="memitem:ae7094defba05fcd6ad5d22194c5467d5" id="r_ae7094defba05fcd6ad5d22194c5467d5"><td class="memItemLeft"><a class="el" href="#a8a12c600903489a8ebcc400c8e51c156">InvertedStorage</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae7094defba05fcd6ad5d22194c5467d5">second_dim_inverted_</a> {}</td></tr>
@@ -978,7 +978,7 @@ template&lt;typename T, bool TrackInverted = true, size_t MaxMatrixBytes = 200'0
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">unsigned hash_shift_ {64 - std::countr_zero(<a class="el" href="#aeb357c9bd264e572b7810f322098c941">min_hash_capacity</a>)}</td>
+          <td class="memname">unsigned hash_shift_ {static_cast&lt;unsigned&gt;(64 - std::countr_zero(<a class="el" href="#aeb357c9bd264e572b7810f322098c941">min_hash_capacity</a>))}</td>
         </tr>
       </table>
   </td>

@@ -34,6 +34,8 @@ var namespacemata =
     [ "SynchronizedExistentialSymbolPostIterator", "classmata_1_1SynchronizedExistentialSymbolPostIterator.html", "classmata_1_1SynchronizedExistentialSymbolPostIterator" ],
     [ "Run", "structmata_1_1Run.html", "structmata_1_1Run" ],
     [ "Limits", "structmata_1_1Limits.html", "structmata_1_1Limits" ],
+    [ "BDD", "classmata_1_1BDD.html", "classmata_1_1BDD" ],
+    [ "BddManager", "classmata_1_1BddManager.html", "classmata_1_1BddManager" ],
     [ "ClosedSet", "structmata_1_1ClosedSet.html", "structmata_1_1ClosedSet" ],
     [ "BoolVector", "classmata_1_1BoolVector.html", "classmata_1_1BoolVector" ],
     [ "ExtensibleAlphabet", "conceptmata_1_1ExtensibleAlphabet.html", null ],

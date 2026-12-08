@@ -3,7 +3,7 @@ var searchData=
   ['target_0',['target',['../classmata_1_1posts_1_1Move.html#a5b99dc9b3d970e0afc9d47da51853012',1,'mata::posts::Move::target'],['../structmata_1_1posts_1_1Transition.html#a5b99dc9b3d970e0afc9d47da51853012',1,'mata::posts::Transition::target'],['../structmata_1_1posts_1_1KeyedTransition.html#a5b99dc9b3d970e0afc9d47da51853012',1,'mata::posts::KeyedTransition::target'],['../structmata_1_1Transition.html#ad29d51e23c4870e586c79c7e47197d08',1,'mata::Transition::target'],['../structmata_1_1Move.html#ad29d51e23c4870e586c79c7e47197d08',1,'mata::Move::target'],['../structmata_1_1ta_1_1Transition.html#ad29d51e23c4870e586c79c7e47197d08',1,'mata::ta::Transition::target'],['../structmata_1_1ta_1_1TransducerTransition.html#ad29d51e23c4870e586c79c7e47197d08',1,'mata::ta::TransducerTransition::target'],['../structmata_1_1ta_1_1detail_1_1ProductRule.html#ad29d51e23c4870e586c79c7e47197d08',1,'mata::ta::detail::ProductRule::target']]],
   ['target_5fend_5f_1',['target_end_',['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html#a72c500e6c235a62fd1aabc9db8e5772b',1,'mata::posts::SuccessorCursor::const_iterator']]],
   ['target_5fit_5f_2',['target_it_',['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html#aa5a8b63244e07333d52d9be4398dda89',1,'mata::posts::SuccessorCursor::const_iterator::target_it_'],['../classmata_1_1posts_1_1PostMoves_1_1const__iterator.html#ac75a130d46144cb0614a69d449ebb877',1,'mata::posts::PostMoves::const_iterator::target_it_']]],
-  ['targets_3',['targets',['../classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a1afb6cff90d3b5241ad3bdfdffca7d43',1,'mata::posts::internal::PostEntryCore']]],
+  ['targets_3',['targets',['../classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a3e5188b5e82e5b5378c00d587b7038e1',1,'mata::posts::internal::PostEntryCore']]],
   ['targets_5f_4',['targets_',['../classmata_1_1posts_1_1DeltaBuilder.html#a0400a899109e3504fd7a87110b0884d2',1,'mata::posts::DeltaBuilder']]],
   ['text_5',['text',['../structmata_1_1parser_1_1ExplicitToken.html#ab43737ecee6b757b4e5ed141055d8f2d',1,'mata::parser::ExplicitToken']]],
   ['text_5f_6',['text_',['../classmata_1_1parser_1_1MataWriter.html#ae79346bdafd79119e9ee948a530790e6',1,'mata::parser::MataWriter']]],
@@ -16,10 +16,11 @@ var searchData=
   ['transitions_5f_13',['transitions_',['../classmata_1_1ta_1_1Delta.html#a52c4b00aac573cd35906980dc60f5ad6',1,'mata::ta::Delta::transitions_'],['../classmata_1_1ta_1_1TransducerDelta.html#a52c4b00aac573cd35906980dc60f5ad6',1,'mata::ta::TransducerDelta::transitions_']]],
   ['trim_14',['trim',['../structmata_1_1parser_1_1Re2Options.html#a1eae28f7e72485f5b4d4588a53e1a07c',1,'mata::parser::Re2Options']]],
   ['true_5fbdd_5f_15',['true_bdd_',['../classmata_1_1Mintermization.html#aa78775f738a581adcc0b594a6363b1b5',1,'mata::Mintermization']]],
-  ['type_16',['type',['../classmata_1_1FormulaNode.html#ab6f4e6d3fde00ce906e46494f60dfe7a',1,'mata::FormulaNode::type'],['../structmata_1_1parser_1_1ParsedSection.html#a75b160f574a0be26114bae2c7686a5e1',1,'mata::parser::ParsedSection::type']]],
-  ['type_5f_17',['type_',['../structmata_1_1ClosedSet.html#a5b2fe81975d5b8345fd15e26c9f2abfb',1,'mata::ClosedSet']]],
-  ['type_5fnfa_18',['TYPE_NFA',['../namespacemata_1_1nfa.html#a0bb30514becdf091b7c18f69a307b774',1,'mata::nfa']]],
-  ['type_5fnft_19',['TYPE_NFT',['../namespacemata_1_1nft.html#a2b14679fff911437179d8992a300a8a5',1,'mata::nft']]],
-  ['type_5fta_20',['TYPE_TA',['../namespacemata_1_1ta.html#a86fe7a3b73c668b6e6910727021acd67',1,'mata::ta']]],
-  ['type_5ftt_21',['TYPE_TT',['../namespacemata_1_1ta.html#a1e4545307584b1be196e7006b16fdd86',1,'mata::ta']]]
+  ['true_5fref_16',['TRUE_REF',['../classmata_1_1BddManager.html#ac91c0b73afd25d9917e2765f4b97e87d',1,'mata::BddManager']]],
+  ['type_17',['type',['../classmata_1_1FormulaNode.html#ab6f4e6d3fde00ce906e46494f60dfe7a',1,'mata::FormulaNode::type'],['../structmata_1_1parser_1_1ParsedSection.html#a75b160f574a0be26114bae2c7686a5e1',1,'mata::parser::ParsedSection::type']]],
+  ['type_5f_18',['type_',['../structmata_1_1ClosedSet.html#a5b2fe81975d5b8345fd15e26c9f2abfb',1,'mata::ClosedSet']]],
+  ['type_5fnfa_19',['TYPE_NFA',['../namespacemata_1_1nfa.html#a0bb30514becdf091b7c18f69a307b774',1,'mata::nfa']]],
+  ['type_5fnft_20',['TYPE_NFT',['../namespacemata_1_1nft.html#a2b14679fff911437179d8992a300a8a5',1,'mata::nft']]],
+  ['type_5fta_21',['TYPE_TA',['../namespacemata_1_1ta.html#a86fe7a3b73c668b6e6910727021acd67',1,'mata::ta']]],
+  ['type_5ftt_22',['TYPE_TT',['../namespacemata_1_1ta.html#a1e4545307584b1be196e7006b16fdd86',1,'mata::ta']]]
 ];

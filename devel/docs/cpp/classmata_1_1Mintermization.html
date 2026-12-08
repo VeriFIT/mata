@@ -95,6 +95,12 @@ $(function(){initNavTree('classmata_1_1Mintermization.html','','classmata_1_1Min
 <div class="contents">
 
 <p><code>#include &lt;<a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>&gt;</code></p>
+<div id="dynsection-0" onclick="return dynsection.toggleVisibility(this)" class="dynheader closed" style="cursor:pointer;"><span class="dynarrow"><span class="arrowhead closed"></span></span>Collaboration diagram for Mintermization:</div>
+<div id="dynsection-0-summary" class="dynsummary" style="display:block;">
+</div>
+<div id="dynsection-0-content" class="dyncontent" style="display:none;">
+<div class="center"><img src="classmata_1_1Mintermization__coll__graph.png" border="0" usemap="#aMintermization_coll__map" loading="lazy" alt="Collaboration graph"/></div>
+<center><span class="legend">[<a target="top" href="graph_legend.html">legend</a>]</span></center></div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
@@ -105,14 +111,14 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:ac25f2269465e77ba3b3bd3ae6cef7c4f" id="r_ac25f2269465e77ba3b3bd3ae6cef7c4f"><td class="memItemLeft">std::unordered_set&lt; BDD &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac25f2269465e77ba3b3bd3ae6cef7c4f">compute_minterms</a> (const std::unordered_set&lt; BDD &gt; &amp;source_bdds) const</td></tr>
+<tr class="memitem:ac25f2269465e77ba3b3bd3ae6cef7c4f" id="r_ac25f2269465e77ba3b3bd3ae6cef7c4f"><td class="memItemLeft">std::unordered_set&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac25f2269465e77ba3b3bd3ae6cef7c4f">compute_minterms</a> (const std::unordered_set&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt; &amp;source_bdds) const</td></tr>
 <tr class="memdesc:ac25f2269465e77ba3b3bd3ae6cef7c4f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes a set of BDDs and build a minterm tree over it.  <br /></td></tr>
-<tr class="memitem:a67a5d3aaea0b96f828dc4554fd9aa4d1" id="r_a67a5d3aaea0b96f828dc4554fd9aa4d1"><td class="memItemLeft"><a class="el" href="structmata_1_1Mintermization_1_1MintermPartition.html">MintermPartition</a>&#160;</td><td class="memItemRight"><a class="el" href="#a67a5d3aaea0b96f828dc4554fd9aa4d1">compute_minterms_with_incidence</a> (const std::vector&lt; BDD &gt; &amp;source_bdds) const</td></tr>
-<tr class="memdesc:a67a5d3aaea0b96f828dc4554fd9aa4d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the same partition as <code><a class="el" href="#ac25f2269465e77ba3b3bd3ae6cef7c4f" title="Takes a set of BDDs and build a minterm tree over it.">compute_minterms()</a></code> and additionally records, for each source BDD, which minterms lie below it.  <br /></td></tr>
-<tr class="memitem:a9c69344e6f75f792de535854de523a79" id="r_a9c69344e6f75f792de535854de523a79"><td class="memItemLeft">BDD&#160;</td><td class="memItemRight"><a class="el" href="#a9c69344e6f75f792de535854de523a79">graph_to_bdd_nfa</a> (<a class="el" href="classmata_1_1FormulaGraphView.html">FormulaGraphView</a> graph)</td></tr>
+<tr class="memitem:a67a5d3aaea0b96f828dc4554fd9aa4d1" id="r_a67a5d3aaea0b96f828dc4554fd9aa4d1"><td class="memItemLeft"><a class="el" href="structmata_1_1Mintermization_1_1MintermPartition.html">MintermPartition</a>&#160;</td><td class="memItemRight"><a class="el" href="#a67a5d3aaea0b96f828dc4554fd9aa4d1">compute_minterms_with_incidence</a> (const std::vector&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt; &amp;source_bdds) const</td></tr>
+<tr class="memdesc:a67a5d3aaea0b96f828dc4554fd9aa4d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Computes the same partition as <code><a class="el" href="#ac25f2269465e77ba3b3bd3ae6cef7c4f" title="Takes a set of BDDs and build a minterm tree over it.">compute_minterms()</a></code> and additionally records, for each source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, which minterms lie below it.  <br /></td></tr>
+<tr class="memitem:a9c69344e6f75f792de535854de523a79" id="r_a9c69344e6f75f792de535854de523a79"><td class="memItemLeft"><a class="el" href="classmata_1_1BDD.html">BDD</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9c69344e6f75f792de535854de523a79">graph_to_bdd_nfa</a> (<a class="el" href="classmata_1_1FormulaGraphView.html">FormulaGraphView</a> graph)</td></tr>
 <tr class="memdesc:a9c69344e6f75f792de535854de523a79"><td class="mdescLeft">&#160;</td><td class="mdescRight">Transforms a graph representing formula at transition to bdd.  <br /></td></tr>
-<tr class="memitem:a75b5096daa296e96e273c442bbe40304" id="r_a75b5096daa296e96e273c442bbe40304"><td class="memItemLeft">const BDD &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a75b5096daa296e96e273c442bbe40304">symbol_bdd</a> (std::string_view name, std::optional&lt; bool &gt; constant=std::nullopt)</td></tr>
-<tr class="memdesc:a75b5096daa296e96e273c442bbe40304"><td class="mdescLeft">&#160;</td><td class="mdescRight">The BDD of an operand, as <code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> makes it: the <code class="param">constant</code> the operand stands for, or else the variable of the bitvector symbol <code class="param">name</code>, fresh for the first operand of that name.  <br /></td></tr>
+<tr class="memitem:a75b5096daa296e96e273c442bbe40304" id="r_a75b5096daa296e96e273c442bbe40304"><td class="memItemLeft">const <a class="el" href="classmata_1_1BDD.html">BDD</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a75b5096daa296e96e273c442bbe40304">symbol_bdd</a> (std::string_view name, std::optional&lt; bool &gt; constant=std::nullopt)</td></tr>
+<tr class="memdesc:a75b5096daa296e96e273c442bbe40304"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> of an operand, as <code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> makes it: the <code class="param">constant</code> the operand stands for, or else the variable of the bitvector symbol <code class="param">name</code>, fresh for the first operand of that name.  <br /></td></tr>
 <tr class="memitem:a9e33cd498e3801433ab04b2363156718" id="r_a9e33cd498e3801433ab04b2363156718"><td class="memItemLeft"><a class="el" href="structmata_1_1Mintermization_1_1Checkpoint.html">Checkpoint</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9e33cd498e3801433ab04b2363156718">checkpoint</a> () const</td></tr>
 <tr class="memitem:a5db20079a1b392e068940005eeee396b" id="r_a5db20079a1b392e068940005eeee396b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5db20079a1b392e068940005eeee396b">rollback</a> (const <a class="el" href="structmata_1_1Mintermization_1_1Checkpoint.html">Checkpoint</a> &amp;<a class="el" href="#a9e33cd498e3801433ab04b2363156718">checkpoint</a>)</td></tr>
 <tr class="memdesc:a5db20079a1b392e068940005eeee396b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets the symbols and formulas first converted after <code class="param">checkpoint</code>, so that a later conversion reads their names as if they had never been seen.  <br /></td></tr>
@@ -123,55 +129,51 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a9c8a0ba6294383fa0d0ef4c2ba7cd3ed" id="r_a9c8a0ba6294383fa0d0ef4c2ba7cd3ed"><td class="memItemLeft">std::vector&lt; <a class="el" href="classmata_1_1IntermediateAut.html">IntermediateAut</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9c8a0ba6294383fa0d0ef4c2ba7cd3ed">mintermize</a> (const std::vector&lt; <a class="el" href="classmata_1_1IntermediateAut.html">IntermediateAut</a> &gt; &amp;auts)</td></tr>
 <tr class="memitem:a5f1062314d439a31771feb06448bc8ab" id="r_a5f1062314d439a31771feb06448bc8ab"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5f1062314d439a31771feb06448bc8ab">minterms_to_aut_nfa</a> (<a class="el" href="classmata_1_1IntermediateAut.html">IntermediateAut</a> &amp;res, const <a class="el" href="classmata_1_1IntermediateAut.html">IntermediateAut</a> &amp;aut, const std::vector&lt; std::vector&lt; size_t &gt; &gt; &amp;minterms_of_source)</td></tr>
 <tr class="memdesc:a5f1062314d439a31771feb06448bc8ab"><td class="mdescLeft">&#160;</td><td class="mdescRight">The method performs the mintermization over @aut with given @minterms.  <br /></td></tr>
-<tr class="memitem:a7928670a27b65e045e877726a0c4479b" id="r_a7928670a27b65e045e877726a0c4479b"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> ()</td></tr>
-<tr class="memdesc:a7928670a27b65e045e877726a0c4479b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The manager starts with a small cache, which CUDD grows on demand: allocating and clearing the default one dominates the mintermization of a small automaton.  <br /></td></tr>
+<tr class="memitem:a42839d8fc3eb5f35a1b55021da4381b3" id="r_a42839d8fc3eb5f35a1b55021da4381b3"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> ()=default</td></tr>
 <tr class="memitem:a56db3dfbcfc7ace487d22806b8424565" id="r_a56db3dfbcfc7ace487d22806b8424565"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a56db3dfbcfc7ace487d22806b8424565">Mintermization</a> (const Mintermization &amp;)=delete</td></tr>
-<tr class="memitem:a8fdd28ef45fcd17952490440a32cb54d" id="r_a8fdd28ef45fcd17952490440a32cb54d"><td class="memItemLeft"><a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a8fdd28ef45fcd17952490440a32cb54d">operator=</a> (const <a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> &amp;)=delete</td></tr>
+<tr class="memitem:a8fdd28ef45fcd17952490440a32cb54d" id="r_a8fdd28ef45fcd17952490440a32cb54d"><td class="memItemLeft"><a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a8fdd28ef45fcd17952490440a32cb54d">operator=</a> (const <a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> &amp;)=delete</td></tr>
 <tr class="memitem:a341b7bcc93c3401ca87b3d3555734669" id="r_a341b7bcc93c3401ca87b3d3555734669"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a341b7bcc93c3401ca87b3d3555734669">Mintermization</a> (Mintermization &amp;&amp;)=default</td></tr>
-<tr class="memitem:a5a19543904812a02ce43d7ee34d46776" id="r_a5a19543904812a02ce43d7ee34d46776"><td class="memItemLeft"><a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a5a19543904812a02ce43d7ee34d46776">operator=</a> (<a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> &amp;&amp;)=delete</td></tr>
+<tr class="memitem:a5a19543904812a02ce43d7ee34d46776" id="r_a5a19543904812a02ce43d7ee34d46776"><td class="memItemLeft"><a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a5a19543904812a02ce43d7ee34d46776">operator=</a> (<a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> &amp;&amp;)=delete</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pri-methods" class="groupheader"><a id="pri-methods" name="pri-methods"></a>
 Private Member Functions</h2></td></tr>
-<tr class="memitem:a30fc8effaeaf828ff358bca1225f2d90" id="r_a30fc8effaeaf828ff358bca1225f2d90"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a30fc8effaeaf828ff358bca1225f2d90">add_source_bdd</a> (const BDD &amp;bdd)</td></tr>
-<tr class="memdesc:a30fc8effaeaf828ff358bca1225f2d90"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers <code class="param">bdd</code> as a source BDD of the refinement unless it is already known.  <br /></td></tr>
+<tr class="memitem:a30fc8effaeaf828ff358bca1225f2d90" id="r_a30fc8effaeaf828ff358bca1225f2d90"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a30fc8effaeaf828ff358bca1225f2d90">add_source_bdd</a> (const <a class="el" href="classmata_1_1BDD.html">BDD</a> &amp;bdd)</td></tr>
+<tr class="memdesc:a30fc8effaeaf828ff358bca1225f2d90"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers <code class="param">bdd</code> as a source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> of the refinement unless it is already known.  <br /></td></tr>
 <tr class="memitem:ae8e93ff40af3d2183e2595608dadba9b" id="r_ae8e93ff40af3d2183e2595608dadba9b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae8e93ff40af3d2183e2595608dadba9b">trans_to_bdd_nfa</a> (const <a class="el" href="classmata_1_1IntermediateAut.html">IntermediateAut</a> &amp;aut)</td></tr>
-<tr class="memitem:af41e5f0a25b41d390bb4389f3c0be595" id="r_af41e5f0a25b41d390bb4389f3c0be595"><td class="memItemLeft">BDD&#160;</td><td class="memItemRight"><a class="el" href="#af41e5f0a25b41d390bb4389f3c0be595">convert_graph_to_bdd_nfa</a> (<a class="el" href="classmata_1_1FormulaGraphView.html">FormulaGraphView</a> graph)</td></tr>
+<tr class="memitem:af41e5f0a25b41d390bb4389f3c0be595" id="r_af41e5f0a25b41d390bb4389f3c0be595"><td class="memItemLeft"><a class="el" href="classmata_1_1BDD.html">BDD</a>&#160;</td><td class="memItemRight"><a class="el" href="#af41e5f0a25b41d390bb4389f3c0be595">convert_graph_to_bdd_nfa</a> (<a class="el" href="classmata_1_1FormulaGraphView.html">FormulaGraphView</a> graph)</td></tr>
 <tr class="memdesc:af41e5f0a25b41d390bb4389f3c0be595"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> without the lookup in <code>formula_to_bdd_</code>. Iterative, so that deep formulas cannot exhaust the call stack.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pri-attribs" class="groupheader"><a id="pri-attribs" name="pri-attribs"></a>
 Private Attributes</h2></td></tr>
-<tr class="memitem:ae49a4f14785969e88025b13e27c21d7e" id="r_ae49a4f14785969e88025b13e27c21d7e"><td class="memItemLeft">Cudd&#160;</td><td class="memItemRight"><a class="el" href="#ae49a4f14785969e88025b13e27c21d7e">bdd_mng_</a> {}</td></tr>
-<tr class="memitem:aa78775f738a581adcc0b594a6363b1b5" id="r_aa78775f738a581adcc0b594a6363b1b5"><td class="memItemLeft">BDD&#160;</td><td class="memItemRight"><a class="el" href="#aa78775f738a581adcc0b594a6363b1b5">true_bdd_</a> {bdd_mng_.bddOne()}</td></tr>
+<tr class="memitem:ad2cc28c3365466f74ff38bdbe63de804" id="r_ad2cc28c3365466f74ff38bdbe63de804"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="classmata_1_1BddManager.html">BddManager</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad2cc28c3365466f74ff38bdbe63de804">bdd_mng_</a> {std::make_unique&lt;<a class="el" href="classmata_1_1BddManager.html">BddManager</a>&gt;()}</td></tr>
+<tr class="memdesc:ad2cc28c3365466f74ff38bdbe63de804"><td class="mdescLeft">&#160;</td><td class="mdescRight">Behind a pointer, so that moving this object keeps its BDDs valid.  <br /></td></tr>
+<tr class="memitem:aa78775f738a581adcc0b594a6363b1b5" id="r_aa78775f738a581adcc0b594a6363b1b5"><td class="memItemLeft"><a class="el" href="classmata_1_1BDD.html">BDD</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa78775f738a581adcc0b594a6363b1b5">true_bdd_</a> {<a class="el" href="#ad2cc28c3365466f74ff38bdbe63de804">bdd_mng_</a>-&gt;one()}</td></tr>
 <tr class="memdesc:aa78775f738a581adcc0b594a6363b1b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The constants, apart from <code>symbol_to_bddvar_:</code> a symbol may have the name of a constant, as <span class="tt">a\true</span> does.  <br /></td></tr>
-<tr class="memitem:a29cca9cd99c567fe83ec97c172616b34" id="r_a29cca9cd99c567fe83ec97c172616b34"><td class="memItemLeft">BDD&#160;</td><td class="memItemRight"><a class="el" href="#a29cca9cd99c567fe83ec97c172616b34">false_bdd_</a> {bdd_mng_.bddZero()}</td></tr>
-<tr class="memitem:a37b0c3baabf926194322385997fa192c" id="r_a37b0c3baabf926194322385997fa192c"><td class="memItemLeft"><a class="el" href="namespacemata_1_1utils.html#a860d7c17d306a35d6df79523866717ca">utils::StringMap</a>&lt; BDD &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a37b0c3baabf926194322385997fa192c">symbol_to_bddvar_</a> {}</td></tr>
+<tr class="memitem:a29cca9cd99c567fe83ec97c172616b34" id="r_a29cca9cd99c567fe83ec97c172616b34"><td class="memItemLeft"><a class="el" href="classmata_1_1BDD.html">BDD</a>&#160;</td><td class="memItemRight"><a class="el" href="#a29cca9cd99c567fe83ec97c172616b34">false_bdd_</a> {<a class="el" href="#ad2cc28c3365466f74ff38bdbe63de804">bdd_mng_</a>-&gt;zero()}</td></tr>
+<tr class="memitem:a37b0c3baabf926194322385997fa192c" id="r_a37b0c3baabf926194322385997fa192c"><td class="memItemLeft"><a class="el" href="namespacemata_1_1utils.html#a860d7c17d306a35d6df79523866717ca">utils::StringMap</a>&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a37b0c3baabf926194322385997fa192c">symbol_to_bddvar_</a> {}</td></tr>
 <tr class="memdesc:a37b0c3baabf926194322385997fa192c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The variables of the symbols, by name.  <br /></td></tr>
-<tr class="memitem:a868291541dd51ba2ba10a742f5c61913" id="r_a868291541dd51ba2ba10a742f5c61913"><td class="memItemLeft">std::unordered_map&lt; std::string, BDD &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a868291541dd51ba2ba10a742f5c61913">formula_to_bdd_</a> {}</td></tr>
-<tr class="memdesc:a868291541dd51ba2ba10a742f5c61913"><td class="mdescLeft">&#160;</td><td class="mdescRight">The BDDs of the formulas <code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> converted, keyed by a serialization of the formula. A formula usually labels many transitions. Its BDD depends only on <code>symbol_to_bddvar_</code>, so the entries stay valid across calls.  <br /></td></tr>
+<tr class="memitem:a868291541dd51ba2ba10a742f5c61913" id="r_a868291541dd51ba2ba10a742f5c61913"><td class="memItemLeft">std::unordered_map&lt; std::string, <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a868291541dd51ba2ba10a742f5c61913">formula_to_bdd_</a> {}</td></tr>
+<tr class="memdesc:a868291541dd51ba2ba10a742f5c61913"><td class="mdescLeft">&#160;</td><td class="mdescRight">The BDDs of the formulas <code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> converted, keyed by a serialization of the formula. A formula usually labels many transitions. Its <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> depends only on <code>symbol_to_bddvar_</code>, so the entries stay valid across calls.  <br /></td></tr>
 <tr class="memitem:a59572fb3029140ac7dac44ec81aabfd1" id="r_a59572fb3029140ac7dac44ec81aabfd1"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a59572fb3029140ac7dac44ec81aabfd1">formula_key_</a> {}</td></tr>
 <tr class="memdesc:a59572fb3029140ac7dac44ec81aabfd1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Buffer for the key of the formula being looked up in <code>formula_to_bdd_</code>.  <br /></td></tr>
-<tr class="memitem:a1dff976a39aaee0af6fb8b8f8346bca3" id="r_a1dff976a39aaee0af6fb8b8f8346bca3"><td class="memItemLeft">std::vector&lt; BDD &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1dff976a39aaee0af6fb8b8f8346bca3">operand_bdds_</a> {}</td></tr>
+<tr class="memitem:a1dff976a39aaee0af6fb8b8f8346bca3" id="r_a1dff976a39aaee0af6fb8b8f8346bca3"><td class="memItemLeft">std::vector&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1dff976a39aaee0af6fb8b8f8346bca3">operand_bdds_</a> {}</td></tr>
 <tr class="memdesc:a1dff976a39aaee0af6fb8b8f8346bca3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Buffer for the BDDs of the operands <code><a class="el" href="#af41e5f0a25b41d390bb4389f3c0be595" title="graph_to_bdd_nfa() without the lookup in formula_to_bdd_. Iterative, so that deep formulas cannot exh...">convert_graph_to_bdd_nfa()</a></code> has yet to combine.  <br /></td></tr>
-<tr class="memitem:a83245d37cef82bfb3f94010d652ea81c" id="r_a83245d37cef82bfb3f94010d652ea81c"><td class="memItemLeft">std::unordered_map&lt; const <a class="el" href="classmata_1_1FormulaNode.html">FormulaNode</a> *, BDD &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a83245d37cef82bfb3f94010d652ea81c">trans_to_bddvar_</a> {}</td></tr>
+<tr class="memitem:a83245d37cef82bfb3f94010d652ea81c" id="r_a83245d37cef82bfb3f94010d652ea81c"><td class="memItemLeft">std::unordered_map&lt; const <a class="el" href="classmata_1_1FormulaNode.html">FormulaNode</a> *, <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a83245d37cef82bfb3f94010d652ea81c">trans_to_bddvar_</a> {}</td></tr>
 <tr class="memdesc:a83245d37cef82bfb3f94010d652ea81c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The BDDs of the symbol parts of the transitions, keyed by the root node of the symbol part.  <br /></td></tr>
 <tr class="memitem:a4a02fef0c128df5c4062fdff548e16db" id="r_a4a02fef0c128df5c4062fdff548e16db"><td class="memItemLeft">std::vector&lt; const std::string * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4a02fef0c128df5c4062fdff548e16db">added_symbols_</a> {}</td></tr>
 <tr class="memdesc:a4a02fef0c128df5c4062fdff548e16db"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keys added to <code>symbol_to_bddvar_</code> and <code>formula_to_bdd_</code>, in their order, for <code><a class="el" href="#a5db20079a1b392e068940005eeee396b" title="Forgets the symbols and formulas first converted after checkpoint, so that a later conversion reads t...">rollback()</a></code>.  <br /></td></tr>
 <tr class="memitem:a5d2f52781a328e9a13545c9857051cf9" id="r_a5d2f52781a328e9a13545c9857051cf9"><td class="memItemLeft">std::vector&lt; const std::string * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5d2f52781a328e9a13545c9857051cf9">added_formulas_</a> {}</td></tr>
-<tr class="memitem:acf417ced257b1cc9983fcbb7ab5c87f8" id="r_acf417ced257b1cc9983fcbb7ab5c87f8"><td class="memItemLeft">std::vector&lt; BDD &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acf417ced257b1cc9983fcbb7ab5c87f8">source_bdds_</a> {}</td></tr>
+<tr class="memitem:acf417ced257b1cc9983fcbb7ab5c87f8" id="r_acf417ced257b1cc9983fcbb7ab5c87f8"><td class="memItemLeft">std::vector&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acf417ced257b1cc9983fcbb7ab5c87f8">source_bdds_</a> {}</td></tr>
 <tr class="memdesc:acf417ced257b1cc9983fcbb7ab5c87f8"><td class="mdescLeft">&#160;</td><td class="mdescRight">BDDs created from transitions, in the order of their first appearance in the transitions.  <br /></td></tr>
-<tr class="memitem:a02ba8fe1ab341378f6d3c1dbd26dd20c" id="r_a02ba8fe1ab341378f6d3c1dbd26dd20c"><td class="memItemLeft">std::unordered_map&lt; BDD, size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a02ba8fe1ab341378f6d3c1dbd26dd20c">source_bdd_to_index_</a> {}</td></tr>
-<tr class="memdesc:a02ba8fe1ab341378f6d3c1dbd26dd20c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Position of each BDD of <code>source_bdds_</code> in that vector.  <br /></td></tr>
-</table><table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-pri-static-attribs" class="groupheader"><a id="pri-static-attribs" name="pri-static-attribs"></a>
-Static Private Attributes</h2></td></tr>
-<tr class="memitem:a219aab0b768a621efa41fef7d567d3b6" id="r_a219aab0b768a621efa41fef7d567d3b6"><td class="memItemLeft">static constexpr unsigned&#160;</td><td class="memItemRight"><a class="el" href="#a219aab0b768a621efa41fef7d567d3b6">INITIAL_CACHE_SLOTS</a> {4'096}</td></tr>
+<tr class="memitem:a02ba8fe1ab341378f6d3c1dbd26dd20c" id="r_a02ba8fe1ab341378f6d3c1dbd26dd20c"><td class="memItemLeft">std::unordered_map&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a>, size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a02ba8fe1ab341378f6d3c1dbd26dd20c">source_bdd_to_index_</a> {}</td></tr>
+<tr class="memdesc:a02ba8fe1ab341378f6d3c1dbd26dd20c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Position of each <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> of <code>source_bdds_</code> in that vector.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock">
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00021">21</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00022">22</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a7928670a27b65e045e877726a0c4479b" name="a7928670a27b65e045e877726a0c4479b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7928670a27b65e045e877726a0c4479b">&#9670;&#160;</a></span>Mintermization() <span class="overload">[1/3]</span></h2>
+<a id="a42839d8fc3eb5f35a1b55021da4381b3" name="a42839d8fc3eb5f35a1b55021da4381b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a42839d8fc3eb5f35a1b55021da4381b3">&#9670;&#160;</a></span>Mintermization() <span class="overload">[1/3]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -188,16 +190,10 @@ Static Private Attributes</h2></td></tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+<span class="mlabels"><span class="mlabel default">default</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
-
-<p>The manager starts with a small cache, which CUDD grows on demand: allocating and clearing the default one dominates the mintermization of a small automaton. </p>
-
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00202">202</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
-
-<p class="reference">References <a class="el" href="mintermization_8hh_source.html#l00044">bdd_mng_</a>, and <a class="el" href="mintermization_8hh_source.html#l00211">INITIAL_CACHE_SLOTS</a>.</p>
 
 </div>
 </div>
@@ -264,7 +260,7 @@ Static Private Attributes</h2></td></tr>
         <tr>
           <td class="memname">void add_source_bdd </td>
           <td>(</td>
-          <td class="paramtype">const BDD &amp;</td>          <td class="paramname"><span class="paramname"><em>bdd</em></span></td><td>)</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1BDD.html">BDD</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>bdd</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -275,7 +271,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Registers <code class="param">bdd</code> as a source BDD of the refinement unless it is already known. </p>
+<p>Registers <code class="param">bdd</code> as a source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> of the refinement unless it is already known. </p>
 
 </div>
 </div>
@@ -302,7 +298,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00138">138</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00140">140</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -313,9 +309,9 @@ Static Private Attributes</h2></td></tr>
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::unordered_set&lt; BDD &gt; compute_minterms </td>
+          <td class="memname">std::unordered_set&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt; compute_minterms </td>
           <td>(</td>
-          <td class="paramtype">const std::unordered_set&lt; BDD &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>source_bdds</em></span></td><td>)</td>
+          <td class="paramtype">const std::unordered_set&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>source_bdds</em></span></td><td>)</td>
           <td> const</td>
         </tr>
       </table>
@@ -341,14 +337,14 @@ Static Private Attributes</h2></td></tr>
         <tr>
           <td class="memname"><a class="el" href="structmata_1_1Mintermization_1_1MintermPartition.html">MintermPartition</a> compute_minterms_with_incidence </td>
           <td>(</td>
-          <td class="paramtype">const std::vector&lt; BDD &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>source_bdds</em></span></td><td>)</td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="classmata_1_1BDD.html">BDD</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>source_bdds</em></span></td><td>)</td>
           <td> const</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Computes the same partition as <code><a class="el" href="#ac25f2269465e77ba3b3bd3ae6cef7c4f" title="Takes a set of BDDs and build a minterm tree over it.">compute_minterms()</a></code> and additionally records, for each source BDD, which minterms lie below it. </p>
-<p>The incidence is carried along the refinement: when a region is split by a source BDD, the part inside the BDD inherits the incidence of the region plus that BDD, and the part outside inherits it unchanged. No BDD operation is therefore needed afterwards to relate a source BDD to the minterms below it. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Computes the same partition as <code><a class="el" href="#ac25f2269465e77ba3b3bd3ae6cef7c4f" title="Takes a set of BDDs and build a minterm tree over it.">compute_minterms()</a></code> and additionally records, for each source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, which minterms lie below it. </p>
+<p>The incidence is carried along the refinement: when a region is split by a source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, the part inside the <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> inherits the incidence of the region plus that <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, and the part outside inherits it unchanged. No <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> operation is therefore needed afterwards to relate a source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> to the minterms below it. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">source_bdds</td><td>BDDs for which minterms are computed </td></tr>
   </table>
@@ -368,7 +364,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">BDD convert_graph_to_bdd_nfa </td>
+          <td class="memname"><a class="el" href="classmata_1_1BDD.html">BDD</a> convert_graph_to_bdd_nfa </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="classmata_1_1FormulaGraphView.html">FormulaGraphView</a></td>          <td class="paramname"><span class="paramname"><em>graph</em></span></td><td>)</td>
           <td></td>
@@ -392,7 +388,7 @@ Static Private Attributes</h2></td></tr>
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">BDD graph_to_bdd_nfa </td>
+          <td class="memname"><a class="el" href="classmata_1_1BDD.html">BDD</a> graph_to_bdd_nfa </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="classmata_1_1FormulaGraphView.html">FormulaGraphView</a></td>          <td class="paramname"><span class="paramname"><em>graph</em></span></td><td>)</td>
           <td></td>
@@ -407,7 +403,7 @@ Static Private Attributes</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>Resulting BDD </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Resulting <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> </dd></dl>
 
 </div>
 </div>
@@ -509,7 +505,7 @@ Static Private Attributes</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">res</td><td>The resulting mintermized automaton </td></tr>
     <tr><td class="paramname">aut</td><td><a class="el" href="namespacemata.html#a3a9fe3faca78c5595e268f9d636001ad" title="The automaton every NFA and NFT derives from: mata::AutomatonBase over Delta. A plain alias,...">Automaton</a> to be mintermized </td></tr>
-    <tr><td class="paramname">minterms_of_source</td><td>For each source BDD, the indices of minterms below it </td></tr>
+    <tr><td class="paramname">minterms_of_source</td><td>For each source <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a>, the indices of minterms below it </td></tr>
   </table>
   </dd>
 </dl>
@@ -526,9 +522,9 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> &amp; operator= </td>
+          <td class="memname"><a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> &amp; operator= </td>
           <td>(</td>
-          <td class="paramtype">const <a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> &amp;</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td class="paramtype">const <a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> &amp;</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -551,9 +547,9 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> &amp; operator= </td>
+          <td class="memname"><a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> &amp; operator= </td>
           <td>(</td>
-          <td class="paramtype"><a class="el" href="#a7928670a27b65e045e877726a0c4479b">Mintermization</a> &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td class="paramtype"><a class="el" href="#a42839d8fc3eb5f35a1b55021da4381b3">Mintermization</a> &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -592,7 +588,7 @@ Static Private Attributes</h2></td></tr>
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">const BDD &amp; symbol_bdd </td>
+          <td class="memname">const <a class="el" href="classmata_1_1BDD.html">BDD</a> &amp; symbol_bdd </td>
           <td>(</td>
           <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>name</em></span>, </td>
         </tr>
@@ -604,7 +600,7 @@ Static Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The BDD of an operand, as <code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> makes it: the <code class="param">constant</code> the operand stands for, or else the variable of the bitvector symbol <code class="param">name</code>, fresh for the first operand of that name. </p>
+<p>The <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> of an operand, as <code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> makes it: the <code class="param">constant</code> the operand stands for, or else the variable of the bitvector symbol <code class="param">name</code>, fresh for the first operand of that name. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">name</td><td>Name of the symbol. </td></tr>
@@ -612,7 +608,7 @@ Static Private Attributes</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The BDD this object keeps for the operand, valid until a <code><a class="el" href="#a5db20079a1b392e068940005eeee396b" title="Forgets the symbols and formulas first converted after checkpoint, so that a later conversion reads t...">rollback()</a></code> past its creation. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> this object keeps for the operand, valid until a <code><a class="el" href="#a5db20079a1b392e068940005eeee396b" title="Forgets the symbols and formulas first converted after checkpoint, so that a later conversion reads t...">rollback()</a></code> past its creation. </dd></dl>
 
 </div>
 </div>
@@ -662,7 +658,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00062">62</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00064">64</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -688,12 +684,12 @@ Static Private Attributes</h2></td></tr>
 
 <p>The keys added to <code>symbol_to_bddvar_</code> and <code>formula_to_bdd_</code>, in their order, for <code><a class="el" href="#a5db20079a1b392e068940005eeee396b" title="Forgets the symbols and formulas first converted after checkpoint, so that a later conversion reads t...">rollback()</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00061">61</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00063">63</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
-<a id="ae49a4f14785969e88025b13e27c21d7e" name="ae49a4f14785969e88025b13e27c21d7e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae49a4f14785969e88025b13e27c21d7e">&#9670;&#160;</a></span>bdd_mng_</h2>
+<a id="ad2cc28c3365466f74ff38bdbe63de804" name="ad2cc28c3365466f74ff38bdbe63de804"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad2cc28c3365466f74ff38bdbe63de804">&#9670;&#160;</a></span>bdd_mng_</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -702,7 +698,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">Cudd bdd_mng_ {}</td>
+          <td class="memname">std::unique_ptr&lt;<a class="el" href="classmata_1_1BddManager.html">BddManager</a>&gt; bdd_mng_ {std::make_unique&lt;<a class="el" href="classmata_1_1BddManager.html">BddManager</a>&gt;()}</td>
         </tr>
       </table>
   </td>
@@ -712,9 +708,9 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00044">44</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p>Behind a pointer, so that moving this object keeps its BDDs valid. </p>
 
-<p class="reference">Referenced by <a class="el" href="mintermization_8hh_source.html#l00202">Mintermization()</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00046">46</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -728,7 +724,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">BDD false_bdd_ {bdd_mng_.bddZero()}</td>
+          <td class="memname"><a class="el" href="classmata_1_1BDD.html">BDD</a> false_bdd_ {<a class="el" href="#ad2cc28c3365466f74ff38bdbe63de804">bdd_mng_</a>-&gt;zero()}</td>
         </tr>
       </table>
   </td>
@@ -738,7 +734,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00047">47</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00049">49</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -764,7 +760,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>Buffer for the key of the formula being looked up in <code>formula_to_bdd_</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00055">55</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00057">57</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -778,7 +774,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::unordered_map&lt;std::string, BDD&gt; formula_to_bdd_ {}</td>
+          <td class="memname">std::unordered_map&lt;std::string, <a class="el" href="classmata_1_1BDD.html">BDD</a>&gt; formula_to_bdd_ {}</td>
         </tr>
       </table>
   </td>
@@ -788,35 +784,9 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>The BDDs of the formulas <code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> converted, keyed by a serialization of the formula. A formula usually labels many transitions. Its BDD depends only on <code>symbol_to_bddvar_</code>, so the entries stay valid across calls. </p>
+<p>The BDDs of the formulas <code><a class="el" href="#a9c69344e6f75f792de535854de523a79" title="Transforms a graph representing formula at transition to bdd.">graph_to_bdd_nfa()</a></code> converted, keyed by a serialization of the formula. A formula usually labels many transitions. Its <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> depends only on <code>symbol_to_bddvar_</code>, so the entries stay valid across calls. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00053">53</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
-
-</div>
-</div>
-<a id="a219aab0b768a621efa41fef7d567d3b6" name="a219aab0b768a621efa41fef7d567d3b6"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a219aab0b768a621efa41fef7d567d3b6">&#9670;&#160;</a></span>INITIAL_CACHE_SLOTS</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">unsigned INITIAL_CACHE_SLOTS {4'096}</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel constexpr">constexpr</span><span class="mlabel private">private</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00211">211</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
-
-<p class="reference">Referenced by <a class="el" href="mintermization_8hh_source.html#l00202">Mintermization()</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00055">55</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -830,7 +800,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::vector&lt;BDD&gt; operand_bdds_ {}</td>
+          <td class="memname">std::vector&lt;<a class="el" href="classmata_1_1BDD.html">BDD</a>&gt; operand_bdds_ {}</td>
         </tr>
       </table>
   </td>
@@ -842,7 +812,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>Buffer for the BDDs of the operands <code><a class="el" href="#af41e5f0a25b41d390bb4389f3c0be595" title="graph_to_bdd_nfa() without the lookup in formula_to_bdd_. Iterative, so that deep formulas cannot exh...">convert_graph_to_bdd_nfa()</a></code> has yet to combine. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00057">57</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00059">59</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -856,7 +826,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::unordered_map&lt;BDD, size_t&gt; source_bdd_to_index_ {}</td>
+          <td class="memname">std::unordered_map&lt;<a class="el" href="classmata_1_1BDD.html">BDD</a>, size_t&gt; source_bdd_to_index_ {}</td>
         </tr>
       </table>
   </td>
@@ -866,9 +836,9 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Position of each BDD of <code>source_bdds_</code> in that vector. </p>
+<p>Position of each <a class="el" href="classmata_1_1BDD.html" title="A Boolean function, a handle to a node of the BDDs of a BddManager.">BDD</a> of <code>source_bdds_</code> in that vector. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00069">69</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00071">71</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -882,7 +852,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::vector&lt;BDD&gt; source_bdds_ {}</td>
+          <td class="memname">std::vector&lt;<a class="el" href="classmata_1_1BDD.html">BDD</a>&gt; source_bdds_ {}</td>
         </tr>
       </table>
   </td>
@@ -894,7 +864,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>BDDs created from transitions, in the order of their first appearance in the transitions. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00067">67</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00069">69</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -908,7 +878,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="namespacemata_1_1utils.html#a860d7c17d306a35d6df79523866717ca">utils::StringMap</a>&lt;BDD&gt; symbol_to_bddvar_ {}</td>
+          <td class="memname"><a class="el" href="namespacemata_1_1utils.html#a860d7c17d306a35d6df79523866717ca">utils::StringMap</a>&lt;<a class="el" href="classmata_1_1BDD.html">BDD</a>&gt; symbol_to_bddvar_ {}</td>
         </tr>
       </table>
   </td>
@@ -920,7 +890,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>The variables of the symbols, by name. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00049">49</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00051">51</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -934,7 +904,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::unordered_map&lt;const <a class="el" href="classmata_1_1FormulaNode.html">FormulaNode</a>*, BDD&gt; trans_to_bddvar_ {}</td>
+          <td class="memname">std::unordered_map&lt;const <a class="el" href="classmata_1_1FormulaNode.html">FormulaNode</a>*, <a class="el" href="classmata_1_1BDD.html">BDD</a>&gt; trans_to_bddvar_ {}</td>
         </tr>
       </table>
   </td>
@@ -946,7 +916,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>The BDDs of the symbol parts of the transitions, keyed by the root node of the symbol part. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00059">59</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00061">61</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>
@@ -960,7 +930,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">BDD true_bdd_ {bdd_mng_.bddOne()}</td>
+          <td class="memname"><a class="el" href="classmata_1_1BDD.html">BDD</a> true_bdd_ {<a class="el" href="#ad2cc28c3365466f74ff38bdbe63de804">bdd_mng_</a>-&gt;one()}</td>
         </tr>
       </table>
   </td>
@@ -972,7 +942,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>The constants, apart from <code>symbol_to_bddvar_:</code> a symbol may have the name of a constant, as <span class="tt">a\true</span> does. </p>
 
-<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00046">46</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="mintermization_8hh_source.html#l00048">48</a> of file <a class="el" href="mintermization_8hh_source.html">mintermization.hh</a>.</p>
 
 </div>
 </div>

@@ -106,13 +106,13 @@ Public Types</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:aae49e6bbc2350a76ef58668ae461ef77" id="r_aae49e6bbc2350a76ef58668ae461ef77"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#aae49e6bbc2350a76ef58668ae461ef77">TarjanNodeData</a> ()=default</td></tr>
-<tr class="memitem:ad666f6a9403a13e9203e2dfe3115e930" id="r_ad666f6a9403a13e9203e2dfe3115e930"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#ad666f6a9403a13e9203e2dfe3115e930">TarjanNodeData</a> (const <a class="el" href="#a7ef9ea8792e8492c11ab974b77c78440">State</a> state, const <a class="el" href="classmata_1_1Delta.html">Delta</a> &amp;delta, const unsigned long <a class="el" href="#a2a94042027892d5d3ad23bac2d7d8207">index</a>)</td></tr>
+<tr class="memitem:a8c9d4d5578050baf863b95443989238c" id="r_a8c9d4d5578050baf863b95443989238c"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a8c9d4d5578050baf863b95443989238c">TarjanNodeData</a> (const <a class="el" href="#a7ef9ea8792e8492c11ab974b77c78440">State</a> state, const <a class="el" href="classmata_1_1Delta.html">Delta</a> &amp;delta, const std::size_t <a class="el" href="#ac28efa16fb8062e271f8b7a373cc1734">index</a>)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a8ca7fdeb94da29e023f8c95692965302" id="r_a8ca7fdeb94da29e023f8c95692965302"><td class="memItemLeft"><a class="el" href="#a08d24527f2d6baff325cbebe6e3208df">SuccessorIterator</a>&#160;</td><td class="memItemRight"><a class="el" href="#a8ca7fdeb94da29e023f8c95692965302">current_successor_it</a> {}</td></tr>
-<tr class="memitem:a2a94042027892d5d3ad23bac2d7d8207" id="r_a2a94042027892d5d3ad23bac2d7d8207"><td class="memItemLeft">unsigned long&#160;</td><td class="memItemRight"><a class="el" href="#a2a94042027892d5d3ad23bac2d7d8207">index</a> {0}</td></tr>
-<tr class="memitem:ab00711b7d68a49c24e4734a359102615" id="r_ab00711b7d68a49c24e4734a359102615"><td class="memItemLeft">unsigned long&#160;</td><td class="memItemRight"><a class="el" href="#ab00711b7d68a49c24e4734a359102615">lowlink</a> {0}</td></tr>
+<tr class="memitem:ac28efa16fb8062e271f8b7a373cc1734" id="r_ac28efa16fb8062e271f8b7a373cc1734"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ac28efa16fb8062e271f8b7a373cc1734">index</a> {0}</td></tr>
+<tr class="memitem:a48e76bb0cab4d3635a0e80c15c495588" id="r_a48e76bb0cab4d3635a0e80c15c495588"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a48e76bb0cab4d3635a0e80c15c495588">lowlink</a> {0}</td></tr>
 <tr class="memitem:aedeffc7d23da25d52b9a50045189fe2b" id="r_aedeffc7d23da25d52b9a50045189fe2b"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aedeffc7d23da25d52b9a50045189fe2b">initialized</a> {false}</td></tr>
 <tr class="memitem:a71925737408e338032331c53f8ba03f5" id="r_a71925737408e338032331c53f8ba03f5"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a71925737408e338032331c53f8ba03f5">on_stack</a> {false}</td></tr>
 </table><table class="memberdecls">
@@ -210,8 +210,8 @@ template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>&gt; 
 
 </div>
 </div>
-<a id="ad666f6a9403a13e9203e2dfe3115e930" name="ad666f6a9403a13e9203e2dfe3115e930"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ad666f6a9403a13e9203e2dfe3115e930">&#9670;&#160;</a></span>TarjanNodeData() <span class="overload">[2/2]</span></h2>
+<a id="a8c9d4d5578050baf863b95443989238c" name="a8c9d4d5578050baf863b95443989238c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8c9d4d5578050baf863b95443989238c">&#9670;&#160;</a></span>TarjanNodeData() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -234,7 +234,7 @@ template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>&gt; 
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const unsigned long</td>          <td class="paramname"><span class="paramname"><em>index</em></span>&#160;)</td>
+          <td class="paramtype">const std::size_t</td>          <td class="paramname"><span class="paramname"><em>index</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -307,8 +307,8 @@ template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>&gt; 
 
 </div>
 </div>
-<a id="a2a94042027892d5d3ad23bac2d7d8207" name="a2a94042027892d5d3ad23bac2d7d8207"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2a94042027892d5d3ad23bac2d7d8207">&#9670;&#160;</a></span>index</h2>
+<a id="ac28efa16fb8062e271f8b7a373cc1734" name="ac28efa16fb8062e271f8b7a373cc1734"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac28efa16fb8062e271f8b7a373cc1734">&#9670;&#160;</a></span>index</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -316,7 +316,7 @@ template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>&gt; 
 template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>&gt; </div>
       <table class="memname">
         <tr>
-          <td class="memname">unsigned long index {0}</td>
+          <td class="memname">std::size_t index {0}</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -343,8 +343,8 @@ template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>&gt; 
 
 </div>
 </div>
-<a id="ab00711b7d68a49c24e4734a359102615" name="ab00711b7d68a49c24e4734a359102615"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab00711b7d68a49c24e4734a359102615">&#9670;&#160;</a></span>lowlink</h2>
+<a id="a48e76bb0cab4d3635a0e80c15c495588" name="a48e76bb0cab4d3635a0e80c15c495588"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a48e76bb0cab4d3635a0e80c15c495588">&#9670;&#160;</a></span>lowlink</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -352,7 +352,7 @@ template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>&gt; 
 template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>&gt; </div>
       <table class="memname">
         <tr>
-          <td class="memname">unsigned long lowlink {0}</td>
+          <td class="memname">std::size_t lowlink {0}</td>
         </tr>
       </table>
 </div><div class="memdoc">

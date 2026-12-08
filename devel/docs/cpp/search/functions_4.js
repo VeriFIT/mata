@@ -18,7 +18,8 @@ var searchData=
   ['erase_5fif_15',['erase_if',['../classmata_1_1utils_1_1OrdVector.html#ac47f7da42b926f2d1b3e1e337af0539e',1,'mata::utils::OrdVector::erase_if()'],['../classmata_1_1utils_1_1SmallOrdVector.html#ac47f7da42b926f2d1b3e1e337af0539e',1,'mata::utils::SmallOrdVector::erase_if()']]],
   ['erase_5fnocheck_16',['erase_nocheck',['../classmata_1_1utils_1_1SparseSet.html#a85afe67177c190d627461d0261bcf226',1,'mata::utils::SparseSet']]],
   ['erase_5ftarget_17',['erase_target',['../namespacemata_1_1posts.html#a8669ef4f894f60592493d4d0c0fc144f',1,'mata::posts::erase_target(P &amp;post, const target_of&lt; P &gt; &amp;target)'],['../namespacemata_1_1posts.html#a6b06f3f1fc2c08a6bab12ba90b98cc78',1,'mata::posts::erase_target(P &amp;post, const target_of&lt; P &gt; &amp;target, const K0 &amp;k0, const Rest &amp;... rest)']]],
-  ['evaluate_18',['evaluate',['../classmata_1_1ta_1_1Ta.html#aeffd82c41b7b8e9083a549534c076670',1,'mata::ta::Ta']]],
-  ['exhaust_19',['exhaust',['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html#a7f35075e511d58193d88c1ef37d54ba1',1,'mata::posts::SuccessorCursor::const_iterator']]],
-  ['explicitsectionreader_20',['ExplicitSectionReader',['../classmata_1_1parser_1_1ExplicitSectionReader.html#ac6c8d393c73c4127fcc44b480baa7474',1,'mata::parser::ExplicitSectionReader']]]
+  ['eval_18',['eval',['../classmata_1_1BDD.html#a322833b9aaf5550141b715e85d65cc5d',1,'mata::BDD']]],
+  ['evaluate_19',['evaluate',['../classmata_1_1ta_1_1Ta.html#aeffd82c41b7b8e9083a549534c076670',1,'mata::ta::Ta']]],
+  ['exhaust_20',['exhaust',['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html#a7f35075e511d58193d88c1ef37d54ba1',1,'mata::posts::SuccessorCursor::const_iterator']]],
+  ['explicitsectionreader_21',['ExplicitSectionReader',['../classmata_1_1parser_1_1ExplicitSectionReader.html#ac6c8d393c73c4127fcc44b480baa7474',1,'mata::parser::ExplicitSectionReader']]]
 ];
