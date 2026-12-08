@@ -501,23 +501,65 @@ fn time_repeat_auto_prints_the_first_evaluation_and_one_record_per_time_form() {
 	assert_eq!(stdout(&once), "once\n", "{}", stderr(&once));
 }
 
+/// A script that leaves the witness of a failed inclusion of `a` in `b`, then runs `body` in a fast
+/// `time` under `:time-repeat "auto"` and prints its value, then runs `after`.
+fn witness_script(body: &str, after: &str) -> String {
+	format!(
+		"(set-option :time-repeat \"auto\")\n(set-option :produce-witnesses true)\n\
+		 (declare-input a Nfa)\n(declare-input b Nfa)\n(print (nfa:included? a b))\n\
+		 (print (time \"t\" {body}))\n{after}"
+	)
+}
+
 #[test]
-fn time_repeat_auto_repeats_only_the_outermost_time_form() {
-	// A nested form that repeated itself would take its 10 ms batches into the outer measurement.
+fn time_repeat_auto_starts_every_repetition_from_the_witness_of_the_first() {
+	let workspace = Workspace::new("time-repeat-witness");
+	let a = workspace.file("a.mata", NFA);
+	let b = workspace.file(
+		"b.mata",
+		"@NFA-explicit\n%Alphabet-auto\n%Initial q0\n%Final q1\nq0 b q1\n",
+	);
+	// The first evaluation takes the second branch, which clears the witness. A repetition from the
+	// cleared witness would take the first branch and read standard input, which is for a later form.
+	let output = mata_with_stdin(
+		[
+			"script",
+			"run",
+			"--expression",
+			&witness_script(
+				"(if (none? (get-witness)) (do (nfa:load \"-\") true) (nfa:deterministic? a))",
+				"(print (nfa:number-of-states (nfa:load \"-\")))",
+			),
+			&a,
+			&b,
+		],
+		NFA,
+	);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 4, "{text}");
+	assert_eq!(lines[0], "false", "{text}");
+	timing_record(lines[1], "t", 9);
+	assert_eq!(lines[2..], ["true", "2"], "{text}");
+	// Repetitions that alternated between the branches would leave the witness of the last one.
 	let output = mata([
 		"script",
 		"run",
 		"--expression",
-		"(set-option :time-repeat \"auto\")\n(time \"outer\" (time \"inner\" (+ 1 1)))",
+		&witness_script(
+			"(if (none? (get-witness)) (nfa:included? a b) (nfa:deterministic? a))",
+			"(print (none? (get-witness)))",
+		),
+		&a,
+		&b,
 	]);
 	assert_eq!(status(&output), 0, "{}", stderr(&output));
 	let text = stdout(&output);
 	let lines: Vec<&str> = text.lines().collect();
-	assert_eq!(lines.len(), 2, "{text}");
-	timing_record(lines[0], "inner", 9);
-	timing_record(lines[1], "outer", 9);
-	let outer: f64 = lines[1]["outer: ".len()..].parse().expect("seconds");
-	assert!(outer < 0.01, "{text}");
+	assert_eq!(lines.len(), 4, "{text}");
+	timing_record(lines[1], "t", 9);
+	assert_eq!(lines[2..], ["true", "true"], "{text}");
 }
 
 #[test]

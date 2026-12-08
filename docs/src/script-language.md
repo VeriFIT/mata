@@ -1435,9 +1435,11 @@ emptiness: 0.0007
   prints: the evaluations after it print no records, `echo`, `print` or `check` output, no `:time-operations` records,
   no `:trace` lines and no failed assertions, write no files, and take no labels. Only the outermost `time` repeats: a
   `time` inside its body is evaluated once in every evaluation of the outer body, and its record, printed once, has
-  nine fractional digits too. A body that reads standard input, as `(nfa:load "-")`, is evaluated once, because
-  standard input can be read only once. Values never change, so every evaluation computes the same result; under
-  `:optimize`, the body makes its calls every time, without the memo, and moves no named value.
+  nine fractional digits too. Every evaluation after the first starts from the witness the first one started from,
+  and the run goes on from the state the first one left, so values never change and every evaluation computes the same
+  result; under `:optimize`, the body makes its calls every time, without the memo, and moves no named value. Standard
+  input can be read only once, so an evaluation after the first that reads it fails. When one fails, or names a symbol
+  of the script alphabet that the first did not, the record is the time of the first evaluation alone.
 
 ## Options {#options}
 

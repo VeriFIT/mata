@@ -234,8 +234,9 @@ pub(crate) struct Engine {
 	/// Set inside a `time` body that `:time-repeat "auto"` may evaluate again: names keep their values and
 	/// the memo of `:optimize` is skipped, so every evaluation makes the same calls.
 	repeatable: Switch,
-	/// How many times a script load has read standard input, which can be read only once.
-	stdin_reads: usize,
+	/// The labels of the `time` forms that evaluated their body again.
+	#[cfg(test)]
+	repeated_labels: Vec<String>,
 	/// The form being evaluated, so that a failure at run time names its place.
 	pub(crate) place: Option<(usize, usize)>,
 	/// `:loops-and-recursion` is on, for the whole file: `pop` and `reset` keep it.
@@ -324,7 +325,8 @@ impl Engine {
 			labels: std::collections::HashSet::new(),
 			muted: Switch::Off,
 			repeatable: Switch::Off,
-			stdin_reads: 0,
+			#[cfg(test)]
+			repeated_labels: Vec::new(),
 			place: None,
 			loops_and_recursion: Switch::On,
 			options_open: Switch::On,
@@ -1101,7 +1103,13 @@ impl Engine {
 		}
 		let measured = self.measure(&parts[1..], auto, repeat);
 		self.repeatable = outer;
-		let (value, seconds) = measured?;
+		let (value, seconds, repeated) = measured?;
+		#[cfg(test)]
+		if repeated {
+			self.repeated_labels.push(label.clone());
+		}
+		#[cfg(not(test))]
+		let _ = repeated;
 		let line = self
 			.record(&label, &seconds)
 			.map_err(|error| parts[0].at(error.message))?;
@@ -1109,54 +1117,78 @@ impl Engine {
 		Ok(value)
 	}
 
-	/// Evaluates `body` and returns its value and seconds, with nine fractional digits under `auto`.
-	/// With `repeat`, a body that takes less than 10 ms is evaluated again, as `bench::measure_auto` of
-	/// the benchmark harness does, and the seconds are those of one evaluation.
+	/// Evaluates `body` and returns its value, its seconds, with nine fractional digits under `auto`,
+	/// and whether it was evaluated again. With `repeat`, a body that takes less than 10 ms is evaluated
+	/// again, as `bench::measure_auto` of the benchmark harness does, and the seconds are those of one
+	/// evaluation.
 	fn measure(
 		&mut self,
 		body: &[Expr],
 		auto: bool,
 		repeat: bool,
-	) -> Result<(Value, String), Error> {
+	) -> Result<(Value, String, bool), Error> {
 		const MIN_BATCH: Duration = Duration::from_millis(10);
-		let stdin_reads = self.stdin_reads;
+		let witness = self.last_witness.clone();
 		let started = Instant::now();
 		let value = self.evaluate_sequence(body)?;
 		let mut elapsed = started.elapsed();
 		if !auto {
-			return Ok((value, format!("{:.6}", elapsed.as_secs_f64())));
+			return Ok((value, format!("{:.6}", elapsed.as_secs_f64()), false));
 		}
-		// A `recur` on its way to its loop, or a body that read standard input, cannot be evaluated again.
-		if repeat && elapsed < MIN_BATCH && self.recur.is_none() && self.stdin_reads == stdin_reads
-		{
+		// A `recur` on its way to its loop cannot be evaluated again.
+		let repeated = repeat && elapsed < MIN_BATCH && self.recur.is_none();
+		if repeated {
+			// Every repetition starts from the witness the first evaluation started from, and the run
+			// goes on from what the first one left.
+			let after = self.last_witness.clone();
+			let alphabet = self.script_alphabet.clone();
 			self.muted = Switch::On;
-			let repeated = self.repeated(body, MIN_BATCH);
+			let times = self.repeated(body, witness.as_ref(), MIN_BATCH);
 			self.muted = Switch::Off;
-			elapsed = repeated?;
+			self.last_witness = after;
+			self.recur = None;
+			// A repetition that failed, as one that reads standard input does, or that named a symbol
+			// the first evaluation did not, went another way: the first evaluation is the measurement.
+			if self.script_alphabet.len() != alphabet.len() {
+				self.script_alphabet = alphabet;
+			} else if let Ok(time) = times {
+				elapsed = time;
+			}
 		}
-		Ok((value, format!("{:.9}", elapsed.as_secs_f64())))
+		Ok((value, format!("{:.9}", elapsed.as_secs_f64()), repeated))
 	}
 
-	/// The median time of one evaluation of `body` in 5 batches of evaluations, doubled from one until a
-	/// batch takes `min_batch`.
-	fn repeated(&mut self, body: &[Expr], min_batch: Duration) -> Result<Duration, Error> {
+	/// The median time of one evaluation of `body` from `witness` in 5 batches of evaluations, doubled
+	/// from one until a batch takes `min_batch`.
+	fn repeated(
+		&mut self,
+		body: &[Expr],
+		witness: Option<&Value>,
+		min_batch: Duration,
+	) -> Result<Duration, Error> {
 		const BATCHES: usize = 5;
 		const MAX_EVALUATIONS: u32 = 1 << 24;
 		let mut evaluations = 1;
-		while evaluations < MAX_EVALUATIONS && self.batch(body, evaluations)? < min_batch {
+		while evaluations < MAX_EVALUATIONS && self.batch(body, witness, evaluations)? < min_batch {
 			evaluations *= 2;
 		}
 		let mut times = [Duration::ZERO; BATCHES];
 		for time in &mut times {
-			*time = self.batch(body, evaluations)? / evaluations;
+			*time = self.batch(body, witness, evaluations)? / evaluations;
 		}
 		times.sort_unstable();
 		Ok(times[BATCHES / 2])
 	}
 
-	fn batch(&mut self, body: &[Expr], evaluations: u32) -> Result<Duration, Error> {
+	fn batch(
+		&mut self,
+		body: &[Expr],
+		witness: Option<&Value>,
+		evaluations: u32,
+	) -> Result<Duration, Error> {
 		let started = Instant::now();
 		for _ in 0..evaluations {
+			self.last_witness = witness.cloned();
 			self.evaluate_sequence(body)?;
 		}
 		Ok(started.elapsed())
@@ -1701,9 +1733,12 @@ impl Engine {
 
 	/// Reads a path written in the script, relative to the script's directory; `-` is standard
 	/// input, as on the command line.
-	fn read_script_path(&mut self, path: &str) -> Result<String, Error> {
+	fn read_script_path(&self, path: &str) -> Result<String, Error> {
 		if path == "-" {
-			self.stdin_reads += 1;
+			// Standard input is read once: a repetition of `time` that would read it again fails.
+			if self.muted.on() {
+				return Err(Error::plain("standard input is already read".into()));
+			}
 			return read_text(path);
 		}
 		read_text(&self.resolve_path(path).to_string_lossy())
@@ -2282,4 +2317,39 @@ fn native(name: &str) -> Value {
 	Value::Function(Rc::new(Function::Native {
 		name: name.to_owned(),
 	}))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn under_time_repeat_auto_only_the_outermost_time_form_repeats() {
+		// A nested form that repeated itself would take its batches into the outer measurement.
+		let path =
+			std::env::temp_dir().join(format!("mata-cli-time-repeat-{}", std::process::id()));
+		let mut engine = Engine::new();
+		engine.sink = Sink::File(std::io::BufWriter::new(
+			fs::File::create(&path).expect("an output file"),
+		));
+		let forms = crate::ast::parse(
+			"(set-option :time-repeat \"auto\")\n(time \"outer\" (time \"inner\" (+ 1 1)))",
+		)
+		.expect("a script");
+		let run = engine.execute(&forms);
+		engine.sink = Sink::Stdout;
+		let output = fs::read_to_string(&path).expect("the output");
+		let _ = fs::remove_file(&path);
+		run.expect("a run");
+		assert!(
+			!engine.repeated_labels.iter().any(|label| label == "inner"),
+			"{:?}",
+			engine.repeated_labels
+		);
+		let labels: Vec<&str> = output
+			.lines()
+			.map(|line| line.split_once(": ").expect("a record").0)
+			.collect();
+		assert_eq!(labels, ["inner", "outer"]);
+	}
 }
