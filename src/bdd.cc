@@ -26,16 +26,17 @@ struct Node {
 	bool operator==(const Node&) const = default;
 };
 
-uint64_t hash_node(const Node& node) {
+// The hashes are masked to a table size, so a 32-bit size_t keeps the bits used.
+size_t hash_node(const Node& node) {
 	uint64_t hash{(static_cast<uint64_t>(node.low) << 32U) | node.high};
 	hash ^= static_cast<uint64_t>(node.var) * 0x9E'37'79'B9'7F'4A'7C'15ULL;
 	hash ^= hash >> 29U;
-	return hash * 0xBF'58'47'6D'1C'E4'E5'B9ULL;
+	return static_cast<size_t>(hash * 0xBF'58'47'6D'1C'E4'E5'B9ULL);
 }
 
-uint64_t hash_operands(const uint32_t lhs, const uint32_t rhs) {
+size_t hash_operands(const uint32_t lhs, const uint32_t rhs) {
 	const uint64_t hash{((static_cast<uint64_t>(lhs) << 32U) | rhs) * 0x9E'37'79'B9'7F'4A'7C'15ULL};
-	return hash ^ (hash >> 32U);
+	return static_cast<size_t>(hash ^ (hash >> 32U));
 }
 
 /// The operations whose results the computed table caches.
