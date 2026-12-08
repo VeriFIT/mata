@@ -26,6 +26,35 @@ bool concatenation_is_empty(const Nft& lhs, const Nft& rhs) {
 }
 
 /**
+ * Whether @p nft may have a run over @p epsilon on every level from a state of level 0 back to level 0, which
+ *  @c remove_epsilon() would remove. Over-approximated: any such path through states that have an @p epsilon move.
+ */
+bool may_have_epsilon_run(const Nft& nft, const Symbol epsilon) {
+	const size_t num_of_states{nft.num_of_states()};
+	std::vector<bool> visited(num_of_states, false);
+	std::vector<State> stack{};
+	for (State state{0}; state < num_of_states; ++state) {
+		if (nft.levels[state] != 0) { continue; }
+		stack.push_back(state);
+		while (!stack.empty()) {
+			const State source{stack.back()};
+			stack.pop_back();
+			const StatePost& post{nft.delta[source]};
+			const auto epsilon_move{post.find(epsilon)};
+			if (epsilon_move == post.end()) { continue; }
+			for (const State target : epsilon_move->targets) {
+				if (nft.levels[target] == 0) { return true; }
+				if (!visited[target]) {
+					visited[target] = true;
+					stack.push_back(target);
+				}
+			}
+		}
+	}
+	return false;
+}
+
+/**
  * Shared body of every @c algorithms::concatenate_eps() overload: consumes @p lhs, and consumes @p rhs only when it is
  *  passed as an rvalue. The operands must not be aliased.
  */
@@ -97,6 +126,21 @@ Nft concatenate_eps_consuming(
 	// The result states are the lhs states followed by the shifted rhs states, and so are their levels.
 	internal::append_shifted_levels(result.levels, lhs_states_num, rhs.levels, rhs_states_num);
 	result.add_state(static_cast<State>(result_num_of_states - 1));
+
+	// Without an epsilon run in the operands, removing epsilon after connecting them over epsilon only removes the
+	//  connection, so they are connected directly, as Nfa's concatenation does.
+	if (!use_epsilon && std::ranges::all_of(lhs_final_states, [&](const State s) { return result.levels[s] == 0; }) &&
+		std::ranges::all_of(
+			rhs.initial, [&](const State s) { return result.levels[static_cast<State>(lhs_states_num) + s] == 0; }
+		) &&
+		!may_have_epsilon_run(result, epsilon)) {
+		result.final = nfa::internal::connect_concatenation(
+			result.delta, lhs_final_states, rhs.initial, rhs.final, static_cast<State>(lhs_states_num),
+			result_num_of_states
+		);
+		if constexpr (consume_rhs) { rhs = Nft::with_levels(rhs_num_of_levels); }
+		return result;
+	}
 
 	// Share one epsilon chain per lhs final state across all rhs initial states.
 	std::vector<State> shifted_rhs_initials{};
