@@ -1,8 +1,10 @@
 //! Formulas as a hash-consed DAG, simplified while they are built.
 //!
-//! Every node is made by a constructor of [`Nodes`] that folds constants, flattens and sorts `and` and `or`,
-//! removes double negations and negates atoms in place, then looks the node up, so equal formulas are one node.
-//! `Not` stays a node above anything but an atom, as the builder pushes negations down by polarity instead.
+//! Every node is made by a constructor of [`Nodes`] that folds constants,
+//! flattens and sorts `and` and `or`, removes double negations and negates atoms
+//! in place, then looks the node up, so equal formulas are one node. `Not` stays
+//! a node above anything but an atom, as the builder pushes negations down by
+//! polarity instead.
 
 use std::collections::BTreeSet;
 use std::hash::BuildHasher;
@@ -86,12 +88,14 @@ impl Nodes {
 		self.intern(Node::Const(value))
 	}
 
-	/// `linear relation 0`, or `None` if its coefficients or constant are too large for an atom.
+	/// `linear relation 0`, or `None` if its numbers are too large for an atom.
 	pub(crate) fn atom(&mut self, linear: &Linear, relation: Relation) -> Option<NodeId> {
-		Some(match Atom::normalize(linear, relation)? {
+		let id = match Atom::normalize(linear, relation)? {
 			Normal::Const(value) => self.constant(value),
 			Normal::Atom(atom) => self.intern(Node::Atom(atom)),
-		})
+		};
+
+		Some(id)
 	}
 
 	pub(crate) fn not(&mut self, id: NodeId) -> NodeId {
@@ -100,7 +104,6 @@ impl Nodes {
 			&Node::Not(inner) => inner,
 			Node::Atom(atom) => {
 				let negated = Node::Atom(atom.negate());
-
 				self.intern(negated)
 			}
 			_ => self.intern(Node::Not(id)),
@@ -117,7 +120,6 @@ impl Nodes {
 
 	pub(crate) fn implies(&mut self, lhs: NodeId, rhs: NodeId) -> NodeId {
 		let not_lhs = self.not(lhs);
-
 		self.or([not_lhs, rhs])
 	}
 
@@ -153,12 +155,10 @@ impl Nodes {
 			(_, &Node::Const(true), _) => self.or([condition, otherwise]),
 			(_, &Node::Const(false), _) => {
 				let not_condition = self.not(condition);
-
 				self.and([not_condition, otherwise])
 			}
 			(_, _, &Node::Const(true)) => {
 				let not_condition = self.not(condition);
-
 				self.or([not_condition, then])
 			}
 			(_, _, &Node::Const(false)) => self.and([condition, then]),
@@ -183,7 +183,7 @@ impl Nodes {
 		})
 	}
 
-	/// The node of the kind of `id` over `children`, simplified as its constructor simplifies it.
+	/// The node of the kind of `id` over `children`, through its constructor.
 	pub(crate) fn with_children(&mut self, id: NodeId, children: &[NodeId]) -> NodeId {
 		match &self.arena[id] {
 			Node::Const(_) | Node::Atom(_) => id,
@@ -198,14 +198,13 @@ impl Nodes {
 				..
 			} => {
 				let vars = vars.clone();
-
 				self.quantifier(quantifier, vars, children[0])
 			}
 		}
 	}
 
-	/// `root` with `term` in place of the free `var`, or `None` if an atom overflows or gets more than
-	/// [`MAX_ATOM_VARS`] variables. No quantifier under `root` may bind a variable of `term`.
+	/// `root` with `term` for the free `var`, or `None` if an atom overflows or
+	/// gets too wide. No quantifier under `root` may bind a variable of `term`.
 	pub(crate) fn substitute(&mut self, root: NodeId, var: Var, term: &Linear) -> Option<NodeId> {
 		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
 
@@ -237,7 +236,8 @@ impl Nodes {
 		Some(done[&root])
 	}
 
-	/// `root` with its free variables replaced by their values, or `None` if one has no value or an atom overflows.
+	/// `root` with its free variables replaced by their values, or `None` if one
+	/// has no value or an atom overflows.
 	pub(crate) fn instantiate(
 		&mut self,
 		root: NodeId,
@@ -260,8 +260,8 @@ impl Nodes {
 			.any(|id| matches!(self.arena[id], Node::Quant { .. }))
 	}
 
-	/// `root` with each atom that `known` gives a value replaced by that value, except under quantifiers that bind
-	/// one of `vars`, the variables of those atoms.
+	/// `root` with the atoms in `known` replaced by their values, except under a
+	/// quantifier that binds one of `vars`, the variables of those atoms.
 	pub(crate) fn assume(
 		&mut self,
 		root: NodeId,
@@ -289,9 +289,12 @@ impl Nodes {
 
 	/// Whether a quantifier under `root` binds one of `vars`.
 	pub(crate) fn binds_any(&self, root: NodeId, vars: &BTreeSet<Var>) -> bool {
-		self.post_order(root).into_iter().any(|id| {
-			matches!(&self.arena[id], Node::Quant { vars: bound, .. } if bound.iter().any(|var| vars.contains(var)))
-		})
+		self.post_order(root)
+			.into_iter()
+			.any(|id| match &self.arena[id] {
+				Node::Quant { vars: bound, .. } => bound.iter().any(|var| vars.contains(var)),
+				_ => false,
+			})
 	}
 
 	/// `root` and every node under it, each after its children.
@@ -322,9 +325,8 @@ impl Nodes {
 		)
 	}
 
-	/// Whether `root` holds under `values`, or `None` if that is not known. The existentials in `opened` were
-	/// opened, so the values of their variables are a witness. Other quantifiers, a variable without a value and a
-	/// sum that overflows are not known.
+	/// Whether `root` holds under `values`, or `None` if that is not known. An
+	/// existential in `opened` holds if its body does, as `values` is a witness.
 	pub(crate) fn eval(
 		&self,
 		root: NodeId,
@@ -427,9 +429,7 @@ impl Nodes {
 		}
 	}
 
-	/// Whether the operand `id` of a junction over the sorted operands `flat` makes it constant. In a conjunction
-	/// that is `not a` beside `a`, `not (a and b)` beside all of its operands or `not (a or b)` beside one, and the
-	/// dual in a disjunction.
+	/// Whether operand `id` makes a junction over the sorted `flat` constant.
 	fn contradicts(&self, id: NodeId, flat: &[NodeId], conjunction: bool) -> bool {
 		let present = |other: &NodeId| flat.binary_search(other).is_ok();
 
@@ -493,7 +493,7 @@ impl Nodes {
 	}
 }
 
-/// `root` and each node under it that `children` reaches, each once and after its children.
+/// The nodes that `children` reaches from `root`, each once, after its children.
 fn post_order<'n>(root: NodeId, children: impl Fn(NodeId) -> &'n [NodeId]) -> Vec<NodeId> {
 	let mut order = Vec::new();
 	let mut done = FxHashSet::default();
@@ -502,7 +502,6 @@ fn post_order<'n>(root: NodeId, children: impl Fn(NodeId) -> &'n [NodeId]) -> Ve
 	while let Some(&id) = stack.last() {
 		if done.contains(&id) {
 			stack.pop();
-
 			continue;
 		}
 
@@ -520,8 +519,7 @@ fn post_order<'n>(root: NodeId, children: impl Fn(NodeId) -> &'n [NodeId]) -> Ve
 	order
 }
 
-/// The value of `root` and of each node under it that `children` reaches, computed by `value` from the values of
-/// its children.
+/// The `value` of each node that `children` reaches from `root`, children first.
 fn bottom_up<'n, T>(
 	root: NodeId,
 	children: impl Fn(NodeId) -> &'n [NodeId],
@@ -537,8 +535,7 @@ fn bottom_up<'n, T>(
 	values
 }
 
-/// The conjunction of three-valued `values`, or their disjunction if `absorbing` is true. An absorbing value
-/// decides, and otherwise an unknown value makes the result unknown.
+/// The three-valued conjunction of `values`, or disjunction if `absorbing`.
 fn three_valued(values: impl Iterator<Item = Option<bool>>, absorbing: bool) -> Option<bool> {
 	let mut unknown = false;
 

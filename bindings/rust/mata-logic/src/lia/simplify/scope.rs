@@ -1,11 +1,13 @@
-//! Miniscoping of an inner block `exists B. c_1 and ... and c_n`, read as its dual for a forall.
+//! Miniscoping of an inner block `exists B. c_1 and ... and c_n`, read as its
+//! dual for a forall.
 //!
 //! - The conjuncts that read no variable of B move out of the block.
 //! - The others split into blocks that share no variable.
-//! - A block over a single disjunction `exists B. (a or b)` becomes `(exists B. a) or (exists B. b)`, and the rules
-//!   run on each part. So does a block `exists B. (e_1 or ... or e_k) and rest`
-//!   whose disjunction holds at most [`MAX_VALUES`] equations, each with the
-//!   coefficient 1 or -1 on a variable of B, which Unit then removes.
+//! - A block over a single disjunction `exists B. (a or b)` becomes
+//!   `(exists B. a) or (exists B. b)`, and the rules run on each part. So does a
+//!   block `exists B. (e_1 or ... or e_k) and rest` whose disjunction holds at
+//!   most [`MAX_VALUES`] equations, each with the coefficient 1 or -1 on a
+//!   variable of B, which Unit then removes.
 
 use std::collections::BTreeSet;
 
@@ -30,7 +32,6 @@ impl Simplifier<'_> {
 
 			if vars.is_empty() {
 				outside.push(conjunct);
-
 				continue;
 			}
 
@@ -38,6 +39,7 @@ impl Simplifier<'_> {
 			let (joined, apart): (Vec<Block>, Vec<Block>) = components
 				.into_iter()
 				.partition(|component| !component.vars.is_disjoint(&vars));
+
 			components = apart;
 
 			for component in joined {
@@ -48,27 +50,23 @@ impl Simplifier<'_> {
 			components.push(Block { vars, conjuncts });
 		}
 
-		if outside.is_empty() {
-			return match components.as_slice() {
-				[component] => self.split(quantifier, component),
-				_ if components.len() > 1 => Some(self.parts(quantifier, outside, components)),
-				_ => None,
-			};
+		match components.as_slice() {
+			[] if outside.is_empty() => None,
+			[component] if outside.is_empty() => self.split(quantifier, component),
+			_ => Some(self.parts(quantifier, &outside, &components)),
 		}
-
-		Some(self.parts(quantifier, outside, components))
 	}
 
 	/// The junction of the conjuncts `outside` and the blocks of `components`.
 	fn parts(
 		&mut self,
 		quantifier: Quantifier,
-		outside: Vec<NodeId>,
-		components: Vec<Block>,
+		outside: &[NodeId],
+		components: &[Block],
 	) -> NodeId {
 		let mut parts = Vec::with_capacity(outside.len() + components.len());
 
-		for conjunct in outside {
+		for &conjunct in outside {
 			parts.push(match quantifier {
 				Quantifier::Exists => conjunct,
 				Quantifier::Forall => self.nodes.not(conjunct),
@@ -77,8 +75,9 @@ impl Simplifier<'_> {
 
 		for component in components {
 			let part = self
-				.scope(quantifier, &component)
-				.unwrap_or_else(|| self.close(quantifier, &component));
+				.scope(quantifier, component)
+				.unwrap_or_else(|| self.close(quantifier, component));
+
 			parts.push(part);
 		}
 
@@ -88,14 +87,15 @@ impl Simplifier<'_> {
 		}
 	}
 
-	/// The blocks of `block` with a conjunct replaced by each of its disjuncts, or
-	/// `None` if no conjunct splits. That is the single conjunct, or a disjunction
-	/// of unit equations.
+	/// The blocks of `block` with a conjunct replaced by each of its disjuncts,
+	/// or `None` if no conjunct splits. That is the single conjunct, or a
+	/// disjunction of unit equations.
 	fn split(&mut self, quantifier: Quantifier, block: &Block) -> Option<NodeId> {
 		let index = match block.conjuncts[..] {
 			[_] => 0,
 			_ => self.units(block)?,
 		};
+
 		let disjuncts = self.disjuncts(block.conjuncts[index])?;
 
 		let mut parts = Vec::with_capacity(disjuncts.len());
@@ -110,13 +110,16 @@ impl Simplifier<'_> {
 			let node = self
 				.block(quantifier, &mut part)
 				.unwrap_or_else(|| self.close(quantifier, &part));
+
 			parts.push(node);
 		}
 
-		Some(match quantifier {
+		let joined = match quantifier {
 			Quantifier::Exists => self.nodes.or(parts),
 			Quantifier::Forall => self.nodes.and(parts),
-		})
+		};
+
+		Some(joined)
 	}
 
 	/// The disjuncts of `id`, or `None` if it is not a disjunction.
@@ -125,11 +128,10 @@ impl Simplifier<'_> {
 			Node::Or(operands) => Some(operands.to_vec()),
 			&Node::Not(inner) => match &self.nodes[inner] {
 				Node::And(operands) => {
-					let operands = operands.clone();
-					let negated = operands
-						.iter()
-						.map(|&operand| self.nodes.not(operand))
-						.collect();
+					let mut negated = operands.to_vec();
+					for operand in &mut negated {
+						*operand = self.nodes.not(*operand);
+					}
 
 					Some(negated)
 				}
@@ -140,8 +142,8 @@ impl Simplifier<'_> {
 	}
 
 	/// The index of a conjunct of `block` that is a disjunction of at most
-	/// [`MAX_VALUES`] equations, each with the coefficient 1 or -1 on a variable of
-	/// the block.
+	/// [`MAX_VALUES`] equations, each with the coefficient 1 or -1 on a variable
+	/// of the block.
 	fn units(&self, block: &Block) -> Option<usize> {
 		block.conjuncts.iter().position(|&id| {
 			let Node::Or(operands) = &self.nodes[id] else {
@@ -150,11 +152,14 @@ impl Simplifier<'_> {
 
 			operands.len() <= MAX_VALUES
 				&& operands.iter().all(|&operand| {
-					matches!(&self.nodes[operand], Node::Atom(atom)
-					if atom.relation() == Relation::Eq
+					let Node::Atom(atom) = &self.nodes[operand] else {
+						return false;
+					};
+
+					atom.relation() == Relation::Eq
 						&& atom.terms().any(|(var, coefficient)| {
 							coefficient.unsigned_abs() == 1 && block.vars.contains(&var)
-						}))
+						})
 				})
 		})
 	}

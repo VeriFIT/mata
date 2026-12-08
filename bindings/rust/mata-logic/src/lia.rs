@@ -1,5 +1,6 @@
-//! Linear integer arithmetic (Presburger arithmetic), decided by automata over the two's complement encodings of
-//! the variables, in a [`Logic`] with [`Sign`](Padding::Sign) padding.
+//! Linear integer arithmetic (Presburger arithmetic), decided by automata over
+//! the two's complement encodings of the variables, in a [`Logic`] with
+//! [`Sign`](Padding::Sign) padding.
 //!
 //! ```
 //! use mata_lazy::Options;
@@ -30,37 +31,49 @@
 //!
 //! # Formulas
 //!
-//! An [`IntTerm`] is a linear term over [`IntVar`]s, built with `+`, `-` and `*` by a constant. A formula, an
-//! [`Expr`], compares two terms ([`compare`](Lia::compare), [`congruent`](Lia::congruent)) and combines formulas
-//! with the connectives and quantifiers of [`Lia`]. A term may also divide a term by a constant
-//! ([`rem_euclid`](Lia::rem_euclid), [`div_euclid`](Lia::div_euclid)), through variables that the solver defines and
-//! that no model shows. Quantifiers range over all integers. A variable is free in a
-//! formula unless a quantifier of it binds it; the same variable may be free in one formula and bound in another.
-//! The connectives and quantifiers nest at most 1000 deep, counting a long chain of `and` or `or` as a balanced
-//! tree.
+//! An [`IntTerm`] is a linear term over [`IntVar`]s, built with `+`, `-` and `*`
+//! by a constant. A formula, an [`Expr`], compares two terms
+//! ([`compare`](Lia::compare), [`congruent`](Lia::congruent)) and combines
+//! formulas with the connectives and quantifiers of [`Lia`]. A term may also
+//! divide a term by a constant ([`rem_euclid`](Lia::rem_euclid),
+//! [`div_euclid`](Lia::div_euclid)), through variables that the solver defines
+//! and that no model shows. Quantifiers range over all integers. A variable is
+//! free in a formula unless a quantifier of it binds it; the same variable may be
+//! free in one formula and bound in another. The connectives and quantifiers nest
+//! at most 1000 deep, counting a long chain of `and` or `or` as a balanced tree.
 //!
 //! # Answers
 //!
-//! [`check`](Lia::check) answers [`Sat`](Answer::Sat) with a model, [`Unsat`](Answer::Unsat), or
-//! [`Unknown`](Answer::Unknown) when a limit of the options is hit or an atom has more than 16 variables. A model gives
-//! the free variables and the variables of the existential quantifiers at the top of the formula, whose values are a
-//! witness, unless another conjunct has one of those variables free. It is checked against the quantifier-free part of
-//! the formula before it is returned. Before a query, variables that an equation with the coefficient 1 or -1 defines,
-//! that only divisibility constrains, or whose bounds Fourier-Motzkin removes exactly, are removed, and a model
-//! computes their values from the others. The limits apply to each query of the engine, and a quantifier block that
-//! binds every free variable of its body is decided by a query of its own. Conjuncts at the top of the formula that
-//! share no variable are decided apart. A conjunct there that holds a quantifier joins the query only once a model of
-//! the others falsifies it, which such a query checks if evaluating it does not. Every query searches breadth first, so that
-//! the values it finds have the fewest bits, without the [antichain](Options::antichain) of the checked term, and under
-//! its own [plan](Options::plan), which replaces the plan of the options. The plan builds small terms explicitly, and
-//! each quantifier block that a negation reads too, within a budget of states.
+//! [`check`](Lia::check) answers [`Sat`](Answer::Sat) with a model,
+//! [`Unsat`](Answer::Unsat), or [`Unknown`](Answer::Unknown) when a limit of the
+//! options is hit or an atom has more than 16 variables. A model gives the free
+//! variables and the variables of the existential quantifiers at the top of the
+//! formula, whose values are a witness, unless another conjunct has one of those
+//! variables free. It is checked against the quantifier-free part of the formula
+//! before it is returned. Before a query, variables that an equation with the
+//! coefficient 1 or -1 defines, that only divisibility constrains, or whose
+//! bounds Fourier-Motzkin removes exactly, are removed, and a model computes
+//! their values from the others.
+//!
+//! The limits apply to each query of the engine, and a quantifier block that
+//! binds every free variable of its body is decided by a query of its own.
+//! Conjuncts at the top of the formula that share no variable are decided apart.
+//! A conjunct there that holds a quantifier joins the query only once a model of
+//! the others falsifies it, which such a query checks if evaluating it does not.
+//! Every query searches breadth first, so that the values it finds have the
+//! fewest bits, without the [antichain](Options::antichain) of the checked term,
+//! and under its own [plan](Options::plan), which replaces the plan of the
+//! options. The plan builds small terms explicitly, and each quantifier block
+//! that a negation reads too, within a budget of states.
 //!
 //! # Encoding
 //!
-//! An integer is a word of bits in two's complement, least significant bit first, and the variables are read in
-//! lock step, one tape each. An atom `a_1*x_1 + ... + a_k*x_k <= c`, or `=`, `!=` or a congruence, is an automaton
-//! whose state is the constant that the bits not read yet must reach, so it reads `2^k` columns at each step.
-//! Negations are pushed into the atoms, and only quantifier alternations build complements.
+//! An integer is a word of bits in two's complement, least significant bit first,
+//! and the variables are read in lock step, one tape each. An atom
+//! `a_1*x_1 + ... + a_k*x_k <= c`, or `=`, `!=` or a congruence, is an automaton
+//! whose state is the constant that the bits not read yet must reach, so it reads
+//! `2^k` columns at each step. Negations are pushed into the atoms, and only
+//! quantifier alternations build complements.
 
 mod atom;
 mod build;
@@ -185,13 +198,15 @@ pub enum Reason {
 	TimeLimit,
 	/// The query hit the state limit of its options.
 	StateLimit,
-	/// The query stopped at the length limit of its options without a model, and a longer one may exist.
+	/// The query stopped at the length limit of its options without a model, and
+	/// a longer one may exist.
 	LengthLimit,
 	/// An atom has more variables than an automaton can read the columns of.
 	AtomTooWide,
 }
 
-/// Builds and decides formulas of linear integer arithmetic; see the [module](self).
+/// Builds and decides formulas of linear integer arithmetic; see the
+/// [module](self).
 #[derive(Debug)]
 pub struct Lia {
 	id: u32,
@@ -212,6 +227,7 @@ impl Lia {
 	#[must_use]
 	pub fn new() -> Lia {
 		static NEXT_ID: AtomicU32 = AtomicU32::new(0);
+
 		Lia {
 			id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
 			logic: Logic::new(Padding::Sign),
@@ -221,7 +237,8 @@ impl Lia {
 		}
 	}
 
-	/// The logic that holds the props, for its [`formula`](Logic::formula) and the names of the variables.
+	/// The logic that holds the props, for its [`formula`](Logic::formula) and
+	/// the names of the variables.
 	#[must_use]
 	pub fn logic(&self) -> &Logic {
 		&self.logic
@@ -232,7 +249,8 @@ impl Lia {
 		&mut self.logic
 	}
 
-	/// A new integer variable. Names are for display only; two variables may share one.
+	/// A new integer variable. Names are for display only; two variables may
+	/// share one.
 	pub fn int(&mut self, name: impl Into<String>) -> IntVar {
 		IntVar(self.logic.var(name))
 	}
@@ -240,7 +258,6 @@ impl Lia {
 	/// The formula without variables that is `value`.
 	pub fn constant(&mut self, value: bool) -> Expr {
 		let node = self.nodes.constant(value);
-
 		self.wrap(node)
 	}
 
@@ -248,7 +265,8 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`Overflow`](Error::Overflow) if a term overflowed, or the atom's coefficients reach `2^126`.
+	/// [`Overflow`](Error::Overflow) if a term overflowed, or the atom's
+	/// coefficients reach `2^126`.
 	pub fn compare(
 		&mut self,
 		lhs: impl Into<IntTerm>,
@@ -258,7 +276,7 @@ impl Lia {
 		let lhs = lhs.into();
 		let rhs = rhs.into();
 
-		// Atoms compare a term with 0; `<` is `<= -1`, and `>=`, `>` swap the sides.
+		// An atom compares with 0; `<` is `<= -1`, and `>=`, `>` swap the sides.
 		let (difference, relation) = match cmp {
 			Cmp::Eq => (lhs - rhs, Relation::Eq),
 			Cmp::Ne => (lhs - rhs, Relation::Ne),
@@ -271,12 +289,13 @@ impl Lia {
 		self.atom(&difference, relation)
 	}
 
-	/// `lhs = rhs (mod modulus)`, which is `lhs = rhs` for the modulus 0 and true for 1.
+	/// `lhs = rhs (mod modulus)`, which is `lhs = rhs` for the modulus 0 and true
+	/// for 1.
 	///
 	/// # Errors
 	///
-	/// [`Overflow`](Error::Overflow) if a term overflowed, or the modulus or the atom's coefficients reach
-	/// `2^126`.
+	/// [`Overflow`](Error::Overflow) if a term overflowed, or the modulus or the
+	/// atom's coefficients reach `2^126`.
 	pub fn congruent(
 		&mut self,
 		lhs: impl Into<IntTerm>,
@@ -299,8 +318,9 @@ impl Lia {
 		}
 	}
 
-	/// The remainder of `dividend` divided by `divisor`, from 0 to `|divisor| - 1`, as
-	/// [`rem_euclid`](i128::rem_euclid) and the `mod` of SMT-LIB define it.
+	/// The remainder of `dividend` divided by `divisor`, from 0 to
+	/// `|divisor| - 1`, as [`rem_euclid`](i128::rem_euclid) and the `mod` of
+	/// SMT-LIB define it.
 	///
 	/// ```
 	/// use mata_lazy::Options;
@@ -319,8 +339,9 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`DivisionByZero`](Error::DivisionByZero) if `divisor` is 0, and [`Overflow`](Error::Overflow) if `dividend`
-	/// overflowed or its coefficients reach `2^126` in the definition of the remainder.
+	/// [`DivisionByZero`](Error::DivisionByZero) if `divisor` is 0, and
+	/// [`Overflow`](Error::Overflow) if `dividend` overflowed or its coefficients
+	/// reach `2^126` in the definition of the remainder.
 	pub fn rem_euclid(
 		&mut self,
 		dividend: impl Into<IntTerm>,
@@ -329,8 +350,9 @@ impl Lia {
 		self.division(dividend.into(), divisor, Part::Remainder)
 	}
 
-	/// The quotient of `dividend` divided by `divisor`, rounded so that the remainder is not negative, as
-	/// [`div_euclid`](i128::div_euclid) and the `div` of SMT-LIB define it.
+	/// The quotient of `dividend` divided by `divisor`, rounded so that the
+	/// remainder is not negative, as [`div_euclid`](i128::div_euclid) and the
+	/// `div` of SMT-LIB define it.
 	///
 	/// # Errors
 	///
@@ -359,7 +381,8 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`ForeignExpr`](Error::ForeignExpr), or [`NestingTooDeep`](Error::NestingTooDeep).
+	/// [`ForeignExpr`](Error::ForeignExpr), or
+	/// [`NestingTooDeep`](Error::NestingTooDeep).
 	pub fn and(&mut self, exprs: impl IntoIterator<Item = Expr>) -> Result<Expr, Error> {
 		let nodes = self.nodes_of(exprs)?;
 		let node = self.nodes.and(nodes);
@@ -450,17 +473,19 @@ impl Lia {
 	/// # Errors
 	///
 	/// [`ForeignExpr`](Error::ForeignExpr) if `expr` belongs to another solver,
-	/// [`NestingTooDeep`](Error::NestingTooDeep) if the definitions of its divisions nest it too deep,
-	/// [`ValueTooLarge`](Error::ValueTooLarge) if a value of the model does not fit 128 bits, and
-	/// [`WrongModel`](Error::WrongModel) if the model fails the formula, which is a bug.
+	/// [`NestingTooDeep`](Error::NestingTooDeep) if the definitions of its
+	/// divisions nest it too deep, [`ValueTooLarge`](Error::ValueTooLarge) if a
+	/// value of the model does not fit 128 bits, and
+	/// [`WrongModel`](Error::WrongModel) if the model fails the formula, which is
+	/// a bug.
 	pub fn check(&mut self, expr: Expr, options: &Options) -> Result<Answer, Error> {
 		let node = self.node(expr)?;
-
 		self.answer(node, options)
 	}
 
-	/// Whether `expr` has a counterexample. The answer is [`Unsat`](Answer::Unsat) if `expr` is valid, and an
-	/// assignment that falsifies it otherwise.
+	/// Whether `expr` has a counterexample. The answer is
+	/// [`Unsat`](Answer::Unsat) if `expr` is valid, and an assignment that
+	/// falsifies it otherwise.
 	///
 	/// # Errors
 	///
@@ -476,15 +501,17 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`ForeignExpr`](Error::ForeignExpr), [`NestingTooDeep`](Error::NestingTooDeep) as for
-	/// [`check`](Lia::check), [`AtomTooWide`](Error::AtomTooWide), and a limit of `options` as
-	/// [`Lazy`](Error::Lazy) or [`LengthLimit`](Error::LengthLimit) when it decides a quantifier block that binds
-	/// every free variable of its body.
+	/// [`ForeignExpr`](Error::ForeignExpr),
+	/// [`NestingTooDeep`](Error::NestingTooDeep) as for [`check`](Lia::check),
+	/// [`AtomTooWide`](Error::AtomTooWide), and a limit of `options` as
+	/// [`Lazy`](Error::Lazy) or [`LengthLimit`](Error::LengthLimit) when it
+	/// decides a quantifier block that binds every free variable of its body.
 	pub fn prop(&mut self, expr: Expr, options: &Options) -> Result<Prop, Error> {
 		let node = self.node(expr)?;
 		let node = self.placed(node)?;
 		let node = simplify::formula(&mut self.nodes, node);
 		let node = self.shallow(node)?;
+
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
@@ -496,11 +523,10 @@ impl Lia {
 
 	fn division(&mut self, dividend: IntTerm, divisor: i128, part: Part) -> Result<IntTerm, Error> {
 		let dividend = dividend.0.ok_or(Error::Overflow)?;
-		let term =
-			self.divisions
-				.term(&mut self.logic, &mut self.nodes, dividend, divisor, part)?;
 
-		Ok(IntTerm(Some(term)))
+		self.divisions
+			.term(&mut self.logic, &mut self.nodes, dividend, divisor, part)
+			.map(|term| IntTerm(Some(term)))
 	}
 
 	fn atom(&mut self, difference: &IntTerm, relation: Relation) -> Result<Expr, Error> {
@@ -523,6 +549,7 @@ impl Lia {
 		let mut vars: Vec<Var> = vars.into_iter().map(Var::from).collect();
 		vars.sort_unstable();
 		vars.dedup();
+
 		let node = self.nodes.quantifier(quantifier, vars.into(), body);
 
 		self.nested(node)
@@ -545,10 +572,9 @@ impl Lia {
 		self.shallow(node).map(|node| self.wrap(node))
 	}
 
-	/// `node` with the definitions of its divisions placed, if it does not nest too deep then.
+	/// `node` with the definitions of its divisions placed, if not too deep then.
 	fn placed(&mut self, node: NodeId) -> Result<NodeId, Error> {
 		let node = self.divisions.place(&mut self.nodes, node);
-
 		self.shallow(node)
 	}
 
@@ -564,7 +590,7 @@ impl Lia {
 		Expr { lia: self.id, node }
 	}
 
-	/// The answer for `node`, with the limits turned into [`Unknown`](Answer::Unknown).
+	/// The answer for `node`, with the limits as [`Unknown`](Answer::Unknown).
 	fn answer(&mut self, node: NodeId, options: &Options) -> Result<Answer, Error> {
 		match self.solve(node, options) {
 			Err(Error::Lazy(mata_lazy::Error::TimeLimit { .. })) => {
@@ -613,11 +639,11 @@ impl Lia {
 
 		simplify::reconstruct(&recipes, &mut values).map_err(|var| self.too_large(var))?;
 
-		if self
+		let holds = self
 			.nodes
-			.eval(node, &|var| values.get(&var).copied(), &top.opened)
-			== Some(false)
-		{
+			.eval(node, &|var| values.get(&var).copied(), &top.opened);
+
+		if holds == Some(false) {
 			return Err(Error::WrongModel);
 		}
 
@@ -635,15 +661,15 @@ impl Lia {
 		Ok(Answer::Sat(Assignment { values: assignment }))
 	}
 
-	/// Values of `vars` that satisfy `conjuncts`, or `None` if none do. A conjunct with a quantifier joins the
-	/// query only once the values of the query without it falsify it, so that a query builds only the blocks it
-	/// needs.
+	/// Values of `vars` that satisfy `conjuncts`, or `None` if none do.
 	fn values(
 		&mut self,
 		conjuncts: &[NodeId],
 		vars: &BTreeSet<Var>,
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+		// A conjunct with a quantifier joins the query only once the values
+		// falsify it, so that a query builds only the blocks it needs.
 		let mut joined: Vec<bool> = conjuncts
 			.iter()
 			.map(|&id| !self.nodes.quantified(id))
@@ -656,6 +682,7 @@ impl Lia {
 				.filter(|&(_, &joined)| joined)
 				.map(|(&id, _)| id)
 				.collect();
+
 			let mut builder = Builder {
 				logic: &mut self.logic,
 				props: &mut self.props,
@@ -701,8 +728,7 @@ impl Lia {
 		}
 	}
 
-	/// Whether `id` holds at `values`, by evaluation or else by a query on `id` with the values in place. An
-	/// atom that overflows there makes it false, so that it joins the query.
+	/// Whether `id` holds at `values`, by evaluation or else by a query.
 	fn holds(
 		&mut self,
 		id: NodeId,
@@ -715,12 +741,14 @@ impl Lia {
 			return Ok(holds);
 		}
 
+		// An atom that overflows counts as false, so that `id` joins the query.
 		let Some(closed) = self.nodes.instantiate(id, &value) else {
 			return Ok(false);
 		};
 
 		let closed = simplify::formula(&mut self.nodes, closed);
 		let closed = self.shallow(closed)?;
+
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
@@ -742,13 +770,13 @@ impl Lia {
 	}
 }
 
-/// The positions of top conjuncts that share no variable with the others, and their variables.
+/// The positions of conjuncts that share no variable with the others.
 struct Group {
 	indices: Vec<usize>,
 	vars: BTreeSet<Var>,
 }
 
-/// The groups of `conjuncts` that share no variable, in the order of their first conjuncts.
+/// The groups of `conjuncts` that share no variable, by their first conjunct.
 fn groups(nodes: &Nodes, conjuncts: &[NodeId]) -> Vec<Group> {
 	let mut groups: Vec<Group> = Vec::new();
 
@@ -783,7 +811,7 @@ fn groups(nodes: &Nodes, conjuncts: &[NodeId]) -> Vec<Group> {
 	groups
 }
 
-/// The integer of a two's complement word, least significant bit first, or `None` beyond 127 bits.
+/// The value of a two's complement word, low bit first, if it fits 127 bits.
 fn decode(bits: &[bool]) -> Option<i128> {
 	let (&sign, rest) = bits.split_last()?;
 	// The bits next to the sign that repeat it do not change the value.
@@ -797,9 +825,11 @@ fn decode(bits: &[bool]) -> Option<i128> {
 		.rev()
 		.fold(0_i128, |value, &bit| value << 1 | i128::from(bit));
 
-	Some(if sign {
+	let value = if sign {
 		magnitude - (1 << significant)
 	} else {
 		magnitude
-	})
+	};
+
+	Some(value)
 }
