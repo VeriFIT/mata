@@ -8,7 +8,10 @@
 #include "mata/utils/assert.hh"
 
 #include <algorithm>
+#include <cstdint>
 #include <ranges>
+#include <variant>
+#include <vector>
 
 using mata::BDD;
 
