@@ -81,6 +81,8 @@ endif ()
 # Standard conformance (two-phase lookup, a truthful `__cplusplus`, the conforming preprocessor), UTF-8 sources, and
 #  object files beyond the default limit of 2^16 sections.
 add_compile_options ("$<$<CXX_COMPILER_ID:MSVC>:/permissive-;/Zc:__cplusplus;/Zc:preprocessor;/utf-8;/bigobj>")
+# <windows.h>, which RE2 includes, otherwise defines `min` and `max` macros that break `std::numeric_limits<T>::max()`.
+add_compile_definitions ("$<$<PLATFORM_ID:Windows>:NOMINMAX>")
 
 # Whether the standard library implements std::generator. Written into the installed `mata/config.hh`: the layout of
 #  the exported `mata::utils::LazyGenerator` depends on it, so a consumer must see the value the library was built
