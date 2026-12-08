@@ -253,7 +253,7 @@ the query convention.
 
 ```console
 mata convert [--from mata|dot] [--to mata|dot|regex] [--kind nfa|nft]
-             [--output PATH] [INPUT…]
+             [--regex-mode fast|readable] [--output PATH] [INPUT…]
 ```
 
 - `--from` defaults to the `.mata` format; `--to` defaults to DOT. `--from dot` converts DOT to `.mata`, so both
@@ -268,6 +268,9 @@ mata convert [--from mata|dot] [--to mata|dot|regex] [--kind nfa|nft]
   Two inputs that would be written to the same file in the directory, such as `one/x.mata` and `two/x.mata`, are an
   error before anything is written.
 - `--to regex` writes one RE2 regular expression per NFA. It is for NFAs only; a transducer is an error.
+- `--regex-mode` chooses what `--to regex` optimizes for, as `:mode` of `nfa:print-to-regex` does. `fast`, the
+  default, converts as fast as possible, for a regex read by a program. `readable` looks for a short, legible regex,
+  for a regex read by a human, and takes considerably longer. With another `--to`, `--regex-mode` is an error.
 - `--output -` writes to standard output, the default. `INPUT` of `-` reads standard input, but standard input can be
   used only once.
 - `mata convert --from dot` is the only part that accepts DOT. The DOT it accepts is exactly what

@@ -741,6 +741,33 @@ fn convert_writes_a_regex_for_an_nfa() {
 }
 
 #[test]
+fn convert_regex_mode_readable_shortens_the_regex() {
+	let workspace = Workspace::new("convert-regex-mode");
+	let nfa = workspace.file(
+		"a.mata",
+		"@NFA-explicit\n%Alphabet-auto\n%Initial q0\n%Final q0 q1\nq0 97 q1\nq1 97 q1\nq1 98 q0\n",
+	);
+	for (mode, regex) in [
+		(None, "(a+b)*a*\n"),
+		(Some("fast"), "(a+b)*a*\n"),
+		(Some("readable"), "(ab?)*\n"),
+	] {
+		let mut arguments = vec!["convert", "--to", "regex", &nfa];
+		arguments.extend(mode.iter().flat_map(|mode| ["--regex-mode", mode]));
+		let output = mata(arguments);
+		assert_eq!(status(&output), 0, "{}", stderr(&output));
+		assert_eq!(stdout(&output), regex, "{mode:?}");
+	}
+
+	let output = mata(["convert", "--to", "dot", "--regex-mode", "readable", &nfa]);
+	assert_eq!(status(&output), 2);
+	assert_eq!(
+		stderr(&output),
+		"mata: --regex-mode is only for --to regex\n"
+	);
+}
+
+#[test]
 fn convert_regex_uses_each_input_alphabet() {
 	let workspace = Workspace::new("convert-regex-alphabets");
 	let named = workspace.file("named.mata", NFA);

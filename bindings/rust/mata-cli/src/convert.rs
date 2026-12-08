@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use mata::Nfa;
+use mata::{Nfa, RegexPrintMode};
 
 use crate::cli::Exit;
 use crate::eval::Engine;
@@ -12,8 +12,9 @@ use crate::{Error, display_value};
 pub(crate) const ABOUT: &str = "Converts automata from the .mata format or DOT to the .mata format, DOT, or a \
 regular expression. An INPUT of `-` reads standard input, which can be used only once.
 
-Every input must hold the same kind of automaton. Regex output is for NFAs only. With several inputs and no \
---output, each converted automaton follows the previous one.";
+Every input must hold the same kind of automaton. Regex output is for NFAs only; --regex-mode readable makes it \
+shorter and more legible, but takes longer. With several inputs and no --output, each converted automaton follows \
+the previous one.";
 
 /// The arguments of `mata convert`.
 #[derive(clap::Args)]
@@ -27,6 +28,9 @@ pub(crate) struct ConvertArgs {
 	/// Parse every input as this kind, instead of detecting it
 	#[arg(long, value_enum)]
 	kind: Option<Kind>,
+	/// What --to regex optimizes for
+	#[arg(long, value_enum, value_name = "MODE")]
+	regex_mode: Option<RegexMode>,
 	/// Write to PATH; a directory gets one file per input
 	#[arg(short, long, value_name = "PATH")]
 	output: Option<String>,
@@ -54,6 +58,23 @@ enum Kind {
 	Nft,
 }
 
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum RegexMode {
+	/// Converts fast, for a program to read; the default
+	Fast,
+	/// Looks for a short, legible regex, for a human to read; takes longer
+	Readable,
+}
+
+impl From<RegexMode> for RegexPrintMode {
+	fn from(mode: RegexMode) -> RegexPrintMode {
+		match mode {
+			RegexMode::Fast => RegexPrintMode::Fast,
+			RegexMode::Readable => RegexPrintMode::Readable,
+		}
+	}
+}
+
 /// The name a value of an option is written as.
 fn name(value: &impl clap::ValueEnum) -> String {
 	value
@@ -68,6 +89,7 @@ pub(crate) struct Options {
 	from: String,
 	to: String,
 	kind: Option<String>,
+	regex_mode: Option<RegexPrintMode>,
 	output: Option<String>,
 	inputs: Vec<String>,
 }
@@ -82,6 +104,7 @@ impl From<ConvertArgs> for Options {
 			from: name(&arguments.from),
 			to: name(&arguments.to),
 			kind: arguments.kind.as_ref().map(name),
+			regex_mode: arguments.regex_mode.map(RegexPrintMode::from),
 			output: arguments.output,
 			inputs,
 		}
@@ -95,6 +118,9 @@ pub(crate) fn main(options: &Options) -> Result<Exit, Error> {
 
 /// Converts every input, into one file per input or into one stream.
 fn convert(options: &Options) -> Result<Exit, Error> {
+	if options.regex_mode.is_some() && options.to != "regex" {
+		return Err(Error::plain("--regex-mode is only for --to regex".into()));
+	}
 	let directory = output_directory(options)?;
 	let extension = match options.to.as_str() {
 		"dot" => "dot",
@@ -133,7 +159,7 @@ fn convert(options: &Options) -> Result<Exit, Error> {
 			}
 			Some(_) => {}
 		}
-		let rendered = render(&value, &engine, &options.to)?;
+		let rendered = render(&value, &engine, options)?;
 		if let Some(directory) = &directory {
 			let path = directory.join(target_name(input, extension)?);
 			std::fs::write(&path, &rendered)
@@ -212,15 +238,17 @@ fn write_stream(text: &str, output: Option<&str>) -> Result<(), Error> {
 	}
 }
 
-fn render(value: &crate::eval::Value, engine: &Engine, to: &str) -> Result<String, Error> {
+fn render(value: &crate::eval::Value, engine: &Engine, options: &Options) -> Result<String, Error> {
+	let to = options.to.as_str();
 	if to == "regex" {
+		let mode = options.regex_mode.unwrap_or_default();
 		return match value {
-			crate::eval::Value::Nfa(nfa) => render_regex(nfa, engine),
+			crate::eval::Value::Nfa(nfa) => render_regex(nfa, engine, mode),
 			crate::eval::Value::Nft(_) => Err(Error::plain(
 				"the input holds an NFT; regex output is for NFAs only".into(),
 			)),
 			crate::eval::Value::Automaton(automaton) => match &**automaton {
-				crate::eval::AutomatonKind::Nfa(nfa) => render_regex(nfa, engine),
+				crate::eval::AutomatonKind::Nfa(nfa) => render_regex(nfa, engine, mode),
 				crate::eval::AutomatonKind::Nft(_) => Err(Error::plain(
 					"the input holds an NFT; regex output is for NFAs only".into(),
 				)),
@@ -247,8 +275,8 @@ fn render(value: &crate::eval::Value, engine: &Engine, to: &str) -> Result<Strin
 	}
 }
 
-fn render_regex(nfa: &Nfa, engine: &Engine) -> Result<String, Error> {
-	let mut regex = nfa.regex();
+fn render_regex(nfa: &Nfa, engine: &Engine, mode: RegexPrintMode) -> Result<String, Error> {
+	let mut regex = nfa.regex().mode(mode);
 	if engine
 		.script_alphabet
 		.iter()
