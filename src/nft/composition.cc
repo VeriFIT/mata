@@ -1177,6 +1177,25 @@ template <typename OnViolation> bool has_no_jump_shape(const Nft& nft, OnViolati
 	return true;
 }
 
+bool has_no_cursor_jumps(const Nft& nft, const JumpMode jump_mode) {
+	const size_t num_of_levels{nft.levels.num_of_levels};
+	if (nft.levels.size() < nft.num_of_states()) { return false; }
+	for (State source{0}; source < nft.num_of_states(); ++source) {
+		const Level source_level{nft.levels[source]};
+		for (const SymbolPost& symbol_post : nft.delta[source]) {
+			for (const State target : symbol_post.targets) {
+				const size_t end{nft.levels[target] == 0 ? num_of_levels : nft.levels[target]};
+				if (end <= source_level || (end > source_level + 1u &&
+											!(jump_mode == JumpMode::RepeatSymbol && symbol_post.symbol == EPSILON &&
+											  end == num_of_levels && source_level == 0))) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
 /// @throws std::invalid_argument Naming @p caller and the transition when @p nft (the @p side operand) has a
 ///  transition @c JumpMode::NoJump does not read; see @c has_no_jump_shape().
 void check_no_jump_shape(const std::string_view caller, const std::string_view side, const Nft& nft) {
@@ -2377,6 +2396,9 @@ Nft compose_fast_checked(
 			check_no_jump_shape(caller, "lhs", lhs);
 			check_no_jump_shape(caller, "rhs", rhs);
 		}
+		result = compose_plain();
+	} else if (lhs.levels.num_of_levels <= 3 && rhs.levels.num_of_levels <= 3 && has_no_cursor_jumps(lhs, jump_mode) &&
+			   has_no_cursor_jumps(rhs, jump_mode)) {
 		result = compose_plain();
 	} else {
 		const CursorOperand lhs_operand{lhs, jump_mode, lhs_sync_level};

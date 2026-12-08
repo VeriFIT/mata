@@ -3578,6 +3578,34 @@ TEST_CASE("mata::nft::algorithms::compose_fast() reads jump transitions") {
 	const std::vector<mata::Symbol> symbols{a, b, c};
 	const OrdVector<mata::Symbol> keep_dont_care{DONT_CARE};
 
+	SECTION("small jump-free operands keep their composition in both jump modes") {
+		for (const size_t num_of_levels : {size_t{2}, size_t{3}}) {
+			Nft operand{Nft::with_levels(num_of_levels)};
+			for (size_t level{0}; level < num_of_levels; ++level) {
+				operand.add_state_with_level(static_cast<Level>(level));
+			}
+			operand.initial.insert(0);
+			operand.final.insert(0);
+			for (size_t level{0}; level < num_of_levels; ++level) {
+				operand.delta.add(static_cast<State>(level), a, static_cast<State>((level + 1) % num_of_levels));
+				operand.delta.add(
+					static_cast<State>(level), DONT_CARE, static_cast<State>((level + 1) % num_of_levels)
+				);
+			}
+			for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+				for (const bool project_out : {false, true}) {
+					const Nft actual{algorithms::compose_fast(operand, operand, 1, 0, project_out, mode)};
+					const Nft expected{algorithms::compose_fast_no_jump(operand, operand, 1, 0, project_out)};
+					CHECK(are_equivalent(actual, expected));
+				}
+			}
+			operand.delta.add(0, EPSILON, 0);
+			const Nft actual{algorithms::compose_fast(operand, operand, 1, 0, true, JumpMode::RepeatSymbol)};
+			const Nft expected{algorithms::compose_fast_no_jump(operand, operand, 1, 0, true)};
+			CHECK(are_equivalent(actual, expected));
+		}
+	}
+
 	SECTION("an identity of whole-round jumps under RepeatSymbol is the explicit identity") {
 		// The identity of Nft::insert_identity() under RepeatSymbol: one whole-round self-loop jump per symbol.
 		Nft identity_jumps{Nft::with_levels({2, {0}}, 1, {0}, {0})};
