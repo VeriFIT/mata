@@ -64,8 +64,16 @@ class StateNameMap {
 	/// The state of a new name in an automaton of @p num_of_states states, see @c NewStates.
 	State new_state(const size_t num_of_states) { return new_states_.next(num_of_states); }
 
-	/// The state named @p name, if any.
-	std::optional<State> find(std::string_view name);
+	/// No state, what @c find() returns for a name without one.
+	static constexpr State NO_STATE{static_cast<State>(-1)};
+
+	/**
+	 * The state named @p name, or @c NO_STATE.
+	 *
+	 * Not a @c std::optional<State>: MSVC 19.52 at /O2 indexed with all 8 bytes of a returned one, its engaged flag
+	 *  and padding included, in the explicit NFT reader.
+	 */
+	State find(std::string_view name);
 
 	/// Maps @p name, which has no state yet, to @p state.
 	void insert(std::string_view name, State state);
@@ -91,7 +99,6 @@ class StateNameMap {
 	///  and not larger than @c max_number_. The first such name with any prefix fixes the prefix.
 	std::optional<size_t> number_of(std::string_view name);
 
-	static constexpr State NO_STATE{static_cast<State>(-1)};
 	size_t max_number_;
 	std::optional<std::string> prefix_{};
 	/// The state of each numbered name, or @c NO_STATE.

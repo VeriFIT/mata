@@ -161,7 +161,9 @@ std::optional<Nfa> read_explicit_nfa(
 	Nfa aut;
 	// See builder::construct(): a name mapped by the caller allocates its state, a new name skips the mapped states.
 	const auto get_state{[&](const std::string_view name) {
-		if (const std::optional<State> state{state_names.find(name)}) { return aut.add_state(*state); }
+		if (const State state{state_names.find(name)}; state != mata::parser::StateNameMap::NO_STATE) {
+			return aut.add_state(state);
+		}
 		const State state{aut.add_state(state_names.new_state(aut.num_of_states()))};
 		state_names.insert(name, state);
 		return state;
@@ -446,7 +448,9 @@ std::optional<BitvectorAutomaton> builder::BitvectorNfaReader::Impl::parse(
 	aut.state_map = state_map;
 	mata::parser::StateNameMap& state_names{*aut.state_names};
 	const auto get_state{[&](const std::string_view name) {
-		if (const std::optional<State> state{state_names.find(name)}) { return aut.nfa.add_state(*state); }
+		if (const State state{state_names.find(name)}; state != mata::parser::StateNameMap::NO_STATE) {
+			return aut.nfa.add_state(state);
+		}
 		const State state{aut.nfa.add_state(state_names.new_state(aut.nfa.num_of_states()))};
 		state_names.insert(name, state);
 		return state;
@@ -668,9 +672,8 @@ std::vector<Nfa> builder::BitvectorNfaReader::build(Alphabet* alphabet) {
 			size_t num_of_mapped_states{0};
 			for (size_t local{0}; local < num_of_states; ++local) {
 				const std::string& name{local_names[local]};
-				const std::optional<State> mapped{names->find(name)};
-				if (mapped.has_value()) {
-					mapped_states[local] = *mapped;
+				if (const State mapped{names->find(name)}; mapped != mata::parser::StateNameMap::NO_STATE) {
+					mapped_states[local] = mapped;
 				} else {
 					const State added{names->new_state(num_of_mapped_states)};
 					names->insert(name, added);
@@ -708,8 +711,8 @@ std::vector<Nfa> builder::BitvectorNfaReader::build(Alphabet* alphabet) {
 				break;
 			case StateFormula::Kind::States:
 				for (const std::string& name : aut.final.names) {
-					if (const std::optional<State> state{state_names.find(name)}) {
-						nfa.final.insert(nfa.add_state(*state));
+					if (const State state{state_names.find(name)}; state != mata::parser::StateNameMap::NO_STATE) {
+						nfa.final.insert(nfa.add_state(state));
 					} else {
 						const State added{nfa.add_state(state_names.new_state(nfa.num_of_states()))};
 						state_names.insert(name, added);
