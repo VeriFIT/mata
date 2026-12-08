@@ -7529,6 +7529,15 @@ TEST_CASE("mata::nft complement() and is_universal() accept only layered transdu
 		CHECK_THROWS_AS(wrapping.is_universal(alphabet), std::invalid_argument);
 	}
 
+	SECTION("a final state above level 0 is rejected also when jumps are read directly") {
+		Nft final_at_one{Nft::with_levels({3, {0, 1, 0}}, 3, {0}, {2})};
+		final_at_one.delta.add(0, 'a', 1);
+		final_at_one.delta.add(1, 'a', 2);
+		final_at_one.final.insert(1);
+		CHECK_THROWS_AS(complement(final_at_one, symbols), std::invalid_argument);
+		CHECK_THROWS_AS(final_at_one.is_universal(alphabet), std::invalid_argument);
+	}
+
 	SECTION("the complement of a transducer without initial states is layered and universal") {
 		Nft empty{Nft::with_levels(3)};
 		const Nft complemented{complement(empty, symbols)};

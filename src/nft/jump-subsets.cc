@@ -32,7 +32,8 @@ bool internal::JumpSubsets::applies(const Nft& nft, const OrdVector<Symbol>& sym
 	for (State state{0}; state < num_of_states; ++state) {
 		if (level_of(nft, state) >= num_of_levels) { return false; }
 	}
-	if (std::ranges::any_of(nft.initial, [&](const State state) { return level_of(nft, state) != 0; })) {
+	if (std::ranges::any_of(nft.initial, [&](const State state) { return level_of(nft, state) != 0; }) ||
+		std::ranges::any_of(nft.final, [&](const State state) { return level_of(nft, state) != 0; })) {
 		return false;
 	}
 	// Without a jump or a DONT_CARE to spell out, the unwinding changes nothing.
