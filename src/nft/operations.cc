@@ -1255,6 +1255,140 @@ struct InvertedAuxKeyHash {
 		return hash_combine(hash_combine(hash_combine(utils::HASH_SEED, key.source), key.target), key.level);
 	}
 };
+
+/// @c invert_levels() of a layered NFT of two levels with jumps read by symbol (not @c JumpMode::AppendDontCares),
+///  in which a segment is a head, at most one inner state and a tail. It builds the result of the general
+///  construction, state for state: an inverted inner state per (head, inner state, tail) context, numbered in the
+///  order (head, tail, inner state), with the posts built in order instead of sorting every transition.
+Nft invert_two_levels(const Nft& aut) {
+	const size_t num_of_states{aut.num_of_states()};
+	std::vector<State> zero_renaming(num_of_states, Limits::max_state);
+	size_t num_of_zero_states{0};
+	for (State s{0}; s < num_of_states; ++s) {
+		if (aut.levels[s] == 0) { zero_renaming[s] = static_cast<State>(num_of_zero_states++); }
+	}
+	SparseSet<State> new_initial;
+	for (const State s : aut.initial) { new_initial.insert(zero_renaming[s]); }
+	SparseSet<State> new_final;
+	for (const State s : aut.final) { new_final.insert(zero_renaming[s]); }
+
+	// The moves (tail, symbol) of every inner state s, sorted, in tail_moves[tail_moves_begin[s] ..
+	//  tail_moves_begin[s + 1]).
+	std::vector<std::pair<State, Symbol>> tail_moves;
+	tail_moves.reserve(aut.delta.num_of_transitions());
+	std::vector<size_t> tail_moves_begin(num_of_states + 1, 0);
+	for (State s{0}; s < num_of_states; ++s) {
+		tail_moves_begin[s] = tail_moves.size();
+		if (aut.levels[s] == 0) { continue; }
+		for (const SymbolPost& symbol_post : aut.delta[s]) {
+			for (const State target : symbol_post.targets) { tail_moves.emplace_back(target, symbol_post.symbol); }
+		}
+		const auto own_moves{std::ranges::subrange(
+			tail_moves.begin() + static_cast<std::ptrdiff_t>(tail_moves_begin[s]), tail_moves.end()
+		)};
+		if (own_moves.size() > 1) { std::ranges::sort(own_moves); }
+	}
+	tail_moves_begin[num_of_states] = tail_moves.size();
+
+	/// An inverted inner state: the symbols of its moves, head_symbols[symbols_begin .. symbols_end), all to tail.
+	struct Context {
+		size_t symbols_begin;
+		size_t symbols_end;
+		State tail;
+	};
+	std::vector<Context> contexts;
+	// The symbols of the moves of every head to an inner state, grouped by the inner state.
+	std::vector<Symbol> head_symbols;
+	std::vector<std::pair<State, Symbol>> head_inner_moves; ///< (inner state, symbol) of the current head.
+	std::vector<std::pair<State, State>> head_contexts; ///< (tail, inner state) of the current head.
+	std::vector<std::pair<Symbol, State>> head_post; ///< (symbol, target) of the current head in the result.
+	std::vector<size_t> inner_symbols_begin(num_of_states, 0);
+	std::vector<size_t> inner_symbols_end(num_of_states, 0);
+	DeltaBuilder delta_builder{num_of_states};
+	const auto build_post = [&](const State source, const auto& post) {
+		delta_builder.begin_state(source);
+		for (size_t index{0}; index < post.size();) {
+			const Symbol symbol{post[index].first};
+			delta_builder.begin_key(symbol);
+			for (; index < post.size() && post[index].first == symbol; ++index) {
+				delta_builder.push_sorted_target(post[index].second);
+			}
+			delta_builder.finish_key();
+		}
+		delta_builder.finish_state();
+	};
+
+	// The posts of the heads, which number the contexts in the order of the general construction.
+	for (State head{0}; head < num_of_states; ++head) {
+		if (aut.levels[head] != 0 || aut.delta[head].empty()) { continue; }
+		head_post.clear();
+		head_inner_moves.clear();
+		head_contexts.clear();
+		for (const SymbolPost& symbol_post : aut.delta[head]) {
+			for (const State target : symbol_post.targets) {
+				if (aut.levels[target] == 0) {
+					// A jump over the inner level keeps its symbol.
+					head_post.emplace_back(symbol_post.symbol, zero_renaming[target]);
+				} else {
+					head_inner_moves.emplace_back(target, symbol_post.symbol);
+				}
+			}
+		}
+		// Most heads have one move to an inner state, one context and one move in the result: sorting such a list
+		//  is a call for nothing.
+		if (head_inner_moves.size() > 1) { std::ranges::sort(head_inner_moves); }
+		for (size_t index{0}; index < head_inner_moves.size();) {
+			const State inner{head_inner_moves[index].first};
+			inner_symbols_begin[inner] = head_symbols.size();
+			for (; index < head_inner_moves.size() && head_inner_moves[index].first == inner; ++index) {
+				head_symbols.push_back(head_inner_moves[index].second);
+			}
+			inner_symbols_end[inner] = head_symbols.size();
+			for (size_t move{tail_moves_begin[inner]}; move < tail_moves_begin[inner + 1]; ++move) {
+				if (move == tail_moves_begin[inner] || tail_moves[move - 1].first != tail_moves[move].first) {
+					head_contexts.emplace_back(tail_moves[move].first, inner);
+				}
+			}
+		}
+		if (head_contexts.size() > 1) { std::ranges::sort(head_contexts); }
+		for (const auto& [tail, inner] : head_contexts) {
+			// head -a-> inner -b-> tail becomes head -b-> inner' -a-> tail.
+			const auto inverted_inner{static_cast<State>(num_of_zero_states + contexts.size())};
+			contexts.push_back({inner_symbols_begin[inner], inner_symbols_end[inner], zero_renaming[tail]});
+			const auto [moves_begin, moves_end] = std::ranges::equal_range(
+				tail_moves.begin() + static_cast<std::ptrdiff_t>(tail_moves_begin[inner]),
+				tail_moves.begin() + static_cast<std::ptrdiff_t>(tail_moves_begin[inner + 1]), tail, std::less{},
+				&std::pair<State, Symbol>::first
+			);
+			for (auto move{moves_begin}; move != moves_end; ++move) {
+				head_post.emplace_back(move->second, inverted_inner);
+			}
+		}
+		if (head_post.size() > 1) { std::ranges::sort(head_post); }
+		build_post(zero_renaming[head], head_post);
+	}
+	// The posts of the inverted inner states, numbered after the level-zero ones.
+	for (size_t index{0}; index < contexts.size(); ++index) {
+		const Context& context{contexts[index]};
+		delta_builder.begin_state(static_cast<State>(num_of_zero_states + index));
+		for (size_t symbol{context.symbols_begin}; symbol < context.symbols_end; ++symbol) {
+			delta_builder.begin_key(head_symbols[symbol]);
+			delta_builder.push_sorted_target(context.tail);
+			delta_builder.finish_key();
+		}
+		delta_builder.finish_state();
+	}
+
+	const size_t num_of_new_states{num_of_zero_states + contexts.size()};
+	Delta new_delta{delta_builder.finish()};
+	if (new_delta.num_of_states() < num_of_new_states) { new_delta.allocate(num_of_new_states); }
+	std::vector<Level> new_levels(num_of_new_states, 1);
+	std::fill_n(new_levels.begin(), num_of_zero_states, 0);
+	return Nft::with_levels(
+		Levels{2, std::move(new_levels)}, std::move(new_delta), std::move(new_initial), std::move(new_final),
+		aut.alphabets
+	);
+}
 } // Anonymous namespace.
 
 Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
@@ -1263,6 +1397,7 @@ Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
 	internal::validate_nft_levels(aut, "invert_levels");
 	const size_t num_of_states{aut.num_of_states()};
 	const size_t num_of_levels{aut.levels.num_of_levels};
+	if (num_of_levels == 2 && jump_mode != JumpMode::AppendDontCares) { return invert_two_levels(aut); }
 
 	// The level-zero states are the boundaries of the segments and keep their identity in the result.
 	std::vector<State> zero_renaming(num_of_states, Limits::max_state);
