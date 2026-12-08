@@ -74,7 +74,13 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_VERSION VER
 			"Mata requires Clang >= 18 (found ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}) for C++23. "
 			"Note AppleClang version numbers differ from upstream LLVM."
 	)
+elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19.44)
+	message (FATAL_ERROR "Mata requires MSVC >= 19.44, Visual Studio 2022 17.14 (found ${CMAKE_CXX_COMPILER_VERSION}).")
 endif ()
+
+# Standard conformance (two-phase lookup, a truthful `__cplusplus`, the conforming preprocessor), UTF-8 sources, and
+#  object files beyond the default limit of 2^16 sections.
+add_compile_options ("$<$<CXX_COMPILER_ID:MSVC>:/permissive-;/Zc:__cplusplus;/Zc:preprocessor;/utf-8;/bigobj>")
 
 # Whether the standard library implements std::generator. Written into the installed `mata/config.hh`: the layout of
 #  the exported `mata::utils::LazyGenerator` depends on it, so a consumer must see the value the library was built
@@ -121,7 +127,13 @@ option (MATA_ENABLE_IPO "Build Mata with interprocedural (link-time) optimizatio
 #  reaches `mataTargets.cmake` and therefore no consumer of an installed Mata inherits it.
 option (MATA_ARCH_NATIVE "Optimize for the architecture of the building machine (local use only)" OFF)
 
-option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" ON)
+# Off on Windows: mimalloc cannot replace the allocator of a static library there.
+if (WIN32)
+	set (MATA_USE_MIMALLOC_DEFAULT OFF)
+else ()
+	set (MATA_USE_MIMALLOC_DEFAULT ON)
+endif ()
+option (MATA_USE_MIMALLOC "Link mimalloc as the memory allocator" ${MATA_USE_MIMALLOC_DEFAULT})
 if (MATA_USE_MIMALLOC
 	AND EMSCRIPTEN
 	AND MATA_SANITIZE MATCHES "(^|,)address(,|$)"
@@ -433,30 +445,42 @@ endif ()
 # -fPIC, needed for python binding
 set (CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Common warnings compiler flags.
-set (
-	MATA_COMMON_WARNINGS
-	-Wextra
-	-Wall
-	-Wfloat-equal
-	-Wctor-dtor-privacy
-	-Weffc++
-	-Woverloaded-virtual
-	-Wold-style-cast
-	-Wunused-parameter
-	-Wsign-compare
-	-Wpedantic
-	-Wconversion
-	-Wsign-conversion
-	-Wreturn-type
-)
-# Clang-specific warnings compiler flags.
-set (MATA_CLANG_WARNINGS -Winconsistent-missing-override -Wgnu-anonymous-struct -Wnested-anon-types -Wno-system-headers)
+if (MSVC)
+	# MSVC and clang-cl. C4068: the vendored headers carry `#pragma GCC diagnostic`.
+	set (MATA_COMMON_WARNINGS /W4 /wd4068)
+	set (MATA_CLANG_WARNINGS)
+	if (MATA_WERROR)
+		message ("-- Treating warnings in mata as errors")
+		list (APPEND MATA_COMMON_WARNINGS /WX)
+	endif ()
+else ()
+	# Common warnings compiler flags.
+	set (
+		MATA_COMMON_WARNINGS
+		-Wextra
+		-Wall
+		-Wfloat-equal
+		-Wctor-dtor-privacy
+		-Weffc++
+		-Woverloaded-virtual
+		-Wold-style-cast
+		-Wunused-parameter
+		-Wsign-compare
+		-Wpedantic
+		-Wconversion
+		-Wsign-conversion
+		-Wreturn-type
+	)
+	# Clang-specific warnings compiler flags.
+	set (MATA_CLANG_WARNINGS -Winconsistent-missing-override -Wgnu-anonymous-struct -Wnested-anon-types
+							 -Wno-system-headers
+	)
 
-# Set whether to treat warnings as errors.
-if (MATA_WERROR)
-	message ("-- Treating warnings in mata as errors")
-	list (APPEND MATA_COMMON_WARNINGS -Werror)
+	# Set whether to treat warnings as errors.
+	if (MATA_WERROR)
+		message ("-- Treating warnings in mata as errors")
+		list (APPEND MATA_COMMON_WARNINGS -Werror)
+	endif ()
 endif ()
 
 # Attach Mata's warning flags to a target in every build configuration.

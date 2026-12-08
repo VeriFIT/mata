@@ -40,6 +40,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "mata/utils/compiler.hh"
+
 #include "mata/core/concepts.hh"
 #include "mata/core/moves.hh"
 #include "mata/core/traits.hh"
@@ -62,7 +64,7 @@ template <typename K, typename N> class PostEntryCore {
 	// `targets` first: a small target set (such as @c mata::nfa::SmallStateSet) then leaves tail padding that
 	//  `symbol` fills: with two 32-bit states inline, an entry with up to two inline targets takes 16 bytes and
 	//  no allocation.
-	[[no_unique_address]] N targets{}; ///< The nested post, a target set only at @c key_arity 1.
+	MATA_NO_UNIQUE_ADDRESS N targets{}; ///< The nested post, a target set only at @c key_arity 1.
 	K symbol{}; ///< The key.
 
   public:

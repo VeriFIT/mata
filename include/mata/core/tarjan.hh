@@ -51,13 +51,13 @@ template <typename Delta> struct TarjanNodeData {
 	/// The iterator type SuccessorCursorLike checks: by value, from begin() on a const cursor.
 	using SuccessorIterator = CursorIterator<Cursor>;
 	SuccessorIterator current_successor_it{};
-	unsigned long index{0};
-	unsigned long lowlink{0};
+	std::size_t index{0};
+	std::size_t lowlink{0};
 	bool initialized{false};
 	bool on_stack{false};
 
 	TarjanNodeData() = default;
-	TarjanNodeData(const State state, const Delta& delta, const unsigned long index)
+	TarjanNodeData(const State state, const Delta& delta, const std::size_t index)
 		: current_successor_it{first_successor(delta, state)},
 		  index{index},
 		  lowlink{index},
@@ -93,7 +93,7 @@ void tarjan_scc_discover(
 	std::vector<State> tarjan_stack{};
 	program_stack.reserve(num_of_states);
 	tarjan_stack.reserve(num_of_states);
-	unsigned long index_cnt{0};
+	std::size_t index_cnt{0};
 	for (const State state : initial_states) { program_stack.push_back(state); }
 
 	while (!program_stack.empty()) {

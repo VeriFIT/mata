@@ -27,7 +27,7 @@ namespace Simlib
 
 		template <
 			class Cont>
-		class __attribute__((unused)) TranslatorWeak2;
+		class [[maybe_unused]] TranslatorWeak2;
 	}
 }
 
@@ -55,7 +55,7 @@ private:  // data members
 
 public:   // methods
 
-    __attribute__((unused)) TranslatorWeak(
+    [[maybe_unused]] TranslatorWeak(
 		Container&               container,
 		ResultAllocFuncType      resultAllocFunc) :
 			container_(container),
@@ -116,7 +116,7 @@ template
 <
 	class Cont
 >
-class __attribute__((unused)) Simlib::Util::TranslatorWeak2 :
+class [[maybe_unused]] Simlib::Util::TranslatorWeak2 :
 	public AbstractTranslator<typename Cont::key_type, typename Cont::mapped_type>
 {
 private:  // data types
@@ -134,7 +134,7 @@ private:  // data members
 
 public:   // methods
 
-	__attribute__((unused)) TranslatorWeak2(
+	[[maybe_unused]] TranslatorWeak2(
 		Container&               container,
 		ResultAllocFuncType      resultAllocFunc) :
 			container_(container),
@@ -166,7 +166,7 @@ public:   // methods
 		}
 	}
 
-    __attribute__((unused)) const Container& get_container() const
+    [[maybe_unused]] const Container& get_container() const
 	{
 		return container_;
 	}

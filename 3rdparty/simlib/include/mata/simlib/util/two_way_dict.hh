@@ -104,7 +104,7 @@ public:   // Public methods
 		}
 	}
 
-    __attribute__((unused)) const Type2& translate_fwd(const Type1& t1) const
+    [[maybe_unused]] const Type2& translate_fwd(const Type1& t1) const
 	{
 		ConstIteratorFwd itFwd;
 		if ((itFwd = fwdmap_.find(t1)) == this->end_fwd())
@@ -136,7 +136,7 @@ public:   // Public methods
 		return fwdmap_.find(t1);
 	}
 
-    __attribute__((unused)) ConstIteratorBwd find_bwd(const Type2& t2) const
+    [[maybe_unused]] ConstIteratorBwd find_bwd(const Type2& t2) const
 	{
 		return bwdmap_.find(t2);
 	}
@@ -169,7 +169,7 @@ public:   // Public methods
 		return fwdmap_.begin();
 	}
 
-    __attribute__((unused)) ConstIteratorBwd begin_bwd() const
+    [[maybe_unused]] ConstIteratorBwd begin_bwd() const
 	{
 		return bwdmap_.begin();
 	}
@@ -212,7 +212,7 @@ public:   // Public methods
 		return resPair;
 	}
 
-    __attribute__((unused)) TwoWayDict Union(
+    [[maybe_unused]] TwoWayDict Union(
 		const TwoWayDict&         rhs) const
 	{
 		TwoWayDict result = *this;
@@ -232,7 +232,7 @@ public:   // Public methods
 		return result;
 	}
 
-    __attribute__((unused)) const MapBwdType& get_reverse_map() const
+    [[maybe_unused]] const MapBwdType& get_reverse_map() const
 	{
 		return bwdmap_;
 	}

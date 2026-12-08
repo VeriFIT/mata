@@ -141,6 +141,18 @@ In order to verify the functionality of the library, you can run the test suite:
 make test
 ```
 
+On Windows, build with CMake directly, using MinGW-w64 GCC (e.g., from MSYS2 UCRT64) or MSVC from Visual Studio 2022
+17.14 or newer:
+
+```shell
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build --build-config Release
+```
+
+Only the static library is supported on Windows. mimalloc is off by default there, and the reduction with external SAT
+and QBF solvers is unavailable. The Python binding is not supported on Windows yet.
+
 You might, need to install the dependencies to measure the coverage of the tests.
 Run the following to install the dependencies for macOS:
 
