@@ -5442,6 +5442,27 @@ TEST_CASE("mata::nft::project_out() preserves a sole empty retained post when pr
 	}
 }
 
+TEST_CASE("mata::nft::project_out() keeps the domain of a symbol-to-symbol map linear") {
+	// 0 -s-> s -s-> 0 for every symbol s: each projected state leads back to the state it came from, whose moves it
+	//  would otherwise copy, giving the domain n states of n moves each.
+	constexpr State num_of_symbols{64};
+	Nft input{Nft::with_levels(2, num_of_symbols + 1, {0}, {0})};
+	input.levels[0] = 0;
+	Nft expected{Nft::with_levels(1, 1, {0}, {0})};
+	for (State symbol{1}; symbol <= num_of_symbols; ++symbol) {
+		input.levels[symbol] = 1;
+		input.delta.add(0, symbol, symbol);
+		input.delta.add(symbol, symbol, 0);
+		expected.delta.add(0, symbol, 0);
+	}
+	for (const JumpMode jump_mode : {JumpMode::AppendDontCares, JumpMode::RepeatSymbol}) {
+		const Nft actual{project_to(input, 0, jump_mode)};
+		CHECK(are_equivalent(actual, expected, jump_mode));
+		CHECK(actual.num_of_states() == 1);
+		CHECK(actual.delta.num_of_transitions() == num_of_symbols);
+	}
+}
+
 TEST_CASE("mata::nft::project_out() handles a linear path across projected levels") {
 	const Nft input{[] {
 		Nft nft{Nft::with_levels({3, {0, 1, 2, 0}}, 4, {0}, {3})};
