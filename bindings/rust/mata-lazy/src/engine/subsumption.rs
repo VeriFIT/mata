@@ -8,6 +8,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::ops::Bound;
 
+use bit_set::BitSet;
 use bit_vec::BitVec;
 use rustc_hash::{FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
@@ -217,59 +218,72 @@ impl Subsumption {
 		node: ExecId,
 		set: &mut Vec<StateId>,
 	) {
-		set.sort_unstable();
-		set.dedup();
-		if !self.enabled || set.len() < 2 {
+		// The states of a leaf compare by its simulation alone, so it is looked
+		// up once, not per pair.
+		if self.enabled
+			&& let Op::Leaf(leaf) = &exec.nodes[exec.owner(node)].op
+			&& set.iter().any(|&member| member != set[0])
+		{
+			let simulation = self.simulation(leaf);
+			self.keep_maximal_states(simulation, leaf.num_states(), set);
+
 			return;
 		}
 
-		// The states of a leaf compare by its simulation alone, so it is looked
-		// up once, not per pair.
-		if let Op::Leaf(leaf) = &exec.nodes[exec.owner(node)].op {
-			let simulation = self.simulation(leaf);
-			self.keep_maximal_states(simulation, leaf.num_states(), set);
-		} else {
+		set.sort_unstable();
+		set.dedup();
+		if self.enabled && set.len() > 1 {
 			self.keep_maximal(exec, stores, node, set);
 		}
 	}
 
-	/// Replaces `set`, states of a leaf, by those below no other by `simulation`,
-	/// sorted by state.
+	/// Replaces `set`, states of a leaf, by its distinct members below no other by
+	/// `simulation`, sorted by state.
 	fn keep_maximal_states(
 		&mut self,
 		simulation: &Simulation,
 		states: usize,
 		set: &mut Vec<StateId>,
 	) {
-		// Under the identity no member of the sorted set is below another, so
-		// it needs no ranking and no bit per state of the leaf.
-		if simulation.is_identity() {
+		// Under the identity no member is below another.
+		let Some(order) = simulation.above_order() else {
+			set.sort_unstable();
+			set.dedup();
+
 			return;
+		};
+
+		// The members in the order, fewest states above first. Reading them from
+		// bits, like the kept states below, costs one comparison instead of a sort.
+		let mut places: BitVec<u64> = BitVec::from_elem_general(states, false);
+		for member in set.iter() {
+			places.set(order.places[member.index()], true);
 		}
 
-		let ranked = by_rank(set, |member| above_rank(simulation.count_above(member)));
+		let places = BitSet::from_bit_vec_general(places);
 
-		// A kept state below a later member of its rank has the same states above
-		// it, so the member is below the kept state as well. A member is thus
-		// maximal when no kept state is above it, and kept states never leave.
+		// A kept state below a later member with as many states above has the same
+		// states above it, so the member is below the kept state as well. A member
+		// is thus maximal when no kept state is above it, and kept states never
+		// leave.
 		let mut kept: BitVec<u64> = BitVec::from_elem_general(states, false);
 		let words = kept.storage().len();
 		let mut compared = 0;
-		set.clear();
 
-		for (_, member) in ranked {
+		for place in &places {
+			let member = order.states[place];
 			self.read_clock(&mut compared);
 			// Past the deadline the query fails anyway, so the rest stay without
 			// comparisons.
 			if self.late || !simulation.above_any(member, &kept) {
 				kept.set(member.index(), true);
-				set.push(member);
 			}
 
 			compared += words;
 		}
 
-		set.sort_unstable();
+		set.clear();
+		set.extend(BitSet::from_bit_vec_general(kept).iter().map(StateId::new));
 	}
 
 	/// Replaces `set` by its members below no other, sorted by state.

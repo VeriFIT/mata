@@ -287,6 +287,8 @@ pub(crate) struct Simulation {
 	relation: Option<BitMatrix>,
 	/// The number of states above each state.
 	counts_above: OnceLock<Vec<usize>>,
+	/// The states by the number of states above them.
+	above_order: OnceLock<AboveOrder>,
 	/// `relation` transposed, if it has at most [`MAX_TRANSPOSED`] pairs.
 	transposed: OnceLock<Option<BitMatrix>>,
 }
@@ -296,6 +298,7 @@ impl Simulation {
 		Simulation {
 			relation,
 			counts_above: OnceLock::new(),
+			above_order: OnceLock::new(),
 			transposed: OnceLock::new(),
 		}
 	}
@@ -362,6 +365,25 @@ impl Simulation {
 		self.relation.is_none()
 	}
 
+	/// The states by the number of states above them, or `None` for the identity.
+	pub(crate) fn above_order(&self) -> Option<&AboveOrder> {
+		let relation = self.relation.as_ref()?;
+		let order = self.above_order.get_or_init(|| {
+			let counts = self.counts_above(relation);
+			// A stable sort, so that states with as many states above stay in order.
+			let mut states: Vec<StateId> = (0..relation.size).map(StateId::new).collect();
+			states.sort_by_key(|state| counts[state.index()]);
+			let mut places = vec![0; states.len()];
+			for (place, state) in states.iter().enumerate() {
+				places[state.index()] = place;
+			}
+
+			AboveOrder { states, places }
+		});
+
+		Some(order)
+	}
+
 	/// The rows of [`downward`](Self::downward), or `None` for the identity and for a relation not transposed.
 	pub(crate) fn downward_rows(&self) -> Option<DownwardRows<'_>> {
 		let relation = self.relation.as_ref()?;
@@ -386,6 +408,14 @@ impl Simulation {
 				.collect()
 		})
 	}
+}
+
+/// The states of a simulation by the number of states above them and then by
+/// state, with the place of each state in that order.
+#[derive(Debug)]
+pub(crate) struct AboveOrder {
+	pub(crate) states: Vec<StateId>,
+	pub(crate) places: Vec<usize>,
 }
 
 /// The states below each state of a simulation other than the identity, one row of bits per state.
