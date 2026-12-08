@@ -1040,6 +1040,16 @@ impl Nfa {
 		Regex::new(self)
 	}
 
+	/// The language as an SMT-LIB 2.7 `UnicodeStrings` regular expression term.
+	/// Set options on the adapter and render it with [`SmtlibRegex::render`].
+	pub fn smtlib_regex(&self) -> SmtlibRegex<'_> {
+		SmtlibRegex {
+			nfa: self,
+			mode: RegexPrintMode::Fast,
+			alphabet: None,
+		}
+	}
+
 	// ── Further operations of the library ─────────────────────────────────────────────────────────
 
 	/// L(self) · L(other) as [`Nfa::concat`], but joined by epsilon transitions from the final states of
@@ -1539,6 +1549,47 @@ impl<'a> Regex<'a> {
 	pub fn render(&self) -> Result<String, UnmetRequirement> {
 		let (names, symbols) = self.alphabet.map(Alphabet::raw_names).unwrap_or_default();
 		ffi::print_regex(
+			self.nfa.raw(),
+			self.mode.into(),
+			self.alphabet.is_some(),
+			&names,
+			&symbols,
+		)
+		.map_err(|error| UnmetRequirement::new(Requirement::RegexSymbols, error.what()))
+	}
+}
+
+/// Adapter returned by [`Nfa::smtlib_regex`].
+#[derive(Clone, Copy, Debug)]
+#[must_use = "an adapter does nothing until it is rendered"]
+pub struct SmtlibRegex<'a> {
+	nfa: &'a Nfa,
+	mode: RegexPrintMode,
+	alphabet: Option<&'a Alphabet>,
+}
+
+impl<'a> SmtlibRegex<'a> {
+	/// Selects the conversion mode. Readable compares RE2 estimates, not SMT-LIB term lengths.
+	pub fn mode(self, mode: RegexPrintMode) -> Self {
+		Self { mode, ..self }
+	}
+
+	/// Uses single-character UTF-8 symbol names from `alphabet`.
+	pub fn alphabet(self, alphabet: &'a Alphabet) -> Self {
+		Self {
+			alphabet: Some(alphabet),
+			..self
+		}
+	}
+
+	/// Renders the term, rejecting symbols outside `0..=0x2FFFF`, surrogates, and invalid names.
+	///
+	/// # Errors
+	///
+	/// Returns [`UnmetRequirement`] with [`Requirement::RegexSymbols`] if a used symbol is not representable.
+	pub fn render(&self) -> Result<String, UnmetRequirement> {
+		let (names, symbols) = self.alphabet.map(Alphabet::raw_names).unwrap_or_default();
+		ffi::print_smtlib_regex(
 			self.nfa.raw(),
 			self.mode.into(),
 			self.alphabet.is_some(),

@@ -213,6 +213,13 @@ rust::String print_regex(
 	rust::Slice<const rust::String> names,
 	rust::Slice<const Symbol> symbols
 );
+rust::String print_smtlib_regex(
+	const Nfa& nfa,
+	RegexPrintMode mode,
+	bool has_alphabet,
+	rust::Slice<const rust::String> names,
+	rust::Slice<const Symbol> symbols
+);
 
 // Further operations of the library.
 std::unique_ptr<Nfa> concatenate_over_epsilon(const Nfa& lhs, const Nfa& rhs);

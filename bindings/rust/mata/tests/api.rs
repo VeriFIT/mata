@@ -252,6 +252,36 @@ fn regex_rendering_round_trips() -> Result<(), Error> {
 }
 
 #[test]
+fn smtlib_regex_renders_symbols_and_reports_invalid_characters() -> Result<(), Error> {
+	let quote = Nfa::from_word(&[Symbol::from(b'"')]);
+	assert_eq!(quote.smtlib_regex().render()?, "(str.to_re \"\"\"\")");
+	assert_eq!(
+		Nfa::from_word(&[Symbol::from(b'\\')])
+			.smtlib_regex()
+			.render()?,
+		r#"(str.to_re "\u{5C}")"#
+	);
+	let mut alphabet = Alphabet::new();
+	alphabet.insert_named("x", Symbol::from(b'"'))?;
+	assert_eq!(
+		quote
+			.smtlib_regex()
+			.mode(RegexPrintMode::Readable)
+			.alphabet(&alphabet)
+			.render()?,
+		r#"(str.to_re "x")"#
+	);
+	for symbol in [0xD800, 0x30000] {
+		let error = Nfa::from_word(&[Symbol::new(symbol)])
+			.smtlib_regex()
+			.render()
+			.unwrap_err();
+		assert_eq!(error.requirement(), Requirement::RegexSymbols);
+	}
+	Ok(())
+}
+
+#[test]
 fn regex_symbol_errors_report_the_requirement() -> Result<(), Error> {
 	let mut sigma = Alphabet::new();
 	sigma.insert_named("ab", Symbol::from(b'a'))?;

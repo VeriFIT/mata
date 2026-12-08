@@ -6,6 +6,8 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -296,6 +298,61 @@ TEST_CASE("mata::nfa::Nfa::print_to_regex() produces readable output for a long 
 
 	// Flattening every retained prefix gives quadratic child storage; the fallback must preserve the language.
 	CHECK(nfa.print_to_regex(RegexPrintMode::Readable) == nfa.print_to_regex(RegexPrintMode::Fast));
+}
+
+TEST_CASE("mata::nfa::Nfa::print_to_smtlib_regex() writes UnicodeStrings terms") {
+	for (const RegexPrintMode mode : MODES) {
+		CHECK(Nfa{}.print_to_smtlib_regex(mode) == "re.none");
+		CHECK(builder::create_empty_string_nfa().print_to_smtlib_regex(mode) == "(str.to_re \"\")");
+
+		for (const auto& [symbol, term] : std::array<std::pair<Symbol, std::string_view>, 5>{{
+				 {'"', "(str.to_re \"\"\"\")"},
+				 {'\\', R"((str.to_re "\u{5C}"))"},
+				 {'\n', R"((str.to_re "\u{A}"))"},
+				 {0x20'AC, R"((str.to_re "\u{20AC}"))"},
+				 {0x2'FF'FF, R"((str.to_re "\u{2FFFF}"))"},
+			 }}) {
+			Nfa one{2, {0}, {1}};
+			one.delta.add(0, symbol, 1);
+			CHECK(one.print_to_smtlib_regex(mode) == term);
+		}
+
+		Nfa range{2, {0}, {1}};
+		for (Symbol symbol{'a'}; symbol <= 'z'; ++symbol) { range.delta.add(0, symbol, 1); }
+		CHECK(range.print_to_smtlib_regex(mode) == R"((re.range "a" "z"))");
+
+		for (const Symbol symbol : {Symbol{0x3'00'00}, Symbol{0xD8'00}, Symbol{0x11'00'00}}) {
+			Nfa invalid{2, {0}, {1}};
+			invalid.delta.add(0, symbol, 1);
+			CHECK_THROWS_AS(invalid.print_to_smtlib_regex(mode), std::invalid_argument);
+			invalid.final = {0};
+			CHECK(invalid.print_to_smtlib_regex(mode) == "(str.to_re \"\")");
+		}
+	}
+}
+
+TEST_CASE("SMT-LIB output uses counted repetition with its actual bounds") {
+	const Nfa nfa{parse("a{40}")};
+	CHECK(nfa.print_to_smtlib_regex(RegexPrintMode::Readable) == R"(((_ re.^ 40) (str.to_re "a")))");
+}
+
+TEST_CASE("SMT-LIB output uses alphabet names and supports deep expressions") {
+	Nfa nfa{2, {0}, {1}};
+	nfa.delta.add(0, 7, 1);
+	OnTheFlyAlphabet alphabet{{"\"", 7}};
+	CHECK(nfa.print_to_smtlib_regex(RegexPrintMode::Fast, &alphabet) == "(str.to_re \"\"\"\")");
+	OnTheFlyAlphabet invalid{{"\xF0\xB0\x80\x80", 7}};
+	CHECK_THROWS_AS(nfa.print_to_smtlib_regex(RegexPrintMode::Fast, &invalid), std::invalid_argument);
+
+	Nfa chain{1, {0}, {}};
+	State previous{0};
+	for (size_t i{0}; i < 10'000; ++i) {
+		const State next{chain.add_state()};
+		chain.delta.add(previous, i % 2 == 0 ? 'a' : 'b', next);
+		previous = next;
+	}
+	chain.final = {previous};
+	CHECK_FALSE(chain.print_to_smtlib_regex().empty());
 }
 
 #ifndef _WIN32
