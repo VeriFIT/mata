@@ -1441,16 +1441,16 @@ emptiness: 0.0007
 
 ## Options {#options}
 
-| Option                 | Values                              | Meaning                                                 |
-| ---------------------- | ----------------------------------- | ------------------------------------------------------- |
-| `:alphabet`            | `"on-the-fly"` (default), `"bytes"` | The [script alphabet](@ref alphabets)                   |
-| `:default`             | Hint-only application               | Changes a hint default; see [Arguments](@ref arguments) |
-| `:produce-witnesses`   | `false` (default), `true`           | See [Witnesses](@ref witnesses)                         |
-| `:time-operations`     | `false` (default), `true`           | See [Timing](@ref timing)                               |
-| `:time-repeat`         | `"once"` (default), `"auto"`        | See [Timing](@ref timing)                               |
-| `:optimize`            | `false` (default), `true`           | See [Optimizer](@ref optimizer)                         |
-| `:trace`               | `false` (default), `true`           | Prints each library call and hints to standard error    |
-| `:loops-and-recursion` | `true` (default), `false`           | Enables [loops and recursion](@ref loops-and-recursion) |
+| Option                 | Values                              | Meaning                                              |
+| ---------------------- | ----------------------------------- | ---------------------------------------------------- |
+| `:alphabet`            | `"on-the-fly"` (default), `"bytes"` | The [script alphabet](@ref alphabets)                |
+| `:default`             | Hint-only application               | A hint default; see [Arguments](@ref arguments)      |
+| `:produce-witnesses`   | `false` (default), `true`           | See [Witnesses](@ref witnesses)                      |
+| `:time-operations`     | `false` (default), `true`           | See [Timing](@ref timing)                            |
+| `:time-repeat`         | `"once"` (default), `"auto"`        | See [Timing](@ref timing)                            |
+| `:optimize`            | `false` (default), `true`           | See [Optimizer](@ref optimizer)                      |
+| `:trace`               | `false` (default), `true`           | Prints each library call and hints to standard error |
+| `:loops-and-recursion` | `true` (default), `false`           | See [Loops and recursion](@ref loops-and-recursion)  |
 
 `set-info` attaches information that does not change evaluation; see [Script information](@ref script-information).
 
