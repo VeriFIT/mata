@@ -1728,8 +1728,16 @@ fn the_portable_core_rejects_forms_and_sorts_outside_of_it() {
 		),
 		("(push)", "'push' is not in the portable core"),
 		(
-			"(declare-input t Nft)\n(print t)",
-			"sort 'Nft' is not in the portable core",
+			"(declare-input t Automaton)\n(print t)",
+			"sort 'Automaton' is not in the portable core",
+		),
+		(
+			"(set-option :optimize true)",
+			"the option ':optimize' is not in the portable core",
+		),
+		(
+			"(define (f x) x)\n(print (f 1))",
+			"a portable core script cannot define a function",
 		),
 	] {
 		let output = mata([
@@ -1756,6 +1764,56 @@ fn the_portable_core_rejects_forms_and_sorts_outside_of_it() {
 		),
 	]);
 	assert_eq!(status(&within), 0, "{}", stderr(&within));
+}
+
+#[test]
+fn the_portable_core_admits_a_transducer_benchmark_script() {
+	let workspace = Workspace::new("core-transducers");
+	let script = workspace.file(
+		"compose.matasc",
+		"(mata-script \"0.1.0\" :profile core :requires (transducers))\n\
+		 (set-option :time-repeat \"auto\")\n\
+		 (set-option :time-operations false)\n\
+		 (declare-param kind String \"compose\")\n\
+		 (declare-input lhs Nft)\n\
+		 (declare-input rhs Nft)\n\
+		 (define result (time \"operation\" (nft:compose lhs rhs)))\n\
+		 (check \"result\" (nft:language-empty? result))\n\
+		 (echo (concat kind \" states: \" (to-string (nft:number-of-states result))))\n\
+		 (define words (nft:to-nfa (nft:project-to lhs (list 0))))\n\
+		 (define image (-> rhs nft:invert-levels (nft:apply words) nft:trim))\n\
+		 (check \"image\" (nft:language-empty? image))\n\
+		 (define both (nft:union-nondeterministic (nft:concatenate lhs rhs) (nft:invert-levels lhs)))\n\
+		 (check \"small\" (< (- (nft:number-of-transitions both) 1) (+ (nfa:number-of-states (nfa:trim words)) 100)))\n\
+		 (check \"range\" (< 0 (nft:number-of-states (nft:project-out lhs (list 1)))))\n\
+		 (check \"transitions\" (not (= (nfa:number-of-transitions words) 0)))\n",
+	);
+	let nft = workspace.file("t.mata", NFT);
+	let checked = mata(["script", "check", &script]);
+	assert_eq!(status(&checked), 0, "{}", stderr(&checked));
+	assert!(
+		stderr(&checked).contains("termination: guaranteed"),
+		"{}",
+		stderr(&checked)
+	);
+	let output = mata(["script", "run", "--param=kind=pair", &script, &nft, &nft]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 7, "{text}");
+	timing_record(lines[0], "operation", 9);
+	assert_eq!(
+		lines[1..],
+		[
+			"result: false",
+			"pair states: 1",
+			"image: false",
+			"small: true",
+			"range: true",
+			"transitions: true"
+		],
+		"{text}"
+	);
 }
 
 #[test]

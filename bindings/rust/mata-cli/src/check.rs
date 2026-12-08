@@ -112,11 +112,43 @@ const CORE_OPERATIONS: &[&str] = &[
 	"nfa:included?",
 	"nfa:equivalent?",
 	"nfa:universal?",
+	"nfa:trim",
+	"nfa:number-of-states",
+	"nfa:number-of-transitions",
+	"nft:load",
+	"nft:compose",
+	"nft:apply",
+	"nft:project-to",
+	"nft:project-out",
+	"nft:invert-levels",
+	"nft:trim",
+	"nft:union-nondeterministic",
+	"nft:concatenate",
+	"nft:language-empty?",
+	"nft:to-nfa",
+	"nft:number-of-states",
+	"nft:number-of-transitions",
 	"script-alphabet",
+	"list",
+	"concat",
+	"to-string",
+	"not",
+	"=",
+	"<",
+	"+",
+	"-",
+];
+
+/// Options a portable core script may set; `script-language.md`, "Portable core".
+const CORE_OPTIONS: &[&str] = &[
+	"alphabet",
+	"loops-and-recursion",
+	"time-operations",
+	"time-repeat",
 ];
 
 /// Sorts a portable core script may use; `script-language.md`, "Portable core".
-const CORE_SORTS: &[&str] = &["Nfa", "Alphabet", "Bool", "Int", "String"];
+const CORE_SORTS: &[&str] = &["Nfa", "Nft", "Alphabet", "Bool", "Int", "String"];
 
 pub(crate) const SIMPLE_SORTS: &[&str] = &[
 	"Nfa",
@@ -666,6 +698,12 @@ impl<'a> Checker<'a> {
 		if !OPTIONS.contains(&keyword) {
 			self.reject_form(form, format!("unknown option ':{keyword}'"));
 			return;
+		}
+		if self.profile.core && !CORE_OPTIONS.contains(&keyword) {
+			self.reject_form(
+				form,
+				format!("the option ':{keyword}' is not in the portable core"),
+			);
 		}
 		match keyword {
 			"alphabet" => {
@@ -1735,7 +1773,6 @@ fn core_call(name: &str) -> bool {
 /// The name of a directive outside of the portable core.
 fn outside_core(form: &FormKind) -> Option<&'static str> {
 	match form {
-		FormKind::Parameter { .. } => Some("declare-param"),
 		FormKind::Push => Some("push"),
 		FormKind::Pop => Some("pop"),
 		FormKind::Reset => Some("reset"),

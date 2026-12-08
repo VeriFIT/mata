@@ -1527,18 +1527,26 @@ The `.emp` programs were interpreted by several automata libraries, to compare t
 header says `:profile core`, as `(mata-script "0.1.0" :profile core)`, promises to stay within a subset that another
 library can implement, and the checker rejects anything outside of it, before `check` reports and before `run` runs:
 
-- **Forms:** `declare-input`, `declare-inputs`, `define` of a value, `let`, `->`, `time`, `check`, `assert`, `print`,
-  `echo`, `set-option`, `set-info`; no defined functions, no `lambda`, no conditionals, and no loops or recursion:
-  `:loops-and-recursion` cannot be turned on.
-- **Sorts:** `Nfa`, `Alphabet`, `Bool`, `Int`, `String`, `(List T)`.
+- **Forms:** `declare-input`, `declare-inputs`, `declare-param`, `define` of a value, `let`, `->`, `time`, `check`,
+  `assert`, `print`, `echo`, `set-option`, `set-info`; no defined functions, no `lambda`, no conditionals, and no loops
+  or recursion: `:loops-and-recursion` cannot be turned on.
+- **Options:** `:alphabet`, `:time-repeat`, `:time-operations`, and `:loops-and-recursion` only as `false`.
+- **Sorts:** `Nfa`, `Nft`, `Alphabet`, `Bool`, `Int`, `String`, and `(List T)` of these, as `(List Nft)`.
 - **Operations:** `nfa:load`, `nfa:union-nondeterministic`, `nfa:intersection`, `nfa:complement`, `nfa:concatenate`,
-  `nfa:determinize`, `nfa:minimize`, `nfa:language-empty?`, `nfa:included?`, `nfa:equivalent?`, `nfa:universal?`,
-  `(script-alphabet)`, and the `list:` functions.
+  `nfa:determinize`, `nfa:minimize`, `nfa:trim`, `nfa:language-empty?`, `nfa:included?`, `nfa:equivalent?`,
+  `nfa:universal?`, `nfa:number-of-states`, `nfa:number-of-transitions`; `nft:load`, `nft:compose`, `nft:apply`,
+  `nft:project-to`, `nft:project-out`, `nft:invert-levels`, `nft:trim`, `nft:union-nondeterministic`,
+  `nft:concatenate`, `nft:language-empty?`, `nft:to-nfa`, `nft:number-of-states`, `nft:number-of-transitions`;
+  `(script-alphabet)`, the `list:` functions, and the core functions `list`, `concat`, `to-string`, `not`, `=`, `<`,
+  `+` and `-`.
 
 A script in the portable core is always guaranteed to [terminate](@ref termination).
 
-An interpreter for another library must reject an operation it does not have. It may ignore a hint it does not know,
-with a warning, because a hint only selects how a result is computed.
+The benchmark interpreters of VeriFIT/nfa-program-parser implement this core for OpenFst, foma, FAdo, VATA, awali, CUDD
+and MONA, so one benchmark script runs on mata and on each of them. An interpreter for another library may implement a
+subset of the core, as one without `list:map`, `list:fold` or `nfa:universal?`, but it must reject an operation it does
+not have, by its name, before it runs anything. It may ignore a hint it does not know, with a warning, because a hint
+only selects how a result is computed.
 
 ```scheme
 (mata-script "0.1.0" :profile core)          ; mata script check rejects anything outside of the core
@@ -1553,6 +1561,19 @@ with a warning, because a hint only selects how a result is computed.
 
 `mata script check` accepts the script and reports `termination: guaranteed`. Adding `(define (f x) x)` makes it
 report `a portable core script cannot define a function`.
+
+A transducer benchmark in the core, in the form the benchmark interpreters run, measures one composition of the two
+transducers it is given and reports its result:
+
+```scheme
+(mata-script "0.1.0" :profile core :requires (transducers))
+(set-option :time-repeat "auto")
+(declare-input lhs Nft)
+(declare-input rhs Nft)
+(define result (time "operation" (nft:compose lhs rhs)))
+(check "result" (nft:language-empty? result))
+(echo (concat "states: " (to-string (nft:number-of-states result))))
+```
 
 (script-information)=
 
