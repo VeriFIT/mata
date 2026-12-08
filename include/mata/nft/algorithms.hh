@@ -61,8 +61,8 @@ Nft complement_classical(
  *  of @c DONT_CARE.
  * @return True if smaller language is included, i.e., if the final intersection of smaller complement of bigger is
  * empty.
- * @throw std::invalid_argument when the level vector of an operand does not cover all its states or holds a level
- *  that is out of range.
+ * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
+ *  that is out of range, or assigns a non-zero level to an initial or final state.
  */
 bool is_included_naive(
 	const Nft& smaller,
@@ -91,8 +91,8 @@ bool is_included_naive(
  *  of @c DONT_CARE.
  * @return True if smaller language is included, i.e., if the final intersection of smaller complement of bigger is
  * empty.
- * @throw std::invalid_argument when the level vector of an operand does not cover all its states or holds a level
- *  that is out of range.
+ * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
+ *  that is out of range, or assigns a non-zero level to an initial or final state.
  */
 bool is_included_antichains(
 	const Nft& smaller,
@@ -114,8 +114,8 @@ bool is_included_antichains(
  *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence
  *  of @c DONT_CARE.
  * @return True if smaller language is included.
- * @throw std::invalid_argument when the level vector of an operand does not cover all its states or holds a level
- *  that is out of range.
+ * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level
+ *  that is out of range, or assigns a non-zero level to an initial or final state.
  */
 bool is_included_antichains_unwound(
 	const Nft& smaller,

@@ -33,8 +33,14 @@ TEST_CASE("mata::nft::complement()") {
 				Transition transition{source, symbol, target};
 				if (visited.contains(transition)) { continue; }
 				visited.insert(transition);
+				// A jump repeats its symbol on every level it spans.
+				const Level source_level{nft.levels[source]};
+				const Level target_level{nft.levels[target]};
+				const size_t span{
+					target_level == 0 ? nft.levels.num_of_levels - source_level : target_level - source_level
+				};
 				Word new_word{word};
-				new_word.push_back(symbol);
+				new_word.insert(new_word.end(), span, symbol);
 				stack.emplace_back(target, new_word);
 
 				if (nft.levels[target] == 0 && nft.final.contains(target)) {
@@ -83,7 +89,7 @@ TEST_CASE("mata::nft::complement()") {
 
 	SECTION("make_complete with levels.num_of_levels == 3") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels.set({0, 1, 2, 0, 1, 0});
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(1, 'b', 2);
@@ -97,7 +103,7 @@ TEST_CASE("mata::nft::complement()") {
 
 	SECTION("self loops and jumps") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels.set({0, 1, 2, 0, 1, 0});
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(0, 'b', 0);
@@ -114,7 +120,7 @@ TEST_CASE("mata::nft::complement()") {
 
 	SECTION("with sinks") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels = {0, 1, 2, 0, 1, 0, 0, 1, 2};
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(0, 'b', 0);
@@ -183,8 +189,9 @@ TEST_CASE("mata::nft::complement()") {
 	SECTION("complement of a transducer with no initial states is the universal relation") {
 		// An automaton with no initial states accepts the empty relation: its complement must accept EVERY
 		//  tuple, including tuples of different lengths per level.
-		Nft empty_relation{Nft::with_levels(Levels{2, {0, 1}}, 2, {}, {1})};
+		Nft empty_relation{Nft::with_levels(Levels{2, {0, 1, 0}}, 3, {}, {2})};
 		empty_relation.delta.add(0, 'a', 1);
+		empty_relation.delta.add(1, 'a', 2);
 		const Nft complemented{complement(empty_relation, EnumAlphabet{'a', 'b'})};
 		CHECK(complemented.is_in_lang_by_levels({Word{'a'}, Word{'a'}}));
 		CHECK(complemented.is_in_lang_by_levels({Word{'a', 'a'}, Word{'a', 'a'}}));

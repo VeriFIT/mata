@@ -1222,7 +1222,7 @@ TEST_CASE("mata::nft::make_complete()") {
 
 	SECTION("make_complete with levels.num_of_levels == 3") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels.set({0, 1, 2, 0, 1, 0});
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(1, 'b', 2);
@@ -1237,7 +1237,7 @@ TEST_CASE("mata::nft::make_complete()") {
 
 	SECTION("self loops and jumps") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels.set({0, 1, 2, 0, 1, 0});
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(0, 'b', 0);
@@ -1255,7 +1255,7 @@ TEST_CASE("mata::nft::make_complete()") {
 
 	SECTION("with sinks") {
 		nft.initial = {0};
-		nft.final = {4};
+		nft.final = {5};
 		nft.levels = {0, 1, 2, 0, 1, 0, 0, 1, 2};
 		nft.delta.add(0, 'a', 1);
 		nft.delta.add(0, 'b', 0);
@@ -4349,8 +4349,9 @@ TEST_CASE("mata::nft::print_to_mata() with names that need quoting (#1021)") {
 		// A name ending in a backslash cannot be quoted: the reader reads the closing \" as an escaped quote.
 		auto alphabet{std::make_shared<OnTheFlyAlphabet>()};
 		alphabet->add_new_symbol(name);
-		Nft nft{Nft::with_levels(Levels{2, {0, 1}}, 2, {0}, {1}, std::make_shared<AlphabetLevels>(alphabet))};
+		Nft nft{Nft::with_levels(Levels{2, {0, 1, 0}}, 3, {0}, {2}, std::make_shared<AlphabetLevels>(alphabet))};
 		nft.delta.add(0, alphabet->translate_symb(name), 1);
+		nft.delta.add(1, alphabet->translate_symb(name), 2);
 		const std::string printed{nft.print_to_mata()};
 
 		auto read_alphabet{std::make_shared<OnTheFlyAlphabet>()};
@@ -7423,6 +7424,18 @@ TEST_CASE("mata::nft inclusion and equivalence validate level metadata") {
 		require_rejected(out_of_range);
 	}
 
+	SECTION("an initial state above level 0 is rejected") {
+		Nft initial_at_one{valid};
+		initial_at_one.initial.insert(1);
+		require_rejected(initial_at_one);
+	}
+
+	SECTION("a final state above level 0 is rejected") {
+		Nft final_at_one{valid};
+		final_at_one.final.insert(1);
+		require_rejected(final_at_one);
+	}
+
 	SECTION("malformed levels are rejected before the level counts are compared") {
 		Nft out_of_range{Nft::with_levels({3, {0, 1, 2, 0}}, 4, {0}, {3})};
 		out_of_range.delta.add(0, 'a', 1);
@@ -7443,6 +7456,95 @@ TEST_CASE("mata::nft::Nft::unwind_jumps() on a transducer without jumps or DONT_
 	CHECK(unwound.is_lang_empty() == nft.is_lang_empty());
 	CHECK(unwound.num_of_states() == nft.num_of_states());
 	CHECK(unwound.delta.num_of_transitions() == nft.delta.num_of_transitions());
+}
+
+TEST_CASE("mata::nft::Nft::wind_jumps()") {
+	SECTION("a chain repeating one symbol becomes one jump under RepeatSymbol") {
+		Nft nft{Nft::with_levels({3, {0, 1, 2, 0}}, 4, {0}, {3})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(2, 'a', 3);
+		Nft wound{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(are_equivalent(wound, nft, JumpMode::RepeatSymbol));
+		wound.trim();
+		CHECK(wound.num_of_states() == 2);
+		CHECK(wound.delta.num_of_transitions() == 1);
+		CHECK(wound.contains_jump_transitions());
+		// The jump does not read (a, DONT_CARE, DONT_CARE), so AppendDontCares has nothing to collapse.
+		CHECK(nft.wind_jumps(JumpMode::AppendDontCares).delta.num_of_transitions() == 3);
+	}
+
+	SECTION("a symbol followed by DONT_CARE becomes one jump under AppendDontCares") {
+		Nft nft{Nft::with_levels({3, {0, 1, 2, 0}}, 4, {0}, {3})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, DONT_CARE, 2);
+		nft.delta.add(2, DONT_CARE, 3);
+		Nft wound{nft.wind_jumps(JumpMode::AppendDontCares)};
+		CHECK(are_equivalent(wound, nft, JumpMode::AppendDontCares));
+		wound.trim();
+		CHECK(wound.delta.num_of_transitions() == 1);
+		CHECK(wound.delta.contains(0, 'a', 1));
+		// Under RepeatSymbol, only the DONT_CARE tail collapses.
+		Nft repeated{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(are_equivalent(repeated, nft, JumpMode::RepeatSymbol));
+		repeated.trim();
+		CHECK(repeated.delta.num_of_transitions() == 2);
+	}
+
+	SECTION("an EPSILON transition keeps reading the DONT_CARE after it under AppendDontCares") {
+		// An EPSILON jump reads nothing on every level it spans, so it cannot stand for EPSILON followed by DONT_CARE.
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, EPSILON, 1);
+		nft.delta.add(1, DONT_CARE, 2);
+		const Nft wound{nft.wind_jumps(JumpMode::AppendDontCares)};
+		CHECK(wound.delta.contains(0, EPSILON, 1));
+		CHECK(!wound.delta.contains(0, EPSILON, 2));
+		for (const Nft* const automaton : std::initializer_list<const Nft*>{&nft, &wound}) {
+			CHECK(automaton->is_in_lang_by_levels({Word{}, Word{'a'}}, false, JumpMode::AppendDontCares));
+			CHECK(!automaton->is_in_lang_by_levels({Word{}, Word{}}, false, JumpMode::AppendDontCares));
+		}
+	}
+
+	SECTION("an EPSILON chain becomes one EPSILON jump under RepeatSymbol") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, EPSILON, 1);
+		nft.delta.add(1, EPSILON, 2);
+		const Nft wound{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(wound.delta.contains(0, EPSILON, 2));
+		for (const Nft* const automaton : std::initializer_list<const Nft*>{&nft, &wound}) {
+			CHECK(automaton->is_in_lang_by_levels({Word{}, Word{}}, false, JumpMode::RepeatSymbol));
+			CHECK(!automaton->is_in_lang_by_levels({Word{}, Word{'a'}}, false, JumpMode::RepeatSymbol));
+		}
+	}
+
+	SECTION("a state reached by different symbols is skipped only by the matching one") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(0, 'b', 1);
+		nft.delta.add(1, 'a', 2);
+		const Nft wound{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(are_equivalent(wound, nft, JumpMode::RepeatSymbol));
+		CHECK(wound.delta.contains(0, 'a', 2));
+		CHECK(wound.delta.contains(0, 'b', 1));
+		CHECK(!wound.delta.contains(0, 'a', 1));
+	}
+
+	SECTION("a state reading several symbols is kept") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(1, 'b', 2);
+		const Nft wound{nft.wind_jumps(JumpMode::RepeatSymbol)};
+		CHECK(wound.delta.num_of_transitions() == 3);
+		CHECK(!wound.contains_jump_transitions());
+	}
+
+	SECTION("NoJump leaves the transducer unchanged") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(1, 'a', 2);
+		CHECK(nft.wind_jumps(JumpMode::NoJump).delta.num_of_transitions() == 2);
+	}
 }
 
 TEST_CASE("mata::nft::Nft::to_nfa_update_copy() flattens exactly as unwind_jumps()") {

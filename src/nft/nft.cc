@@ -566,6 +566,18 @@ void mata::nft::internal::validate_nft_levels(const Nft& nft, const char* const 
 			);
 		}
 	}
+	const auto require_level_zero = [&](const auto& states, const char* const kind) {
+		for (const State state : states) {
+			if (nft.levels[state] != 0) {
+				throw std::invalid_argument(
+					std::string{operation} + ": " + kind + " state " + std::to_string(state) + " has level " +
+					std::to_string(nft.levels[state]) + ", expected 0"
+				);
+			}
+		}
+	};
+	require_level_zero(nft.initial, "initial");
+	require_level_zero(nft.final, "final");
 }
 
 void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode) {
@@ -715,6 +727,81 @@ void Nft::unwind_jumps(
 	Nft& result, const OrdVector<Symbol>& dont_care_symbol_replacements, const JumpMode jump_mode
 ) const {
 	result = unwind_jumps(dont_care_symbol_replacements, jump_mode);
+}
+
+void Nft::wind_jumps_inplace(const JumpMode jump_mode) {
+	internal::validate_nft_levels(*this, "wind_jumps_inplace");
+	if (jump_mode == JumpMode::NoJump || levels.num_of_levels <= 1) { return; }
+	const size_t num_of_states{this->num_of_states()};
+	const size_t num_of_delta_states{delta.num_of_states()};
+
+	// A skipped state is bypassed: a transition into it leads to the states in `bypass` instead.
+	BoolVector skipped(num_of_states, false);
+	std::vector<Symbol> skipped_symbol(num_of_states);
+	std::vector<std::vector<State>> bypass(num_of_states);
+	// An EPSILON jump reads nothing on every level it spans, so under AppendDontCares it cannot stand for EPSILON
+	//  followed by DONT_CARE.
+	const auto skips = [&](const State source, const Symbol symbol, const State target) {
+		return skipped[target] && levels[target] > levels[source] &&
+			   (jump_mode == JumpMode::AppendDontCares ? symbol != EPSILON : symbol == skipped_symbol[target]);
+	};
+	const auto resolve = [&](const State source, const SymbolPost& symbol_post) {
+		std::vector<State> resolved{};
+		for (const State target : symbol_post.targets) {
+			if (skips(source, symbol_post.symbol, target)) {
+				resolved.insert(resolved.end(), bypass[target].begin(), bypass[target].end());
+			} else {
+				resolved.push_back(target);
+			}
+		}
+		std::ranges::sort(resolved);
+		resolved.erase(std::ranges::unique(resolved).begin(), resolved.end());
+		return resolved;
+	};
+
+	// From the highest level down, so that the targets of a state (on later levels or on level 0, which is never
+	//  skipped) are resolved before the state and whole chains collapse.
+	std::vector<State> candidates{};
+	for (State state{0}; state < num_of_delta_states; ++state) {
+		if (levels[state] != 0 && delta[state].size() == 1) { candidates.push_back(state); }
+	}
+	std::ranges::stable_sort(candidates, std::greater{}, [&](const State state) { return levels[state]; });
+	bool found_skipped{false};
+	for (const State state : candidates) {
+		const SymbolPost& symbol_post{*delta[state].begin()};
+		if (jump_mode == JumpMode::AppendDontCares && symbol_post.symbol != DONT_CARE) { continue; }
+		const bool forward{std::ranges::all_of(symbol_post.targets, [&](const State target) {
+			return levels[target] == 0 || levels[target] > levels[state];
+		})};
+		if (!forward) { continue; }
+		bypass[state] = resolve(state, symbol_post);
+		skipped_symbol[state] = symbol_post.symbol;
+		skipped[state] = true;
+		found_skipped = true;
+	}
+	if (!found_skipped) { return; }
+
+	for (State source{0}; source < num_of_delta_states; ++source) {
+		const StatePost& state_post{delta[source]};
+		const bool rewritten{std::ranges::any_of(state_post, [&](const SymbolPost& symbol_post) {
+			return std::ranges::any_of(symbol_post.targets, [&](const State target) {
+				return skips(source, symbol_post.symbol, target);
+			});
+		})};
+		if (!rewritten) { continue; }
+		StatePost wound{};
+		for (const SymbolPost& symbol_post : state_post) {
+			const std::vector<State> targets{resolve(source, symbol_post)};
+			wound.push_back(SymbolPost{symbol_post.symbol, std::span<const State>{targets}});
+		}
+		delta.mutable_state_post(source) = std::move(wound);
+	}
+}
+
+Nft Nft::wind_jumps(const JumpMode jump_mode) const {
+	Nft result{*this};
+	result.wind_jumps_inplace(jump_mode);
+	return result;
 }
 
 StateSet Nft::post(

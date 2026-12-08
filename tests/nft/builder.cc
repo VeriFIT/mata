@@ -193,8 +193,8 @@ TEST_CASE("mata::nft::parse_from_mata()") {
 		nft.delta.add(51, 'z', 42);
 		nft.final = {3, 103};
 		nft.levels = Levels(43, nft.num_of_states(), 0);
-		nft.levels[3] = 42;
-		nft.levels[103] = 42;
+		nft.levels[7] = 42;
+		nft.levels[40] = 42;
 		nft.levels.num_of_levels = 43;
 
 		SECTION("from string") {
@@ -204,12 +204,9 @@ TEST_CASE("mata::nft::parse_from_mata()") {
 			parsed.delta.contains(51, 'z', 42);
 			CHECK(parsed.levels.num_of_levels == 43);
 
-			Levels test_levels(parsed.levels);
-			for (const State& s : parsed.final) {
-				CHECK(test_levels[s] == 42);
-				test_levels[s] = 0;
-			}
-			CHECK(std::all_of(test_levels.begin(), test_levels.end(), [](Level l) { return l == 0; }));
+			for (const State& s : parsed.final) { CHECK(parsed.levels[s] == 0); }
+			CHECK(std::ranges::count(parsed.levels, Level{42}) == 2);
+			CHECK(std::ranges::count(parsed.levels, Level{0}) == static_cast<long>(parsed.levels.size()) - 2);
 
 			CHECK(are_equivalent(parsed, nft));
 		}
@@ -223,12 +220,9 @@ TEST_CASE("mata::nft::parse_from_mata()") {
 			parsed.delta.contains(51, 'z', 42);
 			CHECK(parsed.levels.num_of_levels == 43);
 
-			auto test_levels(parsed.levels);
-			for (const State& s : parsed.final) {
-				CHECK(test_levels[s] == 42);
-				test_levels[s] = 0;
-			}
-			CHECK(std::all_of(test_levels.begin(), test_levels.end(), [](Level l) { return l == 0; }));
+			for (const State& s : parsed.final) { CHECK(parsed.levels[s] == 0); }
+			CHECK(std::ranges::count(parsed.levels, Level{42}) == 2);
+			CHECK(std::ranges::count(parsed.levels, Level{0}) == static_cast<long>(parsed.levels.size()) - 2);
 
 			CHECK(are_equivalent(parsed, nft));
 		}
@@ -246,12 +240,9 @@ TEST_CASE("mata::nft::parse_from_mata()") {
 			parsed.delta.contains(51, 'z', 42);
 			CHECK(parsed.levels.num_of_levels == 43);
 
-			auto test_levels(parsed.levels);
-			for (const State& s : parsed.final) {
-				CHECK(test_levels[s] == 42);
-				test_levels[s] = 0;
-			}
-			CHECK(std::all_of(test_levels.begin(), test_levels.end(), [](Level l) { return l == 0; }));
+			for (const State& s : parsed.final) { CHECK(parsed.levels[s] == 0); }
+			CHECK(std::ranges::count(parsed.levels, Level{42}) == 2);
+			CHECK(std::ranges::count(parsed.levels, Level{0}) == static_cast<long>(parsed.levels.size()) - 2);
 
 			CHECK(are_equivalent(parsed, nft));
 		}
