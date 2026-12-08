@@ -75,6 +75,7 @@ const OPTIONS: &[&str] = &[
 	"optimize",
 	"produce-witnesses",
 	"time-operations",
+	"time-repeat",
 	"trace",
 ];
 
@@ -92,6 +93,11 @@ pub(crate) const RECUR_OUTSIDE: &str =
 
 /// Why a `recur` is not the last thing its loop body evaluates.
 pub(crate) const RECUR_NOT_LAST: &str = "'recur' must be the last thing a loop body evaluates";
+
+/// Why a `:time-repeat` value is an error.
+pub(crate) fn time_repeat_message(value: &str) -> String {
+	format!("unknown :time-repeat '{value}'; expected \"once\" or \"auto\"")
+}
 
 /// Operations a portable core script may call; `script-language.md`, "Portable core".
 const CORE_OPERATIONS: &[&str] = &[
@@ -670,6 +676,14 @@ impl<'a> Checker<'a> {
 					self.reject_form(form, format!("unknown alphabet '{name}'"));
 				}
 			}
+			"time-repeat" => {
+				self.expect_sort(value, "String", form);
+				if let Kind::String(name) = &value.node
+					&& !matches!(name.as_str(), "once" | "auto")
+				{
+					self.reject_form(form, time_repeat_message(name));
+				}
+			}
 			"produce-witnesses" | "time-operations" | "optimize" | "trace" => {
 				self.expect_sort(value, "Bool", form);
 			}
@@ -960,7 +974,7 @@ impl<'a> Checker<'a> {
 				self.core_form("get-option", expression);
 				if OPTIONS.contains(&keyword.as_str()) && keyword != "default" {
 					Some(
-						if keyword == "alphabet" {
+						if matches!(keyword.as_str(), "alphabet" | "time-repeat") {
 							"String"
 						} else {
 							"Bool"

@@ -1417,8 +1417,8 @@ intersection: 0.0481
 emptiness: 0.0007
 ```
 
-- A record is a line `label: seconds`, measured with a monotonic clock, with six fractional digits. This is the format
-  the benchmark binaries in `tests-integration/src/` print today.
+- A record is a line `label: seconds`, measured with a monotonic clock, with six fractional digits, or nine under
+  `:time-repeat "auto"`. This is the format the benchmark binaries in `tests-integration/src/` print today.
 - Every record of a run has its own label: a reader of the records, such as `pycobench`, keys them by label, so a label
   printed twice is an error. A `time` form that is evaluated several times needs a label that differs each time, as
   `(time (concat "round-" (to-string i)) …)`.
@@ -1426,6 +1426,16 @@ emptiness: 0.0007
 - `(set-option :time-operations true)` prints a record for every operation that is called, labelled by the name of
   the operation, without any `time` form in the script; a repeated operation gets `#2`, `#3`, … after its name. Set
   before the declarations, it also records their loading, as `parsing`, as the benchmark binaries do.
+- `(set-option :time-repeat "auto")` measures a short body more precisely. `time` evaluates its body once and times
+  it, as under `"once"`, the default; when that took less than 10 ms, it evaluates the body again in batches,
+  doubling the number of evaluations until one batch takes at least 10 ms, then runs 5 such batches, and the record
+  is the median time of one evaluation. Most transducer operations of the benchmarks take microseconds, which one
+  timed call printed with six fractional digits cannot measure; this is the rule of `bench::measure_auto` of the
+  benchmark harness, VeriFIT/nfa-program-parser, so that both report the same quantity. Only the first evaluation
+  prints: the evaluations after it print no records, `echo`, `print` or `check` output, no `:time-operations` records,
+  no `:trace` lines and no failed assertions, and take no labels; a `time` inside the body is measured once in each of
+  them. Values never change, so every evaluation computes the same result; under `:optimize`, the body makes its calls
+  every time, without the memo, and moves no named value.
 
 ## Options {#options}
 
@@ -1435,6 +1445,7 @@ emptiness: 0.0007
 | `:default`             | Hint-only application               | Changes a hint default; see [Arguments](@ref arguments) |
 | `:produce-witnesses`   | `false` (default), `true`           | See [Witnesses](@ref witnesses)                         |
 | `:time-operations`     | `false` (default), `true`           | See [Timing](@ref timing)                               |
+| `:time-repeat`         | `"once"` (default), `"auto"`        | See [Timing](@ref timing)                               |
 | `:optimize`            | `false` (default), `true`           | See [Optimizer](@ref optimizer)                         |
 | `:trace`               | `false` (default), `true`           | Prints each library call and hints to standard error    |
 | `:loops-and-recursion` | `true` (default), `false`           | Enables [loops and recursion](@ref loops-and-recursion) |

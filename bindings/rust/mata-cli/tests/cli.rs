@@ -454,6 +454,69 @@ fn a_timing_record_has_the_label_and_six_fractional_digits() {
 	assert!(fraction.chars().all(|c| c.is_ascii_digit()), "{seconds}");
 }
 
+/// The seconds of a timing record `label: seconds`, checked to have `digits` fractional digits.
+fn timing_record(line: &str, label: &str, digits: usize) {
+	let seconds = line
+		.strip_prefix(&format!("{label}: "))
+		.unwrap_or_else(|| panic!("a timing record of {label}, found {line:?}"));
+	let (whole, fraction) = seconds.split_once('.').expect("a decimal point");
+	assert!(whole.chars().all(|c| c.is_ascii_digit()), "{seconds}");
+	assert_eq!(fraction.len(), digits, "{seconds}");
+	assert!(fraction.chars().all(|c| c.is_ascii_digit()), "{seconds}");
+}
+
+#[test]
+fn time_repeat_auto_prints_the_first_evaluation_and_one_record_per_time_form() {
+	let workspace = Workspace::new("time-repeat");
+	let nfa = workspace.file("a.mata", NFA);
+	// A fast body, which is evaluated again many times; `a` is used once, so `:optimize` would move it.
+	let script = "(set-option :time-repeat \"auto\")\n(set-option :optimize true)\n\
+	              (declare-input a Nfa)\n(print (get-option :time-repeat))\n\
+	              (define n (time \"outer\"\n\
+	                (echo \"inside\")\n\
+	                (check \"nested\" true)\n\
+	                (assert false)\n\
+	                (time \"inner\" (nfa:number-of-states (nfa:trim a)))))\n\
+	              (set-option :time-operations true)\n\
+	              (time \"operations\" (nfa:trim a))\n\
+	              (print n)";
+	let output = mata(["script", "run", "--expression", script, &nfa]);
+	assert_eq!(status(&output), 1, "{}", stderr(&output));
+	assert_eq!(stderr(&output), "mata: assertion failed at 5:1\n");
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 8, "{text}");
+	assert_eq!(lines[..3], ["auto", "inside", "nested: true"], "{text}");
+	timing_record(lines[3], "inner", 9);
+	timing_record(lines[4], "outer", 9);
+	timing_record(lines[5], "nfa:trim", 6);
+	timing_record(lines[6], "operations", 9);
+	assert_eq!(lines[7], "2", "{text}");
+	let once = mata([
+		"script",
+		"run",
+		"--expression",
+		"(print (get-option :time-repeat))",
+	]);
+	assert_eq!(stdout(&once), "once\n", "{}", stderr(&once));
+}
+
+#[test]
+fn time_repeat_rejects_a_value_other_than_once_or_auto() {
+	let script = "(set-option :time-repeat \"twice\")\n(print 1)";
+	for checked in [true, false] {
+		let output = run_script(script, checked, &[]);
+		assert_eq!(status(&output), 2, "{}", stdout(&output));
+		assert!(stdout(&output).is_empty(), "{}", stdout(&output));
+		assert!(
+			stderr(&output)
+				.contains("unknown :time-repeat 'twice'; expected \"once\" or \"auto\" at 1:1"),
+			"{}",
+			stderr(&output)
+		);
+	}
+}
+
 #[test]
 fn a_direct_operation_reads_a_file_and_pipes_into_the_next_command() {
 	let workspace = Workspace::new("direct");

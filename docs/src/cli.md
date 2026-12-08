@@ -348,10 +348,10 @@ label with no listed symbols. Nothing is skipped, guessed or approximated.
 - A list is printed one element per line; no brackets or commas are printed, because a value is meant to be readable
   by another command.
 - A record is exactly `label: value`, one line: a timing record of `time` or of `:time-operations` has the seconds
-  with a period and six fractional digits, and a labelled `(check "label" condition)` has `true` or `false`. A label is
-  printed once per run, because a reader of the records, such as `pycobench`, keys them by label; a second record with
-  the same label is an error. `:time-operations` labels a record by the operation and numbers repetitions, as
-  `nfa:trim`, `nfa:trim#2`.
+  with a period and six fractional digits, nine for a `time` under `:time-repeat "auto"`, and a labelled
+  `(check "label" condition)` has `true` or `false`. A label is printed once per run, because a reader of the records,
+  such as `pycobench`, keys them by label; a second record with the same label is an error. `:time-operations` labels
+  a record by the operation and numbers repetitions, as `nfa:trim`, `nfa:trim#2`.
 - Errors are written to standard error as `mata: <message>`, one line. When an error has a place in the script, the
   message is followed by its line and column, as `mata: unknown name 'nfa:determinizee' at 3:1`; an error at run time
   without a place of its own gets the place of the form that was running. A failed `assert` writes
@@ -497,8 +497,8 @@ language page specifies but this build does not have are listed in the
   `mata strings get-words-of-lengths pair.mata 1,1`; a list of the wrong length is the error
   `expected 2 levels, found 1`.
 - Every script option works: `:alphabet` with `on-the-fly` or `bytes`, `:produce-witnesses`, `:time-operations`,
-  `:default`, `:optimize`, `:trace` and `:loops-and-recursion`. `mata formats` lists the features a header can require
-  and whether this build has them.
+  `:time-repeat` with `once` or `auto`, `:default`, `:optimize`, `:trace` and `:loops-and-recursion`. `mata formats`
+  lists the features a header can require and whether this build has them.
 - `:optimize` rewrites what the [script language](@ref script-language) page lists, and no more: a definition whose value
   is never read is left out when its value is an `Nfa` computed from library operations that cannot fail, so that
   leaving it out cannot hide an error; the same application of the same values runs once; `(nfa:language-empty?
