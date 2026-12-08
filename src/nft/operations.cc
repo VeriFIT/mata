@@ -761,6 +761,12 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 	//  before construction, so that it visits exactly these states in ascending old-state order.
 	const size_t num_of_old_states{nft.num_of_states()};
 	std::vector<State> copied_from(num_of_old_states, Limits::max_state);
+	// A projected state merged into the one retained state of its closure, which has the same moves and finality.
+	std::vector<State> merged_into(num_of_old_states, Limits::max_state);
+	bool any_merged{false};
+	// Once a state is merged: how many states are merged into each state, and the states reached only by merges.
+	std::vector<size_t> num_of_merged_into{};
+	BoolVector reached_only_by_merges{};
 	std::vector<size_t> moves_begin(num_of_old_states, NO_INDEX);
 	std::vector<size_t> moves_end(num_of_old_states, NO_INDEX);
 	std::vector<std::pair<Symbol, State>> stored_moves{};
@@ -768,9 +774,13 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 	BoolVector reachable(num_of_old_states, false);
 	std::vector<State> worklist{};
 	auto mark_reachable = [&](const State state) {
-		if (state < num_of_old_states && is_original_useful(state) && !reachable[state]) {
-			reachable[state] = true;
-			worklist.push_back(state);
+		if (state < num_of_old_states && is_original_useful(state)) {
+			if (!reachable[state]) {
+				reachable[state] = true;
+				worklist.push_back(state);
+			} else if (any_merged) {
+				reached_only_by_merges[state] = false;
+			}
 		}
 	};
 	for (const State initial_state : nft.initial) { mark_reachable(initial_state); }
@@ -814,10 +824,30 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 				}
 			}
 			if (retained_states == 1) {
-				// Its post is sorted and deduplicated, so rebuilding it is unnecessary.
 				for (const State cls_state : closure_of_src) {
 					if (nft.final[cls_state] && can_be_final(src_state)) { source_final[src_state] = true; }
 				}
+				// It has the retained state's moves and, unless a state off level 0 is final, its finality, and
+				//  both are on level 0 in the output, so it accepts what the retained state accepts. Merging it
+				//  instead of copying the post keeps the output linear: a state with n moves to projected states
+				//  that all lead back to it would get n copies of its n moves. A copy of an empty post costs
+				//  nothing, unlike the replanning of the posts naming a merged state.
+				if (source_final[src_state] == nft.final[retained_state] && !nft.delta[retained_state].empty()) {
+					if (!any_merged) {
+						any_merged = true;
+						num_of_merged_into.assign(num_of_old_states, 0);
+						reached_only_by_merges = BoolVector(num_of_old_states, false);
+					}
+					merged_into[src_state] = retained_state;
+					++num_of_merged_into[retained_state];
+					if (!reachable[retained_state]) {
+						reachable[retained_state] = true;
+						reached_only_by_merges[retained_state] = true;
+						worklist.push_back(retained_state);
+					}
+					continue;
+				}
+				// Its post is sorted and deduplicated, so rebuilding it is unnecessary.
 				copied_from[src_state] = retained_state;
 				for (const SymbolPost& move : nft.delta[retained_state]) {
 					for (const State target : move.targets) { mark_reachable(target); }
@@ -859,6 +889,69 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 		}
 	}
 
+	if (any_merged) {
+		// A state merged into a state that nothing else reaches or merges into is a copy of it, as before: merging
+		//  it would save no state and no move, and only cost the replanning below.
+		any_merged = false;
+		for (State state{0}; state < num_of_old_states; ++state) {
+			const State retained_state{merged_into[state]};
+			if (retained_state == Limits::max_state) { continue; }
+			if (num_of_merged_into[retained_state] == 1 && reached_only_by_merges[retained_state]) {
+				merged_into[state] = Limits::max_state;
+				copied_from[state] = retained_state;
+				reachable[retained_state] = false;
+			} else {
+				any_merged = true;
+			}
+		}
+	}
+
+	if (any_merged) {
+		// Plan every post anew that names a merged state, with the state it is merged into instead, so that the
+		//  construction below meets no merged state. A merged state itself is not built.
+		auto is_merged = [&](const State state) { return merged_into[state] != Limits::max_state; };
+		// Replaces the merged targets of planned moves, grouped by symbol with sorted targets, and restores the order
+		//  of the groups it changed. Returns the end of the moves without the repeated ones.
+		auto replan = [&](const auto first, const auto last) {
+			for (auto group{first}; group != last;) {
+				auto group_end{group};
+				bool replaced{false};
+				for (; group_end != last && group_end->first == group->first; ++group_end) {
+					if (is_merged(group_end->second)) {
+						group_end->second = merged_into[group_end->second];
+						replaced = true;
+					}
+				}
+				if (replaced) { std::ranges::sort(group, group_end); }
+				group = group_end;
+			}
+			return std::ranges::unique(first, last).begin();
+		};
+		for (State src_state{0}; src_state < num_of_old_states; ++src_state) {
+			if (!reachable[src_state] || is_merged(src_state)) { continue; }
+			if (copied_from[src_state] != Limits::max_state) {
+				const StatePost& copied_post{nft.delta[copied_from[src_state]]};
+				if (std::ranges::none_of(copied_post, [&](const SymbolPost& move) {
+						return std::ranges::any_of(move.targets, is_merged);
+					})) {
+					continue;
+				}
+				moves_begin[src_state] = stored_moves.size();
+				for (const SymbolPost& move : copied_post) {
+					for (const State target : move.targets) { stored_moves.emplace_back(move.symbol, target); }
+				}
+				moves_end[src_state] = stored_moves.size();
+				copied_from[src_state] = Limits::max_state;
+			}
+			const auto first{stored_moves.begin() + static_cast<std::ptrdiff_t>(moves_begin[src_state])};
+			const auto last{stored_moves.begin() + static_cast<std::ptrdiff_t>(moves_end[src_state])};
+			moves_end[src_state] = moves_begin[src_state] + static_cast<size_t>(replan(first, last) - first);
+		}
+		for (State state{0}; state < num_of_old_states; ++state) {
+			if (is_merged(state)) { reachable[state] = false; }
+		}
+	}
+
 	// Number the output states densely in ascending old-state order, which keeps every post and target list sorted.
 	std::vector<State> old_to_new(num_of_old_states, Limits::max_state);
 	size_t num_of_new_states{0};
@@ -870,7 +963,13 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 	SparseSet<State> result_initial{};
 	SparseSet<State> result_final{};
 	for (State state{0}; state < num_of_old_states; ++state) {
-		if (!reachable[state]) { continue; }
+		if (!reachable[state]) {
+			// A merged initial state makes the state it is merged into initial.
+			if (any_merged && merged_into[state] != Limits::max_state && nft.initial.contains(state)) {
+				result_initial.insert(old_to_new[merged_into[state]]);
+			}
+			continue;
+		}
 		const State new_state{old_to_new[state]};
 		result_levels[new_state] = new_levels[nft.levels[state]];
 		if (nft.initial.contains(state)) { result_initial.insert(new_state); }
