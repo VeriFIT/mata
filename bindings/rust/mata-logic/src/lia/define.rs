@@ -1,19 +1,26 @@
-//! Remainders and quotients of terms by constants, as fresh variables with definitions.
+//! Remainders and quotients of terms by constants, as fresh variables with
+//! definitions.
 //!
-//! The division of a linear term `t` by `k` has a remainder variable `r` and a quotient variable `q`, each made when
-//! a term first reads it and shared by every division of `t` by `k` or `-k`. Before a formula is decided, the
-//! definition of each division it reads is placed at the innermost quantifier that binds a variable of `t`, and its
-//! variables join that block, as `exists q, r. def and body` or `forall q, r. def => body`. The two agree because the
-//! definition gives every `t` one `q` and one `r`, so no quantifier alternation is added. The divisions of terms over
-//! free variables are placed the same way in an existential block at the top.
+//! The division of a linear term `t` by `k` has a remainder variable `r` and a
+//! quotient variable `q`, each made when a term first reads it and shared by
+//! every division of `t` by `k` or `-k`. Before a formula is decided, the
+//! definition of each division it reads is placed at the innermost quantifier
+//! that binds a variable of `t`, and its variables join that block, as
+//! `exists q, r. def and body` or `forall q, r. def => body`. The two agree
+//! because the definition gives every `t` one `q` and one `r`, so no quantifier
+//! alternation is added. The divisions of terms over free variables are placed
+//! the same way in an existential block at the top.
 //!
-//! A remainder alone is defined by `t = r (mod |k|)` and `0 <= r < |k|`, which needs no quotient. A quotient alone is
-//! defined by `0 <= t - |k|*q < |k|`, and both together by `t = |k|*q + r` and the bounds of `r`.
+//! A remainder alone is defined by `t = r (mod |k|)` and `0 <= r < |k|`, which
+//! needs no quotient. A quotient alone is defined by `0 <= t - |k|*q < |k|`, and
+//! both together by `t = |k|*q + r` and the bounds of `r`.
 //!
-//! No variable is made when `|k|` divides every coefficient of `t`, since the division is then exact but for the
-//! constant of `t`. An atom `r = c` or `r != c` over a remainder alone is placed as the congruence `t = c (mod |k|)`
-//! or its negation, which is false or true for a c out of `0..|k|`. When the quotient of `t` is read too, the atom
-//! stays, as its definition is placed anyway.
+//! No variable is made when `|k|` divides every coefficient of `t`, since the
+//! division is then exact but for the constant of `t`. An atom `r = c` or
+//! `r != c` over a remainder alone is placed as the congruence `t = c (mod |k|)`
+//! or its negation, which is false or true for a c out of `0..|k|`. When the
+//! quotient of `t` is read too, the atom stays, as its definition is placed
+//! anyway.
 
 use std::collections::BTreeSet;
 
@@ -109,15 +116,15 @@ pub(crate) struct Divisions {
 	by_var: FxHashMap<Var, DivisionId>,
 }
 
-/// A node with the definitions placed under it, and the divisions it reads that no quantifier under it binds.
+/// A node with the definitions placed under it, and the divisions it reads that
+/// no quantifier under it binds.
 struct Placed {
 	node: NodeId,
 	reads: BTreeSet<DivisionId>,
 }
 
 impl Divisions {
-	/// The term of `part` of `dividend` divided by `divisor`, a fresh variable unless the division is exact but for
-	/// the constant of `dividend`.
+	/// The term of `part` of `dividend` divided by `divisor`.
 	pub(crate) fn term(
 		&mut self,
 		logic: &mut Logic,
@@ -182,8 +189,8 @@ impl Divisions {
 			let node = match &nodes[id] {
 				Node::Atom(_) => {
 					let node = self.direct(nodes, id).unwrap_or(id);
-					if let Node::Atom(placed) = &nodes[node] {
-						reads.extend(self.read_by(placed.vars()));
+					if let Node::Atom(atom) = &nodes[node] {
+						reads.extend(self.read_by(atom.vars()));
 					}
 
 					node
@@ -210,7 +217,7 @@ impl Divisions {
 		self.quantifier(nodes, Quantifier::Exists, Vec::new(), top.node, &top.reads)
 	}
 
-	/// The congruence that atom `id` is if it compares a remainder alone with a constant.
+	/// Atom `id` as a congruence if it compares a lone remainder with a constant.
 	fn direct(&self, nodes: &mut Nodes, id: NodeId) -> Option<NodeId> {
 		let Node::Atom(atom) = &nodes[id] else {
 			return None;
@@ -248,7 +255,7 @@ impl Divisions {
 		Some(if equal { holds } else { nodes.not(holds) })
 	}
 
-	/// The divisions that `vars` read, with the divisions that their dividends read in turn.
+	/// The divisions that `vars` read, also through their dividends.
 	fn read_by(&self, vars: impl Iterator<Item = Var>) -> BTreeSet<DivisionId> {
 		let mut reads = BTreeSet::new();
 		let mut todo: Vec<Var> = vars.collect();
@@ -266,8 +273,8 @@ impl Divisions {
 		reads
 	}
 
-	/// Takes out of `reads` the divisions that a quantifier over `vars` binds, those whose dividend reads one of
-	/// `vars` or a variable of a division it binds.
+	/// Takes out of `reads` the divisions that a quantifier over `vars` binds, as
+	/// their dividends read one of `vars` or a variable of a bound division.
 	fn bind(&self, vars: &[Var], reads: &mut BTreeSet<DivisionId>) -> BTreeSet<DivisionId> {
 		let mut bound = BTreeSet::new();
 
@@ -299,7 +306,7 @@ impl Divisions {
 		bound
 	}
 
-	/// The quantifier over `vars` and the variables of `bound`, whose body is `body` under their definitions.
+	/// The quantifier over `vars` and `bound`, of `body` under their definitions.
 	fn quantifier(
 		&self,
 		nodes: &mut Nodes,
@@ -321,7 +328,7 @@ impl Divisions {
 		nodes.quantifier(quantifier, vars.into(), body)
 	}
 
-	/// The variable of `part` of a new division of `dividend` by `size`, unless its definition overflows.
+	/// The variable of `part` of a new division of `dividend` by `size`.
 	fn add(
 		&mut self,
 		logic: &mut Logic,
@@ -335,6 +342,7 @@ impl Divisions {
 			Part::Remainder => Parts::Remainder(var),
 			Part::Quotient => Parts::Quotient(var),
 		};
+
 		definition(nodes, &dividend, size, parts).ok_or(Error::Overflow)?;
 
 		let key = (dividend.clone(), size);
@@ -349,7 +357,7 @@ impl Divisions {
 		Ok(var)
 	}
 
-	/// The variable of `part` of division `id`, which has the other part, unless the definition overflows.
+	/// The variable of `part` of division `id`, which has the other part.
 	fn complete(
 		&mut self,
 		logic: &mut Logic,
@@ -386,14 +394,14 @@ impl Part {
 	}
 }
 
-/// The term of `part` of `dividend` divided by `divisor`, where the divisor divides every coefficient of `dividend`,
-/// or `None` on overflow.
+/// The term of `part` of `dividend` divided by `divisor`, where the divisor
+/// divides every coefficient of `dividend`, or `None` on overflow.
 fn exact(dividend: &Linear, divisor: i128, part: Part) -> Option<Linear> {
 	let remainder = dividend.constant.checked_rem_euclid(divisor)?;
 
-	match part {
-		Part::Remainder => Some(Linear::from(remainder)),
-		Part::Quotient => Some(Linear {
+	let term = match part {
+		Part::Remainder => Linear::from(remainder),
+		Part::Quotient => Linear {
 			terms: dividend
 				.terms
 				.iter()
@@ -403,12 +411,13 @@ fn exact(dividend: &Linear, divisor: i128, part: Part) -> Option<Linear> {
 				.constant
 				.checked_sub(remainder)?
 				.checked_div(divisor)?,
-		}),
-	}
+		},
+	};
+
+	Some(term)
 }
 
-/// The definition of `parts` of `dividend` divided by `size`, or `None` if its coefficients are too large for an
-/// atom.
+/// The definition of `parts` of `dividend` by `size`, or `None` if it overflows.
 fn definition(nodes: &mut Nodes, dividend: &Linear, size: i128, parts: Parts) -> Option<NodeId> {
 	// `0 <= value < size`, as `-value <= 0` and `value - (size - 1) <= 0`.
 	let within = |nodes: &mut Nodes, value: Linear| -> Option<[NodeId; 2]> {
@@ -431,7 +440,6 @@ fn definition(nodes: &mut Nodes, dividend: &Linear, size: i128, parts: Parts) ->
 		}
 		Parts::Quotient(q) => {
 			let bounds = within(nodes, dividend.clone().checked_add(&minus(q, size)?)?)?;
-
 			Some(nodes.and(bounds))
 		}
 		Parts::Both {
@@ -442,6 +450,7 @@ fn definition(nodes: &mut Nodes, dividend: &Linear, size: i128, parts: Parts) ->
 				.clone()
 				.checked_add(&minus(quotient, size)?)?
 				.checked_add(&minus(remainder, 1)?)?;
+
 			let [low, high] = within(nodes, Linear::from(remainder))?;
 			let sum = nodes.atom(&rest, Relation::Eq)?;
 

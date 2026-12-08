@@ -1,6 +1,7 @@
-//! Props of formulas. Negations are pushed into the atoms by polarity, so only quantifier alternations
-//! complement, and a quantifier block that binds every free variable of its body is decided right away, under
-//! the options of the query.
+//! Props of formulas. Negations are pushed into the atoms by polarity, so only
+//! quantifier alternations complement, and a quantifier block that binds every
+//! free variable of its body is decided right away, under the options of the
+//! query.
 
 use mata_lazy::{Annotation, Heuristic, NodeKind, Options, Plan, PlanView, Policy};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -9,7 +10,8 @@ use super::atom::{Atom, MAX_ATOM_VARS};
 use super::expr::{Node, NodeId, Nodes, Quantifier};
 use crate::{Error, Logic, Model, Prop, Var};
 
-/// The most states of a complemented quantifier block that a query builds explicitly. A larger block stays lazy.
+/// The most states of a complemented quantifier block that a query builds
+/// explicitly. A larger block stays lazy.
 const BLOCK_STATES: usize = 65_536;
 
 /// Whether a node is built as it is or negated.
@@ -44,7 +46,7 @@ pub(crate) struct Builder<'a> {
 pub(crate) struct Top {
 	pub(crate) conjuncts: Vec<NodeId>,
 	pub(crate) opened: FxHashSet<NodeId>,
-	/// The free variables of the formula and the variables of the opened existentials, ascending.
+	/// The free variables and those of the opened existentials, ascending.
 	pub(crate) vars: Vec<Var>,
 }
 
@@ -59,9 +61,8 @@ enum Task {
 	Exit(NodeId, Polarity),
 }
 
-/// The conjuncts at the top of `root`. The existential quantifiers there are opened, their variables kept free,
-/// which is the same for satisfiability and saves deciding them apart. A block stays closed if another conjunct has
-/// one of its variables free.
+/// The conjuncts at the top of `root`, with the existentials there opened unless
+/// another conjunct has one of their variables free.
 pub(crate) fn open(nodes: &Nodes, root: NodeId) -> Top {
 	let free = nodes.free_vars(root);
 	let mut conjuncts = Vec::new();
@@ -157,7 +158,8 @@ impl Builder<'_> {
 
 				self.balanced(props, conjunction)
 			}
-			// `l <=> r` is `(l and r) or (not l and not r)`, and its negation swaps the polarity of `r`.
+			// `l <=> r` is `(l and r) or (not l and not r)`, and its negation
+			// swaps the polarity of `r`.
 			Node::Iff([lhs, rhs]) => {
 				let lhs_true = &self.props[&(*lhs, Polarity::Positive)];
 				let lhs_false = &self.props[&(*lhs, Polarity::Negative)];
@@ -185,7 +187,8 @@ impl Builder<'_> {
 			} => {
 				let body = self.get(*body, body_polarity(*quantifier));
 				let block = self.exists(&body, vars)?;
-				// A positive existential and a negative universal are the block, the others its negation.
+				// A positive existential and a negative universal are the block,
+				// the others its negation.
 				let negated = (*quantifier == Quantifier::Exists) != positive;
 
 				self.block(block, negated)
@@ -213,15 +216,14 @@ impl Builder<'_> {
 		}
 	}
 
-	/// `exists vars. prop`, decided under the options of the query if it binds every free variable of `prop`.
+	/// `exists vars. prop`, decided right away if it binds every free variable.
 	fn exists(&mut self, prop: &Prop, vars: &[Var]) -> Result<Block, Error> {
 		if !prop.vars().is_empty() && prop.vars().iter().all(|var| vars.contains(var)) {
 			let holds = model(self.logic, prop, self.options)?.is_some();
-
 			return Ok(Block::Decided(holds));
 		}
 
-		Ok(Block::Open(self.logic.exists(prop, vars)?))
+		self.logic.exists(prop, vars).map(Block::Open)
 	}
 
 	fn block(&mut self, block: Block, negated: bool) -> Result<Prop, Error> {
@@ -232,7 +234,7 @@ impl Builder<'_> {
 		}
 	}
 
-	/// The conjunction (or disjunction if not `conjunction`) of `props`, as a balanced tree.
+	/// The balanced conjunction of `props`, or disjunction if not `conjunction`.
 	fn balanced(&mut self, mut props: Vec<Prop>, conjunction: bool) -> Result<Prop, Error> {
 		if props.is_empty() {
 			return self.logic.constant(conjunction);
@@ -257,35 +259,37 @@ impl Builder<'_> {
 	}
 }
 
-/// A model of `prop` under `options`, or `None` if it has none. A search that stops at the length limit of
-/// `options` without a model is [`LengthLimit`](Error::LengthLimit), as a longer model may exist.
-///
-/// The search is breadth first, so that a model has the fewest bits, and without the antichain, whose comparisons
-/// cost more than they save on products of atoms.
+/// A model of `prop` under `options`, or `None` if it has none. A search stopped
+/// by the length limit is [`LengthLimit`](Error::LengthLimit).
 pub(crate) fn model(logic: &Logic, prop: &Prop, options: &Options) -> Result<Option<Model>, Error> {
 	let view = logic.formula().view(prop.term())?;
+	// Breadth first for the fewest bits, and no antichain, whose comparisons cost
+	// more than they save on products of atoms.
 	let options = options
 		.clone()
 		.shortest(true)
 		.antichain(false)
 		.plan(plan(&view));
+
 	let outcome = logic.formula().check(prop.term(), &options)?;
 
 	if outcome.bounded {
 		return Err(Error::LengthLimit);
 	}
 
-	Ok(outcome
+	let model = outcome
 		.witness
-		.map(|witness| Model::new(prop.vars().into(), &witness)))
+		.map(|witness| Model::new(prop.vars().into(), &witness));
+
+	Ok(model)
 }
 
-/// The plan of a query, the [heuristic](Heuristic) one with each quantifier block that a complement reads built
-/// explicitly within [`BLOCK_STATES`], so that the complement reads a reduced automaton. A block is the pad closure
-/// of a projection, and a complemented one is the operand of a complement.
+/// The [heuristic](Heuristic) plan, with each quantifier block that a complement
+/// reads built explicitly, and so reduced, within [`BLOCK_STATES`].
 fn plan(view: &PlanView) -> Plan {
 	let block = Annotation::eager_within(BLOCK_STATES);
 
+	// A quantifier block is the pad closure of a projection.
 	view.nodes
 		.iter()
 		.filter(|node| node.kind == NodeKind::Complement)
@@ -323,7 +327,7 @@ fn operands(nodes: &Nodes, id: NodeId, polarity: Polarity) -> Vec<(NodeId, Polar
 	}
 }
 
-/// The polarity of the body of a quantifier, as `forall x. p` is `not exists x. not p`.
+/// The polarity of a quantifier body, as `forall x. p` is `not exists x. not p`.
 fn body_polarity(quantifier: Quantifier) -> Polarity {
 	match quantifier {
 		Quantifier::Exists => Polarity::Positive,

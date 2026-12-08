@@ -1,20 +1,23 @@
-//! Linear atoms as automata over the two's complement bits of their variables, least significant bit first.
+//! Linear atoms as automata over the two's complement bits of their variables,
+//! least significant bit first.
 //!
-//! A state `Rest(q)` is the constant that the bits not read yet must reach. On a column whose bits weigh `s`,
-//! `a*x = q` continues with `(q - s) / 2`. The column may also be the sign column, of weight `-2^(n-1)`, and it
-//! leads to `Done` if `q + s` meets the relation there. A congruence keeps a residue instead, whose modulus halves
-//! while it is even. `Violated` follows a column that already decided a disequality.
+//! A state `Rest(q)` is the constant that the bits not read yet must reach. On a
+//! column whose bits weigh `s`, `a*x = q` continues with `(q - s) / 2`. The
+//! column may also be the sign column, of weight `-2^(n-1)`, and it leads to
+//! `Done` if `q + s` meets the relation there. A congruence keeps a residue
+//! instead, whose modulus halves while it is even. `Violated` follows a column
+//! that already decided a disequality.
 
 use mata_lazy::{Automaton, Symbol};
 
 use super::linear::Linear;
 use crate::{ONE, Var, ZERO};
 
-/// Bounds the coefficients and constants of an atom, so that `q + s` and `q - s` never overflow.
+/// Bounds the numbers of an atom, so that `q + s` and `q - s` never overflow.
 const BOUND: u128 = 1 << 126;
 
-/// The most variables of an atom. Its automaton reads `2^vars` columns per state, and the logic copies it whole,
-/// outside the limits of a query.
+/// The most variables of an atom. Its automaton reads `2^vars` columns per state,
+/// and the logic copies it whole, outside the limits of a query.
 pub(crate) const MAX_ATOM_VARS: usize = 16;
 
 /// How an atom compares the sum of `a_i * x_i` with its constant.
@@ -42,9 +45,10 @@ impl Modulus {
 	}
 }
 
-/// The sum of `a_i * x_i`, compared with a constant by a relation. The variables are ascending, with no zero
-/// coefficient, and divided by their gcd. An equation or disequation starts with a positive coefficient; a
-/// congruence has its coefficients and constant in `0..m`.
+/// The sum of `a_i * x_i`, compared with a constant by a relation. The variables
+/// are ascending, with no zero coefficient, and divided by their gcd. An equation
+/// or disequation starts with a positive coefficient; a congruence has its
+/// coefficients and constant in `0..m`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Atom {
 	relation: Relation,
@@ -84,7 +88,7 @@ struct Step {
 }
 
 impl Atom {
-	/// `linear relation 0`, normalized, or `None` if a coefficient or the constant reaches `2^126`.
+	/// `linear relation 0`, normalized, or `None` if its numbers reach `2^126`.
 	pub(crate) fn normalize(linear: &Linear, relation: Relation) -> Option<Normal> {
 		let modulus = match relation {
 			Relation::Cong(m) | Relation::Incong(m) => Some(m.get()),
@@ -159,11 +163,13 @@ impl Atom {
 			})
 			.collect();
 
-		Some(Normal::Atom(Atom {
+		let atom = Atom {
 			relation,
 			terms,
 			constant: sign * constant,
-		}))
+		};
+
+		Some(Normal::Atom(atom))
 	}
 
 	/// The atom that holds exactly where this one does not.
@@ -235,7 +241,8 @@ impl Atom {
 		}
 	}
 
-	/// Whether the atom holds under `values`, or `None` if a variable has no value or the sum overflows.
+	/// Whether the atom holds under `values`, or `None` if a variable has no
+	/// value or the sum overflows.
 	pub(crate) fn eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
 		let sum = self.terms.iter().try_fold(0_i128, |sum, term| {
 			sum.checked_add(term.coefficient.checked_mul(values(term.var)?)?)
@@ -328,7 +335,8 @@ impl Automaton for Atom {
 				visit(&any, State::Done);
 			}
 			State::Rest(_) | State::Residue { .. } => {
-				// The columns in Gray code order, so that one bit and one coefficient change per column.
+				// The columns in Gray code order, so that one bit and one
+				// coefficient change per column.
 				let mut column = vec![ZERO; self.terms.len()];
 				let mut sum = 0;
 
@@ -371,12 +379,14 @@ fn relation_holds(relation: Relation, sum: i128, constant: i128) -> bool {
 	}
 }
 
-/// The residue of `x / 2` modulo `modulus` (halved if even), or `None` if `x` is odd and `modulus` even.
+/// The residue of `x / 2` modulo `modulus` (halved if even), or `None` if `x` is
+/// odd and `modulus` even.
 fn halve(x: i128, modulus: i128) -> Option<State> {
 	let x = x.rem_euclid(modulus);
 
 	if modulus % 2 == 1 {
-		// Multiplying by the inverse of 2 modulo an odd modulus gives x/2 if x is even, (x + m)/2 otherwise.
+		// Multiplying by the inverse of 2 modulo an odd modulus gives x/2 if x is
+		// even, (x + m)/2 otherwise.
 		let residue = if x % 2 == 0 {
 			x / 2
 		} else {
@@ -385,10 +395,10 @@ fn halve(x: i128, modulus: i128) -> Option<State> {
 
 		Some(State::Residue { residue, modulus })
 	} else if x % 2 == 0 {
-		Some(State::Residue {
-			residue: x / 2,
-			modulus: modulus / 2,
-		})
+		let residue = x / 2;
+		let modulus = modulus / 2;
+
+		Some(State::Residue { residue, modulus })
 	} else {
 		None
 	}
@@ -409,25 +419,26 @@ mod tests {
 	use rustc_hash::FxHashSet;
 
 	use super::*;
-	use crate::Logic;
+	use crate::{Logic, Padding};
 
 	/// The value of a two's complement word, least significant bit first.
 	fn value(bits: &[bool]) -> i128 {
-		let magnitude: i128 = bits[..bits.len() - 1]
+		let (&sign, rest) = bits.split_last().expect("a sign bit");
+		let magnitude: i128 = rest
 			.iter()
 			.enumerate()
 			.filter(|&(_, &bit)| bit)
 			.map(|(position, _)| 1 << position)
 			.sum();
 
-		if bits[bits.len() - 1] {
-			magnitude - (1 << (bits.len() - 1))
+		if sign {
+			magnitude - (1 << rest.len())
 		} else {
 			magnitude
 		}
 	}
 
-	/// Words of one length, one per tape, with the states that reading them reaches.
+	/// A word per tape, all of one length, and the states that they reach.
 	struct Prefix {
 		words: Vec<Vec<bool>>,
 		states: FxHashSet<State>,
@@ -451,11 +462,11 @@ mod tests {
 		next
 	}
 
-	/// Every atom and its negation accept exactly the encodings of their solutions, at every length up to 4 bits.
+	/// Atoms and their negations accept exactly the encodings of their solutions.
 	#[test]
 	fn encodings() {
 		let mut rng = StdRng::seed_from_u64(7);
-		let mut logic = Logic::new(crate::Padding::Sign);
+		let mut logic = Logic::new(Padding::Sign);
 		let vars: Vec<Var> = (0..3).map(|index| logic.var(format!("x{index}"))).collect();
 
 		for _ in 0..100 {
@@ -464,7 +475,6 @@ mod tests {
 				terms: (0..tapes)
 					.map(|tape| {
 						let sign = if rng.random_bool(0.5) { 1 } else { -1 };
-
 						(vars[tape], sign * rng.random_range(1..=5))
 					})
 					.collect(),
@@ -537,7 +547,7 @@ mod tests {
 	#[test]
 	fn normalization() {
 		let mut rng = StdRng::seed_from_u64(11);
-		let mut logic = Logic::new(crate::Padding::Sign);
+		let mut logic = Logic::new(Padding::Sign);
 		let x = logic.var("x");
 		let y = logic.var("y");
 

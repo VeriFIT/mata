@@ -7,9 +7,9 @@
 //! keeps a model if there is one.
 //!
 //! - Decide. An atom that the intervals decide becomes a constant, and a block
-//!   whose intervals are empty becomes false. The then branch of an `ite` also has
-//!   the atoms of its condition, and the else branch the negated condition if it
-//!   is an atom.
+//!   whose intervals are empty becomes false. The then branch of an `ite` also
+//!   has the atoms of its condition, and the else branch the negated condition if
+//!   it is an atom.
 //! - Linearize. A congruence `t = c (mod m)` whose term lies in `[L, U]` becomes
 //!   the disjunction of `t = v` over the `v` in `[L, U]` with `v = c (mod m)`, if
 //!   there are at most [`MAX_VALUES`] of them. A congruence keeps one state per
@@ -19,14 +19,14 @@
 //! - Eliminate. Of two congruences among the conjuncts, `p = 0 (mod m)` and
 //!   `r = 0 (mod n)`, r becomes `r - k*c*p = 0 (mod n)` if that drops a variable,
 //!   where `c = n / gcd(m, n)`, since `c*p = 0 (mod n)` holds where p does and k
-//!   is chosen to cancel a coefficient. An incongruence r is reduced the same way.
+//!   is chosen to cancel a coefficient. An incongruence is reduced the same way.
 //! - Window. A variable x of the block whose congruences repeat with a period P,
 //!   whose atoms over x alone are all constant above U, and whose other atoms are
 //!   inequalities that do not get truer as x grows, gets the conjunct
-//!   `x <= U + P`. A model with a larger x stays a model with x - P, so a model is
-//!   kept if there is one. The same holds downwards. The bounds are tried once the
-//!   other rules no longer fire, and kept only if one of them then does, since
-//!   otherwise they only add states.
+//!   `x <= U + P`. A model with a larger x stays a model with x - P, so a model
+//!   is kept if there is one. The same holds downwards. The bounds are tried once
+//!   the other rules no longer fire, and kept only if one of them then does,
+//!   since otherwise they only add states.
 //!
 //! The rules recurse into the conjuncts, so like the builder they skip a block
 //! with a conjunct deeper than [`MAX_DEPTH`].
@@ -44,7 +44,7 @@ use crate::{MAX_DEPTH, Var};
 /// The most equations a congruence becomes.
 pub(super) const MAX_VALUES: usize = 4;
 
-/// The least odd part of a modulus whose congruence becomes two or more equations.
+/// The least odd part of a modulus whose congruence becomes 2 or more equations.
 const MIN_ODD: i128 = 64;
 
 /// The most rounds of narrowing the intervals by the inequalities.
@@ -66,7 +66,7 @@ impl Intervals {
 		self.0.get(&var).copied().unwrap_or_default()
 	}
 
-	/// The interval of `sum a_i * x_i`, with an end that overflows taken as infinite.
+	/// The interval of `sum a_i * x_i`, an end that overflows taken as infinite.
 	fn range(&self, terms: impl IntoIterator<Item = (Var, i128)>) -> Interval {
 		let zero = Interval {
 			low: Some(0),
@@ -93,8 +93,8 @@ impl Intervals {
 		})
 	}
 
-	/// The intervals narrowed by the `<=` and `=` atoms among `atoms`, or `None` if
-	/// that leaves a variable no value.
+	/// The intervals narrowed by the `<=` and `=` atoms among `atoms`, or `None`
+	/// if that leaves a variable no value.
 	fn narrowed<'a>(mut self, atoms: impl IntoIterator<Item = &'a Atom>) -> Option<Intervals> {
 		let mut rows = Vec::new();
 
@@ -209,9 +209,9 @@ struct Occurrences {
 	period: i128,
 	/// The cut points of the atoms over the variable alone.
 	cut: Option<Cut>,
-	/// Whether an inequality over other variables gets truer as the variable grows.
+	/// Whether a growing variable makes an inequality over other variables truer.
 	up: bool,
-	/// Whether an inequality over other variables gets truer as the variable shrinks.
+	/// Whether a shrinking variable makes such an inequality truer.
 	down: bool,
 	/// Whether another atom reads the variable.
 	other: bool,
@@ -232,20 +232,12 @@ struct Signed {
 	positive: bool,
 }
 
-impl Occurrences {
-	fn cut(&mut self, low: i128, high: i128) {
-		let cut = self.cut.get_or_insert(Cut { low, high });
-		cut.low = cut.low.min(low);
-		cut.high = cut.high.max(high);
-	}
-}
-
 impl Simplifier<'_> {
 	/// Applies the rules of this module to the conjuncts of `block`, and whether
 	/// one did.
 	pub(super) fn bounded(&mut self, block: &mut Block) -> bool {
-		// Scope splits a block over a single disjunction, and the rules then run on
-		// each part. A bound added here would stop that split.
+		// Scope splits a block over a single disjunction, and the rules then run
+		// on each part. A bound added here would stop that split.
 		if let [conjunct] = block.conjuncts[..]
 			&& self.disjuncts(conjunct).is_some()
 		{
@@ -268,7 +260,6 @@ impl Simplifier<'_> {
 
 		if conjuncts != block.conjuncts {
 			block.conjuncts = conjuncts;
-
 			return true;
 		}
 
@@ -338,12 +329,10 @@ impl Simplifier<'_> {
 			Node::Atom(_) => self.decided(id, &context.intervals),
 			&Node::Not(inner) => {
 				let inner = self.under(inner, context, memo);
-
 				self.nodes.not(inner)
 			}
 			Node::And(_) => {
 				let conjuncts = self.conjunction(&[id], &context.intervals, memo);
-
 				self.nodes.and(conjuncts)
 			}
 			Node::Or(operands) => {
@@ -389,7 +378,6 @@ impl Simplifier<'_> {
 		match context.intervals.clone().narrowed(self.atoms(assumed)) {
 			Some(narrowed) => {
 				let narrowed = memo.context(narrowed);
-
 				self.under(id, &narrowed, memo)
 			}
 			None => self.under(id, context, memo),
@@ -430,8 +418,8 @@ impl Simplifier<'_> {
 	}
 
 	/// The congruence modulo `modulus` of the terms and the constant of the atom
-	/// `id`, as a disjunction of equations where `intervals` hold, or `None` if it
-	/// stays.
+	/// `id`, as a disjunction of equations where `intervals` hold, or `None` if
+	/// it stays.
 	fn linearized(&mut self, id: NodeId, modulus: i128, intervals: &Intervals) -> Option<NodeId> {
 		let Node::Atom(atom) = &self.nodes[id] else {
 			return None;
@@ -441,6 +429,7 @@ impl Simplifier<'_> {
 			.terms()
 			.map(|(var, coefficient)| (var, nearest(coefficient, modulus)))
 			.collect();
+
 		let target = atom.constant();
 		let sum = intervals.range(terms.iter().map(|(&var, &coefficient)| (var, coefficient)));
 		let low = sum.low?;
@@ -483,7 +472,7 @@ impl Simplifier<'_> {
 		}
 	}
 
-	/// A congruence among `conjuncts` reduced by another, if that drops a variable.
+	/// A congruence among `conjuncts` reduced by another to drop a variable.
 	fn reduction(&mut self, conjuncts: &[NodeId]) -> Option<Reduction> {
 		let congruences: Vec<Congruence> = conjuncts
 			.iter()
@@ -541,7 +530,7 @@ impl Simplifier<'_> {
 						continue;
 					}
 
-					// `factor*a = b (mod n)`, so `r - factor*scale*p` drops the variable.
+					// `factor*a = b (mod n)`, so `r - factor*scale*p` drops var.
 					let Some(factor) = extended(a / common, modulus / common)
 						.and_then(|bezout| bezout.x.checked_mul(b / common))
 					else {
@@ -582,6 +571,7 @@ impl Simplifier<'_> {
 		let intervals = Intervals::default()
 			.narrowed(self.atoms(&block.conjuncts))
 			.unwrap_or_default();
+
 		let mut added = Vec::new();
 
 		for &var in &block.vars {
@@ -612,22 +602,19 @@ impl Simplifier<'_> {
 			if !occurrences.up
 				&& let Some(top) = cut.high.checked_add(occurrences.period)
 				&& interval.high.is_none_or(|high| high > top)
+				&& let Some(linear) = at_most(var, top)
 			{
-				added.extend(at_most(var, top));
+				added.extend(self.nodes.atom(&linear, Relation::Le));
 			}
 
 			if !occurrences.down
 				&& let Some(bottom) = cut.low.checked_sub(occurrences.period)
 				&& interval.low.is_none_or(|low| low < bottom)
 			{
-				added.push(at_least(var, bottom));
+				added.extend(self.nodes.atom(&at_least(var, bottom), Relation::Le));
 			}
 		}
 
-		let added: Vec<NodeId> = added
-			.iter()
-			.filter_map(|linear| self.nodes.atom(linear, Relation::Le))
-			.collect();
 		if added.is_empty() {
 			return false;
 		}
@@ -698,6 +685,12 @@ impl Simplifier<'_> {
 }
 
 impl Occurrences {
+	fn cut(&mut self, low: i128, high: i128) {
+		let cut = self.cut.get_or_insert(Cut { low, high });
+		cut.low = cut.low.min(low);
+		cut.high = cut.high.max(high);
+	}
+
 	/// Records how `var` occurs in `atom`, which holds positively if `positive`.
 	fn atom(&mut self, atom: &Atom, var: Var, positive: bool) {
 		let coefficient = atom.coefficient(var);
@@ -705,7 +698,7 @@ impl Occurrences {
 			return;
 		}
 
-		// The atom compares `coefficient*var` and the other terms with `constant`.
+		// The atom compares `coefficient*var + rest` with `constant`.
 		let constant = atom.constant();
 		let alone = atom.terms().count() == 1;
 
@@ -720,8 +713,8 @@ impl Occurrences {
 					None => self.other = true,
 				}
 			}
-			// `coefficient*var <= constant` changes at the floor or the ceiling of
-			// `constant / coefficient`.
+			// `coefficient*var <= constant` changes at the floor or the ceiling
+			// of `constant / coefficient`.
 			Relation::Le if alone && coefficient > 0 => {
 				let edge = constant.div_euclid(coefficient);
 				self.cut(edge + 1, edge);
@@ -762,7 +755,6 @@ fn at_least(var: Var, value: i128) -> Linear {
 /// The representative of `a` modulo `m` closest to 0.
 fn nearest(a: i128, m: i128) -> i128 {
 	let a = a.rem_euclid(m);
-
 	if a > m - a { a - m } else { a }
 }
 

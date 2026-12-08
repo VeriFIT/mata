@@ -98,7 +98,8 @@ fn odd_equation() -> Result<(), Error> {
 
 #[test]
 fn alternation() -> Result<(), Error> {
-	// forall x exists y forall z. z > y + c => z > x, true for every c (take y = x - c).
+	// `forall x exists y forall z. z > y + c => z > x` holds for every c, with
+	// `y = x - c`.
 	let mut lia = Lia::new();
 	let c = lia.int("c");
 	let x = lia.int("x");
@@ -158,7 +159,7 @@ fn large_values() -> Result<(), Error> {
 		Some(-(1 << 120))
 	);
 
-	// z >= 2y >= 2^127 does not fit 128 bits, whether a rule or the search finds z.
+	// z >= 2y >= 2^127 overflows 128 bits whether a rule or the search finds z.
 	let y = lia.int("y");
 	let z = lia.int("z");
 	let half = lia.compare(x, Cmp::Ge, 1_i128 << 125)?;
@@ -202,28 +203,20 @@ fn errors() -> Result<(), Error> {
 	assert_eq!(lia.not(foreign), Err(Error::ForeignExpr));
 	assert_eq!(lia.check(foreign, &Options::new()), Err(Error::ForeignExpr));
 
-	// A chain of equivalences nests two levels per step, a long conjunction is a balanced tree.
+	// A chain of equivalences nests two levels per step, a long conjunction is a
+	// balanced tree.
 	let atoms: Vec<Expr> = (0..600)
 		.map(|bound| lia.compare(x, Cmp::Le, bound))
 		.collect::<Result<_, _>>()?;
 
-	assert_eq!(
-		equivalences(&mut lia, &atoms),
-		Err(Error::NestingTooDeep { max: 1000 })
-	);
+	let chain = atoms[1..]
+		.iter()
+		.try_fold(atoms[0], |chain, &atom| lia.iff(atom, chain));
+
+	assert_eq!(chain, Err(Error::NestingTooDeep { max: 1000 }));
 	assert!(lia.and(atoms).is_ok());
 
 	Ok(())
-}
-
-/// `a_n <=> (... <=> (a_1 <=> a_0))`.
-fn equivalences(lia: &mut Lia, atoms: &[Expr]) -> Result<Expr, Error> {
-	let mut chain = atoms[0];
-	for &atom in &atoms[1..] {
-		chain = lia.iff(atom, chain)?;
-	}
-
-	Ok(chain)
 }
 
 #[test]
@@ -237,7 +230,8 @@ fn unknown() -> Result<(), Error> {
 		Answer::Unknown(Reason::StateLimit)
 	);
 
-	// Coefficients 2 and 3 and bounds on every variable leave the equation over 17 variables to the search.
+	// Coefficients 2 and 3 and bounds on every variable leave the equation over
+	// 17 variables to the search.
 	let vars: Vec<IntVar> = (0..17).map(|index| lia.int(format!("x{index}"))).collect();
 	let sum = vars
 		.iter()
@@ -250,6 +244,7 @@ fn unknown() -> Result<(), Error> {
 		.iter()
 		.map(|&var| lia.compare(var, Cmp::Ge, 0))
 		.collect::<Result<Vec<Expr>, Error>>()?;
+
 	conjuncts.push(lia.compare(sum, Cmp::Eq, 31)?);
 	let wide = lia.and(conjuncts)?;
 	assert_eq!(
@@ -264,7 +259,7 @@ fn unknown() -> Result<(), Error> {
 fn length_limit() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");
-	// x >= 2^20 with x = 1 (mod 3) and x even, which no rule removes, needs 22 bits.
+	// x >= 2^20, x = 1 (mod 3) and x even, which no rule removes, need 22 bits.
 	let low = lia.compare(x, Cmp::Ge, 1_048_576)?;
 	let residue = lia.congruent(x, 1, 3)?;
 	let even = lia.congruent(x, 0, 2)?;
@@ -470,7 +465,7 @@ fn defined_variables() -> Result<(), Error> {
 }
 
 #[test]
-fn defined_variables_not_captured() -> Result<(), Error> {
+fn capture() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
 	let next = lia.compare(x, Cmp::Eq, y + 1)?;
@@ -646,8 +641,8 @@ fn assumed_literals() -> Result<(), Error> {
 	let both = lia.and([small, large])?;
 	assert_eq!(lia.check(both, &Options::new())?, Answer::Unsat);
 
-	// The inner x is another variable, so the free x <= 3 says nothing about it. The free
-	// x keeps both bounds and a parity, so no rule removes its literals first.
+	// The inner x is another variable, so the free x <= 3 says nothing about it.
+	// The free x keeps both bounds and a parity, so no rule removes it first.
 	let floor = lia.compare(x, Cmp::Ge, -20)?;
 	let odd = lia.congruent(x, 1, 2)?;
 	let low = lia.compare(x, Cmp::Ge, -1)?;
@@ -681,7 +676,8 @@ fn miniscoping() -> Result<(), Error> {
 		Answer::Unsat
 	);
 
-	// `forall y. (y >= 0 => x + y >= 1) and (y <= 0 => z - y >= 1)` is `x >= 1 and z >= 1`.
+	// `forall y. (y >= 0 => x + y >= 1) and (y <= 0 => z - y >= 1)` is
+	// `x >= 1 and z >= 1`.
 	let natural = lia.compare(y, Cmp::Ge, 0)?;
 	let reaches = lia.compare(x + y, Cmp::Ge, 1)?;
 	let right = lia.implies(natural, reaches)?;
@@ -704,8 +700,8 @@ fn miniscoping() -> Result<(), Error> {
 
 #[test]
 fn large_moduli() -> Result<(), Error> {
-	// A congruence modulo 299993 over unbounded terms keeps more residues than this
-	// limit allows.
+	// A congruence modulo 299993 over unbounded terms keeps more residues than
+	// this limit allows.
 	let options = Options::new().max_states(100_000);
 	let mut lia = Lia::new();
 	let [x, rest, q, m, f] = ["x", "rest", "q", "m", "f"].map(|name| lia.int(name));
@@ -771,7 +767,7 @@ fn branch_intervals() -> Result<(), Error> {
 #[test]
 fn branch_context() -> Result<(), Error> {
 	// x = 1 (mod 3) is false where x is 5, but not outside the branch, where it
-	// leaves x = 7. Both orders of the branch and the outside are tried.
+	// leaves x = 7.
 	for branch_first in [true, false] {
 		let mut lia = Lia::new();
 		let x = lia.int("x");
@@ -782,13 +778,12 @@ fn branch_context() -> Result<(), Error> {
 		let one = lia.congruent(x, 1, 3)?;
 		let seven = lia.compare(x, Cmp::Eq, 7)?;
 		let far = lia.compare(x, Cmp::Eq, 99)?;
+
 		let [branch, open] = if branch_first {
 			let branch = lia.ite(five, one, seven)?;
-
 			[branch, lia.or([one, far])?]
 		} else {
 			let open = lia.or([one, far])?;
-
 			[lia.ite(five, one, seven)?, open]
 		};
 
@@ -802,8 +797,8 @@ fn branch_context() -> Result<(), Error> {
 
 #[test]
 fn equation_split() -> Result<(), Error> {
-	// `exists y. (y = x or y = x + 1) and y >= 10` splits on its equations and
-	// is x >= 9. Under a negation it stays an inner block.
+	// `exists y. (y = x or y = x + 1) and y >= 10` splits on its equations and is
+	// x >= 9. Under a negation it stays an inner block.
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
 	let equal = lia.compare(y, Cmp::Eq, x)?;
@@ -833,8 +828,9 @@ fn equation_split() -> Result<(), Error> {
 
 #[test]
 fn window_bounds() -> Result<(), Error> {
-	// The only models have |x| = 599991, one period of the two congruences past
-	// the bound on x. Two congruences keep Fourier-Motzkin from removing x.
+	// The models with the fewest bits have |x| = 599991, one period of the two
+	// congruences past the bound on x. Two congruences keep Fourier-Motzkin from
+	// removing x.
 	let options = Options::new().max_states(100_000);
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
@@ -904,9 +900,9 @@ fn lazy_blocks_overflow() -> Result<(), Error> {
 
 #[test]
 fn lazy_blocks_rebinding() -> Result<(), Error> {
-	// The inner x is bound, so it does not take the value of the outer x. No
-	// even x lies in every window of two, so the block says x is no sum of
-	// threes and fives.
+	// The inner x is bound, so it does not take the value of the outer x. No even
+	// x lies in every window of two, so the block says x is no sum of threes and
+	// fives.
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
 	let below = lia.compare(x, Cmp::Le, y)?;
@@ -931,8 +927,8 @@ fn lazy_blocks_rebinding() -> Result<(), Error> {
 
 #[test]
 fn separate_groups() -> Result<(), Error> {
-	// x and y share no conjunct, so each part is decided apart. Only 4 and 7
-	// are above 2 and no sum of threes and fives, and none is above 7.
+	// x and y share no conjunct, so each part is decided apart. Only 4 and 7 are
+	// above 2 and no sum of threes and fives, and none is above 7.
 	let mut lia = Lia::new();
 	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
 	let negative_y = lia.compare(y, Cmp::Lt, 0)?;
@@ -957,8 +953,8 @@ fn separate_groups() -> Result<(), Error> {
 
 #[test]
 fn mutual_bounds() -> Result<(), Error> {
-	// Each disjunction bounds x and y in all its branches, and the block needs those
-	// bounds.
+	// Each disjunction bounds x and y in all its branches, and the block needs
+	// those bounds.
 	let mut lia = Lia::new();
 	let [x, y, tag, mark, above] = ["x", "y", "tag", "mark", "above"].map(|name| lia.int(name));
 	let branches = |lia: &mut Lia, var: IntVar| -> Result<Expr, Error> {
@@ -986,8 +982,8 @@ fn mutual_bounds() -> Result<(), Error> {
 
 #[test]
 fn narrowing_cycle() -> Result<(), Error> {
-	// Narrowing by x < y and y < x tightens the bounds a little each round and never
-	// ends by itself.
+	// Narrowing by x < y and y < x tightens the bounds a little each round and
+	// never ends by itself.
 	let mut lia = Lia::new();
 	let [x, y, tag] = ["x", "y", "tag"].map(|name| lia.int(name));
 	let mut conjuncts = Vec::new();
@@ -1031,8 +1027,8 @@ fn forall_remainder() -> Result<(), Error> {
 
 #[test]
 fn wide_window() -> Result<(), Error> {
-	// A window for x leaves its congruence modulo 299993 and decides nothing, so it
-	// is not added.
+	// A window for x leaves its congruence modulo 299993 and decides nothing, so
+	// it is not added.
 	let options = Options::new().max_states(100_000);
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
@@ -1050,14 +1046,14 @@ fn wide_window() -> Result<(), Error> {
 	Ok(())
 }
 
-// Random formulas over the free variables x0, x1, x2 and up to two bound variables.
+// Random formulas over the free x0, x1, x2 and up to two bound variables.
 
 const FREE: usize = 3;
 const VARS: usize = 5;
 /// Bound variables range over -BOUND..=BOUND in the enumerated formulas.
 const BOUND: i128 = 3;
 
-/// What random formulas may contain besides comparisons, congruences and connectives.
+/// Which of quantifiers and divisions random formulas may contain.
 #[derive(Clone, Copy)]
 struct Kinds {
 	quantifiers: bool,
@@ -1067,7 +1063,8 @@ struct Kinds {
 #[derive(Clone, Debug)]
 enum Tree {
 	Compare(Vec<i128>, Cmp, i128),
-	/// The remainder, or the quotient if not `remainder`, of the sum by `divisor`, compared with `constant`.
+	/// The remainder, or the quotient if not `remainder`, of the sum by
+	/// `divisor`, compared with `constant`.
 	Divided {
 		coefficients: Vec<i128>,
 		divisor: i128,
@@ -1090,7 +1087,8 @@ const CMPS: [Cmp; 6] = [Cmp::Eq, Cmp::Ne, Cmp::Le, Cmp::Lt, Cmp::Ge, Cmp::Gt];
 const DIVISORS: [i128; 8] = [-4, -3, -2, -1, 1, 2, 3, 5];
 
 impl Tree {
-	/// A random formula over the variables before `scope`; quantifiers bind the next one.
+	/// A random formula over the variables before `scope`. A quantifier binds the
+	/// next one.
 	fn random(rng: &mut StdRng, depth: u32, scope: usize, kinds: Kinds) -> Tree {
 		let count = if depth == 0 {
 			2
@@ -1178,7 +1176,6 @@ impl Tree {
 			}
 			Tree::Not(inner) => {
 				let inner = inner.build(lia, vars, bounded)?;
-
 				lia.not(inner)
 			}
 			Tree::And(operands) | Tree::Or(operands) => {
@@ -1403,7 +1400,7 @@ fn numeral(value: i128) -> String {
 	}
 }
 
-/// The values of the free variables in `model`, 0 for those it does not constrain.
+/// The values of the free variables in `model`, 0 for those it leaves out.
 fn free_values(model: &Assignment, vars: &[IntVar]) -> [i128; VARS] {
 	let mut values = [0; VARS];
 	values
@@ -1423,8 +1420,9 @@ fn grid() -> Vec<[i128; VARS]> {
 		.collect()
 }
 
-/// Checks the answer for `tree` against enumeration. A model must satisfy it, unsat must leave no solution on the
-/// grid, and pinning the free variables to a grid point must be satisfiable exactly where the formula holds.
+/// Checks the answer for `tree` against enumeration. A model must satisfy it,
+/// unsat must leave no solution on the grid, and pinning the free variables to a
+/// grid point must be satisfiable exactly where the formula holds.
 fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let vars: Vec<IntVar> = (0..VARS)

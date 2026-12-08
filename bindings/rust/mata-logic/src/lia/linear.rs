@@ -67,11 +67,11 @@ impl From<IntVar> for Var {
 	}
 }
 
-/// A linear term over integer variables, the sum of `a_i * x_i` and a constant, built with `+`, `-` and `*` by a
-/// constant on either side.
+/// A linear term over integer variables, the sum of `a_i * x_i` and a constant,
+/// built with `+`, `-` and `*` by a constant on either side.
 ///
-/// The coefficients are exact. A term whose arithmetic leaves 128 bits is overflowed, and comparing it is an
-/// [`Overflow`](crate::Error::Overflow) error.
+/// The coefficients are exact. A term whose arithmetic leaves 128 bits is
+/// overflowed, and comparing it is an [`Overflow`](crate::Error::Overflow) error.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct IntTerm(pub(crate) Option<Linear>);
 
@@ -104,12 +104,12 @@ impl<T: Into<IntTerm>> Add<T> for IntTerm {
 
 	fn add(self, rhs: T) -> IntTerm {
 		let rhs: IntTerm = rhs.into();
+		let sum = self
+			.0
+			.zip(rhs.0)
+			.and_then(|(lhs, rhs)| lhs.checked_add(&rhs));
 
-		IntTerm(
-			self.0
-				.zip(rhs.0)
-				.and_then(|(lhs, rhs)| lhs.checked_add(&rhs)),
-		)
+		IntTerm(sum)
 	}
 }
 
@@ -118,7 +118,6 @@ impl<T: Into<IntTerm>> Sub<T> for IntTerm {
 
 	fn sub(self, rhs: T) -> IntTerm {
 		let rhs: IntTerm = rhs.into();
-
 		self + -rhs
 	}
 }
