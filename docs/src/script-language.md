@@ -1030,15 +1030,14 @@ library:
 | `(lazy:post-image l r)`, `(lazy:pre-image l r)`   | `post_image`, `pre_image`   | 1, 2 → 1                    |
 | `(lazy:explicit t :max-states n)`                 | `explicit`, `explicit_with` | n → n                       |
 
-| Query                    | `mata::lazy`                 | Value                                                          |
-| ------------------------ | ---------------------------- | -------------------------------------------------------------- |
-| `(lazy:empty? t)`        | `check(t)`                   | `Bool`: whether `t` is empty; false if a bound is inconclusive |
-| `(lazy:empty-within? t)` | `check(t)`                   | `Bool`: no witness within `:max-length`                        |
-| `(lazy:included? t u)`   | `check(t ∩ ¬u)`              | `Bool`                                                         |
-| `(lazy:equivalent? t u)` | `check((t ∩ ¬u) ∪ (u ∩ ¬t))` | `Bool`                                                         |
-| `(lazy:witness t)`       | `check(t)`                   | A tuple of `t`, `none` if `t` is empty                         |
-| `(lazy:materialize t)`   | `materialize(t)` as an `Nft` | An `Nfa` for arity 1, else an `Nft`                            |
-| `(lazy:materialize t)`   | `materialize(t)` as an `Nft` | An `Nfa` for arity 1, else an `Nft`                            |
+| Query                    | `mata::lazy`                 | Value                                                  |
+| ------------------------ | ---------------------------- | ------------------------------------------------------ |
+| `(lazy:empty? t)`        | `check(t)`                   | `Bool`: `t` is empty; false if a bound is inconclusive |
+| `(lazy:empty-within? t)` | `check(t)`                   | `Bool`: no witness within `:max-length`                |
+| `(lazy:included? t u)`   | `check(t ∩ ¬u)`              | `Bool`                                                 |
+| `(lazy:equivalent? t u)` | `check((t ∩ ¬u) ∪ (u ∩ ¬t))` | `Bool`                                                 |
+| `(lazy:witness t)`       | `check(t)`                   | A tuple of `t`, `none` if `t` is empty                 |
+| `(lazy:materialize t)`   | `materialize(t)` as an `Nft` | An `Nfa` for arity 1, else an `Nft`                    |
 
 - **Lock step.** A term of arity n denotes a relation over n-tuples of words, read in lock step: one step reads one
   symbol on every tape, and `epsilon` pads a shorter word. A language has arity 1, and a leaf of an `Nft` has one tape
