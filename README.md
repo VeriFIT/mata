@@ -76,7 +76,6 @@ From optional requirements, `doxygen` is required for a generation of the docume
 
 The Mata library further depends on the following libraries, included in the `./3rdparty/` directory:
 
-- `cudd` for BDD manipulation,
 - `re2` for regular expression parsing and the corresponding automata construction, and
 - `simlib` for a simulation computation.
 
@@ -267,7 +266,7 @@ jupyter notebook
 
 The library can be used directly in the C/C++ code. The result of compilation is a static library `libmata.a` by
 default, or a shared library `libmata.so` when configured with `-DBUILD_SHARED_LIBS=ON` (not supported on Windows). The
-3rd party libraries it depends on (`re2`, `simlib`, and `cudd`) are included in the repository and built into
+3rd party libraries it depends on (`re2` and `simlib`) are included in the repository and built into
 `libmata` itself. The shared library does not export the bundled `re2`, and its soname carries the major and minor
 version, because the ABI changes between minor releases.
 

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Native build of the Mata automata library and a cxx bridge to it"
 readme = "README.md"
 links = "mata"
-# Mata is MIT; its copies of CUDD and RE2, which libmata contains, are BSD-3-Clause.
+# Mata is MIT; its copy of RE2, which libmata contains, is BSD-3-Clause.
 license = "MIT AND BSD-3-Clause"
 repository.workspace = true
 edition.workspace = true

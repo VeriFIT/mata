@@ -3,6 +3,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -20,6 +21,7 @@
 #include "mata/parser/inter-aut.hh"
 #include "mata/parser/mintermization.hh"
 
+using mata::BDD;
 using namespace mata::parser;
 
 TEST_CASE("mata::Mintermization::trans_to_bdd_nfa") {
@@ -40,7 +42,7 @@ TEST_CASE("mata::Mintermization::trans_to_bdd_nfa") {
 		REQUIRE(aut.transitions[0].first.is_operand());
 		REQUIRE(aut.transitions[0].second.children()[0].node().is_operand());
 		const BDD bdd = mintermization.graph_to_bdd_nfa(aut.transitions[0].second.children()[0]);
-		REQUIRE(bdd.nodeCount() == 2);
+		REQUIRE(bdd.node_count() == 2);
 	}
 
 	SECTION("Small bitvector transition") {
@@ -57,7 +59,7 @@ TEST_CASE("mata::Mintermization::trans_to_bdd_nfa") {
 		REQUIRE(aut.transitions[0].second.children()[0].node().is_operator());
 		REQUIRE(aut.transitions[0].second.children()[1].node().is_operand());
 		const BDD bdd = mintermization.graph_to_bdd_nfa(aut.transitions[0].second.children()[0]);
-		REQUIRE(bdd.nodeCount() == 3);
+		REQUIRE(bdd.node_count() == 3);
 	}
 
 	SECTION("Complex bitvector transition") {
@@ -74,11 +76,9 @@ TEST_CASE("mata::Mintermization::trans_to_bdd_nfa") {
 		REQUIRE(aut.transitions[0].second.children()[0].node().is_operator());
 		REQUIRE(aut.transitions[0].second.children()[1].node().is_operand());
 		const BDD bdd = mintermization.graph_to_bdd_nfa(aut.transitions[0].second.children()[0]);
-		REQUIRE(bdd.nodeCount() == 4);
-		int inputs[] = {0, 0, 0, 0};
-		REQUIRE(bdd.Eval(inputs).IsOne());
-		int inputs_false[] = {0, 1, 0, 0};
-		REQUIRE(bdd.Eval(inputs_false).IsZero());
+		REQUIRE(bdd.node_count() == 4);
+		REQUIRE(bdd.eval(std::array{false, false, false, false}));
+		REQUIRE_FALSE(bdd.eval(std::array{false, true, false, false}));
 	}
 } // trans to bdd section
 
@@ -349,7 +349,7 @@ TEST_CASE("mata::Mintermization::compute_minterms_with_incidence") {
 		// Check incidence invariant
 		for (size_t m = 0; m < partition.minterms.size(); ++m) {
 			for (size_t s = 0; s < sources.size(); ++s) {
-				bool minterm_covered = !((partition.minterms[m] * sources[s]).IsZero());
+				bool minterm_covered = !((partition.minterms[m] * sources[s]).is_zero());
 				bool in_incidence =
 					std::find(partition.minterms_of_source[s].begin(), partition.minterms_of_source[s].end(), m) !=
 					partition.minterms_of_source[s].end();
@@ -465,7 +465,7 @@ TEST_CASE("mata::Mintermization::compute_minterms_with_incidence") {
 		// Check invariant for all minterms and sources
 		for (size_t m = 0; m < partition.minterms.size(); ++m) {
 			for (size_t s = 0; s < sources.size(); ++s) {
-				bool minterm_covered = !((partition.minterms[m] * sources[s]).IsZero());
+				bool minterm_covered = !((partition.minterms[m] * sources[s]).is_zero());
 				bool in_incidence =
 					std::find(partition.minterms_of_source[s].begin(), partition.minterms_of_source[s].end(), m) !=
 					partition.minterms_of_source[s].end();
@@ -564,7 +564,7 @@ TEST_CASE("mata::Mintermization::compute_minterms_with_incidence") {
 		for (size_t s{0}; s < num_of_sources; ++s) {
 			std::vector<size_t> expected{};
 			for (size_t m{0}; m < partition.minterms.size(); ++m) {
-				if (partition.minterms[m].Leq(sources[s])) { expected.push_back(m); }
+				if (partition.minterms[m].leq(sources[s])) { expected.push_back(m); }
 			}
 			CHECK(expected.size() == 2);
 			CHECK(partition.minterms_of_source[s] == expected);
@@ -615,7 +615,7 @@ TEST_CASE("mata::Mintermization::mintermization produces correct symbol renaming
 	for (const BDD& minterm : reference.compute_minterms({transition_bdds.begin(), transition_bdds.end()})) {
 		Edges edges{};
 		for (size_t i{0}; i < aut.transitions.size(); ++i) {
-			if (!(transition_bdds[i] * minterm).IsZero()) {
+			if (!(transition_bdds[i] * minterm).is_zero()) {
 				edges.emplace(aut.transitions[i].first.name(), aut.transitions[i].second.children()[1].node().name());
 			}
 		}

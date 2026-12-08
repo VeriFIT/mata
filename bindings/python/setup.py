@@ -33,7 +33,6 @@ mata_build_dir = "build"
 # Build stuff
 project_library_dirs = [
     os.path.join(src_dir, mata_build_dir, "src"),
-    os.path.join(src_dir, mata_build_dir, "3rdparty", "cudd"),
     os.path.join(src_dir, mata_build_dir, "3rdparty", "simlib"),
     os.path.join(src_dir, mata_build_dir, "3rdparty", "re2"),
 ]
@@ -48,7 +47,6 @@ project_includes = [
     os.path.join(src_dir, "3rdparty"),
     os.path.join(src_dir, "3rdparty", "re2"),
     os.path.join(src_dir, "3rdparty", "simlib", "include"),
-    os.path.join(src_dir, "3rdparty", "cudd", "include"),
 ]
 
 extra_compile_args = ["-std=c++23"]

@@ -23,6 +23,7 @@
 #include <unordered_set>
 
 using namespace mata::nfa;
+using mata::BDD;
 using mata::Symbol;
 using mata::nfa::Nfa;
 
@@ -526,7 +527,7 @@ std::optional<BitvectorAutomaton> builder::BitvectorNfaReader::Impl::parse(
 					if (!bdd.has_value()) { return std::nullopt; }
 					predicate =
 						formula_predicates
-							.emplace(*formula_text, bdd->IsZero() ? std::nullopt : std::optional{predicate_of(*bdd)})
+							.emplace(*formula_text, bdd->is_zero() ? std::nullopt : std::optional{predicate_of(*bdd)})
 							.first;
 				}
 				// Mintermization drops a transition over an unsatisfiable predicate before construct() sees it, and
@@ -585,7 +586,7 @@ builder::BitvectorNfaReader::Read builder::BitvectorNfaReader::add(
 	try {
 		for (const auto& transition : inter_aut.transitions) {
 			const BDD bdd{impl_->mintermization.graph_to_bdd_nfa(inter_aut.get_symbol_part_of_transition(transition))};
-			if (!bdd.IsZero()) { impl_->predicate_of(bdd); }
+			if (!bdd.is_zero()) { impl_->predicate_of(bdd); }
 		}
 	} catch (...) {
 		// A malformed later transition throws after the earlier ones were added.
@@ -632,7 +633,7 @@ std::vector<Nfa> builder::BitvectorNfaReader::build(Alphabet* alphabet) {
 				const BDD bdd{
 					impl_->mintermization.graph_to_bdd_nfa(inter_aut.get_symbol_part_of_transition(transition))
 				};
-				if (bdd.IsZero()) { continue; }
+				if (bdd.is_zero()) { continue; }
 				// The symbol part checked the target to be a single state.
 				const FormulaNode target{transition.second.children()[1].node()};
 				for (const size_t minterm : partition.minterms_of_source[impl_->predicate_index.at(bdd)]) {

@@ -7,7 +7,7 @@ Native build of [Mata](https://github.com/VeriFIT/mata), the finite automata lib
 
 ## What it contains
 
-- `cxx/shim.hh`, `cxx/shim.cc`: one flat function per operation, in namespace `mata_sys`. The shim turns Mata's templates, overloads and string parameter maps into signatures cxx can bridge, and it checks the preconditions that Mata checks only with debug assertions. Read-only queries take `mata::Automaton`, the base class of NFAs and NFTs, so both share them. NFA parsing reads each `.mata` section with the reader Mata's loaders use; it serializes the bitvector reader (used for `@NFA-bits` input), because CUDD swaps a process-wide out-of-memory handler around its allocations.
+- `cxx/shim.hh`, `cxx/shim.cc`: one flat function per operation, in namespace `mata_sys`. The shim turns Mata's templates, overloads and string parameter maps into signatures cxx can bridge, and it checks the preconditions that Mata checks only with debug assertions. Read-only queries take `mata::Automaton`, the base class of NFAs and NFTs, so both share them. NFA parsing reads each `.mata` section with the reader Mata's loaders use.
 - `cxx/nft.hh`, `cxx/nft.cc`: the same for transducers (see [Transducers](#transducers)).
 - `cxx/common.hh`, `cxx/common.cc`: helpers of both.
 - `src/lib.rs`: the bridge `mata_sys::ffi`; `src/nft.rs`: the bridge `mata_sys::nft::ffi`.
@@ -47,7 +47,7 @@ mod ffi {
 }
 ```
 
-`libmata.a` contains Mata's copies of CUDD 3.0.0, whose C functions (`Cudd_Init`, …) have no prefix, and of RE2, in namespace `re2`. A binary that also links another CUDD (such as `cudd-sys`) or another RE2 gets duplicate symbols.
+`libmata.a` contains Mata's copy of RE2, in namespace `re2`. A binary that also links another RE2 gets duplicate symbols.
 
 ### WebAssembly
 
@@ -59,7 +59,7 @@ The crates build for `wasm32-unknown-emscripten`, the Rust target that links C++
 
 The output is a `.js` file with a `.wasm` file next to it, for Node or a browser. Programs run on one thread (Rust's standard library for Emscripten cannot spawn threads) and have at most 4 GiB of memory. Emscripten programs see a virtual environment, not the variables of the shell.
 
-Other WebAssembly targets do not work: `wasm32-unknown-unknown` (wasm-bindgen) has no C++ standard library, and on the WASI targets, CUDD and Mata's SAT reduction use process functions (`fork`, `posix_spawn`) that WASI does not have.
+Other WebAssembly targets do not work: `wasm32-unknown-unknown` (wasm-bindgen) has no C++ standard library, and on the WASI targets, Mata's SAT reduction uses a process function (`posix_spawn`) that WASI does not have.
 
 ## Transducers
 
@@ -67,4 +67,4 @@ Mata's transducer (NFT) interface is experimental and moving fast, so expect bre
 
 ## License
 
-MIT, the license of Mata. `libmata.a` also contains Mata's copies of CUDD and RE2, which are under BSD-3-Clause, so the crate's license is `MIT AND BSD-3-Clause`.
+MIT, the license of Mata. `libmata.a` also contains Mata's copy of RE2, which is under BSD-3-Clause, so the crate's license is `MIT AND BSD-3-Clause`.

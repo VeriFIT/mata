@@ -37,8 +37,7 @@ pub struct IntermediateAutomaton {
 }
 
 // SAFETY: An `IntermediateAutomaton` owns its C++ object, which is plain data (strings and vectors) that
-// no other object refers to; mintermization, the one step that uses process-wide state (CUDD), is
-// serialized by the shim.
+// no other object refers to.
 unsafe impl Send for IntermediateAutomaton {}
 
 // SAFETY: The `&self` methods read the object through `const` references only.

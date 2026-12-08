@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -95,10 +94,7 @@ class NameTable final : public mata::Alphabet {
 	mata::utils::StringMap<Symbol> by_name_ = {};
 };
 
-/// Serializes every CUDD entry point that swaps the process-wide out-of-memory handler.
-std::mutex& cudd_mutex();
-
-/// Mata's `Mintermization::mintermize()` of `automata` together, one thread at a time.
+/// Mata's `Mintermization::mintermize()` of `automata` together.
 std::vector<mata::IntermediateAut> mintermize(const std::vector<const mata::IntermediateAut*>& automata);
 
 /// Mata's on-the-fly alphabet, except that a new number without leading zeros is the symbol of that number when

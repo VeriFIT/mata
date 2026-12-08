@@ -36,8 +36,8 @@ project (
 	libMATA
 	VERSION ${MATA_VERSION}
 	DESCRIPTION "A fast and simple automata library"
-	LANGUAGES C CXX
-) # C is needed for CUDD
+	LANGUAGES CXX
+)
 
 if (EXISTS "${PROJECT_SOURCE_DIR}/VERSION")
 	set_property (
@@ -359,7 +359,7 @@ function (mata_add_optimizations TARGET)
 endfunction ()
 
 # Registering the install rules unconditionally means a `FetchContent`/`add_subdirectory()` consumer
-#  installs libmata and the Mata, CUDD and simlib headers along with its own artefacts.
+#  installs libmata and the Mata and simlib headers along with its own artefacts.
 if (CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
 	set (MATA_INSTALL_DEFAULT ON)
 else ()
@@ -485,14 +485,13 @@ find_package (Git QUIET)
 add_subdirectory (src)
 add_subdirectory (3rdparty/re2 EXCLUDE_FROM_ALL)
 add_subdirectory (3rdparty/simlib EXCLUDE_FROM_ALL)
-add_subdirectory (3rdparty/cudd EXCLUDE_FROM_ALL)
 
 # The bundled sources end up inside `libmata.a` as plain objects, so they stay invisible to the
 #  sanitizers unless they are instrumented here too; mata exercises them through its own API, and an
 #  uninstrumented object is a hole in exactly the coverage the sanitizers job exists to provide. Only
 #  the sanitizer flags are shared: warnings and the other optimization toggles remain upstream's call.
 if (NOT MATA_SANITIZE STREQUAL "")
-	foreach (MATA_BUNDLED re2 simlib cudd)
+	foreach (MATA_BUNDLED re2 simlib)
 		target_compile_options (${MATA_BUNDLED} PRIVATE ${MATA_SANITIZE_FLAGS})
 	endforeach ()
 endif ()
@@ -515,7 +514,7 @@ if (MATA_INSTALL)
 	include (CMakePackageConfigHelpers)
 
 	install (
-		TARGETS libmata cudd_headers simlib_headers
+		TARGETS libmata simlib_headers
 		EXPORT mataTargets
 		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 		LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
