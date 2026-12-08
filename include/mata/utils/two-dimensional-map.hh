@@ -366,7 +366,7 @@ template <typename T, bool TrackInverted = true, size_t MaxMatrixBytes = 200'000
 	/// Number of pairs stored in the hash table.
 	size_t hash_size_{0};
 	/// 64 - log2 of the number of slots of the hash table.
-	unsigned hash_shift_{64 - std::countr_zero(min_hash_capacity)};
+	unsigned hash_shift_{static_cast<unsigned>(64 - std::countr_zero(min_hash_capacity))};
 	InvertedStorage first_dim_inverted_{};
 	InvertedStorage second_dim_inverted_{};
 };
