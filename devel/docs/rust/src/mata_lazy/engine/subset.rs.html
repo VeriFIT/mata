@@ -116,131 +116,127 @@
 <a href=#116 id=116 data-nosnippet>116</a>			<span class="kw">let </span><span class="kw-2">mut </span>next = Vec::with_capacity(parts.len() + <span class="number">1</span>);
 <a href=#117 id=117 data-nosnippet>117</a>
 <a href=#118 id=118 data-nosnippet>118</a>			<span class="kw">for </span>part <span class="kw">in </span>parts {
-<a href=#119 id=119 data-nosnippet>119</a>				<span class="kw">let </span>(covered, uncovered) = active_move.tuple[tape].split(<span class="kw-2">&amp;</span>part);
-<a href=#120 id=120 data-nosnippet>120</a>
-<a href=#121 id=121 data-nosnippet>121</a>				<span class="kw">if </span>covered.is_empty() || uncovered.is_empty() {
-<a href=#122 id=122 data-nosnippet>122</a>					next.push(part);
-<a href=#123 id=123 data-nosnippet>123</a>				} <span class="kw">else </span>{
-<a href=#124 id=124 data-nosnippet>124</a>					next.push(covered.into());
-<a href=#125 id=125 data-nosnippet>125</a>					next.push(uncovered.into());
-<a href=#126 id=126 data-nosnippet>126</a>				}
-<a href=#127 id=127 data-nosnippet>127</a>			}
-<a href=#128 id=128 data-nosnippet>128</a>
-<a href=#129 id=129 data-nosnippet>129</a>			parts = next;
-<a href=#130 id=130 data-nosnippet>130</a>		}
-<a href=#131 id=131 data-nosnippet>131</a>
-<a href=#132 id=132 data-nosnippet>132</a>		<span class="kw">let </span><span class="kw-2">mut </span>labels: Vec&lt;TapeLabel&gt; = parts.into_iter().map(TapeLabel::Set).collect();
-<a href=#133 id=133 data-nosnippet>133</a>		<span class="kw">let </span>padding = TapeLabel::Simple(Symbol::EPSILON);
-<a href=#134 id=134 data-nosnippet>134</a>
-<a href=#135 id=135 data-nosnippet>135</a>		<span class="comment">// A padded word that reaches no state never counts, so padding is a part only where a move reads it.
-<a href=#136 id=136 data-nosnippet>136</a>		</span><span class="kw">if </span>active
-<a href=#137 id=137 data-nosnippet>137</a>			.iter()
-<a href=#138 id=138 data-nosnippet>138</a>			.any(|active_move| active_move.tuple[tape].intersects(<span class="kw-2">&amp;</span>padding))
-<a href=#139 id=139 data-nosnippet>139</a>		{
-<a href=#140 id=140 data-nosnippet>140</a>			labels.push(padding);
-<a href=#141 id=141 data-nosnippet>141</a>		}
-<a href=#142 id=142 data-nosnippet>142</a>
-<a href=#143 id=143 data-nosnippet>143</a>		<span class="kw">for </span>label <span class="kw">in </span>labels {
-<a href=#144 id=144 data-nosnippet>144</a>			<span class="kw">let </span>next: Vec&lt;BranchMove&lt;<span class="lifetime">'_</span>&gt;&gt; = active
-<a href=#145 id=145 data-nosnippet>145</a>				.iter()
-<a href=#146 id=146 data-nosnippet>146</a>				.filter(|active_move| active_move.tuple[tape].intersects(<span class="kw-2">&amp;</span>label))
-<a href=#147 id=147 data-nosnippet>147</a>				.copied()
-<a href=#148 id=148 data-nosnippet>148</a>				.collect();
-<a href=#149 id=149 data-nosnippet>149</a>			region[tape] = label;
-<a href=#150 id=150 data-nosnippet>150</a>			deep(|| <span class="self">self</span>.subset_region(node, region, <span class="kw-2">&amp;</span>next, tape + <span class="number">1</span>, start, post))<span class="question-mark">?</span>;
-<a href=#151 id=151 data-nosnippet>151</a>			<span class="kw">if </span><span class="self">self</span>.budget.passed() {
-<a href=#152 id=152 data-nosnippet>152</a>				<span class="kw">break</span>;
-<a href=#153 id=153 data-nosnippet>153</a>			}
-<a href=#154 id=154 data-nosnippet>154</a>		}
-<a href=#155 id=155 data-nosnippet>155</a>
-<a href=#156 id=156 data-nosnippet>156</a>		<span class="prelude-val">Ok</span>(())
-<a href=#157 id=157 data-nosnippet>157</a>	}
-<a href=#158 id=158 data-nosnippet>158</a>
-<a href=#159 id=159 data-nosnippet>159</a>	<span class="doccomment">/// The set of `members`, minimized per branch, and whether a member accepts.
-<a href=#160 id=160 data-nosnippet>160</a>	</span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>subset_target(
-<a href=#161 id=161 data-nosnippet>161</a>		<span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#162 id=162 data-nosnippet>162</a>		node: ExecId,
-<a href=#163 id=163 data-nosnippet>163</a>		<span class="kw-2">mut </span>members: Vec&lt;(u32, Target)&gt;,
-<a href=#164 id=164 data-nosnippet>164</a>	) -&gt; Target {
-<a href=#165 id=165 data-nosnippet>165</a>		<span class="kw">let </span>Op::Subset(branches) = <span class="self">self</span>.exec.nodes[node].op.clone() <span class="kw">else </span>{
-<a href=#166 id=166 data-nosnippet>166</a>			<span class="macro">unreachable!</span>(<span class="string">"only a subset builds sets of tagged states"</span>)
-<a href=#167 id=167 data-nosnippet>167</a>		};
+<a href=#119 id=119 data-nosnippet>119</a>				<span class="kw">match </span>active_move.tuple[tape].split(<span class="kw-2">&amp;</span>part) {
+<a href=#120 id=120 data-nosnippet>120</a>					<span class="prelude-val">Some</span>(split) =&gt; next.extend([split.covered, split.uncovered]),
+<a href=#121 id=121 data-nosnippet>121</a>					<span class="prelude-val">None </span>=&gt; next.push(part),
+<a href=#122 id=122 data-nosnippet>122</a>				}
+<a href=#123 id=123 data-nosnippet>123</a>			}
+<a href=#124 id=124 data-nosnippet>124</a>
+<a href=#125 id=125 data-nosnippet>125</a>			parts = next;
+<a href=#126 id=126 data-nosnippet>126</a>		}
+<a href=#127 id=127 data-nosnippet>127</a>
+<a href=#128 id=128 data-nosnippet>128</a>		<span class="kw">let </span><span class="kw-2">mut </span>labels: Vec&lt;TapeLabel&gt; = parts.into_iter().map(TapeLabel::Set).collect();
+<a href=#129 id=129 data-nosnippet>129</a>		<span class="kw">let </span>padding = TapeLabel::Simple(Symbol::EPSILON);
+<a href=#130 id=130 data-nosnippet>130</a>
+<a href=#131 id=131 data-nosnippet>131</a>		<span class="comment">// A padded word that reaches no state never counts, so padding is a part only where a move reads it.
+<a href=#132 id=132 data-nosnippet>132</a>		</span><span class="kw">if </span>active
+<a href=#133 id=133 data-nosnippet>133</a>			.iter()
+<a href=#134 id=134 data-nosnippet>134</a>			.any(|active_move| active_move.tuple[tape].intersects(<span class="kw-2">&amp;</span>padding))
+<a href=#135 id=135 data-nosnippet>135</a>		{
+<a href=#136 id=136 data-nosnippet>136</a>			labels.push(padding);
+<a href=#137 id=137 data-nosnippet>137</a>		}
+<a href=#138 id=138 data-nosnippet>138</a>
+<a href=#139 id=139 data-nosnippet>139</a>		<span class="kw">for </span>label <span class="kw">in </span>labels {
+<a href=#140 id=140 data-nosnippet>140</a>			<span class="kw">let </span>next: Vec&lt;BranchMove&lt;<span class="lifetime">'_</span>&gt;&gt; = active
+<a href=#141 id=141 data-nosnippet>141</a>				.iter()
+<a href=#142 id=142 data-nosnippet>142</a>				.filter(|active_move| active_move.tuple[tape].intersects(<span class="kw-2">&amp;</span>label))
+<a href=#143 id=143 data-nosnippet>143</a>				.copied()
+<a href=#144 id=144 data-nosnippet>144</a>				.collect();
+<a href=#145 id=145 data-nosnippet>145</a>			region[tape] = label;
+<a href=#146 id=146 data-nosnippet>146</a>			deep(|| <span class="self">self</span>.subset_region(node, region, <span class="kw-2">&amp;</span>next, tape + <span class="number">1</span>, start, post))<span class="question-mark">?</span>;
+<a href=#147 id=147 data-nosnippet>147</a>			<span class="kw">if </span><span class="self">self</span>.budget.passed() {
+<a href=#148 id=148 data-nosnippet>148</a>				<span class="kw">break</span>;
+<a href=#149 id=149 data-nosnippet>149</a>			}
+<a href=#150 id=150 data-nosnippet>150</a>		}
+<a href=#151 id=151 data-nosnippet>151</a>
+<a href=#152 id=152 data-nosnippet>152</a>		<span class="prelude-val">Ok</span>(())
+<a href=#153 id=153 data-nosnippet>153</a>	}
+<a href=#154 id=154 data-nosnippet>154</a>
+<a href=#155 id=155 data-nosnippet>155</a>	<span class="doccomment">/// The set of `members`, minimized per branch, and whether a member accepts.
+<a href=#156 id=156 data-nosnippet>156</a>	</span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>subset_target(
+<a href=#157 id=157 data-nosnippet>157</a>		<span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#158 id=158 data-nosnippet>158</a>		node: ExecId,
+<a href=#159 id=159 data-nosnippet>159</a>		<span class="kw-2">mut </span>members: Vec&lt;(u32, Target)&gt;,
+<a href=#160 id=160 data-nosnippet>160</a>	) -&gt; Target {
+<a href=#161 id=161 data-nosnippet>161</a>		<span class="kw">let </span>Op::Subset(branches) = <span class="self">self</span>.exec.nodes[node].op.clone() <span class="kw">else </span>{
+<a href=#162 id=162 data-nosnippet>162</a>			<span class="macro">unreachable!</span>(<span class="string">"only a subset builds sets of tagged states"</span>)
+<a href=#163 id=163 data-nosnippet>163</a>		};
+<a href=#164 id=164 data-nosnippet>164</a>
+<a href=#165 id=165 data-nosnippet>165</a>		members.sort_unstable_by_key(|<span class="kw-2">&amp;</span>(branch, member)| (branch, member.state));
+<a href=#166 id=166 data-nosnippet>166</a>		<span class="kw">let </span><span class="kw-2">mut </span>accepting = BitSet::new();
+<a href=#167 id=167 data-nosnippet>167</a>		<span class="kw">let </span><span class="kw-2">mut </span>tagged = Vec::with_capacity(members.len());
 <a href=#168 id=168 data-nosnippet>168</a>
-<a href=#169 id=169 data-nosnippet>169</a>		members.sort_unstable_by_key(|<span class="kw-2">&amp;</span>(branch, member)| (branch, member.state));
-<a href=#170 id=170 data-nosnippet>170</a>		<span class="kw">let </span><span class="kw-2">mut </span>accepting = BitSet::new();
-<a href=#171 id=171 data-nosnippet>171</a>		<span class="kw">let </span><span class="kw-2">mut </span>tagged = Vec::with_capacity(members.len());
-<a href=#172 id=172 data-nosnippet>172</a>
-<a href=#173 id=173 data-nosnippet>173</a>		<span class="kw">for </span>group <span class="kw">in </span>members.chunk_by(|lhs, rhs| lhs.<span class="number">0 </span>== rhs.<span class="number">0</span>) {
-<a href=#174 id=174 data-nosnippet>174</a>			<span class="kw">let </span>branch = group[<span class="number">0</span>].<span class="number">0</span>;
-<a href=#175 id=175 data-nosnippet>175</a>			<span class="kw">if </span>group.iter().any(|(<span class="kw">_</span>, member)| member.accepting) {
-<a href=#176 id=176 data-nosnippet>176</a>				accepting.insert(branch <span class="kw">as </span>usize);
-<a href=#177 id=177 data-nosnippet>177</a>			}
-<a href=#178 id=178 data-nosnippet>178</a>
-<a href=#179 id=179 data-nosnippet>179</a>			<span class="comment">// Within the branch only, as a state below one of another branch still decides its own branch.
-<a href=#180 id=180 data-nosnippet>180</a>			</span><span class="kw">let </span><span class="kw-2">mut </span>states: Vec&lt;StateId&gt; = group.iter().map(|(<span class="kw">_</span>, member)| member.state).collect();
-<a href=#181 id=181 data-nosnippet>181</a>			<span class="self">self</span>.subsumption.minimize(
-<a href=#182 id=182 data-nosnippet>182</a>				<span class="kw-2">&amp;</span><span class="self">self</span>.exec,
-<a href=#183 id=183 data-nosnippet>183</a>				<span class="kw-2">&amp;</span><span class="self">self</span>.stores,
-<a href=#184 id=184 data-nosnippet>184</a>				branches[branch <span class="kw">as </span>usize],
-<a href=#185 id=185 data-nosnippet>185</a>				<span class="kw-2">&amp;mut </span>states,
-<a href=#186 id=186 data-nosnippet>186</a>			);
-<a href=#187 id=187 data-nosnippet>187</a>			tagged.extend(states.into_iter().map(|state| Tagged { branch, state }));
-<a href=#188 id=188 data-nosnippet>188</a>		}
-<a href=#189 id=189 data-nosnippet>189</a>
-<a href=#190 id=190 data-nosnippet>190</a>		<span class="kw">let </span>accepts = !accepting.is_empty();
-<a href=#191 id=191 data-nosnippet>191</a>		<span class="kw">let </span>state = <span class="self">self</span>.stores[node].intern_subset(<span class="kw-2">&amp;</span>tagged, accepting);
-<a href=#192 id=192 data-nosnippet>192</a>
-<a href=#193 id=193 data-nosnippet>193</a>		Target {
-<a href=#194 id=194 data-nosnippet>194</a>			state,
-<a href=#195 id=195 data-nosnippet>195</a>			accepting: accepts,
-<a href=#196 id=196 data-nosnippet>196</a>		}
-<a href=#197 id=197 data-nosnippet>197</a>	}
-<a href=#198 id=198 data-nosnippet>198</a>}
-<a href=#199 id=199 data-nosnippet>199</a>
-<a href=#200 id=200 data-nosnippet>200</a><span class="doccomment">/// The moves of one tape, those of a branch to the same state as one, apart from padding.
-<a href=#201 id=201 data-nosnippet>201</a></span><span class="kw">fn </span>merge&lt;<span class="lifetime">'p</span>&gt;(
-<a href=#202 id=202 data-nosnippet>202</a>	moves: <span class="kw">impl </span>Iterator&lt;Item = (u32, <span class="kw-2">&amp;</span><span class="lifetime">'p </span>[TapeLabel], Target)&gt;,
-<a href=#203 id=203 data-nosnippet>203</a>) -&gt; Vec&lt;(u32, [TapeLabel; <span class="number">1</span>], Target)&gt; {
-<a href=#204 id=204 data-nosnippet>204</a>	<span class="kw">let </span><span class="kw-2">mut </span>merged: Vec&lt;(u32, [TapeLabel; <span class="number">1</span>], Target)&gt; = Vec::new();
-<a href=#205 id=205 data-nosnippet>205</a>	<span class="comment">// The symbols of each, `None` once one reads the wildcard.
-<a href=#206 id=206 data-nosnippet>206</a>	</span><span class="kw">let </span><span class="kw-2">mut </span>letters: FxHashMap&lt;Tagged, (<span class="prelude-ty">Option</span>&lt;Vec&lt;Symbol&gt;&gt;, bool)&gt; = FxHashMap::default();
+<a href=#169 id=169 data-nosnippet>169</a>		<span class="kw">for </span>group <span class="kw">in </span>members.chunk_by(|lhs, rhs| lhs.<span class="number">0 </span>== rhs.<span class="number">0</span>) {
+<a href=#170 id=170 data-nosnippet>170</a>			<span class="kw">let </span>branch = group[<span class="number">0</span>].<span class="number">0</span>;
+<a href=#171 id=171 data-nosnippet>171</a>			<span class="kw">if </span>group.iter().any(|(<span class="kw">_</span>, member)| member.accepting) {
+<a href=#172 id=172 data-nosnippet>172</a>				accepting.insert(branch <span class="kw">as </span>usize);
+<a href=#173 id=173 data-nosnippet>173</a>			}
+<a href=#174 id=174 data-nosnippet>174</a>
+<a href=#175 id=175 data-nosnippet>175</a>			<span class="comment">// Within the branch only, as a state below one of another branch still decides its own branch.
+<a href=#176 id=176 data-nosnippet>176</a>			</span><span class="kw">let </span><span class="kw-2">mut </span>states: Vec&lt;StateId&gt; = group.iter().map(|(<span class="kw">_</span>, member)| member.state).collect();
+<a href=#177 id=177 data-nosnippet>177</a>			<span class="self">self</span>.subsumption.minimize(
+<a href=#178 id=178 data-nosnippet>178</a>				<span class="kw-2">&amp;</span><span class="self">self</span>.exec,
+<a href=#179 id=179 data-nosnippet>179</a>				<span class="kw-2">&amp;</span><span class="self">self</span>.stores,
+<a href=#180 id=180 data-nosnippet>180</a>				branches[branch <span class="kw">as </span>usize],
+<a href=#181 id=181 data-nosnippet>181</a>				<span class="kw-2">&amp;mut </span>states,
+<a href=#182 id=182 data-nosnippet>182</a>			);
+<a href=#183 id=183 data-nosnippet>183</a>			tagged.extend(states.into_iter().map(|state| Tagged { branch, state }));
+<a href=#184 id=184 data-nosnippet>184</a>		}
+<a href=#185 id=185 data-nosnippet>185</a>
+<a href=#186 id=186 data-nosnippet>186</a>		<span class="kw">let </span>accepts = !accepting.is_empty();
+<a href=#187 id=187 data-nosnippet>187</a>		<span class="kw">let </span>state = <span class="self">self</span>.stores[node].intern_subset(<span class="kw-2">&amp;</span>tagged, accepting);
+<a href=#188 id=188 data-nosnippet>188</a>
+<a href=#189 id=189 data-nosnippet>189</a>		Target {
+<a href=#190 id=190 data-nosnippet>190</a>			state,
+<a href=#191 id=191 data-nosnippet>191</a>			accepting: accepts,
+<a href=#192 id=192 data-nosnippet>192</a>		}
+<a href=#193 id=193 data-nosnippet>193</a>	}
+<a href=#194 id=194 data-nosnippet>194</a>}
+<a href=#195 id=195 data-nosnippet>195</a>
+<a href=#196 id=196 data-nosnippet>196</a><span class="doccomment">/// The moves of one tape, those of a branch to the same state as one, apart from padding.
+<a href=#197 id=197 data-nosnippet>197</a></span><span class="kw">fn </span>merge&lt;<span class="lifetime">'p</span>&gt;(
+<a href=#198 id=198 data-nosnippet>198</a>	moves: <span class="kw">impl </span>Iterator&lt;Item = (u32, <span class="kw-2">&amp;</span><span class="lifetime">'p </span>[TapeLabel], Target)&gt;,
+<a href=#199 id=199 data-nosnippet>199</a>) -&gt; Vec&lt;(u32, [TapeLabel; <span class="number">1</span>], Target)&gt; {
+<a href=#200 id=200 data-nosnippet>200</a>	<span class="kw">let </span><span class="kw-2">mut </span>merged: Vec&lt;(u32, [TapeLabel; <span class="number">1</span>], Target)&gt; = Vec::new();
+<a href=#201 id=201 data-nosnippet>201</a>	<span class="comment">// The symbols of each, `None` once one reads the wildcard.
+<a href=#202 id=202 data-nosnippet>202</a>	</span><span class="kw">let </span><span class="kw-2">mut </span>letters: FxHashMap&lt;Tagged, (<span class="prelude-ty">Option</span>&lt;Vec&lt;Symbol&gt;&gt;, bool)&gt; = FxHashMap::default();
+<a href=#203 id=203 data-nosnippet>203</a>
+<a href=#204 id=204 data-nosnippet>204</a>	<span class="kw">for </span>(branch, tuple, target) <span class="kw">in </span>moves {
+<a href=#205 id=205 data-nosnippet>205</a>		<span class="kw">if </span>tuple[<span class="number">0</span>] == TapeLabel::Simple(Symbol::EPSILON) {
+<a href=#206 id=206 data-nosnippet>206</a>			merged.push((branch, [tuple[<span class="number">0</span>].clone()], target));
 <a href=#207 id=207 data-nosnippet>207</a>
-<a href=#208 id=208 data-nosnippet>208</a>	<span class="kw">for </span>(branch, tuple, target) <span class="kw">in </span>moves {
-<a href=#209 id=209 data-nosnippet>209</a>		<span class="kw">if </span>tuple[<span class="number">0</span>] == TapeLabel::Simple(Symbol::EPSILON) {
-<a href=#210 id=210 data-nosnippet>210</a>			merged.push((branch, [tuple[<span class="number">0</span>].clone()], target));
-<a href=#211 id=211 data-nosnippet>211</a>
-<a href=#212 id=212 data-nosnippet>212</a>			<span class="kw">continue</span>;
-<a href=#213 id=213 data-nosnippet>213</a>		}
-<a href=#214 id=214 data-nosnippet>214</a>
-<a href=#215 id=215 data-nosnippet>215</a>		<span class="kw">let </span>(symbols, <span class="kw">_</span>) = letters
-<a href=#216 id=216 data-nosnippet>216</a>			.entry(Tagged {
-<a href=#217 id=217 data-nosnippet>217</a>				branch,
-<a href=#218 id=218 data-nosnippet>218</a>				state: target.state,
-<a href=#219 id=219 data-nosnippet>219</a>			})
-<a href=#220 id=220 data-nosnippet>220</a>			.or_insert((<span class="prelude-val">Some</span>(Vec::new()), target.accepting));
-<a href=#221 id=221 data-nosnippet>221</a>
-<a href=#222 id=222 data-nosnippet>222</a>		<span class="kw">match </span>(<span class="kw-2">&amp;</span>tuple[<span class="number">0</span>], symbols.as_mut()) {
-<a href=#223 id=223 data-nosnippet>223</a>			(<span class="kw">_</span>, <span class="prelude-val">None</span>) | (TapeLabel::Simple(Symbol::ANY), <span class="kw">_</span>) =&gt; <span class="kw-2">*</span>symbols = <span class="prelude-val">None</span>,
-<a href=#224 id=224 data-nosnippet>224</a>			(TapeLabel::Simple(symbol), <span class="prelude-val">Some</span>(symbols)) =&gt; symbols.push(<span class="kw-2">*</span>symbol),
-<a href=#225 id=225 data-nosnippet>225</a>			(TapeLabel::Set(set), <span class="prelude-val">Some</span>(symbols)) =&gt; symbols.extend_from_slice(set),
-<a href=#226 id=226 data-nosnippet>226</a>		}
-<a href=#227 id=227 data-nosnippet>227</a>	}
-<a href=#228 id=228 data-nosnippet>228</a>
-<a href=#229 id=229 data-nosnippet>229</a>	merged.extend(letters.into_iter().map(|(member, (symbols, accepting))| {
-<a href=#230 id=230 data-nosnippet>230</a>		<span class="kw">let </span>label = symbols.map_or(TapeLabel::Simple(Symbol::ANY), |<span class="kw-2">mut </span>symbols| {
-<a href=#231 id=231 data-nosnippet>231</a>			symbols.sort_unstable();
-<a href=#232 id=232 data-nosnippet>232</a>			symbols.dedup();
-<a href=#233 id=233 data-nosnippet>233</a>
-<a href=#234 id=234 data-nosnippet>234</a>			TapeLabel::Set(symbols.into())
-<a href=#235 id=235 data-nosnippet>235</a>		});
-<a href=#236 id=236 data-nosnippet>236</a>		<span class="kw">let </span>target = Target {
-<a href=#237 id=237 data-nosnippet>237</a>			state: member.state,
-<a href=#238 id=238 data-nosnippet>238</a>			accepting,
-<a href=#239 id=239 data-nosnippet>239</a>		};
-<a href=#240 id=240 data-nosnippet>240</a>
-<a href=#241 id=241 data-nosnippet>241</a>		(member.branch, [label], target)
-<a href=#242 id=242 data-nosnippet>242</a>	}));
-<a href=#243 id=243 data-nosnippet>243</a>
-<a href=#244 id=244 data-nosnippet>244</a>	merged
-<a href=#245 id=245 data-nosnippet>245</a>}
+<a href=#208 id=208 data-nosnippet>208</a>			<span class="kw">continue</span>;
+<a href=#209 id=209 data-nosnippet>209</a>		}
+<a href=#210 id=210 data-nosnippet>210</a>
+<a href=#211 id=211 data-nosnippet>211</a>		<span class="kw">let </span>(symbols, <span class="kw">_</span>) = letters
+<a href=#212 id=212 data-nosnippet>212</a>			.entry(Tagged {
+<a href=#213 id=213 data-nosnippet>213</a>				branch,
+<a href=#214 id=214 data-nosnippet>214</a>				state: target.state,
+<a href=#215 id=215 data-nosnippet>215</a>			})
+<a href=#216 id=216 data-nosnippet>216</a>			.or_insert((<span class="prelude-val">Some</span>(Vec::new()), target.accepting));
+<a href=#217 id=217 data-nosnippet>217</a>
+<a href=#218 id=218 data-nosnippet>218</a>		<span class="kw">match </span>(<span class="kw-2">&amp;</span>tuple[<span class="number">0</span>], symbols.as_mut()) {
+<a href=#219 id=219 data-nosnippet>219</a>			(<span class="kw">_</span>, <span class="prelude-val">None</span>) | (TapeLabel::Simple(Symbol::ANY), <span class="kw">_</span>) =&gt; <span class="kw-2">*</span>symbols = <span class="prelude-val">None</span>,
+<a href=#220 id=220 data-nosnippet>220</a>			(TapeLabel::Simple(symbol), <span class="prelude-val">Some</span>(symbols)) =&gt; symbols.push(<span class="kw-2">*</span>symbol),
+<a href=#221 id=221 data-nosnippet>221</a>			(TapeLabel::Set(set), <span class="prelude-val">Some</span>(symbols)) =&gt; symbols.extend_from_slice(set),
+<a href=#222 id=222 data-nosnippet>222</a>		}
+<a href=#223 id=223 data-nosnippet>223</a>	}
+<a href=#224 id=224 data-nosnippet>224</a>
+<a href=#225 id=225 data-nosnippet>225</a>	merged.extend(letters.into_iter().map(|(member, (symbols, accepting))| {
+<a href=#226 id=226 data-nosnippet>226</a>		<span class="kw">let </span>label = symbols.map_or(TapeLabel::Simple(Symbol::ANY), |<span class="kw-2">mut </span>symbols| {
+<a href=#227 id=227 data-nosnippet>227</a>			symbols.sort_unstable();
+<a href=#228 id=228 data-nosnippet>228</a>			symbols.dedup();
+<a href=#229 id=229 data-nosnippet>229</a>
+<a href=#230 id=230 data-nosnippet>230</a>			TapeLabel::Set(symbols.into())
+<a href=#231 id=231 data-nosnippet>231</a>		});
+<a href=#232 id=232 data-nosnippet>232</a>		<span class="kw">let </span>target = Target {
+<a href=#233 id=233 data-nosnippet>233</a>			state: member.state,
+<a href=#234 id=234 data-nosnippet>234</a>			accepting,
+<a href=#235 id=235 data-nosnippet>235</a>		};
+<a href=#236 id=236 data-nosnippet>236</a>
+<a href=#237 id=237 data-nosnippet>237</a>		(member.branch, [label], target)
+<a href=#238 id=238 data-nosnippet>238</a>	}));
+<a href=#239 id=239 data-nosnippet>239</a>
+<a href=#240 id=240 data-nosnippet>240</a>	merged
+<a href=#241 id=241 data-nosnippet>241</a>}
 </code></pre></div></section></main></body></html>
