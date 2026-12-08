@@ -75,6 +75,7 @@ const OPTIONS: &[&str] = &[
 	"optimize",
 	"produce-witnesses",
 	"time-operations",
+	"time-repeat",
 	"trace",
 ];
 
@@ -93,6 +94,11 @@ pub(crate) const RECUR_OUTSIDE: &str =
 /// Why a `recur` is not the last thing its loop body evaluates.
 pub(crate) const RECUR_NOT_LAST: &str = "'recur' must be the last thing a loop body evaluates";
 
+/// Why a `:time-repeat` value is an error.
+pub(crate) fn time_repeat_message(value: &str) -> String {
+	format!("unknown :time-repeat '{value}'; expected \"once\" or \"auto\"")
+}
+
 /// Operations a portable core script may call; `script-language.md`, "Portable core".
 const CORE_OPERATIONS: &[&str] = &[
 	"nfa:load",
@@ -106,11 +112,43 @@ const CORE_OPERATIONS: &[&str] = &[
 	"nfa:included?",
 	"nfa:equivalent?",
 	"nfa:universal?",
+	"nfa:trim",
+	"nfa:number-of-states",
+	"nfa:number-of-transitions",
+	"nft:load",
+	"nft:compose",
+	"nft:apply",
+	"nft:project-to",
+	"nft:project-out",
+	"nft:invert-levels",
+	"nft:trim",
+	"nft:union-nondeterministic",
+	"nft:concatenate",
+	"nft:language-empty?",
+	"nft:to-nfa",
+	"nft:number-of-states",
+	"nft:number-of-transitions",
 	"script-alphabet",
+	"list",
+	"concat",
+	"to-string",
+	"not",
+	"=",
+	"<",
+	"+",
+	"-",
+];
+
+/// Options a portable core script may set; `script-language.md`, "Portable core".
+const CORE_OPTIONS: &[&str] = &[
+	"alphabet",
+	"loops-and-recursion",
+	"time-operations",
+	"time-repeat",
 ];
 
 /// Sorts a portable core script may use; `script-language.md`, "Portable core".
-const CORE_SORTS: &[&str] = &["Nfa", "Alphabet", "Bool", "Int", "String"];
+const CORE_SORTS: &[&str] = &["Nfa", "Nft", "Alphabet", "Bool", "Int", "String"];
 
 pub(crate) const SIMPLE_SORTS: &[&str] = &[
 	"Nfa",
@@ -661,6 +699,12 @@ impl<'a> Checker<'a> {
 			self.reject_form(form, format!("unknown option ':{keyword}'"));
 			return;
 		}
+		if self.profile.core && !CORE_OPTIONS.contains(&keyword) {
+			self.reject_form(
+				form,
+				format!("the option ':{keyword}' is not in the portable core"),
+			);
+		}
 		match keyword {
 			"alphabet" => {
 				self.expect_sort(value, "String", form);
@@ -668,6 +712,14 @@ impl<'a> Checker<'a> {
 					&& !matches!(name.as_str(), "on-the-fly" | "bytes")
 				{
 					self.reject_form(form, format!("unknown alphabet '{name}'"));
+				}
+			}
+			"time-repeat" => {
+				self.expect_sort(value, "String", form);
+				if let Kind::String(name) = &value.node
+					&& !matches!(name.as_str(), "once" | "auto")
+				{
+					self.reject_form(form, time_repeat_message(name));
 				}
 			}
 			"produce-witnesses" | "time-operations" | "optimize" | "trace" => {
@@ -960,7 +1012,7 @@ impl<'a> Checker<'a> {
 				self.core_form("get-option", expression);
 				if OPTIONS.contains(&keyword.as_str()) && keyword != "default" {
 					Some(
-						if keyword == "alphabet" {
+						if matches!(keyword.as_str(), "alphabet" | "time-repeat") {
 							"String"
 						} else {
 							"Bool"
@@ -1721,7 +1773,6 @@ fn core_call(name: &str) -> bool {
 /// The name of a directive outside of the portable core.
 fn outside_core(form: &FormKind) -> Option<&'static str> {
 	match form {
-		FormKind::Parameter { .. } => Some("declare-param"),
 		FormKind::Push => Some("push"),
 		FormKind::Pop => Some("pop"),
 		FormKind::Reset => Some("reset"),

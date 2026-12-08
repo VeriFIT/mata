@@ -1416,8 +1416,8 @@ intersection: 0.0481
 emptiness: 0.0007
 ```
 
-- A record is a line `label: seconds`, measured with a monotonic clock, with six fractional digits. This is the format
-  the benchmark binaries in `tests-integration/src/` print today.
+- A record is a line `label: seconds`, measured with a monotonic clock, with six fractional digits, or nine under
+  `:time-repeat "auto"`. This is the format the benchmark binaries in `tests-integration/src/` print today.
 - Every record of a run has its own label: a reader of the records, such as `pycobench`, keys them by label, so a label
   printed twice is an error. A `time` form that is evaluated several times needs a label that differs each time, as
   `(time (concat "round-" (to-string i)) …)`.
@@ -1425,18 +1425,33 @@ emptiness: 0.0007
 - `(set-option :time-operations true)` prints a record for every operation that is called, labelled by the name of
   the operation, without any `time` form in the script; a repeated operation gets `#2`, `#3`, … after its name. Set
   before the declarations, it also records their loading, as `parsing`, as the benchmark binaries do.
+- `(set-option :time-repeat "auto")` measures a short body more precisely. `time` evaluates its body once and times
+  it, as under `"once"`, the default; when that took less than 10 ms, it evaluates the body again in batches,
+  doubling the number of evaluations until one batch takes at least 10 ms, then runs 5 such batches, and the record
+  is the median time of one evaluation. Most transducer operations of the benchmarks take microseconds, which one
+  timed call printed with six fractional digits cannot measure; this is the rule of `bench::measure_auto` of the
+  benchmark harness, VeriFIT/nfa-program-parser, so that both report the same quantity. Only the first evaluation
+  prints: the evaluations after it print no records, `echo`, `print` or `check` output, no `:time-operations` records,
+  no `:trace` lines and no failed assertions, write no files, and take no labels. Only the outermost `time` repeats: a
+  `time` inside its body is evaluated once in every evaluation of the outer body, and its record, printed once, has
+  nine fractional digits too. Every evaluation after the first starts from the witness the first one started from,
+  and the run goes on from the state the first one left, so values never change and every evaluation computes the same
+  result; under `:optimize`, the body makes its calls every time, without the memo, and moves no named value. Standard
+  input can be read only once, so an evaluation after the first that reads it fails. When one fails, or names a symbol
+  of the script alphabet that the first did not, the record is the time of the first evaluation alone.
 
 ## Options {#options}
 
-| Option                 | Values                              | Meaning                                                 |
-| ---------------------- | ----------------------------------- | ------------------------------------------------------- |
-| `:alphabet`            | `"on-the-fly"` (default), `"bytes"` | The [script alphabet](@ref alphabets)                   |
-| `:default`             | Hint-only application               | Changes a hint default; see [Arguments](@ref arguments) |
-| `:produce-witnesses`   | `false` (default), `true`           | See [Witnesses](@ref witnesses)                         |
-| `:time-operations`     | `false` (default), `true`           | See [Timing](@ref timing)                               |
-| `:optimize`            | `false` (default), `true`           | See [Optimizer](@ref optimizer)                         |
-| `:trace`               | `false` (default), `true`           | Prints each library call and hints to standard error    |
-| `:loops-and-recursion` | `true` (default), `false`           | Enables [loops and recursion](@ref loops-and-recursion) |
+| Option                 | Values                              | Meaning                                              |
+| ---------------------- | ----------------------------------- | ---------------------------------------------------- |
+| `:alphabet`            | `"on-the-fly"` (default), `"bytes"` | The [script alphabet](@ref alphabets)                |
+| `:default`             | Hint-only application               | A hint default; see [Arguments](@ref arguments)      |
+| `:produce-witnesses`   | `false` (default), `true`           | See [Witnesses](@ref witnesses)                      |
+| `:time-operations`     | `false` (default), `true`           | See [Timing](@ref timing)                            |
+| `:time-repeat`         | `"once"` (default), `"auto"`        | See [Timing](@ref timing)                            |
+| `:optimize`            | `false` (default), `true`           | See [Optimizer](@ref optimizer)                      |
+| `:trace`               | `false` (default), `true`           | Prints each library call and hints to standard error |
+| `:loops-and-recursion` | `true` (default), `false`           | See [Loops and recursion](@ref loops-and-recursion)  |
 
 `set-info` attaches information that does not change evaluation; see [Script information](@ref script-information).
 
@@ -1515,18 +1530,26 @@ The `.emp` programs were interpreted by several automata libraries, to compare t
 header says `:profile core`, as `(mata-script "0.1.0" :profile core)`, promises to stay within a subset that another
 library can implement, and the checker rejects anything outside of it, before `check` reports and before `run` runs:
 
-- **Forms:** `declare-input`, `declare-inputs`, `define` of a value, `let`, `->`, `time`, `check`, `assert`, `print`,
-  `echo`, `set-option`, `set-info`; no defined functions, no `lambda`, no conditionals, and no loops or recursion:
-  `:loops-and-recursion` cannot be turned on.
-- **Sorts:** `Nfa`, `Alphabet`, `Bool`, `Int`, `String`, `(List T)`.
+- **Forms:** `declare-input`, `declare-inputs`, `declare-param`, `define` of a value, `let`, `->`, `time`, `check`,
+  `assert`, `print`, `echo`, `set-option`, `set-info`; no defined functions, no `lambda`, no conditionals, and no loops
+  or recursion: `:loops-and-recursion` cannot be turned on.
+- **Options:** `:alphabet`, `:time-repeat`, `:time-operations`, and `:loops-and-recursion` only as `false`.
+- **Sorts:** `Nfa`, `Nft`, `Alphabet`, `Bool`, `Int`, `String`, and `(List T)` of these, as `(List Nft)`.
 - **Operations:** `nfa:load`, `nfa:union-nondeterministic`, `nfa:intersection`, `nfa:complement`, `nfa:concatenate`,
-  `nfa:determinize`, `nfa:minimize`, `nfa:language-empty?`, `nfa:included?`, `nfa:equivalent?`, `nfa:universal?`,
-  `(script-alphabet)`, and the `list:` functions.
+  `nfa:determinize`, `nfa:minimize`, `nfa:trim`, `nfa:language-empty?`, `nfa:included?`, `nfa:equivalent?`,
+  `nfa:universal?`, `nfa:number-of-states`, `nfa:number-of-transitions`; `nft:load`, `nft:compose`, `nft:apply`,
+  `nft:project-to`, `nft:project-out`, `nft:invert-levels`, `nft:trim`, `nft:union-nondeterministic`,
+  `nft:concatenate`, `nft:language-empty?`, `nft:to-nfa`, `nft:number-of-states`, `nft:number-of-transitions`;
+  `(script-alphabet)`, the `list:` functions, and the core functions `list`, `concat`, `to-string`, `not`, `=`, `<`,
+  `+` and `-`.
 
 A script in the portable core is always guaranteed to [terminate](@ref termination).
 
-An interpreter for another library must reject an operation it does not have. It may ignore a hint it does not know,
-with a warning, because a hint only selects how a result is computed.
+The benchmark interpreters of VeriFIT/nfa-program-parser implement this core for OpenFst, foma, FAdo, VATA, awali, CUDD
+and MONA, so one benchmark script runs on mata and on each of them. An interpreter for another library may implement a
+subset of the core, as one without `list:map`, `list:fold` or `nfa:universal?`, but it must reject an operation it does
+not have, by its name, before it runs anything. It may ignore a hint it does not know, with a warning, because a hint
+only selects how a result is computed.
 
 ```scheme
 (mata-script "0.1.0" :profile core)          ; mata script check rejects anything outside of the core
@@ -1541,6 +1564,19 @@ with a warning, because a hint only selects how a result is computed.
 
 `mata script check` accepts the script and reports `termination: guaranteed`. Adding `(define (f x) x)` makes it
 report `a portable core script cannot define a function`.
+
+A transducer benchmark in the core, in the form the benchmark interpreters run, measures one composition of the two
+transducers it is given and reports its result:
+
+```scheme
+(mata-script "0.1.0" :profile core :requires (transducers))
+(set-option :time-repeat "auto")
+(declare-input lhs Nft)
+(declare-input rhs Nft)
+(define result (time "operation" (nft:compose lhs rhs)))
+(check "result" (nft:language-empty? result))
+(echo (concat "states: " (to-string (nft:number-of-states result))))
+```
 
 (script-information)=
 

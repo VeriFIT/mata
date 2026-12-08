@@ -139,12 +139,31 @@ impl From<bool> for Switch {
 	}
 }
 
+/// How many times `(time …)` evaluates its body: `:time-repeat`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum TimeRepeat {
+	#[default]
+	Once,
+	/// Again, in batches, when one evaluation is too short to measure.
+	Auto,
+}
+
+impl TimeRepeat {
+	fn name(self) -> &'static str {
+		match self {
+			TimeRepeat::Once => "once",
+			TimeRepeat::Auto => "auto",
+		}
+	}
+}
+
 /// The script options that change how operations behave.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Options {
 	pub(crate) bytes_alphabet: Switch,
 	pub(crate) produce_witnesses: Switch,
 	pub(crate) time_operations: Switch,
+	pub(crate) time_repeat: TimeRepeat,
 	pub(crate) optimize: Switch,
 	pub(crate) trace: Switch,
 }
@@ -210,6 +229,14 @@ pub(crate) struct Engine {
 	pub(crate) call_parameters: Vec<(String, Value)>,
 	/// Labels of the records printed so far; a label is printed once.
 	labels: std::collections::HashSet<String>,
+	/// Set while `time` evaluates its body again: nothing is printed and no label is taken.
+	muted: Switch,
+	/// Set inside a `time` body that `:time-repeat "auto"` may evaluate again: names keep their values and
+	/// the memo of `:optimize` is skipped, so every evaluation makes the same calls.
+	repeatable: Switch,
+	/// The labels of the `time` forms that evaluated their body again.
+	#[cfg(test)]
+	repeated_labels: Vec<String>,
 	/// The form being evaluated, so that a failure at run time names its place.
 	pub(crate) place: Option<(usize, usize)>,
 	/// `:loops-and-recursion` is on, for the whole file: `pop` and `reset` keep it.
@@ -296,6 +323,10 @@ impl Engine {
 			hints: Vec::new(),
 			call_parameters: Vec::new(),
 			labels: std::collections::HashSet::new(),
+			muted: Switch::Off,
+			repeatable: Switch::Off,
+			#[cfg(test)]
+			repeated_labels: Vec::new(),
 			place: None,
 			loops_and_recursion: Switch::On,
 			options_open: Switch::On,
@@ -331,6 +362,9 @@ impl Engine {
 	/// The output file cannot be written.
 	pub(crate) fn emit(&mut self, text: &str) -> Result<(), Error> {
 		use std::io::Write as _;
+		if self.muted.on() {
+			return Ok(());
+		}
 		match &mut self.sink {
 			Sink::Stdout => crate::write_stdout(text),
 			Sink::File(file) => file
@@ -352,7 +386,8 @@ impl Engine {
 				"the record label {label:?} spans lines"
 			)));
 		}
-		if !self.labels.insert(label.to_owned()) {
+		// A repeated evaluation prints nothing, and its labels are those the first one took.
+		if !self.muted.on() && !self.labels.insert(label.to_owned()) {
 			return Err(Error::plain(format!(
 				"the record label '{label}' is already printed; give each record its own label"
 			)));
@@ -360,8 +395,16 @@ impl Engine {
 		Ok(format!("{label}: {value}\n"))
 	}
 
+	/// Whether `time` is evaluating its body again, whose output, files included, is not written.
+	pub(crate) fn muted(&self) -> bool {
+		self.muted.on()
+	}
+
 	/// Records a failed assertion and reports its place on standard error.
 	pub(crate) fn fail_assertion(&mut self) {
+		if self.muted.on() {
+			return;
+		}
 		self.assertions_failed = Switch::On;
 		match self.place {
 			Some((line, column)) => eprintln!("mata: assertion failed at {line}:{column}"),
@@ -704,6 +747,14 @@ impl Engine {
 				self.options.time_operations =
 					Switch::from(as_bool(&value).map_err(|e| form.at(e.clone()))?);
 			}
+			"time-repeat" => {
+				let name = as_string(&value).map_err(|e| form.at(e.clone()))?;
+				self.options.time_repeat = match name.as_str() {
+					"once" => TimeRepeat::Once,
+					"auto" => TimeRepeat::Auto,
+					_ => return Err(form.at(crate::check::time_repeat_message(&name))),
+				};
+			}
 			"optimize" => {
 				self.options.optimize =
 					Switch::from(as_bool(&value).map_err(|e| form.at(e.clone()))?);
@@ -767,6 +818,7 @@ impl Engine {
 			}),
 			"produce-witnesses" => Value::Bool(self.options.produce_witnesses.on()),
 			"time-operations" => Value::Bool(self.options.time_operations.on()),
+			"time-repeat" => Value::String(self.options.time_repeat.name().into()),
 			"optimize" => Value::Bool(self.options.optimize.on()),
 			"trace" => Value::Bool(self.options.trace.on()),
 			"loops-and-recursion" => Value::Bool(self.loops_and_recursion.on()),
@@ -791,6 +843,7 @@ impl Engine {
 				// Dropping the name at the last use of its value lets an operation change the value in
 				// place. An operation stays bound, as the optimizer calls some by name.
 				let last = self.options.optimize.on()
+					&& !self.repeatable.on()
 					&& self.plan.is_last_use(expression)
 					&& crate::ops::operation(name).is_none();
 				if last {
@@ -1040,14 +1093,105 @@ impl Engine {
 		let Value::String(label) = self.evaluate(&parts[0])? else {
 			return Err(parts[0].at("the time label must be a String".into()));
 		};
-		let started = Instant::now();
-		let value = self.evaluate_sequence(&parts[1..])?;
-		let seconds = format!("{:.6}", started.elapsed().as_secs_f64());
+		let auto = self.options.time_repeat == TimeRepeat::Auto;
+		// Only the outermost `time` repeats: a nested one is evaluated once in each evaluation of the
+		// outer body, so that its own batches stay out of the outer measurement.
+		let repeat = auto && !self.repeatable.on();
+		let outer = self.repeatable;
+		if auto {
+			self.repeatable = Switch::On;
+		}
+		let measured = self.measure(&parts[1..], auto, repeat);
+		self.repeatable = outer;
+		let (value, seconds, repeated) = measured?;
+		#[cfg(test)]
+		if repeated {
+			self.repeated_labels.push(label.clone());
+		}
+		#[cfg(not(test))]
+		let _ = repeated;
 		let line = self
 			.record(&label, &seconds)
 			.map_err(|error| parts[0].at(error.message))?;
 		self.emit(&line)?;
 		Ok(value)
+	}
+
+	/// Evaluates `body` and returns its value, its seconds, with nine fractional digits under `auto`,
+	/// and whether it was evaluated again. With `repeat`, a body that takes less than 10 ms is evaluated
+	/// again, as `bench::measure_auto` of the benchmark harness does, and the seconds are those of one
+	/// evaluation.
+	fn measure(
+		&mut self,
+		body: &[Expr],
+		auto: bool,
+		repeat: bool,
+	) -> Result<(Value, String, bool), Error> {
+		const MIN_BATCH: Duration = Duration::from_millis(10);
+		let witness = self.last_witness.clone();
+		let started = Instant::now();
+		let value = self.evaluate_sequence(body)?;
+		let mut elapsed = started.elapsed();
+		if !auto {
+			return Ok((value, format!("{:.6}", elapsed.as_secs_f64()), false));
+		}
+		// A `recur` on its way to its loop cannot be evaluated again.
+		let repeated = repeat && elapsed < MIN_BATCH && self.recur.is_none();
+		if repeated {
+			// Every repetition starts from the witness the first evaluation started from, and the run
+			// goes on from what the first one left.
+			let after = self.last_witness.clone();
+			let alphabet = self.script_alphabet.clone();
+			self.muted = Switch::On;
+			let times = self.repeated(body, witness.as_ref(), MIN_BATCH);
+			self.muted = Switch::Off;
+			self.last_witness = after;
+			self.recur = None;
+			// A repetition that failed, as one that reads standard input does, or that named a symbol
+			// the first evaluation did not, went another way: the first evaluation is the measurement.
+			if self.script_alphabet.len() != alphabet.len() {
+				self.script_alphabet = alphabet;
+			} else if let Ok(time) = times {
+				elapsed = time;
+			}
+		}
+		Ok((value, format!("{:.9}", elapsed.as_secs_f64()), repeated))
+	}
+
+	/// The median time of one evaluation of `body` from `witness` in 5 batches of evaluations, doubled
+	/// from one until a batch takes `min_batch`.
+	fn repeated(
+		&mut self,
+		body: &[Expr],
+		witness: Option<&Value>,
+		min_batch: Duration,
+	) -> Result<Duration, Error> {
+		const BATCHES: usize = 5;
+		const MAX_EVALUATIONS: u32 = 1 << 24;
+		let mut evaluations = 1;
+		while evaluations < MAX_EVALUATIONS && self.batch(body, witness, evaluations)? < min_batch {
+			evaluations *= 2;
+		}
+		let mut times = [Duration::ZERO; BATCHES];
+		for time in &mut times {
+			*time = self.batch(body, witness, evaluations)? / evaluations;
+		}
+		times.sort_unstable();
+		Ok(times[BATCHES / 2])
+	}
+
+	fn batch(
+		&mut self,
+		body: &[Expr],
+		witness: Option<&Value>,
+		evaluations: u32,
+	) -> Result<Duration, Error> {
+		let started = Instant::now();
+		for _ in 0..evaluations {
+			self.last_witness = witness.cloned();
+			self.evaluate_sequence(body)?;
+		}
+		Ok(started.elapsed())
 	}
 
 	/// `(lazy:stats label check)`: runs the check and prints the records of its statistics.
@@ -1340,7 +1484,9 @@ impl Engine {
 		}
 		// A decision whose witness is wanted makes a real call, so that the library stores a witness.
 		let wants_witness = self.witness_requested.on() || self.options.produce_witnesses.on();
-		let remembered = self.options.optimize.on() && !(wants_witness && name.ends_with('?'));
+		let remembered = self.options.optimize.on()
+			&& !self.repeatable.on()
+			&& !(wants_witness && name.ends_with('?'));
 		let key = if remembered {
 			crate::optimize::Memo::key(
 				name,
@@ -1380,6 +1526,10 @@ impl Engine {
 	/// Reports one library call and its effective hints on standard error, as `:trace` asks.
 	fn trace(&self, name: &str, hints: &[(String, String)]) {
 		use std::fmt::Write as _;
+
+		if self.muted.on() {
+			return;
+		}
 
 		let mut line = format!("mata: trace: {name}");
 		for (key, value) in self.defaults_of(name) {
@@ -1585,6 +1735,10 @@ impl Engine {
 	/// input, as on the command line.
 	fn read_script_path(&self, path: &str) -> Result<String, Error> {
 		if path == "-" {
+			// Standard input is read once: a repetition of `time` that would read it again fails.
+			if self.muted.on() {
+				return Err(Error::plain("standard input is already read".into()));
+			}
 			return read_text(path);
 		}
 		read_text(&self.resolve_path(path).to_string_lossy())
@@ -2163,4 +2317,39 @@ fn native(name: &str) -> Value {
 	Value::Function(Rc::new(Function::Native {
 		name: name.to_owned(),
 	}))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn under_time_repeat_auto_only_the_outermost_time_form_repeats() {
+		// A nested form that repeated itself would take its batches into the outer measurement.
+		let path =
+			std::env::temp_dir().join(format!("mata-cli-time-repeat-{}", std::process::id()));
+		let mut engine = Engine::new();
+		engine.sink = Sink::File(std::io::BufWriter::new(
+			fs::File::create(&path).expect("an output file"),
+		));
+		let forms = crate::ast::parse(
+			"(set-option :time-repeat \"auto\")\n(time \"outer\" (time \"inner\" (+ 1 1)))",
+		)
+		.expect("a script");
+		let run = engine.execute(&forms);
+		engine.sink = Sink::Stdout;
+		let output = fs::read_to_string(&path).expect("the output");
+		let _ = fs::remove_file(&path);
+		run.expect("a run");
+		assert!(
+			!engine.repeated_labels.iter().any(|label| label == "inner"),
+			"{:?}",
+			engine.repeated_labels
+		);
+		let labels: Vec<&str> = output
+			.lines()
+			.map(|line| line.split_once(": ").expect("a record").0)
+			.collect();
+		assert_eq!(labels, ["inner", "outer"]);
+	}
 }

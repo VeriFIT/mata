@@ -454,6 +454,170 @@ fn a_timing_record_has_the_label_and_six_fractional_digits() {
 	assert!(fraction.chars().all(|c| c.is_ascii_digit()), "{seconds}");
 }
 
+/// The seconds of a timing record `label: seconds`, checked to have `digits` fractional digits.
+fn timing_record(line: &str, label: &str, digits: usize) {
+	let seconds = line
+		.strip_prefix(&format!("{label}: "))
+		.unwrap_or_else(|| panic!("a timing record of {label}, found {line:?}"));
+	let (whole, fraction) = seconds.split_once('.').expect("a decimal point");
+	assert!(whole.chars().all(|c| c.is_ascii_digit()), "{seconds}");
+	assert_eq!(fraction.len(), digits, "{seconds}");
+	assert!(fraction.chars().all(|c| c.is_ascii_digit()), "{seconds}");
+}
+
+#[test]
+fn time_repeat_auto_prints_the_first_evaluation_and_one_record_per_time_form() {
+	let workspace = Workspace::new("time-repeat");
+	let nfa = workspace.file("a.mata", NFA);
+	// A fast body, which is evaluated again many times; `a` is used once, so `:optimize` would move it.
+	let script = "(set-option :time-repeat \"auto\")\n(set-option :optimize true)\n\
+	              (declare-input a Nfa)\n(print (get-option :time-repeat))\n\
+	              (define n (time \"outer\"\n\
+	                (echo \"inside\")\n\
+	                (check \"nested\" true)\n\
+	                (assert false)\n\
+	                (time \"inner\" (nfa:number-of-states (nfa:trim a)))))\n\
+	              (set-option :time-operations true)\n\
+	              (time \"operations\" (nfa:trim a))\n\
+	              (print n)";
+	let output = mata(["script", "run", "--expression", script, &nfa]);
+	assert_eq!(status(&output), 1, "{}", stderr(&output));
+	assert_eq!(stderr(&output), "mata: assertion failed at 5:1\n");
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 8, "{text}");
+	assert_eq!(lines[..3], ["auto", "inside", "nested: true"], "{text}");
+	timing_record(lines[3], "inner", 9);
+	timing_record(lines[4], "outer", 9);
+	timing_record(lines[5], "nfa:trim", 6);
+	timing_record(lines[6], "operations", 9);
+	assert_eq!(lines[7], "2", "{text}");
+	let once = mata([
+		"script",
+		"run",
+		"--expression",
+		"(print (get-option :time-repeat))",
+	]);
+	assert_eq!(stdout(&once), "once\n", "{}", stderr(&once));
+}
+
+/// A script that leaves the witness of a failed inclusion of `a` in `b`, then runs `body` in a fast
+/// `time` under `:time-repeat "auto"` and prints its value, then runs `after`.
+fn witness_script(body: &str, after: &str) -> String {
+	format!(
+		"(set-option :time-repeat \"auto\")\n(set-option :produce-witnesses true)\n\
+		 (declare-input a Nfa)\n(declare-input b Nfa)\n(print (nfa:included? a b))\n\
+		 (print (time \"t\" {body}))\n{after}"
+	)
+}
+
+#[test]
+fn time_repeat_auto_starts_every_repetition_from_the_witness_of_the_first() {
+	let workspace = Workspace::new("time-repeat-witness");
+	let a = workspace.file("a.mata", NFA);
+	let b = workspace.file(
+		"b.mata",
+		"@NFA-explicit\n%Alphabet-auto\n%Initial q0\n%Final q1\nq0 b q1\n",
+	);
+	// The first evaluation takes the second branch, which clears the witness. A repetition from the
+	// cleared witness would take the first branch and read standard input, which is for a later form.
+	let output = mata_with_stdin(
+		[
+			"script",
+			"run",
+			"--expression",
+			&witness_script(
+				"(if (none? (get-witness)) (do (nfa:load \"-\") true) (nfa:deterministic? a))",
+				"(print (nfa:number-of-states (nfa:load \"-\")))",
+			),
+			&a,
+			&b,
+		],
+		NFA,
+	);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 4, "{text}");
+	assert_eq!(lines[0], "false", "{text}");
+	timing_record(lines[1], "t", 9);
+	assert_eq!(lines[2..], ["true", "2"], "{text}");
+	// Repetitions that alternated between the branches would leave the witness of the last one.
+	let output = mata([
+		"script",
+		"run",
+		"--expression",
+		&witness_script(
+			"(if (none? (get-witness)) (nfa:included? a b) (nfa:deterministic? a))",
+			"(print (none? (get-witness)))",
+		),
+		&a,
+		&b,
+	]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 4, "{text}");
+	timing_record(lines[1], "t", 9);
+	assert_eq!(lines[2..], ["true", "true"], "{text}");
+}
+
+#[test]
+fn time_repeat_auto_evaluates_a_body_that_reads_standard_input_once() {
+	let output = mata_with_stdin(
+		[
+			"script",
+			"run",
+			"--expression",
+			"(set-option :time-repeat \"auto\")\n\
+			 (print (nfa:number-of-states (time \"parsing\" (nfa:load \"-\"))))",
+		],
+		NFA,
+	);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 2, "{text}");
+	timing_record(lines[0], "parsing", 9);
+	assert_eq!(lines[1], "2", "{text}");
+}
+
+#[test]
+fn time_repeat_auto_keeps_the_file_the_first_evaluation_writes() {
+	let workspace = Workspace::new("time-repeat-write");
+	let a = workspace.file("a.mata", NFA);
+	let b = workspace.file(
+		"b.mata",
+		"@NFA-explicit\n%Alphabet-auto\n%Initial q0\n%Final q1\nq0 b q1\n",
+	);
+	let witness = workspace.join("witness.txt");
+	// `nfa:deterministic?` clears the witness, so an evaluation after the first would write `none`.
+	let script = format!(
+		"(set-option :time-repeat \"auto\")\n(set-option :produce-witnesses true)\n\
+		 (declare-input a Nfa)\n(declare-input b Nfa)\n(print (nfa:included? a b))\n\
+		 (time \"t\" (write (get-witness) \"{witness}\") (nfa:deterministic? a))"
+	);
+	let output = mata(["script", "run", "--expression", &script, &a, &b]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	assert_eq!(workspace.read("witness.txt"), "a\n");
+}
+
+#[test]
+fn time_repeat_rejects_a_value_other_than_once_or_auto() {
+	let script = "(set-option :time-repeat \"twice\")\n(print 1)";
+	for checked in [true, false] {
+		let output = run_script(script, checked, &[]);
+		assert_eq!(status(&output), 2, "{}", stdout(&output));
+		assert!(stdout(&output).is_empty(), "{}", stdout(&output));
+		assert!(
+			stderr(&output)
+				.contains("unknown :time-repeat 'twice'; expected \"once\" or \"auto\" at 1:1"),
+			"{}",
+			stderr(&output)
+		);
+	}
+}
+
 #[test]
 fn a_direct_operation_reads_a_file_and_pipes_into_the_next_command() {
 	let workspace = Workspace::new("direct");
@@ -1665,8 +1829,16 @@ fn the_portable_core_rejects_forms_and_sorts_outside_of_it() {
 		),
 		("(push)", "'push' is not in the portable core"),
 		(
-			"(declare-input t Nft)\n(print t)",
-			"sort 'Nft' is not in the portable core",
+			"(declare-input t Automaton)\n(print t)",
+			"sort 'Automaton' is not in the portable core",
+		),
+		(
+			"(set-option :optimize true)",
+			"the option ':optimize' is not in the portable core",
+		),
+		(
+			"(define (f x) x)\n(print (f 1))",
+			"a portable core script cannot define a function",
 		),
 	] {
 		let output = mata([
@@ -1693,6 +1865,56 @@ fn the_portable_core_rejects_forms_and_sorts_outside_of_it() {
 		),
 	]);
 	assert_eq!(status(&within), 0, "{}", stderr(&within));
+}
+
+#[test]
+fn the_portable_core_admits_a_transducer_benchmark_script() {
+	let workspace = Workspace::new("core-transducers");
+	let script = workspace.file(
+		"compose.matasc",
+		"(mata-script \"0.1.0\" :profile core :requires (transducers))\n\
+		 (set-option :time-repeat \"auto\")\n\
+		 (set-option :time-operations false)\n\
+		 (declare-param kind String \"compose\")\n\
+		 (declare-input lhs Nft)\n\
+		 (declare-input rhs Nft)\n\
+		 (define result (time \"operation\" (nft:compose lhs rhs)))\n\
+		 (check \"result\" (nft:language-empty? result))\n\
+		 (echo (concat kind \" states: \" (to-string (nft:number-of-states result))))\n\
+		 (define words (nft:to-nfa (nft:project-to lhs (list 0))))\n\
+		 (define image (-> rhs nft:invert-levels (nft:apply words) nft:trim))\n\
+		 (check \"image\" (nft:language-empty? image))\n\
+		 (define both (nft:union-nondeterministic (nft:concatenate lhs rhs) (nft:invert-levels lhs)))\n\
+		 (check \"small\" (< (- (nft:number-of-transitions both) 1) (+ (nfa:number-of-states (nfa:trim words)) 100)))\n\
+		 (check \"range\" (< 0 (nft:number-of-states (nft:project-out lhs (list 1)))))\n\
+		 (check \"transitions\" (not (= (nfa:number-of-transitions words) 0)))\n",
+	);
+	let nft = workspace.file("t.mata", NFT);
+	let checked = mata(["script", "check", &script]);
+	assert_eq!(status(&checked), 0, "{}", stderr(&checked));
+	assert!(
+		stderr(&checked).contains("termination: guaranteed"),
+		"{}",
+		stderr(&checked)
+	);
+	let output = mata(["script", "run", "--param=kind=pair", &script, &nft, &nft]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 7, "{text}");
+	timing_record(lines[0], "operation", 9);
+	assert_eq!(
+		lines[1..],
+		[
+			"result: false",
+			"pair states: 1",
+			"image: false",
+			"small: true",
+			"range: true",
+			"transitions: true"
+		],
+		"{text}"
+	);
 }
 
 #[test]
