@@ -28,6 +28,14 @@ endforeach ()
 
 add_executable (tests ${MATA_TEST_SOURCES})
 
+# Catch2 reads its arguments in the ANSI code page, so ctest's non-ASCII test names (`ε`, `—`) match no test case.
+#  The manifest makes UTF-8 the code page of the process.
+if (MSVC)
+	target_sources (tests PRIVATE utf8.manifest)
+elseif (WIN32)
+	target_sources (tests PRIVATE utf8.rc)
+endif ()
+
 target_link_libraries (tests PRIVATE libmata Catch2::Catch2WithMain)
 
 # The tests read the example fixtures from the source tree, so they run from any build or working directory.
