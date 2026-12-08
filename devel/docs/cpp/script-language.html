@@ -965,7 +965,7 @@ The <span class="tt">lazy:</span> namespace</h2>
 <tr class="markdownTableHead">
 <th class="markdownTableHeadNone">Query  </th><th class="markdownTableHeadNone"><span class="tt">mata::lazy</span>  </th><th class="markdownTableHeadNone">Value  </th></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><span class="tt">(lazy:empty? t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">check(t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">Bool</span>: whether <span class="tt">t</span> is empty; false if a bound is inconclusive  </td></tr>
+<td class="markdownTableBodyNone"><span class="tt">(lazy:empty? t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">check(t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">Bool</span>: <span class="tt">t</span> is empty; false if a bound is inconclusive  </td></tr>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone"><span class="tt">(lazy:empty-within? t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">check(t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">Bool</span>: no witness within <span class="tt">:max-length</span>  </td></tr>
 <tr class="markdownTableRowOdd">
@@ -975,8 +975,6 @@ The <span class="tt">lazy:</span> namespace</h2>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyNone"><span class="tt">(lazy:witness t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">check(t)</span>  </td><td class="markdownTableBodyNone">A tuple of <span class="tt">t</span>, <span class="tt">none</span> if <span class="tt">t</span> is empty  </td></tr>
 <tr class="markdownTableRowEven">
-<td class="markdownTableBodyNone"><span class="tt">(lazy:materialize t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">materialize(t)</span> as an <span class="tt">Nft</span>  </td><td class="markdownTableBodyNone">An <span class="tt">Nfa</span> for arity 1, else an <span class="tt">Nft</span>  </td></tr>
-<tr class="markdownTableRowOdd">
 <td class="markdownTableBodyNone"><span class="tt">(lazy:materialize t)</span>  </td><td class="markdownTableBodyNone"><span class="tt">materialize(t)</span> as an <span class="tt">Nft</span>  </td><td class="markdownTableBodyNone">An <span class="tt">Nfa</span> for arity 1, else an <span class="tt">Nft</span>  </td></tr>
 </table>
 <ul>
