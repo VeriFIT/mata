@@ -281,7 +281,7 @@ template&lt;typename T, typename... Ts&gt; </div>
 
 <p>Check that all types in a sequence of parameters <code class="param">Ts</code> are of type <code class="param">T</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01794">1794</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01808">1808</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -319,7 +319,7 @@ template&lt;typename... Ts&gt; </div>
 
 <p>Check that for all values in a pack <code class="param">Ts</code> are 'true'. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01792">1792</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01806">1806</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -665,7 +665,7 @@ template&lt;typename... Ts&gt; </div>
 </td></tr>
 <tr><td class="fieldname"><a id="aeecc568362baae739ae9eb23b32650e4a06b9281e396db002010bde1de57262eb" name="aeecc568362baae739ae9eb23b32650e4a06b9281e396db002010bde1de57262eb"></a>Auto&#160;</td><td class="fielddoc"><p><code>None:</code> <code>GeneratedOnly</code> costs more in the composition than it saves in a following composition on the transducers of string constraints, whose results it shrinks by a few percent. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="aeecc568362baae739ae9eb23b32650e4a1fc5884251ca9f20a4fd5f79a458f94f" name="aeecc568362baae739ae9eb23b32650e4a1fc5884251ca9f20a4fd5f79a458f94f"></a>Trim&#160;</td><td class="fielddoc"><p><code>None</code>, then trimmed, also when the synchronization levels are kept. The fast composer then builds the result forward and from the final states (by composing the reverted operands) in turns with a growing state budget and keeps whichever finishes first: on the transducers of string constraints, either direction can build tens of times more states that the trim removes than the other. Under <code>None</code> and <code>Auto</code> it builds forward only, which is cheaper when the forward direction wins, as it does on most compositions. Operands it reads through the cursors of their jump transitions are composed forward only. </p>
+<tr><td class="fieldname"><a id="aeecc568362baae739ae9eb23b32650e4a1fc5884251ca9f20a4fd5f79a458f94f" name="aeecc568362baae739ae9eb23b32650e4a1fc5884251ca9f20a4fd5f79a458f94f"></a>Trim&#160;</td><td class="fielddoc"><p><code>None</code>, then trimmed, also when the synchronization levels are kept. The fast composer then builds the result forward and from the final states (by composing the reverted operands) in turns with a growing state budget and keeps whichever finishes first: on the transducers of string constraints, either direction can build tens of times more states that the trim removes than the other. Under <code>None</code> and <code>Auto</code> it builds forward only, which is cheaper when the forward direction wins, as it does on most compositions. Operands with jump transitions are composed forward only. </p>
 </td></tr>
 </table>
 
@@ -747,7 +747,7 @@ template&lt;typename... Ts&gt; </div>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">lhs</td><td>First transducer to compare. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">rhs</td><td>Second transducer to compare. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of both NFTs to compute with. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of both NFTs to compute with. A <code>DONT_CARE</code> among other symbols stands for any of them and is no letter of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code class="param">DONT_CARE</code> symbols. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the equivalence check algorithm:<ul>
 <li>"algorithm": "naive", "antichains" (Default: "antichains") </li>
@@ -759,7 +759,7 @@ template&lt;typename... Ts&gt; </div>
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">lhs</code> and <code class="param">rhs</code> are equivalent, false otherwise. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state with a nonzero level reaching neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>
@@ -813,7 +813,7 @@ template&lt;typename... Ts&gt; </div>
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">lhs</code> and <code class="param">rhs</code> are equivalent, false otherwise. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state with a nonzero level reaching neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>
@@ -849,7 +849,7 @@ template&lt;typename... Ts&gt; </div>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname"><a class="el" href="namespacemata_1_1nft.html">nft</a></td><td><a class="el" href="#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> whose complement to compute. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> used for complementation. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> used for complementation. A <code>DONT_CARE</code> among other symbols stands for any of them and is no letter of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the complementation algorithm:<ul>
 <li>"algorithm": "classical" (classical algorithm determinizes the automaton, makes it complete and swaps final and non-final states);</li>
 <li>"minimize": (TODO: unimplemented) "true"/"false" (whether to compute minimal deterministic automaton for classical algorithm); </li>
@@ -859,6 +859,12 @@ template&lt;typename... Ts&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Complemented automaton. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -892,7 +898,7 @@ template&lt;typename... Ts&gt; </div>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname"><a class="el" href="namespacemata_1_1nft.html">nft</a></td><td><a class="el" href="#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> whose complement to compute. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">symbols</td><td>Symbols to complement over. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">symbols</td><td>Symbols to complement over. A <code>DONT_CARE</code> among other symbols stands for any of them and is no letter of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the complementation algorithm:<ul>
 <li>"algorithm": "classical" (classical algorithm determinizes the automaton, makes it complete and swaps final and non-final states);</li>
 <li>"minimize": (TODO: unimplemented) "true"/"false" (whether to compute minimal deterministic automaton for classical algorithm); </li>
@@ -902,6 +908,12 @@ template&lt;typename... Ts&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Complemented automaton. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -991,7 +1003,7 @@ template&lt;typename... Ts&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02005">2005</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02019">2019</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1328,7 +1340,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Created alphabet. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01803">1803</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01817">1817</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1752,7 +1764,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">smaller</td><td>Transducer whose language should be included in the language of <code class="param">bigger</code>. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">bigger</td><td>Transducer whose language should include the language of <code class="param">smaller</code>. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of both NFTs to compute with. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of both NFTs to compute with. A <code>DONT_CARE</code> among other symbols stands for any of them and is no letter of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code class="param">DONT_CARE</code> symbols. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the inclusion check algorithm:<ul>
 <li>"algorithm": "naive", "antichains" (Default: "antichains") </li>
@@ -1764,12 +1776,12 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">smaller</code> is included in <code class="param">bigger</code>, false otherwise. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state with a nonzero level reaching neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02210">2210</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02234">2234</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1818,7 +1830,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
     <tr><td class="paramdir">[in]</td><td class="paramname">smaller</td><td>Transducer whose language should be included in the language of <code class="param">bigger</code>. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">bigger</td><td>Transducer whose language should include the language of <code class="param">smaller</code>. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">cex</td><td>Counterexample for the inclusion. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of both NFTs to compute with. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of both NFTs to compute with. A <code>DONT_CARE</code> among other symbols stands for any of them and is no letter of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code class="param">DONT_CARE</code> symbols. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the inclusion check algorithm:<ul>
 <li>"algorithm": "naive", "antichains" (Default: "antichains") </li>
@@ -1830,7 +1842,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">smaller</code> is included in <code class="param">bigger</code>, false otherwise. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state with a nonzero level reaching neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>

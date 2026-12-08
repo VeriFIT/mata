@@ -1,12 +1,10 @@
 var searchData=
 [
-  ['ontheflyalphabet_0',['OnTheFlyAlphabet',['../classmata_1_1OnTheFlyAlphabet.html',1,'mata']]],
-  ['ordering_1',['Ordering',['../classmata_1_1nft_1_1Levels_1_1Ordering.html',1,'mata::nft::Levels']]],
-  ['ordvector_2',['OrdVector',['../classmata_1_1utils_1_1OrdVector.html',1,'mata::utils']]],
-  ['ordvector_3c_20e_2c_20a_20_3e_3',['OrdVector&lt; E, A &gt;',['../classmata_1_1utils_1_1OrdVector.html',1,'mata::utils']]],
-  ['ordvector_3c_20e_2c_20std_3a_3aallocator_3c_20e_20_3e_20_3e_4',['OrdVector&lt; E, std::allocator&lt; E &gt; &gt;',['../classmata_1_1utils_1_1OrdVector.html',1,'mata::utils']]],
-  ['ordvector_3c_20state_20_3e_5',['OrdVector&lt; State &gt;',['../classmata_1_1utils_1_1OrdVector.html',1,'mata::utils']]],
-  ['ordvector_3c_20symbol_20_3e_6',['OrdVector&lt; Symbol &gt;',['../classmata_1_1utils_1_1OrdVector.html',1,'mata::utils']]],
-  ['ordvector_3c_20t_20_3e_7',['OrdVector&lt; T &gt;',['../classmata_1_1utils_1_1OrdVector.html',1,'mata::utils']]],
-  ['ordvector_3c_20t_20_3e_3c_20node_20_3e_8',['OrdVector&lt; T &gt;&lt; Node &gt;',['../classmata_1_1utils_1_1OrdVector.html',1,'mata::utils']]]
+  ['namestore_0',['NameStore',['../classmata_1_1NameStore.html',1,'mata']]],
+  ['newstates_1',['NewStates',['../classmata_1_1parser_1_1NewStates.html',1,'mata::parser']]],
+  ['nfa_2',['Nfa',['../classmata_1_1nfa_1_1Nfa.html',1,'mata::nfa']]],
+  ['nft_3',['Nft',['../classmata_1_1nft_1_1Nft.html',1,'mata::nft']]],
+  ['node_4',['Node',['../structmata_1_1nfa_1_1internal_1_1Node.html',1,'mata::nfa::internal']]],
+  ['noodleorder_5',['NoodleOrder',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1NoodleOrder.html',1,'mata::applications::strings::seg_nfa']]],
+  ['noodlesegment_6',['NoodleSegment',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1NoodleSegment.html',1,'mata::applications::strings::seg_nfa']]]
 ];

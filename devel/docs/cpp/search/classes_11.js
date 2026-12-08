@@ -1,4 +1,25 @@
 var searchData=
 [
-  ['vectorhash_0',['VectorHash',['../structmata_1_1utils_1_1VectorHash.html',1,'mata::utils']]]
+  ['ta_0',['Ta',['../classmata_1_1ta_1_1Ta.html',1,'mata::ta']]],
+  ['targettraits_1',['TargetTraits',['../structmata_1_1TargetTraits.html',1,'mata']]],
+  ['tarjancallbacks_2',['TarjanCallbacks',['../structmata_1_1internal_1_1TarjanCallbacks.html',1,'mata::internal']]],
+  ['tarjandiscovercallback_3',['TarjanDiscoverCallback',['../structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html',1,'mata::AutomatonBase']]],
+  ['tarjannodedata_4',['TarjanNodeData',['../structmata_1_1internal_1_1TarjanNodeData.html',1,'mata::internal']]],
+  ['transducerdelta_5',['TransducerDelta',['../classmata_1_1ta_1_1TransducerDelta.html',1,'mata::ta']]],
+  ['transducernoodleelement_6',['TransducerNoodleElement',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html',1,'mata::applications::strings::seg_nfa']]],
+  ['transducertransition_7',['TransducerTransition',['../structmata_1_1ta_1_1TransducerTransition.html',1,'mata::ta']]],
+  ['transition_8',['Transition',['../structmata_1_1posts_1_1Transition.html',1,'Transition&lt; St, K, T &gt;'],['../structmata_1_1ta_1_1Transition.html',1,'Transition'],['../structmata_1_1Transition.html',1,'Transition']]],
+  ['transition_3c_20state_2c_20keyof_3c_20p_2c_200_20_3e_2c_20target_5fof_3c_20p_20_3e_20_3e_9',['Transition&lt; State, KeyOf&lt; P, 0 &gt;, target_of&lt; P &gt; &gt;',['../structmata_1_1posts_1_1Transition.html',1,'mata::posts']]],
+  ['transitiontraits_10',['TransitionTraits',['../structmata_1_1TransitionTraits.html',1,'mata']]],
+  ['tree_11',['Tree',['../structmata_1_1ta_1_1Tree.html',1,'mata::ta']]],
+  ['treetransducer_12',['TreeTransducer',['../classmata_1_1ta_1_1TreeTransducer.html',1,'mata::ta']]],
+  ['tuple_5felement_3c_200_2c_20mata_3a_3aposts_3a_3apostentry_3c_20k_2c_20n_20_3e_20_3e_13',['tuple_element&lt; 0, mata::posts::PostEntry&lt; K, N &gt; &gt;',['../structstd_1_1tuple__element_3_010_00_01mata_1_1posts_1_1PostEntry_3_01K_00_01N_01_4_01_4.html',1,'std']]],
+  ['tuple_5felement_3c_200_2c_20mata_3a_3asymbolpost_20_3e_14',['tuple_element&lt; 0, mata::SymbolPost &gt;',['../structstd_1_1tuple__element_3_010_00_01mata_1_1SymbolPost_01_4.html',1,'std']]],
+  ['tuple_5felement_3c_201_2c_20mata_3a_3aposts_3a_3apostentry_3c_20k_2c_20n_20_3e_20_3e_15',['tuple_element&lt; 1, mata::posts::PostEntry&lt; K, N &gt; &gt;',['../structstd_1_1tuple__element_3_011_00_01mata_1_1posts_1_1PostEntry_3_01K_00_01N_01_4_01_4.html',1,'std']]],
+  ['tuple_5felement_3c_201_2c_20mata_3a_3asymbolpost_20_3e_16',['tuple_element&lt; 1, mata::SymbolPost &gt;',['../structstd_1_1tuple__element_3_011_00_01mata_1_1SymbolPost_01_4.html',1,'std']]],
+  ['tuple_5fsize_3c_20mata_3a_3aposts_3a_3apostentry_3c_20k_2c_20n_20_3e_20_3e_17',['tuple_size&lt; mata::posts::PostEntry&lt; K, N &gt; &gt;',['../structstd_1_1tuple__size_3_01mata_1_1posts_1_1PostEntry_3_01K_00_01N_01_4_01_4.html',1,'std']]],
+  ['tuple_5fsize_3c_20mata_3a_3asymbolpost_20_3e_18',['tuple_size&lt; mata::SymbolPost &gt;',['../structstd_1_1tuple__size_3_01mata_1_1SymbolPost_01_4.html',1,'std']]],
+  ['tupleprinter_19',['TuplePrinter',['../structmata_1_1utils_1_1TuplePrinter.html',1,'mata::utils']]],
+  ['tupleprinter_3c_20tuple_2c_201_20_3e_20',['TuplePrinter&lt; Tuple, 1 &gt;',['../structmata_1_1utils_1_1TuplePrinter_3_01Tuple_00_011_01_4.html',1,'mata::utils']]],
+  ['twodimensionalmap_21',['TwoDimensionalMap',['../classmata_1_1utils_1_1TwoDimensionalMap.html',1,'mata::utils']]]
 ];

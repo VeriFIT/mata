@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['lazy_2dgenerator_2ehh_0',['lazy-generator.hh',['../lazy-generator_8hh.html',1,'']]]
+  ['jump_2dsubsets_2ehh_0',['jump-subsets.hh',['../jump-subsets_8hh.html',1,'']]]
 ];

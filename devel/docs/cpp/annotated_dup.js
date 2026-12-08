@@ -72,6 +72,9 @@ var annotated_dup =
         [ "algorithms", "namespacemata_1_1nft_1_1algorithms.html", [
           [ "CompositionSchedule", "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html", "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule" ]
         ] ],
+        [ "internal", "namespacemata_1_1nft_1_1internal.html", [
+          [ "JumpSubsets", "classmata_1_1nft_1_1internal_1_1JumpSubsets.html", "classmata_1_1nft_1_1internal_1_1JumpSubsets" ]
+        ] ],
         [ "Nft", "classmata_1_1nft_1_1Nft.html", "classmata_1_1nft_1_1Nft" ],
         [ "BoolPack", "structmata_1_1nft_1_1BoolPack.html", null ],
         [ "Levels", "classmata_1_1nft_1_1Levels.html", "classmata_1_1nft_1_1Levels" ]

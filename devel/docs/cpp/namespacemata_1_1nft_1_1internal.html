@@ -94,12 +94,19 @@ $(function(){initNavTree('namespacemata_1_1nft_1_1internal.html','',''); });
 </div><!--header-->
 <div class="contents">
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Classes</h2></td></tr>
+<tr class="memitem:JumpSubsets" id="r_JumpSubsets"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nft_1_1internal_1_1JumpSubsets.html">JumpSubsets</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The subsets of states of a transducer as the subset construction over its unwinding <code>Nft::unwind_jumps(symbols, JumpMode::RepeatSymbol)</code> sees them, without building the unwound copy.  <a href="classmata_1_1nft_1_1internal_1_1JumpSubsets.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:addc7cf75137de11787b97822a323c8b1" id="r_addc7cf75137de11787b97822a323c8b1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#addc7cf75137de11787b97822a323c8b1">validate_nft_levels</a> (const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, const char *operation)</td></tr>
-<tr class="memdesc:addc7cf75137de11787b97822a323c8b1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Throw <code>std::invalid_argument</code> when the level metadata of <code class="param">nft</code> is incomplete or out of range.  <br /></td></tr>
+<tr class="memdesc:addc7cf75137de11787b97822a323c8b1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Throw <code>std::invalid_argument</code> when the level metadata of <code class="param">nft</code> is incomplete or out of range, or when <code class="param">nft</code> is not layered: a transition out of a state with a nonzero level must reach a strictly higher level or level 0.  <br /></td></tr>
 <tr class="memitem:a61fade24a11fc70b478f3cc86d779356" id="r_a61fade24a11fc70b478f3cc86d779356"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a61fade24a11fc70b478f3cc86d779356">unwinding_changes</a> (const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; &amp;dont_care_symbol_replacements)</td></tr>
 <tr class="memdesc:a61fade24a11fc70b478f3cc86d779356"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether unwinding <code class="param">nft</code> with <code class="param">dont_care_symbol_replacements</code> changes it: a transition does not advance exactly one level, or a DONT_CARE is spelled out (it is kept only when it is its own sole replacement).  <br /></td></tr>
+<tr class="memitem:a3c3938a2ded7be6e479ba2fd9b205531" id="r_a3c3938a2ded7be6e479ba2fd9b205531"><td class="memItemLeft"><a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3c3938a2ded7be6e479ba2fd9b205531">letters_of</a> (<a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; symbols)</td></tr>
+<tr class="memdesc:a3c3938a2ded7be6e479ba2fd9b205531"><td class="mdescLeft">&#160;</td><td class="mdescRight">The letters of <code class="param">symbols:</code> a DONT_CARE next to other symbols stands for any of them and is no letter of its own, so it is dropped; alone, it is the only letter.  <br /></td></tr>
 <tr class="memitem:a4678c9930162638dd64f21047798fbb6" id="r_a4678c9930162638dd64f21047798fbb6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4678c9930162638dd64f21047798fbb6">append_shifted_levels</a> (<a class="el" href="classmata_1_1nft_1_1Levels.html">Levels</a> &amp;levels, size_t num_of_states, const <a class="el" href="classmata_1_1nft_1_1Levels.html">Levels</a> &amp;appended, size_t appended_num_of_states)</td></tr>
 <tr class="memdesc:a4678c9930162638dd64f21047798fbb6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Lay the levels of <code class="param">appended_num_of_states</code> states, taken from <code class="param">appended</code>, after the levels of the first <code class="param">num_of_states</code> states in <code class="param">levels</code>, as the states of an operand shifted by <code class="param">num_of_states</code>.  <br /></td></tr>
 </table>
@@ -135,6 +142,25 @@ Functions</h2></td></tr>
 
 <p>Lay the levels of <code class="param">appended_num_of_states</code> states, taken from <code class="param">appended</code>, after the levels of the first <code class="param">num_of_states</code> states in <code class="param">levels</code>, as the states of an operand shifted by <code class="param">num_of_states</code>. </p>
 <p>A level vector may miss states past the delta (they are on <code>DEFAULT_LEVEL</code>) or hold surplus entries, so both vectors are cut or padded to their state counts first; appending them as they are misplaces the shifted levels. <code class="param">appended</code> may be <code class="param">levels</code> itself. </p>
+
+</div>
+</div>
+<a id="a3c3938a2ded7be6e479ba2fd9b205531" name="a3c3938a2ded7be6e479ba2fd9b205531"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3c3938a2ded7be6e479ba2fd9b205531">&#9670;&#160;</a></span>letters_of()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; letters_of </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>symbols</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The letters of <code class="param">symbols:</code> a DONT_CARE next to other symbols stands for any of them and is no letter of its own, so it is dropped; alone, it is the only letter. </p>
 
 </div>
 </div>
@@ -180,8 +206,8 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Throw <code>std::invalid_argument</code> when the level metadata of <code class="param">nft</code> is incomplete or out of range. </p>
-<p>Operations that interpret transitions through the level vector (jump unwinding, inclusion, equivalence) must not silently treat a transducer with missing or malformed levels as a flat NFA; that produced wrong answers without any error (#791).</p>
+<p>Throw <code>std::invalid_argument</code> when the level metadata of <code class="param">nft</code> is incomplete or out of range, or when <code class="param">nft</code> is not layered: a transition out of a state with a nonzero level must reach a strictly higher level or level 0. </p>
+<p>Operations that interpret transitions through the level vector (jump unwinding, inclusion, equivalence, complement, universality, level inversion) must not silently treat a transducer with missing or malformed levels as a flat NFA; that produced wrong answers without any error (#791). A transition to the same or a lower nonzero level has no reading these operations agree on, and unwinding one from the last level created a state on a level that does not exist.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">operation</td><td>Name of the operation, used in the exception message. </td></tr>

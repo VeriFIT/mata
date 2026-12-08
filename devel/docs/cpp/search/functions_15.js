@@ -1,9 +1,7 @@
 var searchData=
 [
-  ['wind_5fjumps_0',['wind_jumps',['../classmata_1_1nft_1_1Nft.html#affeea892149b8e1f42d8360a43469777',1,'mata::nft::Nft']]],
-  ['wind_5fjumps_5finplace_1',['wind_jumps_inplace',['../classmata_1_1nft_1_1Nft.html#adc1623593a7c26a793020d9c19cdaafc',1,'mata::nft::Nft']]],
-  ['with_5flevels_2',['with_levels',['../classmata_1_1nft_1_1Nft.html#ae2762c4767afc98a714971a77bcd8957',1,'mata::nft::Nft::with_levels(Levels levels, const size_t num_of_states=0, utils::SparseSet&lt; State &gt; initial_states={}, utils::SparseSet&lt; State &gt; final_states={}, std::shared_ptr&lt; AlphabetLevels &gt; alphabets=nullptr)'],['../classmata_1_1nft_1_1Nft.html#a41ecf00d839d5a55b964d585357eda39',1,'mata::nft::Nft::with_levels(Levels levels, Delta delta, utils::SparseSet&lt; State &gt; initial_states={}, utils::SparseSet&lt; State &gt; final_states={}, std::shared_ptr&lt; AlphabetLevels &gt; alphabets=nullptr)'],['../classmata_1_1nft_1_1Nft.html#abe32e03a083683a132a4d87839cb130a',1,'mata::nft::Nft::with_levels(const size_t num_of_levels, const size_t num_of_states=0, utils::SparseSet&lt; State &gt; initial_states={}, utils::SparseSet&lt; State &gt; final_states={}, std::shared_ptr&lt; AlphabetLevels &gt; alphabets=nullptr)'],['../classmata_1_1nft_1_1Nft.html#a5493d9a2548117309a033fb0b7e7b8dd',1,'mata::nft::Nft::with_levels(const size_t num_of_levels, Delta delta, utils::SparseSet&lt; State &gt; initial_states={}, utils::SparseSet&lt; State &gt; final_states={}, std::shared_ptr&lt; AlphabetLevels &gt; alphabets=nullptr)']]],
-  ['with_5freserved_3',['with_reserved',['../classmata_1_1utils_1_1OrdVector.html#a52563bb89bd17a96b35242ecc23af261',1,'mata::utils::OrdVector']]],
-  ['with_5fstate_4',['with_state',['../structmata_1_1TargetTraits.html#adbd7b6b314dbcd5d1ded14518155e752',1,'mata::TargetTraits']]],
-  ['write_5fout_5',['write_out',['../classmata_1_1parser_1_1MataWriter.html#a2c3cea5fe89d2db620813b9294495a35',1,'mata::parser::MataWriter']]]
+  ['validate_0',['validate',['../classmata_1_1ta_1_1Ta.html#ab3a68a01a1c7c22bfbd9f3f6d20e7d5a',1,'mata::ta::Ta::validate()'],['../classmata_1_1ta_1_1TreeTransducer.html#ab3a68a01a1c7c22bfbd9f3f6d20e7d5a',1,'mata::ta::TreeTransducer::validate()']]],
+  ['validate_5fnft_5flevels_1',['validate_nft_levels',['../namespacemata_1_1nft_1_1internal.html#addc7cf75137de11787b97822a323c8b1',1,'mata::nft::internal']]],
+  ['visit_5fmoves_2',['visit_moves',['../namespacemata_1_1posts.html#a6d8fb9295c990c82cac5e9999fbadedb',1,'mata::posts']]],
+  ['visit_5ftargets_3',['visit_targets',['../namespacemata_1_1posts.html#aca113efbaacf45136e15057e6ac72192',1,'mata::posts']]]
 ];

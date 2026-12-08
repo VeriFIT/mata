@@ -280,7 +280,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a57fccf876a85bb13166d35575872d4f5" id="r_a57fccf876a85bb13166d35575872d4f5"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a57fccf876a85bb13166d35575872d4f5">is_universal</a> (const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> &amp;alphabet, <a class="el" href="#a52816d18e2e014490715b949768a91f3">Run</a> *cex=nullptr, const <a class="el" href="namespacemata_1_1nft.html#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;antichains&quot;}}) const</td></tr>
 <tr class="memdesc:a57fccf876a85bb13166d35575872d4f5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Is the language of the automaton universal?  <br /></td></tr>
 <tr class="memitem:a51d64736ac677210022112fb48437ab1" id="r_a51d64736ac677210022112fb48437ab1"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a51d64736ac677210022112fb48437ab1">is_universal</a> (const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> &amp;alphabet, const <a class="el" href="namespacemata_1_1nft.html#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params) const</td></tr>
-<tr class="memdesc:a51d64736ac677210022112fb48437ab1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Is the language of the automaton universal?  <br /></td></tr>
+<tr class="memdesc:a51d64736ac677210022112fb48437ab1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Is the language of the automaton universal? See the overload above.  <br /></td></tr>
 <tr class="memitem:a72b1144c2461e7759d9578a2e4e108ae" id="r_a72b1144c2461e7759d9578a2e4e108ae"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a72b1144c2461e7759d9578a2e4e108ae">is_in_lang</a> (const <a class="el" href="#a52816d18e2e014490715b949768a91f3">Run</a> &amp;run, bool match_prefix=false, <a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode=<a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">JumpMode::RepeatSymbol</a>, bool has_epsilon_cycles=true) const</td></tr>
 <tr class="memdesc:a72b1144c2461e7759d9578a2e4e108ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether a <code class="param">run</code> (or its prefix with <code class="param">match_prefix</code> set) is in the language of an automaton.  <br /></td></tr>
 <tr class="memitem:a6a282c3d6bce4af0d4adfa80ec49e7cd" id="r_a6a282c3d6bce4af0d4adfa80ec49e7cd"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a6a282c3d6bce4af0d4adfa80ec49e7cd">is_in_lang</a> (const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &amp;word, const bool match_prefix=false, const <a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode=<a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">JumpMode::RepeatSymbol</a>, const bool has_epsilon_cycles=true) const</td></tr>
@@ -2761,7 +2761,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section warning"><dt>Warning</dt><dd>If <code class="param">has_epsilon_cycles</code> is unknown, it is recommended leave it set to <code>true</code>. if it is set to <code>false</code> and the automaton does have an epsilon cycle, the query will loop forever.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>true</code> if <code class="param">word</code> is in the language of the automaton, <code>false</code> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01351">1351</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01362">1362</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2855,7 +2855,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section warning"><dt>Warning</dt><dd>If <code class="param">has_epsilon_cycles</code> is unknown, it is recommended leave it set to <code>true</code>. if it is set to <code>false</code> and the automaton does have an epsilon cycle, the query will loop forever.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>true</code> if the prefix of <code class="param">run</code> is in the language of the automaton, <code>false</code> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01376">1376</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01387">1387</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2903,7 +2903,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section warning"><dt>Warning</dt><dd>If <code class="param">has_epsilon_cycles</code> is unknown, it is recommended leave it set to <code>true</code>. if it is set to <code>false</code> and the automaton does have an epsilon cycle, the query will loop forever.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>true</code> if the prefix of <code class="param">word</code> is in the language of the automaton, <code>false</code> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01398">1398</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01409">1409</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2952,7 +2952,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section warning"><dt>Warning</dt><dd>If <code class="param">has_epsilon_cycles</code> is unknown, it is recommended leave it set to <code>true</code>. if it is set to <code>false</code> and the automaton does have an epsilon cycle, the query will loop forever.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>true</code> if the prefix of <code class="param">word</code> is in the language of the automaton, <code>false</code> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01454">1454</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01465">1465</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3149,7 +3149,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
       </table>
 </div><div class="memdoc">
 
-<p>Is the language of the automaton universal? </p>
+<p>Is the language of the automaton universal? See the overload above. </p>
 
 </div>
 </div>
@@ -3178,6 +3178,12 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </div><div class="memdoc">
 
 <p>Is the language of the automaton universal? </p>
+<p>A <code>DONT_CARE</code> among other symbols of <code class="param">alphabet</code> stands for any of them and is no letter of its own. </p><dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -3528,7 +3534,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given set of states over the given words. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01289">1289</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01294">1294</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3589,7 +3595,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given set of states over the given words. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01223">1223</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01228">1228</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3681,7 +3687,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given state over the given symbol. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01072">1072</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01077">1077</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3724,7 +3730,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 
 <p>Get the set of states reachable from the given state over the given symbol, reusing the buffers of <code class="param">workspace</code> across calls. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01079">1079</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01084">1084</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3785,7 +3791,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of zero-level states reachable from the given state over the given symbol on the given level. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01125">1125</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01130">1130</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3971,7 +3977,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given set of states over the given words. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01190">1190</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01195">1195</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4454,7 +4460,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of all reachable zero-level states after reading <code class="param">word</code> to the end on every level. Note: This returns all reachable states, not just final states. Use <a class="el" href="#a72b1144c2461e7759d9578a2e4e108ae" title="Check whether a run (or its prefix with match_prefix set) is in the language of an automaton.">is_in_lang()</a> if you need to check language membership, or intersect the result with final states manually if needed. Note: The returned set is empty if the word cannot be read to the end. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01504">1504</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01515">1515</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4613,7 +4619,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <dl class="section note"><dt>Note</dt><dd>Prefer <code><a class="el" href="#aa24be6d09e6cb77b02c20acfd42a90ae" title="Move NFT as NFA.">to_nfa_move()</a></code> when <code>this</code> is no longer needed. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>A newly created NFA with copied members from NFT. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01645">1645</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01656">1656</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4644,7 +4650,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <p>The NFT can no longer be used. Transitions are not updated to only have one level. </p><dl class="section warning"><dt>Warning</dt><dd>Lossy: levels are dropped, so the result reads an NFT transition sequence as a flat word on a single tape. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>A newly created NFA with moved members from NFT. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01655">1655</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01666">1666</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4670,7 +4676,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <p>Copy NFT as NFA updating the transitions to have one level only. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. A <code>DONT_CARE</code> among other symbols stands for any of them and is no replacement of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code>DONT_CARE</code> symbols. </td></tr>
   </table>
   </dd>
@@ -4678,7 +4684,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <dl class="section return"><dt>Returns</dt><dd>A newly created NFA with copied members from NFT with updated transitions; a plain copy when there is nothing to unwind. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector does not cover all states or a level is out of range. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector does not cover all states, a level is out of range, or a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>
@@ -4707,7 +4713,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <p><a class="el" href="structmata_1_1Move.html" title="A move out of the depth-2 relation: a symbol and one target state.">Move</a> NFT as NFA updating the transitions to have one level only. </p>
 <p>The NFT can no longer be used. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. A <code>DONT_CARE</code> among other symbols stands for any of them and is no replacement of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code>DONT_CARE</code> symbols. </td></tr>
   </table>
   </dd>
@@ -5129,14 +5135,14 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 <p>Creates a transducer with unwinded jump transitions from the current one. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. A <code>DONT_CARE</code> among other symbols stands for any of them and is no replacement of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code>DONT_CARE</code> symbols. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector does not cover all states, a level is out of range, or an initial or final state has a non-zero level. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector does not cover all states, a level is out of range, an initial or final state has a non-zero level, or a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>
@@ -5171,7 +5177,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">result</td><td>The transducer with the same levels and every jump unwound into single-level transitions. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. A <code>DONT_CARE</code> among other symbols stands for any of them and is no replacement of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code>DONT_CARE</code> symbols. </td></tr>
   </table>
   </dd>
@@ -5201,14 +5207,14 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 <p>Unwinds jump transitions in the transducer. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">dont_care_symbol_replacements</td><td>Vector of symbols to replace <code>DONT_CARE</code> symbols with. A <code>DONT_CARE</code> among other symbols stands for any of them and is no replacement of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code>DONT_CARE</code> symbols. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector does not cover all states, a level is out of range, or an initial or final state has a non-zero level. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector does not cover all states, a level is out of range, an initial or final state has a non-zero level, or a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>

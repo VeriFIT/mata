@@ -56,6 +56,7 @@ var hierarchy =
     [ "CompositionSchedule", "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html", null ],
     [ "CompositionSchedule::Position", "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule_1_1Position.html", null ],
     [ "BoolPack&lt;... &gt;", "structmata_1_1nft_1_1BoolPack.html", null ],
+    [ "JumpSubsets", "classmata_1_1nft_1_1internal_1_1JumpSubsets.html", null ],
     [ "Levels::Ordering", "classmata_1_1nft_1_1Levels_1_1Ordering.html", null ],
     [ "OnTheFlyAlphabet::SortedSymbols", "structmata_1_1OnTheFlyAlphabet_1_1SortedSymbols.html", null ],
     [ "OnTheFlyAlphabet::SymbolNames", "structmata_1_1OnTheFlyAlphabet_1_1SymbolNames.html", null ],

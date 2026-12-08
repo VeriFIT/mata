@@ -176,15 +176,22 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Complement implemented by determinization, adding sink state and making automaton complete. </p>
-<p>Then it adds final states which were non-final in the original automaton. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Then it adds final states which were non-final in the original automaton.</p>
+<p>Jumps are read under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code> and DONT_CARE as every symbol of <code class="param">symbols</code>, as by <code><a class="el" href="classmata_1_1nft_1_1Nft.html#ad6553df2a4adfd54afa89fdd05e0ebcd" title="Creates a transducer with unwinded jump transitions from the current one.">Nft::unwind_jumps()</a></code>, but without unwinding them. The result is complete over <code class="param">symbols</code>, so it keeps a state on every level of a jump where another symbol leaves the jump; where none does, it reads the run as one jump. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="namespacemata_1_1nft.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> to be complemented. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">symbols</td><td>Symbols needed to make the automaton complete. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">symbols</td><td>Symbols needed to make the automaton complete. A <code>DONT_CARE</code> among other symbols stands for any of them and is no letter of its own. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">minimize_during_determinization</td><td>Whether the determinized automaton is computed by (Brzozowski) minimization. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Complemented automaton. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -240,8 +247,8 @@ Functions</h2></td></tr>
 <li>levels of <span class="tt">lhs</span> after its synchronization level</li>
 <li>levels of <span class="tt">rhs</span> after its synchronization level</li>
 </ul>
-<p>A jump transition is read lazily, one level at a time: the jumps of a symbol post share a cursor per level they cover after their first one, which reads the symbol of the jump under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code> and DONT_CARE under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bac2b1d7441dc8f360d080f0acce6df131" title="Append a sequence of DONT_CAREs to the symbol on the jump.">JumpMode::AppendDontCares</a></code>, and a configuration of the composition pairs such cursors as it pairs states. A level inside a jump thus synchronizes on the symbol the jump reads there. The operands are not copied, and DONT_CARE is not spelled out. Under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code>, an EPSILON transition between two zero-level states is a whole round of EPSILON, as under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bafd576995aea5af8c5fa9e675ac8f1c7b" title="No jumps are allowed.">JumpMode::NoJump</a></code>.</p>
-<p>The result has no jump transitions: a jump is unwound into one transition per level, through the result states of the configurations with its cursors, so it reads the same in every jump mode. Its relation is the one of <code><a class="el" href="#a923f3001d3b8d598994c2f8f699fbe0c" title="Composes two NFTs with a single synchronization level and no jumps: compose_fast() under JumpMode::No...">compose_fast_no_jump()</a></code> on the operands with their jumps unwound in <code class="param">jump_mode</code> (DONT_CARE kept), which is the relation of <code><a class="el" href="#a6b2910a6dd0041ab511194e86be10eff" title="Composes two NFTs.">compose_general()</a></code> whenever the operands have no EPSILON or DONT_CARE, no jump of <code class="param">jump_mode</code> <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bac2b1d7441dc8f360d080f0acce6df131" title="Append a sequence of DONT_CAREs to the symbol on the jump.">JumpMode::AppendDontCares</a></code> reads DONT_CARE on a synchronization level, and, under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code>, neither operand with a jump is composed with a one-level operand. The two compositions place EPSILON differently, and <code><a class="el" href="#a6b2910a6dd0041ab511194e86be10eff" title="Composes two NFTs.">compose_general()</a></code> matches DONT_CARE with EPSILON (#561) and lets an operand composed with a one-level operand choose its jump again inside it.</p>
+<p>A jump transition is read without unwinding it. The levels of an operand before its synchronization level, and those after it, are consecutive levels of the result, so a jump that stays among either is read in one step and copied into one jump of the result. A jump that covers the synchronization level after its first level, or the level after it, is read through a cursor of its symbol post on each of these two levels, which reads the symbol of the jump under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code> and DONT_CARE under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bac2b1d7441dc8f360d080f0acce6df131" title="Append a sequence of DONT_CAREs to the symbol on the jump.">JumpMode::AppendDontCares</a></code>, and a configuration of the composition pairs such cursors as it pairs states. A level inside a jump thus synchronizes on the symbol the jump reads there. The operands are not copied, DONT_CARE is not spelled out, and the cost of a jump does not grow with its length. Under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code>, an EPSILON transition between two zero-level states is a whole round of EPSILON, as under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bafd576995aea5af8c5fa9e675ac8f1c7b" title="No jumps are allowed.">JumpMode::NoJump</a></code>.</p>
+<p>The result reads its jump transitions in <code class="param">jump_mode</code>. A jump either covers levels of one operand and reads there what the operand reads, or, under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code>, reads the EPSILON the composition pads a round with where an operand moves alone. With them unwound, its relation is the one of <code><a class="el" href="#a923f3001d3b8d598994c2f8f699fbe0c" title="Composes two NFTs with a single synchronization level and no jumps: compose_fast() under JumpMode::No...">compose_fast_no_jump()</a></code> on the operands with their jumps unwound in <code class="param">jump_mode</code> (DONT_CARE kept), which is the relation of <code><a class="el" href="#a6b2910a6dd0041ab511194e86be10eff" title="Composes two NFTs.">compose_general()</a></code> whenever the operands have no EPSILON or DONT_CARE, no jump of <code class="param">jump_mode</code> <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bac2b1d7441dc8f360d080f0acce6df131" title="Append a sequence of DONT_CAREs to the symbol on the jump.">JumpMode::AppendDontCares</a></code> reads DONT_CARE on a synchronization level, and, under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code>, neither operand with a jump is composed with a one-level operand. The two compositions place EPSILON differently, and <code><a class="el" href="#a6b2910a6dd0041ab511194e86be10eff" title="Composes two NFTs.">compose_general()</a></code> matches DONT_CARE with EPSILON (#561) and lets an operand composed with a one-level operand choose its jump again inside it.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">lhs</td><td>First transducer to compose. </td></tr>
@@ -450,7 +457,8 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The general composition by a direct traversal of the aligned configurations of the two NFTs. </p>
-<p>Builds a result with the relation of <code><a class="el" href="#a881b578ab871593b4423ed3d3f357f7c" title="The general composition by a pipeline: copies of the operands padded to the common levels by insert_l...">compose_general_reference()</a></code>, EPSILON included, without padding copies of the operands: an operand reads its own levels and waits on the others, and a jump transition is read level by level. It covers operands whose transitions all go to a later level of the round or end it, under every <code class="param">jump_mode</code>, with more than one aligned level. DONT_CARE matches every symbol of the other operand, EPSILON included, as in <code><a class="el" href="#a7f294d4a88d112d63bfe7e22982fe9f7" title="Compute product of two NFTs, final condition is to be specified.">product()</a></code> (#561); an operand the pipeline inserts no level into may choose its jump again inside it under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code> and <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bafd576995aea5af8c5fa9e675ac8f1c7b" title="No jumps are allowed.">JumpMode::NoJump</a></code>, as <code><a class="el" href="#a7f294d4a88d112d63bfe7e22982fe9f7" title="Compute product of two NFTs, final condition is to be specified.">product()</a></code> lets it.</p>
+<p>Builds a result with the relation of <code><a class="el" href="#a881b578ab871593b4423ed3d3f357f7c" title="The general composition by a pipeline: copies of the operands padded to the common levels by insert_l...">compose_general_reference()</a></code>, EPSILON included, without padding copies of the operands: an operand reads its own levels and waits on the others. It covers operands whose transitions all go to a later level of the round or end it, under every <code class="param">jump_mode</code>, with more than one aligned level. DONT_CARE matches every symbol of the other operand, EPSILON included, as in <code><a class="el" href="#a7f294d4a88d112d63bfe7e22982fe9f7" title="Compute product of two NFTs, final condition is to be specified.">product()</a></code> (#561); an operand the pipeline inserts no level into may choose its jump again inside it under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code> and <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bafd576995aea5af8c5fa9e675ac8f1c7b" title="No jumps are allowed.">JumpMode::NoJump</a></code>, as <code><a class="el" href="#a7f294d4a88d112d63bfe7e22982fe9f7" title="Compute product of two NFTs, final condition is to be specified.">product()</a></code> lets it.</p>
+<p>Once an operand has a jump spanning many aligned levels, a jump is not read level by level: where the operands stay inside their jumps or wait for their next level, the composition goes on at once to the next level where anything can change. Under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code> and <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bac2b1d7441dc8f360d080f0acce6df131" title="Append a sequence of DONT_CAREs to the symbol on the jump.">JumpMode::AppendDontCares</a></code>, a run of levels with a single move each becomes one result jump transition as far as it emits what such a jump reads, so a longer jump costs no more result states. Under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bafd576995aea5af8c5fa9e675ac8f1c7b" title="No jumps are allowed.">JumpMode::NoJump</a></code>, the result has no jump transitions: such a run gets a state per level. Operands with shorter jumps only, or none, are read level by level, which is cheaper for them.</p>
 <dl class="section return"><dt>Returns</dt><dd>The composition, or <code>std::nullopt</code> for operands outside that domain. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
@@ -758,7 +766,7 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">smaller</td><td><a class="el" href="namespacemata_1_1nft.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> which language should be included in the bigger one </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">bigger</td><td><a class="el" href="namespacemata_1_1nft.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> which language should include the smaller one </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> whose symbols replace <code>DONT_CARE</code>; <code>nullptr</code> for the symbols of both automata without <code>DONT_CARE</code>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> whose symbols replace <code>DONT_CARE</code> (a <code>DONT_CARE</code> among them is no replacement of its own); <code>nullptr</code> for the symbols of both automata without <code>DONT_CARE</code>. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">cex</td><td>A potential counterexample word which breaks inclusion, one symbol per level. When the jumps are explored lazily, the positions of <code>cex-&gt;path</code> inside a jump hold <code><a class="el" href="structmata_1_1Limits.html#a4b7bce445250c458bda89952f1bae467" title="The &quot;no state&quot; sentinel; the largest usable state is max_state - 1.">Limits::max_state</a></code>. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code>DONT_CARE</code>. </td></tr>
   </table>
@@ -767,7 +775,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>True if smaller language is included, i.e., if the final intersection of smaller complement of bigger is empty. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state with a nonzero level reaching neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>
@@ -813,7 +821,7 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">smaller</td><td><a class="el" href="namespacemata_1_1nft.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> which language should be included in the bigger one </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">bigger</td><td><a class="el" href="namespacemata_1_1nft.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> which language should include the smaller one </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> whose symbols replace <code>DONT_CARE</code>; <code>nullptr</code> for the symbols of both automata without <code>DONT_CARE</code>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> whose symbols replace <code>DONT_CARE</code> (a <code>DONT_CARE</code> among them is no replacement of its own); <code>nullptr</code> for the symbols of both automata without <code>DONT_CARE</code>. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">cex</td><td>A potential counterexample word which breaks inclusion, and a path through the unwound <code class="param">smaller</code>. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code>DONT_CARE</code>. </td></tr>
   </table>
@@ -822,7 +830,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>True if smaller language is included. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state with a nonzero level reaching neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>
@@ -868,7 +876,7 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">smaller</td><td><a class="el" href="namespacemata_1_1nft.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> which language should be included in the bigger one. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">bigger</td><td><a class="el" href="namespacemata_1_1nft.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> which language should include the smaller one. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of both automata (it is computed automatically, but it is more efficient to set it if you have it). </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of both automata (it is computed automatically, but it is more efficient to set it if you have it). A <code>DONT_CARE</code> among other symbols stands for any of them and is no letter of its own. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">cex</td><td>A potential counterexample word which breaks inclusion </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>Specifies if the symbol on a jump transition (a transition with a length greater than 1) is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence of <code>DONT_CARE</code>. </td></tr>
   </table>
@@ -877,7 +885,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>True if smaller language is included, i.e., if the final intersection of smaller complement of bigger is empty. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, or assigns a non-zero level to an initial or final state. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector of an operand does not cover all its states, holds a level that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state with a nonzero level reaching neither a higher level nor level 0. </td></tr>
   </table>
   </dd>
 </dl>
@@ -909,15 +917,21 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Universality checking based on subset construction with antichain. </p>
-<dl class="params"><dt>Parameters</dt><dd>
+<p>Jumps are read under <code><a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a></code> and DONT_CARE as every symbol of <code class="param">alphabet</code>, as by <code><a class="el" href="classmata_1_1nft_1_1Nft.html#ad6553df2a4adfd54afa89fdd05e0ebcd" title="Creates a transducer with unwinded jump transitions from the current one.">Nft::unwind_jumps()</a></code>, but without unwinding them: a subset of positions inside jumps moves in one step to the level where the nearest of them ends. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="namespacemata_1_1nft.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> which universality is checked </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of the automaton </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">alphabet</td><td><a class="el" href="classmata_1_1Alphabet.html" title="The abstract interface for NFA alphabets.">Alphabet</a> of the automaton. A <code>DONT_CARE</code> among other symbols stands for any of them and is no letter of its own. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">cex</td><td>Counterexample word which eventually breaks the universality </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the automaton is universal, otherwise false. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>

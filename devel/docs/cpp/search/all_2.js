@@ -123,9 +123,10 @@ var searchData=
   ['creating_20new_20benchmarking_20tests_120',['Creating new benchmarking tests',['../benchmarking.html#creating-new-benchmarking-tests',1,'']]],
   ['current_5fsuccessor_5fit_121',['current_successor_it',['../structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302',1,'mata::internal::TarjanNodeData']]],
   ['currently_5fsynchronized_122',['currently_synchronized',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a79a0afcd1829ce29118115795f9b77f2',1,'mata::utils::SynchronizedExistentialIterator']]],
-  ['cursor_123',['Cursor',['../structmata_1_1internal_1_1TarjanNodeData.html#aa52d8968c82bd7c50104fab2436290f8',1,'mata::internal::TarjanNodeData']]],
+  ['cursor_123',['Cursor',['../structmata_1_1internal_1_1TarjanNodeData.html#aa52d8968c82bd7c50104fab2436290f8',1,'mata::internal::TarjanNodeData::Cursor'],['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#ab12a05df030a3cd967d2e1d7edda6051',1,'mata::nft::internal::JumpSubsets::Cursor']]],
   ['cursor_2ehh_124',['cursor.hh',['../cursor_8hh.html',1,'']]],
   ['cursor_5f_125',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]],
   ['cursoriterator_126',['CursorIterator',['../namespacemata_1_1internal.html#a187df78939238dd689de0f9daae2e62b',1,'mata::internal']]],
-  ['cursortype_127',['CursorType',['../classmata_1_1posts_1_1DeltaBase.html#a8122dbeea86a231373eeb5a269e96417',1,'mata::posts::DeltaBase::CursorType'],['../classmata_1_1posts_1_1DeltaTransitions.html#a15536575314da4359d601014e95e441a',1,'mata::posts::DeltaTransitions::CursorType']]]
+  ['cursors_5f_127',['cursors_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#af3e669e63a8007716667fe52f367b1b1',1,'mata::nft::internal::JumpSubsets']]],
+  ['cursortype_128',['CursorType',['../classmata_1_1posts_1_1DeltaBase.html#a8122dbeea86a231373eeb5a269e96417',1,'mata::posts::DeltaBase::CursorType'],['../classmata_1_1posts_1_1DeltaTransitions.html#a15536575314da4359d601014e95e441a',1,'mata::posts::DeltaTransitions::CursorType']]]
 ];

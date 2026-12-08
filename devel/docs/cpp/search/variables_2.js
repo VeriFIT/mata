@@ -11,5 +11,6 @@ var searchData=
   ['count_5fdirty_5f_8',['count_dirty_',['../classmata_1_1posts_1_1DeltaBase.html#ae1ddf5d5b129134a3733ae8f13505df8',1,'mata::posts::DeltaBase']]],
   ['current_5fsuccessor_5fit_9',['current_successor_it',['../structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302',1,'mata::internal::TarjanNodeData']]],
   ['currently_5fsynchronized_10',['currently_synchronized',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a79a0afcd1829ce29118115795f9b77f2',1,'mata::utils::SynchronizedExistentialIterator']]],
-  ['cursor_5f_11',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]]
+  ['cursor_5f_11',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]],
+  ['cursors_5f_12',['cursors_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#af3e669e63a8007716667fe52f367b1b1',1,'mata::nft::internal::JumpSubsets']]]
 ];

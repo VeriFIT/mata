@@ -38,11 +38,7 @@ var namespacemata_1_1nft =
       [ "union_nondet", "namespacemata_1_1nft_1_1plumbing.html#a7a679be545310001327725fe428984c6", null ],
       [ "union_nondet", "namespacemata_1_1nft_1_1plumbing.html#acd5a48afc3a1dbfa4eabbb25934f55c7", null ]
     ] ],
-    [ "internal", "namespacemata_1_1nft_1_1internal.html", [
-      [ "append_shifted_levels", "namespacemata_1_1nft_1_1internal.html#a4678c9930162638dd64f21047798fbb6", null ],
-      [ "unwinding_changes", "namespacemata_1_1nft_1_1internal.html#a61fade24a11fc70b478f3cc86d779356", null ],
-      [ "validate_nft_levels", "namespacemata_1_1nft_1_1internal.html#addc7cf75137de11787b97822a323c8b1", null ]
-    ] ],
+    [ "internal", "namespacemata_1_1nft_1_1internal.html", "namespacemata_1_1nft_1_1internal" ],
     [ "Nft", "classmata_1_1nft_1_1Nft.html", "classmata_1_1nft_1_1Nft" ],
     [ "BoolPack", "structmata_1_1nft_1_1BoolPack.html", null ],
     [ "Levels", "classmata_1_1nft_1_1Levels.html", "classmata_1_1nft_1_1Levels" ],
