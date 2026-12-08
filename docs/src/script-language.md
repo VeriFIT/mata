@@ -1433,9 +1433,11 @@ emptiness: 0.0007
   timed call printed with six fractional digits cannot measure; this is the rule of `bench::measure_auto` of the
   benchmark harness, VeriFIT/nfa-program-parser, so that both report the same quantity. Only the first evaluation
   prints: the evaluations after it print no records, `echo`, `print` or `check` output, no `:time-operations` records,
-  no `:trace` lines and no failed assertions, and take no labels; a `time` inside the body is measured once in each of
-  them. Values never change, so every evaluation computes the same result; under `:optimize`, the body makes its calls
-  every time, without the memo, and moves no named value.
+  no `:trace` lines and no failed assertions, write no files, and take no labels. Only the outermost `time` repeats: a
+  `time` inside its body is evaluated once in every evaluation of the outer body, and its record, printed once, has
+  nine fractional digits too. A body that reads standard input, as `(nfa:load "-")`, is evaluated once, because
+  standard input can be read only once. Values never change, so every evaluation computes the same result; under
+  `:optimize`, the body makes its calls every time, without the memo, and moves no named value.
 
 ## Options {#options}
 

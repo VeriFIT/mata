@@ -234,6 +234,8 @@ pub(crate) struct Engine {
 	/// Set inside a `time` body that `:time-repeat "auto"` may evaluate again: names keep their values and
 	/// the memo of `:optimize` is skipped, so every evaluation makes the same calls.
 	repeatable: Switch,
+	/// How many times a script load has read standard input, which can be read only once.
+	stdin_reads: usize,
 	/// The form being evaluated, so that a failure at run time names its place.
 	pub(crate) place: Option<(usize, usize)>,
 	/// `:loops-and-recursion` is on, for the whole file: `pop` and `reset` keep it.
@@ -322,6 +324,7 @@ impl Engine {
 			labels: std::collections::HashSet::new(),
 			muted: Switch::Off,
 			repeatable: Switch::Off,
+			stdin_reads: 0,
 			place: None,
 			loops_and_recursion: Switch::On,
 			options_open: Switch::On,
@@ -388,6 +391,11 @@ impl Engine {
 			)));
 		}
 		Ok(format!("{label}: {value}\n"))
+	}
+
+	/// Whether `time` is evaluating its body again, whose output, files included, is not written.
+	pub(crate) fn muted(&self) -> bool {
+		self.muted.on()
 	}
 
 	/// Records a failed assertion and reports its place on standard error.
@@ -1083,13 +1091,15 @@ impl Engine {
 		let Value::String(label) = self.evaluate(&parts[0])? else {
 			return Err(parts[0].at("the time label must be a String".into()));
 		};
-		// Only the outermost `time` repeats: a nested one is measured once in each repetition.
-		let auto = self.options.time_repeat == TimeRepeat::Auto && !self.muted.on();
+		let auto = self.options.time_repeat == TimeRepeat::Auto;
+		// Only the outermost `time` repeats: a nested one is evaluated once in each evaluation of the
+		// outer body, so that its own batches stay out of the outer measurement.
+		let repeat = auto && !self.repeatable.on();
 		let outer = self.repeatable;
 		if auto {
 			self.repeatable = Switch::On;
 		}
-		let measured = self.measure(&parts[1..], auto);
+		let measured = self.measure(&parts[1..], auto, repeat);
 		self.repeatable = outer;
 		let (value, seconds) = measured?;
 		let line = self
@@ -1099,19 +1109,26 @@ impl Engine {
 		Ok(value)
 	}
 
-	/// Evaluates `body` and returns its value and seconds. Under `auto`, a body that takes less than
-	/// 10 ms is evaluated again, as `bench::measure_auto` of the benchmark harness does, and the seconds
-	/// are those of one evaluation, with nine fractional digits.
-	fn measure(&mut self, body: &[Expr], auto: bool) -> Result<(Value, String), Error> {
+	/// Evaluates `body` and returns its value and seconds, with nine fractional digits under `auto`.
+	/// With `repeat`, a body that takes less than 10 ms is evaluated again, as `bench::measure_auto` of
+	/// the benchmark harness does, and the seconds are those of one evaluation.
+	fn measure(
+		&mut self,
+		body: &[Expr],
+		auto: bool,
+		repeat: bool,
+	) -> Result<(Value, String), Error> {
 		const MIN_BATCH: Duration = Duration::from_millis(10);
+		let stdin_reads = self.stdin_reads;
 		let started = Instant::now();
 		let value = self.evaluate_sequence(body)?;
 		let mut elapsed = started.elapsed();
 		if !auto {
 			return Ok((value, format!("{:.6}", elapsed.as_secs_f64())));
 		}
-		// A `recur` on its way to its loop cannot be evaluated again.
-		if elapsed < MIN_BATCH && self.recur.is_none() {
+		// A `recur` on its way to its loop, or a body that read standard input, cannot be evaluated again.
+		if repeat && elapsed < MIN_BATCH && self.recur.is_none() && self.stdin_reads == stdin_reads
+		{
 			self.muted = Switch::On;
 			let repeated = self.repeated(body, MIN_BATCH);
 			self.muted = Switch::Off;
@@ -1684,8 +1701,9 @@ impl Engine {
 
 	/// Reads a path written in the script, relative to the script's directory; `-` is standard
 	/// input, as on the command line.
-	fn read_script_path(&self, path: &str) -> Result<String, Error> {
+	fn read_script_path(&mut self, path: &str) -> Result<String, Error> {
 		if path == "-" {
+			self.stdin_reads += 1;
 			return read_text(path);
 		}
 		read_text(&self.resolve_path(path).to_string_lossy())

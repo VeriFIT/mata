@@ -502,6 +502,65 @@ fn time_repeat_auto_prints_the_first_evaluation_and_one_record_per_time_form() {
 }
 
 #[test]
+fn time_repeat_auto_repeats_only_the_outermost_time_form() {
+	// A nested form that repeated itself would take its 10 ms batches into the outer measurement.
+	let output = mata([
+		"script",
+		"run",
+		"--expression",
+		"(set-option :time-repeat \"auto\")\n(time \"outer\" (time \"inner\" (+ 1 1)))",
+	]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 2, "{text}");
+	timing_record(lines[0], "inner", 9);
+	timing_record(lines[1], "outer", 9);
+	let outer: f64 = lines[1]["outer: ".len()..].parse().expect("seconds");
+	assert!(outer < 0.01, "{text}");
+}
+
+#[test]
+fn time_repeat_auto_evaluates_a_body_that_reads_standard_input_once() {
+	let output = mata_with_stdin(
+		[
+			"script",
+			"run",
+			"--expression",
+			"(set-option :time-repeat \"auto\")\n\
+			 (print (nfa:number-of-states (time \"parsing\" (nfa:load \"-\"))))",
+		],
+		NFA,
+	);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	let text = stdout(&output);
+	let lines: Vec<&str> = text.lines().collect();
+	assert_eq!(lines.len(), 2, "{text}");
+	timing_record(lines[0], "parsing", 9);
+	assert_eq!(lines[1], "2", "{text}");
+}
+
+#[test]
+fn time_repeat_auto_keeps_the_file_the_first_evaluation_writes() {
+	let workspace = Workspace::new("time-repeat-write");
+	let a = workspace.file("a.mata", NFA);
+	let b = workspace.file(
+		"b.mata",
+		"@NFA-explicit\n%Alphabet-auto\n%Initial q0\n%Final q1\nq0 b q1\n",
+	);
+	let witness = workspace.join("witness.txt");
+	// `nfa:deterministic?` clears the witness, so an evaluation after the first would write `none`.
+	let script = format!(
+		"(set-option :time-repeat \"auto\")\n(set-option :produce-witnesses true)\n\
+		 (declare-input a Nfa)\n(declare-input b Nfa)\n(print (nfa:included? a b))\n\
+		 (time \"t\" (write (get-witness) \"{witness}\") (nfa:deterministic? a))"
+	);
+	let output = mata(["script", "run", "--expression", &script, &a, &b]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	assert_eq!(workspace.read("witness.txt"), "a\n");
+}
+
+#[test]
 fn time_repeat_rejects_a_value_other_than_once_or_auto() {
 	let script = "(set-option :time-repeat \"twice\")\n(print 1)";
 	for checked in [true, false] {

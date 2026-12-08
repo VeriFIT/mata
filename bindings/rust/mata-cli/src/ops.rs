@@ -2366,10 +2366,13 @@ fn dispatch_runtime(
 		"write" => {
 			let [value, path] = take(arguments, name)?;
 			let path = as_string(&path).map_err(Error::plain)?;
-			let text = crate::display_value(&value, engine);
-			let path = engine.path_for_write(&path);
-			std::fs::write(&path, text)
-				.map_err(|e| Error::plain(format!("cannot write '{}': {}", path.display(), e)))?;
+			if !engine.muted() {
+				let text = crate::display_value(&value, engine);
+				let path = engine.path_for_write(&path);
+				std::fs::write(&path, text).map_err(|e| {
+					Error::plain(format!("cannot write '{}': {}", path.display(), e))
+				})?;
+			}
 			Ok(value)
 		}
 		"check" => {
