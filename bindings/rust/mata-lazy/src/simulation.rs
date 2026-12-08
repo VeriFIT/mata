@@ -6,13 +6,19 @@
 //! The states that simulate `p` are the greatest solution of `sim(p) = F(p) ∩ ⋂ {pre_a[sim(p')] | p -a-> p'}`,
 //! where `F(p)` is the set of final states if `p` is final and of all states otherwise, and `pre_a[X]` is the
 //! set of states with an `a`-move into `X`. The rows of a strongly connected component depend only on its own
-//! rows and on those of the components it reaches, so the components are solved sinks first. One without a
-//! cycle takes one step, and one with a cycle the refinement of Henzinger, Henzinger and Kopke (FOCS 1995).
+//! rows and on those of the components it reaches, so the components are solved level by level from the sinks.
+//! One without a cycle takes one step. One with a cycle is refined row by row, a word of bits at a time, and a
+//! row that changes intersects the rows of its predecessors with its pre-image again, oldest change first. Rows
+//! that lose one pair at a time make this slower than refining pair by pair, so past the cost bound of the latter
+//! the component is finished by the counters of Henzinger, Henzinger and Kopke (FOCS 1995). A solved level then
+//! intersects the rows of its predecessors with the pre-images of its rows, one per letter for equal rows.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
+use bit_vec::BitVec;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::Symbol;
@@ -76,6 +82,23 @@ enum Stop {
 	/// The query's [`Until`] passed.
 	Deadline,
 }
+
+/// The bounds of refining a component with a cycle.
+#[derive(Clone, Copy, Debug)]
+struct Bounds {
+	/// The passes over the rows after the first may spend this many times the
+	/// cost bound of refining pair by pair, and past it the component is refined
+	/// pair by pair.
+	row_work: usize,
+	/// The most counters it gets when refined pair by pair.
+	counters: usize,
+}
+
+/// The bounds of every leaf.
+const BOUNDS: Bounds = Bounds {
+	row_work: 1,
+	counters: MAX_COUNTERS,
+};
 
 /// The work and pair checks that one simulation has left, and when it stops.
 #[derive(Debug)]
@@ -203,11 +226,15 @@ impl BitMatrix {
 		&mut self.words[row * self.stride..(row + 1) * self.stride]
 	}
 
-	fn intersect_row(&mut self, row: usize, with: &[u64]) {
-		self.row_words_mut(row)
-			.iter_mut()
-			.zip(with)
-			.for_each(|(word, &kept)| *word &= kept);
+	/// Keeps in `row` the bits of `with`, and returns how many it clears.
+	fn intersect_row(&mut self, row: usize, with: &[u64]) -> usize {
+		let mut cleared = 0;
+		for (word, &kept) in self.row_words_mut(row).iter_mut().zip(with) {
+			cleared += (*word & !kept).count_ones() as usize;
+			*word &= kept;
+		}
+
+		cleared
 	}
 
 	/// The columns of the set bits of `row`, ascending.
@@ -260,6 +287,8 @@ pub(crate) struct Simulation {
 	relation: Option<BitMatrix>,
 	/// The number of states above each state.
 	counts_above: OnceLock<Vec<usize>>,
+	/// The states by the number of states above them.
+	above_order: OnceLock<AboveOrder>,
 	/// `relation` transposed, if it has at most [`MAX_TRANSPOSED`] pairs.
 	transposed: OnceLock<Option<BitMatrix>>,
 }
@@ -269,6 +298,7 @@ impl Simulation {
 		Simulation {
 			relation,
 			counts_above: OnceLock::new(),
+			above_order: OnceLock::new(),
 			transposed: OnceLock::new(),
 		}
 	}
@@ -278,7 +308,7 @@ impl Simulation {
 		let relation = if leaf.num_states() > MAX_STATES {
 			None
 		} else {
-			match maximal_simulation(leaf, &mut Work::new(until.clone()), MAX_COUNTERS) {
+			match maximal_simulation(leaf, &mut Work::new(until.clone()), BOUNDS) {
 				Ok(relation) => Some(relation),
 				Err(Stop::Work) => None,
 				Err(Stop::Deadline) => return Err(TimedOut),
@@ -292,6 +322,19 @@ impl Simulation {
 		match &self.relation {
 			Some(relation) => relation.get(p.index(), q.index()),
 			None => p == q,
+		}
+	}
+
+	/// Whether a state of `set` is above `p`.
+	pub(crate) fn above_any(&self, p: StateId, set: &BitVec<u64>) -> bool {
+		match &self.relation {
+			// A block of the set holds the same states as a word of the row.
+			Some(relation) => relation
+				.row_words(p.index())
+				.iter()
+				.zip(set.storage())
+				.any(|(row, members)| row & members != 0),
+			None => set[p.index()],
 		}
 	}
 
@@ -322,6 +365,25 @@ impl Simulation {
 		self.relation.is_none()
 	}
 
+	/// The states by the number of states above them, or `None` for the identity.
+	pub(crate) fn above_order(&self) -> Option<&AboveOrder> {
+		let relation = self.relation.as_ref()?;
+		let order = self.above_order.get_or_init(|| {
+			let counts = self.counts_above(relation);
+			// A stable sort, so that states with as many states above stay in order.
+			let mut states: Vec<StateId> = (0..relation.size).map(StateId::new).collect();
+			states.sort_by_key(|state| counts[state.index()]);
+			let mut places = vec![0; states.len()];
+			for (place, state) in states.iter().enumerate() {
+				places[state.index()] = place;
+			}
+
+			AboveOrder { states, places }
+		});
+
+		Some(order)
+	}
+
 	/// The rows of [`downward`](Self::downward), or `None` for the identity and for a relation not transposed.
 	pub(crate) fn downward_rows(&self) -> Option<DownwardRows<'_>> {
 		let relation = self.relation.as_ref()?;
@@ -346,6 +408,14 @@ impl Simulation {
 				.collect()
 		})
 	}
+}
+
+/// The states of a simulation by the number of states above them and then by
+/// state, with the place of each state in that order.
+#[derive(Debug)]
+pub(crate) struct AboveOrder {
+	pub(crate) states: Vec<StateId>,
+	pub(crate) places: Vec<usize>,
 }
 
 /// The states below each state of a simulation other than the identity, one row of bits per state.
@@ -688,6 +758,28 @@ impl Components {
 	fn on_cycle(&self, state: StateId) -> bool {
 		self.cyclic[self.of[state.index()]]
 	}
+
+	/// The components by level, one more than the highest level of the
+	/// components a component reaches, or 0 if it reaches none.
+	fn levels(&self, post: &Lists<(Letter, StateId)>) -> Lists<usize> {
+		// Components are numbered sinks first, so those it reaches come before.
+		let mut levels = vec![0; self.members.len()];
+
+		for component in 0..self.members.len() {
+			for &member in self.members.of(component) {
+				for &(_, target) in post.of(member.index()) {
+					let reached = self.of[target.index()];
+					if reached != component {
+						levels[component] = levels[component].max(levels[reached] + 1);
+					}
+				}
+			}
+		}
+
+		let count = levels.iter().max().map_or(0, |&highest| highest + 1);
+
+		Lists::grouped(count, || levels.iter().copied().zip(0..))
+	}
 }
 
 /// The rows of one leaf while they are refined.
@@ -705,7 +797,7 @@ struct Solver<'a> {
 	refining: usize,
 	/// The number of members of the component being refined.
 	width: usize,
-	max_counters: usize,
+	bounds: Bounds,
 	/// Whether the component being refined has counters.
 	counting: bool,
 	/// Per group and member of the component being refined, how many targets of the group the member's row holds.
@@ -714,14 +806,15 @@ struct Solver<'a> {
 	counted: Vec<usize>,
 	/// The lost sources whose consequences are not drawn yet, each at most once.
 	pending: Vec<Lost>,
+	/// The rows whose change their predecessors' rows have yet to see, oldest
+	/// change first.
+	queue: VecDeque<StateId>,
+	/// Whether each state's row is in the queue.
+	queued: Vec<bool>,
 }
 
-/// The maximal simulation of `leaf`; a component gets counters if it needs at most `max_counters`.
-fn maximal_simulation(
-	leaf: &Leaf,
-	work: &mut Work,
-	max_counters: usize,
-) -> Result<BitMatrix, Stop> {
+/// The maximal simulation of `leaf`, its components with a cycle refined within `bounds`.
+fn maximal_simulation(leaf: &Leaf, work: &mut Work, bounds: Bounds) -> Result<BitMatrix, Stop> {
 	// Building the moves costs a few units per move, so past the bound nothing is built.
 	let size = leaf.num_states();
 	work.spend(4 * leaf.num_moves() + size)?;
@@ -775,11 +868,13 @@ fn maximal_simulation(
 		local: vec![0; size],
 		refining: 0,
 		width: 0,
-		max_counters,
+		bounds,
 		counting: false,
 		counts: Vec::new(),
 		counted: Vec::new(),
 		pending: Vec::new(),
+		queue: VecDeque::new(),
+		queued: vec![false; size],
 	};
 	solver.require_letters()?;
 
@@ -791,13 +886,19 @@ fn maximal_simulation(
 	solver.work.spend(size * stride)?;
 	solver.work.check_pairs(row_checks)?;
 
-	// Sinks first, so the rows of the components that a component reaches are final when it is solved.
-	for (component, &cyclic) in components.cyclic.iter().enumerate() {
-		if cyclic {
-			solver.refine(component)?;
+	// Level by level, so the rows of the components that a component reaches are final when it is solved.
+	let levels = components.levels(&moves.post);
+
+	for index in 0..levels.len() {
+		let level = levels.of(index);
+
+		for &component in level {
+			if components.cyclic[component] {
+				solver.refine(component)?;
+			}
 		}
 
-		solver.constrain_predecessors(component)?;
+		solver.constrain_predecessors(level)?;
 	}
 
 	Ok(solver.relation)
@@ -888,18 +989,45 @@ impl Solver<'_> {
 		self.work.spend(cost)
 	}
 
-	/// Keeps in the rows of the predecessors outside the solved `component` what its rows allow.
-	fn constrain_predecessors(&mut self, component: usize) -> Result<(), Stop> {
+	/// Keeps in the rows of the predecessors outside the solved `level` what
+	/// its rows allow. Equal rows have equal pre-images, so the moves into them
+	/// share one per letter.
+	fn constrain_predecessors(&mut self, level: &[usize]) -> Result<(), Stop> {
 		let (moves, components) = (self.moves, self.components);
-		let outside = |moved: &MoveIn| components.of[moved.source.index()] != component;
-		for &target in components.members.of(component) {
-			for run in moves.runs_into(target) {
-				if !run.iter().any(outside) {
-					continue;
-				}
+		let outside = |target: StateId, moved: &MoveIn| {
+			components.of[moved.source.index()] != components.of[target.index()]
+		};
+		let mut targets: Vec<StateId> = level
+			.iter()
+			.flat_map(|&component| components.members.of(component))
+			.copied()
+			.collect();
 
-				self.pre_image(target, run[0].letter)?;
-				for moved in run.iter().filter(|&moved| outside(moved)) {
+		let row = |state: &StateId| self.relation.row_words(state.index());
+		targets.sort_unstable_by_key(row);
+		self.work.spend(targets.len() * self.scratch.len())?;
+
+		// The runs of moves into the targets, by class of equal rows and letter.
+		let mut runs = Vec::new();
+
+		for (class, equal) in targets.chunk_by(|a, b| row(a) == row(b)).enumerate() {
+			for &target in equal {
+				for run in moves.runs_into(target) {
+					if run.iter().any(|moved| outside(target, moved)) {
+						runs.push((class, run[0].letter, target, run));
+					}
+				}
+			}
+		}
+
+		runs.sort_unstable_by_key(|&(class, letter, ..)| (class, letter));
+
+		for shared in runs.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
+			let (_, letter, target, _) = shared[0];
+			self.pre_image(target, letter)?;
+
+			for &(_, _, target, run) in shared {
+				for moved in run.iter().filter(|&moved| outside(target, moved)) {
 					let source = moved.source.index();
 					self.relation.intersect_row(source, &self.scratch);
 				}
@@ -911,8 +1039,86 @@ impl Solver<'_> {
 		Ok(())
 	}
 
-	/// Refines the rows of `component`, which has a cycle, by the counters of Henzinger, Henzinger and Kopke.
+	/// Refines the rows of `component`, which has a cycle, row by row and, past
+	/// the bound, pair by pair.
 	fn refine(&mut self, component: usize) -> Result<(), Stop> {
+		if self.refine_rows(component)? {
+			return Ok(());
+		}
+
+		self.refine_pairs(component)
+	}
+
+	/// Refines the rows of `component` row by row, passing over every row once
+	/// and then over the rows that changed, oldest change first. Returns true
+	/// once no row changes, and false once the passes after the first spend
+	/// `row_work` times the cost bound of refining pair by pair.
+	fn refine_rows(&mut self, component: usize) -> Result<bool, Stop> {
+		let members = self.components.members.of(component);
+		let bound = (self.relation.size + self.moves.post.items.len())
+			.saturating_mul(members.len())
+			.saturating_mul(self.bounds.row_work);
+
+		// Rows the first pass has yet to reach are not queued again.
+		for &member in members {
+			self.queued[member.index()] = true;
+		}
+
+		for &member in members {
+			self.queued[member.index()] = false;
+			self.restrict_predecessors(member, component)?;
+		}
+
+		let start = self.work.left;
+
+		while let Some(target) = self.queue.pop_front() {
+			self.queued[target.index()] = false;
+			self.restrict_predecessors(target, component)?;
+
+			if start - self.work.left > bound {
+				for state in self.queue.drain(..) {
+					self.queued[state.index()] = false;
+				}
+
+				return Ok(false);
+			}
+		}
+
+		Ok(true)
+	}
+
+	/// Makes every move `u -a-> target` inside `component` keep in row `u` the
+	/// states with an `a`-move into row `target`, and queues the rows that change.
+	fn restrict_predecessors(&mut self, target: StateId, component: usize) -> Result<(), Stop> {
+		let (moves, components) = (self.moves, self.components);
+		let inside = |moved: &MoveIn| components.of[moved.source.index()] == component;
+
+		for run in moves.runs_into(target) {
+			if !run.iter().any(inside) {
+				continue;
+			}
+
+			self.pre_image(target, run[0].letter)?;
+
+			for moved in run.iter().filter(|&moved| inside(moved)) {
+				let source = moved.source.index();
+				let removed = self.relation.intersect_row(source, &self.scratch);
+				self.work.spend(self.scratch.len())?;
+				// Refining pair by pair would check each of them.
+				self.work.check_pairs(removed)?;
+				if removed > 0 && !self.queued[source] {
+					self.queued[source] = true;
+					self.queue.push_back(moved.source);
+				}
+			}
+		}
+
+		Ok(())
+	}
+
+	/// Refines the rows of `component` pair by pair, by the counters of
+	/// Henzinger, Henzinger and Kopke.
+	fn refine_pairs(&mut self, component: usize) -> Result<(), Stop> {
 		let (moves, components) = (self.moves, self.components);
 		let members = components.members.of(component);
 		for (position, &member) in members.iter().enumerate() {
@@ -922,7 +1128,7 @@ impl Solver<'_> {
 		self.refining = component;
 		self.width = members.len();
 		let slots = moves.groups * self.width;
-		self.counting = slots <= self.max_counters;
+		self.counting = slots <= self.bounds.counters;
 		if self.counting && self.counts.len() < slots {
 			self.work.spend(slots - self.counts.len())?;
 			self.counts.resize(slots, None);
@@ -1065,7 +1271,7 @@ mod tests {
 	use rand::{RngExt, SeedableRng};
 
 	use super::{
-		BitMatrix, MAX_COUNTERS, MAX_STATES, MAX_WORK, Simulation, Stop, TimedOut, Until, Work,
+		BOUNDS, BitMatrix, Bounds, MAX_STATES, MAX_WORK, Simulation, Stop, TimedOut, Until, Work,
 		maximal_simulation, set_bit,
 	};
 	use crate::Symbol;
@@ -1118,12 +1324,28 @@ mod tests {
 		relation
 	}
 
-	/// Checks the computed relation against [`reference`], with and without counters.
+	/// Checks the computed relation against [`reference`], row by row and, after
+	/// the first pass, pair by pair with and without counters.
 	fn assert_same(leaf: &Leaf) {
 		let expected = reference(leaf).words;
-		for max_counters in [MAX_COUNTERS, 0] {
-			let computed = maximal_simulation(leaf, &mut Work::new(Until::default()), max_counters)
+		let pairs = Bounds {
+			row_work: 0,
+			..BOUNDS
+		};
+
+		let all_bounds = [
+			BOUNDS,
+			pairs,
+			Bounds {
+				counters: 0,
+				..pairs
+			},
+		];
+
+		for bounds in all_bounds {
+			let computed = maximal_simulation(leaf, &mut Work::new(Until::default()), bounds)
 				.expect("within the work bound");
+
 			assert_eq!(computed.words, expected, "{leaf:?}");
 		}
 	}
@@ -1298,14 +1520,14 @@ mod tests {
 	fn large_components_start_from_the_states_with_the_same_letters() {
 		let size = 12_000;
 		let leaf = distinct_cycle(size);
-		let relation = maximal_simulation(&leaf, &mut Work::new(Until::default()), MAX_COUNTERS)
+		let relation = maximal_simulation(&leaf, &mut Work::new(Until::default()), BOUNDS)
 			.expect("within the work bound");
 		assert!(relation.get(size, 0) && relation.get(0, size));
 		assert_eq!(relation.count_row(1), 1);
 
 		let k = 300;
 		let leaf = bipartite(k);
-		let relation = maximal_simulation(&leaf, &mut Work::new(Until::default()), MAX_COUNTERS)
+		let relation = maximal_simulation(&leaf, &mut Work::new(Until::default()), BOUNDS)
 			.expect("within the work bound");
 		// The first states all move alike, and so do the others.
 		for p in 0..2 * k {
@@ -1348,7 +1570,7 @@ mod tests {
 		for leaf in [cascade(16_380), doubling(16_384)] {
 			let mut work = Work::new(Until::default());
 			assert!(matches!(
-				maximal_simulation(&leaf, &mut work, MAX_COUNTERS),
+				maximal_simulation(&leaf, &mut work, BOUNDS),
 				Err(Stop::Work)
 			));
 			assert!(work.left > MAX_WORK / 2);

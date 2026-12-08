@@ -1,9 +1,11 @@
 //! Pad closures: the words of the child that reach a final state when padding steps follow.
 //!
-//! A macrostate of a pad closure is a [`Tagged`] state of the child, whose branch numbers the step that padding
-//! repeats: always 0 for [`Pad::Step`]; for [`Pad::Last`], 0 before the first step and `i + 1` for the `i`-th
-//! step interned in [`PadSteps`]. A target accepts if the child's accepts, or if a final state is reachable from
-//! it on the padding step alone.
+//! A macrostate of a pad closure is a [`Tagged`] state of the child. Its branch
+//! is 0 for a [`Step`](Pad::Step) pad. For a [`Last`](Pad::Last) pad it is 1 if
+//! the macrostate accepts and 0 if not, as its successors do not depend on the
+//! last step. A target accepts if the child's accepts, or if a final state is
+//! reachable from it on the padding step alone. The steps are interned in
+//! [`PadSteps`], so this is computed once per state and step.
 
 use indexmap::IndexSet;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
@@ -51,13 +53,13 @@ impl Engine<'_> {
 		}
 	}
 
-	/// Whether a final state of `child` is reachable from `state` on the padding step of `branch`, which takes
-	/// at least one step.
+	/// Whether a final state of `child` is reachable from `state` in one or more
+	/// padding steps of `branch`, and false if `branch` has no padding step.
 	fn pad_reaches(
 		&mut self,
 		node: ExecId,
 		child: ExecId,
-		step: &[Symbol],
+		pad: &Pad,
 		branch: u32,
 		state: StateId,
 	) -> Result<bool, Limit> {
@@ -65,12 +67,16 @@ impl Engine<'_> {
 			return Ok(known);
 		}
 
+		let Some(step) = self.pad_step(node, pad, branch) else {
+			return Ok(false);
+		};
+
 		let mut seen = FxHashSet::default();
 		seen.insert(state);
 		let mut stack = vec![state];
 		while let Some(from) = stack.pop() {
 			for (tuple, target) in self.post(child, from)?.iter() {
-				if !reads(tuple, step) {
+				if !reads(tuple, &step) {
 					continue;
 				}
 
@@ -80,7 +86,12 @@ impl Engine<'_> {
 					return Ok(true);
 				}
 
-				if seen.insert(target.state) {
+				if !seen.insert(target.state) {
+					continue;
+				}
+
+				// A state known not to reach a final one has nothing to explore.
+				if self.pad_steps[node].reaches.get(&(target.state, branch)) != Some(&false) {
 					stack.push(target.state);
 				}
 			}
@@ -102,13 +113,21 @@ impl Engine<'_> {
 		branch: u32,
 		target: Target,
 	) -> Result<Target, Limit> {
-		let accepting = target.accepting
-			|| match self.pad_step(node, pad, branch) {
-				Some(step) => self.pad_reaches(node, child, &step, branch, target.state)?,
-				None => false,
-			};
+		let accepting = if target.accepting {
+			true
+		} else {
+			self.pad_reaches(node, child, pad, branch, target.state)?
+		};
+
+		// The successors of a last-step macrostate do not depend on its step, so
+		// only whether it accepts tags it.
+		let tag = match pad {
+			Pad::Step(_) => branch,
+			Pad::Last => u32::from(accepting),
+		};
+
 		let state = self.stores[node].intern_tagged(Tagged {
-			branch,
+			branch: tag,
 			state: target.state,
 		});
 
@@ -142,7 +161,11 @@ impl Engine<'_> {
 					for_each_concrete(&universes, tuple, |step| {
 						self.budget.step(self.stores[node].len() - start);
 						self.stopped()?;
-						let index = self.pad_steps[node].steps.insert_full(step.into()).0;
+						let steps = &mut self.pad_steps[node].steps;
+						let index = steps
+							.get_index_of(step)
+							.unwrap_or_else(|| steps.insert_full(step.into()).0);
+
 						let branch = u32::try_from(index + 1).expect("fewer than 2^32 steps");
 						post.push(step, self.pad_target(node, child, pad, branch, target)?);
 

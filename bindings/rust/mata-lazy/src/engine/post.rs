@@ -1,11 +1,11 @@
 //! The successors of every node, built from those of its children.
 
-use std::hash::BuildHasher;
+use std::hash::{BuildHasher, Hasher};
 use std::rc::Rc;
 use std::time::Instant;
 
 use hashbrown::HashTable;
-use rustc_hash::FxBuildHasher;
+use rustc_hash::{FxBuildHasher, FxHasher};
 
 use super::budget::Limit;
 use super::exec::Op;
@@ -38,7 +38,9 @@ impl Target {
 	}
 }
 
-/// One tape of a move. A set denotes every concrete symbol in it, sorted without repetitions.
+/// One tape of a move. A set denotes every concrete symbol in it, sorted without
+/// repetitions. A post labels a single symbol as simple, never as a set, so that
+/// a product can index it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum TapeLabel {
 	Simple(Symbol),
@@ -51,7 +53,19 @@ impl TapeLabel {
 		symbols.dedup();
 		debug_assert!(symbols.iter().all(|symbol| symbol.is_concrete()));
 
-		(!symbols.is_empty()).then(|| TapeLabel::Set(symbols.into()))
+		match *symbols {
+			[] => None,
+			[symbol] => Some(TapeLabel::Simple(symbol)),
+			_ => Some(TapeLabel::Set(symbols.into())),
+		}
+	}
+
+	/// The same label, simple if it is a set of one symbol.
+	fn simplified(&self) -> TapeLabel {
+		match self {
+			TapeLabel::Set(symbols) if symbols.len() == 1 => TapeLabel::Simple(symbols[0]),
+			label => label.clone(),
+		}
 	}
 
 	pub(super) fn symbol(&self) -> Symbol {
@@ -132,43 +146,37 @@ impl TapeLabel {
 		}
 	}
 
-	/// Splits `part`, which this label overlaps, into the covered and uncovered concrete symbols.
-	pub(super) fn split(&self, part: &[Symbol]) -> (Vec<Symbol>, Vec<Symbol>) {
-		match self {
-			TapeLabel::Simple(Symbol::ANY) => (part.to_vec(), Vec::new()),
-			TapeLabel::Simple(Symbol::EPSILON) => (Vec::new(), part.to_vec()),
-			TapeLabel::Simple(symbol) => {
-				let mut covered = Vec::new();
-				let mut uncovered = Vec::new();
-				for &letter in part {
-					if letter == *symbol {
-						covered.push(letter);
-					} else {
-						uncovered.push(letter);
-					}
-				}
-
-				(covered, uncovered)
-			}
-			TapeLabel::Set(symbols) => {
-				let mut covered = Vec::new();
-				let mut uncovered = Vec::new();
-				let mut next = 0;
-				for &letter in part {
-					while next < symbols.len() && symbols[next] < letter {
-						next += 1;
-					}
-					if next < symbols.len() && symbols[next] == letter {
-						covered.push(letter);
-					} else {
-						uncovered.push(letter);
-					}
-				}
-
-				(covered, uncovered)
-			}
+	/// Splits `part` into the concrete symbols this label covers and those it
+	/// does not, or `None` if it covers all or none of them.
+	pub(super) fn split(&self, part: &[Symbol]) -> Option<Split> {
+		// The wildcard covers every symbol and epsilon none.
+		if matches!(self, TapeLabel::Simple(Symbol::ANY | Symbol::EPSILON)) {
+			return None;
 		}
+
+		let covers = |letter: &&Symbol| match self {
+			TapeLabel::Simple(symbol) => *letter == symbol,
+			TapeLabel::Set(symbols) => symbols.binary_search(letter).is_ok(),
+		};
+		let count = part.iter().filter(covers).count();
+		if count == 0 || count == part.len() {
+			return None;
+		}
+
+		let (covered, uncovered): (Vec<Symbol>, Vec<Symbol>) = part.iter().partition(covers);
+		let split = Split {
+			covered: covered.into(),
+			uncovered: uncovered.into(),
+		};
+
+		Some(split)
 	}
+}
+
+/// The concrete symbols of a part that a label covers, and those it does not.
+pub(super) struct Split {
+	pub(super) covered: Rc<[Symbol]>,
+	pub(super) uncovered: Rc<[Symbol]>,
 }
 
 /// Calls `visit` for each concrete tuple of `labels`, without collecting their Cartesian product.
@@ -300,6 +308,13 @@ impl Post {
 		self.targets.push(target.state.pack(target.accepting));
 	}
 
+	/// Pushes a complement region, its one-symbol parts as simple labels.
+	fn push_region(&mut self, region: &[TapeLabel], target: Target) {
+		debug_assert_eq!(region.len(), self.arity);
+		self.labels.extend(region.iter().map(TapeLabel::simplified));
+		self.targets.push(target.state.pack(target.accepting));
+	}
+
 	pub(super) fn state(&self, index: usize) -> StateId {
 		StateId::unpack(self.targets[index])
 	}
@@ -351,10 +366,21 @@ impl Post {
 
 	/// Sorts the moves by exact structural label and target, without repeats.
 	pub(super) fn dedup(&mut self) {
-		let key = |index: usize| (self.tuple(index), self.state(index));
-		let mut order: Vec<usize> = (0..self.len()).collect();
-		order.sort_unstable_by_key(|&index| key(index));
-		order.dedup_by_key(|index| key(*index));
+		let order = if self.wholly_simple() {
+			// Simple labels sort as their symbols, which compare as numbers.
+			let symbols: Vec<Symbol> = self.labels.iter().map(TapeLabel::symbol).collect();
+
+			sorted_unique(self.len(), |index| {
+				let tuple = &symbols[index * self.arity..(index + 1) * self.arity];
+				(tuple, self.state(index))
+			})
+		} else {
+			sorted_unique(self.len(), |index| (self.tuple(index), self.state(index)))
+		};
+
+		if order.iter().copied().eq(0..self.len()) {
+			return;
+		}
 
 		let mut unique = Post::with_capacity(self.arity, order.len());
 		for index in order {
@@ -363,6 +389,15 @@ impl Post {
 
 		*self = unique;
 	}
+}
+
+/// The indices below `len` sorted by `key`, the first of each key.
+fn sorted_unique<K: Ord>(len: usize, key: impl Fn(usize) -> K) -> Vec<usize> {
+	let mut order: Vec<usize> = (0..len).collect();
+	order.sort_unstable_by_key(|&index| key(index));
+	order.dedup_by_key(|index| key(*index));
+
+	order
 }
 
 /// The most moves that the table of new moves of a join is sized for up front.
@@ -432,11 +467,20 @@ impl ByKey {
 	}
 }
 
-/// `letters` folded into one number, `None` if one is the wildcard; past two letters, keys may collide.
-fn key(mut letters: impl Iterator<Item = Symbol>) -> Option<u64> {
-	letters.try_fold(0_u64, |key, letter| {
-		(letter != Symbol::ANY).then(|| key.rotate_left(32) ^ u64::from(letter.value()))
-	})
+/// `letters` hashed into one number, `None` if one is the wildcard; different
+/// letters may still collide.
+fn key(letters: impl Iterator<Item = Symbol>) -> Option<u64> {
+	let mut hasher = FxHasher::default();
+
+	for letter in letters {
+		if letter == Symbol::ANY {
+			return None;
+		}
+
+		hasher.write_u32(letter.value());
+	}
+
+	Some(hasher.finish())
 }
 
 #[derive(Clone, Copy)]
@@ -789,10 +833,9 @@ impl Engine<'_> {
 	) -> Post {
 		let plan = &self.plans[node];
 		// Sized for one move per left move, as a join that drops tapes has at least as many.
-		let mut seen = plan
-			.dedup
-			.then(|| HashTable::with_capacity(left.len().min(SEEN_CAPACITY)));
-		let mut post = Post::new(self.exec.nodes[node].arity);
+		let capacity = left.len().min(SEEN_CAPACITY);
+		let mut seen = plan.dedup.then(|| HashTable::with_capacity(capacity));
+		let mut post = Post::with_capacity(self.exec.nodes[node].arity, capacity);
 		let mut candidates = Candidates::new(right, &plan.right_tapes, indexed);
 		let store = &mut self.stores[node];
 		let start = store.len();
@@ -899,14 +942,10 @@ impl Engine<'_> {
 				for active_move in active {
 					let mut next = Vec::with_capacity(parts.len() + 1);
 					for part in &parts {
-						let (covered, uncovered) = active_move.tuple[tape].split(part);
-						if covered.is_empty() || uncovered.is_empty() {
-							next.push(Rc::clone(part));
-							continue;
+						match active_move.tuple[tape].split(part) {
+							Some(split) => next.extend([split.covered, split.uncovered]),
+							None => next.push(Rc::clone(part)),
 						}
-
-						next.push(covered.into());
-						next.push(uncovered.into());
 					}
 					parts = next;
 				}
@@ -943,7 +982,7 @@ impl Engine<'_> {
 		self.subsumption
 			.minimize(&self.exec, &self.stores, child, &mut successors);
 		let state = self.stores[node].intern_set(&successors);
-		post.push_labels(region, Target { state, accepting });
+		post.push_region(region, Target { state, accepting });
 
 		Ok(())
 	}
