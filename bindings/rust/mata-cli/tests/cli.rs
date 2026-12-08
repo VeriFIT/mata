@@ -763,8 +763,67 @@ fn convert_regex_mode_readable_shortens_the_regex() {
 	assert_eq!(status(&output), 2);
 	assert_eq!(
 		stderr(&output),
-		"mata: --regex-mode is only for --to regex\n"
+		"mata: --regex-mode is only for --to regex or smtlib\n"
 	);
+}
+
+#[test]
+fn convert_readable_state_limit_selects_fast_only_above_the_limit() {
+	let workspace = Workspace::new("convert-regex-state-limit");
+	let nfa = workspace.file(
+		"a.mata",
+		"@NFA-explicit\n%Alphabet-auto\n%Initial q0\n%Final q0 q1\nq0 97 q1\nq1 97 q1\nq1 98 q0\n",
+	);
+	let fallback = mata([
+		"convert",
+		"--to",
+		"regex",
+		"--regex-mode",
+		"readable",
+		"--readable-state-limit",
+		"1",
+		&nfa,
+	]);
+	assert_eq!(status(&fallback), 0, "{}", stderr(&fallback));
+	assert_eq!(stdout(&fallback), "(a+b)*a*\n");
+	assert!(stderr(&fallback).contains("readable regex skipped"));
+	let readable = mata([
+		"convert",
+		"--to",
+		"regex",
+		"--regex-mode",
+		"readable",
+		"--readable-state-limit",
+		"2",
+		&nfa,
+	]);
+	assert_eq!(status(&readable), 0, "{}", stderr(&readable));
+	assert_eq!(stdout(&readable), "(ab?)*\n");
+	assert_eq!(stderr(&readable), "");
+	let invalid = mata([
+		"convert",
+		"--to",
+		"regex",
+		"--readable-state-limit",
+		"1",
+		&nfa,
+	]);
+	assert_eq!(status(&invalid), 2);
+}
+
+#[test]
+fn convert_and_direct_operation_emit_smtlib_regex() {
+	let workspace = Workspace::new("convert-smtlib");
+	let nfa = workspace.file("a.mata", NFA);
+	for mode in ["fast", "readable"] {
+		let converted = mata(["convert", "--to", "smtlib", "--regex-mode", mode, &nfa]);
+		assert_eq!(status(&converted), 0, "{}", stderr(&converted));
+		assert_eq!(stdout(&converted), "(str.to_re \"a\")\n");
+		let hint = format!("mode={mode}");
+		let direct = mata(["nfa", "print-to-smtlib-regex", &nfa, "--hint", &hint]);
+		assert_eq!(status(&direct), 0, "{}", stderr(&direct));
+		assert_eq!(stdout(&direct), "(str.to_re \"a\")\n");
+	}
 }
 
 #[test]
@@ -812,14 +871,93 @@ fn convert_rejects_regex_output_for_a_transducer() {
 		stderr(&output),
 		"mata: the input holds an NFT; regex output is for NFAs only\n"
 	);
+}
 
-	let output = mata(["convert", "--from", "regex", "--to", "mata", "-"]);
-	assert_eq!(status(&output), 2);
+#[test]
+fn convert_reads_regex_from_stdin_and_round_trips_each_format() {
+	let workspace = Workspace::new("convert-regex-input");
+	let pattern = "a(b|c)*";
+	let expected = mata(["nfa", "create-from-regex", pattern]);
+	assert_eq!(status(&expected), 0, "{}", stderr(&expected));
+	let expected = workspace.file("expected.mata", &stdout(&expected));
+
+	for format in ["mata", "dot", "regex"] {
+		let converted = mata_with_stdin(
+			[
+				"convert", "--from", "regex", "--to", format, "--kind", "nfa",
+			],
+			&format!("{pattern}\n"),
+		);
+		assert_eq!(status(&converted), 0, "{}", stderr(&converted));
+		let actual = if format == "mata" {
+			converted
+		} else {
+			mata_with_stdin(
+				["convert", "--from", format, "--to", "mata"],
+				&stdout(&converted),
+			)
+		};
+		assert_eq!(status(&actual), 0, "{}", stderr(&actual));
+		let path = workspace.file("actual.mata", &stdout(&actual));
+		let equivalent = mata(["nfa", "equivalent", &expected, &path]);
+		assert_eq!(status(&equivalent), 0, "{format}: {}", stderr(&equivalent));
+		assert_eq!(stdout(&equivalent), "true\n", "{format}");
+	}
+}
+
+#[test]
+fn convert_regex_preserves_whitespace_except_one_final_newline() {
+	let workspace = Workspace::new("convert-regex-whitespace");
+	for (index, (input, pattern)) in [(" a \n", " a "), (" a \n\n", " a \n"), ("", ""), ("a", "a")]
+		.into_iter()
+		.enumerate()
+	{
+		let converted = mata_with_stdin(["convert", "--from", "regex", "--to", "mata"], input);
+		assert_eq!(status(&converted), 0, "{}", stderr(&converted));
+		let expected = mata(["nfa", "create-from-regex", pattern]);
+		assert_eq!(status(&expected), 0, "{}", stderr(&expected));
+		let actual_path = workspace.file(&format!("actual{index}.mata"), &stdout(&converted));
+		let expected_path = workspace.file(&format!("expected{index}.mata"), &stdout(&expected));
+		let equivalent = mata(["nfa", "equivalent", &actual_path, &expected_path]);
+		assert_eq!(status(&equivalent), 0, "{input:?}: {}", stderr(&equivalent));
+		assert_eq!(stdout(&equivalent), "true\n", "{input:?}");
+	}
+}
+
+#[test]
+fn convert_reads_regex_files_and_rejects_bad_inputs() {
+	let workspace = Workspace::new("convert-regex-files");
+	let first = workspace.file("first.regex", "a+\n");
+	let second = workspace.file("second.regex", "b*");
+	let directory = workspace.join("out");
+	std::fs::create_dir(&directory).expect("a directory for the conversions");
+	let output = mata([
+		"convert", "--from", "regex", "--to", "regex", "--output", &directory, &first, &second,
+	]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	for name in ["first.regex", "second.regex"] {
+		let text = workspace.read(&format!("out/{name}"));
+		let back = mata_with_stdin(["convert", "--from", "regex", "--to", "mata"], &text);
+		assert_eq!(status(&back), 0, "{}", stderr(&back));
+	}
+
+	let invalid = mata_with_stdin(["convert", "--from", "regex"], "(");
+	assert_eq!(status(&invalid), 2);
 	assert!(
-		stderr(&output).contains("invalid value 'regex' for '--from <FROM>'"),
+		stderr(&invalid).contains("invalid regex"),
 		"{}",
-		stderr(&output)
+		stderr(&invalid)
 	);
+	let nft = mata_with_stdin(["convert", "--from", "regex", "--kind", "nft"], "a");
+	assert_eq!(status(&nft), 2);
+	assert!(
+		stderr(&nft).contains("regex input is for NFAs only"),
+		"{}",
+		stderr(&nft)
+	);
+	let repeated = mata_with_stdin(["convert", "--from", "regex", "-", "-"], "a");
+	assert_eq!(status(&repeated), 2);
+	assert!(stderr(&repeated).contains("standard input can be read only once"));
 }
 
 #[test]

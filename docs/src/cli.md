@@ -252,25 +252,31 @@ the query convention.
 ## Conversion {#conversion}
 
 ```console
-mata convert [--from mata|dot] [--to mata|dot|regex] [--kind nfa|nft]
-             [--regex-mode fast|readable] [--output PATH] [INPUT…]
+mata convert [--from mata|dot|regex] [--to mata|dot|regex|smtlib] [--kind nfa|nft]
+             [--regex-mode fast|readable] [--readable-state-limit STATES] [--output PATH] [INPUT…]
 ```
 
-- `--from` defaults to the `.mata` format; `--to` defaults to DOT. `--from dot` converts DOT to `.mata`, so both
-  directions are available. Regex is an output format only; `--from regex` is an error.
+- `--from` defaults to the `.mata` format; `--to` defaults to DOT. `--from dot` converts DOT to `.mata`.
+  `--from regex` reads one RE2 regular expression per input, from a file or standard input. It preserves whitespace
+  except for removing exactly one final newline, if present, so regex output can be read back. Invalid regexes are
+  errors.
 - `--kind` selects what the input is parsed as. It defaults to detecting the kind from the first automaton's
   `%LevelsNum` heading: `@NFA-explicit` without levels is an NFA, `@NFT-explicit` or any section with `%LevelsNum` is
-  an NFT; a DOT graph with state labels, `forcelabels=true` or `num_of_levels` is an NFT. All inputs of one invocation
-  must have the same kind; mixed kinds are an error.
+  an NFT; a DOT graph with state labels, `forcelabels=true` or `num_of_levels` is an NFT. Regex input is always an NFA;
+  `--kind nfa` is accepted and `--kind nft` is an error. All inputs of one invocation must have the same kind.
 - Every input is converted in order to the output stream, or to one file per input when `--output PATH` names a
-  directory, with the extension `.mata`, `.dot` or `.regex`. With several inputs and no `--output`, each converted
+  directory, with the extension `.mata`, `.dot`, `.regex` or `.smt2`. With several inputs and no `--output`, each converted
   automaton follows the previous one, separated by a blank line, which the `.mata` format reads as a section break.
   Two inputs that would be written to the same file in the directory, such as `one/x.mata` and `two/x.mata`, are an
   error before anything is written.
-- `--to regex` writes one RE2 regular expression per NFA. It is for NFAs only; a transducer is an error.
-- `--regex-mode` chooses what `--to regex` optimizes for, as `:mode` of `nfa:print-to-regex` does. `fast`, the
-  default, converts as fast as possible, for a regex read by a program. `readable` looks for a short, legible regex,
-  for a regex read by a human, and takes considerably longer. With another `--to`, `--regex-mode` is an error.
+- `--to regex` writes one RE2 regular expression per NFA. `--to smtlib` writes an SMT-LIB `RegLan` term, not a
+  complete solver script. Both are for NFAs only; a transducer is an error.
+- `--regex-mode` chooses what regex output optimizes for. `fast`, the default, favors conversion speed; `readable`
+  searches for a shorter RE2 representation and can take considerably longer. `--regex-mode` with another output
+  format is an error.
+- `--readable-state-limit STATES` opts into falling back to `fast` when the NFA has more than that many states;
+  it requires `--regex-mode readable`. A warning is printed when it falls back. This heuristic does not bound time,
+  memory, or output size, and there is no cutoff by default.
 - `--output -` writes to standard output, the default. `INPUT` of `-` reads standard input, but standard input can be
   used only once.
 - `mata convert --from dot` is the only part that accepts DOT. The DOT it accepts is exactly what
@@ -278,12 +284,15 @@ mata convert [--from mata|dot] [--to mata|dot|regex] [--kind nfa|nft]
 
 ### Regex conventions {#regex-conventions}
 
+Regex input uses the same Latin1 RE2 reader as `nfa:create-from-regex`, so its symbols are byte values.
 Regex output represents every transition symbol as one character. When the input has an alphabet, the writer uses its
 symbol names: every used symbol's name, or its number if it is unnamed, must be exactly one character, and otherwise
 the conversion is an error. Without an alphabet it writes each symbol's Unicode scalar value, so every symbol must be
 at most `0x10FFFF` and not a surrogate. `nfa:create-from-regex` is a Latin1 reader: it reads back symbols through
 `0xFF` exactly. Larger Unicode scalar values require a UTF-8 reader; decoding that reader's UTF-8 automaton then
 recovers the original symbols.
+
+SMT-LIB output uses the UnicodeStrings theory's character range up to `0x2FFFF`; symbols outside it are an error.
 
 ### DOT conventions {#dot-conventions}
 

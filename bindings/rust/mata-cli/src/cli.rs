@@ -546,7 +546,7 @@ fn operand_count(operation: &Operation) -> String {
 
 fn formats() -> String {
 	let mut text = String::new();
-	for format in ["mata", "dot", "regex"] {
+	for format in ["mata", "dot", "regex", "smtlib"] {
 		writeln!(text, "format {format}").expect("writing to a String cannot fail");
 	}
 	for feature in crate::version::FEATURES {
