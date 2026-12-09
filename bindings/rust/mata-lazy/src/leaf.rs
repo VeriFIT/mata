@@ -1,5 +1,6 @@
 //! The form in which the engine stores a leaf, and the import of an [`Automaton`] into it.
 
+use std::collections::VecDeque;
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -747,6 +748,8 @@ pub(crate) struct Leaf {
 	/// Whether a move reads padding on some tape.
 	pub(crate) has_padding: bool,
 	simulation: OnceLock<Simulation>,
+	/// The fewest moves from each state to a final state, computed on first use.
+	distances: OnceLock<Box<[u32]>>,
 	/// Held while a query computes the simulation, so that others wait for it instead of computing it again.
 	computing: Mutex<()>,
 }
@@ -932,6 +935,7 @@ impl Leaf {
 			tape_has_any,
 			has_padding,
 			simulation: OnceLock::new(),
+			distances: OnceLock::new(),
 			computing: Mutex::new(()),
 		}
 	}
@@ -983,6 +987,46 @@ impl Leaf {
 
 			(tuple, self.targets[edge])
 		})
+	}
+
+	/// The fewest moves from `state` to a final state, which every state of a trimmed leaf reaches.
+	pub(crate) fn distance(&self, state: StateId) -> u32 {
+		self.distances.get_or_init(|| self.compute_distances())[state.index()]
+	}
+
+	/// BFS from the final states over the reversed moves.
+	fn compute_distances(&self) -> Box<[u32]> {
+		let mut sources: Vec<Vec<StateId>> = vec![Vec::new(); self.num_states()];
+
+		for source in 0..self.num_states() {
+			let source = StateId::new(source);
+			for (_, target) in self.moves(source) {
+				sources[target.index()].push(source);
+			}
+		}
+
+		let mut distances = vec![u32::MAX; self.num_states()];
+		let mut queue: VecDeque<StateId> = VecDeque::new();
+
+		for (state, distance) in distances.iter_mut().enumerate() {
+			if self.finals[state] {
+				*distance = 0;
+				queue.push_back(StateId::new(state));
+			}
+		}
+
+		while let Some(state) = queue.pop_front() {
+			let next = distances[state.index()] + 1;
+
+			for &source in &sources[state.index()] {
+				if distances[source.index()] == u32::MAX {
+					distances[source.index()] = next;
+					queue.push_back(source);
+				}
+			}
+		}
+
+		distances.into()
 	}
 
 	/// The simulation, computed on first use; [`TimedOut`] if computing or waiting passes `until` (nothing kept).

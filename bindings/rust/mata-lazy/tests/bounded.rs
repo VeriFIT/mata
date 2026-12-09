@@ -1,4 +1,4 @@
-//! Length-bounded and breadth-first searches and prefix closures, against an eager evaluator of random formulas
+//! Length-bounded and fewest-steps searches and prefix closures, against an eager evaluator of random formulas
 //! over {a, b}.
 
 use std::collections::VecDeque;
@@ -58,6 +58,34 @@ impl Nfa {
 					[(); 2].map(|()| {
 						(0..rng.random_range(0..=2))
 							.map(|_| rng.random_range(0..states))
+							.collect()
+					})
+				})
+				.collect(),
+		}
+	}
+
+	/// Mostly forward moves towards few final states, so that the shortest words are longer and their states lie
+	/// at different distances.
+	fn chain(rng: &mut StdRng) -> Nfa {
+		let states = rng.random_range(2..=6);
+		let mut finals: Vec<bool> = (0..states).map(|_| rng.random_bool(0.1)).collect();
+		finals[states - 1] = true;
+
+		Nfa {
+			initial: vec![0],
+			finals,
+			moves: (0..states)
+				.map(|state| {
+					[(); 2].map(|()| {
+						(0..rng.random_range(0..=2))
+							.map(|_| {
+								if rng.random_bool(0.15) {
+									rng.random_range(0..states)
+								} else {
+									rng.random_range(state..states.min(state + 2))
+								}
+							})
 							.collect()
 					})
 				})
@@ -279,10 +307,18 @@ fn leaf(formula: &mut Formula, nfa: &Nfa) -> Result<Term, Error> {
 	formula.leaf_over(nfa, [LETTERS])
 }
 
-/// A random formula of the given depth, and its language computed eagerly.
-fn generate(formula: &mut Formula, rng: &mut StdRng, depth: usize) -> Result<(Term, Nfa), Error> {
+/// Makes a random leaf.
+type Leaves = fn(&mut StdRng) -> Nfa;
+
+/// A random formula of the given depth over leaves from `leaves`, and its language computed eagerly.
+fn generate(
+	formula: &mut Formula,
+	rng: &mut StdRng,
+	depth: usize,
+	leaves: Leaves,
+) -> Result<(Term, Nfa), Error> {
 	if depth == 0 || rng.random_bool(0.2) {
-		let nfa = Nfa::random(rng);
+		let nfa = leaves(rng);
 
 		return Ok((leaf(formula, &nfa)?, nfa));
 	}
@@ -290,28 +326,28 @@ fn generate(formula: &mut Formula, rng: &mut StdRng, depth: usize) -> Result<(Te
 	Ok(match rng.random_range(0..6) {
 		0 => {
 			let ((a, ea), (b, eb)) = (
-				generate(formula, rng, depth - 1)?,
-				generate(formula, rng, depth - 1)?,
+				generate(formula, rng, depth - 1, leaves)?,
+				generate(formula, rng, depth - 1, leaves)?,
 			);
 			(formula.union(a, b)?, ea.union(&eb))
 		}
 		1 => {
 			let ((a, ea), (b, eb)) = (
-				generate(formula, rng, depth - 1)?,
-				generate(formula, rng, depth - 1)?,
+				generate(formula, rng, depth - 1, leaves)?,
+				generate(formula, rng, depth - 1, leaves)?,
 			);
 			(formula.intersection(a, b)?, ea.intersection(&eb))
 		}
 		2 | 3 => {
-			let (a, ea) = generate(formula, rng, depth - 1)?;
+			let (a, ea) = generate(formula, rng, depth - 1, leaves)?;
 			(formula.complement(a)?, ea.complement())
 		}
 		4 => {
-			let (a, ea) = generate(formula, rng, depth - 1)?;
+			let (a, ea) = generate(formula, rng, depth - 1, leaves)?;
 			(formula.prefixes(a)?, ea.prefixes())
 		}
 		_ => {
-			let (a, ea) = generate(formula, rng, depth - 1)?;
+			let (a, ea) = generate(formula, rng, depth - 1, leaves)?;
 			(formula.explicit(a)?, ea)
 		}
 	})
@@ -376,7 +412,7 @@ fn nfa(states: usize, finals: &[usize], moves: &[(usize, u8, usize)]) -> Nfa {
 fn witness_lengths(
 	nfa: &Nfa,
 	max_length: usize,
-	breadth_first: bool,
+	fewest_steps: bool,
 ) -> Result<Vec<Option<usize>>, Error> {
 	let mut formula = Formula::new();
 	let term = leaf(&mut formula, nfa)?;
@@ -384,7 +420,7 @@ fn witness_lengths(
 	configurations()
 		.into_iter()
 		.map(|options| {
-			let options = options.max_length(max_length).shortest(breadth_first);
+			let options = options.max_length(max_length).shortest(fewest_steps);
 
 			Ok(formula
 				.check(term, &options)?
@@ -416,24 +452,48 @@ fn a_bounded_search_keeps_a_macrostate_below_one_reached_in_more_steps() -> Resu
 }
 
 #[test]
-fn a_breadth_first_search_keeps_a_macrostate_below_one_reached_in_more_steps() -> Result<(), Error>
-{
-	// `bb` reaches 1 then 5; breadth first, `aa` reaches 3, which simulates 1, before 1 is expanded.
-	let nfa = nfa(
+fn a_fewest_steps_search_keeps_a_macrostate_below_one_reached_in_more_steps() -> Result<(), Error> {
+	// In the product, `b` reaches (1, 1) and `ab` reaches (5, 1), which simulates it. (4, 4) seems one step from
+	// accepting, so the search expands it first and finds (5, 1) before it expands (1, 1).
+	let left = nfa(
 		6,
-		&[5],
+		&[3],
 		&[
-			(0, b'a', 2),
 			(0, b'b', 1),
+			(1, b'a', 2),
 			(2, b'a', 3),
-			(1, b'b', 5),
-			(3, b'a', 5),
-			(3, b'b', 5),
+			(0, b'a', 4),
+			(4, b'a', 3),
+			(4, b'b', 5),
+			(5, b'a', 2),
+			(5, b'b', 2),
 		],
 	);
-	assert_eq!(nfa.shortest(), Some(2));
-	for max_length in [2, 5] {
-		assert_eq!(witness_lengths(&nfa, max_length, true)?, [Some(2); 3]);
+	let right = nfa(
+		5,
+		&[3],
+		&[
+			(0, b'b', 1),
+			(1, b'a', 2),
+			(2, b'a', 3),
+			(0, b'a', 4),
+			(4, b'b', 3),
+			(4, b'b', 1),
+		],
+	);
+	assert_eq!(left.intersection(&right).shortest(), Some(3));
+
+	let mut formula = Formula::new();
+	let left = leaf(&mut formula, &left)?;
+	let right = leaf(&mut formula, &right)?;
+	let product = formula.intersection(left, right)?;
+
+	for options in configurations() {
+		for options in [options.clone(), options.max_length(5)] {
+			let options = options.shortest(true);
+			let witness = formula.check(product, &options)?.witness;
+			assert_eq!(witness.map(|witness| witness.len()), Some(3), "{options:?}");
+		}
 	}
 
 	Ok(())
@@ -462,11 +522,11 @@ fn a_bounded_search_expands_a_macrostate_again_when_reached_in_fewer_steps() -> 
 }
 
 #[test]
-fn breadth_first_witnesses_have_the_fewest_steps() -> Result<(), Error> {
+fn fewest_steps() -> Result<(), Error> {
 	for seed in 0..400 {
 		let mut rng = StdRng::seed_from_u64(seed);
 		let mut formula = Formula::new();
-		let (term, eager) = generate(&mut formula, &mut rng, 3)?;
+		let (term, eager) = generate(&mut formula, &mut rng, 3, Nfa::random)?;
 		let shortest = eager.shortest();
 		for options in configurations() {
 			let options = options.shortest(true);
@@ -492,32 +552,123 @@ fn breadth_first_witnesses_have_the_fewest_steps() -> Result<(), Error> {
 }
 
 #[test]
-fn bounded_searches_answer_for_the_words_within_the_bound() -> Result<(), Error> {
-	for seed in 0..250 {
+fn fewest_steps_sweep() -> Result<(), Error> {
+	let sweeps: [(Leaves, usize); 3] = [(Nfa::random, 2), (Nfa::chain, 2), (Nfa::chain, 3)];
+
+	for (leaves, depth) in sweeps {
+		for seed in 0..3000 {
+			let mut rng = StdRng::seed_from_u64(seed);
+			let mut formula = Formula::new();
+			let (term, eager) = generate(&mut formula, &mut rng, depth, leaves)?;
+			let shortest = eager.shortest();
+
+			for options in configurations() {
+				let options = options.shortest(true);
+				let witness = formula
+					.check(term, &options)?
+					.witness
+					.map(|witness| letters(&witness.tape(0).unwrap()));
+
+				let context = format!("seed {seed}, depth {depth}, {options:?}");
+				assert_eq!(witness.as_ref().map(Vec::len), shortest, "{context}");
+				assert!(witness.is_none_or(|word| eager.accepts(&word)), "{context}");
+			}
+		}
+	}
+
+	Ok(())
+}
+
+#[test]
+fn union_bounds() -> Result<(), Error> {
+	// A union's macrostate is a state of one branch, so it takes that branch's distance and not the other's.
+	let short = nfa(2, &[1], &[(0, b'b', 1)]);
+	let long = nfa(
+		6,
+		&[5],
+		&[
+			(0, b'a', 1),
+			(1, b'a', 2),
+			(2, b'a', 3),
+			(3, b'a', 4),
+			(4, b'a', 5),
+		],
+	);
+	let words = nfa(1, &[0], &[(0, b'a', 0), (0, b'b', 0)]);
+	let mut formula = Formula::new();
+	let short = leaf(&mut formula, &short)?;
+	let long = leaf(&mut formula, &long)?;
+	let words = leaf(&mut formula, &words)?;
+	let either = formula.union(long, short)?;
+	let product = formula.intersection(words, either)?;
+
+	for term in [either, product] {
+		let outcome = formula.check(term, &Options::new().shortest(true))?;
+		assert_eq!(outcome.witness.map(|witness| witness.len()), Some(1));
+		assert_eq!(outcome.stats.explored, 1);
+	}
+
+	Ok(())
+}
+
+#[test]
+fn fewest_steps_on_empty_relations() -> Result<(), Error> {
+	// Without a witness both searches expand every reachable macrostate once.
+	for seed in 0..400 {
 		let mut rng = StdRng::seed_from_u64(seed);
 		let mut formula = Formula::new();
-		let (term, eager) = generate(&mut formula, &mut rng, 3)?;
-		let shortest = eager.shortest();
-		for max_length in 0..=5 {
-			for breadth_first in [false, true] {
-				for options in configurations() {
-					let options = options.max_length(max_length).shortest(breadth_first);
-					let outcome = formula.check(term, &options)?;
-					let context = format!("seed {seed}, {options:?}, shortest word {shortest:?}");
-					if let Some(witness) = &outcome.witness {
-						let word = letters(&witness.tape(0).unwrap());
-						assert!(eager.accepts(&word), "{context}");
-						assert!(word.len() <= max_length, "{context}");
-						if breadth_first {
-							assert_eq!(Some(word.len()), shortest, "{context}");
+		let (term, eager) = generate(&mut formula, &mut rng, 3, Nfa::random)?;
+		if eager.shortest().is_some() {
+			continue;
+		}
+
+		for options in [
+			Options::new().antichain(false),
+			Options::new().subsumption(false),
+		] {
+			let depth_first = formula.check(term, &options)?;
+			let fewest = formula.check(term, &options.clone().shortest(true))?;
+			assert!(fewest.witness.is_none(), "seed {seed}");
+			assert_eq!(
+				fewest.stats.explored, depth_first.stats.explored,
+				"seed {seed}, {options:?}"
+			);
+		}
+	}
+
+	Ok(())
+}
+
+#[test]
+fn bounded_searches_answer_for_the_words_within_the_bound() -> Result<(), Error> {
+	for leaves in [Nfa::random as Leaves, Nfa::chain] {
+		for seed in 0..250 {
+			let mut rng = StdRng::seed_from_u64(seed);
+			let mut formula = Formula::new();
+			let (term, eager) = generate(&mut formula, &mut rng, 3, leaves)?;
+			let shortest = eager.shortest();
+			for max_length in 0..=5 {
+				for fewest_steps in [false, true] {
+					for options in configurations() {
+						let options = options.max_length(max_length).shortest(fewest_steps);
+						let outcome = formula.check(term, &options)?;
+						let context =
+							format!("seed {seed}, {options:?}, shortest word {shortest:?}");
+						if let Some(witness) = &outcome.witness {
+							let word = letters(&witness.tape(0).unwrap());
+							assert!(eager.accepts(&word), "{context}");
+							assert!(word.len() <= max_length, "{context}");
+							if fewest_steps {
+								assert_eq!(Some(word.len()), shortest, "{context}");
+							}
+						} else {
+							// No word within the bound, and emptiness claimed only for an empty relation.
+							assert!(
+								shortest.is_none_or(|length| length > max_length),
+								"{context}"
+							);
+							assert!(!outcome.is_empty() || shortest.is_none(), "{context}");
 						}
-					} else {
-						// No word within the bound, and emptiness claimed only for an empty relation.
-						assert!(
-							shortest.is_none_or(|length| length > max_length),
-							"{context}"
-						);
-						assert!(!outcome.is_empty() || shortest.is_none(), "{context}");
 					}
 				}
 			}
@@ -533,7 +684,7 @@ fn prefix_closures_hold_exactly_the_prefixes() -> Result<(), Error> {
 	for seed in 0..150 {
 		let mut rng = StdRng::seed_from_u64(seed);
 		let mut formula = Formula::new();
-		let (term, eager) = generate(&mut formula, &mut rng, 2)?;
+		let (term, eager) = generate(&mut formula, &mut rng, 2, Nfa::random)?;
 		let prefixes = formula.prefixes(term)?;
 		let others = formula.complement(prefixes)?;
 		let eager = eager.prefixes();
@@ -669,7 +820,7 @@ fn shortlex_witnesses() -> Result<(), Error> {
 	for seed in 0..400 {
 		let mut rng = StdRng::seed_from_u64(seed);
 		let mut formula = Formula::new();
-		let (term, eager) = generate(&mut formula, &mut rng, 3)?;
+		let (term, eager) = generate(&mut formula, &mut rng, 3, Nfa::random)?;
 
 		for order in [[0, 1], [1, 0]] {
 			let least = eager.shortlex(order);

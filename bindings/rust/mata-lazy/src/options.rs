@@ -203,11 +203,10 @@ impl Options {
 		self
 	}
 
-	/// Searches breadth first (off by default), so that the witness has the fewest steps of any word in the
-	/// relation. The search then numbers every initial macrostate of the checked term before it expands one, and
-	/// keeps the whole frontier, which can take more memory than the default depth-first search. The antichain skips
-	/// a macrostate only for one found in at most as many steps. [`materialize`](crate::Formula::materialize)
-	/// ignores it.
+	/// Searches for a witness with the fewest steps of any word in the relation (off by default). The search then
+	/// numbers every initial macrostate of the checked term before it expands one, and keeps the whole frontier,
+	/// which can take more memory than the default depth-first search. The antichain skips a macrostate only for one
+	/// found in at most as many steps. [`materialize`](crate::Formula::materialize) ignores it.
 	#[must_use]
 	pub fn shortest(mut self, enabled: bool) -> Options {
 		self.shortest = enabled;
@@ -215,7 +214,7 @@ impl Options {
 		self
 	}
 
-	/// Searches breadth first like [`shortest`](Options::shortest) and returns the shortlex-least witness, with symbols
+	/// Searches breadth first for a witness of the fewest steps and returns the shortlex-least one, with symbols
 	/// ranked by their place in `order`.
 	///
 	/// ```

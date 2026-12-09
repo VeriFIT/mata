@@ -10,7 +10,7 @@ use rustc_hash::FxHashMap;
 
 use super::budget::Limit;
 use super::post::Target;
-use super::{Engine, Reached, Search, Step};
+use super::{Engine, Reached, Search, Step, Work};
 use crate::ids::StateId;
 use crate::{Error, Symbol, Witness};
 
@@ -78,7 +78,10 @@ impl<'f> Engine<'f> {
 			})
 			.collect();
 
-		let initial: Vec<StateId> = search.work.drain(..).map(|(state, _)| state).collect();
+		let Work::Stack(stack) = &mut search.work else {
+			unreachable!("a shortlex search takes its initial macrostates as listed")
+		};
+		let initial: Vec<StateId> = stack.drain(..).map(|(state, _)| state).collect();
 		// An empty group would count as left unexpanded at a bound of 0.
 		let mut groups: Vec<Vec<StateId>> = if initial.is_empty() {
 			Vec::new()
