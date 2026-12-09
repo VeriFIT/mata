@@ -12,6 +12,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -124,6 +125,14 @@ static Nft product_impl(
 	//  carry several pending states, one per pending symbol, and it may also have a plain state in
 	//  @c product_storage, so the product-state-id-keyed @c pending_storage above cannot serve lookups.
 	std::map<std::pair<std::pair<State, State>, Symbol>, State> pending_lookup{};
+	// Under @c JumpMode::AppendDontCares, the side whose move ends deeper waits for the other one, reading the padding
+	//  of its move on the levels in between: EPSILON after an EPSILON jump, DONT_CARE after any other move. With
+	//  @c pending_symbol_restrictions, the product state of such a pair carries that padding as its pending symbol.
+	const auto padding_of = [](const Symbol symbol) { return symbol == EPSILON ? EPSILON : DONT_CARE; };
+	// The position of @p level in a round, where level 0 ends the round.
+	const auto round_position = [&](const Level level) -> size_t {
+		return level == 0 ? product.levels.num_of_levels : level;
+	};
 
 	/**
 	 * Create product state if it does not exist in storage yet and append it to @c product_targets.
@@ -132,16 +141,16 @@ static Nft product_impl(
 	 */
 	auto create_product_state_and_symbol_post = [&] [[gnu::always_inline]] (
 													const State lhs_target, const State rhs_target,
-													const Symbol pending_symbol = Limits::max_symbol
+													const std::optional<Symbol> pending_symbol = std::nullopt
 												) {
 		// Two auxiliary states can not create a product state.
 		if (lhs_first_aux_state <= lhs_target && rhs_first_aux_state <= rhs_target) { return; }
 		const State pair_state = product_storage.get(lhs_target, rhs_target);
 		State product_target = pair_state;
-		if (pending_symbol != Limits::max_symbol) {
+		if (pending_symbol.has_value()) {
 			// A pair may carry several pending states, one per pending symbol, and also a plain state in
 			//  @c product_storage: pending states are keyed by (pair, symbol) in @c pending_lookup.
-			const auto pending_it = pending_lookup.find({{lhs_target, rhs_target}, pending_symbol});
+			const auto pending_it = pending_lookup.find({{lhs_target, rhs_target}, *pending_symbol});
 			product_target = pending_it != pending_lookup.end() ? pending_it->second : Limits::max_state;
 		}
 
@@ -153,11 +162,11 @@ static Nft product_impl(
 			);
 			MATA_ASSERT(product_target < Limits::max_state);
 
-			if (pending_symbol == Limits::max_symbol) {
+			if (!pending_symbol.has_value()) {
 				product_storage.insert(lhs_target, rhs_target, product_target);
 			} else {
-				pending_storage[product_target] = {{lhs_target, rhs_target}, pending_symbol};
-				pending_lookup[{{lhs_target, rhs_target}, pending_symbol}] = product_target;
+				pending_storage[product_target] = {{lhs_target, rhs_target}, *pending_symbol};
+				pending_lookup[{{lhs_target, rhs_target}, *pending_symbol}] = product_target;
 			}
 			if (product_map != nullptr) {
 				// Pending pairs go in too: the first-created state for a pair wins, plain or pending.
@@ -177,7 +186,7 @@ static Nft product_impl(
 	// For each transition in specific_state_post and each target found in dont_care_state_post using find(DONT_CARE),
 	// a corresponding transition and product state are created.
 	auto process_dont_care = [&](const State dont_care_src, const State specific_src, const bool dont_care_on_lhs,
-								 const State product_source, const Symbol pending_symbol) {
+								 const State product_source, const std::optional<Symbol> pending_symbol) {
 		const Level dont_care_src_level = dont_care_on_lhs ? lhs.levels[dont_care_src] : rhs.levels[dont_care_src];
 		const Level specific_src_level = dont_care_on_lhs ? rhs.levels[specific_src] : lhs.levels[specific_src];
 		const StatePost& dont_care_state_post = dont_care_on_lhs ? lhs.delta[dont_care_src] : rhs.delta[dont_care_src];
@@ -186,7 +195,7 @@ static Nft product_impl(
 		if (dont_care_symbol_post_it == dont_care_state_post.end()) { return; }
 		for (const auto& specific_symbol_post : specific_state_post) {
 			if (!dont_care_matches_epsilon && specific_symbol_post.symbol == EPSILON) { continue; }
-			if (pending_symbol_restrictions && pending_symbol != Limits::max_symbol) {
+			if (pending_symbol_restrictions && pending_symbol.has_value()) {
 				// A side mid-way through a DONT_CARE jump continues on its DONT_CARE transitions, which match any
 				//  symbol of the other side. The waiting side is the one behind, on the lower level of the round.
 				const bool dont_care_side_resumes_dont_care{
@@ -246,16 +255,24 @@ static Nft product_impl(
 					//  DONT_CARE transition instead of a specific symbol. A waiting DONT_CARE side is bound to
 					//  DONT_CARE: it resumes via another DONT_CARE round, which matches any symbol, but not via
 					//  another jump of its source state, which would have to have read this symbol already.
-					Symbol new_pending = Limits::max_symbol;
+					std::optional<Symbol> new_pending{};
 					if (pending_symbol_restrictions) {
-						const bool dont_care_side_waits = jump_mode != JumpMode::AppendDontCares &&
-														  !targets_are_on_the_same_level && dont_care_target_is_deeper;
-						const bool specific_side_waits = jump_mode != JumpMode::AppendDontCares &&
-														 !targets_are_on_the_same_level && specific_target_is_deeper;
-						if (specific_side_waits && !dont_care_side_waits) {
-							new_pending = specific_symbol_post.symbol;
-						} else if (dont_care_side_waits && !specific_side_waits) {
-							new_pending = DONT_CARE;
+						if (jump_mode == JumpMode::AppendDontCares) {
+							if (dont_care_target_is_deeper) {
+								new_pending = DONT_CARE;
+							} else if (specific_target_is_deeper) {
+								new_pending = padding_of(specific_symbol_post.symbol);
+							}
+						} else {
+							const bool dont_care_side_waits =
+								!targets_are_on_the_same_level && dont_care_target_is_deeper;
+							const bool specific_side_waits =
+								!targets_are_on_the_same_level && specific_target_is_deeper;
+							if (specific_side_waits && !dont_care_side_waits) {
+								new_pending = specific_symbol_post.symbol;
+							} else if (dont_care_side_waits && !specific_side_waits) {
+								new_pending = DONT_CARE;
+							}
 						}
 					}
 					create_product_state_and_symbol_post(lhs_target, rhs_target, new_pending);
@@ -322,11 +339,14 @@ static Nft product_impl(
 		const bool sources_are_on_the_same_level = lhs_source_level == rhs_source_level;
 		const bool rhs_source_is_deeper = (lhs_source_level < rhs_source_level && lhs_source_level != 0) ||
 										  (lhs_source_level != 0 && rhs_source_level == 0);
-		// The symbol of the jump the waiting side has already consumed half of and must continue with;
-		//  @c Limits::max_symbol when no side is mid-jump. From a pending state, only that symbol's round may fire:
-		//  a waiting side's continuation consumes the same symbol on every level it spans, so any other round would
-		//  glue the first half of one jump to the second half of another and accept words outside the intersection.
-		Symbol pending_symbol = pending_it != pending_storage.end() ? pending_it->second.second : Limits::max_symbol;
+		// The symbol of the jump the waiting side has already consumed half of and must continue with; none when no
+		//  side is mid-jump. From a pending state, only that symbol's round may fire: a waiting side's continuation
+		//  consumes the same symbol on every level it spans, so any other round would glue the first half of one jump
+		//  to the second half of another and accept words outside the intersection. Under
+		//  @c JumpMode::AppendDontCares, it is the padding the waiting side reads (see @c padding_of).
+		const std::optional<Symbol> pending_symbol{
+			pending_it != pending_storage.end() ? std::optional<Symbol>{pending_it->second.second} : std::nullopt
+		};
 
 		if (sources_are_on_the_same_level || jump_mode != JumpMode::AppendDontCares) {
 			// Compute classic product for current state pair. Both state posts are sorted by symbol, so a single
@@ -344,7 +364,7 @@ static Nft product_impl(
 					++rhs_symbol_post;
 					continue;
 				}
-				if (pending_symbol_restrictions && pending_symbol != Limits::max_symbol &&
+				if (pending_symbol_restrictions && pending_symbol.has_value() &&
 					lhs_symbol_post->symbol != pending_symbol) {
 					// Not the pending symbol: the waiting side cannot take part in this round.
 					++lhs_symbol_post;
@@ -393,13 +413,18 @@ static Nft product_impl(
 						//  Compare against the rule outcome, not state ids: a move can keep the same state id (a
 						//  level-0 self-loop), and a waiting side keeps its source id, so ids alone cannot tell
 						//  the two apart. A DONT_CARE jump binds the continuation to DONT_CARE likewise.
-						Symbol new_pending = Limits::max_symbol;
+						std::optional<Symbol> new_pending{};
 						if (pending_symbol_restrictions) {
-							const bool lhs_waits =
-								lhs_state == lhs_source && !(targets_are_on_the_same_level || rhs_target_is_deeper);
-							const bool rhs_waits =
-								rhs_state == rhs_source && !(targets_are_on_the_same_level || lhs_target_is_deeper);
-							if (lhs_waits != rhs_waits) { new_pending = symbol; }
+							if (jump_mode == JumpMode::AppendDontCares) {
+								if (!targets_are_on_the_same_level) { new_pending = padding_of(symbol); }
+							} else {
+								const bool lhs_waits =
+									lhs_state == lhs_source && !(targets_are_on_the_same_level || rhs_target_is_deeper);
+								const bool rhs_waits =
+									rhs_state == rhs_source && !(targets_are_on_the_same_level || lhs_target_is_deeper);
+								// These modes never bound an EPSILON jump to its continuation.
+								if (lhs_waits != rhs_waits && symbol != EPSILON) { new_pending = symbol; }
+							}
 						}
 						create_product_state_and_symbol_post(lhs_state, rhs_state, new_pending);
 					}
@@ -425,7 +450,7 @@ static Nft product_impl(
 			//  staying side would later read on both tapes against a side that reads on only one of them.
 			// The composition pipeline lets a side wait by the whole-round EPSILON self-loops it inserts, which
 			//  the direct composition reproduces; pairing here too would add EPSILON chains to its result.
-			if (pair_one_sided_epsilon && pending_symbol == Limits::max_symbol) {
+			if (pair_one_sided_epsilon && !pending_symbol.has_value()) {
 				// A pending product state owes its waiting side's continuation of the pending symbol: bind
 				//  every round to it and skip the non-consuming EPSILON rounds here.
 				for (const bool lhs_moves : {true, false}) {
@@ -462,24 +487,36 @@ static Nft product_impl(
 
 			process_dont_care(lhs_source, rhs_source, true, product_source, pending_symbol);
 			process_dont_care(rhs_source, lhs_source, false, product_source, pending_symbol);
-		} else if (rhs_source_is_deeper) {
-			// The second state (from rhs) is deeper, so it must wait.
-			for (const auto& symbol_post : lhs.delta[lhs_source]) {
-				product_targets.clear();
-				for (const State target : symbol_post.targets) {
-					create_product_state_and_symbol_post(target, rhs_source);
-				}
-				utils::sort_and_rmdupl(product_targets);
-				if (product_targets.empty()) { continue; }
-				product.delta.mutable_state_post(product_source)
-					.push_back(SymbolPost{symbol_post.symbol, std::span<const State>{product_targets}});
-			}
 		} else {
-			// The first state (from lhs) is deeper, so it must wait.
-			for (const auto& symbol_post : rhs.delta[rhs_source]) {
+			// The deeper side waits, reading its padding (@c pending_symbol) while the other side moves up to its
+			// level.
+			const bool lhs_moves{rhs_source_is_deeper};
+			const Nft& moving{lhs_moves ? lhs : rhs};
+			const State moving_source{lhs_moves ? lhs_source : rhs_source};
+			const State waiting_source{lhs_moves ? rhs_source : lhs_source};
+			const size_t waiting_position{round_position(lhs_moves ? rhs_source_level : lhs_source_level)};
+			const bool pending{pending_symbol_restrictions && pending_symbol.has_value()};
+			for (const auto& symbol_post : moving.delta[moving_source]) {
+				// EPSILON padding matches only EPSILON.
+				if (pending && pending_symbol == EPSILON && symbol_post.symbol != EPSILON) { continue; }
 				product_targets.clear();
 				for (const State target : symbol_post.targets) {
-					create_product_state_and_symbol_post(lhs_source, target);
+					std::optional<Symbol> new_pending{};
+					if (pending) {
+						// The waiting side keeps waiting, the sides meet, or the moving side overtakes it and waits
+						//  in turn.
+						const size_t target_position{round_position(moving.levels[target])};
+						if (target_position < waiting_position) {
+							new_pending = pending_symbol;
+						} else if (target_position > waiting_position) {
+							new_pending = padding_of(symbol_post.symbol);
+						}
+					}
+					if (lhs_moves) {
+						create_product_state_and_symbol_post(target, waiting_source, new_pending);
+					} else {
+						create_product_state_and_symbol_post(waiting_source, target, new_pending);
+					}
 				}
 				utils::sort_and_rmdupl(product_targets);
 				if (product_targets.empty()) { continue; }
