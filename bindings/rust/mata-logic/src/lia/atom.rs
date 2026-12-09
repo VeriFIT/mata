@@ -213,7 +213,7 @@ impl Atom {
 	}
 
 	/// The variables with their coefficients, ascending.
-	pub(crate) fn terms(&self) -> impl Iterator<Item = (Var, i128)> {
+	pub(crate) fn terms(&self) -> impl Iterator<Item = (Var, i128)> + Clone {
 		self.terms.iter().map(|term| (term.var, term.coefficient))
 	}
 
