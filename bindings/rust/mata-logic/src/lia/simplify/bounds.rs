@@ -12,6 +12,7 @@
 
 use std::collections::BTreeMap;
 
+use itertools::Itertools;
 use num_integer::{div_ceil, div_floor};
 use rustc_hash::FxHashMap;
 
@@ -107,7 +108,7 @@ impl Simplifier<'_> {
 				continue;
 			}
 
-			let [(var, coefficient)] = atom.terms().collect::<Vec<_>>()[..] else {
+			let Ok((var, coefficient)) = atom.terms().exactly_one() else {
 				continue;
 			};
 

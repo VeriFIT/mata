@@ -18,6 +18,7 @@
 
 use std::collections::BTreeSet;
 
+use itertools::Itertools;
 use rustc_hash::FxHashMap;
 use typed_index_collections::TiVec;
 
@@ -225,13 +226,12 @@ impl Divisions {
 			_ => return None,
 		};
 
-		let terms: Vec<(Var, i128)> = atom.terms().collect();
-		let [(var, 1)] = terms.as_slice() else {
+		let Ok((var, 1)) = atom.terms().exactly_one() else {
 			return None;
 		};
 
 		let value = atom.constant();
-		let division = &self.entries[*self.by_var.get(var)?];
+		let division = &self.entries[*self.by_var.get(&var)?];
 		let Parts::Remainder(_) = division.parts else {
 			return None;
 		};

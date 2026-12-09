@@ -4,6 +4,7 @@ use std::fmt;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+use itertools::iproduct;
 use mata_lazy::Options;
 use mata_logic::Error;
 use mata_logic::lia::{
@@ -1980,20 +1981,20 @@ fn free_values(model: &Assignment, vars: &Vars) -> Point {
 }
 
 /// Every assignment of the free variables, the integers in -BOUND..=BOUND.
-fn grid() -> Vec<Point> {
-	let ints = (-BOUND..=BOUND).flat_map(|a| {
-		(-BOUND..=BOUND).flat_map(move |b| (-BOUND..=BOUND).map(move |c| [a, b, c, 0, 0]))
-	});
+fn grid() -> impl Iterator<Item = Point> {
+	let range = -BOUND..=BOUND;
 
-	ints.flat_map(|ints| {
-		[false, true].into_iter().flat_map(move |p0| {
-			[false, true].map(|p1| Point {
-				ints,
-				bools: [p0, p1, false, false],
-			})
-		})
+	iproduct!(
+		range.clone(),
+		range.clone(),
+		range,
+		[false, true],
+		[false, true]
+	)
+	.map(|(a, b, c, p0, p1)| Point {
+		ints: [a, b, c, 0, 0],
+		bools: [p0, p1, false, false],
 	})
-	.collect()
 }
 
 /// Checks the answer for `tree` against enumeration. A model must satisfy it,
@@ -2010,7 +2011,7 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 			"{tree:?} {model}"
 		),
 		Answer::Unsat => assert!(
-			grid().iter_mut().all(|values| !tree.is_true(values)),
+			grid().all(|mut values| !tree.is_true(&mut values)),
 			"{tree:?}"
 		),
 		other => panic!("{other} for {tree:?}"),
