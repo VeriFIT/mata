@@ -67,11 +67,31 @@ inline utils::SparseSet<State> connect_concatenation(
 		}
 	}
 
+	// One sorted merge of the connector into the post of each lhs final state: adding its symbols one by one
+	//  searches and shifts the post for each of them. The relation then recounts its transitions when asked.
 	for (const State lhs_final_state : lhs_final) {
 		if (rhs_initial_is_final) { result_final.insert(lhs_final_state); }
-		for (const SymbolPost& symbol_post : connector) {
-			delta.add(lhs_final_state, symbol_post.symbol, std::span<const State>{symbol_post.targets});
+		StatePost& post{delta.mutable_state_post(lhs_final_state)};
+		if (post.empty()) {
+			post = connector;
+			continue;
 		}
+		StatePost merged{};
+		merged.reserve(post.size() + connector.size());
+		auto lhs_it{post.begin()};
+		auto connector_it{connector.begin()};
+		while (lhs_it != post.end() || connector_it != connector.end()) {
+			if (connector_it == connector.end() || (lhs_it != post.end() && lhs_it->symbol < connector_it->symbol)) {
+				merged.push_back(std::move(*lhs_it++));
+			} else if (lhs_it == post.end() || connector_it->symbol < lhs_it->symbol) {
+				merged.push_back(*connector_it++);
+			} else {
+				SymbolPost symbol_post{std::move(*lhs_it++)};
+				symbol_post.insert(std::span<const State>{connector_it++->targets});
+				merged.push_back(std::move(symbol_post));
+			}
+		}
+		post = std::move(merged);
 	}
 	return result_final;
 }
