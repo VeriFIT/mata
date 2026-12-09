@@ -96,6 +96,8 @@ struct Simplifier<'a> {
 	nodes: &'a mut Nodes,
 	done: FxHashMap<NodeId, NodeId>,
 	free: FxHashMap<NodeId, BTreeSet<Var>>,
+	/// The Bool occurrences of the conjuncts seen so far.
+	occurrences: FxHashMap<NodeId, FxHashMap<Var, Occurrence>>,
 	/// The blocks rewritten so far, by quantifier, number of variables and
 	/// [`shape`](Nodes::shape).
 	blocks: FxHashMap<(Quantifier, usize, u64), Vec<Rewritten>>,
@@ -321,6 +323,7 @@ impl<'a> Simplifier<'a> {
 			nodes,
 			done: FxHashMap::default(),
 			free: FxHashMap::default(),
+			occurrences: FxHashMap::default(),
 			blocks: FxHashMap::default(),
 		}
 	}
@@ -685,6 +688,10 @@ impl<'a> Simplifier<'a> {
 	/// Removes a Bool variable of `block` that a literal or a definition among
 	/// the conjuncts fixes, or that occurs in one polarity only.
 	fn bools(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+		if !block.vars.iter().any(|&var| self.nodes.is_bool(var)) {
+			return false;
+		}
+
 		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
 			let Some((var, formula)) = self.definition(block, conjunct) else {
 				continue;
@@ -702,7 +709,12 @@ impl<'a> Simplifier<'a> {
 		let mut occurrences: FxHashMap<Var, Occurrence> = FxHashMap::default();
 
 		for &conjunct in &block.conjuncts {
-			for (var, occurrence) in self.nodes.occurrences(conjunct) {
+			let own = self
+				.occurrences
+				.entry(conjunct)
+				.or_insert_with(|| self.nodes.occurrences(conjunct));
+
+			for (&var, &occurrence) in own.iter() {
 				occurrences.entry(var).or_default().join(occurrence);
 			}
 		}
