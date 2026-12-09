@@ -443,6 +443,8 @@ TEST_CASE("seg_nfaintv::noodlify_for_transducer() equals seg_nfa on random trans
 			output.push_back(std::make_shared<NfaIntv>(random_nfa(rng, 1 + rng() % 3, max_symbol, offset)));
 		}
 		const size_t noodles{check_transducer(nft, nft.to_nft(), input, output, round % 2 == 0, round % 4 != 1)};
+		// Again: the projections now come from the cache of noodlification-intv.cc.
+		CHECK(check_transducer(nft, nft.to_nft(), input, output, round % 2 == 0, round % 4 != 1) == noodles);
 		num_of_noodles += noodles;
 		num_of_nonempty += noodles > 0 ? 1 : 0;
 	}
