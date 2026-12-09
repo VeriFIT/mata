@@ -253,7 +253,8 @@ the query convention.
 
 ```console
 mata convert [--from mata|dot|regex] [--to mata|dot|regex|smtlib] [--kind nfa|nft]
-             [--regex-mode fast|readable] [--readable-state-limit STATES] [--output PATH] [INPUT…]
+             [--regex-mode fast|readable] [--retry-readable] [--readable-state-limit STATES]
+             [--output PATH] [INPUT…]
 ```
 
 - `--from` defaults to the `.mata` format; `--to` defaults to DOT. `--from dot` converts DOT to `.mata`.
@@ -281,6 +282,8 @@ mata convert [--from mata|dot|regex] [--to mata|dot|regex|smtlib] [--kind nfa|nf
   to two million combined per phase. If the readable search exhausts its budget, the writer tries the fast
   result; if fast construction exhausts its budget or the selected output is too large, conversion fails.
   These limits do not guarantee wall-clock time or process memory.
+- If fast output exceeds the size limit, Mata suggests `--regex-mode readable`. Use `--retry-readable`
+  with fast regex or SMT-LIB output to try readable mode automatically on that error only.
 - `--output -` writes to standard output, the default. `INPUT` of `-` reads standard input, but standard input can be
   used only once.
 - `mata convert --from dot` is the only part that accepts DOT. The DOT it accepts is exactly what

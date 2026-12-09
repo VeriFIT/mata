@@ -34,6 +34,9 @@ pub(crate) struct ConvertArgs {
 	/// Fall back to fast above this number of states (not a resource bound)
 	#[arg(long, value_name = "STATES")]
 	readable_state_limit: Option<usize>,
+	/// Retry with readable mode if fast output exceeds the size limit
+	#[arg(long)]
+	retry_readable: bool,
 	/// Write to PATH; a directory gets one file per input
 	#[arg(short, long, value_name = "PATH")]
 	output: Option<String>,
@@ -96,6 +99,7 @@ pub(crate) struct Options {
 	kind: Option<String>,
 	regex_mode: Option<RegexPrintMode>,
 	readable_state_limit: Option<usize>,
+	retry_readable: bool,
 	output: Option<String>,
 	inputs: Vec<String>,
 }
@@ -112,6 +116,7 @@ impl From<ConvertArgs> for Options {
 			kind: arguments.kind.as_ref().map(name),
 			regex_mode: arguments.regex_mode.map(RegexPrintMode::from),
 			readable_state_limit: arguments.readable_state_limit,
+			retry_readable: arguments.retry_readable,
 			output: arguments.output,
 			inputs,
 		}
@@ -129,6 +134,12 @@ fn convert(options: &Options) -> Result<Exit, Error> {
 		return Err(Error::plain(
 			"--regex-mode is only for --to regex or smtlib".into(),
 		));
+	}
+	if options.retry_readable
+		&& (options.regex_mode == Some(RegexPrintMode::Readable)
+			|| (options.to != "regex" && options.to != "smtlib"))
+	{
+		return Err(Error::plain("--retry-readable requires fast regex or SMT-LIB output".into()));
 	}
 	if options.readable_state_limit.is_some()
 		&& (options.regex_mode != Some(RegexPrintMode::Readable)
@@ -287,6 +298,7 @@ fn render(value: &crate::eval::Value, engine: &Engine, options: &Options) -> Res
 				mode,
 				to == "smtlib",
 				options.readable_state_limit,
+				options.retry_readable,
 			),
 			crate::eval::Value::Nft(_) => Err(Error::plain(
 				"the input holds an NFT; regex output is for NFAs only".into(),
@@ -298,6 +310,7 @@ fn render(value: &crate::eval::Value, engine: &Engine, options: &Options) -> Res
 					mode,
 					to == "smtlib",
 					options.readable_state_limit,
+					options.retry_readable,
 				),
 				crate::eval::AutomatonKind::Nft(_) => Err(Error::plain(
 					"the input holds an NFT; regex output is for NFAs only".into(),
@@ -331,7 +344,9 @@ fn render_regex(
 	mut mode: RegexPrintMode,
 	smtlib: bool,
 	limit: Option<usize>,
+	retry_readable: bool,
 ) -> Result<String, Error> {
+	let can_retry = mode == RegexPrintMode::Fast;
 	if limit.is_some_and(|limit| nfa.num_states() > limit) {
 		eprintln!(
 			"mata: readable regex skipped: {} states exceed the limit",
@@ -339,31 +354,39 @@ fn render_regex(
 		);
 		mode = RegexPrintMode::Fast;
 	}
-	if smtlib {
-		let mut regex = nfa.smtlib_regex().mode(mode);
-		if engine
-			.script_alphabet
-			.iter()
-			.any(|(_, name)| name.is_some())
-		{
-			regex = regex.alphabet(&engine.script_alphabet);
-		}
-		return regex
-			.render()
-			.map(|regex| format!("{regex}\n"))
-			.map_err(|error| Error::plain(error.to_string()));
-	}
-	let mut regex = nfa.regex().mode(mode);
-	if engine
+	let alphabet = engine
 		.script_alphabet
 		.iter()
 		.any(|(_, name)| name.is_some())
-	{
-		regex = regex.alphabet(&engine.script_alphabet);
-	}
-	regex
-		.render()
-		.map(|regex| format!("{regex}\n"))
+		.then_some(&engine.script_alphabet);
+	let render = |mode| {
+		if smtlib {
+			let mut regex = nfa.smtlib_regex().mode(mode);
+			if let Some(alphabet) = alphabet {
+				regex = regex.alphabet(alphabet);
+			}
+			regex.render()
+		} else {
+			let mut regex = nfa.regex().mode(mode);
+			if let Some(alphabet) = alphabet {
+				regex = regex.alphabet(alphabet);
+			}
+			regex.render()
+		}
+	};
+	let text = match render(mode) {
+		Err(error) if can_retry && error.message() == "print_to_regex: output budget exceeded" => {
+			if !retry_readable {
+				return Err(Error::plain(format!(
+					"{error}; try --regex-mode readable or opt into retrying with --retry-readable"
+				)));
+			}
+			eprintln!("mata: fast regex exceeded the output budget; retrying in readable mode");
+			render(RegexPrintMode::Readable)
+		}
+		result => result,
+	};
+	text.map(|regex| format!("{regex}\n"))
 		.map_err(|error| Error::plain(error.to_string()))
 }
 
