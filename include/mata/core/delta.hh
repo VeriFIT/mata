@@ -333,7 +333,12 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	void allocate(const size_t num_of_states) {
 		MATA_ASSERT(num_of_states >= this->num_of_states());
 		check_num_of_states_(num_of_states);
-		state_posts_.resize(num_of_states);
+		// Adding one state is the common case; resize() takes the out-of-line append path for it.
+		if (num_of_states == state_posts_.size() + 1) {
+			state_posts_.emplace_back();
+		} else {
+			state_posts_.resize(num_of_states);
+		}
 	}
 
 	/**
