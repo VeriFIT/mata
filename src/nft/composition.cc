@@ -14,7 +14,9 @@
 #include <ranges>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -352,6 +354,43 @@ bool jumps_after_sync(const CursorOperand& operand) { return operand.jumps_after
 /// Whether the composer may meet a jump transition, other than a fast EPSILON transition, in an @p Operand.
 template <typename Operand> constexpr bool reads_jumps_v{false};
 template <> constexpr bool reads_jumps_v<CursorOperand>{true};
+
+/// Maps every state above level zero of a two-level @c Nft with exactly one transition, which reads a symbol and goes
+/// to a zero-level state, to one state with the same transition; a state of any other form maps to itself. Computed
+/// on the first query of a state, without an allocation per state.
+class SameMoveRepresentatives {
+  public:
+	explicit SameMoveRepresentatives(const Nft& nft)
+		: nft_{nft},
+		  representative_(nft.num_of_states(), Limits::max_state),
+		  by_move_{nft.num_of_states(), uint64_t{std::numeric_limits<Symbol>::max()} + 1} {
+		MATA_ASSERT(nft.levels.num_of_levels == 2);
+	}
+
+	State operator()(const State state) {
+		if (representative_[state] != Limits::max_state) { return representative_[state]; }
+		const StatePost& state_post{nft_.delta[state]};
+		State representative{state};
+		if (nft_.levels[state] != 0 && state_post.size() == 1 && state_post.front().targets.size() == 1 &&
+			!nft_.initial.contains(state) && !nft_.final.contains(state)) {
+			representative = static_cast<State>(
+				by_move_.insert_if_absent(state_post.front().targets.front(), state_post.front().symbol, state).first
+			);
+		}
+		representative_[state] = representative;
+		return representative;
+	}
+
+  private:
+	const Nft& nft_;
+	std::vector<State> representative_;
+	/// (target, symbol) to the first state queried with that one transition.
+	TwoDimensionalMap<uint64_t, false> by_move_;
+};
+
+/// The number of states of a composition from which it shares the states that end a round (see
+///  @c compose_fast_with()); a composition this small takes well under a millisecond.
+constexpr size_t ROUND_END_SHARING_STATES{size_t{1} << 12};
 
 /// A state pair of the composition worklist with its state in the result, so that popping it needs no lookup in the
 /// map of composition states, and the EPSILON-composition filter mode it was reached in when @p UseFilter is set.
@@ -1489,6 +1528,129 @@ std::optional<Nft> compose_fast_with(
 		return new_state;
 	};
 
+	// Composing two two-level NFTs on the output of the LHS and the input of the RHS with the synchronization level
+	//  projected out, a pair of an LHS state on its synchronization level and an RHS zero-level state is only
+	//  synchronized: its post has, for every LHS move `s` to `q'` and RHS move `s` to `m`, the moves of `m` to
+	//  `r'`, each to the pair `(q', r')`. These (q', m) pairs, with every `m` of one move replaced by one RHS state
+	//  with the same move, determine the post, so pairs with the same ones share one state. Composing with a replace
+	//  transducer, whose states between its two levels mostly have the same move, builds a state for every
+	//  transition of the result otherwise. Pairs with DONT_CARE, which synchronizes apart, are built as before.
+	const bool shares_round_ends{
+		std::is_same_v<Operand, Nft> && project_out_sync_levels && lhs.levels.num_of_levels == 2 &&
+		lhs_sync_level == 1 && rhs.levels.num_of_levels == 2 && rhs_sync_level == 0
+	};
+	// Created when the result reaches ROUND_END_SHARING_STATES states: a smaller composition shares few states and
+	//  pays more for the keys than it saves, and the pairs built before then are only not shared.
+	std::optional<std::conditional_t<std::is_same_v<Operand, Nft>, SameMoveRepresentatives, int>> rhs_representatives{};
+	bool sharing_off_{false};
+	// Most keys are one (q', m) pair, kept in a map like that of the composition states; the others by their pairs.
+	std::optional<TwoDimensionalMap<State, false>> single_pair_round_ends{};
+	struct RoundEndKeyHash {
+		size_t operator()(const std::vector<State>& key) const { return hash_range(key.begin(), key.end()); }
+	};
+	std::unordered_map<std::vector<State>, State, RoundEndKeyHash> round_end_states{};
+	std::vector<std::pair<State, State>> round_end_pairs{};
+	std::vector<State> round_end_key{};
+	// DONT_CARE and EPSILON sort last in a state post.
+	static_assert(DONT_CARE + 1 == EPSILON, "DONT_CARE and EPSILON are expected to sort last in a state post");
+	const auto reads_dont_care{[](const StatePost& state_post) {
+		auto it{state_post.end()};
+		for (int checked{0}; checked < 2 && it != state_post.begin(); ++checked) {
+			if ((--it)->symbol == DONT_CARE) { return true; }
+		}
+		return false;
+	}};
+
+	/**
+	 * @brief The composition state of the pair of @p lhs_state on the LHS synchronization level and the zero-level
+	 *  @p rhs_state, shared with the pairs that have the same post; only when @c shares_round_ends.
+	 */
+	auto create_round_end_state = [&](const State lhs_state, const State rhs_state) -> State {
+		if constexpr (std::is_same_v<Operand, Nft>) {
+			if (!rhs_representatives.has_value()) {
+				if (!sharing_off_ && result.delta.num_of_states() < ROUND_END_SHARING_STATES) {
+					return create_composition_state(lhs_state, rhs_state, 1);
+				}
+				if (!sharing_off_) {
+					size_t level1_states{0};
+					size_t level1_distinct_posts{0};
+					{
+						std::unordered_set<uint64_t> seen{};
+						seen.reserve(rhs_num_of_states);
+						for (State s{0}; s < rhs_num_of_states; ++s) {
+							if (rhs.levels[s] != 1) { continue; }
+							const StatePost& post{rhs.delta[s]};
+							if (post.size() != 1 || post.front().targets.size() != 1) { continue; }
+							++level1_states;
+							seen.insert(
+								(static_cast<uint64_t>(post.front().targets.front()) << 32) | post.front().symbol
+							);
+						}
+						level1_distinct_posts = seen.size();
+					}
+					if (level1_distinct_posts * 3 >= level1_states * 2) { sharing_off_ = true; }
+				}
+				if (sharing_off_) { return create_composition_state(lhs_state, rhs_state, 1); }
+				rhs_representatives.emplace(rhs);
+				single_pair_round_ends.emplace(lhs_num_of_states, rhs_num_of_states);
+			}
+			TwoDimensionalMap<State, false>& storage{storage_for(EpsilonFilterMode::LhsMayMoveAlone)};
+			if (const State existing{storage.get(lhs_state, rhs_state)};
+				existing != TwoDimensionalMap<State, false>::no_value) {
+				return existing;
+			}
+			const StatePost& lhs_post{lhs.delta[lhs_state]};
+			const StatePost& rhs_post{rhs.delta[rhs_state]};
+			if (reads_dont_care(lhs_post) || reads_dont_care(rhs_post)) {
+				return create_composition_state(lhs_state, rhs_state, 1);
+			}
+			// The (q', m) pairs, sorted and without duplicates; EPSILON does not synchronize with EPSILON.
+			round_end_pairs.clear();
+			for (const SymbolPost& lhs_symbol_post : lhs_post) {
+				if (lhs_symbol_post.symbol == EPSILON) { continue; }
+				const auto rhs_symbol_post{rhs_post.find(lhs_symbol_post.symbol)};
+				if (rhs_symbol_post == rhs_post.end()) { continue; }
+				for (const State lhs_target : lhs_symbol_post.targets) {
+					for (const State rhs_target : rhs_symbol_post->targets) {
+						round_end_pairs.emplace_back(lhs_target, (*rhs_representatives)(rhs_target));
+					}
+				}
+			}
+			if (round_end_pairs.size() > 1) {
+				std::ranges::sort(round_end_pairs);
+				round_end_pairs.erase(
+					std::unique(round_end_pairs.begin(), round_end_pairs.end()), round_end_pairs.end()
+				);
+			}
+			if (round_end_pairs.size() == 1) {
+				const auto [lhs_target, rhs_target]{round_end_pairs.front()};
+				const auto [shared, inserted]{single_pair_round_ends->insert_if_absent(
+					lhs_target, rhs_target, static_cast<State>(result.num_of_states())
+				)};
+				if (!inserted) {
+					storage.insert(lhs_state, rhs_state, shared);
+					return shared;
+				}
+				return create_composition_state(lhs_state, rhs_state, 1);
+			}
+			round_end_key.clear();
+			for (const auto& [lhs_target, rhs_target] : round_end_pairs) {
+				round_end_key.push_back(lhs_target);
+				round_end_key.push_back(rhs_target);
+			}
+			const auto [shared, inserted]{
+				round_end_states.try_emplace(round_end_key, static_cast<State>(result.num_of_states()))
+			};
+			if (!inserted) {
+				storage.insert(lhs_state, rhs_state, shared->second);
+				return shared->second;
+			}
+			return create_composition_state(lhs_state, rhs_state, 1);
+		} else {
+			return create_composition_state(lhs_state, rhs_state, 1);
+		}
+	};
+
 	// Reused by every synchronization, which keeps their buffers. Neither use nests: synchronize() is not reached from
 	//  its own iteration, and combine_targets() not from its own.
 	mata::utils::SynchronizedUniversalIterator<StatePost::const_iterator> sync_iterator(2);
@@ -1760,10 +1922,15 @@ std::optional<Nft> compose_fast_with(
 						symbol_post.insert(new_composition_state);
 					} else {
 						// Just copy this transition.
-						symbol_post.insert(create_composition_state(
-							copy_target, stationar_state, new_composition_state_level, is_copy_state_lhs,
-							epsilon_filter_mode
-						));
+						symbol_post.insert(
+							shares_round_ends && is_copy_state_lhs && new_composition_state_level == 1 &&
+									target_level == lhs_sync_level && stationar_state_level == 0
+								? create_round_end_state(copy_target, stationar_state)
+								: create_composition_state(
+									  copy_target, stationar_state, new_composition_state_level, is_copy_state_lhs,
+									  epsilon_filter_mode
+								  )
+						);
 					}
 				}
 			}
