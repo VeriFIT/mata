@@ -2036,6 +2036,21 @@ TEST_CASE("mata::nft naive inclusion keeps DONT_CARE distinct from a synthesized
 	CHECK(!is_included(eps_with, wc_with, nullptr, JumpMode::RepeatSymbol, {{"algorithm", "naive"}}));
 }
 
+TEST_CASE("mata::nft naive inclusion complements AppendDontCares jumps with their padding intact") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft bigger{Nft::with_levels({2, {0, 0}}, 2, {0}, {1})};
+	bigger.delta.add(0, 'a', 1);
+	Nft smaller{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	smaller.delta.add(0, 'a', 1);
+	smaller.delta.add(1, 'b', 2);
+
+	const auto included = [&](const Nft& rhs) {
+		return algorithms::is_included_naive(smaller, rhs, nullptr, nullptr, jump_mode);
+	};
+	REQUIRE(included(bigger.unwind_jumps({DONT_CARE}, jump_mode)));
+	CHECK(included(bigger));
+}
+
 TEST_CASE("mata::nft::revert()") { // {{{
 	Nft aut(9);
 

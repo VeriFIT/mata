@@ -636,7 +636,12 @@ bool algorithms::is_included_naive(
 	if (complement_symbols.contains(EPSILON) && has_dont_care_transition(bigger)) {
 		return is_included_antichains(smaller, bigger, alphabet, cex, jump_mode);
 	}
-	const Nft bigger_cmpl{complement(bigger, complement_symbols)};
+	// Complement reads jumps in RepeatSymbol mode, so spell out AppendDontCares padding first.
+	const Nft bigger_cmpl{
+		jump_mode == JumpMode::AppendDontCares && bigger.contains_jump_transitions()
+			? complement(bigger.unwind_jumps(symbols, jump_mode), complement_symbols)
+			: complement(bigger, complement_symbols)
+	};
 	const Nft nft_isect = intersection(smaller, bigger_cmpl, nullptr, jump_mode);
 
 	return nft_isect.is_lang_empty(cex);
