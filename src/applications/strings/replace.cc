@@ -2,6 +2,7 @@
  * @brief String replacement operations for string solving.
  */
 
+#include <unordered_map>
 #include <utility>
 
 #include "mata/alphabet.hh"
@@ -36,24 +37,47 @@ template <class Sequence> bool is_subsequence(const Sequence& subsequence, const
 void add_end_marker_transitions_from_literal_states(
 	const Symbol end_marker, const std::vector<std::pair<State, Word>>& state_word_pairs, Nft& nft
 ) {
-	const auto state_pair_end{state_word_pairs.end()};
-	// Skip the last state-word pair for the whole literal as it must first apply the replacement before accepting the
-	// end marker.
-	for (auto state_word_pair_it{state_word_pairs.begin()}; state_word_pair_it + 1 < state_pair_end;
-		 ++state_word_pair_it) {
-		const auto& [state, word]{*state_word_pair_it};
-		auto word_it{word.begin()};
-		auto word_end{word.end()};
-		State state_lvl0 = state;
-		State state_lvl1 = nft.add_state_with_level(1);
-		nft.delta.add(state_lvl0, end_marker, state_lvl1);
-		for (; word_it + 1 < word_end; ++word_it) {
-			state_lvl0 = nft.add_state_with_level(0);
-			nft.delta.add(state_lvl1, *word_it, state_lvl0);
-			state_lvl1 = nft.add_state_with_level(1);
-			nft.delta.add(state_lvl0, EPSILON, state_lvl1);
+	const State final{*nft.final.begin()};
+	// With at most one nonempty proper prefix, no two output tails can share.
+	if (state_word_pairs.size() <= 3) {
+		for (size_t i{0}; i + 1 < state_word_pairs.size(); ++i) {
+			const auto& [state, word]{state_word_pairs[i]};
+			const State output{nft.add_state_with_level(1)};
+			nft.delta.add(state, end_marker, output);
+			nft.delta.add(output, word.empty() ? EPSILON : word.front(), final);
 		}
-		nft.delta.add(state_lvl1, word_it == word_end ? EPSILON : *word_it, *nft.final.begin());
+		return;
+	}
+	// Intern output tails by their first symbol and continuation.
+	using TailKey = std::pair<Symbol, State>;
+	struct Tail {
+		State output;
+		State entry;
+	};
+	std::unordered_map<TailKey, Tail, utils::PairHash<Symbol, State>> tails;
+	const State empty{nft.add_state_with_level(1)};
+	nft.delta.add(empty, EPSILON, final);
+	nft.delta.add(state_word_pairs.front().first, end_marker, empty);
+	// The whole literal takes the replacement path before consuming the end marker.
+	for (size_t i{1}; i + 1 < state_word_pairs.size(); ++i) {
+		const auto& [state, word]{state_word_pairs[i]};
+		State continuation{final};
+		for (auto it{word.rbegin()}; it != word.rend(); ++it) {
+			auto [tail, inserted]{tails.try_emplace(TailKey{*it, continuation}, Tail{final, final})};
+			if (inserted) {
+				tail->second.output = nft.add_state_with_level(1);
+				nft.delta.add(tail->second.output, *it, continuation);
+			}
+			if (it + 1 == word.rend()) {
+				nft.delta.add(state, end_marker, tail->second.output);
+			} else {
+				if (tail->second.entry == final) {
+					tail->second.entry = nft.add_state_with_level(0);
+					nft.delta.add(tail->second.entry, EPSILON, tail->second.output);
+				}
+				continuation = tail->second.entry;
+			}
+		}
 	}
 }
 

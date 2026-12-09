@@ -814,6 +814,21 @@ TEST_CASE("mata::applications::strings::replace::replace_reluctant_literal()") {
 	Nft expected{};
 	EnumAlphabet alphabet{'a', 'b', 'c'};
 
+	SECTION("Flush an incomplete match after replacing a full match") {
+		const Nft replace = replace_reluctant_literal(Word{'a', 'a', 'a', 'b'}, Word{'c'}, &alphabet);
+		CHECK(
+			nfa::are_equivalent(
+				replace.apply(Word{'a', 'a'}).to_nfa_move(), nfa::builder::create_single_word_nfa(Word{'a', 'a'})
+			)
+		);
+		CHECK(
+			nfa::are_equivalent(
+				replace.apply(Word{'a', 'a', 'a', 'b', 'a', 'a', 'a'}).to_nfa_move(),
+				nfa::builder::create_single_word_nfa(Word{'c', 'a', 'a', 'a'})
+			)
+		);
+	}
+
 	SECTION("'' replace with 'abc' replace single") {
 		nft = applications::strings::replace::replace_reluctant_literal(
 			Word{}, Word{'a', 'b', 'c'}, &alphabet, ReplaceMode::Single
