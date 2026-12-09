@@ -1,0 +1,245 @@
+diff --git a/src/nfa/complement.cc b/src/nfa/complement.cc
+index 4eb473f00b..f6452f4a43 100644
+--- a/src/nfa/complement.cc
++++ b/src/nfa/complement.cc
+@@ -1,11 +1,16 @@
+-/* nfa-complement.cc -- NFA complement
++/** @file
++ * @brief Complementation of NFAs: mata::nfa::complement() and its algorithms.
+  */
+
+-// MATA headers
+ #include "mata/nfa/algorithms.hh"
+ #include "mata/nfa/nfa.hh"
++#include "mata/synchronized-symbol-post-iterator.hh"
+ #include "mata/utils/assert.hh"
+
++#include <optional>
++#include <unordered_map>
++#include <vector>
++
+ using namespace mata::nfa;
+ using namespace mata::utils;
+
+@@ -32,24 +37,180 @@ void restrict_to_symbols(Nfa& aut, const OrdVector<mata::Symbol>& symbols) {
+ 	}
+ }
+
+-/// Get the complementation algorithm requested by the "algorithm" key of @p params.
+-decltype(algorithms::complement_classical)* select_algorithm(const ParameterMap& params) {
+-	if (!haskey(params, "algorithm")) {
+-		throw std::runtime_error(
+-			"complement requires setting the \"algorithm\" key in the \"params\" argument; "
+-			"received: " +
+-			mata::utils::to_string(params)
+-		);
+-	}
+-	const std::string& str_algo{params.at("algorithm")};
+-	if ("classical" == str_algo) { return algorithms::complement_classical; }
+-	if ("brzozowski" == str_algo) { return algorithms::complement_brzozowski; }
+-	throw std::runtime_error("complement received an unknown value of the \"algorithm\" key: " + str_algo);
++/**
++ * Complement a nondeterministic @p aut in one subset construction.
++ *
++ * A macrostate is final iff it contains no original final state, which replaces the post-hoc final swap of
++ *  determinize(), trim() and complement_deterministic(), and a missing symbol goes to one accepting sink state with
++ *  a self-loop over every symbol of @p symbols. When the reachable macrostates are built, the ones from which no
++ *  macrostate of the determinization containing an original final state is reachable collapse into the sink, which
++ *  reproduces the automaton that trim() and complement_deterministic() would produce, without their separate passes.
++ *
++ * The construction reads EPSILON as an ordinary foreign symbol, like determinize() restricted to @p symbols: a
++ *  macrostate never contains a state reached only over a foreign symbol.
++ */
++Nfa determinize_complement(const Nfa& aut, const OrdVector<mata::Symbol>& symbols) {
++	Nfa result{};
++	std::unordered_map<StateSet, State> subset_map{};
++	// Macrostates are owned by the subset map; its nodes never move, so the worklist points to their keys.
++	std::vector<std::pair<State, const StateSet*>> worklist{};
++
++	const State initial{result.add_state()};
++	result.initial.insert(initial);
++	const StateSet& initial_states{subset_map.emplace(StateSet{aut.initial}, initial).first->first};
++	if (!aut.final.intersects_with(initial_states)) { result.final.insert(initial); }
++	worklist.emplace_back(initial, &initial_states);
++
++	// The accepting sink state, created on the first missing symbol.
++	std::optional<State> sink{};
++	const auto get_sink = [&]() {
++		if (!sink.has_value()) {
++			sink = result.add_state();
++			result.final.insert(*sink);
++			// The sink is the last state, its post is empty, and the symbols are sorted: append the self-loops.
++			StatePost& sink_post{result.delta.mutable_state_post(*sink)};
++			sink_post.reserve(symbols.size());
++			for (const Symbol symbol : symbols) { sink_post.emplace_back(symbol, *sink); }
++		}
++		return *sink;
++	};
++
++	using Iterator = StatePost::const_iterator;
++	SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
++	// The post of the current macrostate, built in a scratch buffer: 'add_state()' below reallocates the state posts,
++	//  so a reference into them must not survive it. The symbols are sorted, so the post is appended only.
++	StatePost macrostate_post{};
++
++	while (!worklist.empty()) {
++		const auto [macrostate, states_ptr]{worklist.back()};
++		worklist.pop_back();
++		const StateSet& states{*states_ptr};
++
++		synchronized_iterator.reset();
++		for (const State orig_state : states) { mata::utils::push_back(synchronized_iterator, aut.delta[orig_state]); }
++		bool advanced{synchronized_iterator.advance()};
++		auto symbols_it{symbols.begin()};
++		macrostate_post.clear();
++		while (advanced || symbols_it != symbols.end()) {
++			if (!advanced) {
++				// No more transitions: every remaining symbol is missing and goes to the sink.
++				for (; symbols_it != symbols.end(); ++symbols_it) {
++					macrostate_post.emplace_back(*symbols_it, get_sink());
++				}
++				break;
++			}
++			const Symbol current_symbol{(*synchronized_iterator.get_current().begin())->symbol};
++			if (symbols_it != symbols.end() && current_symbol == *symbols_it) {
++				const auto [target_it, target_is_new]{subset_map.try_emplace(synchronized_iterator.unify_targets(), 0)};
++				if (target_is_new) {
++					target_it->second = result.add_state();
++					if (!aut.final.intersects_with(target_it->first)) { result.final.insert(target_it->second); }
++					worklist.emplace_back(target_it->second, &target_it->first);
++				}
++				macrostate_post.emplace_back(current_symbol, target_it->second);
++				++symbols_it;
++				advanced = synchronized_iterator.advance();
++			} else if (symbols_it == symbols.end() || current_symbol < *symbols_it) {
++				// A symbol outside of @p symbols: it does not belong to the complement over @p symbols either way.
++				advanced = synchronized_iterator.advance();
++			} else {
++				// A symbol of @p symbols without a transition.
++				macrostate_post.emplace_back(*symbols_it, get_sink());
++				++symbols_it;
++			}
++		}
++		result.delta.mutable_state_post(macrostate).swap(macrostate_post);
++	}
++
++	// Keep the macrostates that can reach a macrostate containing an original final state (they are exactly the
++	//  non-final states of the construction so far), like trim() would, and collapse the rest into the sink.
++	std::vector<bool> kept(result.num_of_states(), false);
++	std::vector<State> queue{};
++	for (State state{0}; state < result.num_of_states(); ++state) {
++		if (!result.final.contains(state)) {
++			kept[state] = true;
++			queue.push_back(state);
++		}
++	}
++	if (queue.empty()) {
++		// No macrostate contains an original final state: the language of @p aut is empty over @p symbols, the
++		//  complement is universal, and trim() would keep nothing.
++		MATA_ASSERT(result.final.size() == result.num_of_states());
++		result = Nfa{};
++		const State state{result.add_state()};
++		result.initial.insert(state);
++		result.final.insert(state);
++		StatePost& state_post{result.delta.mutable_state_post(state)};
++		state_post.reserve(symbols.size());
++		for (const Symbol symbol : symbols) { state_post.emplace_back(symbol, state); }
++		return result;
++	}
++	// Reverse adjacency of every state: the predecessors found while the kept set grows may themselves have
++	//  predecessors, so the transitions of all states are indexed up front.
++	std::vector<std::vector<State>> predecessors(result.num_of_states());
++	for (State state{0}; state < result.num_of_states(); ++state) {
++		for (const SymbolPost& symbol_post : result.delta[state]) { predecessors[symbol_post.target].push_back(state); }
++	}
++	while (!queue.empty()) {
++		const State state{queue.back()};
++		queue.pop_back();
++		for (const State predecessor : predecessors[state]) {
++			if (!kept[predecessor]) {
++				kept[predecessor] = true;
++				queue.push_back(predecessor);
++			}
++		}
++	}
++
++	// Compact the numbering: the kept macrostates in their order, then the sink, if it is needed. The sink is needed
++	//  when a kept macrostate keeps a transition to a macrostate outside of the kept set, or to the sink itself if
++	//  the sink is not kept.
++	constexpr State kUnrenamed{Limits::max_state};
++	std::vector<State> renaming(result.num_of_states(), kUnrenamed);
++	State num_of_kept{0};
++	for (State state{0}; state < result.num_of_states(); ++state) {
++		if (kept[state]) { renaming[state] = num_of_kept++; }
++	}
++	bool sink_needed{false};
++	for (State state{0}; state < result.num_of_states(); ++state) {
++		if (!kept[state]) { continue; }
++		for (const SymbolPost& symbol_post : result.delta[state]) {
++			if (renaming[symbol_post.target] == kUnrenamed) { sink_needed = true; }
++		}
++	}
++	Nfa complemented{static_cast<size_t>(num_of_kept) + (sink_needed ? 1u : 0u)};
++	complemented.alphabet = result.alphabet;
++	complemented.attributes = result.attributes;
++	for (State state{0}; state < result.num_of_states(); ++state) {
++		if (!kept[state]) { continue; }
++		const State renamed{renaming[state]};
++		if (result.initial.contains(state)) { complemented.initial.insert(renamed); }
++		if (result.final.contains(state)) { complemented.final.insert(renamed); }
++		const StatePost& state_post{result.delta[state]};
++		StatePost& renamed_post{complemented.delta.mutable_state_post(renamed)};
++		renamed_post.reserve(state_post.size());
++		for (const SymbolPost& symbol_post : state_post) {
++			const State target{renaming[symbol_post.target]};
++			renamed_post.emplace_back(
++				symbol_post.symbol, target != kUnrenamed ? target : static_cast<State>(num_of_kept)
++			);
++		}
++	}
++	if (sink_needed) {
++		const State renamed_sink{num_of_kept};
++		complemented.final.insert(renamed_sink);
++		StatePost& sink_post{complemented.delta.mutable_state_post(renamed_sink)};
++		sink_post.reserve(symbols.size());
++		for (const Symbol symbol : symbols) { sink_post.emplace_back(symbol, renamed_sink); }
++	}
++	return complemented;
+ }
+
+ } // namespace
+
+-Nfa algorithms::complement_classical(const Nfa& aut, const OrdVector<Symbol>& symbols) {
++namespace mata::nfa::algorithms {
++
++Nfa complement_classical(const Nfa& aut, const OrdVector<Symbol>& symbols) {
+ 	if (aut.is_deterministic()) {
+ 		// DFA fast path: determinization would only copy the automaton, so complement the copy directly.
+ 		Nfa result{aut};
+@@ -58,14 +219,10 @@ Nfa complement_classical(const Nfa& aut, const OrdVector<Symbol>& symbols) {
+ 		result.complement_deterministic(symbols); // Completes the automaton over 'symbols' and swaps the finals.
+ 		return result;
+ 	}
+-	// Determinization keeps only 'symbols', so no separate pass over the delta is needed to drop the other ones.
+-	Nfa result{determinize(aut, nullptr, std::nullopt, &symbols)};
+-	result.trim();
+-	result.complement_deterministic(symbols);
+-	return result;
++	return determinize_complement(aut, symbols);
+ }
+
+-Nfa algorithms::complement_brzozowski(const Nfa& aut, const OrdVector<Symbol>& symbols) {
++Nfa complement_brzozowski(const Nfa& aut, const OrdVector<Symbol>& symbols) {
+ 	Nfa result{minimize_brzozowski(aut)}; // Brzozowski minimization makes it deterministic.
+ 	restrict_to_symbols(result, symbols);
+ 	if (result.final.empty() && !result.initial.empty()) {
+@@ -80,6 +237,8 @@ Nfa complement_brzozowski(const Nfa& aut, const OrdVector<Symbol>& symbols) {
+ 	return result;
+ }
+
++} // namespace mata::nfa::algorithms
++
+ Nfa mata::nfa::complement(const Nfa& aut, const Alphabet& alphabet, const ParameterMap& params) {
+ 	return complement(aut, alphabet.get_alphabet_symbols(), params);
+ }
+
