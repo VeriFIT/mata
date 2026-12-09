@@ -2,6 +2,7 @@
  * @brief String replacement operations for string solving.
  */
 
+#include <algorithm>
 #include <unordered_map>
 #include <utility>
 
@@ -48,36 +49,49 @@ void add_end_marker_transitions_from_literal_states(
 		}
 		return;
 	}
-	// Intern output tails by their first symbol and continuation.
-	using TailKey = std::pair<Symbol, State>;
+	// Reversed prefixes with a common prefix have the same output tail.
+	using Prefix = std::pair<State, Word>;
+	std::vector<const Prefix*> order;
+	order.reserve(state_word_pairs.size() - 2);
+	for (size_t i{1}; i + 1 < state_word_pairs.size(); ++i) { order.push_back(&state_word_pairs[i]); }
+	std::ranges::sort(order, [](const Prefix* lhs, const Prefix* rhs) {
+		return std::lexicographical_compare(
+			lhs->second.rbegin(), lhs->second.rend(), rhs->second.rbegin(), rhs->second.rend()
+		);
+	});
 	struct Tail {
 		State output;
 		State entry;
 	};
-	std::unordered_map<TailKey, Tail, utils::PairHash<Symbol, State>> tails;
+	std::vector<Tail> path;
+	path.reserve(state_word_pairs.size() - 2);
 	const State empty{nft.add_state_with_level(1)};
 	nft.delta.add(empty, EPSILON, final);
 	nft.delta.add(state_word_pairs.front().first, end_marker, empty);
-	// The whole literal takes the replacement path before consuming the end marker.
-	for (size_t i{1}; i + 1 < state_word_pairs.size(); ++i) {
-		const auto& [state, word]{state_word_pairs[i]};
-		State continuation{final};
-		for (auto it{word.rbegin()}; it != word.rend(); ++it) {
-			auto [tail, inserted]{tails.try_emplace(TailKey{*it, continuation}, Tail{final, final})};
-			if (inserted) {
-				tail->second.output = nft.add_state_with_level(1);
-				nft.delta.add(tail->second.output, *it, continuation);
-			}
-			if (it + 1 == word.rend()) {
-				nft.delta.add(state, end_marker, tail->second.output);
-			} else {
-				if (tail->second.entry == final) {
-					tail->second.entry = nft.add_state_with_level(0);
-					nft.delta.add(tail->second.entry, EPSILON, tail->second.output);
+	const Word* previous{nullptr};
+	for (const auto* prefix : order) {
+		const auto& [state, word]{*prefix};
+		const auto begin{word.rbegin()};
+		const auto shared_end{
+			previous == nullptr ? begin : std::mismatch(begin, word.rend(), previous->rbegin(), previous->rend()).first
+		};
+		path.resize(static_cast<size_t>(shared_end - begin));
+		for (auto it{shared_end}; it != word.rend(); ++it) {
+			State continuation{final};
+			if (!path.empty()) {
+				auto& [output, entry]{path.back()};
+				if (entry == final) {
+					entry = nft.add_state_with_level(0);
+					nft.delta.add(entry, EPSILON, output);
 				}
-				continuation = tail->second.entry;
+				continuation = entry;
 			}
+			const State output{nft.add_state_with_level(1)};
+			nft.delta.add(output, *it, continuation);
+			path.push_back({output, final});
 		}
+		nft.delta.add(state, end_marker, path.back().output);
+		previous = &word;
 	}
 }
 
