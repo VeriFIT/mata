@@ -5,7 +5,9 @@
 #ifndef MATA_SYNCHRONIZED_ITERATOR_HH
 #define MATA_SYNCHRONIZED_ITERATOR_HH
 
+#include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <stdexcept>
 #include <vector>
 
@@ -137,14 +139,14 @@ template <typename Iterator> class SynchronizedUniversalIterator : public Synchr
 			const Iterator position_0_before{this->positions[0]};
 			while (*this->positions[i] != *this->positions[0]) {
 				// Advance position[i] to or beyond position[0].
-				while (*this->positions[i] < *this->positions[0]) {
-					++this->positions[i];
+				if (*this->positions[i] < *this->positions[0]) {
+					this->positions[i] = skip_below(this->positions[i], this->ends[i], *this->positions[0]);
 					if (this->positions[i] == this->ends[i]) { return false; }
 				}
 
 				// Advance position[0] to or beyond position[i].
-				while (*this->positions[i] > *this->positions[0]) {
-					++this->positions[0];
+				if (*this->positions[i] > *this->positions[0]) {
+					this->positions[0] = skip_below(this->positions[0], this->ends[0], *this->positions[i]);
 					if (this->positions[0] == this->ends[0]) { return false; }
 				}
 
@@ -159,6 +161,25 @@ template <typename Iterator> class SynchronizedUniversalIterator : public Synchr
 		return true;
 	}
 
+  private:
+	/// The first position in [@p first, @p last) not below @p value, given that @p first is below it. Searches
+	///  exponentially from @p first when the positions allow it, so a narrow post meeting a wide one skips over the
+	///  wide one in logarithmic time and two posts of interleaved symbols still advance one step at a time.
+	template <typename Value> static Iterator skip_below(Iterator first, const Iterator last, const Value& value) {
+		if constexpr (std::random_access_iterator<Iterator>) {
+			for (std::iter_difference_t<Iterator> step{1};; step *= 2) {
+				if (step >= last - first) { return std::lower_bound(first + 1, last, value); }
+				const Iterator probe{first + step};
+				if (!(*probe < value)) { return std::lower_bound(first + 1, probe, value); }
+				first = probe;
+			}
+		} else {
+			do { ++first; } while (first != last && *first < value);
+			return first;
+		}
+	}
+
+  public:
 	/// Returns the vector of current positions.
 	const std::vector<Iterator>& get_current() const { return this->positions; }
 
