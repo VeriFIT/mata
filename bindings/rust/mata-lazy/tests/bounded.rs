@@ -641,31 +641,34 @@ fn fewest_steps_on_empty_relations() -> Result<(), Error> {
 
 #[test]
 fn bounded_searches_answer_for_the_words_within_the_bound() -> Result<(), Error> {
-	for seed in 0..250 {
-		let mut rng = StdRng::seed_from_u64(seed);
-		let mut formula = Formula::new();
-		let (term, eager) = generate(&mut formula, &mut rng, 3, Nfa::random)?;
-		let shortest = eager.shortest();
-		for max_length in 0..=5 {
-			for fewest_steps in [false, true] {
-				for options in configurations() {
-					let options = options.max_length(max_length).shortest(fewest_steps);
-					let outcome = formula.check(term, &options)?;
-					let context = format!("seed {seed}, {options:?}, shortest word {shortest:?}");
-					if let Some(witness) = &outcome.witness {
-						let word = letters(&witness.tape(0).unwrap());
-						assert!(eager.accepts(&word), "{context}");
-						assert!(word.len() <= max_length, "{context}");
-						if fewest_steps {
-							assert_eq!(Some(word.len()), shortest, "{context}");
+	for leaves in [Nfa::random as Leaves, Nfa::chain] {
+		for seed in 0..250 {
+			let mut rng = StdRng::seed_from_u64(seed);
+			let mut formula = Formula::new();
+			let (term, eager) = generate(&mut formula, &mut rng, 3, leaves)?;
+			let shortest = eager.shortest();
+			for max_length in 0..=5 {
+				for fewest_steps in [false, true] {
+					for options in configurations() {
+						let options = options.max_length(max_length).shortest(fewest_steps);
+						let outcome = formula.check(term, &options)?;
+						let context =
+							format!("seed {seed}, {options:?}, shortest word {shortest:?}");
+						if let Some(witness) = &outcome.witness {
+							let word = letters(&witness.tape(0).unwrap());
+							assert!(eager.accepts(&word), "{context}");
+							assert!(word.len() <= max_length, "{context}");
+							if fewest_steps {
+								assert_eq!(Some(word.len()), shortest, "{context}");
+							}
+						} else {
+							// No word within the bound, and emptiness claimed only for an empty relation.
+							assert!(
+								shortest.is_none_or(|length| length > max_length),
+								"{context}"
+							);
+							assert!(!outcome.is_empty() || shortest.is_none(), "{context}");
 						}
-					} else {
-						// No word within the bound, and emptiness claimed only for an empty relation.
-						assert!(
-							shortest.is_none_or(|length| length > max_length),
-							"{context}"
-						);
-						assert!(!outcome.is_empty() || shortest.is_none(), "{context}");
 					}
 				}
 			}

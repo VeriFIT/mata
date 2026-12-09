@@ -779,10 +779,20 @@ impl<'f> Engine<'f> {
 		match &mut search.work {
 			Work::Stack(stack) => stack.push((state, depth)),
 			Work::Best(levels) => {
-				// Only macrostates that do not accept are expanded, so at least one step is left.
-				let root = self.exec.root;
-				let bound = self.lower_bound(root, state).max(1);
-				levels.push(depth + bound as usize, state, depth);
+				let level = match self.max_length {
+					// `expand` cuts it without its lower bound.
+					Some(max_length) if depth >= max_length => max_length + 1,
+					max_length => {
+						// Only macrostates that do not accept are expanded, so at least one step is left.
+						let root = self.exec.root;
+						let level = depth + self.lower_bound(root, state).max(1) as usize;
+
+						// No macrostate past the bound gives a witness, so one level holds them all.
+						max_length.map_or(level, |max_length| level.min(max_length + 1))
+					}
+				};
+
+				levels.push(level, state, depth);
 			}
 		}
 	}
