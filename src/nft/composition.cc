@@ -24,6 +24,7 @@
 #include "mata/nft/nft.hh"
 #include "mata/utils/assert.hh"
 #include "mata/utils/two-dimensional-map.hh"
+#include "nft-internal.hh"
 
 using namespace mata::utils;
 
@@ -281,8 +282,7 @@ class CursorOperand {
 						)
 					);
 				}
-				return end > source_level + 1u && !(jump_mode == JumpMode::RepeatSymbol && symbol == EPSILON &&
-													end == num_of_levels && source_level == 0);
+				return end > source_level + 1u && !(symbol == EPSILON && end == num_of_levels && source_level == 0);
 			}};
 			// A jump covers the synchronization level after its first level, or starts on it and covers the next one.
 			const auto needs_cursor{[&](const Symbol symbol, const State target) {
@@ -300,7 +300,11 @@ class CursorOperand {
 			if (!needs_own_post) { continue; }
 			StatePost& own_post{own_posts_.emplace_back()};
 			for (const SymbolPost& symbol_post : state_post) {
-				const Symbol cursor_symbol{jump_mode == JumpMode::RepeatSymbol ? symbol_post.symbol : DONT_CARE};
+				// An EPSILON jump reads EPSILON on every level in every jump mode.
+				const Symbol cursor_symbol{
+					jump_mode == JumpMode::RepeatSymbol || symbol_post.symbol == EPSILON ? symbol_post.symbol
+																						 : DONT_CARE
+				};
 				SymbolPost own_symbol_post{symbol_post.symbol};
 				SymbolPost sync_cursor_post{cursor_symbol};
 				SymbolPost next_cursor_post{cursor_symbol};
@@ -1271,7 +1275,7 @@ void check_no_jump_shape(const std::string_view caller, const std::string_view s
  *  does under @p jump_mode, up to the placement of EPSILON: @p nft has no jump transitions, so the jump mode does not
  *  matter, no DONT_CARE, which the two compositions match differently (#763), and EPSILON only on fast EPSILON
  *  transitions, which both read as a whole round of EPSILON. A one-level @p nft has no fast EPSILON transitions, and
- *  @c JumpMode::AppendDontCares reads one as EPSILON followed by DONT_CARE.
+ *  @c JumpMode::AppendDontCares is left to the general composition.
  */
 bool reads_jump_mode_alike(const Nft& nft, const JumpMode jump_mode) {
 	const bool allows_fast_epsilon{nft.levels.num_of_levels > 1 && jump_mode != JumpMode::AppendDontCares};
@@ -2826,7 +2830,10 @@ class RoundLookahead {
 				uint64_t sync_symbols{0};
 				for (const SymbolPost& symbol_post : nft.delta[state]) {
 					// The symbol the transitions read on the levels they jump over.
-					const Symbol later_symbol{jump_mode == JumpMode::AppendDontCares ? DONT_CARE : symbol_post.symbol};
+					const Symbol later_symbol{
+						jump_mode == JumpMode::AppendDontCares && symbol_post.symbol != EPSILON ? DONT_CARE
+																								: symbol_post.symbol
+					};
 					for (const State target : symbol_post.targets) {
 						const size_t end{nft.levels[target] == 0 ? num_of_levels : nft.levels[target]};
 						if (chooses_again && end != level + 1) {
@@ -2900,8 +2907,9 @@ class RoundLookahead {
  *  them, without inner states. @c next_change() tells how far the cursor goes on doing only that, so a run of such
  *  levels need not be read level by level.
  *
- * The pipeline keeps the jump transitions of the operand only when it inserts no level into it, that is, when the
- *  operand reads every aligned level; otherwise @c insert_levels() spells each jump out level by level. Inside such a
+ * Outside AppendDontCares, the pipeline keeps the jump transitions of an operand only when it inserts no level
+ *  into it, that is, when the operand reads every aligned level; otherwise @c insert_levels() spells each jump out
+ *  level by level. AppendDontCares unwinds them before alignment. Inside such a
  *  kept jump, @c product() under @c JumpMode::RepeatSymbol or @c JumpMode::NoJump leaves the operand in the source
  *  state, and on each level where the copy of the other operand is at a state, it reads any transition of the
  *  source state that ends later: the operand chooses its jump again (@c may_choose_again()). The cursor does the
@@ -3169,7 +3177,8 @@ class DirectOperand {
   private:
 	/// The symbol a jump along @p symbol_post reads on the levels after its first one.
 	Symbol symbol_inside(const SymbolPost& symbol_post) const {
-		return jump_mode_ == JumpMode::AppendDontCares ? DONT_CARE : symbol_post.symbol;
+		return jump_mode_ == JumpMode::AppendDontCares && symbol_post.symbol != EPSILON ? DONT_CARE
+																						: symbol_post.symbol;
 	}
 
 	/// Read @p symbol along @p symbol_post of @p source: reach its targets on @p next_level, and keep a cursor for its
@@ -3216,7 +3225,7 @@ class DirectOperand {
 		///  its source, 0 if there is none.
 		std::vector<size_t> other_end{};
 	};
-	static Cursors cursors_of(const Nft& nft) {
+	static Cursors cursors_of(const Nft& nft, const bool padded = false) {
 		Cursors cursors{};
 		const size_t num_of_levels{nft.levels.num_of_levels};
 		cursors.first_symbol_post.reserve(nft.num_of_states() + 1);
@@ -3225,9 +3234,11 @@ class DirectOperand {
 			const size_t next_level{nft.levels[source] + size_t{1}};
 			size_t index{0};
 			for (const SymbolPost& symbol_post : nft.delta[source]) {
-				const bool jumps{std::ranges::any_of(symbol_post.targets, [&](const State target) {
-					return (nft.levels[target] == 0 ? num_of_levels : nft.levels[target]) != next_level;
-				})};
+				// Alignment can insert levels into a transition that is not a jump in the original operand.
+				const bool jumps{padded || std::ranges::any_of(symbol_post.targets, [&](const State target) {
+									 return (nft.levels[target] == 0 ? num_of_levels : nft.levels[target]) !=
+											next_level;
+								 })};
 				cursors.of_symbol_post.push_back(Limits::max_state);
 				if (jumps) {
 					cursors.of_symbol_post.back() = static_cast<State>(cursors.symbol_post.size());
@@ -3947,7 +3958,7 @@ class DirectGeneralComposer {
 	[[gnu::noinline]] std::optional<RunEnd> follow_run_of_move(
 		const Symbol symbol, const State lhs_place, const State rhs_place, const size_t position, const Mode mode
 	) {
-		const Symbol run_symbol{jump_mode_ == JumpMode::RepeatSymbol ? symbol : DONT_CARE};
+		const Symbol run_symbol{jump_mode_ == JumpMode::RepeatSymbol || symbol == EPSILON ? symbol : DONT_CARE};
 		// The common case, a move to states that branch on the next level, is decided without following the run.
 		if (branches_from_state(lhs_place, rhs_place, position, mode)) {
 			return RunEnd{lhs_place, rhs_place, position};
@@ -4285,9 +4296,17 @@ Nft algorithms::compose_general_reference(
 	const BoolVector rhs_new_levels_mask{schedule.rhs_new_levels_mask()};
 	const OrdVector<Level> sync_levels_to_project_out{schedule.sync_positions()};
 
-	// Insert new levels into lhs and rhs.
-	Nft lhs_synced = insert_levels(lhs, lhs_new_levels_mask, {}, jump_mode);
-	Nft rhs_synced = insert_levels(rhs, rhs_new_levels_mask, {}, jump_mode);
+	// AppendDontCares reads each jump once, so unwind it before alignment: the inserted levels then get the waiting
+	//  DONT_CARE padding, while an EPSILON jump keeps reading EPSILON on its own levels. RepeatSymbol may choose the
+	//  jumps again and must keep them for product().
+	const auto prepare_operand = [&](const Nft& operand, const BoolVector& new_levels_mask) {
+		if (jump_mode == JumpMode::AppendDontCares) {
+			return insert_levels(operand.unwind_jumps({DONT_CARE}, jump_mode), new_levels_mask, {}, jump_mode);
+		}
+		return insert_levels(operand, new_levels_mask, {}, jump_mode);
+	};
+	Nft lhs_synced{prepare_operand(lhs, lhs_new_levels_mask)};
+	Nft rhs_synced{prepare_operand(rhs, rhs_new_levels_mask)};
 
 	// Two auxiliary states (states from inserted loops) can not create a product state.
 	const auto lhs_first_aux_state{static_cast<State>(lhs_synced.num_of_states())};

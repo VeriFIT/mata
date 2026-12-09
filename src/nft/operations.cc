@@ -892,8 +892,10 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 					if (cls_projected) {
 						// If there are remaining levels between cls_state and tgt_state
 						// on a transition with a length greater than 1, then these levels must be preserved.
+						// EPSILON reads EPSILON on every level in both jump modes.
 						stored_moves.emplace_back(
-							jump_mode != JumpMode::AppendDontCares ? move.symbol : DONT_CARE, tgt_state
+							jump_mode != JumpMode::AppendDontCares || move.symbol == EPSILON ? move.symbol : DONT_CARE,
+							tgt_state
 						);
 					} else {
 						stored_moves.emplace_back(move.symbol, tgt_state);
@@ -1168,7 +1170,11 @@ Nft mata::nft::insert_levels(
 	// it could be a specific symb, DONT_CARE, or a default symbol.
 	auto create_transition = [&](const State src, const Symbol symb, const State tgt, const bool is_inserted_level,
 								 const bool is_old_level_processed) {
-		if (!is_inserted_level && (jump_mode != JumpMode::AppendDontCares || !is_old_level_processed)) {
+		// Inserted alignment positions keep DONT_CARE for waiting rounds. On a jump's own levels, EPSILON
+		//  reads EPSILON in both modes.
+		if (symb == EPSILON
+				? !is_inserted_level
+				: (!is_inserted_level && (jump_mode != JumpMode::AppendDontCares || !is_old_level_processed))) {
 			new_transitions.emplace_back(src, symb, tgt);
 		} else {
 			new_transitions.emplace_back(src, DONT_CARE, tgt);
@@ -1450,7 +1456,8 @@ Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
 	std::unordered_map<InvertedAuxKey, State, InvertedAuxKeyHash> auxiliary_states;
 	auto add_inverted_transition = [&](const State source, const Symbol symbol, const State target,
 									   const bool original_jump_is_long) {
-		if (jump_mode != JumpMode::AppendDontCares || !original_jump_is_long) {
+		// EPSILON reads EPSILON on every level in both jump modes.
+		if (symbol == EPSILON || jump_mode != JumpMode::AppendDontCares || !original_jump_is_long) {
 			new_transitions.emplace_back(source, symbol, target);
 			return;
 		}
@@ -2359,7 +2366,8 @@ class WordSearch {
 							 level = nft_.levels.next_level_after(level)) {
 							switch (jump_mode_) {
 								case JumpMode::AppendDontCares:
-									suffix_.push_back(DONT_CARE);
+									// EPSILON reads EPSILON on every level.
+									suffix_.push_back(symbol_post.symbol == EPSILON ? EPSILON : DONT_CARE);
 									break;
 								case JumpMode::RepeatSymbol:
 									suffix_.push_back(symbol_post.symbol);

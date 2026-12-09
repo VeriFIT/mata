@@ -133,7 +133,8 @@ ReferencePost reference_post(
 				bool consumed{true};
 				for (size_t level = current_level; level < stop_level; ++level) {
 					if (!use_level[level]) { continue; }
-					const Symbol expected = (level == current_level || jump_mode != JumpMode::AppendDontCares)
+					const Symbol expected = (symbol_post.symbol == EPSILON || level == current_level ||
+											 jump_mode != JumpMode::AppendDontCares)
 												? symbol_post.symbol
 												: DONT_CARE;
 					const Word& word{words[level]};

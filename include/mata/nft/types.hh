@@ -59,7 +59,7 @@ class Nft; ///< A non-deterministic finite transducer.
 
 enum class JumpMode : std::uint8_t {
 	RepeatSymbol, ///< Repeat the symbol on the jump.
-	AppendDontCares, ///< Append a sequence of DONT_CAREs to the symbol on the jump.
+	AppendDontCares, ///< Append a sequence of DONT_CAREs to the symbol on the jump; EPSILON stays EPSILON everywhere.
 	NoJump ///< No jumps are allowed.
 };
 
