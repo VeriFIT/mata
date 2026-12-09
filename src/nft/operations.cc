@@ -1722,9 +1722,19 @@ bool Nft::is_in_lang_by_levels(
 	// The caller is trusted on the absence of epsilon cycles; it would be too expensive to check for them every time.
 	if ((jump_mode == JumpMode::RepeatSymbol || jump_mode == JumpMode::NoJump) && !has_epsilon_cycles) {
 		MATA_ASSERT(!has_epsilon_cycle(*this));
-		if (const std::optional<bool> accepted{is_in_lang_by_levels_repeat_symbol(*this, level_words, match_prefix)};
-			accepted.has_value()) {
-			return *accepted;
+		// The dedicated worklist treats an EPSILON jump either wholly silently or wholly consuming. A multi-level
+		// one can instead consume a literal EPSILON on an arbitrary subset of its levels, like the unwound chain;
+		// defer to the general search in exactly that situation.
+		const bool has_literal_epsilon{std::ranges::any_of(level_words, [](const Word& word) {
+			return std::ranges::find(word, EPSILON) != word.end();
+		})};
+		if (!has_literal_epsilon || !contains_jump_transitions()) {
+			if (const std::optional<bool> accepted{
+					is_in_lang_by_levels_repeat_symbol(*this, level_words, match_prefix)
+				};
+				accepted.has_value()) {
+				return *accepted;
+			}
 		}
 	}
 
