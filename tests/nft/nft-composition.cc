@@ -4826,3 +4826,37 @@ TEST_CASE(
 	}
 	CHECK(num_of_nonempty > 0);
 }
+
+TEST_CASE("mata::nft::compose() shares the states that end a round with the same continuation") {
+	// The LHS is the identity on NUM_OF_SYMBOLS symbols and the RHS replaces every symbol by OUT_EVEN or OUT_ODD, as a
+	//  replace transducer does: each of its states between the two levels has one of two posts. The composition
+	//  builds a state between the levels for every symbol, until it is large enough to share them by their
+	//  continuation; the shared ones must still map every symbol to its own output, not to the other one.
+	constexpr mata::Symbol NUM_OF_SYMBOLS{6'000};
+	constexpr mata::Symbol OUT_EVEN{NUM_OF_SYMBOLS + 1};
+	constexpr mata::Symbol OUT_ODD{NUM_OF_SYMBOLS + 2};
+	const auto output_of{[&](const mata::Symbol symbol) { return symbol % 2 == 0 ? OUT_EVEN : OUT_ODD; }};
+	Nft lhs{Nft::with_levels(2)};
+	Nft rhs{Nft::with_levels(2)};
+	Nft expected{Nft::with_levels(2)};
+	for (Nft* nft : {&lhs, &rhs, &expected}) {
+		const State root{nft->add_state_with_level(0)};
+		nft->initial.insert(root);
+		nft->final.insert(root);
+	}
+	for (mata::Symbol symbol{1}; symbol <= NUM_OF_SYMBOLS; ++symbol) {
+		const State lhs_middle{lhs.add_state_with_level(1)};
+		lhs.delta.add(0, symbol, lhs_middle);
+		lhs.delta.add(lhs_middle, symbol, 0);
+		const State rhs_middle{rhs.add_state_with_level(1)};
+		rhs.delta.add(0, symbol, rhs_middle);
+		rhs.delta.add(rhs_middle, output_of(symbol), 0);
+		const State expected_middle{expected.add_state_with_level(1)};
+		expected.delta.add(0, symbol, expected_middle);
+		expected.delta.add(expected_middle, output_of(symbol), 0);
+	}
+
+	const Nft result{compose(lhs, rhs, 1, 0)};
+	CHECK(result.num_of_states() < NUM_OF_SYMBOLS);
+	CHECK(are_equivalent(result, expected));
+}
