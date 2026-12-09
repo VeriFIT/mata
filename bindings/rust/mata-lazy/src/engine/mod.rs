@@ -8,9 +8,9 @@
 //! 3. Explicit nodes, children first, are explored completely, numbered densely, trimmed and replaced by the
 //!    leaf they give. The formula keeps that leaf for later queries, keyed by the node and the alphabets below
 //!    it. A node whose exploration passes its `max_states` stays lazy.
-//! 4. The search explores the root's macrostates depth first (breadth first for the fewest steps) until one
-//!    accepts, and returns the path to it. Under a length bound it expands no macrostate reached in that many
-//!    steps, and expands one again when it reaches it in fewer steps than before.
+//! 4. The search explores the root's macrostates depth first until one accepts, and returns the path to it. For
+//!    the fewest steps it goes best first instead (see below). Under a length bound it expands no macrostate reached
+//!    in that many steps, and expands one again when it reaches it in fewer steps than before.
 //!
 //! | Node | Macrostate | Accepting | Successors |
 //! |---|---|---|---|
@@ -30,6 +30,19 @@
 //! symbolic Cartesian regions, whose concrete products need not be enumerated. A sync product that drops its
 //! only synchronized pair, as in a composition or an image, joins groups of wholly-simple moves instead
 //! (`join`). Every path gives the same posts and the same macrostate numbers.
+//!
+//! # The fewest steps
+//!
+//! For the fewest steps the search is A*, the last found first among ties. The bound below, taken at least 1, is
+//! consistent, so the first accepting macrostate ends a witness of the fewest steps.
+//!
+//! | Node | Bound |
+//! |---|---|
+//! | leaf | distance to a final state, by one backward BFS from the final states per leaf |
+//! | intersection, sync product, diagonal | max of the operands' bounds |
+//! | union | bound of the state in its branch |
+//! | identity, projection, lazy explicit | bound of the child |
+//! | other | 0 |
 //!
 //! # Subsumption
 //!
@@ -73,7 +86,6 @@ mod store;
 mod subset;
 mod subsumption;
 
-use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -190,10 +202,50 @@ struct Search<'f> {
 	tuple: Vec<Symbol>,
 	/// The alphabet of each tape of the root, which resolves a label.
 	universes: Vec<Rc<[Symbol]>>,
-	/// The macrostates to expand and the steps that reached them; a stack, or a queue breadth first.
-	work: VecDeque<(StateId, usize)>,
+	work: Work,
 	/// Whether a macrostate was left unexpanded at the length bound.
 	bounded: bool,
+}
+
+/// The macrostates to expand and the steps that reached them.
+#[derive(Debug)]
+enum Work {
+	/// Depth first, the last found first.
+	Stack(Vec<(StateId, usize)>),
+	/// For the fewest steps, by the steps plus a lower bound on the steps left.
+	Best(Levels),
+}
+
+/// Macrostates by the steps that reached them plus a lower bound on the steps left, the last found first within a
+/// level.
+#[derive(Debug, Default)]
+struct Levels {
+	levels: Vec<Vec<(StateId, usize)>>,
+	/// No level below holds a macrostate.
+	lowest: usize,
+}
+
+impl Levels {
+	fn push(&mut self, level: usize, state: StateId, depth: usize) {
+		if self.levels.len() <= level {
+			self.levels.resize_with(level + 1, Vec::new);
+		}
+
+		self.levels[level].push((state, depth));
+		self.lowest = self.lowest.min(level);
+	}
+
+	fn pop(&mut self) -> Option<(StateId, usize)> {
+		while let Some(level) = self.levels.get_mut(self.lowest) {
+			if let Some(next) = level.pop() {
+				return Some(next);
+			}
+
+			self.lowest += 1;
+		}
+
+		None
+	}
 }
 
 impl Search<'_> {
@@ -215,6 +267,8 @@ pub(crate) struct Engine<'f> {
 	exec: Exec<'f>,
 	alphabets: Alphabets,
 	stores: TiVec<ExecId, Store>,
+	/// The lower bound of each macrostate of a product node, filled in their order when asked for.
+	bounds: TiVec<ExecId, Vec<u32>>,
 	posts: TiVec<ExecId, Vec<Option<Rc<Post>>>>,
 	/// The root and the nodes sharing its macrostates expand each macrostate once, so they keep no posts, down to a
 	/// prefix closure, which searches its child. An identity relabels its child's post, which is kept, as a copy
@@ -242,7 +296,7 @@ pub(crate) struct Engine<'f> {
 	antichain: bool,
 	/// The most steps of a witness.
 	max_length: Option<usize>,
-	/// Whether the search goes breadth first, for a witness of the fewest steps.
+	/// Whether the search goes best first, for a witness of the fewest steps.
 	shortest: bool,
 	shortlex: Option<Rc<SymbolOrder>>,
 	/// The steps and reachability that each pad closure remembers.
@@ -329,6 +383,7 @@ impl<'f> Engine<'f> {
 			exec,
 			alphabets,
 			stores,
+			bounds: vec![Vec::new(); num_nodes].into(),
 			posts: vec![Vec::new(); num_nodes].into(),
 			cached,
 			cache_budget,
@@ -572,9 +627,9 @@ impl<'f> Engine<'f> {
 	fn find_accepting(&mut self) -> Result<(Option<Witness>, bool), Limit> {
 		let root = self.exec.root;
 		let arity = self.exec.nodes[root].arity;
-		let breadth_first = self.shortest || self.shortlex.is_some();
+		let fewest_steps = self.shortest || self.shortlex.is_some();
 		// Under a bound or for the fewest steps, a macrostate is only below one reached in at most as many steps.
-		let by_depth = self.max_length.is_some() || breadth_first;
+		let by_depth = self.max_length.is_some() || fewest_steps;
 		let mut search = Search {
 			antichain: self.antichain.then(|| Antichain::new(&self.exec, by_depth)),
 			reached: FxHashMap::default(),
@@ -583,7 +638,11 @@ impl<'f> Engine<'f> {
 			universes: (0..arity)
 				.map(|tape| Rc::clone(self.alphabets.universe(root, tape)))
 				.collect(),
-			work: VecDeque::new(),
+			work: if self.shortest && self.shortlex.is_none() {
+				Work::Best(Levels::default())
+			} else {
+				Work::Stack(Vec::new())
+			},
 			bounded: false,
 		};
 
@@ -592,8 +651,8 @@ impl<'f> Engine<'f> {
 			return Ok((Some(Witness::new(arity, Vec::new())), false));
 		}
 
-		// The initial macrostates in batches, each searched depth first before the next is numbered; breadth first,
-		// they all start the first level.
+		// The initial macrostates in batches, each searched depth first before the next is numbered; for the fewest
+		// steps, they all start the search.
 		for batch in self.search_order(root) {
 			for index in batch {
 				let target = self.initial_at(root, index)?;
@@ -622,7 +681,7 @@ impl<'f> Engine<'f> {
 				self.stopped()?;
 			}
 
-			if !breadth_first && let Some(witness) = self.expand(&mut search)? {
+			if !fewest_steps && let Some(witness) = self.expand(&mut search)? {
 				return Ok((Some(witness), false));
 			}
 		}
@@ -640,10 +699,9 @@ impl<'f> Engine<'f> {
 	fn expand(&mut self, search: &mut Search<'f>) -> Result<Option<Witness>, Limit> {
 		let root = self.exec.root;
 		loop {
-			let next = if self.shortest {
-				search.work.pop_front()
-			} else {
-				search.work.pop_back()
+			let next = match &mut search.work {
+				Work::Stack(stack) => stack.pop(),
+				Work::Best(levels) => levels.pop(),
 			};
 			let Some((state, depth)) = next else {
 				return Ok(None);
@@ -693,9 +751,10 @@ impl<'f> Engine<'f> {
 						entry.insert(reached);
 					}
 					// Depth first under a bound, a macrostate reached in fewer steps is expanded again, as more of its
-					// successors are within the bound. Breadth first, the first steps are the fewest.
+					// successors are within the bound. Best first, it is expanded with its fewest steps.
 					Entry::Occupied(mut entry)
-						if self.max_length.is_some() && entry.get().depth > depth + 1 =>
+						if (self.max_length.is_some() || self.shortest)
+							&& entry.get().depth > depth + 1 =>
 					{
 						entry.insert(reached);
 					}
@@ -713,8 +772,52 @@ impl<'f> Engine<'f> {
 
 	/// Adds `state`, reached in `depth` steps, to the search's work unless the antichain prunes it.
 	fn enqueue(&mut self, search: &mut Search<'f>, state: StateId, depth: usize) {
-		if self.admit(search, state, depth) {
-			search.work.push_back((state, depth));
+		if !self.admit(search, state, depth) {
+			return;
+		}
+
+		match &mut search.work {
+			Work::Stack(stack) => stack.push((state, depth)),
+			Work::Best(levels) => {
+				// Only macrostates that do not accept are expanded, so at least one step is left.
+				let root = self.exec.root;
+				let bound = self.lower_bound(root, state).max(1);
+				levels.push(depth + bound as usize, state, depth);
+			}
+		}
+	}
+
+	/// A lower bound on the steps from `state` of `node` to an accepting macrostate, the `h` of A*.
+	fn lower_bound(&mut self, node: ExecId, state: StateId) -> u32 {
+		match &self.exec.nodes[node].op {
+			Op::Leaf(leaf) => leaf.distance(state),
+			&(Op::Intersection(lhs, rhs) | Op::Sync(lhs, rhs, _) | Op::Diagonal(lhs, rhs)) => {
+				// Products share operand macrostates, so each bound is computed once.
+				while self.bounds[node].len() <= state.index() {
+					let pair = self.stores[node].pair(StateId::new(self.bounds[node].len()));
+					let bound = deep(|| {
+						self.lower_bound(lhs, pair.lhs)
+							.max(self.lower_bound(rhs, pair.rhs))
+					});
+					self.bounds[node].push(bound);
+				}
+
+				self.bounds[node][state.index()]
+			}
+			Op::Union(branches) => {
+				let tagged = self.stores[node].tagged(state);
+				let branch = branches[tagged.branch as usize];
+
+				deep(|| self.lower_bound(branch, tagged.state))
+			}
+			&(Op::Identity(child) | Op::Project(child, _) | Op::Transparent(child)) => {
+				deep(|| self.lower_bound(child, state))
+			}
+			Op::Complement(_)
+			| Op::PadClosure(..)
+			| Op::Prefixes(_)
+			| Op::Subset(_)
+			| Op::Explicit { .. } => 0,
 		}
 	}
 

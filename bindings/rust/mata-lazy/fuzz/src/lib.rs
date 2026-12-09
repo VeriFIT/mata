@@ -276,8 +276,8 @@ pub fn check(input: &[u8], trace: bool) -> Result<()> {
 		assert_eq!(other.witness, outcome.witness, "small cache");
 	}
 
-	// Breadth first, the witness has the fewest steps: a bound of that many finds one, a bound of one less none. A
-	// witness of arity 0 does not show its steps.
+	// With `shortest`, the witness has the fewest steps: a bound of that many finds one, a bound of one less
+	// none. A witness of arity 0 does not show its steps.
 	if let Some(shortest) = within_limit(timed("shortest", &budget.clone().shortest(true))) {
 		assert_eq!(shortest.is_empty(), outcome.is_empty(), "shortest");
 		if let (Some(fewest), Some(witness)) = (&shortest.witness, &outcome.witness)

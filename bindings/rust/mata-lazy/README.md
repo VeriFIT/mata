@@ -119,9 +119,9 @@ Queries:
 - `check`: a witness and statistics, with options for extra alphabet symbols, terms made explicit for one query,
   a plan (below), limits on states and time (their errors carry the statistics so far), a memory budget for cached
   results, subsumption and the antichain on or off, a search bounded to words of at most `max_length` steps (the
-  outcome is then `bounded` when the search stopped there without a witness), and a breadth-first search (`shortest`)
-  whose witness has the fewest steps, or is shortlex-least (`shortlex`). The statistics also count macrostates
-  and computed successors per term.
+  outcome is then `bounded` when the search stopped there without a witness), and a search for the fewest steps
+  (`shortest`) whose witness has the fewest steps, or is shortlex-least (`shortlex`). The statistics also count
+  macrostates and computed successors per term.
 - `acceptance_combinations`: the combinations of several terms that words are accepted by exactly, as an
   iterator in the order of their least words, optionally within a domain. Stopping early saves the rest of the
   search.
