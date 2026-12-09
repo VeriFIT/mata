@@ -191,6 +191,32 @@ fn large_values() -> Result<(), Error> {
 	Ok(())
 }
 
+/// `4x` is `-2^127`, which is 2 modulo 5, and `4x - 2` overflows 128 bits.
+#[test]
+fn congruence_at_the_bounds() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let b = lia.bool("b");
+	let low = lia.compare(x, Cmp::Eq, -(1_i128 << 125))?;
+	let congruent = lia.congruent(4 * x, 2, 5)?;
+
+	let holds = lia.holds(b);
+	let defined = lia.iff(holds, congruent)?;
+	let both = lia.and([low, defined])?;
+	let value = model(lia.check(both, &Options::new())?).get_bool(b);
+	assert_eq!(value, Some(true));
+
+	let direct = lia.and([low, congruent])?;
+	let value = model(lia.check(direct, &Options::new())?).get(x);
+	assert_eq!(value, Some(-(1 << 125)));
+
+	let incongruent = lia.not(congruent)?;
+	let negated = lia.and([low, incongruent])?;
+	assert_eq!(lia.check(negated, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
 #[test]
 fn errors() -> Result<(), Error> {
 	let mut lia = Lia::new();
