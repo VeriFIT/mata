@@ -1264,6 +1264,32 @@ fn bool_instances() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn splits() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let z = lia.int("z");
+	let b = lia.bool("b");
+	let large = lia.compare(x, Cmp::Ge, 3)?;
+	let below = lia.compare(2 * x, Cmp::Le, 1)?;
+	let above = lia.compare(3 * x, Cmp::Ge, 2)?;
+
+	let holds = lia.holds(b);
+	let zero = lia.compare(z, Cmp::Eq, 0)?;
+
+	for condition in [holds, zero] {
+		let not_condition = lia.not(condition)?;
+		let first = lia.or([condition, large])?;
+		let second = lia.or([not_condition, below])?;
+		let third = lia.or([not_condition, above])?;
+		let all = lia.and([first, second, third])?;
+		let found = model(lia.check(all, &Options::new())?);
+		assert!(found.get(x).is_some_and(|value| value >= 3));
+	}
+
+	Ok(())
+}
+
 // Random formulas over the free x0, x1, x2 and up to two bound variables, and
 // the free Bools p0, p1 and up to two bound ones.
 
@@ -1961,6 +1987,60 @@ fn game(rng: &mut StdRng, depth: usize, kinds: Kinds) -> Tree {
 		3 => Tree::And(vec![inner, game(rng, depth - 1, kinds)]),
 		_ => Tree::Or(vec![inner, game(rng, depth - 1, kinds)]),
 	}
+}
+
+/// A random formula over the Bools and the connectives only.
+fn propositional(rng: &mut StdRng, depth: usize) -> Tree {
+	if depth == 0 || rng.random_bool(0.2) {
+		return Tree::Bool(rng.random_range(0..BOOLS));
+	}
+
+	let kind = rng.random_range(0..5);
+	let mut operand = || Box::new(propositional(rng, depth - 1));
+
+	match kind {
+		0 => Tree::Not(operand()),
+		1 => Tree::And(vec![*operand(), *operand()]),
+		2 => Tree::Or(vec![*operand(), *operand()]),
+		3 => Tree::Iff(operand(), operand()),
+		_ => Tree::Ite(operand(), operand(), operand()),
+	}
+}
+
+/// Random formulas over all the Bools and no Int, against their truth tables.
+#[test]
+fn random_propositional() -> Result<(), Error> {
+	let mut rng = StdRng::seed_from_u64(11);
+
+	for _ in 0..300 {
+		let count = rng.random_range(1..=3);
+		let tree = Tree::And((0..count).map(|_| propositional(&mut rng, 3)).collect());
+		let mut lia = Lia::new();
+		let vars = Vars::new(&mut lia);
+		let expr = tree.build(&mut lia, &vars, true)?;
+
+		let mut points = (0..1 << BOOLS).map(|bits| Point {
+			ints: [0; VARS],
+			bools: std::array::from_fn(|index| bits >> index & 1 == 1),
+		});
+
+		match lia.check(expr, &Options::new())? {
+			Answer::Sat(model) => {
+				let mut point = Point {
+					ints: [0; VARS],
+					bools: std::array::from_fn(|index| {
+						model.get_bool(vars.bools[index]).unwrap_or(false)
+					}),
+				};
+
+				assert!(tree.eval(&mut point), "{tree:?} {model}");
+			}
+			Answer::Unsat => assert!(points.all(|mut point| !tree.eval(&mut point)), "{tree:?}"),
+			other => panic!("{other} for {tree:?}"),
+		}
+	}
+
+	Ok(())
 }
 
 /// Random formulas with Bool variables and unbounded quantifiers against z3 on
