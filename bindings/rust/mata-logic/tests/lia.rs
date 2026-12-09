@@ -21,16 +21,22 @@ fn model(answer: Answer) -> Assignment {
 	}
 }
 
-/// `forall n. n >= from => exists a, b >= 0. 3a + 5b = n`, with `n`.
-fn coins(lia: &mut Lia, from: i128) -> Result<(IntVar, Expr), Error> {
-	let n = lia.int("n");
+/// `exists a, b >= 0. 3a + 5b = n`.
+fn payable(lia: &mut Lia, n: IntVar) -> Result<Expr, Error> {
 	let a = lia.int("a");
 	let b = lia.int("b");
 	let paid = lia.compare(3 * a + 5 * b, Cmp::Eq, n)?;
 	let a_natural = lia.compare(a, Cmp::Ge, 0)?;
 	let b_natural = lia.compare(b, Cmp::Ge, 0)?;
 	let body = lia.and([paid, a_natural, b_natural])?;
-	let payable = lia.exists([a, b], body)?;
+
+	lia.exists([a, b], body)
+}
+
+/// `forall n. n >= from => payable(n)`, with `n`.
+fn coins(lia: &mut Lia, from: i128) -> Result<(IntVar, Expr), Error> {
+	let n = lia.int("n");
+	let payable = payable(lia, n)?;
 	let large = lia.compare(n, Cmp::Ge, from)?;
 	let claim = lia.implies(large, payable)?;
 
@@ -1405,6 +1411,39 @@ fn renamed_blocks() -> Result<(), Error> {
 	Ok(())
 }
 
+/// `exists s. t = 2s and forall t. t <= s or payable(t)`, so `t` is even and at
+/// least 14, with `t` both free and bound.
+fn even_large(lia: &mut Lia, t: IntVar) -> Result<Expr, Error> {
+	let s = lia.int("s");
+	let double = lia.compare(t, Cmp::Eq, 2 * s)?;
+	let small = lia.compare(t, Cmp::Le, s)?;
+	let payable = payable(lia, t)?;
+	let claim = lia.or([small, payable])?;
+	let every = lia.forall([t], claim)?;
+	let body = lia.and([double, every])?;
+
+	lia.exists([s], body)
+}
+
+#[test]
+fn renamed_free_variable() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let z = lia.int("z");
+	let on_z = even_large(&mut lia, z)?;
+	let on_x = even_large(&mut lia, x)?;
+	let z_value = lia.compare(z, Cmp::Eq, 1)?;
+	let x_value = lia.compare(x, Cmp::Eq, 14)?;
+	let left = lia.and([on_z, on_x, z_value, x_value])?;
+	let two = lia.compare(x, Cmp::Eq, 2)?;
+	let three = lia.compare(x, Cmp::Eq, 3)?;
+	let right = lia.and([two, three])?;
+	let either = lia.or([left, right])?;
+	assert_eq!(lia.check(either, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
 #[test]
 fn implied_blocks() -> Result<(), Error> {
 	let mut lia = Lia::new();
@@ -1681,6 +1720,57 @@ impl Tree {
 				}
 			}
 			_ => self.clone(),
+		}
+	}
+
+	/// The formula with every Int variable `v` and every binder of one renamed to
+	/// `rename(v)`. Coefficients of variables renamed to the same one add up.
+	fn renamed(&self, rename: &impl Fn(usize) -> usize) -> Tree {
+		let moved = |coefficients: &[i128]| {
+			let mut moved = vec![0; VARS];
+			for (var, &a) in coefficients.iter().enumerate() {
+				moved[rename(var)] += a;
+			}
+
+			moved
+		};
+
+		let child = |tree: &Tree| Box::new(tree.renamed(rename));
+		let operands = |trees: &[Tree]| trees.iter().map(|tree| tree.renamed(rename)).collect();
+
+		match self {
+			Tree::Compare(coefficients, cmp, constant) => {
+				Tree::Compare(moved(coefficients), *cmp, *constant)
+			}
+			Tree::Divided {
+				coefficients,
+				divisor,
+				remainder,
+				cmp,
+				constant,
+			} => Tree::Divided {
+				coefficients: moved(coefficients),
+				divisor: *divisor,
+				remainder: *remainder,
+				cmp: *cmp,
+				constant: *constant,
+			},
+			Tree::Congruent(coefficients, constant, modulus) => {
+				Tree::Congruent(moved(coefficients), *constant, *modulus)
+			}
+			Tree::Exists(var, body) => Tree::Exists(rename(*var), child(body)),
+			Tree::Forall(var, body) => Tree::Forall(rename(*var), child(body)),
+			Tree::BoolExists(var, body) => Tree::BoolExists(*var, child(body)),
+			Tree::BoolForall(var, body) => Tree::BoolForall(*var, child(body)),
+			Tree::Not(inner) => Tree::Not(child(inner)),
+			Tree::And(trees) => Tree::And(operands(trees)),
+			Tree::Or(trees) => Tree::Or(operands(trees)),
+			Tree::Implies(lhs, rhs) => Tree::Implies(child(lhs), child(rhs)),
+			Tree::Iff(lhs, rhs) => Tree::Iff(child(lhs), child(rhs)),
+			Tree::Ite(condition, then, otherwise) => {
+				Tree::Ite(child(condition), child(then), child(otherwise))
+			}
+			Tree::Bool(_) => self.clone(),
 		}
 	}
 
@@ -2160,6 +2250,66 @@ fn random_bounded_bools() -> Result<(), Error> {
 	};
 
 	random(8, 60, kinds)
+}
+
+/// Random blocks `Q x3. (x0 R c and phi and Q x0. (a*x0 <= x3 <= b*x0 and psi))`
+/// that read x0 both free and bound, against their copy over x1 and x4. The
+/// bounds with `a, b >= 2` keep the inner block from being eliminated.
+#[test]
+fn random_shadowing_blocks() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: false,
+		divisions: true,
+		bools: true,
+	};
+	let scope = Scope {
+		ints: FREE + 1,
+		bools: FREE_BOOLS,
+	};
+	let without_x1 = |var| if var == 1 { 2 } else { var };
+	let copied = |var| match var {
+		0 => 1,
+		3 => 4,
+		var => var,
+	};
+	let quantified = |universal, var, body| {
+		if universal {
+			Tree::Forall(var, Box::new(body))
+		} else {
+			Tree::Exists(var, Box::new(body))
+		}
+	};
+
+	let mut rng = StdRng::seed_from_u64(11);
+
+	for _ in 0..100 {
+		let a = rng.random_range(2..=3);
+		let b = a + rng.random_range(0..=2);
+		let low = Tree::Compare(vec![a, 0, 0, -1], Cmp::Le, 0);
+		let high = Tree::Compare(vec![-b, 0, 0, 1], Cmp::Le, 0);
+		let rest = Tree::random(&mut rng, 1, scope, kinds).renamed(&without_x1);
+		let inner = quantified(rng.random_bool(0.5), 0, Tree::And(vec![low, high, rest]));
+
+		let pin = Tree::Compare(
+			vec![1],
+			*CMPS.choose(&mut rng).expect("comparisons"),
+			rng.random_range(-2..=2),
+		);
+		let other = Tree::random(&mut rng, 1, scope, kinds).renamed(&without_x1);
+		let free = Tree::And(vec![pin, other]);
+		let block = quantified(rng.random_bool(0.5), FREE, Tree::And(vec![free, inner]));
+		let copy = block.renamed(&copied);
+
+		let pair = match rng.random_range(0..3) {
+			0 => Tree::Iff(Box::new(block), Box::new(copy)),
+			1 => Tree::Not(Box::new(Tree::Iff(Box::new(block), Box::new(copy)))),
+			_ => Tree::And(vec![block, copy]),
+		};
+
+		agrees(&mut rng, &pair)?;
+	}
+
+	Ok(())
 }
 
 /// Random formulas shaped like a synthesis query, a constraint on the free

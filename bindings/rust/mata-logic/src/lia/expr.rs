@@ -295,7 +295,7 @@ impl Nodes {
 	/// Whether `target` is `body` with the bound variables renamed, those of the
 	/// blocks `from. body` and `to. target` (of one quantifier) and of the blocks
 	/// under them paired in post order. The renaming is one to one, Bool to Bool,
-	/// and captures no free variable of `from. body`.
+	/// and neither renames nor captures a free variable of `from. body`.
 	pub(crate) fn is_renaming(
 		&mut self,
 		from: &[Var],
@@ -322,10 +322,9 @@ impl Nodes {
 		let free = self.free_vars_of(body);
 
 		if distinct.len() != renaming.len()
-			|| free
-				.iter()
-				.any(|var| !from.contains(var) && distinct.contains(var))
-		{
+			|| free.iter().any(|var| {
+				!from.contains(var) && (renaming.contains_key(var) || distinct.contains(var))
+			}) {
 			return false;
 		}
 
