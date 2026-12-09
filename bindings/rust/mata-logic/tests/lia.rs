@@ -486,6 +486,19 @@ fn defined_variables() -> Result<(), Error> {
 }
 
 #[test]
+fn rebound_variable() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let three = lia.compare(x, Cmp::Eq, 3)?;
+	let inner = lia.exists([x], three)?;
+	let outer = lia.exists([x], inner)?;
+	let found = model(lia.check(outer, &Options::new())?);
+	assert_eq!(found.to_string(), "x = 3");
+
+	Ok(())
+}
+
+#[test]
 fn capture() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
