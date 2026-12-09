@@ -397,6 +397,9 @@ template <> struct CompositionKey<false> {
 /**
  * @brief A class to hold properties related to synchronization during the composition of NFTs.
  * This simplifies passing multiple synchronization-related parameters.
+ *
+ * The properties of a state are computed when first asked for, from the part of its round it reaches, so that a
+ *  composition that explores only a part of an operand (e.g. the application to a word) does not pay for the rest.
  */
 template <typename Operand> class SynchronizationProperties {
   public:
@@ -405,11 +408,6 @@ template <typename Operand> class SynchronizationProperties {
 	Level sync_level;
 	size_t num_of_levels_before_sync;
 	size_t num_of_levels_after_sync;
-	std::vector<SynchronizationType> sync_types_vec;
-	/// For each state on or before its synchronization level, a signature of the symbols but EPSILON it can read on
-	///  that level: one of 64 bits per symbol, all of them for @c DONT_CARE, which matches every symbol but EPSILON.
-	///  Two states whose signatures do not intersect read no symbol both can synchronize on.
-	std::vector<uint64_t> sync_symbols_vec;
 
 	SynchronizationProperties(const Operand& nft, const Level sync_level)
 		: nft(nft),
@@ -417,107 +415,61 @@ template <typename Operand> class SynchronizationProperties {
 		  num_of_levels_before_sync(sync_level),
 		  num_of_levels_after_sync(nft.levels.num_of_levels - sync_level - 1),
 		  sync_types_vec(nft.num_of_states(), SynchronizationType::Undefined),
-		  sync_symbols_vec(nft.num_of_states(), 0) {
-		get_synchronization_types();
+		  sync_symbols_vec(nft.num_of_states(), 0),
+		  computed_(nft.num_of_states(), false) {}
+
+	/// The type of synchronization that follows @p state in its round.
+	SynchronizationType sync_type(const State state) const {
+		if (!computed_[state]) { compute_from(state); }
+		return sync_types_vec[state];
 	}
 
 	/// Whether @p state may read a symbol on the synchronization level of its round that @p other_state of @p other
 	///  can synchronize with on its own: a constant-time test that never refutes a pair that can synchronize.
 	bool may_share_a_symbol(const State state, const SynchronizationProperties& other, const State other_state) const {
+		if (!computed_[state]) { compute_from(state); }
+		if (!other.computed_[other_state]) { other.compute_from(other_state); }
 		return (sync_symbols_vec[state] & other.sync_symbols_vec[other_state]) != 0;
 	}
 
   private:
+	mutable std::vector<SynchronizationType> sync_types_vec;
+	/// For each state on or before its synchronization level, a signature of the symbols but EPSILON it can read on
+	///  that level: one of 64 bits per symbol, all of them for @c DONT_CARE, which matches every symbol but EPSILON.
+	///  Two states whose signatures do not intersect read no symbol both can synchronize on.
+	mutable std::vector<uint64_t> sync_symbols_vec;
+	mutable mata::BoolVector computed_;
+	mutable std::vector<State> stack_{};
+
 	/**
-	 * @brief For each state, sets the type of synchronization that follows.
+	 * @brief Sets the type of synchronization that follows @p root, and of every state it needs on the way.
 	 *
-	 * The scope of the synchronization type ends at the next zero-level state.
-	 * Each state has a synchronization type that is a combination of the
-	 * synchronization types of its children.
+	 * The scope of the synchronization type ends at the next zero-level state. A state past its synchronization
+	 *  level has none; a state on it reads its own; any other state combines the types of its children.
 	 */
-	void get_synchronization_types() {
-		const size_t num_of_states = nft.num_of_states();
-		// To perform the computation, which is a post-order traversal, we do not use recursion but a stack for better
-		//  performance, shared by all roots: each traversal empties it. To determine if a parent state has already been
-		//  visited, we use the helper value SynchronizationType::UnderComputation.
-		std::vector<State> stack{};
-		for (State root = 0; root < num_of_states; ++root) {
-			if (nft.levels[root] != 0) {
-				continue; // Skip states not on the zero level.
-			}
+	void compute_from(const State root) const {
+		// A post-order traversal over a stack instead of recursion. A state is pushed back under
+		//  SynchronizationType::UnderComputation before its children, and combines them when popped again.
+		stack_.push_back(root);
+		while (!stack_.empty()) {
+			const State state = stack_.back();
+			stack_.pop_back();
+			// A state with multiple transitions to the same target can push the target several times before the
+			//  first occurrence is processed. See https://github.com/VeriFIT/mata/pull/673.
+			if (computed_[state]) { continue; }
+			const Level state_level = nft.levels[state];
+			const StatePost& state_post = nft.delta[state];
+			SynchronizationType current_sync_type = sync_types_vec[state];
+			MATA_ASSERT(
+				current_sync_type == SynchronizationType::Undefined ||
+				current_sync_type == SynchronizationType::UnderComputation
+			);
 
-			stack.push_back(root);
-			while (!stack.empty()) {
-				const State state = stack.back();
-				stack.pop_back();
-				const Level state_level = nft.levels[state];
-				const StatePost& state_post = nft.delta[state];
-				SynchronizationType current_sync_type = sync_types_vec[state];
-				if (current_sync_type != SynchronizationType::Undefined &&
-					current_sync_type != SynchronizationType::UnderComputation) {
-					// We already computed the synchronization type for this state, so we can skip it.
-					// It can happen that when a transducer has a state that has multiple transitions to the same
-					//  target, the target can be, in some cases, added to the stack multiple times before the first
-					//  occurrence of the target can be processed.
-					// See https://github.com/VeriFIT/mata/pull/673.
-					continue;
-				}
-				MATA_ASSERT(
-					current_sync_type == SynchronizationType::Undefined ||
-					current_sync_type == SynchronizationType::UnderComputation
-				);
-
-				// If it has been visited, then we know that it has already been computed for its children.
-				if (current_sync_type == SynchronizationType::UnderComputation) {
-					// Combine the synchronization types of its children.
-					current_sync_type = SynchronizationType::Undefined;
-					uint64_t current_sync_symbols{0};
-					for (const SymbolPost& symbol_post : state_post) {
-						for (const State target : symbol_post.targets) {
-							// Skip fast EPSILON transitions.
-							if (symbol_post.symbol == EPSILON && nft.levels.num_of_levels != 1 &&
-								nft.levels[target] == 0) {
-								MATA_ASSERT(state_level == 0);
-								continue;
-							}
-							MATA_ASSERT(nft.levels[target] > nft.levels[state]);
-							current_sync_type |= sync_types_vec[target];
-							current_sync_symbols |= sync_symbols_vec[target];
-						}
-					}
-					sync_types_vec[state] = current_sync_type;
-					sync_symbols_vec[state] = current_sync_symbols;
-					continue; // We already visited its children.
-				}
-
-				// If we are on the sync level, we can determine the synchronization type.
-				if (state_level == sync_level) {
-					if (const auto epsilon_post_it = state_post.find(EPSILON); epsilon_post_it != state_post.end()) {
-						// We don't want to count fast EPSILON transitions.
-						const bool has_not_only_fast_epsilon =
-							(state_level != 0 || nft.levels.num_of_levels == 1 ||
-							 std::ranges::any_of(epsilon_post_it->targets, [this](const State target) {
-								 return nft.levels[target] != 0;
-							 }));
-						if (has_not_only_fast_epsilon) { current_sync_type = SynchronizationType::OnlyOnEpsilon; }
-						if (state_post.size() > 1) { current_sync_type |= SynchronizationType::OnlyOnSymbol; }
-					} else if (!state_post.empty()) {
-						current_sync_type = SynchronizationType::OnlyOnSymbol;
-					}
-					sync_types_vec[state] = current_sync_type;
-					uint64_t current_sync_symbols{0};
-					for (const SymbolPost& symbol_post : state_post) {
-						if (symbol_post.symbol != EPSILON) {
-							current_sync_symbols |= synchronization_symbol_bit(symbol_post.symbol);
-						}
-					}
-					sync_symbols_vec[state] = current_sync_symbols;
-					continue; // No need to visit its children.
-				}
-
-				// We need to visit its children.
-				sync_types_vec[state] = SynchronizationType::UnderComputation; // Mark this state as under computation.
-				stack.push_back(state); // Push it back to the stack to compute it later.
+			// If it has been visited, then we know that it has already been computed for its children.
+			if (current_sync_type == SynchronizationType::UnderComputation) {
+				// Combine the synchronization types of its children.
+				current_sync_type = SynchronizationType::Undefined;
+				uint64_t current_sync_symbols{0};
 				for (const SymbolPost& symbol_post : state_post) {
 					for (const State target : symbol_post.targets) {
 						// Skip fast EPSILON transitions.
@@ -526,20 +478,65 @@ template <typename Operand> class SynchronizationProperties {
 							continue;
 						}
 						MATA_ASSERT(nft.levels[target] > nft.levels[state]);
-						MATA_ASSERT(sync_types_vec[target] != SynchronizationType::UnderComputation);
-						if (sync_types_vec[target] != SynchronizationType::Undefined) {
-							current_sync_type |= sync_types_vec[target];
-						} else {
-							stack.push_back(target); // Push the target state onto the stack to visit it.
-						}
+						MATA_ASSERT(computed_[target]);
+						current_sync_type |= sync_types_vec[target];
+						current_sync_symbols |= sync_symbols_vec[target];
 					}
+				}
+				sync_types_vec[state] = current_sync_type;
+				sync_symbols_vec[state] = current_sync_symbols;
+				computed_[state] = true;
+				continue; // We already visited its children.
+			}
+
+			// Past the synchronization level, nothing synchronizes before the round ends.
+			if (state_level > sync_level) {
+				computed_[state] = true;
+				continue;
+			}
+
+			// If we are on the sync level, we can determine the synchronization type.
+			if (state_level == sync_level) {
+				if (const auto epsilon_post_it = state_post.find(EPSILON); epsilon_post_it != state_post.end()) {
+					// We don't want to count fast EPSILON transitions.
+					const bool has_not_only_fast_epsilon =
+						(state_level != 0 || nft.levels.num_of_levels == 1 ||
+						 std::ranges::any_of(epsilon_post_it->targets, [this](const State target) {
+							 return nft.levels[target] != 0;
+						 }));
+					if (has_not_only_fast_epsilon) { current_sync_type = SynchronizationType::OnlyOnEpsilon; }
+					if (state_post.size() > 1) { current_sync_type |= SynchronizationType::OnlyOnSymbol; }
+				} else if (!state_post.empty()) {
+					current_sync_type = SynchronizationType::OnlyOnSymbol;
+				}
+				sync_types_vec[state] = current_sync_type;
+				uint64_t current_sync_symbols{0};
+				for (const SymbolPost& symbol_post : state_post) {
+					if (symbol_post.symbol != EPSILON) {
+						current_sync_symbols |= synchronization_symbol_bit(symbol_post.symbol);
+					}
+				}
+				sync_symbols_vec[state] = current_sync_symbols;
+				computed_[state] = true;
+				continue; // No need to visit its children.
+			}
+
+			// We need to visit its children.
+			sync_types_vec[state] = SynchronizationType::UnderComputation; // Mark this state as under computation.
+			stack_.push_back(state); // Push it back to the stack to compute it later.
+			for (const SymbolPost& symbol_post : state_post) {
+				for (const State target : symbol_post.targets) {
+					// Skip fast EPSILON transitions.
+					if (symbol_post.symbol == EPSILON && nft.levels.num_of_levels != 1 && nft.levels[target] == 0) {
+						MATA_ASSERT(state_level == 0);
+						continue;
+					}
+					MATA_ASSERT(nft.levels[target] > nft.levels[state]);
+					MATA_ASSERT(sync_types_vec[target] != SynchronizationType::UnderComputation);
+					if (!computed_[target]) { stack_.push_back(target); }
 				}
 			}
 		}
-
-		MATA_ASSERT(std::ranges::all_of(sync_types_vec, [](SynchronizationType type) {
-			return type != SynchronizationType::UnderComputation;
-		}));
 	}
 };
 
@@ -1632,8 +1629,6 @@ std::optional<Nft> compose_fast_with(
 		const Level copy_state_level = copy_nft.levels[copy_state];
 		const Level stationar_state_level = stationar_sync_props.nft.levels[stationar_state];
 		const Level copy_sync_level = copy_sync_props.sync_level;
-		const std::vector<SynchronizationType>& copy_sync_types = copy_sync_props.sync_types_vec;
-		const SynchronizationType stationar_state_sync_type = stationar_sync_props.sync_types_vec[stationar_state];
 
 		// It may happen that
 		// 1) we want to project out synchronization levels,
@@ -1657,7 +1652,6 @@ std::optional<Nft> compose_fast_with(
 				}
 
 				const Level target_level = copy_nft.levels[copy_target];
-				const SynchronizationType copy_target_sync_type = copy_sync_types[copy_target];
 				// It makes sense to continue only if we believe that we will not get stuck
 				// later due to an inability to synchronize. When this function is called
 				// from the waiting simulation, we are interested in only synchronizations on EPSILON.
@@ -1668,9 +1662,12 @@ std::optional<Nft> compose_fast_with(
 				const bool can_synchronize_in_the_future =
 					target_level == 0 || target_level > copy_sync_level ||
 					(waiting_worklist != nullptr
-						 ? exist_intersection(copy_target_sync_type, SynchronizationType::OnlyOnEpsilon)
-						 : exist_synchronization(stationar_state_sync_type, copy_target_sync_type) &&
-							   copy_sync_props.may_share_a_symbol(copy_target, stationar_sync_props, stationar_state));
+						 ? exist_intersection(
+							   copy_sync_props.sync_type(copy_target), SynchronizationType::OnlyOnEpsilon
+						   )
+						 : exist_synchronization(
+							   stationar_sync_props.sync_type(stationar_state), copy_sync_props.sync_type(copy_target)
+						   ) && copy_sync_props.may_share_a_symbol(copy_target, stationar_sync_props, stationar_state));
 				if (!can_synchronize_in_the_future) {
 					// There is no way we would be able to synchronize in the future.
 					// We do not need to explore this path further.
@@ -2091,8 +2088,8 @@ std::optional<Nft> compose_fast_with(
 			MATA_ASSERT(composition_state == storage_for(epsilon_filter_mode).get(lhs_state, rhs_state));
 			const Level lhs_level = lhs.levels[lhs_state];
 			const Level rhs_level = rhs.levels[rhs_state];
-			const SynchronizationType lhs_sync_type = lhs_sync_props.sync_types_vec[lhs_state];
-			const SynchronizationType rhs_sync_type = rhs_sync_props.sync_types_vec[rhs_state];
+			const SynchronizationType lhs_sync_type = lhs_sync_props.sync_type(lhs_state);
+			const SynchronizationType rhs_sync_type = rhs_sync_props.sync_type(rhs_state);
 
 			if (lhs_level == 0 and rhs_level == 0) {
 				// We are at the zero-level states before any synchronization level.
