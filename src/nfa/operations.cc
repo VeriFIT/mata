@@ -1564,20 +1564,62 @@ RefinablePartition<State> refine_by_hopcroft(const Nfa& aut) {
 /// The largest automaton whose simulation bit_row_fw_direct_simulation() computes instead of the simulation engine:
 ///  its rows cost the square of the number of states, which outgrows the engine above a few hundred states.
 constexpr size_t BIT_ROW_SIMULATION_MAX_STATES{256};
+/// Larger automata up to this many states still get bit_row_fw_direct_simulation() when they have at most
+///  BIT_ROW_SIMULATION_SPARSE_DEGREE transitions per state: there it is 1.5-3 times faster than the engine, and
+///  up to 10 times slower on denser automata.
+constexpr size_t BIT_ROW_SIMULATION_MAX_SPARSE_STATES{2'048};
+/// See BIT_ROW_SIMULATION_MAX_SPARSE_STATES.
+constexpr size_t BIT_ROW_SIMULATION_SPARSE_DEGREE{4};
 /// bit_row_fw_direct_simulation() keeps a row of a-predecessors for every symbol and state when the rows take at most
 ///  this many words, or are at most BIT_ROW_SIMULATION_DENSE_ROWS_PER_TARGET times as many as the a-targets.
 constexpr size_t BIT_ROW_SIMULATION_DENSE_WORDS{size_t{1} << 15};
 /// See BIT_ROW_SIMULATION_DENSE_WORDS.
 constexpr size_t BIT_ROW_SIMULATION_DENSE_ROWS_PER_TARGET{4};
 
+/// A relation on states as rows of bits: bit q of row p is whether q simulates p.
+class BitRowRelation {
+  public:
+	BitRowRelation(const size_t num_of_states, std::vector<std::uint64_t> rows)
+		: num_of_states_{num_of_states},
+		  num_of_words_{(num_of_states + 63) / 64},
+		  rows_{std::move(rows)} {}
+
+	bool get(const size_t p, const size_t q) const {
+		return ((rows_[(p * num_of_words_) + (q / 64)] >> (q % 64)) & 1) != 0;
+	}
+
+	/// As Simlib::Util::BinaryRelation::get_symmetric_quotient_projection(), on the set bits of the rows only.
+	void get_symmetric_quotient_projection(std::vector<size_t>& quot_proj) const {
+		constexpr size_t NO_PROJECTION{std::numeric_limits<size_t>::max()};
+		quot_proj.assign(num_of_states_, NO_PROJECTION);
+		for (size_t p{0}; p < num_of_states_; ++p) {
+			if (quot_proj[p] != NO_PROJECTION) { continue; }
+			quot_proj[p] = p;
+			const size_t first_word{(p + 1) / 64};
+			for (size_t word{first_word}; word < num_of_words_; ++word) {
+				std::uint64_t bits{rows_[(p * num_of_words_) + word]};
+				if (word == first_word) { bits &= ~std::uint64_t{0} << ((p + 1) % 64); }
+				for (; bits != 0; bits &= bits - 1) {
+					const size_t q{(word * 64) + static_cast<size_t>(std::countr_zero(bits))};
+					if (get(q, p)) { quot_proj[q] = p; }
+				}
+			}
+		}
+	}
+
+  private:
+	size_t num_of_states_;
+	size_t num_of_words_;
+	std::vector<std::uint64_t> rows_;
+};
+
 /**
  * @brief The forward direct simulation of @p aut, as compute_fw_direct_simulation() computes it.
  *
  * The greatest fixpoint on a row of bit words per state, refining the whole row of a state at once: q can match
  *  the transition p -a-> t only if q is an a-predecessor of a state that simulates t.
- * @return The relation where get(p, q) is whether q simulates p.
  */
-Simlib::Util::BinaryRelation bit_row_fw_direct_simulation(const Nfa& aut) {
+BitRowRelation bit_row_fw_direct_simulation(const Nfa& aut) {
 	const size_t num_of_states{aut.num_of_states()};
 	const size_t num_of_words{(num_of_states + 63) / 64};
 	// The row @p index of a bit matrix with num_of_words words per row.
@@ -1649,15 +1691,31 @@ Simlib::Util::BinaryRelation bit_row_fw_direct_simulation(const Nfa& aut) {
 	//  a_targets; it is a template parameter, so the dense rows do not pay for the sparse ones in the innermost loop.
 	const auto refine = [&](const auto a_predecessors_row_index, const size_t num_of_rows) {
 		std::vector<std::uint64_t> a_predecessors(num_of_rows * num_of_words, 0);
-		for (State q{0}; q < num_of_states; ++q) {
-			auto symbol_index{symbol_indices[q].begin()};
-			for (const SymbolPost& symbol_post : aut.delta[q]) {
-				if (symbol_post.empty()) { continue; }
-				const size_t symbol_row{*symbol_index++};
-				for (const State target : symbol_post.targets) {
-					set_bit(row_of(a_predecessors, a_predecessors_row_index(symbol_row, target / 64, target % 64)), q);
+		// The a-predecessors of a row are also listed, at a_predecessor_list[a_predecessor_begin[row] ..
+		//  a_predecessor_begin[row + 1]): fewer of them than words are set one by one instead of or-ing the row.
+		std::vector<size_t> a_predecessor_begin(num_of_rows + 1, 0);
+		std::vector<State> a_predecessor_list;
+		const auto for_each_transition = [&](const auto& visit) {
+			for (State q{0}; q < num_of_states; ++q) {
+				auto symbol_index{symbol_indices[q].begin()};
+				for (const SymbolPost& symbol_post : aut.delta[q]) {
+					if (symbol_post.empty()) { continue; }
+					const size_t symbol_row{*symbol_index++};
+					for (const State target : symbol_post.targets) {
+						visit(q, a_predecessors_row_index(symbol_row, target / 64, target % 64));
+					}
 				}
 			}
+		};
+		for_each_transition([&](const State q, const size_t index) {
+			set_bit(row_of(a_predecessors, index), q);
+			++a_predecessor_begin[index + 1];
+		});
+		std::partial_sum(a_predecessor_begin.begin(), a_predecessor_begin.end(), a_predecessor_begin.begin());
+		a_predecessor_list.resize(a_predecessor_begin.back());
+		{
+			std::vector<size_t> next(a_predecessor_begin.begin(), a_predecessor_begin.end() - 1);
+			for_each_transition([&](const State q, const size_t index) { a_predecessor_list[next[index]++] = q; });
 		}
 
 		// Only the row of a state whose successor lost a simulator can lose a simulator, so only those are rechecked.
@@ -1668,7 +1726,11 @@ Simlib::Util::BinaryRelation bit_row_fw_direct_simulation(const Nfa& aut) {
 		std::iota(to_check.begin(), to_check.end(), State{0});
 		std::vector<bool> is_to_check(num_of_states, true);
 		std::vector<std::uint64_t> row(num_of_words);
-		std::vector<std::uint64_t> matching(num_of_words);
+		// The row of an a-target t holds the a-predecessors of the simulators of t, computed when the simulators of t
+		//  had the version in matching_version: states sharing an a-successor reuse it until t loses a simulator.
+		std::vector<std::uint64_t> matching_rows(num_of_rows * num_of_words);
+		std::vector<std::uint32_t> matching_version(num_of_rows, 0);
+		std::vector<std::uint32_t> simulators_version(num_of_states, 1);
 		while (!to_check.empty()) {
 			const State p{to_check.back()};
 			to_check.pop_back();
@@ -1681,16 +1743,27 @@ Simlib::Util::BinaryRelation bit_row_fw_direct_simulation(const Nfa& aut) {
 				const size_t symbol_row{*symbol_index++};
 				const auto a_targets_row{row_of(std::as_const(a_targets), symbol_row)};
 				for (const State target : symbol_post.targets) {
-					const auto target_row{row_of(std::as_const(simulators), target)};
-					std::ranges::fill(matching, 0);
-					for (size_t word{0}; word < num_of_words; ++word) {
-						// Only the simulators of the target that are a-targets have a-predecessors.
-						for (std::uint64_t bits{target_row[word] & a_targets_row[word]}; bits != 0; bits &= bits - 1) {
-							const auto a_predecessors_row{row_of(
-								std::as_const(a_predecessors),
-								a_predecessors_row_index(symbol_row, word, static_cast<size_t>(std::countr_zero(bits)))
-							)};
-							for (size_t w{0}; w < num_of_words; ++w) { matching[w] |= a_predecessors_row[w]; }
+					const size_t target_index{a_predecessors_row_index(symbol_row, target / 64, target % 64)};
+					const auto matching{row_of(matching_rows, target_index)};
+					if (matching_version[target_index] != simulators_version[target]) {
+						matching_version[target_index] = simulators_version[target];
+						const auto target_row{row_of(std::as_const(simulators), target)};
+						std::ranges::fill(matching, 0);
+						for (size_t word{0}; word < num_of_words; ++word) {
+							// Only the simulators of the target that are a-targets have a-predecessors.
+							for (std::uint64_t bits{target_row[word] & a_targets_row[word]}; bits != 0;
+								 bits &= bits - 1) {
+								const size_t index{a_predecessors_row_index(
+									symbol_row, word, static_cast<size_t>(std::countr_zero(bits))
+								)};
+								if (const size_t begin{a_predecessor_begin[index]}, end{a_predecessor_begin[index + 1]};
+									end - begin < num_of_words) {
+									for (size_t i{begin}; i < end; ++i) { set_bit(matching, a_predecessor_list[i]); }
+									continue;
+								}
+								const auto a_predecessors_row{row_of(std::as_const(a_predecessors), index)};
+								for (size_t w{0}; w < num_of_words; ++w) { matching[w] |= a_predecessors_row[w]; }
+							}
 						}
 					}
 					for (size_t w{0}; w < num_of_words; ++w) { row[w] &= matching[w]; }
@@ -1698,6 +1771,7 @@ Simlib::Util::BinaryRelation bit_row_fw_direct_simulation(const Nfa& aut) {
 			}
 			if (!std::ranges::equal(row, p_row)) {
 				std::ranges::copy(row, p_row.begin());
+				++simulators_version[p];
 				for (const State predecessor : predecessors[p]) {
 					if (!is_to_check[predecessor]) {
 						is_to_check[predecessor] = true;
@@ -1734,12 +1808,15 @@ Simlib::Util::BinaryRelation bit_row_fw_direct_simulation(const Nfa& aut) {
 		);
 	}
 
-	Simlib::Util::BinaryRelation relation{num_of_states, false};
-	for (State p{0}; p < num_of_states; ++p) {
-		const auto p_row{row_of(std::as_const(simulators), p)};
-		for (State q{0}; q < num_of_states; ++q) { relation.set(p, q, ((p_row[q / 64] >> (q % 64)) & 1) != 0); }
-	}
-	return relation;
+	return BitRowRelation{num_of_states, std::move(simulators)};
+}
+
+/// Is bit_row_fw_direct_simulation() expected to be faster than the simulation engine on @p aut?
+bool computes_bit_row_simulation(const Nfa& aut) {
+	const size_t num_of_states{aut.num_of_states()};
+	return num_of_states <= BIT_ROW_SIMULATION_MAX_STATES ||
+		   (num_of_states <= BIT_ROW_SIMULATION_MAX_SPARSE_STATES &&
+			aut.delta.num_of_transitions() <= BIT_ROW_SIMULATION_SPARSE_DEGREE * num_of_states);
 }
 
 /// Every symbol post has exactly one target, and there is at least one transition.
@@ -2618,16 +2695,27 @@ std::optional<mata::Word> mata::nfa::get_word_from_lang_difference(const Nfa& nf
 	).get_word();
 }
 
+namespace {
+template <class Relation>
+Nfa quotient_by(
+	const Nfa& aut,
+	const Relation& sim_relation,
+	const std::vector<size_t>& quot_proj,
+	const mata::BoolVector* states,
+	StateRenaming* state_renaming
+);
+} // namespace
+
 Nfa mata::nfa::algorithms::reduce_simulation(const Nfa& aut, StateRenaming& state_renaming) {
 	const auto reduce_by_simulation = [](const Nfa& nfa, StateRenaming& renaming) {
 		// The simulation engine costs the product of the numbers of states and transitions even when it finds no
 		//  pair to merge; Hopcroft's refinement gives the same quotient in O(m log n) here.
 		if (has_one_target_posts(nfa)) { return quotient_by_bisimulation(nfa, renaming); }
 		std::vector<size_t> quot_proj;
-		if (nfa.num_of_states() <= BIT_ROW_SIMULATION_MAX_STATES) {
-			const Simlib::Util::BinaryRelation sim_relation{bit_row_fw_direct_simulation(nfa)};
+		if (computes_bit_row_simulation(nfa)) {
+			const BitRowRelation sim_relation{bit_row_fw_direct_simulation(nfa)};
 			sim_relation.get_symmetric_quotient_projection(quot_proj);
-			return quotient_by_simulation(nfa, sim_relation, quot_proj, nullptr, &renaming);
+			return quotient_by(nfa, sim_relation, quot_proj, nullptr, &renaming);
 		}
 		const auto sim_relation = algorithms::compute_partition_relation(
 			nfa, ParameterMap{{"relation", "simulation"}, {"direction", "forward"}}

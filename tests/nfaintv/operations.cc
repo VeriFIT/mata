@@ -2,6 +2,7 @@
  * @brief Tests of the operations on interval NFAs against the same operations of @c mata::nfa.
  */
 
+#include "mata/nfa/algorithms.hh"
 #include "mata/nfa/nfa.hh"
 #include "mata/nfaintv/algorithms.hh"
 #include "mata/nfaintv/builder.hh"
@@ -139,6 +140,38 @@ NfaIntv random_special_complete_dfa(std::mt19937& rng) {
 	Nfa dfa{nfa::determinize(nfa::remove_epsilon(random_special_aut(rng).to_nfa()))};
 	dfa.make_complete(special_symbols());
 	return NfaIntv::from_nfa(dfa);
+}
+
+/**
+ * @brief A random sparse automaton of 2 * @p half states over [0, @p max_symbol]: a random part, many of whose states
+ *  enter state 0 over 0, and a copy of it without some transitions, whose states are then simulated by others.
+ */
+NfaIntv random_sparse_aut(std::mt19937& rng, const size_t half, const Symbol max_symbol) {
+	NfaIntv aut{2 * half};
+	const auto add = [&](const State source, const Interval interval, const State target) {
+		aut.add_transition(source, interval, target);
+		if (rng() % 8 != 0) {
+			aut.add_transition(
+				static_cast<State>(half + source), interval, rng() % 2 == 0 ? target : static_cast<State>(half + target)
+			);
+		}
+	};
+	for (State source{0}; source < half; ++source) {
+		const size_t out_degree{1 + rng() % 2};
+		for (size_t i{0}; i < out_degree; ++i) {
+			const auto lo{static_cast<Symbol>(rng() % (max_symbol + 1))};
+			const Interval interval{lo, std::min(max_symbol, static_cast<Symbol>(lo + rng() % 2))};
+			add(source, interval, static_cast<State>(rng() % half));
+		}
+		if (rng() % 5 == 0) { add(source, Interval{0}, 0); }
+		if (rng() % 6 == 0) {
+			aut.final.insert(source);
+			aut.final.insert(static_cast<State>(half + source));
+		}
+	}
+	aut.initial.insert(0);
+	aut.initial.insert(static_cast<State>(half));
+	return aut;
 }
 
 /// Are the posts of @p aut valid, and is @p aut @p expected, state numbers and number of states included?
@@ -622,6 +655,30 @@ TEST_CASE("mata::nfaintv::reduce") {
 		aut.add_transition(0, Interval{0, 1'000'000}, 1);
 		aut.add_transition(0, Interval{0, 1'000'000}, 2);
 		CHECK(reduce(aut).num_of_states() == 2);
+	}
+}
+
+TEST_CASE("mata::nfaintv::reduce of large sparse automata") {
+	std::mt19937 rng{18};
+	const mata::ParameterMap simulation{{"relation", "simulation"}, {"direction", "forward"}};
+	for (const Symbol max_symbol : {Symbol{3}, Symbol{40}}) {
+		for (int trial{0}; trial < 12; ++trial) {
+			const NfaIntv aut{random_sparse_aut(rng, 60 + (rng() % 600), max_symbol)};
+			// The quotient by the relation of the simulation engine, which reduce() replaces on sparse automata.
+			const Nfa expanded{aut.to_nfa()};
+			const Simlib::Util::BinaryRelation relation{nfa::algorithms::compute_relation(expanded, simulation)};
+			std::vector<size_t> quot_proj;
+			relation.get_symmetric_quotient_projection(quot_proj);
+			StateRenaming expected_renaming{};
+			const Nfa expected{
+				nfa::algorithms::quotient_by_simulation(expanded, relation, quot_proj, nullptr, &expected_renaming)
+			};
+			StateRenaming renaming{};
+			const NfaIntv result{reduce(aut, &renaming)};
+			CHECK(same_automaton(result, expected));
+			CHECK(renaming == expected_renaming);
+			CHECK(result.num_of_states() < aut.num_of_states());
+		}
 	}
 }
 
