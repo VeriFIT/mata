@@ -12,6 +12,7 @@
 
 use std::collections::BTreeMap;
 
+use num_integer::{div_ceil, div_floor};
 use rustc_hash::FxHashMap;
 
 use super::{Block, Recipe, Simplifier, eval};
@@ -71,14 +72,12 @@ impl Bounds {
 
 		let lowest = limits(&self.lowers)?
 			.into_iter()
-			.map(|(rest, coefficient)| {
-				rest.div_euclid(coefficient) + i128::from(rest.rem_euclid(coefficient) != 0)
-			})
+			.map(|(rest, coefficient)| div_ceil(rest, coefficient))
 			.max();
 
 		let highest = limits(&self.uppers)?
 			.into_iter()
-			.map(|(rest, coefficient)| rest.div_euclid(coefficient))
+			.map(|(rest, coefficient)| div_floor(rest, coefficient))
 			.min();
 
 		match (lowest, highest) {
