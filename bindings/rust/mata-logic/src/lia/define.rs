@@ -387,20 +387,15 @@ impl Part {
 /// The term of `part` of `dividend` divided by `divisor`, where the divisor
 /// divides every coefficient of `dividend`, or `None` on overflow.
 fn exact(dividend: &Linear, divisor: i128, part: Part) -> Option<Linear> {
-	let remainder = dividend.constant.checked_rem_euclid(divisor)?;
-
 	let term = match part {
-		Part::Remainder => Linear::from(remainder),
+		Part::Remainder => Linear::from(dividend.constant.checked_rem_euclid(divisor)?),
 		Part::Quotient => Linear {
 			terms: dividend
 				.terms
 				.iter()
-				.map(|(&var, &coefficient)| (var, coefficient / divisor))
-				.collect(),
-			constant: dividend
-				.constant
-				.checked_sub(remainder)?
-				.checked_div(divisor)?,
+				.map(|(&var, &coefficient)| Some((var, coefficient.checked_div(divisor)?)))
+				.collect::<Option<_>>()?,
+			constant: dividend.constant.checked_div_euclid(divisor)?,
 		},
 	};
 
