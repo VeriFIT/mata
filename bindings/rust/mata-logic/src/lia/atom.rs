@@ -377,12 +377,13 @@ impl Automaton for Atom {
 
 /// Whether `sum relation constant`.
 fn is_satisfied(relation: Relation, sum: i128, constant: i128) -> bool {
+	// Residues, since `sum - constant` may overflow.
 	match relation {
 		Relation::Eq => sum == constant,
 		Relation::Ne => sum != constant,
 		Relation::Le => sum <= constant,
-		Relation::Cong(m) => (sum - constant).rem_euclid(m.get()) == 0,
-		Relation::Incong(m) => (sum - constant).rem_euclid(m.get()) != 0,
+		Relation::Cong(m) => sum.rem_euclid(m.get()) == constant.rem_euclid(m.get()),
+		Relation::Incong(m) => sum.rem_euclid(m.get()) != constant.rem_euclid(m.get()),
 	}
 }
 
