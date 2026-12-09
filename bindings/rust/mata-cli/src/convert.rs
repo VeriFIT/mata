@@ -139,7 +139,9 @@ fn convert(options: &Options) -> Result<Exit, Error> {
 		&& (options.regex_mode == Some(RegexPrintMode::Readable)
 			|| (options.to != "regex" && options.to != "smtlib"))
 	{
-		return Err(Error::plain("--retry-readable requires fast regex or SMT-LIB output".into()));
+		return Err(Error::plain(
+			"--retry-readable requires fast regex or SMT-LIB output".into(),
+		));
 	}
 	if options.readable_state_limit.is_some()
 		&& (options.regex_mode != Some(RegexPrintMode::Readable)
