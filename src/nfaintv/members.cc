@@ -130,11 +130,6 @@ void add_without(IntervalPostBuilder& builder, const IntervalPost& post, const S
 	}
 }
 
-std::optional<Word> to_word(const AlphabetPartition& partition, const std::optional<Word>& word) {
-	if (!word.has_value()) { return std::nullopt; }
-	return partition.to_word(*word);
-}
-
 /// Extends @p states, in place, by the states reachable from them over transitions containing any of @p epsilons.
 void close_over_epsilons(
 	const Delta& delta,

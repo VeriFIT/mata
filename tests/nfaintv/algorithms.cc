@@ -159,9 +159,6 @@ NfaIntv native_sample_aut(std::mt19937& rng) {
 	return aut;
 }
 
-/// A random deterministic automaton of the same kind.
-NfaIntv native_sample_dfa(std::mt19937& rng) { return intv_alg::determinize_classical(native_sample_aut(rng)); }
-
 std::vector<NfaIntv> native_samples() {
 	std::mt19937 rng{2'026'120};
 	std::vector<NfaIntv> samples{};

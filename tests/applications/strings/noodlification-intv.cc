@@ -515,7 +515,8 @@ TEST_CASE("seg_nfaintv::noodlify_for_transducer() with RepeatSymbol identity jum
 			);
 		}
 		random.add_transition(0, random_interval(rng, 7), 0);
-		std::vector<std::shared_ptr<NfaIntv>> input{shared(random_nfa(rng, 1 + rng() % 3, 7))};
+		std::vector<std::shared_ptr<NfaIntv>> input;
+		input.push_back(shared(random_nfa(rng, 1 + rng() % 3, 7)));
 		if (rng() % 2 == 0) { input.push_back(shared(random_nfa(rng, 1 + rng() % 3, 7))); }
 		std::vector<std::shared_ptr<NfaIntv>> output{
 			shared(random_nfa(rng, 1 + rng() % 3, 7)), shared(random_nfa(rng, 1 + rng() % 3, 7))
