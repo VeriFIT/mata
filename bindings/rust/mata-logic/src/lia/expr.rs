@@ -310,9 +310,8 @@ impl Nodes {
 		done[&root]
 	}
 
-	/// `root` with its free variables replaced by their values, or `None` if one
-	/// has no value or an atom overflows. A Bool value is 1 for true and 0 for
-	/// false.
+	/// `root` with the free variables that `values` gives a value replaced by it,
+	/// or `None` if an atom overflows. A Bool value is 1 for true and 0 for false.
 	pub(crate) fn instantiate(
 		&mut self,
 		root: NodeId,
@@ -324,7 +323,9 @@ impl Nodes {
 			.expect("the free variables of the root");
 
 		free.into_iter().try_fold(root, |node, var| {
-			let value = values(var)?;
+			let Some(value) = values(var) else {
+				return Some(node);
+			};
 
 			if self.is_bool(var) {
 				let constant = self.constant(value != 0);

@@ -88,6 +88,11 @@
 //! Conjuncts at the top of the formula that share no variable are decided apart.
 //! A conjunct there that holds a quantifier joins the query only once a model of
 //! the others falsifies it, which such a query checks if evaluating it does not.
+//! When its free variables are all Booleans, it adds an instance instead. Under
+//! the Booleans of the model, a query finds a counterexample of each universal
+//! quantifier block it is false through, and the instance is the conjunct with
+//! the variables of those blocks at the values of the counterexamples, which
+//! rules out the model.
 //! Every query searches breadth first, so that the values it finds have the
 //! fewest bits, without the [antichain](Options::antichain) of the checked term,
 //! and under its own [plan](Options::plan), which replaces the plan of the
@@ -121,9 +126,9 @@ use rustc_hash::{FxHashMap, FxHashSet};
 pub use self::linear::{IntTerm, IntVar};
 
 use self::atom::{Modulus, Relation};
-use self::build::{Builder, Props};
+use self::build::{Builder, Props, Top};
 use self::define::{Divisions, Part};
-use self::expr::{NodeId, Nodes, Quantifier};
+use self::expr::{Node, NodeId, Nodes, Quantifier};
 use self::simplify::Simplified;
 use crate::{Error, Logic, MAX_DEPTH, Padding, Prop, Var};
 
@@ -727,45 +732,9 @@ impl Lia {
 	fn solve(&mut self, node: NodeId, options: &Options) -> Result<Answer, Error> {
 		let node = self.placed(node)?;
 		let top = build::open(&self.nodes, node);
-		let Simplified { conjuncts, recipes } =
-			simplify::top(&mut self.nodes, &top.conjuncts, &top.vars);
-
-		// Flattening conjunctions can deepen the tree that the assertion builds.
-		let assertion = self.nodes.and(conjuncts.iter().copied());
-		self.shallow(assertion)?;
-
-		let mut values = FxHashMap::default();
-
-		// Groups that share no variable hold together when each holds.
-		for group in groups(&self.nodes, &conjuncts) {
-			let members: Vec<NodeId> = group
-				.indices
-				.iter()
-				.map(|&index| conjuncts[index])
-				.collect();
-
-			let Some(found) = self.values(&members, &group.vars, options)? else {
-				return Ok(Answer::Unsat);
-			};
-
-			values.extend(found);
-		}
-
-		// The variables that no conjunct reads are free to be anything.
-		for &var in &top.vars {
-			values.entry(var).or_insert(0);
-		}
-
-		simplify::reconstruct(&self.nodes, &recipes, &mut values)
-			.map_err(|var| self.too_large(var))?;
-
-		let holds = self
-			.nodes
-			.eval(node, &|var| values.get(&var).copied(), &top.opened);
-
-		if holds == Some(false) {
-			return Err(Error::WrongModel);
-		}
+		let Some(values) = self.witness(node, &top, options)? else {
+			return Ok(Answer::Unsat);
+		};
 
 		let assignment = top
 			.vars
@@ -777,6 +746,84 @@ impl Lia {
 		Ok(Answer::Sat(Assignment { values: assignment }))
 	}
 
+	/// Values of the variables of `top` that satisfy `node`, or `None` if none
+	/// do.
+	fn witness(
+		&mut self,
+		node: NodeId,
+		top: &Top,
+		options: &Options,
+	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+		let Some(values) = self.satisfying(&top.conjuncts, &top.vars, options)? else {
+			return Ok(None);
+		};
+
+		let holds = self
+			.nodes
+			.eval(node, &|var| values.get(&var).copied(), &top.opened);
+
+		if holds == Some(false) {
+			return Err(Error::WrongModel);
+		}
+
+		Ok(Some(values))
+	}
+
+	/// Values of `vars` that satisfy `conjuncts`, which read no other free
+	/// variable, or `None` if none do.
+	fn satisfying(
+		&mut self,
+		conjuncts: &[NodeId],
+		vars: &[Var],
+		options: &Options,
+	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+		let Simplified { conjuncts, recipes } = simplify::top(&mut self.nodes, conjuncts, vars);
+
+		// Flattening conjunctions can deepen the tree that the assertion builds.
+		let assertion = self.nodes.and(conjuncts.iter().copied());
+		self.shallow(assertion)?;
+
+		let Some(mut values) = self.grouped(&conjuncts, options)? else {
+			return Ok(None);
+		};
+
+		// The variables that no conjunct reads are free to be anything.
+		for &var in vars {
+			values.entry(var).or_insert(0);
+		}
+
+		simplify::reconstruct(&self.nodes, &recipes, &mut values)
+			.map_err(|var| self.too_large(var))?;
+
+		Ok(Some(values))
+	}
+
+	/// Values that satisfy `conjuncts`, solved in groups that share no variable,
+	/// or `None` if none do.
+	fn grouped(
+		&mut self,
+		conjuncts: &[NodeId],
+		options: &Options,
+	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+		let mut values = FxHashMap::default();
+
+		for group in groups(&self.nodes, conjuncts) {
+			let members: Vec<NodeId> = group
+				.indices
+				.iter()
+				.map(|&index| conjuncts[index])
+				.collect();
+
+			let Some(found) = self.values(&members, &group.vars, options)? else {
+				return Ok(None);
+			};
+
+			values.extend(found);
+		}
+
+		Ok(Some(values))
+	}
+
 	/// Values of `vars` that satisfy `conjuncts`, or `None` if none do.
 	fn values(
 		&mut self,
@@ -785,11 +832,14 @@ impl Lia {
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
 		// A conjunct with a quantifier joins the query only once the values
-		// falsify it, so that a query builds only the blocks it needs.
+		// falsify it, so that a query builds only the blocks it needs. One over
+		// Bools only adds an instance instead.
 		let mut joined: Vec<bool> = conjuncts
 			.iter()
 			.map(|&id| !self.nodes.quantified(id))
 			.collect();
+
+		let mut instances = Vec::new();
 
 		loop {
 			let query: Vec<NodeId> = conjuncts
@@ -797,57 +847,226 @@ impl Lia {
 				.zip(&joined)
 				.filter(|&(_, &joined)| joined)
 				.map(|(&id, _)| id)
+				.chain(instances.iter().copied())
 				.collect();
 
-			let mut builder = Builder {
-				logic: &mut self.logic,
-				props: &mut self.props,
-				options,
-			};
-			let prop = builder.assertion(&self.nodes, &query)?;
-			let Some(model) = build::model(&self.logic, &prop, options)? else {
+			let Some(mut values) = self.model_of(&query, options)? else {
 				return Ok(None);
 			};
-
-			let mut values = FxHashMap::default();
-
-			for &var in model.vars() {
-				let bits = model.bits(var).expect("a variable of the model");
-
-				let value = if self.nodes.is_bool(var) {
-					i128::from(build::decode_truth(bits))
-				} else {
-					decode(bits).ok_or_else(|| self.too_large(var))?
-				};
-
-				values.insert(var, value);
-			}
 
 			// The variables that the query does not read are free to be anything.
 			for &var in vars {
 				values.entry(var).or_insert(0);
 			}
 
-			let mut violated = Vec::new();
+			let mut refined = false;
 
 			for (index, &id) in conjuncts.iter().enumerate() {
 				if joined[index] {
 					continue;
 				}
 
-				if !self.satisfied(id, &values, options)? {
-					violated.push(index);
+				match self.verdict(id, &values, options)? {
+					Verdict::Holds => continue,
+					Verdict::Instance(instance) => {
+						let holds = self.nodes.eval(
+							instance,
+							&|var| values.get(&var).copied(),
+							&FxHashSet::default(),
+						);
+
+						// So no round finds the same values again.
+						assert_eq!(holds, Some(false), "an instance rules out the values");
+						instances.push(instance);
+					}
+					Verdict::Fails => joined[index] = true,
 				}
+
+				refined = true;
 			}
 
-			if violated.is_empty() {
+			if !refined {
 				return Ok(Some(values));
 			}
-
-			for index in violated {
-				joined[index] = true;
-			}
 		}
+	}
+
+	/// The values of the variables of `query` in a model of its conjuncts, or
+	/// `None` if they have none.
+	fn model_of(
+		&mut self,
+		query: &[NodeId],
+		options: &Options,
+	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+		let mut builder = Builder {
+			logic: &mut self.logic,
+			props: &mut self.props,
+			options,
+		};
+		let prop = builder.assertion(&self.nodes, query)?;
+		let Some(model) = build::model(&self.logic, &prop, options)? else {
+			return Ok(None);
+		};
+
+		let mut values = FxHashMap::default();
+
+		for &var in model.vars() {
+			let bits = model.bits(var).expect("a variable of the model");
+
+			let value = if self.nodes.is_bool(var) {
+				i128::from(build::decode_truth(bits))
+			} else {
+				decode(bits).ok_or_else(|| self.too_large(var))?
+			};
+
+			values.insert(var, value);
+		}
+
+		Ok(Some(values))
+	}
+
+	/// Whether the lazy conjunct `id` holds at `values`, and if not, an instance
+	/// when its free variables are all Bools.
+	fn verdict(
+		&mut self,
+		id: NodeId,
+		values: &FxHashMap<Var, i128>,
+		options: &Options,
+	) -> Result<Verdict, Error> {
+		let free = self
+			.nodes
+			.free_vars(id)
+			.remove(&id)
+			.expect("the free variables of the conjunct");
+
+		let fixed: FxHashMap<Var, i128> = free
+			.iter()
+			.map(|&var| (var, values.get(&var).copied().unwrap_or(0)))
+			.collect();
+
+		if !free.iter().all(|&var| self.nodes.is_bool(var)) {
+			return self.decide(id, &fixed, options);
+		}
+
+		self.instance_of(id, true, &fixed, options)
+	}
+
+	/// Whether `id` (or its negation if not `positive`) holds at `fixed`, which
+	/// gives all its free variables, and if not, a quantifier-free formula over
+	/// them that it implies and `fixed` falsifies, when one is found.
+	fn instance_of(
+		&mut self,
+		id: NodeId,
+		positive: bool,
+		fixed: &FxHashMap<Var, i128>,
+		options: &Options,
+	) -> Result<Verdict, Error> {
+		let node = if positive { id } else { self.nodes.not(id) };
+
+		if !self.nodes.quantified(id) {
+			let holds = self
+				.nodes
+				.eval(node, &|var| fixed.get(&var).copied(), &FxHashSet::default())
+				.expect("a closed quantifier-free formula");
+
+			let verdict = if holds {
+				Verdict::Holds
+			} else {
+				Verdict::Instance(node)
+			};
+
+			return Ok(verdict);
+		}
+
+		match self.nodes[id].clone() {
+			Node::Not(inner) => self.instance_of(inner, !positive, fixed, options),
+			Node::And(operands) | Node::Or(operands) => {
+				let conjunction = matches!(self.nodes[id], Node::And(_)) == positive;
+				let mut instances = Vec::new();
+
+				// A conjunction fails with its first failing operand, and a
+				// disjunction only when every operand fails.
+				for &operand in &operands {
+					match self.instance_of(operand, positive, fixed, options)? {
+						Verdict::Holds if conjunction => {}
+						Verdict::Holds => return Ok(Verdict::Holds),
+						Verdict::Instance(instance) if conjunction => {
+							return Ok(Verdict::Instance(instance));
+						}
+						Verdict::Instance(instance) => instances.push(instance),
+						Verdict::Fails if conjunction => return Ok(Verdict::Fails),
+						Verdict::Fails => {}
+					}
+				}
+
+				if conjunction {
+					return Ok(Verdict::Holds);
+				}
+
+				let verdict = if instances.len() == operands.len() {
+					Verdict::Instance(self.nodes.or(instances))
+				} else {
+					Verdict::Fails
+				};
+
+				Ok(verdict)
+			}
+			Node::Quant {
+				quantifier,
+				vars,
+				body,
+			} if (quantifier == Quantifier::Forall) == positive && !self.nodes.quantified(body) => {
+				// A counterexample of the universal block is a witness of its
+				// negated body, with the free variables fixed.
+				let matrix = if positive { body } else { self.nodes.not(body) };
+				let outside = |var: Var| {
+					if vars.contains(&var) {
+						None
+					} else {
+						fixed.get(&var).copied()
+					}
+				};
+				let Some(closed) = self.nodes.instantiate(matrix, &outside) else {
+					return self.decide(node, fixed, options);
+				};
+
+				let negated = self.nodes.not(closed);
+				let negated = self.placed(negated)?;
+				let top = build::open(&self.nodes, negated);
+				let Some(found) = self.witness(negated, &top, options)? else {
+					return Ok(Verdict::Holds);
+				};
+
+				let instance = self.nodes.instantiate(matrix, &|var| {
+					if vars.contains(&var) {
+						Some(found.get(&var).copied().unwrap_or(0))
+					} else {
+						None
+					}
+				});
+
+				let verdict = instance.map_or(Verdict::Fails, Verdict::Instance);
+
+				Ok(verdict)
+			}
+			_ => self.decide(node, fixed, options),
+		}
+	}
+
+	/// Whether `node` holds at `fixed`, with no instance.
+	fn decide(
+		&mut self,
+		node: NodeId,
+		fixed: &FxHashMap<Var, i128>,
+		options: &Options,
+	) -> Result<Verdict, Error> {
+		let verdict = if self.satisfied(node, fixed, options)? {
+			Verdict::Holds
+		} else {
+			Verdict::Fails
+		};
+
+		Ok(verdict)
 	}
 
 	/// Whether `id` holds at `values`, by evaluation or else by a query.
@@ -909,6 +1128,16 @@ impl Lia {
 			name: self.name(var).to_owned(),
 		}
 	}
+}
+
+/// Whether a lazy conjunct holds at the values of a query round.
+#[derive(Debug)]
+enum Verdict {
+	Holds,
+	/// A quantifier-free formula that the conjunct implies and the values
+	/// falsify.
+	Instance(NodeId),
+	Fails,
 }
 
 /// The positions of conjuncts that share no variable with the others.
