@@ -163,19 +163,39 @@ $(function(){initNavTree('concatenation-internal_8hh_source.html','',''); });
 <div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>        }</div>
 <div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>    }</div>
 <div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span> </div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>    <span class="keywordflow">for</span> (<span class="keyword">const</span> State lhs_final_state : lhs_final) {</div>
-<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>        <span class="keywordflow">if</span> (rhs_initial_is_final) { result_final.insert(lhs_final_state); }</div>
-<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>        <span class="keywordflow">for</span> (<span class="keyword">const</span> SymbolPost&amp; symbol_post : connector) {</div>
-<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>            delta.add(lhs_final_state, symbol_post.symbol, std::span&lt;<span class="keyword">const</span> State&gt;{symbol_post.targets});</div>
-<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>        }</div>
-<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>    }</div>
-<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>    <span class="keywordflow">return</span> result_final;</div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>}</div>
+<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>    <span class="comment">// One sorted merge of the connector into the post of each lhs final state: adding its symbols one by one</span></div>
+<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>    <span class="comment">//  searches and shifts the post for each of them. The relation then recounts its transitions when asked.</span></div>
+<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>    <span class="keywordflow">for</span> (<span class="keyword">const</span> State lhs_final_state : lhs_final) {</div>
+<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>        <span class="keywordflow">if</span> (rhs_initial_is_final) { result_final.insert(lhs_final_state); }</div>
+<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>        StatePost&amp; post{delta.mutable_state_post(lhs_final_state)};</div>
+<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>        <span class="keywordflow">if</span> (post.empty()) {</div>
+<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>            post = connector;</div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>            <span class="keywordflow">continue</span>;</div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>        }</div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>        StatePost merged{};</div>
+<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>        merged.reserve(post.size() + connector.size());</div>
+<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>        <span class="keyword">auto</span> lhs_it{post.begin()};</div>
+<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>        <span class="keyword">auto</span> connector_it{connector.begin()};</div>
+<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>        <span class="keywordflow">while</span> (lhs_it != post.end() || connector_it != connector.end()) {</div>
+<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>            <span class="keywordflow">if</span> (connector_it == connector.end() || (lhs_it != post.end() &amp;&amp; lhs_it-&gt;symbol &lt; connector_it-&gt;symbol)) {</div>
+<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>                merged.push_back(std::move(*lhs_it++));</div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>            } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (lhs_it == post.end() || connector_it-&gt;symbol &lt; lhs_it-&gt;symbol) {</div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>                merged.push_back(*connector_it++);</div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>            } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>                SymbolPost symbol_post{std::move(*lhs_it++)};</div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>                symbol_post.insert(std::span&lt;<span class="keyword">const</span> State&gt;{connector_it++-&gt;targets});</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>                merged.push_back(std::move(symbol_post));</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>            }</div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>        }</div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>        post = std::move(merged);</div>
+<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>    }</div>
+<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>    <span class="keywordflow">return</span> result_final;</div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>}</div>
 </div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span> </div>
-<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>} <span class="comment">// namespace mata::nfa::internal</span></div>
-<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span> </div>
-<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span><span class="preprocessor">#</span><span class="preprocessor">endif</span> <span class="comment">// MATA_SRC_NFA_CONCATENATION_INTERNAL_HH_</span></div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span> </div>
+<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>} <span class="comment">// namespace mata::nfa::internal</span></div>
+<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span> </div>
+<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span><span class="preprocessor">#</span><span class="preprocessor">endif</span> <span class="comment">// MATA_SRC_NFA_CONCATENATION_INTERNAL_HH_</span></div>
 <div class="ttc" id="aclassmata_1_1StatePost_html_a2ade25d86f1d50b59a71b228b35104f5"><div class="ttname"><a href="classmata_1_1StatePost.html#a2ade25d86f1d50b59a71b228b35104f5">mata::StatePost::StatePost</a></div><div class="ttdeci">StatePost()=default</div><div class="ttdoc">&lt; The keyed one, which returns the targets under a symbol without a copy.</div></div>
 <div class="ttc" id="aconceptmata_1_1Printable_html"><div class="ttname"><a href="conceptmata_1_1Printable.html">mata::Printable</a></div><div class="ttdoc">A concept for a value with a printed form.</div><div class="ttdef"><b>Definition</b> <a href="concepts_8hh_source.html#l00047">concepts.hh:47</a></div></div>
 <div class="ttc" id="anamespacemata_1_1nfa_1_1internal_html_abda20f0a9265e57fc99eac374ad1daef"><div class="ttname"><a href="namespacemata_1_1nfa_1_1internal.html#abda20f0a9265e57fc99eac374ad1daef">mata::nfa::internal::connect_concatenation</a></div><div class="ttdeci">utils::SparseSet&lt; State &gt; connect_concatenation(Delta &amp;delta, const utils::SparseSet&lt; State &gt; &amp;lhs_final, const utils::SparseSet&lt; State &gt; &amp;rhs_initial, const utils::SparseSet&lt; State &gt; &amp;rhs_final, const State offset, const size_t num_of_states)</div><div class="ttdoc">Connect the operands of an in-place concatenation whose rhs delta is already appended at offset.</div><div class="ttdef"><b>Definition</b> <a href="#l00032">concatenation-internal.hh:32</a></div></div>
