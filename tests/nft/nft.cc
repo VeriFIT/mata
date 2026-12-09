@@ -559,6 +559,17 @@ TEST_CASE("mata::nft::get_word_for_path()") { // {{{
 		auto word_bool_pair = aut.get_word_for_path(path);
 		REQUIRE(!word_bool_pair.second);
 	}
+
+	SECTION("the last level is not appended a second time") {
+		Nft nft{Nft::with_levels({4, {0, 1, 2, 3}})};
+		nft.delta.add(0, EPSILON, 1);
+		nft.delta.add(1, EPSILON, 2);
+		nft.delta.add(2, 'a', 3);
+		Run path{{EPSILON, EPSILON, 'a'}, {0, 1, 2, 3}};
+		const auto [word, found]{nft.get_word_for_path(path)};
+		REQUIRE(found);
+		CHECK(word.word == Word{EPSILON, EPSILON, 'a'});
+	}
 }
 
 TEST_CASE("mata::nft::is_lang_empty_cex()") {

@@ -1797,7 +1797,6 @@ std::pair<Run, bool> Nft::get_word_for_path(const Run& run) const {
 						 level_loop = levels.next_level_after(level_loop)) {
 						word.word.push_back(symbol_map.symbol);
 					}
-					word.word.push_back(symbol_map.symbol);
 					found = true;
 					break;
 				}
