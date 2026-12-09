@@ -17,6 +17,7 @@ publish = false
 hashbrown.workspace = true
 itertools.workspace = true
 mata-lazy.workspace = true
+num-bigint.workspace = true
 num-integer.workspace = true
 rustc-hash.workspace = true
 thiserror.workspace = true

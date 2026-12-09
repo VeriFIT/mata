@@ -10,6 +10,7 @@ use mata_logic::Error;
 use mata_logic::lia::{
 	Answer, Assignment, BoolVar, Cmp, Expr, IntTerm, IntVar, Lia, Reason, Value, Variable,
 };
+use num_integer::gcd;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
 use rand::{RngExt, SeedableRng};
@@ -213,6 +214,63 @@ fn congruence_at_the_bounds() -> Result<(), Error> {
 	let incongruent = lia.not(congruent)?;
 	let negated = lia.and([low, incongruent])?;
 	assert_eq!(lia.check(negated, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+/// `2x = 2^60 (mod 2^100 + 1)`, whose Bezout coefficient times the target
+/// overflows 128 bits, and random congruences whose variables a recipe solves.
+#[test]
+fn congruence_witnesses() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let modulus = (1_i128 << 100) + 1;
+	let large = lia.congruent(2 * x, 1_i128 << 60, modulus.unsigned_abs())?;
+	let value = model(lia.check(large, &Options::new())?).get(x);
+	assert_eq!(value.map(|value| value.rem_euclid(modulus)), Some(1 << 59));
+
+	let mut rng = StdRng::seed_from_u64(12);
+
+	for _ in 0..300 {
+		let mut lia = Lia::new();
+		let factor = rng.random_range(1..=6);
+		let modulus: i128 = factor * rng.random_range(2..1 << 59);
+		let vars: Vec<IntVar> = (0..rng.random_range(1..=3))
+			.map(|index| lia.int(format!("x{index}")))
+			.collect();
+
+		let coefficients: Vec<i128> = vars
+			.iter()
+			.map(|_| {
+				let a = factor * rng.random_range(1..modulus / factor);
+				if rng.random_bool(0.5) { a } else { -a }
+			})
+			.collect();
+
+		let constant = rng.random_range(-modulus..modulus);
+
+		let term = coefficients
+			.iter()
+			.zip(&vars)
+			.fold(IntTerm::from(0), |sum, (&a, &var)| sum + a * var);
+
+		let congruence = lia.congruent(term, constant, modulus.unsigned_abs())?;
+		let answer = lia.check(congruence, &Options::new())?;
+
+		let common = coefficients.iter().fold(modulus, |g, &a| gcd(g, a));
+		if constant % common != 0 {
+			assert_eq!(answer, Answer::Unsat);
+			continue;
+		}
+
+		// Below 2^62 each, so the products of residues fit.
+		let model = model(answer);
+		let sum = coefficients.iter().zip(&vars).fold(0, |sum, (&a, &var)| {
+			let value = model.get(var).expect("a value");
+			(sum + a.rem_euclid(modulus) * value.rem_euclid(modulus)) % modulus
+		});
+		assert_eq!(sum, constant.rem_euclid(modulus));
+	}
 
 	Ok(())
 }
