@@ -28,7 +28,7 @@ use std::collections::BTreeMap;
 use num_integer::{div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{Block, Signed, Simplifier, extended};
+use super::{Block, Signed, Simplifier, extended, nearest};
 use crate::lia::atom::{Atom, Relation};
 use crate::lia::expr::{Node, NodeId};
 use crate::lia::linear::Linear;
@@ -730,12 +730,6 @@ fn at_least(var: Var, value: i128) -> Linear {
 		terms: [(var, -1)].into(),
 		constant: value,
 	}
-}
-
-/// The representative of `a` modulo `m` closest to 0.
-fn nearest(a: i128, m: i128) -> i128 {
-	let a = a.rem_euclid(m);
-	if a > m - a { a - m } else { a }
 }
 
 /// `m` without its factors 2.

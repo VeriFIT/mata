@@ -38,7 +38,8 @@ mod scope;
 
 use std::collections::BTreeSet;
 
-use num_integer::{div_ceil, div_floor, gcd};
+use num_bigint::BigInt;
+use num_integer::{Integer, div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use self::bounds::Bounds;
@@ -189,7 +190,8 @@ fn eval(linear: &Linear, values: &FxHashMap<Var, i128>) -> Option<i128> {
 }
 
 /// Values of the variables of `own`, in order, that meet `own relation target`,
-/// or `None` if none fits 128 bits.
+/// or `None` if none fits 128 bits. For a congruence modulo m, each value is the
+/// representative closest to 0.
 fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
 	let coefficients: Vec<i128> = own.terms.values().copied().collect();
 	let mut values = vec![0; coefficients.len()];
@@ -204,6 +206,15 @@ fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
 		// The coefficients of a congruence are below the modulus and not 0.
 		Relation::Incong(modulus) => values[0] = i128::from(target.rem_euclid(modulus.get()) == 0),
 		Relation::Eq | Relation::Cong(_) => {
+			// A congruence needs only residues, so its products are taken modulo m.
+			let product = |value: i128, factor: i128| match relation {
+				Relation::Cong(modulus) => {
+					let residue = (BigInt::from(value) * factor).mod_floor(&modulus.get().into());
+					Some(i128::try_from(residue).expect("below the modulus"))
+				}
+				_ => value.checked_mul(factor),
+			};
+
 			// Bezout coefficients with `sum a*value = g`, the gcd of the
 			// coefficients and of the modulus.
 			let mut g = 0;
@@ -211,7 +222,7 @@ fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
 			for (index, &coefficient) in coefficients.iter().enumerate() {
 				let bezout = extended(g, coefficient)?;
 				for value in &mut values[..index] {
-					*value = value.checked_mul(bezout.x)?;
+					*value = product(*value, bezout.x)?;
 				}
 
 				values[index] = bezout.y;
@@ -221,7 +232,7 @@ fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
 			if let Relation::Cong(modulus) = relation {
 				let bezout = extended(g, modulus.get())?;
 				for value in &mut values {
-					*value = value.checked_mul(bezout.x)?;
+					*value = product(*value, bezout.x)?;
 				}
 
 				g = bezout.value;
@@ -232,7 +243,13 @@ fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
 			}
 
 			for value in &mut values {
-				*value = value.checked_mul(target / g)?;
+				*value = product(*value, target / g)?;
+			}
+
+			if let Relation::Cong(modulus) = relation {
+				for value in &mut values {
+					*value = nearest(*value, modulus.get());
+				}
 			}
 		}
 	}
@@ -290,6 +307,12 @@ fn extended(a: i128, b: i128) -> Option<Bezout> {
 	}
 
 	Some(previous)
+}
+
+/// The representative of `a` modulo `m` closest to 0.
+fn nearest(a: i128, m: i128) -> i128 {
+	let a = a.rem_euclid(m);
+	if a > m - a { a - m } else { a }
 }
 
 impl<'a> Simplifier<'a> {

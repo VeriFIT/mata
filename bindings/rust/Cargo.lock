@@ -576,6 +576,7 @@ dependencies = [
  "hashbrown",
  "itertools 0.15.0",
  "mata-lazy",
+ "num-bigint",
  "num-integer",
  "rand 0.10.3",
  "rustc-hash",
@@ -612,6 +613,16 @@ checksum = "d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a"
 dependencies = [
  "memchr",
  "minimal-lexical",
+]
+
+[[package]]
+name = "num-bigint"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "93e7820bc0a80a0238e650327316f929ba18d5be054b647490a3a6a339f3e7c0"
+dependencies = [
+ "num-integer",
+ "num-traits",
 ]
 
 [[package]]
