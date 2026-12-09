@@ -1182,6 +1182,19 @@ TEST_CASE("mata::nft::intersection() reads EPSILON on every level of an EPSILON 
 	check(eps_then_b, eps_eps_b, {{}, {}, {'b'}}, true);
 }
 
+TEST_CASE("mata::nft::intersection() does not match EPSILON with jump padding under AppendDontCares") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft jumping{Nft::with_levels({2, {0, 0}}, 2, {0}, {1})};
+	jumping.delta.add(0, 'a', 1);
+	Nft stepping{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	stepping.delta.add(0, 'a', 1);
+	stepping.delta.add(1, EPSILON, 2);
+
+	const Nft reference{intersection(jumping.unwind_jumps({DONT_CARE}, jump_mode), stepping, nullptr, jump_mode)};
+	CHECK(are_equivalent(intersection(jumping, stepping, nullptr, jump_mode), reference, jump_mode));
+	CHECK(are_equivalent(intersection(stepping, jumping, nullptr, jump_mode), reference, jump_mode));
+}
+
 TEST_CASE("mata::nft::algorithms::product() takes a named final-state predicate - issue #769") {
 	Nft lhs{Nft::with_levels(1, 2, {0}, {1})};
 	lhs.delta.add(0, 'a', 1);

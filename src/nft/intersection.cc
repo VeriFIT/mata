@@ -497,8 +497,7 @@ static Nft product_impl(
 			const size_t waiting_position{round_position(lhs_moves ? rhs_source_level : lhs_source_level)};
 			const bool pending{pending_symbol_restrictions && pending_symbol.has_value()};
 			for (const auto& symbol_post : moving.delta[moving_source]) {
-				// EPSILON padding matches only EPSILON.
-				if (pending && pending_symbol == EPSILON && symbol_post.symbol != EPSILON) { continue; }
+				if (pending && !symbols_match(*pending_symbol, symbol_post.symbol)) { continue; }
 				product_targets.clear();
 				for (const State target : symbol_post.targets) {
 					std::optional<Symbol> new_pending{};
