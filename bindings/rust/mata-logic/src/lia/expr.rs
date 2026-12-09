@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 use std::hash::BuildHasher;
+use std::mem;
 use std::ops::Index;
 use std::slice;
 
@@ -279,6 +280,138 @@ impl Nodes {
 					self.atom(&linear, relation)?
 				}
 				_ if rewritten == children => id,
+				_ => self.with_children(id, &rewritten),
+			};
+
+			done.insert(id, node);
+		}
+
+		Some(done[&root])
+	}
+
+	/// Whether the block `from. body` is the block `to. target` with its bound
+	/// variables renamed, for the same quantifier. The variables of the blocks
+	/// under the two bodies pair up in post order. The renaming must be one to one
+	/// and keep the free variables of `from. body` apart from the new names, so
+	/// that it captures nothing.
+	pub(crate) fn renames(
+		&mut self,
+		from: &[Var],
+		body: NodeId,
+		to: &[Var],
+		target: NodeId,
+	) -> bool {
+		let sources = self.binders(from, body);
+		let images = self.binders(to, target);
+		if sources.len() != images.len() {
+			return false;
+		}
+
+		let mut renaming: FxHashMap<Var, Var> = FxHashMap::default();
+
+		for (&source, &image) in sources.iter().zip(&images) {
+			if self.bools.contains(&source) != self.bools.contains(&image)
+				|| *renaming.entry(source).or_insert(image) != image
+			{
+				return false;
+			}
+		}
+
+		let distinct: FxHashSet<Var> = renaming.values().copied().collect();
+		let free = self
+			.free_vars(body)
+			.remove(&body)
+			.expect("the free variables of the root");
+
+		if distinct.len() != renaming.len()
+			|| free
+				.iter()
+				.any(|var| !from.contains(var) && distinct.contains(var))
+		{
+			return false;
+		}
+
+		self.renamed(body, &renaming) == Some(target)
+	}
+
+	/// A hash of the block `vars. body` that renaming its bound variables keeps,
+	/// so that most blocks that are no renaming of each other differ in it.
+	pub(crate) fn shape(&self, vars: &[Var], body: NodeId) -> u64 {
+		let bound: FxHashSet<Var> = self.binders(vars, body).into_iter().collect();
+		let name = |var: Var| (!bound.contains(&var)).then_some(var);
+
+		self.post_order(body).into_iter().fold(0, |shape: u64, id| {
+			let hash = match &self.arena[id] {
+				Node::Atom(atom) => {
+					let mut terms: Vec<(Option<Var>, i128)> = atom
+						.terms()
+						.map(|(var, coefficient)| (name(var), coefficient))
+						.collect();
+
+					terms.sort_unstable();
+
+					FxBuildHasher.hash_one((atom.relation(), atom.constant(), terms))
+				}
+				&Node::Bool(var) => FxBuildHasher.hash_one(name(var)),
+				Node::Quant {
+					quantifier, vars, ..
+				} => FxBuildHasher.hash_one((quantifier, vars.len())),
+				node => FxBuildHasher.hash_one((mem::discriminant(node), self.children(id).len())),
+			};
+
+			shape.wrapping_add(hash)
+		})
+	}
+
+	/// `vars` and the variables of the blocks under `body`, in post order.
+	fn binders(&self, vars: &[Var], body: NodeId) -> Vec<Var> {
+		let mut binders = vars.to_vec();
+
+		for id in self.post_order(body) {
+			if let Node::Quant { vars, .. } = &self.arena[id] {
+				binders.extend_from_slice(vars);
+			}
+		}
+
+		binders
+	}
+
+	/// `root` with each variable, free or bound, renamed by `renaming`, which is
+	/// one to one, or `None` if an atom overflows.
+	fn renamed(&mut self, root: NodeId, renaming: &FxHashMap<Var, Var>) -> Option<NodeId> {
+		let rename = |var: Var| renaming.get(&var).copied().unwrap_or(var);
+		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
+
+		for id in self.post_order(root) {
+			let rewritten: Vec<NodeId> =
+				self.children(id).iter().map(|child| done[child]).collect();
+
+			let node = match &self.arena[id] {
+				Node::Atom(atom) => {
+					let relation = atom.relation();
+					let linear = atom.linear();
+					let linear = Linear {
+						terms: linear
+							.terms
+							.into_iter()
+							.map(|(var, coefficient)| (rename(var), coefficient))
+							.collect(),
+						constant: linear.constant,
+					};
+
+					self.atom(&linear, relation)?
+				}
+				&Node::Bool(var) => self.boolean(rename(var)),
+				&Node::Quant {
+					quantifier,
+					ref vars,
+					..
+				} => {
+					let mut vars: Box<[Var]> = vars.iter().copied().map(rename).collect();
+					vars.sort_unstable();
+
+					self.quantifier(quantifier, vars, rewritten[0])
+				}
 				_ => self.with_children(id, &rewritten),
 			};
 
@@ -693,4 +826,38 @@ fn three_valued(values: impl Iterator<Item = Option<bool>>, absorbing: bool) -> 
 	}
 
 	(!unknown).then_some(!absorbing)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::{Logic, Padding};
+
+	/// `vars[0] + vars[1] + ... >= 1`.
+	fn positive(nodes: &mut Nodes, vars: &[Var]) -> NodeId {
+		let mut linear = Linear::from(1);
+
+		for &var in vars {
+			*linear.terms.entry(var).or_default() -= 1;
+		}
+
+		nodes.atom(&linear, Relation::Le).expect("small numbers")
+	}
+
+	#[test]
+	fn renaming_capture() {
+		let mut logic = Logic::new(Padding::Sign);
+		let [y, z, w] = ["y", "z", "w"].map(|name| logic.var(name));
+		let mut nodes = Nodes::default();
+
+		let with_w = positive(&mut nodes, &[y, w]);
+		let renamed = positive(&mut nodes, &[z, w]);
+		assert!(nodes.renames(&[y], with_w, &[z], renamed));
+
+		// Renaming y to z in `y + z >= 1` gives `2z >= 1`, which reads the free z
+		// as bound.
+		let with_z = positive(&mut nodes, &[y, z]);
+		let doubled = positive(&mut nodes, &[z, z]);
+		assert!(!nodes.renames(&[y], with_z, &[z], doubled));
+	}
 }
