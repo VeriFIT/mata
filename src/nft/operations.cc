@@ -1214,15 +1214,19 @@ Nft mata::nft::insert_levels(
 
 		// Construct the first n-1 parts of the original transition.
 		bool is_old_level_processed = false;
-		while (next_inner_levels[src_lvl] < next_inner_levels[stop_level]) {
-			const State inner = get_inner_state(
-				trans.source, next_inner_levels[src_lvl], new_levels_mask[src_lvl], is_old_level_processed
-			);
+		const bool split_epsilon{jump_mode == JumpMode::AppendDontCares && trans.symbol == EPSILON};
+		while (src_lvl < stop_level) {
+			// An EPSILON jump cannot stand for an old level's EPSILON followed by inserted DONT_CARE padding.
+			const Level next{
+				split_epsilon && !new_levels_mask[src_lvl] ? static_cast<Level>(src_lvl + 1)
+														   : next_inner_levels[src_lvl]
+			};
+			if (next > stop_level) { break; }
+			const State inner = get_inner_state(trans.source, next, new_levels_mask[src_lvl], is_old_level_processed);
 			create_transition(src, trans.symbol, inner, new_levels_mask[src_lvl], is_old_level_processed);
 			if (!new_levels_mask[src_lvl]) { is_old_level_processed = true; }
 			src = inner;
-			src_lvl = result.levels[src];
-			MATA_ASSERT(src_lvl == result.levels[inner]);
+			src_lvl = next;
 		}
 		// Construct the n-th part of the transition.
 		create_transition(src, trans.symbol, trans.target, new_levels_mask[src_lvl], is_old_level_processed);

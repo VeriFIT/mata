@@ -6005,6 +6005,19 @@ TEST_CASE("mata::nft::Nft::print_to_dot() prints the edges of a state in ascendi
 	);
 }
 
+TEST_CASE("mata::nft::insert_level() keeps DONT_CARE padding inside an EPSILON jump under AppendDontCares") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft jumping{Nft::with_levels(2, 2, {0}, {1})};
+	jumping.delta.add(0, EPSILON, 1);
+	Nft reference{Nft::with_levels(3, 2, {0}, {1})};
+	reference.insert_word(0, {EPSILON, DONT_CARE, EPSILON}, 1);
+
+	const Nft inserted{insert_level(jumping, 1, nullptr, jump_mode)};
+	CHECK(are_equivalent(inserted, reference, jump_mode));
+	CHECK(inserted.is_in_lang_by_levels({{}, {'a'}, {}}, false, jump_mode));
+	CHECK_FALSE(inserted.is_in_lang_by_levels({{'a'}, {'a'}, {}}, false, jump_mode));
+}
+
 TEST_CASE("mata::nft::insert_level() and mata::nft::insert_levels()") {
 	Delta delta;
 	Nft input_nft, output_nft, expected_nft;
