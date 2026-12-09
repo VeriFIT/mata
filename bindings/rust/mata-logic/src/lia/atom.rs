@@ -1,12 +1,22 @@
-//! Linear atoms as automata over the two's complement bits of their variables,
-//! least significant bit first.
+//! Atoms `a_1*x_1 + ... + a_k*x_k REL c` as automata over the two's complement
+//! columns of their variables, least significant bit first. A column weighs
+//! `s`, the sum of the `a_i` whose bit is 1, or `-s` as the sign column, the
+//! last one.
 //!
-//! A state `Rest(q)` is the constant that the bits not read yet must reach. On a
-//! column whose bits weigh `s`, `a*x = q` continues with `(q - s) / 2`. The
-//! column may also be the sign column, of weight `-2^(n-1)`, and it leads to
-//! `Done` if `q + s` meets the relation there. A congruence keeps a residue
-//! instead, whose modulus halves while it is even. `Violated` follows a column
-//! that already decided a disequality.
+//! - `Rest(q)` holds the value `q` that the unread bits must give, at first `c`.
+//!   - `=` goes to `Rest((q - s) / 2)` if `q - s` is even, and accepts at the
+//!     sign column if `q + s = 0`.
+//!   - `!=` goes as `=`, or to `Violated` if `q - s` is odd, and accepts at the
+//!     sign column if `q + s != 0`.
+//!   - `<=` goes to `Rest(floor((q - s) / 2))`, and accepts at the sign column
+//!     if `q + s >= 0`.
+//! - `Residue(r, m)` of a congruence, at first `r = c`, goes to `r - s` halved
+//!   modulo m, which halves an even m and dies on an odd `r - s` with an even
+//!   m, and accepts at the sign column if `r + s = 0 (mod m)`. An incongruence
+//!   goes to `Violated` where the congruence dies, and accepts at the sign
+//!   column where the congruence does not.
+//! - `Violated` means the atom holds. It reads any column and accepts at the
+//!   sign column.
 
 use mata_lazy::{Automaton, Symbol};
 
@@ -45,10 +55,11 @@ impl Modulus {
 	}
 }
 
-/// The sum of `a_i * x_i`, compared with a constant by a relation. The variables
-/// are ascending, with no zero coefficient, and divided by their gcd. An equation
-/// or disequation starts with a positive coefficient; a congruence has its
-/// coefficients and constant in `0..m`.
+/// `sum a_i * x_i REL constant` in normal form, with
+///
+/// - the variables ascending, no zero coefficient, all divided by their gcd,
+/// - a positive first coefficient for `=` and `!=`,
+/// - the coefficients and the constant of a congruence in `0..m`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Atom {
 	relation: Relation,
@@ -108,7 +119,7 @@ impl Atom {
 			.collect();
 
 		if terms.is_empty() {
-			return Some(Normal::Const(relation_holds(relation, 0, constant)));
+			return Some(Normal::Const(is_satisfied(relation, 0, constant)));
 		}
 
 		let sum = terms.iter().try_fold(0_u128, |sum, term| {
@@ -248,7 +259,7 @@ impl Atom {
 			sum.checked_add(term.coefficient.checked_mul(values(term.var)?)?)
 		})?;
 
-		Some(relation_holds(self.relation, sum, self.constant))
+		Some(is_satisfied(self.relation, sum, self.constant))
 	}
 
 	/// The step from `state` on a column whose bits weigh `sum`.
@@ -369,7 +380,7 @@ impl Automaton for Atom {
 }
 
 /// Whether `sum relation constant`.
-fn relation_holds(relation: Relation, sum: i128, constant: i128) -> bool {
+fn is_satisfied(relation: Relation, sum: i128, constant: i128) -> bool {
 	match relation {
 		Relation::Eq => sum == constant,
 		Relation::Ne => sum != constant,
@@ -575,7 +586,7 @@ mod tests {
 
 				for (vx, vy) in (-6..=6).flat_map(|vx| (-6..=6).map(move |vy| (vx, vy))) {
 					let values = |var: Var| Some(if var == x { vx } else { vy });
-					let expected = relation_holds(relation, ax * vx + ay * vy + constant, 0);
+					let expected = is_satisfied(relation, ax * vx + ay * vy + constant, 0);
 					let found = match &normal {
 						Normal::Const(holds) => *holds,
 						Normal::Atom(atom) => atom.eval(values).expect("small"),

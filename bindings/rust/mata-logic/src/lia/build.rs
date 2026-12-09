@@ -1,7 +1,10 @@
-//! Props of formulas. Negations are pushed into the atoms by polarity, so only
-//! quantifier alternations complement, and a quantifier block that binds every
-//! free variable of its body is decided right away, under the options of the
-//! query.
+//! Props of formulas, built once per node and polarity.
+//!
+//! - negations go into the atoms, so only quantifier alternations complement;
+//! - `iff` and `ite` expand to `and` and `or` over both polarities of their
+//!   parts;
+//! - a block that binds every free variable of its body is decided right away,
+//!   under the options of the query.
 
 use mata_lazy::{Annotation, Heuristic, NodeKind, Options, Plan, PlanView, Policy};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -329,8 +332,7 @@ fn operands(nodes: &Nodes, id: NodeId, polarity: Polarity) -> Vec<(NodeId, Polar
 	}
 }
 
-/// The atom over the tape of the Bool `var` that holds where it is true, `var`
-/// odd, so that an automaton reads the value off the first letter.
+/// `var = 1 (mod 2)`, the atom of the Bool `var`, true where its first bit is 1.
 pub(crate) fn truth(var: Var) -> Atom {
 	let linear = Linear::from(var)
 		.checked_add(&Linear::from(-1))
@@ -345,7 +347,7 @@ pub(crate) fn truth(var: Var) -> Atom {
 }
 
 /// Whether the word `bits` of a Bool variable, low bit first, means true.
-pub(crate) fn decode_truth(bits: &[bool]) -> bool {
+pub(crate) fn is_true(bits: &[bool]) -> bool {
 	bits.first() == Some(&true)
 }
 

@@ -1,41 +1,35 @@
-//! Rules that remove quantified variables before a formula is built, and the
-//! values that the removed variables of the top block get in a model.
+//! Variable elimination on quantifier blocks before a query, and the recipes
+//! that give the eliminated variables of the top block their model values.
 //!
-//! A query decides `exists V. phi`, where V holds the free variables of `phi` and
-//! those of the existentials opened at its top. This top block and every
-//! quantifier block under it are rewritten on the conjuncts of their bodies,
-//! innermost first, until no rule applies. A universal block `forall B. psi` is
-//! read as `not exists B. not psi`. The rules read only conjuncts, which hold
-//! positively in their block.
+//! A query decides the top block `exists V. phi`, V the free variables of `phi`
+//! and those of the opened top existentials. Every block, innermost first, is
+//! rewritten on the conjuncts of its matrix (`forall B. psi` as
+//! `not exists B. not psi`) until no rule applies.
 //!
-//! - Unit. A conjunct `x + t = 0` or `-x + t = 0` with x bound removes x, which
-//!   becomes `-t` or `t` in the other conjuncts. It is skipped if a quantifier in
-//!   them binds x or a variable of t, which would capture it, or if an atom would
-//!   overflow or get too wide.
-//! - Divisibility. An atom `k_1*b_1 + ... + k_n*b_n + t REL 0` whose bound `b_j`
-//!   appear in no other conjunct becomes what holds for some `b_j`, by Bezout's
-//!   identity. That is `t = 0 (mod g)` for an equation, where g is the gcd of the
-//!   `k_j`, `t = 0 (mod gcd(g, m))` for a congruence modulo m, and true for the
-//!   other relations.
-//! - Bounds and Fourier-Motzkin, in [`bounds`].
-//! - Assumption. Each atom among the conjuncts is assumed in the others, so that
-//!   it and its negation become true and false there. Two conjuncts that negate
-//!   each other make the block false.
-//! - Intervals, in [`intervals`]. The intervals that the inequalities and
-//!   equations among the conjuncts give the variables decide atoms and turn
-//!   congruences into a few equations.
-//! - Implication, in [`imply`]. A conjunct that another conjunct implies goes.
+//! - Bools. A literal `b` or `not b`, or a definition `b <=> psi` with psi
+//!   quantifier-free and not reading `b`, replaces `b`; a `b` of one polarity
+//!   becomes that constant.
+//! - Unit. `x + t = 0` or `-x + t = 0`, x bound, replaces x by `-t` or `t`;
+//!   skipped on capture (a quantifier in the other conjuncts binds x or a
+//!   variable of t), on overflow, or if an atom gets too wide.
+//! - Divisibility. `k_1*b_1 + ... + k_n*b_n + t REL 0` with no other conjunct
+//!   reading the bound `b_j`, `g = gcd(k_1, ..., k_n)`, becomes
+//!   `t = 0 (mod g)` for `=`, `t = 0 (mod gcd(g, m))` for a congruence modulo m,
+//!   and true otherwise (Bezout).
+//! - Crossing and Fourier-Motzkin, in [`bounds`].
+//! - Assumption. Each atom conjunct is assumed true in the other conjuncts;
+//!   `a and not a` is false.
+//! - Intervals, in [`intervals`], with implication, in [`imply`].
 //!
-//! Then an inner block is miniscoped, in [`scope`]. The top block is not, since
+//! Then an inner block is miniscoped, in [`scope`]; the top block is not, as
 //! its variables are opened.
 //!
-//! A block that is an earlier block with its variables renamed in order gets the
-//! earlier block's result, so that equal blocks are rewritten once and a block
-//! and the negation of its copy are found to contradict each other.
+//! A block equal to an earlier one up to renaming its variables in order gets
+//! the earlier result, so equal blocks are rewritten once and a block and the
+//! negation of its copy contradict.
 //!
-//! A variable that a rule removes from the top block leaves a recipe, which
-//! computes its value from the values of the variables left. The recipes run last
-//! first.
+//! A variable eliminated from the top block leaves a [`Recipe`] that computes
+//! its value from the others. The recipes run last first.
 
 mod bounds;
 mod imply;
@@ -338,7 +332,7 @@ impl<'a> Simplifier<'a> {
 			.get(&key)
 			.into_iter()
 			.flatten()
-			.find(|block| self.nodes.renames(&vars, body, &block.vars, block.body))
+			.find(|block| self.nodes.is_renaming(&vars, body, &block.vars, block.body))
 			.map(|block| block.result);
 
 		if let Some(result) = earlier {
@@ -470,7 +464,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if self.bounded(block) {
+			if self.intervals(block) {
 				fired = true;
 				continue;
 			}
@@ -547,7 +541,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if self.nodes.binds_any(conjunct, &captured) {
+			if self.nodes.is_capturing(conjunct, &captured) {
 				return None;
 			}
 
@@ -761,7 +755,7 @@ impl<'a> Simplifier<'a> {
 
 			if !block.vars.contains(&var)
 				|| self.free(other).contains(&var)
-				|| self.nodes.quantified(other)
+				|| self.nodes.is_quantified(other)
 			{
 				continue;
 			}
@@ -800,7 +794,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if self.nodes.binds_any(conjunct, &captured) {
+			if self.nodes.is_capturing(conjunct, &captured) {
 				return None;
 			}
 
@@ -833,8 +827,7 @@ mod tests {
 	use super::*;
 	use crate::{Logic, Padding};
 
-	/// `forall n. n <= 7 or exists a, b. 3a + 5b = n and a >= 0 and b >= 0`: each
-	/// amount from 8 on is a sum of threes and fives.
+	/// `forall n. n <= 7 or exists a, b. 3a + 5b = n and a >= 0 and b >= 0`.
 	fn every_payable(nodes: &mut Nodes, [n, a, b]: [Var; 3]) -> NodeId {
 		let mut sum = Linear::from(0);
 		sum.terms.extend([(a, 3), (b, 5), (n, -1)]);
@@ -843,6 +836,7 @@ mod tests {
 			[(n, 1, -7), (a, -1, 0), (b, -1, 0)].map(|(var, sign, constant)| {
 				let mut linear = Linear::from(constant);
 				linear.terms.insert(var, sign);
+
 				nodes.atom(&linear, Relation::Le).expect("small numbers")
 			});
 		let coins = nodes.and([sum, a_natural, b_natural]);
@@ -866,6 +860,6 @@ mod tests {
 		let first = simplifier.node(first);
 		let second = simplifier.node(second);
 		assert_eq!(first, second);
-		assert!(simplifier.nodes.quantified(first));
+		assert!(simplifier.nodes.is_quantified(first));
 	}
 }

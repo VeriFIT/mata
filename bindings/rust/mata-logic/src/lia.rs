@@ -1,6 +1,6 @@
 //! Linear integer arithmetic (Presburger arithmetic), decided by automata over
-//! the two's complement encodings of the variables, in a [`Logic`] with
-//! [`Sign`](Padding::Sign) padding.
+//! two's complement encodings in a [`Logic`] with [`Sign`](Padding::Sign)
+//! padding.
 //!
 //! ```
 //! use mata_lazy::Options;
@@ -15,7 +15,7 @@
 //! let Answer::Sat(model) = lia.check(both, &Options::new())? else { panic!("satisfiable") };
 //! assert_eq!((model.get(x), model.get(y)), (Some(3), Some(2)));
 //!
-//! // Every amount from 8 on can be paid with coins of 3 and 5.
+//! // forall n. n >= 8 => exists a, b >= 0. 3a + 5b = n
 //! let [n, a, b] = ["n", "a", "b"].map(|name| lia.int(name));
 //! let paid = lia.compare(3 * a + 5 * b, Cmp::Eq, n)?;
 //! let a_natural = lia.compare(a, Cmp::Ge, 0)?;
@@ -31,24 +31,22 @@
 //!
 //! # Formulas
 //!
-//! An [`IntTerm`] is a linear term over [`IntVar`]s, built with `+`, `-` and `*`
-//! by a constant. A formula, an [`Expr`], compares two terms
-//! ([`compare`](Lia::compare), [`congruent`](Lia::congruent)), is a
-//! [`BoolVar`] ([`holds`](Lia::holds)), and combines formulas with the
-//! connectives and quantifiers of [`Lia`]. A term may also divide a term by a
-//! constant ([`rem_euclid`](Lia::rem_euclid), [`div_euclid`](Lia::div_euclid)),
-//! through variables that the solver defines and that no model shows. A
-//! quantifier binds integer and Boolean variables together, the integers ranging
-//! over all integers and the Booleans over both truth values. A variable is free
-//! in a formula unless a quantifier of it binds it; the same variable may be free
-//! in one formula and bound in another. The connectives and quantifiers nest at
-//! most 1000 deep, counting a long chain of `and` or `or` as a balanced tree.
+//! - Terms ([`IntTerm`]) `a_1*x_1 + ... + a_k*x_k + c` over [`IntVar`]s, built
+//!   with `+`, `-` and `*` by a constant, and [`rem_euclid`](Lia::rem_euclid)
+//!   and [`div_euclid`](Lia::div_euclid) by a constant. A division is a variable
+//!   that the solver defines and no model shows.
+//! - Atoms [`compare`](Lia::compare), [`congruent`](Lia::congruent), and
+//!   [`holds`](Lia::holds) of a [`BoolVar`].
+//! - The connectives and quantifiers of [`Lia`]. A quantifier binds integers
+//!   and Booleans together, as [`Variable`]s. Integers range over all integers.
+//! - Nesting depth at most 1000, a chain of `and` or `or` counted as a balanced
+//!   tree.
 //!
 //! ```
 //! use mata_lazy::Options;
 //! use mata_logic::lia::{Answer, Cmp, Lia};
 //!
-//! // Whichever side b picks, x is at least 0 or at most 0, and zero says x = 0.
+//! // (forall b. ite(b, x >= 0, x <= 0)) and (zero <=> x = 0)
 //! let mut lia = Lia::new();
 //! let x = lia.int("x");
 //! let [b, zero] = ["b", "zero"].map(|name| lia.bool(name));
@@ -66,55 +64,73 @@
 //! # Ok::<(), mata_logic::Error>(())
 //! ```
 //!
-//! A quantifier over both kinds takes [`Variable`]s, as in
-//! `lia.forall([Variable::from(x), Variable::from(b)], body)`.
-//!
 //! # Answers
 //!
-//! [`check`](Lia::check) answers [`Sat`](Answer::Sat) with a model,
-//! [`Unsat`](Answer::Unsat), or [`Unknown`](Answer::Unknown) when a limit of the
-//! options is hit or an atom has more than 16 variables. A model gives the free
-//! variables and the variables of the existential quantifiers at the top of the
-//! formula, whose values are a witness, unless another conjunct has one of those
-//! variables free. It is checked against the quantifier-free part of the formula
-//! before it is returned. Before a query, variables that an equation with the
-//! coefficient 1 or -1 defines, that only divisibility constrains, or whose
-//! bounds Fourier-Motzkin removes exactly, are removed, and so are Booleans that
-//! a conjunct fixes or defines (`b`, `not b`, `b <=> f`) or that occur in one
-//! polarity only, and a model computes their values from the others.
+//! [`check`](Lia::check) answers
 //!
-//! The limits apply to each query of the engine, and a quantifier block that
-//! binds every free variable of its body is decided by a query of its own.
-//! Conjuncts at the top of the formula that share no variable are decided apart.
-//! A conjunct there that holds a quantifier joins the query only once a model of
-//! the others falsifies it, which such a query checks if evaluating it does not.
-//! When its free variables are all Booleans, it adds an instance instead. Under
-//! the Booleans of the model, a query finds a counterexample of each universal
-//! quantifier block it is false through, and the instance is the conjunct with
-//! the variables of those blocks at the values of the counterexamples, which
-//! rules out the model. A query splits into two, with a formula true and with it
-//! false, on the Boolean in the most conjuncts if no atom is left, as in DPLL,
-//! since rewriting the conjuncts propagates its value. Else it splits on the
-//! Boolean that conditions atoms in the most conjuncts while at most ten do, and
-//! else, twelve splits deep at most, on the atom in the most conjuncts. The
-//! splits are kept on a list, not on the call stack, so that a query over many
-//! Booleans cannot overflow it.
-//! Every query searches for the [fewest steps](Options::shortest), so that the
-//! values it finds have the fewest bits, without the
-//! [antichain](Options::antichain) of the checked term, and under its own
-//! [plan](Options::plan), which replaces the plan of the options. The plan builds
-//! small terms explicitly, and each quantifier block that a negation reads too,
-//! within a budget of states.
+//! - [`Sat`](Answer::Sat) with a model of the free variables and of the
+//!   existentials at the top whose variables no other top conjunct reads free,
+//!   checked against the quantifier-free part of the formula;
+//! - [`Unsat`](Answer::Unsat);
+//! - [`Unknown`](Answer::Unknown) if a limit of the options is hit, each limit
+//!   per query of the engine, or an atom has more than 16 variables.
+//!
+//! # Method
+//!
+//! ```text
+//! check(phi):
+//!   place the definitions of the divisions; open the top existentials
+//!   search(top conjuncts)
+//!
+//! search(C):                        splits on a list, not on the call stack
+//!   loop
+//!     C = eliminate(C), keeping recipes for the removed variables
+//!     f = the split of C, if any:
+//!       propositional C: the Bool in the most conjuncts (DPLL)
+//!       1 to 10 Bools condition atoms: the one in the most conjuncts
+//!       below 12 splits: the atom in the most conjuncts, at least 2
+//!     f: C = C + [f], later C + [not f]; continue
+//!     m = evaluate C if propositional, else lazy(G) for each group G of
+//!         conjuncts sharing variables
+//!     m: run the recipes from this query back to the first; return m
+//!     backtrack to the last split with a branch left, or return unsat
+//!
+//! lazy(G):                          CEGAR over the quantified conjuncts
+//!   J = the quantifier-free conjuncts of G, I = []
+//!   loop
+//!     m = a model of J + I (by search if propositional), or return unsat
+//!     for each c in G - J false at m:
+//!       c reads only Bools and an instance is found: I = I + [instance]
+//!       else: J = J + [c]
+//!     nothing added: return m
+//! ```
+//!
+//! - Elimination, on the top block and every inner one, by unit equations
+//!   (`x + t = 0`), divisibility (Bezout), Fourier-Motzkin where exact,
+//!   intervals, implication between conjuncts, Bool literals and definitions
+//!   (`b`, `not b`, `b <=> f`), Bools of one polarity. Inner blocks are also
+//!   miniscoped and shared up to renaming.
+//! - `c` is false at `m` by evaluation, else by a query of `c` with `m`
+//!   substituted.
+//! - The instance of `c` at `m` is `c` with the variables of each universal
+//!   block that `c` is false through at a counterexample (a query of its own).
+//!   It is quantifier-free, implied by `c`, and false at `m`.
+//! - A query searches a [shortest](Options::shortest) witness, so the fewest
+//!   bits, with no [antichain](Options::antichain) and its own
+//!   [plan](Options::plan), the [heuristic](mata_lazy::Heuristic) one with each
+//!   block under a complement built explicitly within a budget of states. A
+//!   block that binds every free variable of its body is a query of its own.
 //!
 //! # Encoding
 //!
-//! An integer is a word of bits in two's complement, least significant bit first,
-//! and the variables are read in lock step, one tape each. A Boolean is a tape
-//! whose first bit is its value. An atom
-//! `a_1*x_1 + ... + a_k*x_k <= c`, or `=`, `!=` or a congruence, is an automaton
-//! whose state is the constant that the bits not read yet must reach, so it reads
-//! `2^k` columns at each step. Negations are pushed into the atoms, and only
-//! quantifier alternations build complements.
+//! - An integer is a two's complement word, least significant bit first, one
+//!   tape per variable, all read in lock step.
+//! - A Boolean `b` is the atom `b = 1 (mod 2)` on its tape, the value in the
+//!   first bit.
+//! - An atom `a_1*x_1 + ... + a_k*x_k <= c` (or `=`, `!=`, congruences) is an
+//!   automaton whose state is the constant that the unread bits must reach;
+//!   `2^k` columns per step.
+//! - Negations go into the atoms; only quantifier alternations complement.
 
 mod atom;
 mod build;
@@ -236,7 +252,7 @@ struct Binding {
 }
 
 impl Assignment {
-	/// The value of `var`, or `None` if the assignment does not give it one.
+	/// The value of `var`, if the assignment has it.
 	#[must_use]
 	pub fn get(&self, var: IntVar) -> Option<i128> {
 		match self.value(Variable::Int(var))? {
@@ -245,8 +261,7 @@ impl Assignment {
 		}
 	}
 
-	/// The value of the Boolean `var`, or `None` if the assignment does not give
-	/// it one.
+	/// The value of the Boolean `var`, if the assignment has it.
 	#[must_use]
 	pub fn get_bool(&self, var: BoolVar) -> Option<bool> {
 		match self.value(Variable::Bool(var))? {
@@ -379,7 +394,7 @@ impl Lia {
 		BoolVar(var)
 	}
 
-	/// The formula that holds where `var` is true.
+	/// The formula `var`.
 	pub fn holds(&mut self, var: BoolVar) -> Expr {
 		let node = self.nodes.boolean(var.0);
 		self.wrap(node)
@@ -449,9 +464,8 @@ impl Lia {
 		}
 	}
 
-	/// The remainder of `dividend` divided by `divisor`, from 0 to
-	/// `|divisor| - 1`, as [`rem_euclid`](i128::rem_euclid) and the `mod` of
-	/// SMT-LIB define it.
+	/// `dividend mod divisor`, in `0..|divisor|`, as
+	/// [`rem_euclid`](i128::rem_euclid) and the `mod` of SMT-LIB.
 	///
 	/// ```
 	/// use mata_lazy::Options;
@@ -481,9 +495,9 @@ impl Lia {
 		self.division(dividend.into(), divisor, Part::Remainder)
 	}
 
-	/// The quotient of `dividend` divided by `divisor`, rounded so that the
-	/// remainder is not negative, as [`div_euclid`](i128::div_euclid) and the
-	/// `div` of SMT-LIB define it.
+	/// `dividend div divisor`, the quotient whose remainder is in
+	/// `0..|divisor|`, as [`div_euclid`](i128::div_euclid) and the `div` of
+	/// SMT-LIB.
 	///
 	/// # Errors
 	///
@@ -614,9 +628,8 @@ impl Lia {
 		self.answer(node, options)
 	}
 
-	/// Whether `expr` has a counterexample. The answer is
-	/// [`Unsat`](Answer::Unsat) if `expr` is valid, and an assignment that
-	/// falsifies it otherwise.
+	/// [`check`](Lia::check) of `not expr`, so [`Unsat`](Answer::Unsat) if
+	/// `expr` is valid and else an assignment that falsifies it.
 	///
 	/// # Errors
 	///
@@ -746,7 +759,7 @@ impl Lia {
 		let assignment = top
 			.vars
 			.iter()
-			.filter(|&&var| !self.divisions.defines(var))
+			.filter(|&&var| !self.divisions.is_defined(var))
 			.map(|&var| self.binding(var, values[&var]))
 			.collect();
 
@@ -784,19 +797,19 @@ impl Lia {
 		vars: &[Var],
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
-		// The splits from the given query down to the current one, on the heap so
-		// that a deep search cannot overflow the stack.
+		// The splits from `conjuncts` to the current query, on the heap, not the
+		// call stack.
 		let mut path: Vec<Split> = Vec::new();
 		let mut query = conjuncts.to_vec();
 
 		let (mut values, recipes) = loop {
 			let Simplified { conjuncts, recipes } = simplify::top(&mut self.nodes, &query, vars);
 
-			// Flattening conjunctions can deepen the tree that the assertion builds.
+			// Flattening conjunctions can deepen the tree of the assertion.
 			let assertion = self.nodes.and(conjuncts.iter().copied());
 			self.shallow(assertion)?;
 
-			let propositional = conjuncts.iter().all(|&id| self.nodes.propositional(id));
+			let propositional = conjuncts.iter().all(|&id| self.nodes.is_propositional(id));
 
 			let formula = if propositional {
 				self.most_read(&conjuncts)
@@ -839,7 +852,7 @@ impl Lia {
 				break (values, recipes);
 			}
 
-			// Go back to the last split whose other branch is left.
+			// Backtrack to the last split with a branch left.
 			let Some(last) = path.iter().rposition(|split| !split.negated) else {
 				return Ok(None);
 			};
@@ -851,7 +864,7 @@ impl Lia {
 			query.push(self.nodes.not(split.formula));
 		};
 
-		// The variables that no conjunct reads are free to be anything.
+		// A variable that no conjunct reads can take any value.
 		for &var in vars {
 			values.entry(var).or_insert(0);
 		}
@@ -872,11 +885,7 @@ impl Lia {
 		let mut counts: BTreeMap<Var, usize> = BTreeMap::new();
 
 		for &conjunct in conjuncts {
-			let free = self
-				.nodes
-				.free_vars(conjunct)
-				.remove(&conjunct)
-				.expect("the free variables of the conjunct");
+			let free = self.nodes.free_vars_of(conjunct);
 
 			for var in free {
 				*counts.entry(var).or_default() += 1;
@@ -895,15 +904,11 @@ impl Lia {
 		let mut atoms: BTreeMap<NodeId, usize> = BTreeMap::new();
 
 		for &conjunct in conjuncts {
-			if self.nodes.quantified(conjunct) {
+			if self.nodes.is_quantified(conjunct) {
 				continue;
 			}
 
-			let free = self
-				.nodes
-				.free_vars(conjunct)
-				.remove(&conjunct)
-				.expect("the free variables of the conjunct");
+			let free = self.nodes.free_vars_of(conjunct);
 
 			if free.iter().all(|&var| self.nodes.is_bool(var)) {
 				continue;
@@ -971,12 +976,12 @@ impl Lia {
 		vars: &BTreeSet<Var>,
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
-		// A conjunct with a quantifier joins the query only once the values
-		// falsify it, so that a query builds only the blocks it needs. One over
-		// Bools only adds an instance instead.
+		// A quantified conjunct joins the query only once the values falsify it,
+		// so a query builds only the blocks it needs; one over Bools only adds an
+		// instance instead.
 		let mut joined: Vec<bool> = conjuncts
 			.iter()
-			.map(|&id| !self.nodes.quantified(id))
+			.map(|&id| !self.nodes.is_quantified(id))
 			.collect();
 
 		let mut instances = Vec::new();
@@ -994,7 +999,7 @@ impl Lia {
 				return Ok(None);
 			};
 
-			// The variables that the query does not read are free to be anything.
+			// A variable that the query does not read can take any value.
 			for &var in vars {
 				values.entry(var).or_insert(0);
 			}
@@ -1040,16 +1045,12 @@ impl Lia {
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
 		// An automaton would read all the Bools of a propositional query in one
 		// letter, so the search splits on them instead.
-		if query.iter().all(|&id| self.nodes.propositional(id)) {
+		if query.iter().all(|&id| self.nodes.is_propositional(id)) {
 			let vars: BTreeSet<Var> = query
 				.iter()
-				.flat_map(|&id| {
-					self.nodes
-						.free_vars(id)
-						.remove(&id)
-						.expect("the free variables of the conjunct")
-				})
+				.flat_map(|&id| self.nodes.free_vars_of(id))
 				.collect();
+
 			let vars: Vec<Var> = vars.into_iter().collect();
 			let found = self.satisfying(query, &vars, options)?;
 
@@ -1084,7 +1085,7 @@ impl Lia {
 			let bits = model.bits(var).expect("a variable of the model");
 
 			let value = if self.nodes.is_bool(var) {
-				i128::from(build::decode_truth(bits))
+				i128::from(build::is_true(bits))
 			} else {
 				decode(bits).ok_or_else(|| self.too_large(var))?
 			};
@@ -1103,11 +1104,7 @@ impl Lia {
 		values: &FxHashMap<Var, i128>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
-		let free = self
-			.nodes
-			.free_vars(id)
-			.remove(&id)
-			.expect("the free variables of the conjunct");
+		let free = self.nodes.free_vars_of(id);
 
 		let fixed: FxHashMap<Var, i128> = free
 			.iter()
@@ -1133,7 +1130,7 @@ impl Lia {
 	) -> Result<Verdict, Error> {
 		let node = if positive { id } else { self.nodes.not(id) };
 
-		if !self.nodes.quantified(id) {
+		if !self.nodes.is_quantified(id) {
 			let holds = self
 				.nodes
 				.eval(node, &|var| fixed.get(&var).copied(), &FxHashSet::default())
@@ -1185,7 +1182,9 @@ impl Lia {
 				quantifier,
 				vars,
 				body,
-			} if (quantifier == Quantifier::Forall) == positive && !self.nodes.quantified(body) => {
+			} if (quantifier == Quantifier::Forall) == positive
+				&& !self.nodes.is_quantified(body) =>
+			{
 				// A counterexample of the universal block is a witness of its
 				// negated body, with the free variables fixed.
 				let matrix = if positive { body } else { self.nodes.not(body) };
@@ -1230,7 +1229,7 @@ impl Lia {
 		fixed: &FxHashMap<Var, i128>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
-		let verdict = if self.satisfied(node, fixed, options)? {
+		let verdict = if self.is_satisfied(node, fixed, options)? {
 			Verdict::Holds
 		} else {
 			Verdict::Fails
@@ -1240,7 +1239,7 @@ impl Lia {
 	}
 
 	/// Whether `id` holds at `values`, by evaluation or else by a query.
-	fn satisfied(
+	fn is_satisfied(
 		&mut self,
 		id: NodeId,
 		values: &FxHashMap<Var, i128>,
@@ -1347,10 +1346,7 @@ fn groups(nodes: &Nodes, conjuncts: &[NodeId]) -> Vec<Group> {
 	let mut groups: Vec<Group> = Vec::new();
 
 	for (index, &id) in conjuncts.iter().enumerate() {
-		let vars = nodes
-			.free_vars(id)
-			.remove(&id)
-			.expect("the free variables of the conjunct");
+		let vars = nodes.free_vars_of(id);
 
 		let (joined, mut apart): (Vec<Group>, Vec<Group>) = groups
 			.into_iter()

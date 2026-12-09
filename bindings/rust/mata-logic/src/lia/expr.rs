@@ -1,10 +1,13 @@
-//! Formulas as a hash-consed DAG, simplified while they are built.
+//! Formulas as a hash-consed DAG, so equal formulas are one node. The
+//! constructors of [`Nodes`] normalize before they intern.
 //!
-//! Every node is made by a constructor of [`Nodes`] that folds constants,
-//! flattens and sorts `and` and `or`, removes double negations and negates atoms
-//! in place, then looks the node up, so equal formulas are one node. `Not` stays
-//! a node above anything but an atom, as the builder pushes negations down by
-//! polarity instead.
+//! - constants fold; `and` and `or` flatten, sort and drop duplicates;
+//! - a junction with an operand and its negation is constant, also with
+//!   `not (a and b)` or `not (a or b)` against its operands;
+//! - `not not a` is `a` and `not` of an atom is the negated atom; any other
+//!   `not` stays a node, as the builder pushes negations down by polarity;
+//! - `iff` and `ite` with equal or constant parts fold, and an `ite` in a
+//!   branch on the same condition collapses.
 
 use std::collections::BTreeSet;
 use std::hash::BuildHasher;
@@ -81,7 +84,7 @@ pub(crate) enum Node {
 	Or(Box<[NodeId]>),
 	/// The two sides, ascending.
 	Iff([NodeId; 2]),
-	/// The condition and the branches where it holds and where it fails.
+	/// `[condition, then, otherwise]`.
 	Ite([NodeId; 3]),
 	Quant {
 		quantifier: Quantifier,
@@ -289,12 +292,11 @@ impl Nodes {
 		Some(done[&root])
 	}
 
-	/// Whether the block `from. body` is the block `to. target` with its bound
-	/// variables renamed, for the same quantifier. The variables of the blocks
-	/// under the two bodies pair up in post order. The renaming must be one to one
-	/// and keep the free variables of `from. body` apart from the new names, so
-	/// that it captures nothing.
-	pub(crate) fn renames(
+	/// Whether `target` is `body` with the bound variables renamed, those of the
+	/// blocks `from. body` and `to. target` (of one quantifier) and of the blocks
+	/// under them paired in post order. The renaming is one to one, Bool to Bool,
+	/// and captures no free variable of `from. body`.
+	pub(crate) fn is_renaming(
 		&mut self,
 		from: &[Var],
 		body: NodeId,
@@ -318,10 +320,7 @@ impl Nodes {
 		}
 
 		let distinct: FxHashSet<Var> = renaming.values().copied().collect();
-		let free = self
-			.free_vars(body)
-			.remove(&body)
-			.expect("the free variables of the root");
+		let free = self.free_vars_of(body);
 
 		if distinct.len() != renaming.len()
 			|| free
@@ -334,8 +333,7 @@ impl Nodes {
 		self.renamed(body, &renaming) == Some(target)
 	}
 
-	/// A hash of the block `vars. body` that renaming its bound variables keeps,
-	/// so that most blocks that are no renaming of each other differ in it.
+	/// A hash of the block `vars. body` that renaming its bound variables keeps.
 	pub(crate) fn shape(&self, vars: &[Var], body: NodeId) -> u64 {
 		let bound: FxHashSet<Var> = self.binders(vars, body).into_iter().collect();
 		let name = |var: Var| (!bound.contains(&var)).then_some(var);
@@ -444,16 +442,13 @@ impl Nodes {
 	}
 
 	/// `root` with the free variables that `values` gives a value replaced by it,
-	/// or `None` if an atom overflows. A Bool value is 1 for true and 0 for false.
+	/// or `None` if an atom overflows. A Bool value is 1 for true, 0 for false.
 	pub(crate) fn instantiate(
 		&mut self,
 		root: NodeId,
 		values: &impl Fn(Var) -> Option<i128>,
 	) -> Option<NodeId> {
-		let free = self
-			.free_vars(root)
-			.remove(&root)
-			.expect("the free variables of the root");
+		let free = self.free_vars_of(root);
 
 		free.into_iter().try_fold(root, |node, var| {
 			let Some(value) = values(var) else {
@@ -470,7 +465,7 @@ impl Nodes {
 	}
 
 	/// Whether `root` holds a quantifier.
-	pub(crate) fn quantified(&self, root: NodeId) -> bool {
+	pub(crate) fn is_quantified(&self, root: NodeId) -> bool {
 		self.post_order(root)
 			.into_iter()
 			.any(|id| matches!(self.arena[id], Node::Quant { .. }))
@@ -478,7 +473,7 @@ impl Nodes {
 
 	/// Whether `root` has no atom and no quantifier, only Bools, constants and
 	/// connectives.
-	pub(crate) fn propositional(&self, root: NodeId) -> bool {
+	pub(crate) fn is_propositional(&self, root: NodeId) -> bool {
 		self.post_order(root)
 			.into_iter()
 			.all(|id| !matches!(self.arena[id], Node::Atom(_) | Node::Quant { .. }))
@@ -512,7 +507,7 @@ impl Nodes {
 	}
 
 	/// Whether a quantifier under `root` binds one of `vars`.
-	pub(crate) fn binds_any(&self, root: NodeId, vars: &BTreeSet<Var>) -> bool {
+	pub(crate) fn is_capturing(&self, root: NodeId, vars: &BTreeSet<Var>) -> bool {
 		self.post_order(root)
 			.into_iter()
 			.any(|id| match &self.arena[id] {
@@ -600,6 +595,13 @@ impl Nodes {
 				vars
 			},
 		)
+	}
+
+	/// The free variables of `root`.
+	pub(crate) fn free_vars_of(&self, root: NodeId) -> BTreeSet<Var> {
+		self.free_vars(root)
+			.remove(&root)
+			.expect("the free variables of the root")
 	}
 
 	/// Whether `root` holds under `values`, or `None` if that is not known. An
@@ -694,7 +696,7 @@ impl Nodes {
 
 		if flat
 			.iter()
-			.any(|&id| self.contradicts(id, &flat, conjunction))
+			.any(|&id| self.is_complemented(id, &flat, conjunction))
 		{
 			return self.constant(!conjunction);
 		}
@@ -708,7 +710,7 @@ impl Nodes {
 	}
 
 	/// Whether operand `id` makes a junction over the sorted `flat` constant.
-	fn contradicts(&self, id: NodeId, flat: &[NodeId], conjunction: bool) -> bool {
+	fn is_complemented(&self, id: NodeId, flat: &[NodeId], conjunction: bool) -> bool {
 		let present = |other: &NodeId| flat.binary_search(other).is_ok();
 
 		match &self.arena[id] {
@@ -852,12 +854,12 @@ mod tests {
 
 		let with_w = positive(&mut nodes, &[y, w]);
 		let renamed = positive(&mut nodes, &[z, w]);
-		assert!(nodes.renames(&[y], with_w, &[z], renamed));
+		assert!(nodes.is_renaming(&[y], with_w, &[z], renamed));
 
 		// Renaming y to z in `y + z >= 1` gives `2z >= 1`, which reads the free z
 		// as bound.
 		let with_z = positive(&mut nodes, &[y, z]);
 		let doubled = positive(&mut nodes, &[z, z]);
-		assert!(!nodes.renames(&[y], with_z, &[z], doubled));
+		assert!(!nodes.is_renaming(&[y], with_z, &[z], doubled));
 	}
 }
