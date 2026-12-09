@@ -141,12 +141,14 @@ impl Divisions {
 			return exact(&dividend, divisor, part).ok_or(Error::Overflow);
 		}
 
-		let var = match self.by_dividend.get(&(dividend.clone(), size)) {
+		let key = (dividend, size);
+
+		let var = match self.by_dividend.get(&key) {
 			Some(&id) => match self.entries[id].parts.get(part) {
 				Some(var) => var,
 				None => self.complete(logic, nodes, id, part)?,
 			},
-			None => self.add(logic, nodes, dividend, size, part)?,
+			None => self.add(logic, nodes, key, part)?,
 		};
 
 		// The quotient by `-k` is the negated quotient by `k`.
@@ -246,7 +248,7 @@ impl Divisions {
 			nodes.constant(false)
 		};
 
-		Some(if equal { holds } else { nodes.not(holds) })
+		Some(nodes.equal_to(holds, equal))
 	}
 
 	/// The divisions that `vars` read, also through their dividends.
@@ -274,9 +276,7 @@ impl Divisions {
 
 		loop {
 			let found: Vec<DivisionId> = reads
-				.iter()
-				.copied()
-				.filter(|&id| {
+				.extract_if(.., |&id| {
 					self.entries[id].dividend.terms.keys().any(|var| {
 						vars.contains(var)
 							|| self
@@ -291,10 +291,7 @@ impl Divisions {
 				break;
 			}
 
-			for id in found {
-				reads.remove(&id);
-				bound.insert(id);
-			}
+			bound.extend(found);
 		}
 
 		bound
@@ -327,8 +324,7 @@ impl Divisions {
 		&mut self,
 		logic: &mut Logic,
 		nodes: &mut Nodes,
-		dividend: Linear,
-		size: i128,
+		key: (Linear, i128),
 		part: Part,
 	) -> Result<Var, Error> {
 		let var = logic.var(part.name());
@@ -337,12 +333,12 @@ impl Divisions {
 			Part::Quotient => Parts::Quotient(var),
 		};
 
-		definition(nodes, &dividend, size, parts).ok_or(Error::Overflow)?;
+		let (dividend, size) = &key;
+		definition(nodes, dividend, *size, parts).ok_or(Error::Overflow)?;
 
-		let key = (dividend.clone(), size);
 		let id = self.entries.push_and_get_key(Division {
-			dividend,
-			size,
+			dividend: dividend.clone(),
+			size: *size,
 			parts,
 		});
 		self.by_dividend.insert(key, id);

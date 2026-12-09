@@ -20,17 +20,10 @@ use crate::Var;
 use crate::lia::atom::{Atom, Modulus, Relation};
 use crate::lia::expr::{Node, NodeId, Quantifier};
 
-use super::Simplifier;
+use super::{Signed, Simplifier};
 
 /// The most steps that the conjuncts spend on implying one conjunct.
 const MAX_STEPS: usize = 1024;
-
-/// A node, or its negation if not `positive`.
-#[derive(Clone, Copy)]
-struct Signed {
-	id: NodeId,
-	positive: bool,
-}
 
 /// A signed node with its negation pushed one level down.
 enum View<'a> {
@@ -87,9 +80,8 @@ impl Simplifier<'_> {
 	/// negation of another.
 	pub(super) fn imply(&mut self, conjuncts: &mut Vec<NodeId>) {
 		let mut kept = vec![true; conjuncts.len()];
-		let mut contradiction = false;
 
-		'conjuncts: for (index, &id) in conjuncts.iter().enumerate() {
+		for (index, &id) in conjuncts.iter().enumerate() {
 			let mut steps = MAX_STEPS;
 
 			for (by, &other) in conjuncts.iter().enumerate() {
@@ -111,8 +103,8 @@ impl Simplifier<'_> {
 				};
 
 				if is_implied(false) {
-					contradiction = true;
-					break 'conjuncts;
+					*conjuncts = vec![self.nodes.constant(false)];
+					return;
 				}
 
 				if is_implied(true) {
@@ -122,13 +114,11 @@ impl Simplifier<'_> {
 			}
 		}
 
-		if contradiction {
-			*conjuncts = vec![self.nodes.constant(false)];
-			return;
-		}
-
-		let mut kept = kept.into_iter();
-		conjuncts.retain(|_| kept.next().expect("a flag per conjunct"));
+		*conjuncts = conjuncts
+			.iter()
+			.zip(kept)
+			.filter_map(|(&id, kept)| kept.then_some(id))
+			.collect();
 	}
 
 	/// Whether `p` implies `q` by the rules of the module, reading the bound
@@ -201,30 +191,32 @@ impl Simplifier<'_> {
 				implying
 			}
 			(p_view, q_view) => {
-				let some_operand_of_q = matches!(q_view, View::Operands { and: false, .. });
-				let some_operand_of_p = matches!(p_view, View::Operands { and: true, .. });
-
-				(some_operand_of_q
-					&& self
-						.operands(q)
+				let in_q = match q_view {
+					View::Operands {
+						and: false,
+						operands,
+						positive,
+					} => operands
 						.iter()
-						.any(|&q| self.is_implying(p, q, renaming, steps)))
-					|| (some_operand_of_p
-						&& self
-							.operands(p)
-							.iter()
-							.any(|&p| self.is_implying(p, q, renaming, steps)))
-			}
-		}
-	}
+						.any(|&id| self.is_implying(p, Signed { id, positive }, renaming, steps)),
+					_ => false,
+				};
 
-	/// The signed operands of a conjunction or disjunction.
-	fn operands(&self, signed: Signed) -> Vec<Signed> {
-		match self.view(signed) {
-			View::Operands {
-				operands, positive, ..
-			} => operands.iter().map(|&id| Signed { id, positive }).collect(),
-			_ => Vec::new(),
+				if in_q {
+					return true;
+				}
+
+				match p_view {
+					View::Operands {
+						and: true,
+						operands,
+						positive,
+					} => operands
+						.iter()
+						.any(|&id| self.is_implying(Signed { id, positive }, q, renaming, steps)),
+					_ => false,
+				}
+			}
 		}
 	}
 

@@ -28,7 +28,7 @@ use std::collections::BTreeMap;
 use num_integer::{div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{Block, Simplifier, extended};
+use super::{Block, Signed, Simplifier, extended};
 use crate::lia::atom::{Atom, Relation};
 use crate::lia::expr::{Node, NodeId};
 use crate::lia::linear::Linear;
@@ -187,7 +187,8 @@ impl Memo {
 /// A congruence or incongruence among the conjuncts, for the elimination.
 struct Congruence {
 	index: usize,
-	id: NodeId,
+	linear: Linear,
+	relation: Relation,
 	modulus: i128,
 }
 
@@ -217,13 +218,6 @@ struct Occurrences {
 struct Cut {
 	low: i128,
 	high: i128,
-}
-
-/// A node that holds positively if `positive`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct Signed {
-	id: NodeId,
-	positive: bool,
 }
 
 impl Simplifier<'_> {
@@ -474,28 +468,25 @@ impl Simplifier<'_> {
 			.enumerate()
 			.filter_map(|(index, &id)| match &self.nodes[id] {
 				Node::Atom(atom) => match atom.relation() {
-					Relation::Cong(modulus) | Relation::Incong(modulus) => Some(Congruence {
-						index,
-						id,
-						modulus: modulus.get(),
-					}),
+					relation @ (Relation::Cong(modulus) | Relation::Incong(modulus)) => {
+						Some(Congruence {
+							index,
+							linear: atom.linear(),
+							relation,
+							modulus: modulus.get(),
+						})
+					}
 					_ => None,
 				},
 				_ => None,
 			})
 			.collect();
 
-		for pivot in &congruences {
-			let Node::Atom(atom) = &self.nodes[pivot.id] else {
-				continue;
-			};
+		let pivots = congruences
+			.iter()
+			.filter(|pivot| matches!(pivot.relation, Relation::Cong(_)));
 
-			if !matches!(atom.relation(), Relation::Cong(_)) {
-				continue;
-			}
-
-			let pivot_linear = atom.linear();
-
+		for pivot in pivots {
 			for target in &congruences {
 				if target.index == pivot.index {
 					continue;
@@ -504,21 +495,13 @@ impl Simplifier<'_> {
 				// `scale*p = 0 (mod n)` holds where p does.
 				let modulus = target.modulus;
 				let scale = modulus / gcd(pivot.modulus, modulus);
-				let Some(lifted) = pivot_linear.clone().checked_mul(scale) else {
+				let Some(lifted) = pivot.linear.clone().checked_mul(scale) else {
 					continue;
 				};
-
-				let Node::Atom(atom) = &self.nodes[target.id] else {
-					continue;
-				};
-
-				let relation = atom.relation();
-				let width = atom.terms().count();
-				let target_linear = atom.linear();
 
 				for (&var, &a) in &lifted.terms {
 					let a = a.rem_euclid(modulus);
-					let b = target_linear.terms.get(&var).copied().unwrap_or(0);
+					let b = target.linear.terms.get(&var).copied().unwrap_or(0);
 					let common = gcd(a, modulus);
 
 					if b == 0 || b % common != 0 || common == modulus {
@@ -536,14 +519,14 @@ impl Simplifier<'_> {
 					let Some(reduced) = lifted
 						.clone()
 						.checked_mul(-factor)
-						.and_then(|product| target_linear.clone().checked_add(&product))
-						.and_then(|linear| self.nodes.atom(&linear, relation))
+						.and_then(|product| target.linear.clone().checked_add(&product))
+						.and_then(|linear| self.nodes.atom(&linear, target.relation))
 					else {
 						continue;
 					};
 
 					let fewer = match &self.nodes[reduced] {
-						Node::Atom(atom) => atom.terms().count() < width,
+						Node::Atom(atom) => atom.terms().count() < target.linear.terms.len(),
 						_ => true,
 					};
 

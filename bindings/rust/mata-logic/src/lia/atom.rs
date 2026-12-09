@@ -186,36 +186,31 @@ impl Atom {
 
 	/// The atom that holds exactly where this one does not.
 	pub(crate) fn negate(&self) -> Atom {
-		match self.relation {
-			Relation::Eq => Atom {
-				relation: Relation::Ne,
-				..self.clone()
-			},
-			Relation::Ne => Atom {
-				relation: Relation::Eq,
-				..self.clone()
-			},
-			Relation::Cong(m) => Atom {
-				relation: Relation::Incong(m),
-				..self.clone()
-			},
-			Relation::Incong(m) => Atom {
-				relation: Relation::Cong(m),
-				..self.clone()
-			},
+		let relation = match self.relation {
+			Relation::Eq => Relation::Ne,
+			Relation::Ne => Relation::Eq,
+			Relation::Cong(m) => Relation::Incong(m),
+			Relation::Incong(m) => Relation::Cong(m),
 			// `a*x > c` is `-a*x <= -c - 1`, and `-c - 1 = !c` cannot overflow.
-			Relation::Le => Atom {
-				relation: Relation::Le,
-				terms: self
-					.terms
-					.iter()
-					.map(|term| Term {
-						var: term.var,
-						coefficient: -term.coefficient,
-					})
-					.collect(),
-				constant: !self.constant,
-			},
+			Relation::Le => {
+				return Atom {
+					relation: Relation::Le,
+					terms: self
+						.terms
+						.iter()
+						.map(|term| Term {
+							var: term.var,
+							coefficient: -term.coefficient,
+						})
+						.collect(),
+					constant: !self.constant,
+				};
+			}
+		};
+
+		Atom {
+			relation,
+			..self.clone()
 		}
 	}
 

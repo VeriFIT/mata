@@ -333,10 +333,11 @@ fn operands(nodes: &Nodes, id: NodeId, polarity: Polarity) -> Vec<(NodeId, Polar
 }
 
 /// `var = 1 (mod 2)`, the atom of the Bool `var`, true where its first bit is 1.
-pub(crate) fn truth(var: Var) -> Atom {
-	let linear = Linear::from(var)
-		.checked_add(&Linear::from(-1))
-		.expect("small numbers");
+fn truth(var: Var) -> Atom {
+	let linear = Linear {
+		constant: -1,
+		..Linear::from(var)
+	};
 
 	let modulus = Modulus::new(2).expect("2 is a modulus");
 
