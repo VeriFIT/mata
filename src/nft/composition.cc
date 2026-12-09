@@ -1160,7 +1160,8 @@ namespace {
 ///  @p on_violation(source, symbol, target) on the first transition that breaks this, and returns false then.
 template <typename OnViolation> bool has_no_jump_shape(const Nft& nft, OnViolation&& on_violation) {
 	const size_t num_of_levels{nft.levels.num_of_levels};
-	for (State source{0}; source < nft.num_of_states(); ++source) {
+	const size_t num_of_states{nft.num_of_states()};
+	for (State source{0}; source < num_of_states; ++source) {
 		const Level source_level{nft.levels[source]};
 		const auto next_level{static_cast<Level>((source_level + 1) % num_of_levels)};
 		for (const SymbolPost& symbol_post : nft.delta[source]) {
@@ -1201,14 +1202,28 @@ void check_no_jump_shape(const std::string_view caller, const std::string_view s
 bool reads_jump_mode_alike(const Nft& nft, const JumpMode jump_mode) {
 	const bool allows_fast_epsilon{nft.levels.num_of_levels > 1 && jump_mode != JumpMode::AppendDontCares};
 	static_assert(DONT_CARE + 1 == EPSILON, "DONT_CARE and EPSILON are expected to sort last in a state post");
-	for (State state{0}; state < nft.num_of_states(); ++state) {
-		const StatePost& state_post{nft.delta[state]};
+	const size_t num_of_levels{nft.levels.num_of_levels};
+	const size_t num_of_states{nft.num_of_states()};
+	// One pass over the transitions, as has_no_jump_shape() checks the shape: the EPSILON transitions left are fast
+	//  ones exactly when they keep to the shape JumpMode::NoJump reads.
+	for (State source{0}; source < num_of_states; ++source) {
+		const StatePost& state_post{nft.delta[source]};
 		for (auto it{state_post.end()}; it != state_post.begin() && std::prev(it)->symbol >= DONT_CARE; --it) {
 			if (std::prev(it)->symbol == DONT_CARE || !allows_fast_epsilon) { return false; }
 		}
+		const Level source_level{nft.levels[source]};
+		const auto next_level{static_cast<Level>((source_level + 1) % num_of_levels)};
+		for (const SymbolPost& symbol_post : state_post) {
+			for (const State target : symbol_post.targets) {
+				const Level target_level{nft.levels[target]};
+				if (target_level != next_level &&
+					!(symbol_post.symbol == EPSILON && source_level == 0 && target_level == 0)) {
+					return false;
+				}
+			}
+		}
 	}
-	// The EPSILON transitions left are fast ones exactly when they keep to the shape JumpMode::NoJump reads.
-	return has_no_jump_shape(nft, [](State, Symbol, State) {});
+	return true;
 }
 } // namespace
 
