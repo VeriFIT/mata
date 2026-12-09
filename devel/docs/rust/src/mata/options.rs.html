@@ -91,15 +91,15 @@
 <a href=#91 id=91 data-nosnippet>91</a>	</span>Antichains,
 <a href=#92 id=92 data-nosnippet>92</a>}
 <a href=#93 id=93 data-nosnippet>93</a>
-<a href=#94 id=94 data-nosnippet>94</a><span class="doccomment">/// What [`Nfa::regex`](crate::Nfa::regex) optimizes for.
+<a href=#94 id=94 data-nosnippet>94</a><span class="doccomment">/// What [`Nfa::regex`](crate::Nfa::regex) and [`Nfa::smtlib_regex`](crate::Nfa::smtlib_regex) optimize for.
 <a href=#95 id=95 data-nosnippet>95</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 <a href=#96 id=96 data-nosnippet>96</a>#[non_exhaustive]
 <a href=#97 id=97 data-nosnippet>97</a></span><span class="kw">pub enum </span>RegexPrintMode {
 <a href=#98 id=98 data-nosnippet>98</a>	<span class="doccomment">/// Conversion speed: a regex for a program to read.
 <a href=#99 id=99 data-nosnippet>99</a>	</span><span class="attr">#[default]
 <a href=#100 id=100 data-nosnippet>100</a>	</span>Fast,
-<a href=#101 id=101 data-nosnippet>101</a>	<span class="doccomment">/// The length and the legibility of the regex: a regex for a human to read. Takes longer, and the
-<a href=#102 id=102 data-nosnippet>102</a>	/// result is never longer than the [`Fast`](RegexPrintMode::Fast) one.
+<a href=#101 id=101 data-nosnippet>101</a>	<span class="doccomment">/// Searches for a shorter RE2 regex, taking longer. Its RE2 output is never longer than `Fast`;
+<a href=#102 id=102 data-nosnippet>102</a>	/// SMT-LIB output is not compared by length.
 <a href=#103 id=103 data-nosnippet>103</a>	</span>Readable,
 <a href=#104 id=104 data-nosnippet>104</a>}
 <a href=#105 id=105 data-nosnippet>105</a>

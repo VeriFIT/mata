@@ -1,5 +1,7 @@
 var NAVTREEINDEX20 =
 {
+"structmata_1_1ClosedSet.html#a3bf2eb6c48adbc51434839b6694de01c":[14,0,0,36,7],
+"structmata_1_1ClosedSet.html#a463f947f0156b32edb890936325852fd":[12,0,0,36,31],
 "structmata_1_1ClosedSet.html#a463f947f0156b32edb890936325852fd":[14,0,0,36,31],
 "structmata_1_1ClosedSet.html#a4651c9ce89b7f0868d3398e5256ee1b2":[12,0,0,36,17],
 "structmata_1_1ClosedSet.html#a4651c9ce89b7f0868d3398e5256ee1b2":[14,0,0,36,17],
@@ -247,7 +249,5 @@ var NAVTREEINDEX20 =
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a73799e3c96f14a744fbda3a532bbea42":[14,0,0,0,0,0,0,3,2],
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a8dd8d364d2315d3708aedfa4f4d2a1bd":[12,0,0,0,0,0,0,3,1],
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a8dd8d364d2315d3708aedfa4f4d2a1bd":[14,0,0,0,0,0,0,3,1],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html":[12,0,0,0,0,0,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html":[14,0,0,0,0,0,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html#a010a0d268d9ae6750bb7aaf433473469":[12,0,0,0,0,0,2,3]
+"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html":[12,0,0,0,0,0,2]
 };

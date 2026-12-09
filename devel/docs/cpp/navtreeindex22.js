@@ -1,5 +1,7 @@
 var NAVTREEINDEX22 =
 {
+"structmata_1_1posts_1_1internal_1_1Chain.html":[14,0,0,1,0,2],
+"structmata_1_1posts_1_1internal_1_1Chain_3_01K_00_01Rest_8_8_8_01_4.html":[12,0,0,1,0,5],
 "structmata_1_1posts_1_1internal_1_1Chain_3_01K_00_01Rest_8_8_8_01_4.html":[14,0,0,1,0,5],
 "structmata_1_1posts_1_1internal_1_1Chain_3_01K_00_01Rest_8_8_8_01_4.html#a3a2597b0026ef2999a45537c140865dc":[12,0,0,1,0,5,0],
 "structmata_1_1posts_1_1internal_1_1Chain_3_01K_00_01Rest_8_8_8_01_4.html#a3a2597b0026ef2999a45537c140865dc":[14,0,0,1,0,5,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX22 =
 "two-dimensional-map_8hh.html":[15,0,1,0,6,12],
 "two-dimensional-map_8hh_source.html":[15,0,1,0,6,12],
 "types_8hh.html":[15,0,1,0,10],
-"types_8hh_source.html":[15,0,1,0,10],
-"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html":[12,0,0,7,4,0],
-"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html":[14,0,0,7,4,0]
+"types_8hh_source.html":[15,0,1,0,10]
 };

@@ -208,6 +208,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a7180ca6fa48411d1427a98590ff1de16"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prints the automaton to the file in mata format.  <br /></td></tr>
 <tr class="memitem:ab2241043024ec1ee1b0ad8dfa7176488" id="r_ab2241043024ec1ee1b0ad8dfa7176488"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ab2241043024ec1ee1b0ad8dfa7176488">print_to_regex</a> (<a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552">RegexPrintMode</a> mode=<a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828">RegexPrintMode::Fast</a>, const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *<a class="el" href="#a3e8ecc77189ef96b6ff70738d0108e7c">alphabet</a>=nullptr) const</td></tr>
 <tr class="memdesc:ab2241043024ec1ee1b0ad8dfa7176488"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prints the language of the automaton as a regular expression.  <br /></td></tr>
+<tr class="memitem:aac09fb34ae093767d42b5c061a936f71" id="r_aac09fb34ae093767d42b5c061a936f71"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#aac09fb34ae093767d42b5c061a936f71">print_to_smtlib_regex</a> (<a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552">RegexPrintMode</a> mode=<a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828">RegexPrintMode::Fast</a>, const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *<a class="el" href="#a3e8ecc77189ef96b6ff70738d0108e7c">alphabet</a>=nullptr) const</td></tr>
+<tr class="memdesc:aac09fb34ae093767d42b5c061a936f71"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prints the language as an SMT-LIB 2.7 UnicodeStrings regular expression term.  <br /></td></tr>
 <tr class="memitem:a9b6e4f7db0e821ef9e81850a5d985c61" id="r_a9b6e4f7db0e821ef9e81850a5d985c61"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9b6e4f7db0e821ef9e81850a5d985c61">print_to_regex</a> (std::ostream &amp;output, <a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552">RegexPrintMode</a> mode=<a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828">RegexPrintMode::Fast</a>, const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *<a class="el" href="#a3e8ecc77189ef96b6ff70738d0108e7c">alphabet</a>=nullptr) const</td></tr>
 <tr class="memdesc:a9b6e4f7db0e821ef9e81850a5d985c61"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prints the language of the automaton to the output stream as a regular expression.  <br /></td></tr>
 <tr class="memitem:ace530e45be81764bc61d09eba8b8dcfa" id="r_ace530e45be81764bc61d09eba8b8dcfa"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ace530e45be81764bc61d09eba8b8dcfa">print_to_regex</a> (const std::string &amp;filename, <a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552">RegexPrintMode</a> mode=<a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828">RegexPrintMode::Fast</a>, const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *<a class="el" href="#a3e8ecc77189ef96b6ff70738d0108e7c">alphabet</a>=nullptr) const</td></tr>
@@ -918,7 +920,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>DFA complemented in-place, as a value. </dd></dl>
 <dl class="section pre"><dt>Precondition</dt><dd><code>this</code> is a deterministic automaton. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01023">1023</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01040">1040</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1884,7 +1886,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the word (or its prefix) is in the language of the automaton, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00806">806</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00823">823</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1925,7 +1927,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the prefix of the run is in the language of the automaton, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00868">868</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00885">885</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1966,7 +1968,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the prefix of the word is in the language of the automaton, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00880">880</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00897">897</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2073,7 +2075,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the language is empty, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00669">669</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00686">686</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2104,7 +2106,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <dl class="deprecated"><dt><b><a class="el" href="deprecated.html#_deprecated000004">Deprecated</a></b></dt><dd>Kept for source compatibility; the emptiness check no longer uses Tarjan's SCC discovery. Call <code><a class="el" href="#afbf14c77ba56ae2ee696d17a5f2510bc" title="Check whether the language of NFA is empty.">is_lang_empty()</a></code> instead. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>Language empty &lt;-&gt; True </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00678">678</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00695">695</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2491,7 +2493,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given state over the given symbol. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00656">656</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00673">673</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2538,7 +2540,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given state over the given symbol. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00643">643</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00660">660</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2911,7 +2913,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <li><code><a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828" title="The conversion time: a regex for a program to read.">RegexPrintMode::Fast</a></code> converts as fast as possible, for a regex read by a program.</li>
 <li><code><a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552a4b8123df4e2b3456270c11394adf7607" title="The length and the legibility of the regex: a regex for a human to read. Takes longer.">RegexPrintMode::Readable</a></code> looks for a short, legible regex, for a regex read by a human: it converts several automata of the same language (the reduced one, the minimal deterministic one, and the minimal one deterministic backwards) in several elimination orders, simplifies the regexes algebraically, and prints the shortest one, which is never longer than the regex of <code><a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828" title="The conversion time: a regex for a program to read.">RegexPrintMode::Fast</a></code>. Running these additional conversions takes considerably longer than <code><a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828" title="The conversion time: a regex for a program to read.">RegexPrintMode::Fast</a></code>.</li>
 </ul>
-<p>The length of the regex is exponential in the number of states in the worst case, in both modes.</p>
+<p>The length of the regex is exponential in the number of states in the worst case, in both modes. Construction limits edge pairs and regex construction requests to two million combined per phase. If readable search exhausts its budget, the fast candidate is used. Neither budget bounds wall-clock time or process memory.</p>
 <p>The regex is written in the syntax <a class="el" href="namespacemata_1_1nfa_1_1builder.html#a4cdacec67845a18d402738db9aa20217" title="Create NFA from regex.">mata::nfa::builder::create_from_regex()</a> reads (RE2), restricted to characters, escapes ('\n', '\x41', '\x{17F}'), character classes ('[a-c]'), groups, '|', '*', '+', '?', and counted repetitions ('{2}', '{2,}', '{2,5}'). The empty word alone is '()', and the empty language is the empty character class '[^\s\S]'.</p>
 <p>A symbol is the Unicode scalar value of its value, so it has to be at most 0x10FFFF and must not be in the surrogate range 0xD800 to 0xDFFF. With symbols up to 0xFF, reading the regex back gives the same language; with larger ones, reading it back with <code><a class="el" href="re2parser_8hh.html#a2b0bc3d01afe63513db0197f4105c808a81f91ccd37ce1d232cbfc1520374319d">Encoding::Utf8</a></code> gives the language encoded in UTF-8. With an alphabet, a symbol is the character its name consists of instead. <code>EPSILON</code> is the empty word.</p>
 <dl class="params"><dt>Parameters</dt><dd>
@@ -2925,6 +2927,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
     <tr><td class="paramname">std::invalid_argument</td><td>If a symbol is larger than 0x10FFFF or a surrogate, or its name in the alphabet is not a single character encoded in UTF-8. </td></tr>
+    <tr><td class="paramname">std::length_error</td><td>If fast construction exhausts its budget or the output exceeds 64 MiB. </td></tr>
   </table>
   </dd>
 </dl>
@@ -2966,6 +2969,37 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
   </table>
   </dd>
 </dl>
+
+</div>
+</div>
+<a id="aac09fb34ae093767d42b5c061a936f71" name="aac09fb34ae093767d42b5c061a936f71"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aac09fb34ae093767d42b5c061a936f71">&#9670;&#160;</a></span>print_to_smtlib_regex()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string print_to_smtlib_regex </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552">RegexPrintMode</a></td>          <td class="paramname"><span class="paramname"><em>mode</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828">RegexPrintMode::Fast</a></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *</td>          <td class="paramname"><span class="paramname"><em>alphabet</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;) const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Prints the language as an SMT-LIB 2.7 UnicodeStrings regular expression term. </p>
+<p><a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4" title="A symbol used by an automaton.">Symbol</a> and alphabet interpretation is the same as for <a class="el" href="#ab2241043024ec1ee1b0ad8dfa7176488" title="Prints the language of the automaton as a regular expression.">print_to_regex()</a>, except that characters above U+2FFFF cannot be represented by SMT-LIB 2.7 and are rejected. Surrogates are also rejected. Readable selects using RE2 length estimates, not the length of the resulting SMT-LIB term. </p><dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>If a used symbol or name cannot be represented. </td></tr>
+    <tr><td class="paramname">std::length_error</td><td>If fast construction exhausts its budget or the output exceeds 64 MiB. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#ab2241043024ec1ee1b0ad8dfa7176488" title="Prints the language of the automaton as a regular expression.">print_to_regex(RegexPrintMode, const Alphabet*) const</a> </dd></dl>
 
 </div>
 </div>
@@ -3077,7 +3111,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of all reachable states after reading the word. Note: This returns all reachable states, not just final states. Use <a class="el" href="#ab5e3e1794ae760fe801178b6910b36dc" title="Check whether a run over the word (or its prefix) is in the language of an automaton.">is_in_lang()</a> if you need to check language membership, or intersect the result with final states manually if needed. Note: The returned set is empty if the word cannot be read. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00834">834</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00851">851</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -3141,7 +3175,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The reachable state after reading the word or std::nullopt if the word cannot be read. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00858">858</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00875">875</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>

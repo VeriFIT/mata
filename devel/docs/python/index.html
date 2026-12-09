@@ -1422,6 +1422,20 @@ Single-symbol edges retain the scalar ‘symbol’ attribute for compatibility.<
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="libmata.nfa.nfa.Nfa.to_smtlib_regex_str">
+<span class="sig-name descname"><span class="pre">to_smtlib_regex_str</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">RegexPrintMode.Fast</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Alphabet</span> <span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#libmata.nfa.nfa.Nfa.to_smtlib_regex_str" title="Link to this definition">¶</a></dt>
+<dd><p>Return the automaton’s language as an SMT-LIB regular expression term.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>mode</strong> (<a class="reference internal" href="#libmata.nfa.nfa.RegexPrintMode" title="libmata.nfa.nfa.RegexPrintMode"><em>RegexPrintMode</em></a>) – <cite>Fast</cite> to optimize conversion speed, <cite>Readable</cite> to optimize readability.</p></li>
+<li><p><strong>alphabet</strong> (<em>alph.Alphabet</em>) – Alphabet to name symbols with; the automaton’s own alphabet when <cite>None</cite>.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="libmata.nfa.nfa.Nfa.transitions_as_arrays">
 <span class="sig-name descname"><span class="pre">transitions_as_arrays</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#libmata.nfa.nfa.Nfa.transitions_as_arrays" title="Link to this definition">¶</a></dt>
 <dd><p>Export all transitions as three parallel <cite>array(‘q’)</cite> arrays: sources, symbols, targets.</p>
@@ -4613,6 +4627,7 @@ first states corresponding to a equivalence class?</p>
 <li><a class="reference internal" href="#libmata.nfa.nfa.Nfa.to_mata_str"><code class="docutils literal notranslate"><span class="pre">Nfa.to_mata_str()</span></code></a></li>
 <li><a class="reference internal" href="#libmata.nfa.nfa.Nfa.to_networkx_graph"><code class="docutils literal notranslate"><span class="pre">Nfa.to_networkx_graph()</span></code></a></li>
 <li><a class="reference internal" href="#libmata.nfa.nfa.Nfa.to_regex_str"><code class="docutils literal notranslate"><span class="pre">Nfa.to_regex_str()</span></code></a></li>
+<li><a class="reference internal" href="#libmata.nfa.nfa.Nfa.to_smtlib_regex_str"><code class="docutils literal notranslate"><span class="pre">Nfa.to_smtlib_regex_str()</span></code></a></li>
 <li><a class="reference internal" href="#libmata.nfa.nfa.Nfa.transitions_as_arrays"><code class="docutils literal notranslate"><span class="pre">Nfa.transitions_as_arrays()</span></code></a></li>
 <li><a class="reference internal" href="#libmata.nfa.nfa.Nfa.trim"><code class="docutils literal notranslate"><span class="pre">Nfa.trim()</span></code></a></li>
 <li><a class="reference internal" href="#libmata.nfa.nfa.Nfa.trim_with_state_map"><code class="docutils literal notranslate"><span class="pre">Nfa.trim_with_state_map()</span></code></a></li>

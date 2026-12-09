@@ -1,5 +1,7 @@
 var NAVTREEINDEX18 =
 {
+"namespacemata_1_1nfa_1_1algorithms.html#a6f467abfafe5ac888f195fed5c9d332b":[12,0,0,3,0,11],
+"namespacemata_1_1nfa_1_1algorithms.html#a7e618906ce9a76a441b2101376ad4fe3":[12,0,0,3,0,10],
 "namespacemata_1_1nfa_1_1algorithms.html#a8e534484d9292c9ba9f1ccdfa6a47365":[12,0,0,3,0,21],
 "namespacemata_1_1nfa_1_1algorithms.html#a8eed76d4bb8c227859d720d5af94fce7":[12,0,0,3,0,13],
 "namespacemata_1_1nfa_1_1algorithms.html#a8f5246b163ac8bd35f6ed29bd2c8ec45":[12,0,0,3,0,5],
@@ -247,7 +249,5 @@ var NAVTREEINDEX18 =
 "namespacemata_1_1posts_1_1internal.html":[12,0,0,1,0],
 "namespacemata_1_1posts_1_1internal.html#a441d84e2d096bae268b74623525d15f9":[12,0,0,1,0,10],
 "namespacemata_1_1ta.html":[12,0,0,6],
-"namespacemata_1_1ta.html#a010c57f3a80561142b6dd66c4d5ed6c6":[12,0,0,6,11],
-"namespacemata_1_1ta.html#a0314c4e3727110b7543f6befde270a07":[12,0,0,6,16],
-"namespacemata_1_1ta.html#a0314c4e3727110b7543f6befde270a07a021f1340f5979a4f4f9642940221ad53":[12,0,0,6,16,0]
+"namespacemata_1_1ta.html#a010c57f3a80561142b6dd66c4d5ed6c6":[12,0,0,6,11]
 };
