@@ -312,9 +312,8 @@ impl Nodes {
 		let mut renaming: FxHashMap<Var, Var> = FxHashMap::default();
 
 		for (&source, &image) in sources.iter().zip(&images) {
-			if self.bools.contains(&source) != self.bools.contains(&image)
-				|| *renaming.entry(source).or_insert(image) != image
-			{
+			let mapped = *renaming.entry(source).or_insert(image);
+			if mapped != image || self.is_bool(source) != self.is_bool(image) {
 				return false;
 			}
 		}
@@ -669,7 +668,7 @@ impl Nodes {
 	}
 
 	/// `id`, or its negation if `value` is false.
-	fn equal_to(&mut self, id: NodeId, value: bool) -> NodeId {
+	pub(crate) fn equal_to(&mut self, id: NodeId, value: bool) -> NodeId {
 		if value { id } else { self.not(id) }
 	}
 

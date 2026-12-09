@@ -35,11 +35,9 @@ impl Simplifier<'_> {
 			}
 
 			let mut conjuncts = vec![conjunct];
-			let (joined, apart): (Vec<Block>, Vec<Block>) = components
-				.into_iter()
-				.partition(|component| !component.vars.is_disjoint(&vars));
-
-			components = apart;
+			let joined: Vec<Block> = components
+				.extract_if(.., |component| !component.vars.is_disjoint(&vars))
+				.collect();
 
 			for component in joined {
 				vars.extend(component.vars);

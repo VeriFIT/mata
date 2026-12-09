@@ -1,5 +1,6 @@
 //! Linear integer arithmetic, against known answers, brute force and enumeration.
 
+use std::fmt;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
@@ -9,6 +10,7 @@ use mata_logic::lia::{
 	Answer, Assignment, BoolVar, Cmp, Expr, IntTerm, IntVar, Lia, Reason, Value, Variable,
 };
 use rand::rngs::StdRng;
+use rand::seq::IndexedRandom;
 use rand::{RngExt, SeedableRng};
 
 fn model(answer: Answer) -> Assignment {
@@ -55,8 +57,7 @@ fn parity() -> Result<(), Error> {
 #[test]
 fn coins_from_eight() -> Result<(), Error> {
 	let mut lia = Lia::new();
-	let (n, claim) = coins(&mut lia, 8)?;
-	let every = lia.forall([n], claim)?;
+	let every = every_payable(&mut lia, 8)?;
 	assert_eq!(lia.counterexample(every, &Options::new())?, Answer::Unsat);
 
 	let (n, claim) = coins(&mut lia, 7)?;
@@ -225,8 +226,7 @@ fn errors() -> Result<(), Error> {
 #[test]
 fn unknown() -> Result<(), Error> {
 	let mut lia = Lia::new();
-	let (n, claim) = coins(&mut lia, 8)?;
-	let every = lia.forall([n], claim)?;
+	let every = every_payable(&mut lia, 8)?;
 	let options = Options::new().max_states(1);
 	assert_eq!(
 		lia.counterexample(every, &options)?,
@@ -1244,8 +1244,7 @@ fn bool_tapes() -> Result<(), Error> {
 #[test]
 fn bool_instances() -> Result<(), Error> {
 	let mut lia = Lia::new();
-	let (n, from_seven) = coins(&mut lia, 7)?;
-	let all_payable = lia.forall([n], from_seven)?;
+	let all_payable = every_payable(&mut lia, 7)?;
 	let p = lia.bool("p");
 	let q = lia.bool("q");
 	let p_holds = lia.holds(p);
@@ -1444,7 +1443,7 @@ struct Scope {
 }
 
 /// Values of the integer and the Bool variables.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 struct Point {
 	ints: [i128; VARS],
 	bools: [bool; BOOLS],
@@ -1547,16 +1546,16 @@ impl Tree {
 		match kind {
 			0 if kinds.divisions => Tree::Divided {
 				coefficients: (0..ints).map(|_| rng.random_range(-3..=3)).collect(),
-				divisor: DIVISORS[rng.random_range(0..DIVISORS.len())],
+				divisor: *DIVISORS.choose(rng).expect("divisors"),
 				remainder: rng.random_bool(0.5),
-				cmp: CMPS[rng.random_range(0..6)],
+				cmp: *CMPS.choose(rng).expect("comparisons"),
 				constant: rng.random_range(-4..=4),
 			},
 			0 => {
 				let coefficients = (0..ints).map(|_| rng.random_range(-3..=3)).collect();
 				Tree::Compare(
 					coefficients,
-					CMPS[rng.random_range(0..6)],
+					*CMPS.choose(rng).expect("comparisons"),
 					rng.random_range(-4..=4),
 				)
 			}
@@ -1839,22 +1838,14 @@ impl Tree {
 			}
 		}
 	}
+}
 
-	/// The formula in SMT-LIB, the variables named `x0` and up.
-	fn smtlib(&self) -> String {
-		let term = |coefficients: &[i128]| {
-			let products: Vec<String> = coefficients
-				.iter()
-				.enumerate()
-				.map(|(index, &a)| format!("(* {} x{index})", numeral(a)))
-				.collect();
-
-			format!("(+ 0 {})", products.join(" "))
-		};
-
+/// The formula in SMT-LIB, the variables named `x0` and up.
+impl fmt::Display for Tree {
+	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
 		match self {
 			Tree::Compare(coefficients, cmp, constant) => {
-				smtlib_compare(&term(coefficients), *cmp, *constant)
+				write!(f, "{}", Compare(&Sum(coefficients), *cmp, *constant))
 			}
 			Tree::Divided {
 				coefficients,
@@ -1864,18 +1855,18 @@ impl Tree {
 				constant,
 			} => {
 				let op = if *remainder { "mod" } else { "div" };
-				let part = format!("({op} {} {})", term(coefficients), numeral(*divisor));
+				let part = format!("({op} {} {})", Sum(coefficients), Numeral(*divisor));
 
-				smtlib_compare(&part, *cmp, *constant)
+				write!(f, "{}", Compare(&part, *cmp, *constant))
 			}
 			Tree::Congruent(coefficients, constant, modulus) => {
-				let difference = format!("(- {} {})", term(coefficients), numeral(*constant));
+				let difference = format!("(- {} {})", Sum(coefficients), Numeral(*constant));
 				match modulus {
-					0 => format!("(= {difference} 0)"),
-					modulus => format!("(= (mod {difference} {modulus}) 0)"),
+					0 => write!(f, "(= {difference} 0)"),
+					modulus => write!(f, "(= (mod {difference} {modulus}) 0)"),
 				}
 			}
-			Tree::Not(inner) => format!("(not {})", inner.smtlib()),
+			Tree::Not(inner) => write!(f, "(not {inner})"),
 			Tree::And(operands) | Tree::Or(operands) => {
 				let op = if matches!(self, Tree::And(_)) {
 					"and"
@@ -1883,25 +1874,76 @@ impl Tree {
 					"or"
 				};
 
-				let operands: Vec<String> = operands.iter().map(Tree::smtlib).collect();
+				write!(f, "({op} ")?;
+				for (index, operand) in operands.iter().enumerate() {
+					let separator = if index == 0 { "" } else { " " };
+					write!(f, "{separator}{operand}")?;
+				}
 
-				format!("({op} {})", operands.join(" "))
+				write!(f, ")")
 			}
-			Tree::Implies(lhs, rhs) => format!("(=> {} {})", lhs.smtlib(), rhs.smtlib()),
-			Tree::Iff(lhs, rhs) => format!("(= {} {})", lhs.smtlib(), rhs.smtlib()),
+			Tree::Implies(lhs, rhs) => write!(f, "(=> {lhs} {rhs})"),
+			Tree::Iff(lhs, rhs) => write!(f, "(= {lhs} {rhs})"),
 			Tree::Ite(condition, then, otherwise) => {
-				format!(
-					"(ite {} {} {})",
-					condition.smtlib(),
-					then.smtlib(),
-					otherwise.smtlib()
-				)
+				write!(f, "(ite {condition} {then} {otherwise})")
 			}
-			Tree::Exists(var, body) => format!("(exists ((x{var} Int)) {})", body.smtlib()),
-			Tree::Forall(var, body) => format!("(forall ((x{var} Int)) {})", body.smtlib()),
-			Tree::Bool(var) => format!("p{var}"),
-			Tree::BoolExists(var, body) => format!("(exists ((p{var} Bool)) {})", body.smtlib()),
-			Tree::BoolForall(var, body) => format!("(forall ((p{var} Bool)) {})", body.smtlib()),
+			Tree::Exists(var, body) => write!(f, "(exists ((x{var} Int)) {body})"),
+			Tree::Forall(var, body) => write!(f, "(forall ((x{var} Int)) {body})"),
+			Tree::Bool(var) => write!(f, "p{var}"),
+			Tree::BoolExists(var, body) => write!(f, "(exists ((p{var} Bool)) {body})"),
+			Tree::BoolForall(var, body) => write!(f, "(forall ((p{var} Bool)) {body})"),
+		}
+	}
+}
+
+/// `(+ 0 a_0*x0 ...)` in SMT-LIB.
+struct Sum<'a>(&'a [i128]);
+
+impl fmt::Display for Sum<'_> {
+	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+		write!(f, "(+ 0 ")?;
+		for (index, &a) in self.0.iter().enumerate() {
+			let separator = if index == 0 { "" } else { " " };
+			write!(f, "{separator}(* {} x{index})", Numeral(a))?;
+		}
+
+		write!(f, ")")
+	}
+}
+
+/// `lhs cmp constant` in SMT-LIB.
+struct Compare<'a, T>(&'a T, Cmp, i128);
+
+impl<T: fmt::Display> fmt::Display for Compare<'_, T> {
+	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+		let Compare(lhs, cmp, constant) = self;
+
+		let (op, negated) = match cmp {
+			Cmp::Eq => ("=", false),
+			Cmp::Ne => ("=", true),
+			Cmp::Le => ("<=", false),
+			Cmp::Lt => ("<", false),
+			Cmp::Ge => (">=", false),
+			Cmp::Gt => (">", false),
+		};
+
+		if negated {
+			write!(f, "(not ({op} {lhs} {}))", Numeral(*constant))
+		} else {
+			write!(f, "({op} {lhs} {})", Numeral(*constant))
+		}
+	}
+}
+
+/// An integer in SMT-LIB, which has no negative literals.
+struct Numeral(i128);
+
+impl fmt::Display for Numeral {
+	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+		if self.0 < 0 {
+			write!(f, "(- {})", self.0.unsigned_abs())
+		} else {
+			write!(f, "{}", self.0)
 		}
 	}
 }
@@ -1917,40 +1959,10 @@ fn is_related(lhs: i128, cmp: Cmp, rhs: i128) -> bool {
 	}
 }
 
-fn smtlib_compare(lhs: &str, cmp: Cmp, constant: i128) -> String {
-	let (op, negated) = match cmp {
-		Cmp::Eq => ("=", false),
-		Cmp::Ne => ("=", true),
-		Cmp::Le => ("<=", false),
-		Cmp::Lt => ("<", false),
-		Cmp::Ge => (">=", false),
-		Cmp::Gt => (">", false),
-	};
-
-	let atom = format!("({op} {lhs} {})", numeral(constant));
-
-	if negated {
-		format!("(not {atom})")
-	} else {
-		atom
-	}
-}
-
-fn numeral(value: i128) -> String {
-	if value < 0 {
-		format!("(- {})", value.unsigned_abs())
-	} else {
-		value.to_string()
-	}
-}
-
 /// The values of the free variables in `model`, 0 and false for those it leaves
 /// out.
 fn free_values(model: &Assignment, vars: &Vars) -> Point {
-	let mut point = Point {
-		ints: [0; VARS],
-		bools: [false; BOOLS],
-	};
+	let mut point = Point::default();
 
 	point
 		.ints
@@ -2005,10 +2017,7 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 	}
 
 	for _ in 0..4 {
-		let mut point = Point {
-			ints: [0; VARS],
-			bools: [false; BOOLS],
-		};
+		let mut point = Point::default();
 
 		for value in &mut point.ints[..FREE] {
 			*value = rng.random_range(-BOUND..=BOUND);
@@ -2210,17 +2219,17 @@ fn random_propositional() -> Result<(), Error> {
 		let expr = tree.build(&mut lia, &vars, true)?;
 
 		let mut points = (0..1 << BOOLS).map(|bits| Point {
-			ints: [0; VARS],
 			bools: std::array::from_fn(|index| bits >> index & 1 == 1),
+			..Point::default()
 		});
 
 		match lia.check(expr, &Options::new())? {
 			Answer::Sat(model) => {
 				let mut point = Point {
-					ints: [0; VARS],
 					bools: std::array::from_fn(|index| {
 						model.get_bool(vars.bools[index]).unwrap_or(false)
 					}),
+					..Point::default()
 				};
 
 				assert!(tree.is_true(&mut point), "{tree:?} {model}");
@@ -2292,7 +2301,7 @@ fn against_z3(seed: u64, kinds: Kinds) -> Result<(), Error> {
 			.collect::<Vec<String>>()
 			.join(" ");
 
-		let script = format!("{declarations}(assert {})(check-sat)", tree.smtlib());
+		let script = format!("{declarations}(assert {tree})(check-sat)");
 		let mut z3 = Command::new("z3")
 			.args(["-smt2", "-T:20", "-in"])
 			.stdin(Stdio::piped())

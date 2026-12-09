@@ -76,6 +76,13 @@ struct Block {
 	conjuncts: Vec<NodeId>,
 }
 
+/// A node that holds positively if `positive`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Signed {
+	id: NodeId,
+	positive: bool,
+}
+
 /// A block `quantifier vars. body` and what the rules made of it.
 struct Rewritten {
 	vars: Box<[Var]>,
@@ -393,12 +400,7 @@ impl<'a> Simplifier<'a> {
 		};
 
 		let free = self.free(body);
-		let vars: Box<[Var]> = block
-			.vars
-			.iter()
-			.copied()
-			.filter(|var| free.contains(var))
-			.collect();
+		let vars: Box<[Var]> = block.vars.intersection(free).copied().collect();
 
 		self.nodes.quantifier(quantifier, vars, body)
 	}
@@ -506,7 +508,13 @@ impl<'a> Simplifier<'a> {
 					continue;
 				};
 
-				if let Some(conjuncts) = self.substituted(block, index, var, &term) {
+				let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
+				let conjuncts =
+					self.rewritten(block, Some(index), var, &captured, |nodes, conjunct| {
+						nodes.substitute(conjunct, var, &term)
+					});
+
+				if let Some(conjuncts) = conjuncts {
 					block.conjuncts = conjuncts;
 					block.vars.remove(&var);
 					recipes.push(Recipe::Term { var, term });
@@ -517,39 +525,6 @@ impl<'a> Simplifier<'a> {
 		}
 
 		false
-	}
-
-	/// The conjuncts of `block` but the one at `skip`, with `term` in place of
-	/// `var`, or `None` if a quantifier would capture a variable or an atom
-	/// overflows or gets too wide.
-	fn substituted(
-		&mut self,
-		block: &Block,
-		skip: usize,
-		var: Var,
-		term: &Linear,
-	) -> Option<Vec<NodeId>> {
-		let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
-		let mut conjuncts = Vec::with_capacity(block.conjuncts.len());
-
-		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
-			if index == skip {
-				continue;
-			}
-
-			if !self.free(conjunct).contains(&var) {
-				conjuncts.push(conjunct);
-				continue;
-			}
-
-			if self.nodes.is_capturing(conjunct, &captured) {
-				return None;
-			}
-
-			conjuncts.push(self.nodes.substitute(conjunct, var, term)?);
-		}
-
-		Some(self.conjuncts(&conjuncts))
 	}
 
 	/// Projects away the variables of `block` that only one atom among the
@@ -687,8 +662,8 @@ impl<'a> Simplifier<'a> {
 	/// Removes a Bool variable of `block` that a literal or a definition among
 	/// the conjuncts fixes, or that occurs in one polarity only.
 	fn bools(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
-		for index in 0..block.conjuncts.len() {
-			let Some((var, formula)) = self.definition(block, block.conjuncts[index]) else {
+		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
+			let Some((var, formula)) = self.definition(block, conjunct) else {
 				continue;
 			};
 
@@ -783,6 +758,23 @@ impl<'a> Simplifier<'a> {
 		formula: NodeId,
 	) -> Option<Vec<NodeId>> {
 		let captured = self.free(formula).clone();
+
+		self.rewritten(block, skip, var, &captured, |nodes, conjunct| {
+			Some(nodes.replace(conjunct, var, formula))
+		})
+	}
+
+	/// The conjuncts of `block` but the one at `skip`, each that reads `var`
+	/// rewritten by `rewrite`, or `None` if a quantifier in one binds a variable
+	/// of `captured` or `rewrite` fails.
+	fn rewritten(
+		&mut self,
+		block: &Block,
+		skip: Option<usize>,
+		var: Var,
+		captured: &BTreeSet<Var>,
+		mut rewrite: impl FnMut(&mut Nodes, NodeId) -> Option<NodeId>,
+	) -> Option<Vec<NodeId>> {
 		let mut conjuncts = Vec::with_capacity(block.conjuncts.len());
 
 		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
@@ -795,11 +787,11 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if self.nodes.is_capturing(conjunct, &captured) {
+			if self.nodes.is_capturing(conjunct, captured) {
 				return None;
 			}
 
-			conjuncts.push(self.nodes.replace(conjunct, var, formula));
+			conjuncts.push(rewrite(self.nodes, conjunct)?);
 		}
 
 		Some(self.conjuncts(&conjuncts))

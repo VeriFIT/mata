@@ -139,6 +139,7 @@ mod expr;
 mod linear;
 mod simplify;
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -1128,7 +1129,7 @@ impl Lia {
 		fixed: &FxHashMap<Var, i128>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
-		let node = if positive { id } else { self.nodes.not(id) };
+		let node = self.nodes.equal_to(id, positive);
 
 		if !self.nodes.is_quantified(id) {
 			let holds = self
@@ -1187,14 +1188,8 @@ impl Lia {
 			{
 				// A counterexample of the universal block is a witness of its
 				// negated body, with the free variables fixed.
-				let matrix = if positive { body } else { self.nodes.not(body) };
-				let outside = |var: Var| {
-					if vars.contains(&var) {
-						None
-					} else {
-						fixed.get(&var).copied()
-					}
-				};
+				let matrix = self.nodes.equal_to(body, positive);
+				let outside = |var: Var| fixed.get(&var).copied().filter(|_| !vars.contains(&var));
 				let Some(closed) = self.nodes.instantiate(matrix, &outside) else {
 					return self.decide(node, fixed, options);
 				};
@@ -1207,11 +1202,8 @@ impl Lia {
 				};
 
 				let instance = self.nodes.instantiate(matrix, &|var| {
-					if vars.contains(&var) {
-						Some(found.get(&var).copied().unwrap_or(0))
-					} else {
-						None
-					}
+					vars.contains(&var)
+						.then(|| found.get(&var).copied().unwrap_or(0))
 				});
 
 				let verdict = instance.map_or(Verdict::Fails, Verdict::Instance);
@@ -1266,7 +1258,7 @@ impl Lia {
 		};
 		let prop = builder.prop(&self.nodes, closed)?;
 
-		Ok(build::model(&self.logic, &prop, options)?.is_some())
+		build::model(&self.logic, &prop, options).map(|model| model.is_some())
 	}
 
 	/// The binding of `var` to `value`, which is 1 or 0 for a Bool.
@@ -1318,10 +1310,10 @@ struct Split {
 }
 
 /// The key with the largest count, the smallest key among equals.
-fn most<K: Ord>(counts: impl IntoIterator<Item = (K, usize)>) -> Option<K> {
+fn most<K: Ord + Copy>(counts: impl IntoIterator<Item = (K, usize)>) -> Option<K> {
 	counts
 		.into_iter()
-		.max_by(|(key, count), (other, other_count)| count.cmp(other_count).then(other.cmp(key)))
+		.min_by_key(|&(key, count)| (Reverse(count), key))
 		.map(|(key, _)| key)
 }
 
