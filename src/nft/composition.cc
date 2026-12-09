@@ -24,7 +24,6 @@
 #include "mata/nft/nft.hh"
 #include "mata/utils/assert.hh"
 #include "mata/utils/two-dimensional-map.hh"
-#include "nft-internal.hh"
 
 using namespace mata::utils;
 
