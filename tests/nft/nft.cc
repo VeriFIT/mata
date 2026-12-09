@@ -2016,6 +2016,26 @@ TEST_CASE("mata::nft naive inclusion keeps EPSILON among its complement symbols"
 	CHECK(!are_equivalent(ear, empty));
 }
 
+TEST_CASE("mata::nft naive inclusion reconstructs the counterexample in the smaller NFT") {
+	const Nft smaller{[&] {
+		Nft nft{Nft::with_levels(2, 4, {1}, {3})};
+		nft.levels.set({0, 0, 1, 0});
+		nft.delta.add(1, EPSILON, 2);
+		nft.delta.add(2, 'a', 3);
+		return nft;
+	}()};
+	const Nft empty{Nft::with_levels(2, 4, {0}, {3})};
+	Run cex;
+	REQUIRE_FALSE(algorithms::is_included_naive(smaller, empty, nullptr, &cex));
+	CHECK(cex.path == std::vector<State>{1, 2, 3});
+	CHECK(cex.word == Word{EPSILON, 'a'});
+	CHECK(smaller.is_in_lang(cex));
+	CHECK(!empty.is_in_lang(cex));
+	const auto [word, found]{smaller.get_word_for_path(cex)};
+	REQUIRE(found);
+	CHECK(word.word == cex.word);
+}
+
 TEST_CASE("mata::nft naive inclusion keeps DONT_CARE distinct from a synthesized EPSILON") {
 	// The bigger transducer carries a DONT_CARE letter and one unreachable EPSILON loop; with EPSILON added to the
 	//  complement alphabet, make_complete() would synthesize an EPSILON move on every state that misses it. The

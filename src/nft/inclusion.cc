@@ -5,6 +5,7 @@
 #include <functional>
 #include <limits>
 #include <queue>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -642,9 +643,30 @@ bool algorithms::is_included_naive(
 			? complement(bigger.unwind_jumps(symbols, jump_mode), complement_symbols)
 			: complement(bigger, complement_symbols)
 	};
-	const Nft nft_isect = intersection(smaller, bigger_cmpl, nullptr, jump_mode);
+	std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>> prod_map;
+	const Nft nft_isect = intersection(smaller, bigger_cmpl, cex != nullptr ? &prod_map : nullptr, jump_mode);
 
-	return nft_isect.is_lang_empty(cex);
+	const bool result = nft_isect.is_lang_empty(cex);
+	if (cex != nullptr && !result) {
+		std::unordered_map<State, State> nft_isect_state_to_smaller_state;
+		for (const auto& [states_orig, state_res] : prod_map) {
+			nft_isect_state_to_smaller_state[state_res] = states_orig.first;
+		}
+		// Product labels and intermediate waiting states need not form a word in smaller; use its own transitions.
+		Run smaller_cex;
+		smaller_cex.path.reserve(cex->path.size());
+		for (const State state : cex->path) {
+			const auto smaller_state{nft_isect_state_to_smaller_state.find(state)};
+			if (smaller_state == nft_isect_state_to_smaller_state.end()) { return result; }
+			smaller_cex.path.push_back(smaller_state->second);
+		}
+		auto [word, found]{smaller.get_word_for_path(smaller_cex)};
+		if (found) {
+			smaller_cex.word = std::move(word.word);
+			*cex = std::move(smaller_cex);
+		}
+	}
+	return result;
 } // is_included_naive }}}
 
 /// language inclusion check using Antichains
