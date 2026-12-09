@@ -325,7 +325,7 @@ impl Simplifier<'_> {
 		}
 
 		let rewritten = match &self.nodes[id] {
-			Node::Const(_) | Node::Quant { .. } => id,
+			Node::Const(_) | Node::Bool(_) | Node::Quant { .. } => id,
 			Node::Atom(_) => self.decided(id, &context.intervals),
 			&Node::Not(inner) => {
 				let inner = self.under(inner, context, memo);
@@ -645,7 +645,7 @@ impl Simplifier<'_> {
 		let both = |id| [true, false].map(|positive| Signed { id, positive });
 
 		match &self.nodes[signed.id] {
-			Node::Const(_) => {}
+			Node::Const(_) | Node::Bool(_) => {}
 			Node::Atom(atom) => occurrences.atom(atom, var, signed.positive),
 			&Node::Not(inner) => {
 				let inner = Signed {

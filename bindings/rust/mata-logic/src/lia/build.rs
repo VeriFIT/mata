@@ -6,8 +6,9 @@
 use mata_lazy::{Annotation, Heuristic, NodeKind, Options, Plan, PlanView, Policy};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::atom::{Atom, MAX_ATOM_VARS};
+use super::atom::{Atom, MAX_ATOM_VARS, Modulus, Normal, Relation};
 use super::expr::{Node, NodeId, Nodes, Quantifier};
+use super::linear::Linear;
 use crate::{Error, Logic, Model, Prop, Var};
 
 /// The most states of a complemented quantifier block that a query builds
@@ -148,6 +149,7 @@ impl Builder<'_> {
 		match &nodes[id] {
 			Node::Const(value) => self.logic.constant(*value == positive),
 			Node::Atom(atom) => self.atom(atom, polarity),
+			&Node::Bool(var) => self.atom(&truth(var), polarity),
 			Node::Not(inner) => Ok(self.get(*inner, !polarity)),
 			Node::And(operands) | Node::Or(operands) => {
 				let conjunction = matches!(nodes[id], Node::And(_)) == positive;
@@ -303,7 +305,7 @@ fn plan(view: &PlanView) -> Plan {
 /// The operands that building `id` under `polarity` needs, with their polarities.
 fn operands(nodes: &Nodes, id: NodeId, polarity: Polarity) -> Vec<(NodeId, Polarity)> {
 	match &nodes[id] {
-		Node::Const(_) | Node::Atom(_) => Vec::new(),
+		Node::Const(_) | Node::Atom(_) | Node::Bool(_) => Vec::new(),
 		Node::Not(inner) => vec![(*inner, !polarity)],
 		Node::And(operands) | Node::Or(operands) => operands
 			.iter()
@@ -325,6 +327,26 @@ fn operands(nodes: &Nodes, id: NodeId, polarity: Polarity) -> Vec<(NodeId, Polar
 			quantifier, body, ..
 		} => vec![(*body, body_polarity(*quantifier))],
 	}
+}
+
+/// The atom over the tape of the Bool `var` that holds where it is true, `var`
+/// odd, so that an automaton reads the value off the first letter.
+pub(crate) fn truth(var: Var) -> Atom {
+	let linear = Linear::from(var)
+		.checked_add(&Linear::from(-1))
+		.expect("small numbers");
+
+	let modulus = Modulus::new(2).expect("2 is a modulus");
+
+	match Atom::normalize(&linear, Relation::Cong(modulus)) {
+		Some(Normal::Atom(atom)) => atom,
+		_ => unreachable!("an atom over one variable"),
+	}
+}
+
+/// Whether the word `bits` of a Bool variable, low bit first, means true.
+pub(crate) fn decode_truth(bits: &[bool]) -> bool {
+	bits.first() == Some(&true)
 }
 
 /// The polarity of a quantifier body, as `forall x. p` is `not exists x. not p`.
