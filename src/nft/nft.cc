@@ -683,7 +683,10 @@ void Nft::unwind_jumps_inplace(const OrdVector<Symbol>& dont_care_symbol_replace
 					}
 
 					// Links 1 to n-1 connecting inner states.
-					const Symbol inner_symbol{jump_mode == JumpMode::AppendDontCares ? DONT_CARE : symbol};
+					// EPSILON reads as EPSILON on every level even under AppendDontCares.
+					const Symbol inner_symbol{
+						jump_mode == JumpMode::AppendDontCares && symbol != EPSILON ? DONT_CARE : symbol
+					};
 					for (Level inner_trg_lvl = src_lvl + 2,
 							   pre_trg_lvl = (trg_lvl == 0) ? (num_of_levels - 1) : (trg_lvl - 1);
 						 inner_trg_lvl - 1 < pre_trg_lvl; ++inner_trg_lvl) {
@@ -902,8 +905,16 @@ StateSet Nft::post(
 					if (are_we_jumping_over_the_symbol_level) {
 						// We need to match the symbol based on the jump_mode.
 						// DONT_CARE does not match EPSILON.
-						if ((jump_mode == JumpMode::AppendDontCares && symbol != EPSILON) ||
-							(jump_mode == JumpMode::RepeatSymbol && is_symbol_match)) {
+						const Symbol crossed_symbol{
+							transition_symbol == EPSILON || jump_mode == JumpMode::RepeatSymbol ? transition_symbol
+																								: DONT_CARE
+						};
+						const bool crossed_epsilon{symbol == EPSILON || crossed_symbol == EPSILON};
+						const bool crossed_match{
+							symbol == crossed_symbol ||
+							((symbol == DONT_CARE || crossed_symbol == DONT_CARE) && !crossed_epsilon)
+						};
+						if (crossed_match) {
 							if (target_level == 0) {
 								result.insert(target);
 							} else if (!used_nonzero_states.contains(target)) {
@@ -1239,10 +1250,10 @@ StateSet search_by_words(const Nft& nft, const PostQuery& query, Positions& posi
 				// whole span is known to be readable, so a mismatching transition costs nothing more.
 				bool consumed{true};
 				for (size_t used{first_used}; used < last_used; ++used) {
-					const Symbol expected =
-						(query.used_levels[used] == current_level || query.jump_mode != JumpMode::AppendDontCares)
-							? transition_symbol
-							: DONT_CARE;
+					const Symbol expected = (transition_symbol == EPSILON || query.used_levels[used] == current_level ||
+											 query.jump_mode != JumpMode::AppendDontCares)
+												? transition_symbol
+												: DONT_CARE;
 					const Word& word{*query.used_words[used]};
 					if (current_positions[used] >= word.size() ||
 						!symbols_match(expected, word[current_positions[used]])) {

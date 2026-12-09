@@ -230,7 +230,7 @@ class LazyUnwinding {
 		Link link{.length = 1, .first = symbol, .rest = symbol};
 		if (diff > 1) {
 			link.length = diff;
-			if (jump_mode_ == JumpMode::AppendDontCares) { link.rest = DONT_CARE; }
+			if (jump_mode_ == JumpMode::AppendDontCares && symbol != EPSILON) { link.rest = DONT_CARE; }
 		}
 		const bool reads_nothing{
 			symbols_.empty() && has_wildcard_ &&

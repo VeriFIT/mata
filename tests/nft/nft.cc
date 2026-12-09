@@ -5578,7 +5578,8 @@ TEST_CASE("mata::nft::project_out() keeps a useful path through projected states
 			CHECK(!actual.is_lang_empty());
 			Nft expected{Nft::with_levels({1, {0, 0}}, 2, {0}, {0, 1})};
 			expected.delta.add(0, 11, 1);
-			expected.delta.add(1, jump_mode == JumpMode::AppendDontCares ? DONT_CARE : EPSILON, 1);
+			// EPSILON on a projected jump stays EPSILON in both modes.
+			expected.delta.add(1, EPSILON, 1);
 			CHECK(are_equivalent(actual, expected, jump_mode));
 		}
 	}
@@ -7612,8 +7613,27 @@ TEST_CASE("mata::nft::Nft::wind_jumps()") {
 		CHECK(repeated.delta.num_of_transitions() == 2);
 	}
 
-	SECTION("an EPSILON transition keeps reading the DONT_CARE after it under AppendDontCares") {
-		// An EPSILON jump reads nothing on every level it spans, so it cannot stand for EPSILON followed by DONT_CARE.
+	SECTION("an EPSILON jump reads EPSILON on every level under AppendDontCares") {
+		// It is the compact way to change state without reading anything, on every tape and over every level.
+		Nft jump{Nft::with_levels({3, {0, 0}}, 2, {0}, {1})};
+		jump.delta.add(0, EPSILON, 1);
+		const Nft unwound{jump.unwind_jumps({DONT_CARE}, JumpMode::AppendDontCares)};
+		CHECK(are_equivalent(unwound, jump, JumpMode::AppendDontCares));
+		CHECK(unwound.contains_jump_transitions() == false);
+		for (const auto& post : unwound.delta) {
+			for (const auto& symbol_post : post) { CHECK(symbol_post.symbol == EPSILON); }
+		}
+		for (const Nft* const automaton : std::initializer_list<const Nft*>{&jump, &unwound}) {
+			CHECK(automaton->is_in_lang_by_levels({Word{}, Word{}, Word{}}, false, JumpMode::AppendDontCares));
+			CHECK(!automaton->is_in_lang_by_levels({Word{}, Word{'a'}, Word{'b'}}, false, JumpMode::AppendDontCares));
+			CHECK(!automaton->is_in_lang_by_levels({Word{}, Word{}, Word{'b'}}, false, JumpMode::AppendDontCares));
+			CHECK(automaton->is_in_lang_prefix_by_levels({Word{}, Word{'a'}, Word{}}, JumpMode::AppendDontCares));
+		}
+		CHECK(jump.is_in_lang_by_levels({Word{}, Word{}, Word{}}, false, JumpMode::RepeatSymbol));
+	}
+
+	SECTION("EPSILON followed by DONT_CARE never winds into one EPSILON jump under AppendDontCares") {
+		// The chain reads a symbol on level 1, but an EPSILON jump reads EPSILON everywhere.
 		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
 		nft.delta.add(0, EPSILON, 1);
 		nft.delta.add(1, DONT_CARE, 2);
@@ -7624,6 +7644,27 @@ TEST_CASE("mata::nft::Nft::wind_jumps()") {
 			CHECK(automaton->is_in_lang_by_levels({Word{}, Word{'a'}}, false, JumpMode::AppendDontCares));
 			CHECK(!automaton->is_in_lang_by_levels({Word{}, Word{}}, false, JumpMode::AppendDontCares));
 		}
+	}
+
+	SECTION("an EPSILON chain becomes one EPSILON jump under AppendDontCares") {
+		Nft nft{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		nft.delta.add(0, EPSILON, 1);
+		nft.delta.add(1, EPSILON, 2);
+		const Nft wound{nft.wind_jumps(JumpMode::AppendDontCares)};
+		CHECK(are_equivalent(wound, nft, JumpMode::AppendDontCares));
+		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+			CHECK(are_equivalent(wound, nft, jump_mode));
+			CHECK(wound.is_in_lang_by_levels({Word{}, Word{}}, false, jump_mode));
+			CHECK(nft.is_in_lang_by_levels({Word{}, Word{}}, false, jump_mode));
+		}
+	}
+
+	SECTION("a single-symbol post reads EPSILON on the crossed levels of an EPSILON jump") {
+		Nft jump{Nft::with_levels({3, {0, 0}}, 2, {0}, {1})};
+		jump.delta.add(0, EPSILON, 1);
+		CHECK(jump.post(StateSet{0}, 'a', 1, EpsilonClosureOpt::None, JumpMode::AppendDontCares) == StateSet{});
+		CHECK(jump.post(StateSet{0}, EPSILON, 1, EpsilonClosureOpt::None, JumpMode::AppendDontCares) == StateSet{1});
+		CHECK(jump.post(StateSet{0}, EPSILON, 1, EpsilonClosureOpt::None, JumpMode::RepeatSymbol) == StateSet{1});
 	}
 
 	SECTION("an EPSILON chain becomes one EPSILON jump under RepeatSymbol") {
