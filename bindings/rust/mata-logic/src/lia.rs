@@ -33,14 +33,41 @@
 //!
 //! An [`IntTerm`] is a linear term over [`IntVar`]s, built with `+`, `-` and `*`
 //! by a constant. A formula, an [`Expr`], compares two terms
-//! ([`compare`](Lia::compare), [`congruent`](Lia::congruent)) and combines
-//! formulas with the connectives and quantifiers of [`Lia`]. A term may also
-//! divide a term by a constant ([`rem_euclid`](Lia::rem_euclid),
-//! [`div_euclid`](Lia::div_euclid)), through variables that the solver defines
-//! and that no model shows. Quantifiers range over all integers. A variable is
-//! free in a formula unless a quantifier of it binds it; the same variable may be
-//! free in one formula and bound in another. The connectives and quantifiers nest
-//! at most 1000 deep, counting a long chain of `and` or `or` as a balanced tree.
+//! ([`compare`](Lia::compare), [`congruent`](Lia::congruent)), is a
+//! [`BoolVar`] ([`holds`](Lia::holds)), and combines formulas with the
+//! connectives and quantifiers of [`Lia`]. A term may also divide a term by a
+//! constant ([`rem_euclid`](Lia::rem_euclid), [`div_euclid`](Lia::div_euclid)),
+//! through variables that the solver defines and that no model shows. A
+//! quantifier binds integer and Boolean variables together, the integers ranging
+//! over all integers and the Booleans over both truth values. A variable is free
+//! in a formula unless a quantifier of it binds it; the same variable may be free
+//! in one formula and bound in another. The connectives and quantifiers nest at
+//! most 1000 deep, counting a long chain of `and` or `or` as a balanced tree.
+//!
+//! ```
+//! use mata_lazy::Options;
+//! use mata_logic::lia::{Answer, Cmp, Lia};
+//!
+//! // Whichever side b picks, x is at least 0 or at most 0, and zero says x = 0.
+//! let mut lia = Lia::new();
+//! let x = lia.int("x");
+//! let [b, zero] = ["b", "zero"].map(|name| lia.bool(name));
+//! let picks = lia.holds(b);
+//! let above = lia.compare(x, Cmp::Ge, 0)?;
+//! let below = lia.compare(x, Cmp::Le, 0)?;
+//! let side = lia.ite(picks, above, below)?;
+//! let both = lia.forall([b], side)?;
+//! let flag = lia.holds(zero);
+//! let is_zero = lia.compare(x, Cmp::Eq, 0)?;
+//! let named = lia.iff(flag, is_zero)?;
+//! let claim = lia.and([both, named])?;
+//! let Answer::Sat(model) = lia.check(claim, &Options::new())? else { panic!("satisfiable") };
+//! assert_eq!((model.get(x), model.get_bool(zero)), (Some(0), Some(true)));
+//! # Ok::<(), mata_logic::Error>(())
+//! ```
+//!
+//! A quantifier over both kinds takes [`Variable`]s, as in
+//! `lia.forall([Variable::from(x), Variable::from(b)], body)`.
 //!
 //! # Answers
 //!
@@ -69,7 +96,8 @@
 //! # Encoding
 //!
 //! An integer is a word of bits in two's complement, least significant bit first,
-//! and the variables are read in lock step, one tape each. An atom
+//! and the variables are read in lock step, one tape each. A Boolean is a tape
+//! whose first bit is its value. An atom
 //! `a_1*x_1 + ... + a_k*x_k <= c`, or `=`, `!=` or a congruence, is an automaton
 //! whose state is the constant that the bits not read yet must reach, so it reads
 //! `2^k` columns at each step. Negations are pushed into the atoms, and only
@@ -122,7 +150,65 @@ pub struct Expr {
 	node: NodeId,
 }
 
-/// Values of variables, displayed as `x = 3, y = -2`.
+/// A Boolean variable of a [`Lia`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct BoolVar(Var);
+
+impl From<BoolVar> for Var {
+	fn from(var: BoolVar) -> Var {
+		var.0
+	}
+}
+
+/// A variable of a [`Lia`] as quantifiers bind it, integer or Boolean.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Variable {
+	/// An integer variable.
+	Int(IntVar),
+	/// A Boolean variable.
+	Bool(BoolVar),
+}
+
+impl From<IntVar> for Variable {
+	fn from(var: IntVar) -> Variable {
+		Variable::Int(var)
+	}
+}
+
+impl From<BoolVar> for Variable {
+	fn from(var: BoolVar) -> Variable {
+		Variable::Bool(var)
+	}
+}
+
+impl From<Variable> for Var {
+	fn from(var: Variable) -> Var {
+		match var {
+			Variable::Int(var) => var.0,
+			Variable::Bool(var) => var.0,
+		}
+	}
+}
+
+/// The value of a variable in an [`Assignment`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Value {
+	/// The value of an integer variable.
+	Int(i128),
+	/// The value of a Boolean variable.
+	Bool(bool),
+}
+
+impl fmt::Display for Value {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match self {
+			Value::Int(value) => write!(f, "{value}"),
+			Value::Bool(value) => write!(f, "{value}"),
+		}
+	}
+}
+
+/// Values of variables, displayed as `x = 3, y = -2, b = true`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Assignment {
 	values: Vec<Binding>,
@@ -131,26 +217,43 @@ pub struct Assignment {
 /// The value of one variable of an [`Assignment`].
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Binding {
-	var: IntVar,
+	var: Variable,
 	name: String,
-	value: i128,
+	value: Value,
 }
 
 impl Assignment {
 	/// The value of `var`, or `None` if the assignment does not give it one.
 	#[must_use]
 	pub fn get(&self, var: IntVar) -> Option<i128> {
+		match self.value(Variable::Int(var))? {
+			Value::Int(value) => Some(value),
+			Value::Bool(_) => None,
+		}
+	}
+
+	/// The value of the Boolean `var`, or `None` if the assignment does not give
+	/// it one.
+	#[must_use]
+	pub fn get_bool(&self, var: BoolVar) -> Option<bool> {
+		match self.value(Variable::Bool(var))? {
+			Value::Bool(value) => Some(value),
+			Value::Int(_) => None,
+		}
+	}
+
+	/// The variables with their names and values, in the order they were made.
+	pub fn iter(&self) -> impl ExactSizeIterator<Item = (Variable, &str, Value)> {
+		self.values
+			.iter()
+			.map(|binding| (binding.var, binding.name.as_str(), binding.value))
+	}
+
+	fn value(&self, var: Variable) -> Option<Value> {
 		self.values
 			.iter()
 			.find(|binding| binding.var == var)
 			.map(|binding| binding.value)
-	}
-
-	/// The variables with their names and values, in the order they were made.
-	pub fn iter(&self) -> impl ExactSizeIterator<Item = (IntVar, &str, i128)> {
-		self.values
-			.iter()
-			.map(|binding| (binding.var, binding.name.as_str(), binding.value))
 	}
 }
 
@@ -253,6 +356,20 @@ impl Lia {
 	/// share one.
 	pub fn int(&mut self, name: impl Into<String>) -> IntVar {
 		IntVar(self.logic.var(name))
+	}
+
+	/// A new Boolean variable, named as [`int`](Lia::int) names.
+	pub fn bool(&mut self, name: impl Into<String>) -> BoolVar {
+		let var = self.logic.var(name);
+		self.nodes.boolean(var);
+
+		BoolVar(var)
+	}
+
+	/// The formula that holds where `var` is true.
+	pub fn holds(&mut self, var: BoolVar) -> Expr {
+		let node = self.nodes.boolean(var.0);
+		self.wrap(node)
 	}
 
 	/// The formula without variables that is `value`.
@@ -443,27 +560,27 @@ impl Lia {
 		self.nested(node)
 	}
 
-	/// `exists vars. body`.
+	/// `exists vars. body`, over integer or Boolean variables.
 	///
 	/// # Errors
 	///
 	/// As [`and`](Lia::and).
 	pub fn exists(
 		&mut self,
-		vars: impl IntoIterator<Item = IntVar>,
+		vars: impl IntoIterator<Item = impl Into<Variable>>,
 		body: Expr,
 	) -> Result<Expr, Error> {
 		self.quantifier(Quantifier::Exists, vars, body)
 	}
 
-	/// `forall vars. body`.
+	/// `forall vars. body`, over integer or Boolean variables.
 	///
 	/// # Errors
 	///
 	/// As [`and`](Lia::and).
 	pub fn forall(
 		&mut self,
-		vars: impl IntoIterator<Item = IntVar>,
+		vars: impl IntoIterator<Item = impl Into<Variable>>,
 		body: Expr,
 	) -> Result<Expr, Error> {
 		self.quantifier(Quantifier::Forall, vars, body)
@@ -543,11 +660,11 @@ impl Lia {
 	fn quantifier(
 		&mut self,
 		quantifier: Quantifier,
-		vars: impl IntoIterator<Item = IntVar>,
+		vars: impl IntoIterator<Item = impl Into<Variable>>,
 		body: Expr,
 	) -> Result<Expr, Error> {
 		let body = self.node(body)?;
-		let mut vars: Vec<Var> = vars.into_iter().map(Var::from).collect();
+		let mut vars: Vec<Var> = vars.into_iter().map(|var| Var::from(var.into())).collect();
 		vars.sort_unstable();
 		vars.dedup();
 
@@ -652,11 +769,7 @@ impl Lia {
 			.vars
 			.iter()
 			.filter(|&&var| !self.divisions.defines(var))
-			.map(|&var| Binding {
-				var: IntVar(var),
-				name: self.name(var).to_owned(),
-				value: values[&var],
-			})
+			.map(|&var| self.binding(var, values[&var]))
 			.collect();
 
 		Ok(Answer::Sat(Assignment { values: assignment }))
@@ -698,7 +811,13 @@ impl Lia {
 
 			for &var in model.vars() {
 				let bits = model.bits(var).expect("a variable of the model");
-				let value = decode(bits).ok_or_else(|| self.too_large(var))?;
+
+				let value = if self.nodes.is_bool(var) {
+					i128::from(build::decode_truth(bits))
+				} else {
+					decode(bits).ok_or_else(|| self.too_large(var))?
+				};
+
 				values.insert(var, value);
 			}
 
@@ -714,7 +833,7 @@ impl Lia {
 					continue;
 				}
 
-				if !self.holds(id, &values, options)? {
+				if !self.satisfied(id, &values, options)? {
 					violated.push(index);
 				}
 			}
@@ -730,7 +849,7 @@ impl Lia {
 	}
 
 	/// Whether `id` holds at `values`, by evaluation or else by a query.
-	fn holds(
+	fn satisfied(
 		&mut self,
 		id: NodeId,
 		values: &FxHashMap<Var, i128>,
@@ -758,6 +877,25 @@ impl Lia {
 		let prop = builder.prop(&self.nodes, closed)?;
 
 		Ok(build::model(&self.logic, &prop, options)?.is_some())
+	}
+
+	/// The binding of `var` to `value`, which is 1 or 0 for a Bool.
+	fn binding(&self, var: Var, value: i128) -> Binding {
+		let name = self.name(var).to_owned();
+
+		if self.nodes.is_bool(var) {
+			Binding {
+				var: Variable::Bool(BoolVar(var)),
+				name,
+				value: Value::Bool(value != 0),
+			}
+		} else {
+			Binding {
+				var: Variable::Int(IntVar(var)),
+				name,
+				value: Value::Int(value),
+			}
+		}
 	}
 
 	fn name(&self, var: Var) -> &str {

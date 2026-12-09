@@ -5,7 +5,9 @@ use std::process::{Command, Stdio};
 
 use mata_lazy::Options;
 use mata_logic::Error;
-use mata_logic::lia::{Answer, Assignment, Cmp, Expr, IntTerm, IntVar, Lia, Reason};
+use mata_logic::lia::{
+	Answer, Assignment, BoolVar, Cmp, Expr, IntTerm, IntVar, Lia, Reason, Value, Variable,
+};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
@@ -402,7 +404,7 @@ fn divisions_under_quantifiers() -> Result<(), Error> {
 	let free_and_bound = lia.and([one, some_two])?;
 	let found = model(lia.check(free_and_bound, &Options::new())?);
 	assert_eq!(found.get(x).map(|x| x.rem_euclid(3)), Some(1));
-	assert!(found.iter().all(|(var, _, _)| var == x));
+	assert!(found.iter().all(|(var, _, _)| var == Variable::Int(x)));
 
 	let every_one = lia.forall([x], one)?;
 	let contradiction = lia.and([one, every_one])?;
@@ -1047,18 +1049,156 @@ fn wide_window() -> Result<(), Error> {
 	Ok(())
 }
 
-// Random formulas over the free x0, x1, x2 and up to two bound variables.
+#[test]
+fn bool_variables() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let b = lia.bool("b");
+	let holds = lia.holds(b);
+	let three = lia.compare(x, Cmp::Eq, 3)?;
+	let both = lia.and([holds, three])?;
+	let found = model(lia.check(both, &Options::new())?);
+	assert_eq!((found.get(x), found.get_bool(b)), (Some(3), Some(true)));
+	assert_eq!(found.to_string(), "x = 3, b = true");
+	assert_eq!(
+		found
+			.iter()
+			.map(|(_, _, value)| value)
+			.collect::<Vec<Value>>(),
+		[Value::Int(3), Value::Bool(true)]
+	);
+
+	let not = lia.not(holds)?;
+	let neither = lia.and([not, three])?;
+	let found = model(lia.check(neither, &Options::new())?);
+	assert_eq!(found.get_bool(b), Some(false));
+
+	let contradiction = lia.and([holds, not])?;
+	assert_eq!(lia.check(contradiction, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn bool_quantifiers() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let b = lia.bool("b");
+	let c = lia.bool("c");
+	let holds = lia.holds(b);
+	let one = lia.compare(x, Cmp::Eq, 1)?;
+	let two = lia.compare(x, Cmp::Eq, 2)?;
+	let chosen = lia.ite(holds, one, two)?;
+	let some_x = lia.exists([x], chosen)?;
+	let every_b = lia.forall([b], some_x)?;
+	assert_eq!(lia.counterexample(every_b, &Options::new())?, Answer::Unsat);
+
+	let every_x = lia.forall([x], chosen)?;
+	let some_b = lia.exists([b], every_x)?;
+	assert_eq!(lia.check(some_b, &Options::new())?, Answer::Unsat);
+
+	let both = lia.forall([Variable::from(x), Variable::from(b)], chosen)?;
+	assert_eq!(lia.check(both, &Options::new())?, Answer::Unsat);
+
+	// `forall c. (c <=> b) => x = 1 or c` pins neither b nor x but needs one of them.
+	let c_holds = lia.holds(c);
+	let same = lia.iff(c_holds, holds)?;
+	let either = lia.or([one, c_holds])?;
+	let implied = lia.implies(same, either)?;
+	let every_c = lia.forall([c], implied)?;
+	let not_one = lia.compare(x, Cmp::Ne, 1)?;
+	let not_b = lia.not(holds)?;
+	let falsified = lia.and([every_c, not_one, not_b])?;
+	assert_eq!(lia.check(falsified, &Options::new())?, Answer::Unsat);
+
+	let kept = lia.and([every_c, not_one])?;
+	let found = model(lia.check(kept, &Options::new())?);
+	assert_eq!(found.get_bool(b), Some(true));
+	assert_ne!(found.get(x), Some(1));
+
+	Ok(())
+}
+
+#[test]
+fn bool_tapes() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let y = lia.int("y");
+	let z = lia.int("z");
+	let b = lia.bool("b");
+	let holds = lia.holds(b);
+	let not_b = lia.not(holds)?;
+	let paid = lia.compare(3 * y + 5 * z, Cmp::Eq, x)?;
+	let y_natural = lia.compare(y, Cmp::Ge, 0)?;
+	let z_natural = lia.compare(z, Cmp::Ge, 0)?;
+	let body = lia.and([paid, y_natural, z_natural])?;
+	let payable = lia.exists([y, z], body)?;
+	let unpayable = lia.not(payable)?;
+	let positive = lia.compare(x, Cmp::Gt, 0)?;
+
+	let if_not_b = lia.or([holds, payable])?;
+	let if_b = lia.or([not_b, unpayable])?;
+	let all = lia.and([if_not_b, if_b, positive])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let expected = found
+		.get(x)
+		.map(|value| (0..=value / 3).all(|y| (value - 3 * y) % 5 != 0));
+
+	assert_eq!(found.get_bool(b), expected);
+
+	Ok(())
+}
+
+// Random formulas over the free x0, x1, x2 and up to two bound variables, and
+// the free Bools p0, p1 and up to two bound ones.
 
 const FREE: usize = 3;
 const VARS: usize = 5;
+const FREE_BOOLS: usize = 2;
+const BOOLS: usize = 4;
 /// Bound variables range over -BOUND..=BOUND in the enumerated formulas.
 const BOUND: i128 = 3;
 
-/// Which of quantifiers and divisions random formulas may contain.
+/// Which of quantifiers, divisions and Bool variables random formulas may
+/// contain.
 #[derive(Clone, Copy)]
 struct Kinds {
 	quantifiers: bool,
 	divisions: bool,
+	bools: bool,
+}
+
+/// The variables in scope, the integers and the Bools before these counts.
+#[derive(Clone, Copy)]
+struct Scope {
+	ints: usize,
+	bools: usize,
+}
+
+/// Values of the integer and the Bool variables.
+#[derive(Clone, Copy, Debug)]
+struct Point {
+	ints: [i128; VARS],
+	bools: [bool; BOOLS],
+}
+
+/// The variables of a solver that a tree reads.
+struct Vars {
+	ints: Vec<IntVar>,
+	bools: Vec<BoolVar>,
+}
+
+impl Vars {
+	fn new(lia: &mut Lia) -> Vars {
+		Vars {
+			ints: (0..VARS)
+				.map(|index| lia.int(format!("x{index}")))
+				.collect(),
+			bools: (0..BOOLS)
+				.map(|index| lia.bool(format!("p{index}")))
+				.collect(),
+		}
+	}
 }
 
 #[derive(Clone, Debug)]
@@ -1082,36 +1222,70 @@ enum Tree {
 	Ite(Box<Tree>, Box<Tree>, Box<Tree>),
 	Exists(usize, Box<Tree>),
 	Forall(usize, Box<Tree>),
+	Bool(usize),
+	BoolExists(usize, Box<Tree>),
+	BoolForall(usize, Box<Tree>),
 }
 
 const CMPS: [Cmp; 6] = [Cmp::Eq, Cmp::Ne, Cmp::Le, Cmp::Lt, Cmp::Ge, Cmp::Gt];
 const DIVISORS: [i128; 8] = [-4, -3, -2, -1, 1, 2, 3, 5];
 
 impl Tree {
-	/// A random formula over the variables before `scope`. A quantifier binds the
+	/// A random formula over the variables in `scope`. A quantifier binds the
 	/// next one.
-	fn random(rng: &mut StdRng, depth: u32, scope: usize, kinds: Kinds) -> Tree {
+	fn random(rng: &mut StdRng, depth: u32, scope: Scope, kinds: Kinds) -> Tree {
 		let count = if depth == 0 {
 			2
-		} else if kinds.quantifiers && scope < VARS {
+		} else if kinds.quantifiers && scope.ints < VARS {
 			10
 		} else {
 			8
 		};
 
+		// The Bool kinds draw after the others, so formulas without them stay.
+		let bool_count = if !kinds.bools {
+			0
+		} else if depth == 0 || scope.bools == BOOLS {
+			1
+		} else {
+			3
+		};
+
+		let kind = rng.random_range(0..count + bool_count);
+
+		if kind >= count {
+			if kind == count {
+				return Tree::Bool(rng.random_range(0..scope.bools));
+			}
+
+			let inner = Scope {
+				bools: scope.bools + 1,
+				..scope
+			};
+
+			let body = Box::new(Tree::random(rng, depth - 1, inner, kinds));
+
+			return if kind == count + 1 {
+				Tree::BoolExists(scope.bools, body)
+			} else {
+				Tree::BoolForall(scope.bools, body)
+			};
+		}
+
+		let ints = scope.ints;
 		let sub =
 			|rng: &mut StdRng| Box::new(Tree::random(rng, depth.saturating_sub(1), scope, kinds));
 
-		match rng.random_range(0..count) {
+		match kind {
 			0 if kinds.divisions => Tree::Divided {
-				coefficients: (0..scope).map(|_| rng.random_range(-3..=3)).collect(),
+				coefficients: (0..ints).map(|_| rng.random_range(-3..=3)).collect(),
 				divisor: DIVISORS[rng.random_range(0..DIVISORS.len())],
 				remainder: rng.random_bool(0.5),
 				cmp: CMPS[rng.random_range(0..6)],
 				constant: rng.random_range(-4..=4),
 			},
 			0 => {
-				let coefficients = (0..scope).map(|_| rng.random_range(-3..=3)).collect();
+				let coefficients = (0..ints).map(|_| rng.random_range(-3..=3)).collect();
 				Tree::Compare(
 					coefficients,
 					CMPS[rng.random_range(0..6)],
@@ -1119,7 +1293,7 @@ impl Tree {
 				)
 			}
 			1 => {
-				let coefficients = (0..scope).map(|_| rng.random_range(-3..=3)).collect();
+				let coefficients = (0..ints).map(|_| rng.random_range(-3..=3)).collect();
 				Tree::Congruent(
 					coefficients,
 					rng.random_range(-4..=4),
@@ -1133,23 +1307,28 @@ impl Tree {
 			6 => Tree::Iff(sub(rng), sub(rng)),
 			7 => Tree::Ite(sub(rng), sub(rng), sub(rng)),
 			kind => {
-				let body = Box::new(Tree::random(rng, depth - 1, scope + 1, kinds));
+				let inner = Scope {
+					ints: ints + 1,
+					..scope
+				};
+
+				let body = Box::new(Tree::random(rng, depth - 1, inner, kinds));
 
 				if kind == 8 {
-					Tree::Exists(scope, body)
+					Tree::Exists(ints, body)
 				} else {
-					Tree::Forall(scope, body)
+					Tree::Forall(ints, body)
 				}
 			}
 		}
 	}
 
 	/// The formula, with quantifiers bounded to -BOUND..=BOUND if `bounded`.
-	fn build(&self, lia: &mut Lia, vars: &[IntVar], bounded: bool) -> Result<Expr, Error> {
+	fn build(&self, lia: &mut Lia, vars: &Vars, bounded: bool) -> Result<Expr, Error> {
 		let term = |coefficients: &[i128]| {
 			coefficients
 				.iter()
-				.zip(vars)
+				.zip(&vars.ints)
 				.fold(IntTerm::from(0), |sum, (&a, &var)| sum + a * var)
 		};
 
@@ -1213,8 +1392,8 @@ impl Tree {
 				let universal = matches!(self, Tree::Forall(..));
 
 				let body = if bounded {
-					let low = lia.compare(vars[*var], Cmp::Ge, -BOUND)?;
-					let high = lia.compare(vars[*var], Cmp::Le, BOUND)?;
+					let low = lia.compare(vars.ints[*var], Cmp::Ge, -BOUND)?;
+					let high = lia.compare(vars.ints[*var], Cmp::Le, BOUND)?;
 					let range = lia.and([low, high])?;
 
 					if universal {
@@ -1227,18 +1406,31 @@ impl Tree {
 				};
 
 				if universal {
-					lia.forall([vars[*var]], body)
+					lia.forall([vars.ints[*var]], body)
 				} else {
-					lia.exists([vars[*var]], body)
+					lia.exists([vars.ints[*var]], body)
 				}
+			}
+			Tree::Bool(var) => Ok(lia.holds(vars.bools[*var])),
+			Tree::BoolExists(var, body) => {
+				let body = body.build(lia, vars, bounded)?;
+				lia.exists([vars.bools[*var]], body)
+			}
+			Tree::BoolForall(var, body) => {
+				let body = body.build(lia, vars, bounded)?;
+				lia.forall([vars.bools[*var]], body)
 			}
 		}
 	}
 
 	/// Whether the formula holds, with the quantifiers bounded to -BOUND..=BOUND.
-	fn eval(&self, values: &mut [i128; VARS]) -> bool {
-		let sum = |coefficients: &[i128], values: &[i128; VARS]| -> i128 {
-			coefficients.iter().zip(values).map(|(a, x)| a * x).sum()
+	fn eval(&self, values: &mut Point) -> bool {
+		let sum = |coefficients: &[i128], values: &Point| -> i128 {
+			coefficients
+				.iter()
+				.zip(&values.ints)
+				.map(|(a, x)| a * x)
+				.sum()
 		};
 
 		match self {
@@ -1282,16 +1474,33 @@ impl Tree {
 				}
 			}
 			Tree::Exists(var, body) | Tree::Forall(var, body) => {
-				let saved = values[*var];
+				let saved = values.ints[*var];
 				let mut found = Vec::new();
 				for value in -BOUND..=BOUND {
-					values[*var] = value;
+					values.ints[*var] = value;
 					found.push(body.eval(values));
 				}
 
-				values[*var] = saved;
+				values.ints[*var] = saved;
 
 				if matches!(self, Tree::Exists(..)) {
+					found.contains(&true)
+				} else {
+					!found.contains(&false)
+				}
+			}
+			Tree::Bool(var) => values.bools[*var],
+			Tree::BoolExists(var, body) | Tree::BoolForall(var, body) => {
+				let saved = values.bools[*var];
+				let mut found = Vec::new();
+				for value in [false, true] {
+					values.bools[*var] = value;
+					found.push(body.eval(values));
+				}
+
+				values.bools[*var] = saved;
+
+				if matches!(self, Tree::BoolExists(..)) {
 					found.contains(&true)
 				} else {
 					!found.contains(&false)
@@ -1359,6 +1568,9 @@ impl Tree {
 			}
 			Tree::Exists(var, body) => format!("(exists ((x{var} Int)) {})", body.smtlib()),
 			Tree::Forall(var, body) => format!("(forall ((x{var} Int)) {})", body.smtlib()),
+			Tree::Bool(var) => format!("p{var}"),
+			Tree::BoolExists(var, body) => format!("(exists ((p{var} Bool)) {})", body.smtlib()),
+			Tree::BoolForall(var, body) => format!("(forall ((p{var} Bool)) {})", body.smtlib()),
 		}
 	}
 }
@@ -1401,24 +1613,44 @@ fn numeral(value: i128) -> String {
 	}
 }
 
-/// The values of the free variables in `model`, 0 for those it leaves out.
-fn free_values(model: &Assignment, vars: &[IntVar]) -> [i128; VARS] {
-	let mut values = [0; VARS];
-	values
+/// The values of the free variables in `model`, 0 and false for those it leaves
+/// out.
+fn free_values(model: &Assignment, vars: &Vars) -> Point {
+	let mut point = Point {
+		ints: [0; VARS],
+		bools: [false; BOOLS],
+	};
+
+	point
+		.ints
 		.iter_mut()
-		.zip(&vars[..FREE])
+		.zip(&vars.ints[..FREE])
 		.for_each(|(value, &var)| *value = model.get(var).unwrap_or(0));
 
-	values
+	point
+		.bools
+		.iter_mut()
+		.zip(&vars.bools[..FREE_BOOLS])
+		.for_each(|(value, &var)| *value = model.get_bool(var).unwrap_or(false));
+
+	point
 }
 
-/// Every assignment of the free variables in -BOUND..=BOUND.
-fn grid() -> Vec<[i128; VARS]> {
-	(-BOUND..=BOUND)
-		.flat_map(|a| {
-			(-BOUND..=BOUND).flat_map(move |b| (-BOUND..=BOUND).map(move |c| [a, b, c, 0, 0]))
+/// Every assignment of the free variables, the integers in -BOUND..=BOUND.
+fn grid() -> Vec<Point> {
+	let ints = (-BOUND..=BOUND).flat_map(|a| {
+		(-BOUND..=BOUND).flat_map(move |b| (-BOUND..=BOUND).map(move |c| [a, b, c, 0, 0]))
+	});
+
+	ints.flat_map(|ints| {
+		[false, true].into_iter().flat_map(move |p0| {
+			[false, true].map(|p1| Point {
+				ints,
+				bools: [p0, p1, false, false],
+			})
 		})
-		.collect()
+	})
+	.collect()
 }
 
 /// Checks the answer for `tree` against enumeration. A model must satisfy it,
@@ -1426,10 +1658,7 @@ fn grid() -> Vec<[i128; VARS]> {
 /// grid point must be satisfiable exactly where the formula holds.
 fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 	let mut lia = Lia::new();
-	let vars: Vec<IntVar> = (0..VARS)
-		.map(|index| lia.int(format!("x{index}")))
-		.collect();
-
+	let vars = Vars::new(&mut lia);
 	let expr = tree.build(&mut lia, &vars, true)?;
 
 	match lia.check(expr, &Options::new())? {
@@ -1445,16 +1674,31 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 	}
 
 	for _ in 0..4 {
-		let mut point = [0; VARS];
-		for value in &mut point[..FREE] {
+		let mut point = Point {
+			ints: [0; VARS],
+			bools: [false; BOOLS],
+		};
+
+		for value in &mut point.ints[..FREE] {
 			*value = rng.random_range(-BOUND..=BOUND);
 		}
 
-		let pins = vars
+		for value in &mut point.bools[..FREE_BOOLS] {
+			*value = rng.random_bool(0.5);
+		}
+
+		let mut pins = vars
+			.ints
 			.iter()
-			.zip(&point[..FREE])
+			.zip(&point.ints[..FREE])
 			.map(|(&var, &value)| lia.compare(var, Cmp::Eq, value))
 			.collect::<Result<Vec<Expr>, Error>>()?;
+
+		for (&var, &value) in vars.bools.iter().zip(&point.bools[..FREE_BOOLS]) {
+			let holds = lia.holds(var);
+			let pin = if value { holds } else { lia.not(holds)? };
+			pins.push(pin);
+		}
 
 		let pinned = lia.and(pins.into_iter().chain([expr]))?;
 		let holds = matches!(lia.check(pinned, &Options::new())?, Answer::Sat(_));
@@ -1464,11 +1708,17 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 	Ok(())
 }
 
+/// The free variables, which every formula starts with.
+const START: Scope = Scope {
+	ints: FREE,
+	bools: FREE_BOOLS,
+};
+
 /// Checks `count` random formulas of `kinds` against enumeration.
 fn random(seed: u64, count: usize, kinds: Kinds) -> Result<(), Error> {
 	let mut rng = StdRng::seed_from_u64(seed);
 	for _ in 0..count {
-		let tree = Tree::random(&mut rng, 3, FREE, kinds);
+		let tree = Tree::random(&mut rng, 3, START, kinds);
 		agrees(&mut rng, &tree)?;
 	}
 
@@ -1480,6 +1730,7 @@ fn random_quantifier_free() -> Result<(), Error> {
 	let kinds = Kinds {
 		quantifiers: false,
 		divisions: false,
+		bools: false,
 	};
 
 	random(1, 60, kinds)
@@ -1490,6 +1741,7 @@ fn random_bounded_quantifiers() -> Result<(), Error> {
 	let kinds = Kinds {
 		quantifiers: true,
 		divisions: false,
+		bools: false,
 	};
 
 	random(2, 40, kinds)
@@ -1500,6 +1752,7 @@ fn random_divisions() -> Result<(), Error> {
 	let kinds = Kinds {
 		quantifiers: false,
 		divisions: true,
+		bools: false,
 	};
 
 	random(4, 60, kinds)
@@ -1510,9 +1763,46 @@ fn random_bounded_divisions() -> Result<(), Error> {
 	let kinds = Kinds {
 		quantifiers: true,
 		divisions: true,
+		bools: false,
 	};
 
 	random(5, 40, kinds)
+}
+
+#[test]
+fn random_bools() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: false,
+		divisions: false,
+		bools: true,
+	};
+
+	random(7, 80, kinds)
+}
+
+#[test]
+fn random_bounded_bools() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+		bools: true,
+	};
+
+	random(8, 60, kinds)
+}
+
+/// Random formulas with Bool variables and unbounded quantifiers against z3 on
+/// `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_bools_against_z3() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+		bools: true,
+	};
+
+	against_z3(9, kinds)
 }
 
 /// Random formulas with unbounded quantifiers against z3 on `PATH`.
@@ -1522,6 +1812,7 @@ fn random_against_z3() -> Result<(), Error> {
 	let kinds = Kinds {
 		quantifiers: true,
 		divisions: false,
+		bools: false,
 	};
 
 	against_z3(3, kinds)
@@ -1534,6 +1825,7 @@ fn random_divisions_against_z3() -> Result<(), Error> {
 	let kinds = Kinds {
 		quantifiers: true,
 		divisions: true,
+		bools: false,
 	};
 
 	against_z3(6, kinds)
@@ -1543,17 +1835,15 @@ fn against_z3(seed: u64, kinds: Kinds) -> Result<(), Error> {
 	let mut rng = StdRng::seed_from_u64(seed);
 
 	for _ in 0..200 {
-		let tree = Tree::random(&mut rng, 3, FREE, kinds);
+		let tree = Tree::random(&mut rng, 3, START, kinds);
 		let mut lia = Lia::new();
-		let vars: Vec<IntVar> = (0..VARS)
-			.map(|index| lia.int(format!("x{index}")))
-			.collect();
-
+		let vars = Vars::new(&mut lia);
 		let expr = tree.build(&mut lia, &vars, false)?;
 		let ours = lia.check(expr, &Options::new())?;
 
 		let declarations = (0..FREE)
 			.map(|index| format!("(declare-const x{index} Int)"))
+			.chain((0..FREE_BOOLS).map(|index| format!("(declare-const p{index} Bool)")))
 			.collect::<Vec<String>>()
 			.join(" ");
 

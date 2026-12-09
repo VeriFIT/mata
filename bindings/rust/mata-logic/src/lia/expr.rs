@@ -45,6 +45,8 @@ pub(crate) enum Quantifier {
 pub(crate) enum Node {
 	Const(bool),
 	Atom(Atom),
+	/// A Bool variable.
+	Bool(Var),
 	Not(NodeId),
 	/// At least two operands, ascending.
 	And(Box<[NodeId]>),
@@ -69,6 +71,8 @@ pub(crate) struct Nodes {
 	/// The Boolean nesting depth of each node, as the props built from it nest.
 	depths: TiVec<NodeId, u32>,
 	interned: HashTable<NodeId>,
+	/// The Bool variables.
+	bools: FxHashSet<Var>,
 }
 
 impl Index<NodeId> for Nodes {
@@ -86,6 +90,15 @@ impl Nodes {
 
 	pub(crate) fn constant(&mut self, value: bool) -> NodeId {
 		self.intern(Node::Const(value))
+	}
+
+	pub(crate) fn boolean(&mut self, var: Var) -> NodeId {
+		self.bools.insert(var);
+		self.intern(Node::Bool(var))
+	}
+
+	pub(crate) fn is_bool(&self, var: Var) -> bool {
+		self.bools.contains(&var)
 	}
 
 	/// `linear relation 0`, or `None` if its numbers are too large for an atom.
@@ -186,7 +199,7 @@ impl Nodes {
 	/// The node of the kind of `id` over `children`, through its constructor.
 	pub(crate) fn with_children(&mut self, id: NodeId, children: &[NodeId]) -> NodeId {
 		match &self.arena[id] {
-			Node::Const(_) | Node::Atom(_) => id,
+			Node::Const(_) | Node::Atom(_) | Node::Bool(_) => id,
 			Node::Not(_) => self.not(children[0]),
 			Node::And(_) => self.and(children.iter().copied()),
 			Node::Or(_) => self.or(children.iter().copied()),
@@ -236,8 +249,31 @@ impl Nodes {
 		Some(done[&root])
 	}
 
+	/// `root` with `formula` for the free Bool `var`. No quantifier under `root`
+	/// may bind a free variable of `formula`.
+	pub(crate) fn replace(&mut self, root: NodeId, var: Var, formula: NodeId) -> NodeId {
+		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
+
+		for id in self.post_order(root) {
+			let children = self.children(id);
+			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
+
+			let node = match &self.arena[id] {
+				Node::Quant { vars, .. } if vars.contains(&var) => id,
+				&Node::Bool(own) if own == var => formula,
+				_ if rewritten == children => id,
+				_ => self.with_children(id, &rewritten),
+			};
+
+			done.insert(id, node);
+		}
+
+		done[&root]
+	}
+
 	/// `root` with its free variables replaced by their values, or `None` if one
-	/// has no value or an atom overflows.
+	/// has no value or an atom overflows. A Bool value is 1 for true and 0 for
+	/// false.
 	pub(crate) fn instantiate(
 		&mut self,
 		root: NodeId,
@@ -249,7 +285,14 @@ impl Nodes {
 			.expect("the free variables of the root");
 
 		free.into_iter().try_fold(root, |node, var| {
-			self.substitute(node, var, &Linear::from(values(var)?))
+			let value = values(var)?;
+
+			if self.is_bool(var) {
+				let constant = self.constant(value != 0);
+				return Some(self.replace(node, var, constant));
+			}
+
+			self.substitute(node, var, &Linear::from(value))
 		})
 	}
 
@@ -316,6 +359,9 @@ impl Nodes {
 
 				match &self.arena[id] {
 					Node::Atom(atom) => vars.extend(atom.vars()),
+					&Node::Bool(var) => {
+						vars.insert(var);
+					}
 					Node::Quant { vars: bound, .. } => vars.retain(|var| !bound.contains(var)),
 					_ => {}
 				}
@@ -354,6 +400,7 @@ impl Nodes {
 		match &self.arena[id] {
 			Node::Const(value) => Some(*value),
 			Node::Atom(atom) => atom.eval(values),
+			&Node::Bool(var) => values(var).map(|value| value != 0),
 			Node::Not(inner) => get(inner).map(|value| !value),
 			Node::And(operands) => three_valued(operands.iter().map(get), false),
 			Node::Or(operands) => three_valued(operands.iter().map(get), true),
@@ -380,7 +427,7 @@ impl Nodes {
 
 	pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
 		match &self.arena[id] {
-			Node::Const(_) | Node::Atom(_) => &[],
+			Node::Const(_) | Node::Atom(_) | Node::Bool(_) => &[],
 			Node::Not(inner) | Node::Quant { body: inner, .. } => slice::from_ref(inner),
 			Node::And(operands) | Node::Or(operands) => operands,
 			Node::Iff(sides) => sides,
@@ -477,7 +524,7 @@ impl Nodes {
 		let depth = |id: &NodeId| self.depths[*id];
 
 		match node {
-			Node::Const(_) | Node::Atom(_) => 1,
+			Node::Const(_) | Node::Atom(_) | Node::Bool(_) => 1,
 			Node::Not(inner) => depth(inner) + 1,
 			// A balanced tree of binary connectives.
 			Node::And(operands) | Node::Or(operands) => {
