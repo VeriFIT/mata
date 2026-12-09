@@ -38,11 +38,11 @@ mod scope;
 
 use std::collections::BTreeSet;
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use self::bounds::Bounds;
 use super::atom::{Modulus, Relation, gcd};
-use super::expr::{Node, NodeId, Nodes, Quantifier};
+use super::expr::{Node, NodeId, Nodes, Occurrence, Quantifier};
 use super::linear::Linear;
 use crate::Var;
 
@@ -59,6 +59,8 @@ pub(crate) enum Recipe {
 	},
 	/// A value of a variable within bounds.
 	Bounds(Bounds),
+	/// The Bool `var` is the value of the quantifier-free `formula`.
+	Bool { var: Var, formula: NodeId },
 }
 
 /// The top block after the rules, with the recipes of the variables they removed.
@@ -113,6 +115,7 @@ pub(crate) fn top(nodes: &mut Nodes, conjuncts: &[NodeId], vars: &[Var]) -> Simp
 ///
 /// A variable whose value overflows.
 pub(crate) fn reconstruct(
+	nodes: &Nodes,
 	recipes: &[Recipe],
 	values: &mut FxHashMap<Var, i128>,
 ) -> Result<(), Var> {
@@ -138,6 +141,17 @@ pub(crate) fn reconstruct(
 			Recipe::Bounds(bounds) => {
 				let value = bounds.value(values).ok_or(bounds.var)?;
 				values.insert(bounds.var, value);
+			}
+			&Recipe::Bool { var, formula } => {
+				let value = nodes
+					.eval(
+						formula,
+						&|var| values.get(&var).copied(),
+						&FxHashSet::default(),
+					)
+					.ok_or(var)?;
+
+				values.insert(var, i128::from(value));
 			}
 		}
 	}
@@ -386,6 +400,11 @@ impl<'a> Simplifier<'a> {
 		let mut fired = false;
 
 		loop {
+			if self.bools(block, recipes) {
+				fired = true;
+				continue;
+			}
+
 			if self.unit(block, recipes) {
 				fired = true;
 				continue;
@@ -615,6 +634,140 @@ impl<'a> Simplifier<'a> {
 		}
 
 		fired
+	}
+
+	/// The Bool variable of `id` and the value that makes `id` true, if `id` is a
+	/// Bool variable or its negation.
+	fn literal(&self, id: NodeId) -> Option<(Var, bool)> {
+		match self.nodes[id] {
+			Node::Bool(var) => Some((var, true)),
+			Node::Not(inner) => match self.nodes[inner] {
+				Node::Bool(var) => Some((var, false)),
+				_ => None,
+			},
+			_ => None,
+		}
+	}
+
+	/// Removes a Bool variable of `block` that a literal or a definition among
+	/// the conjuncts fixes, or that occurs in one polarity only.
+	fn bools(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+		for index in 0..block.conjuncts.len() {
+			let Some((var, formula)) = self.definition(block, block.conjuncts[index]) else {
+				continue;
+			};
+
+			if let Some(conjuncts) = self.replaced(block, Some(index), var, formula) {
+				block.conjuncts = conjuncts;
+				block.vars.remove(&var);
+				recipes.push(Recipe::Bool { var, formula });
+
+				return true;
+			}
+		}
+
+		let mut occurrences: FxHashMap<Var, Occurrence> = FxHashMap::default();
+
+		for &conjunct in &block.conjuncts {
+			for (var, occurrence) in self.nodes.occurrences(conjunct) {
+				occurrences.entry(var).or_default().join(occurrence);
+			}
+		}
+
+		let pure = occurrences.iter().find(|&(var, occurrence)| {
+			block.vars.contains(var) && occurrence.positive != occurrence.negative
+		});
+
+		let Some((&var, occurrence)) = pure else {
+			return false;
+		};
+
+		// The polarity it occurs in makes every conjunct that reads it easiest
+		// to satisfy.
+		let formula = self.nodes.constant(occurrence.positive);
+		block.conjuncts = self
+			.replaced(block, None, var, formula)
+			.expect("a constant captures no variable");
+
+		block.vars.remove(&var);
+		recipes.push(Recipe::Bool { var, formula });
+
+		true
+	}
+
+	/// The Bool variable of `block` that `conjunct` defines and the
+	/// quantifier-free formula that defines it, if it is a literal or a
+	/// definition `b <=> psi` whose psi does not read b.
+	fn definition(&mut self, block: &Block, conjunct: NodeId) -> Option<(Var, NodeId)> {
+		if let Some((var, value)) = self.literal(conjunct) {
+			let formula = self.nodes.constant(value);
+			return block.vars.contains(&var).then_some((var, formula));
+		}
+
+		// `not (l <=> r)` is `l <=> not r`.
+		let (sides, negated) = match self.nodes[conjunct] {
+			Node::Iff(sides) => (sides, false),
+			Node::Not(inner) => match self.nodes[inner] {
+				Node::Iff(sides) => (sides, true),
+				_ => return None,
+			},
+			_ => return None,
+		};
+
+		for (own, other) in [(sides[0], sides[1]), (sides[1], sides[0])] {
+			let Some((var, value)) = self.literal(own) else {
+				continue;
+			};
+
+			if !block.vars.contains(&var)
+				|| self.free(other).contains(&var)
+				|| self.nodes.quantified(other)
+			{
+				continue;
+			}
+
+			let formula = if value == negated {
+				self.nodes.not(other)
+			} else {
+				other
+			};
+
+			return Some((var, formula));
+		}
+
+		None
+	}
+
+	/// The conjuncts of `block` but the one at `skip`, with `formula` in place of
+	/// the Bool `var`, or `None` if a quantifier would capture a variable.
+	fn replaced(
+		&mut self,
+		block: &Block,
+		skip: Option<usize>,
+		var: Var,
+		formula: NodeId,
+	) -> Option<Vec<NodeId>> {
+		let captured = self.free(formula).clone();
+		let mut conjuncts = Vec::with_capacity(block.conjuncts.len());
+
+		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
+			if Some(index) == skip {
+				continue;
+			}
+
+			if !self.free(conjunct).contains(&var) {
+				conjuncts.push(conjunct);
+				continue;
+			}
+
+			if self.nodes.binds_any(conjunct, &captured) {
+				return None;
+			}
+
+			conjuncts.push(self.nodes.replace(conjunct, var, formula));
+		}
+
+		Some(self.conjuncts(&conjuncts))
 	}
 
 	/// `rest = 0 (mod g)`, or `None` if `rest` is too large for an atom.

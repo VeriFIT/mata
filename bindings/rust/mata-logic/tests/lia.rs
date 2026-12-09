@@ -1120,6 +1120,97 @@ fn bool_quantifiers() -> Result<(), Error> {
 }
 
 #[test]
+fn bool_definitions() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let b = lia.bool("b");
+	let c = lia.bool("c");
+	let holds = lia.holds(b);
+	let c_holds = lia.holds(c);
+	let large = lia.compare(x, Cmp::Gt, 2)?;
+	let defined = lia.iff(holds, large)?;
+	let small = lia.compare(x, Cmp::Lt, 5)?;
+	let not_c = lia.not(c_holds)?;
+	let negation = lia.iff(c_holds, holds)?;
+	let not_negation = lia.not(negation)?;
+	let all = lia.and([defined, holds, small, not_negation])?;
+	let found = model(lia.check(all, &Options::new())?);
+	assert_eq!(
+		(found.get_bool(b), found.get_bool(c)),
+		(Some(true), Some(false))
+	);
+	assert!(matches!(found.get(x), Some(3 | 4)));
+
+	let bound = lia.exists([b], all)?;
+	let with_c = lia.and([bound, not_c])?;
+	let found = model(lia.check(with_c, &Options::new())?);
+	assert!(matches!(found.get(x), Some(3 | 4)));
+
+	let falsified = lia.and([bound, c_holds])?;
+	assert_eq!(lia.check(falsified, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn bool_polarity() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let b = lia.bool("b");
+	let holds = lia.holds(b);
+	let one = lia.compare(x, Cmp::Eq, 1)?;
+	let two = lia.compare(x, Cmp::Eq, 2)?;
+	let either = lia.or([holds, one])?;
+	let all = lia.and([either, two])?;
+	let found = model(lia.check(all, &Options::new())?);
+	assert_eq!((found.get(x), found.get_bool(b)), (Some(2), Some(true)));
+
+	let not_b = lia.not(holds)?;
+	let positive = lia.compare(x, Cmp::Gt, 0)?;
+	let guarded = lia.or([not_b, positive])?;
+	let every_b = lia.forall([b], guarded)?;
+	let negative = lia.compare(x, Cmp::Lt, 0)?;
+	let falsified = lia.and([every_b, negative])?;
+	assert_eq!(lia.check(falsified, &Options::new())?, Answer::Unsat);
+
+	let some_b = lia.exists([b], guarded)?;
+	let kept = lia.and([some_b, negative])?;
+	assert!(matches!(lia.check(kept, &Options::new())?, Answer::Sat(_)));
+
+	Ok(())
+}
+
+#[test]
+fn bool_ites() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let b = lia.bool("b");
+	let holds = lia.holds(b);
+	let not_b = lia.not(holds)?;
+	let one = lia.compare(x, Cmp::Eq, 1)?;
+	let two = lia.compare(x, Cmp::Eq, 2)?;
+	let three = lia.compare(x, Cmp::Eq, 3)?;
+
+	let inner = lia.ite(holds, one, two)?;
+	let first = lia.ite(holds, inner, three)?;
+	let inner = lia.ite(holds, two, three)?;
+	let second = lia.ite(holds, one, inner)?;
+
+	for nested in [first, second] {
+		let taken = lia.and([nested, holds])?;
+		assert_eq!(model(lia.check(taken, &Options::new())?).get(x), Some(1));
+
+		let skipped = lia.and([nested, not_b])?;
+		assert_eq!(model(lia.check(skipped, &Options::new())?).get(x), Some(3));
+
+		let middle = lia.and([nested, two])?;
+		assert_eq!(lia.check(middle, &Options::new())?, Answer::Unsat);
+	}
+
+	Ok(())
+}
+
+#[test]
 fn bool_tapes() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");

@@ -35,6 +35,32 @@ impl From<NodeId> for usize {
 	}
 }
 
+/// The polarities in which a Bool variable occurs in a formula.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct Occurrence {
+	pub(crate) positive: bool,
+	pub(crate) negative: bool,
+}
+
+impl Occurrence {
+	const BOTH: Occurrence = Occurrence {
+		positive: true,
+		negative: true,
+	};
+
+	fn negated(self) -> Occurrence {
+		Occurrence {
+			positive: self.negative,
+			negative: self.positive,
+		}
+	}
+
+	pub(crate) fn join(&mut self, other: Occurrence) {
+		self.positive |= other.positive;
+		self.negative |= other.negative;
+	}
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Quantifier {
 	Exists,
@@ -151,6 +177,19 @@ impl Nodes {
 	pub(crate) fn ite(&mut self, condition: NodeId, then: NodeId, otherwise: NodeId) -> NodeId {
 		if then == otherwise {
 			return then;
+		}
+
+		// An ite on the same condition in a branch takes the side of that branch.
+		if let Node::Ite([inner, inner_then, _]) = self.arena[then]
+			&& inner == condition
+		{
+			return self.ite(condition, inner_then, otherwise);
+		}
+
+		if let Node::Ite([inner, _, inner_otherwise]) = self.arena[otherwise]
+			&& inner == condition
+		{
+			return self.ite(condition, then, inner_otherwise);
 		}
 
 		match (
@@ -338,6 +377,56 @@ impl Nodes {
 				Node::Quant { vars: bound, .. } => bound.iter().any(|var| vars.contains(var)),
 				_ => false,
 			})
+	}
+
+	/// The polarities of the free Bool variables of `root`. A condition of an ite
+	/// and a side of an iff occur in both.
+	pub(crate) fn occurrences(&self, root: NodeId) -> FxHashMap<Var, Occurrence> {
+		let mut below = bottom_up::<FxHashMap<Var, Occurrence>>(
+			root,
+			|id| self.children(id),
+			|id, below| {
+				let mut own: FxHashMap<Var, Occurrence> = FxHashMap::default();
+				let mut add = |child: &NodeId, map: fn(Occurrence) -> Occurrence| {
+					for (&var, &occurrence) in &below[child] {
+						own.entry(var).or_default().join(map(occurrence));
+					}
+				};
+
+				match &self.arena[id] {
+					Node::Const(_) | Node::Atom(_) => {}
+					&Node::Bool(var) => {
+						let positive = Occurrence {
+							positive: true,
+							negative: false,
+						};
+						own.insert(var, positive);
+					}
+					Node::Not(inner) => add(inner, Occurrence::negated),
+					Node::And(operands) | Node::Or(operands) => {
+						operands
+							.iter()
+							.for_each(|operand| add(operand, |same| same));
+					}
+					Node::Iff(sides) => sides
+						.iter()
+						.for_each(|side| add(side, |_| Occurrence::BOTH)),
+					Node::Ite([condition, then, otherwise]) => {
+						add(condition, |_| Occurrence::BOTH);
+						add(then, |same| same);
+						add(otherwise, |same| same);
+					}
+					Node::Quant { vars, body, .. } => {
+						add(body, |same| same);
+						own.retain(|var, _| !vars.contains(var));
+					}
+				}
+
+				own
+			},
+		);
+
+		below.remove(&root).expect("the occurrences of the root")
 	}
 
 	/// `root` and every node under it, each after its children.

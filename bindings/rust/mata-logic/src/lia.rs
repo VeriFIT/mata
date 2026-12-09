@@ -79,8 +79,9 @@
 //! variables free. It is checked against the quantifier-free part of the formula
 //! before it is returned. Before a query, variables that an equation with the
 //! coefficient 1 or -1 defines, that only divisibility constrains, or whose
-//! bounds Fourier-Motzkin removes exactly, are removed, and a model computes
-//! their values from the others.
+//! bounds Fourier-Motzkin removes exactly, are removed, and so are Booleans that
+//! a conjunct fixes or defines (`b`, `not b`, `b <=> f`) or that occur in one
+//! polarity only, and a model computes their values from the others.
 //!
 //! The limits apply to each query of the engine, and a quantifier block that
 //! binds every free variable of its body is decided by a query of its own.
@@ -755,7 +756,8 @@ impl Lia {
 			values.entry(var).or_insert(0);
 		}
 
-		simplify::reconstruct(&recipes, &mut values).map_err(|var| self.too_large(var))?;
+		simplify::reconstruct(&self.nodes, &recipes, &mut values)
+			.map_err(|var| self.too_large(var))?;
 
 		let holds = self
 			.nodes
