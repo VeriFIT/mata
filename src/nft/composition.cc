@@ -363,7 +363,7 @@ class SameMoveRepresentatives {
 	explicit SameMoveRepresentatives(const Nft& nft)
 		: nft_{nft},
 		  representative_(nft.num_of_states(), Limits::max_state),
-		  by_move_{nft.num_of_states(), uint64_t{std::numeric_limits<Symbol>::max()} + 1} {
+		  by_move_{make_by_move(nft)} {
 		MATA_ASSERT(nft.levels.num_of_levels == 2);
 	}
 
@@ -373,19 +373,38 @@ class SameMoveRepresentatives {
 		State representative{state};
 		if (nft_.levels[state] != 0 && state_post.size() == 1 && state_post.front().targets.size() == 1 &&
 			!nft_.initial.contains(state) && !nft_.final.contains(state)) {
+#if SIZE_MAX > UINT32_MAX
 			representative = static_cast<State>(
 				by_move_.insert_if_absent(state_post.front().targets.front(), state_post.front().symbol, state).first
 			);
+#else
+			representative =
+				by_move_.try_emplace({state_post.front().targets.front(), state_post.front().symbol}, state)
+					.first->second;
+#endif
 		}
 		representative_[state] = representative;
 		return representative;
 	}
 
   private:
+#if SIZE_MAX > UINT32_MAX
+	using ByMove = TwoDimensionalMap<uint64_t, false>;
+
+	static ByMove make_by_move(const Nft& nft) {
+		return {nft.num_of_states(), uint64_t{std::numeric_limits<Symbol>::max()} + 1};
+	}
+#else
+	// A 32-bit size_t cannot express the dimension needed for every 32-bit Symbol.
+	using ByMove = std::unordered_map<std::pair<State, Symbol>, State, PairHash<State, Symbol>>;
+
+	static ByMove make_by_move(const Nft&) { return {}; }
+#endif
+
 	const Nft& nft_;
 	std::vector<State> representative_;
 	/// (target, symbol) to the first state queried with that one transition.
-	TwoDimensionalMap<uint64_t, false> by_move_;
+	ByMove by_move_;
 };
 
 /// The number of states of a composition from which it shares the states that end a round (see
