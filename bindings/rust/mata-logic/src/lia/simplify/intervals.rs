@@ -25,10 +25,11 @@
 
 use std::collections::BTreeMap;
 
+use num_integer::{div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Block, Simplifier, extended};
-use crate::lia::atom::{Atom, Relation, gcd};
+use crate::lia::atom::{Atom, Relation};
 use crate::lia::expr::{Node, NodeId};
 use crate::lia::linear::Linear;
 use crate::{MAX_DEPTH, Var};
@@ -121,16 +122,17 @@ impl Intervals {
 					let interval = self.0.entry(var).or_default();
 
 					if coefficient > 0 {
-						let high = limit.div_euclid(coefficient);
+						let high = div_floor(limit, coefficient);
 						if interval.high.is_none_or(|old| high < old) {
 							interval.high = Some(high);
 							changed = true;
 						}
-					} else if let Some(low) = limit.div_euclid(-coefficient).checked_neg()
-						&& interval.low.is_none_or(|old| low > old)
-					{
-						interval.low = Some(low);
-						changed = true;
+					} else {
+						let low = div_ceil(limit, coefficient);
+						if interval.low.is_none_or(|old| low > old) {
+							interval.low = Some(low);
+							changed = true;
+						}
 					}
 
 					if interval
@@ -501,7 +503,7 @@ impl Simplifier<'_> {
 
 				// `scale*p = 0 (mod n)` holds where p does.
 				let modulus = target.modulus;
-				let scale = modulus / gcd_i128(pivot.modulus, modulus);
+				let scale = modulus / gcd(pivot.modulus, modulus);
 				let Some(lifted) = pivot_linear.clone().checked_mul(scale) else {
 					continue;
 				};
@@ -517,7 +519,7 @@ impl Simplifier<'_> {
 				for (&var, &a) in &lifted.terms {
 					let a = a.rem_euclid(modulus);
 					let b = target_linear.terms.get(&var).copied().unwrap_or(0);
-					let common = gcd_i128(a, modulus);
+					let common = gcd(a, modulus);
 
 					if b == 0 || b % common != 0 || common == modulus {
 						continue;
@@ -700,8 +702,8 @@ impl Occurrences {
 		match atom.relation() {
 			Relation::Cong(modulus) | Relation::Incong(modulus) => {
 				let modulus = modulus.get();
-				let period = modulus / gcd_i128(coefficient, modulus);
-				let lcm = (self.period / gcd_i128(self.period, period)).checked_mul(period);
+				let period = modulus / gcd(coefficient, modulus);
+				let lcm = (self.period / gcd(self.period, period)).checked_mul(period);
 
 				match lcm {
 					Some(lcm) => self.period = lcm,
@@ -711,11 +713,11 @@ impl Occurrences {
 			// `coefficient*var <= constant` changes at the floor or the ceiling
 			// of `constant / coefficient`.
 			Relation::Le if alone && coefficient > 0 => {
-				let edge = constant.div_euclid(coefficient);
+				let edge = div_floor(constant, coefficient);
 				self.cut(edge + 1, edge);
 			}
 			Relation::Le if alone => {
-				let edge = -(constant.div_euclid(-coefficient));
+				let edge = div_ceil(constant, coefficient);
 				self.cut(edge, edge - 1);
 			}
 			Relation::Eq | Relation::Ne if alone => {
@@ -756,9 +758,4 @@ fn nearest(a: i128, m: i128) -> i128 {
 /// `m` without its factors 2.
 fn odd_part(m: i128) -> i128 {
 	m >> m.trailing_zeros()
-}
-
-/// The gcd of `a` and `b`, one of which is positive.
-fn gcd_i128(a: i128, b: i128) -> i128 {
-	i128::try_from(gcd(a.unsigned_abs(), b.unsigned_abs())).expect("at most the positive input")
 }

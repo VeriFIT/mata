@@ -19,6 +19,7 @@
 //!   sign column.
 
 use mata_lazy::{Automaton, Symbol};
+use num_integer::gcd;
 
 use super::linear::Linear;
 use crate::{ONE, Var, ZERO};
@@ -413,14 +414,6 @@ fn halve(x: i128, modulus: i128) -> Option<State> {
 	} else {
 		None
 	}
-}
-
-pub(crate) fn gcd(mut a: u128, mut b: u128) -> u128 {
-	while b != 0 {
-		(a, b) = (b, a % b);
-	}
-
-	a
 }
 
 #[cfg(test)]

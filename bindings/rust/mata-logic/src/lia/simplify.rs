@@ -38,10 +38,11 @@ mod scope;
 
 use std::collections::BTreeSet;
 
+use num_integer::{div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use self::bounds::Bounds;
-use super::atom::{Modulus, Relation, gcd};
+use super::atom::{Modulus, Relation};
 use super::expr::{Node, NodeId, Nodes, Occurrence, Quantifier};
 use super::linear::Linear;
 use crate::Var;
@@ -190,8 +191,8 @@ fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
 	match relation {
 		// `a*b <= target` from the floor of `target / a` down for a positive a,
 		// from its ceiling up for a negative a.
-		Relation::Le if first > 0 => values[0] = target.div_euclid(first),
-		Relation::Le => values[0] = target.div_euclid(-first).checked_neg()?,
+		Relation::Le if first > 0 => values[0] = div_floor(target, first),
+		Relation::Le => values[0] = div_ceil(target, first),
 		Relation::Ne => values[0] = i128::from(target == 0),
 		// The coefficients of a congruence are below the modulus and not 0.
 		Relation::Incong(modulus) => values[0] = i128::from(target.rem_euclid(modulus.get()) == 0),

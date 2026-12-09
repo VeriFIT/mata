@@ -16,6 +16,7 @@ publish = false
 [dependencies]
 hashbrown.workspace = true
 mata-lazy.workspace = true
+num-integer.workspace = true
 rustc-hash.workspace = true
 thiserror.workspace = true
 typed-index-collections.workspace = true

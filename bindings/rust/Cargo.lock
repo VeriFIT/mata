@@ -566,6 +566,7 @@ version = "0.1.0"
 dependencies = [
  "hashbrown",
  "mata-lazy",
+ "num-integer",
  "rand 0.10.3",
  "rustc-hash",
  "thiserror",
@@ -601,6 +602,15 @@ checksum = "d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a"
 dependencies = [
  "memchr",
  "minimal-lexical",
+]
+
+[[package]]
+name = "num-integer"
+version = "0.1.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
+dependencies = [
+ "num-traits",
 ]
 
 [[package]]
