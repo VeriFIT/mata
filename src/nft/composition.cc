@@ -1746,6 +1746,37 @@ std::optional<Nft> compose_fast_with(
 			const Level moving_sync_level = is_remaining_transition_in_lhs ? lhs_sync_level : rhs_sync_level;
 			const bool moving_jumps{jumps_after_sync(moving_nft)};
 
+			// The targets of one move of the moving side, each paired with every static target.
+			const auto add_moving_targets = [&](SymbolPost& symbol_post, const SymbolPost& moving_next_targets) {
+				for (const State moving_next_target : moving_next_targets.targets) {
+					// A jump from the level after the vanished synchronization level spans as many result levels;
+					//  any other transition ends on the composition target level.
+					Level target_level{composition_target_level};
+					if (moving_jumps) {
+						const Level moving_next_level{moving_nft.levels[moving_next_target]};
+						target_level = static_cast<Level>(
+							(composition_state_level +
+							 (moving_next_level == 0 ? moving_nft.levels.num_of_levels : moving_next_level) -
+							 moving_sync_level - 1) %
+							result.levels.num_of_levels
+						);
+					}
+					for (const State static_sync_target : static_sync_targets) {
+						symbol_post.insert(create_composition_state(
+							moving_next_target, static_sync_target, target_level, is_remaining_transition_in_lhs
+						));
+					}
+				}
+			};
+			// Mostly one target: its post is already merged by symbol, so it needs no synchronized iteration.
+			if (moving_sync_targets.size() == 1) {
+				for (const SymbolPost& moving_next_targets : moving_nft.delta[moving_sync_targets.front()]) {
+					SymbolPost symbol_post{moving_next_targets.symbol};
+					add_moving_targets(symbol_post, moving_next_targets);
+					insert_symbol_post_to_delta(composition_state, std::move(symbol_post));
+				}
+				return;
+			}
 			moving_sync_iterator.reset(moving_sync_targets.size());
 			for (const State moving_sync_target : moving_sync_targets) {
 				mata::utils::push_back(moving_sync_iterator, moving_nft.delta[moving_sync_target]);
@@ -1753,29 +1784,9 @@ std::optional<Nft> compose_fast_with(
 			while (moving_sync_iterator.advance()) {
 				const std::vector<StatePost::const_iterator>& same_symbol_posts{moving_sync_iterator.get_current()};
 				MATA_ASSERT(!same_symbol_posts.empty());
-
-				const Symbol moving_symbol = same_symbol_posts[0]->symbol;
-				SymbolPost symbol_post{moving_symbol};
+				SymbolPost symbol_post{same_symbol_posts[0]->symbol};
 				for (const auto& moving_next_targets : same_symbol_posts) {
-					for (const State moving_next_target : moving_next_targets->targets) {
-						// A jump from the level after the vanished synchronization level spans as many result levels;
-						//  any other transition ends on the composition target level.
-						Level target_level{composition_target_level};
-						if (moving_jumps) {
-							const Level moving_next_level{moving_nft.levels[moving_next_target]};
-							target_level = static_cast<Level>(
-								(composition_state_level +
-								 (moving_next_level == 0 ? moving_nft.levels.num_of_levels : moving_next_level) -
-								 moving_sync_level - 1) %
-								result.levels.num_of_levels
-							);
-						}
-						for (const State static_sync_target : static_sync_targets) {
-							symbol_post.insert(create_composition_state(
-								moving_next_target, static_sync_target, target_level, is_remaining_transition_in_lhs
-							));
-						}
-					}
+					add_moving_targets(symbol_post, *moving_next_targets);
 				}
 				insert_symbol_post_to_delta(composition_state, std::move(symbol_post));
 			}
