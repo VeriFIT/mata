@@ -1069,7 +1069,7 @@ $(function(){initNavTree('nft_8hh_source.html','',''); });
 <div class="line"><span class="lineno">  925</span><span class="comment">     *  a jump from @c p to the targets of @c q when</span></div>
 <div class="line"><span class="lineno">  926</span><span class="comment">     *  - @c JumpMode::RepeatSymbol: @c s is @c a, as the jump repeats its symbol on every level it spans;</span></div>
 <div class="line"><span class="lineno">  927</span><span class="comment">     *  - @c JumpMode::AppendDontCares: @c a is @c DONT_CARE and @c s is not @c EPSILON, as the jump reads @c s and then</span></div>
-<div class="line"><span class="lineno">  928</span><span class="comment">     *    @c DONT_CARE, while an @c EPSILON jump reads nothing on every level it spans.</span></div>
+<div class="line"><span class="lineno">  928</span><span class="comment">     *    @c DONT_CARE, except that an @c EPSILON jump reads EPSILON on every level it spans.</span></div>
 <div class="line"><span class="lineno">  929</span><span class="comment">     * Whole chains collapse into single jumps. @c JumpMode::NoJump leaves the transducer unchanged. The relation, read</span></div>
 <div class="line"><span class="lineno">  930</span><span class="comment">     *  with @p jump_mode, stays the same. Skipped states left unreachable stay in the transducer; @c trim() removes</span></div>
 <div class="line"><span class="lineno">  931</span><span class="comment">     *  them.</span></div>
