@@ -1240,6 +1240,30 @@ fn bool_tapes() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn bool_instances() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let (n, from_seven) = coins(&mut lia, 7)?;
+	let all_payable = lia.forall([n], from_seven)?;
+	let p = lia.bool("p");
+	let q = lia.bool("q");
+	let p_holds = lia.holds(p);
+	let q_holds = lia.holds(q);
+	let not_p = lia.not(p_holds)?;
+	let not_q = lia.not(q_holds)?;
+
+	// 7 is not payable, so the claim is `p or q`.
+	let either = lia.or([not_q, all_payable])?;
+	let neither = lia.not(either)?;
+	let claim = lia.or([p_holds, neither])?;
+	let one = lia.or([not_p, not_q])?;
+	let all = lia.and([claim, one])?;
+	let found = model(lia.check(all, &Options::new())?);
+	assert_ne!(found.get_bool(p), found.get_bool(q));
+
+	Ok(())
+}
+
 // Random formulas over the free x0, x1, x2 and up to two bound variables, and
 // the free Bools p0, p1 and up to two bound ones.
 
@@ -1880,6 +1904,63 @@ fn random_bounded_bools() -> Result<(), Error> {
 	};
 
 	random(8, 60, kinds)
+}
+
+/// Random formulas shaped like a synthesis query, a constraint on the free
+/// Bools and universal blocks that read no free Int.
+#[test]
+fn random_bool_games() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+		bools: true,
+	};
+	let free = Scope {
+		ints: 0,
+		bools: FREE_BOOLS,
+	};
+
+	let mut rng = StdRng::seed_from_u64(10);
+
+	for _ in 0..80 {
+		let constraint = Tree::random(&mut rng, 2, free, kinds);
+		let blocks = game(&mut rng, 3, kinds);
+		agrees(&mut rng, &Tree::And(vec![constraint, blocks]))?;
+	}
+
+	Ok(())
+}
+
+/// Universal blocks over one Int and one Bool that read the free Bools only,
+/// combined with free Bool literals up to `depth` connectives deep.
+fn game(rng: &mut StdRng, depth: usize, kinds: Kinds) -> Tree {
+	if depth == 0 {
+		let bound = Scope {
+			ints: 1,
+			bools: FREE_BOOLS + 1,
+		};
+		let body = Tree::random(rng, 3, bound, kinds);
+
+		return Tree::Forall(0, Box::new(Tree::BoolForall(FREE_BOOLS, Box::new(body))));
+	}
+
+	let var = Tree::Bool(rng.random_range(0..FREE_BOOLS));
+
+	let literal = if rng.random_bool(0.5) {
+		Tree::Not(Box::new(var))
+	} else {
+		var
+	};
+
+	let inner = game(rng, depth - 1, kinds);
+
+	match rng.random_range(0..5) {
+		0 => Tree::Not(Box::new(inner)),
+		1 => Tree::And(vec![literal, inner]),
+		2 => Tree::Or(vec![literal, inner]),
+		3 => Tree::And(vec![inner, game(rng, depth - 1, kinds)]),
+		_ => Tree::Or(vec![inner, game(rng, depth - 1, kinds)]),
+	}
 }
 
 /// Random formulas with Bool variables and unbounded quantifiers against z3 on
