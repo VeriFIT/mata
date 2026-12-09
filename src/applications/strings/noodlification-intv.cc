@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <deque>
 #include <limits>
+#include <list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -1145,6 +1146,88 @@ std::optional<TransducerProduct> transducer_product(
 	return TransducerProduct{.nfa = std::move(intersection_nfa), .levels = std::move(levels)};
 }
 
+/// Reduces the trimmed projection @p projected, which has EPSILON transitions only if @p has_epsilon; see projection().
+NfaIntv reduced_projection(NfaIntv projected, const bool has_epsilon) {
+	if (has_epsilon) { projected = nfaintv::remove_epsilon(nfaintv::reduce(projected)); }
+	if (std::optional<NfaIntv> minimal{minimal_if_smaller(projected)}) { return std::move(*minimal); }
+	return nfaintv::reduce(projected);
+}
+
+/**
+ * @brief A least-recently-used cache of reduced_projection() keyed by its whole input, bounded by @c CAPACITY.
+ *
+ * Noodler noodlifies the same products again and again during its search, so equal projections recur, thousands of
+ *  other projections apart. Their reduction dominates projection(); a key equal to another as a whole, not just by
+ *  hash, has the same reduction.
+ */
+class ProjectionCache {
+  public:
+	using Key = std::vector<State>;
+
+	/// The key of reduced_projection(@p projected, @p has_epsilon): everything its result can depend on.
+	static Key key(const NfaIntv& projected, const bool has_epsilon) {
+		Key key{};
+		for (const size_t header :
+			 {size_t{has_epsilon}, projected.num_of_states(), size_t{projected.delta.num_of_states()},
+			  projected.initial.domain_size(), projected.final.domain_size(), projected.initial.size(),
+			  projected.final.size()}) {
+			key.push_back(static_cast<State>(header));
+		}
+		// Dense order, not sorted: the reduction may depend on it.
+		key.insert(key.end(), projected.initial.begin(), projected.initial.end());
+		key.insert(key.end(), projected.final.begin(), projected.final.end());
+		for (State source{0}, num_of_states{static_cast<State>(projected.delta.num_of_states())};
+			 source < num_of_states; ++source) {
+			const IntervalPost& post{projected.delta[source]};
+			key.push_back(static_cast<State>(post.size()));
+			for (const IntervalPost::Entry& entry : post) {
+				key.insert(key.end(), {entry.lo, entry.hi, static_cast<State>(entry.targets.size())});
+				key.insert(key.end(), entry.targets.begin(), entry.targets.end());
+			}
+		}
+		return key;
+	}
+
+	/// The cached reduction of @p key, or @c nullptr; a hit becomes the most recently used entry.
+	const NfaIntv* find(const Key& key) {
+		const auto it{entries_.find(key)};
+		if (it == entries_.end()) { return nullptr; }
+		recency_.splice(recency_.begin(), recency_, it->second.recency);
+		return &it->second.reduced;
+	}
+
+	/// Caches @p reduced for @p key, which is not cached, evicting the least recently used entries beyond capacity.
+	void insert(Key&& key, const NfaIntv& reduced) {
+		const size_t size{key.size() + reduced.num_of_states() + 3 * reduced.delta.num_of_transitions()};
+		if (size > CAPACITY) { return; }
+		const auto it{entries_.emplace(std::move(key), Entry{reduced, size, {}}).first};
+		recency_.push_front(&it->first);
+		it->second.recency = recency_.begin();
+		size_ += size;
+		while (size_ > CAPACITY) {
+			const auto evicted{entries_.find(*recency_.back())};
+			size_ -= evicted->second.size;
+			recency_.pop_back();
+			entries_.erase(evicted);
+		}
+	}
+
+  private:
+	/// The bound of the summed sizes of the keys and the reductions, in states and interval bounds. On Noodler's
+	///  transducer benchmarks, 2^23 serves 91 % of the reduction time a cache without a bound would.
+	static constexpr size_t CAPACITY{size_t{1} << 23};
+
+	struct Entry {
+		NfaIntv reduced;
+		size_t size;
+		std::list<const Key*>::iterator recency;
+	};
+	std::unordered_map<Key, Entry, utils::VectorHash<State>> entries_{};
+	/// The keys, the most recently used first.
+	std::list<const Key*> recency_{};
+	size_t size_{0};
+};
+
 /**
  * @brief The reduced projection of the two-level @p transducer to @p level, as an NFA without EPSILON.
  *
@@ -1154,7 +1237,8 @@ std::optional<TransducerProduct> transducer_product(
  *  too, which the simulation quotient allows as it keeps the language with EPSILON read as a letter. For Noodler's
  *  per-symbol transducers, project_to() and the EPSILON closure have tens of times more transitions than the
  *  transducer. A projection forgets the other track, so it is often far from minimal after the simulation
- *  reduction; it is replaced by its minimal DFA when that is smaller, see minimal_if_smaller().
+ *  reduction; it is replaced by its minimal DFA when that is smaller, see minimal_if_smaller(). The reductions are
+ *  cached per thread, see ProjectionCache.
  */
 NfaIntv projection(const NftIntv& transducer, const Level level) {
 	NfaIntv projected{transducer.num_of_states(), transducer.initial, transducer.final};
@@ -1180,9 +1264,12 @@ NfaIntv projection(const NftIntv& transducer, const Level level) {
 		if (!builder.empty()) { projected.delta.mutable_post(source) = builder.build(); }
 	}
 	projected.trim();
-	if (has_epsilon) { projected = nfaintv::remove_epsilon(nfaintv::reduce(projected)); }
-	if (std::optional<NfaIntv> minimal{minimal_if_smaller(projected)}) { return std::move(*minimal); }
-	return nfaintv::reduce(projected);
+	thread_local ProjectionCache cache{};
+	ProjectionCache::Key key{ProjectionCache::key(projected, has_epsilon)};
+	if (const NfaIntv* const cached{cache.find(key)}) { return *cached; }
+	NfaIntv reduced{reduced_projection(std::move(projected), has_epsilon)};
+	cache.insert(std::move(key), reduced);
+	return reduced;
 }
 
 /// The transducer of @p segment, whose automaton has the NFT @p levels; empty @p levels are all level 0 (the empty
