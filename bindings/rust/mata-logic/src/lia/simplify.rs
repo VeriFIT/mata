@@ -28,6 +28,10 @@
 //! Then an inner block is miniscoped, in [`scope`]. The top block is not, since
 //! its variables are opened.
 //!
+//! A block that is an earlier block with its variables renamed in order gets the
+//! earlier block's result, so that equal blocks are rewritten once and become one
+//! node.
+//!
 //! A variable that a rule removes from the top block leaves a recipe, which
 //! computes its value from the values of the variables left. The recipes run last
 //! first.
@@ -75,11 +79,21 @@ struct Block {
 	conjuncts: Vec<NodeId>,
 }
 
+/// A block `quantifier vars. body` and what the rules made of it.
+struct Rewritten {
+	vars: Box<[Var]>,
+	body: NodeId,
+	result: NodeId,
+}
+
 /// Rewrites the blocks of formulas, each node once.
 struct Simplifier<'a> {
 	nodes: &'a mut Nodes,
 	done: FxHashMap<NodeId, NodeId>,
 	free: FxHashMap<NodeId, BTreeSet<Var>>,
+	/// The blocks rewritten so far, by quantifier, number of variables and
+	/// [`shape`](Nodes::shape).
+	blocks: FxHashMap<(Quantifier, usize, u64), Vec<Rewritten>>,
 }
 
 /// `root` with its blocks rewritten.
@@ -280,6 +294,7 @@ impl<'a> Simplifier<'a> {
 			nodes,
 			done: FxHashMap::default(),
 			free: FxHashMap::default(),
+			blocks: FxHashMap::default(),
 		}
 	}
 
@@ -299,8 +314,8 @@ impl<'a> Simplifier<'a> {
 					ref vars,
 					..
 				} => {
-					let vars = vars.iter().copied().collect();
-					self.quantifier(quantifier, vars, rewritten[0])
+					let vars = vars.clone();
+					self.shared(quantifier, vars, rewritten[0])
 				}
 				_ if rewritten == children => id,
 				_ => self.nodes.with_children(id, &rewritten),
@@ -310,6 +325,29 @@ impl<'a> Simplifier<'a> {
 		}
 
 		self.done[&root]
+	}
+
+	/// The block `quantifier vars. body` after the rules and miniscoping, or the
+	/// result of an earlier block that it renames.
+	fn shared(&mut self, quantifier: Quantifier, vars: Box<[Var]>, body: NodeId) -> NodeId {
+		let key = (quantifier, vars.len(), self.nodes.shape(&vars, body));
+		let earlier = self
+			.blocks
+			.get(&key)
+			.into_iter()
+			.flatten()
+			.find(|block| self.nodes.renames(&vars, body, &block.vars, block.body))
+			.map(|block| block.result);
+
+		if let Some(result) = earlier {
+			return result;
+		}
+
+		let result = self.quantifier(quantifier, vars.iter().copied().collect(), body);
+		let block = Rewritten { vars, body, result };
+		self.blocks.entry(key).or_default().push(block);
+
+		result
 	}
 
 	/// The block `quantifier vars. body` after the rules and miniscoping.
@@ -785,5 +823,47 @@ impl<'a> Simplifier<'a> {
 		}
 
 		&self.free[&id]
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::{Logic, Padding};
+
+	/// `forall n. n <= 7 or exists a, b. 3a + 5b = n and a >= 0 and b >= 0`: each
+	/// amount from 8 on is a sum of threes and fives.
+	fn every_payable(nodes: &mut Nodes, [n, a, b]: [Var; 3]) -> NodeId {
+		let mut sum = Linear::from(0);
+		sum.terms.extend([(a, 3), (b, 5), (n, -1)]);
+		let sum = nodes.atom(&sum, Relation::Eq).expect("small numbers");
+		let [low, a_natural, b_natural] =
+			[(n, 1, -7), (a, -1, 0), (b, -1, 0)].map(|(var, sign, constant)| {
+				let mut linear = Linear::from(constant);
+				linear.terms.insert(var, sign);
+				nodes.atom(&linear, Relation::Le).expect("small numbers")
+			});
+		let coins = nodes.and([sum, a_natural, b_natural]);
+		let payable = nodes.quantifier(Quantifier::Exists, [a, b].into(), coins);
+		let claim = nodes.or([low, payable]);
+
+		nodes.quantifier(Quantifier::Forall, [n].into(), claim)
+	}
+
+	#[test]
+	fn renamed_block() {
+		let mut logic = Logic::new(Padding::Sign);
+		let first = ["n", "a", "b"].map(|name| logic.var(name));
+		let second = ["m", "c", "d"].map(|name| logic.var(name));
+		let mut nodes = Nodes::default();
+		let first = every_payable(&mut nodes, first);
+		let second = every_payable(&mut nodes, second);
+		assert_ne!(first, second);
+
+		let mut simplifier = Simplifier::new(&mut nodes);
+		let first = simplifier.node(first);
+		let second = simplifier.node(second);
+		assert_eq!(first, second);
+		assert!(simplifier.nodes.quantified(first));
 	}
 }
