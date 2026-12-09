@@ -46,7 +46,9 @@ template <DeltaLike D> typename AutomatonBase<D>::State AutomatonBase<D>::add_st
 	return state;
 }
 
-template <DeltaLike D> size_t AutomatonBase<D>::num_of_states() const {
+// Inline, so that callers inline it despite the explicit instantiation (extern template) of AutomatonBase<Delta>:
+//  loops over the states call it on every iteration.
+template <DeltaLike D> inline size_t AutomatonBase<D>::num_of_states() const {
 	// DeltaLike asks only for a count convertible to size_t; std::max needs one type.
 	const size_t num_of_states{
 		std::max({initial.domain_size(), final.domain_size(), static_cast<size_t>(delta.num_of_states())})
