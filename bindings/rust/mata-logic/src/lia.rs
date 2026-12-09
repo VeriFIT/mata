@@ -487,8 +487,9 @@ impl Lia {
 	/// # Errors
 	///
 	/// [`DivisionByZero`](Error::DivisionByZero) if `divisor` is 0, and
-	/// [`Overflow`](Error::Overflow) if `dividend` overflowed or its coefficients
-	/// reach `2^126` in the definition of the remainder.
+	/// [`Overflow`](Error::Overflow) if `dividend` overflowed, the result leaves
+	/// 128 bits, or the coefficients of `dividend` reach `2^126` in the
+	/// definition of the remainder.
 	pub fn rem_euclid(
 		&mut self,
 		dividend: impl Into<IntTerm>,

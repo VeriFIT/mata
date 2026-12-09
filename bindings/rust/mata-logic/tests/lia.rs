@@ -453,6 +453,23 @@ fn exact_divisions() -> Result<(), Error> {
 }
 
 #[test]
+fn exact_division_bounds() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	assert_eq!(
+		lia.div_euclid(x * i128::MIN, -1).err(),
+		Some(Error::Overflow)
+	);
+
+	let division = lia.div_euclid(3 * x + (i128::MIN + 1), 3)?;
+	let expected = x + (i128::MIN + 1).div_euclid(3);
+	let equal = lia.compare(division, Cmp::Eq, expected)?;
+	assert_eq!(lia.counterexample(equal, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
 fn defined_variables() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
