@@ -198,6 +198,7 @@ Nft product(
  * The public @c product() and @c intersection() follow @c symbols_match(): @c DONT_CARE matches every symbol except
  *  @c EPSILON. The composition pipeline waits with whole rounds of @c EPSILON and pads with @c DONT_CARE, so it needs
  *  the permissive matching instead.
+ * Both products read @c EPSILON across the whole span of an @c EPSILON jump, also under @c JumpMode::AppendDontCares.
  */
 Nft composition_product(
 	const Nft& lhs,

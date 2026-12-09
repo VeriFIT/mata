@@ -1209,6 +1209,28 @@ TEST_CASE("mata::nft::algorithms::product() takes a named final-state predicate 
 	CHECK(result.delta.num_of_transitions() == 1);
 }
 
+TEST_CASE("mata::nft::algorithms::composition_product() preserves EPSILON jump padding under AppendDontCares") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft jumping{Nft::with_levels(2, 2, {0}, {1})};
+	jumping.delta.add(0, EPSILON, 1);
+	Nft stepping{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	stepping.delta.add(0, EPSILON, 1);
+	stepping.delta.add(1, 'a', 2);
+
+	const auto product = [&](const Nft& lhs, const Nft& rhs) {
+		return algorithms::composition_product(
+			lhs, rhs, [&](State ls, State rs) { return lhs.final.contains(ls) && rhs.final.contains(rs); }, jump_mode,
+			Limits::max_state, Limits::max_state
+		);
+	};
+	const Nft unwound{jumping.unwind_jumps({DONT_CARE}, jump_mode)};
+	CHECK(are_equivalent(product(jumping, stepping), product(unwound, stepping), jump_mode));
+
+	// Unlike intersection, the composition product matches EPSILON against DONT_CARE and emits EPSILON.
+	stepping.delta.add(1, DONT_CARE, 2);
+	CHECK(are_equivalent(product(stepping, jumping), product(stepping, unwound), jump_mode));
+}
+
 TEST_CASE("mata::nft::intersection() pairs one-sided same-level EPSILON moves") {
 	// A one-sided EPSILON transition to a target of the same level reads nothing on any tape, so
 	//  the other side may stay in its source state for that round. The two-pointer symbol merge
