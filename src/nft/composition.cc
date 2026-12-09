@@ -1871,7 +1871,16 @@ std::optional<Nft> compose_fast_with(
 			(!is_copy_state_lhs || stationar_sync_props.num_of_levels_before_sync == 0) &&
 			(waiting_worklist != nullptr || stationar_state_level == stationar_sync_props.sync_level);
 
-		for (const SymbolPost& copy_symbol_post : copy_nft.delta[copy_state]) {
+		const StatePost& copy_state_post{copy_nft.delta[copy_state]};
+		// The copied moves mostly all land in the post of composition_state: reserve it once instead of growing it
+		//  one symbol at a time.
+		if (copy_state_post.size() > 1) {
+			if (StatePost& composition_post{result.delta.mutable_state_post(composition_state)};
+				composition_post.empty()) {
+				composition_post.reserve(copy_state_post.size());
+			}
+		}
+		for (const SymbolPost& copy_symbol_post : copy_state_post) {
 			SymbolPost symbol_post{copy_symbol_post.symbol};
 			for (const State copy_target : copy_symbol_post.targets) {
 				if (copy_symbol_post.symbol == EPSILON && copy_state_level == 0 && copy_nft.levels.num_of_levels != 1 &&
