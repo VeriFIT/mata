@@ -265,8 +265,8 @@ impl Builder<'_> {
 /// by the length limit is [`LengthLimit`](Error::LengthLimit).
 pub(crate) fn model(logic: &Logic, prop: &Prop, options: &Options) -> Result<Option<Model>, Error> {
 	let view = logic.formula().view(prop.term())?;
-	// Breadth first for the fewest bits, and no antichain, whose comparisons cost
-	// more than they save on products of atoms.
+	// The fewest steps for the fewest bits, and no antichain, whose comparisons
+	// cost more than they save on products of atoms.
 	let options = options
 		.clone()
 		.shortest(true)

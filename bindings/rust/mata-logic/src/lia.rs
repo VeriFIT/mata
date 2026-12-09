@@ -99,11 +99,12 @@
 //! else, twelve splits deep at most, on the atom in the most conjuncts. The
 //! splits are kept on a list, not on the call stack, so that a query over many
 //! Booleans cannot overflow it.
-//! Every query searches breadth first, so that the values it finds have the
-//! fewest bits, without the [antichain](Options::antichain) of the checked term,
-//! and under its own [plan](Options::plan), which replaces the plan of the
-//! options. The plan builds small terms explicitly, and each quantifier block
-//! that a negation reads too, within a budget of states.
+//! Every query searches for the [fewest steps](Options::shortest), so that the
+//! values it finds have the fewest bits, without the
+//! [antichain](Options::antichain) of the checked term, and under its own
+//! [plan](Options::plan), which replaces the plan of the options. The plan builds
+//! small terms explicitly, and each quantifier block that a negation reads too,
+//! within a budget of states.
 //!
 //! # Encoding
 //!
