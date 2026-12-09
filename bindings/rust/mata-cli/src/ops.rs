@@ -101,6 +101,11 @@ pub(crate) const HINTS: &[Hint] = &[
 		values: REGEX_PRINT_MODES,
 	},
 	Hint {
+		operation: "nfa:print-to-smtlib-regex",
+		name: "mode",
+		values: REGEX_PRINT_MODES,
+	},
+	Hint {
 		operation: "nfa:included?",
 		name: "algorithm",
 		values: CHECK_ALGORITHMS,
@@ -842,6 +847,14 @@ pub(crate) const OPERATIONS: &[Operation] = &[
 	op(
 		"nfa:print-to-regex",
 		"nfa_print_to_regex",
+		1,
+		Some(1),
+		"Nfa",
+		"String",
+	),
+	op(
+		"nfa:print-to-smtlib-regex",
+		"nfa_print_to_smtlib_regex",
 		1,
 		Some(1),
 		"Nfa",
@@ -2433,9 +2446,7 @@ fn dispatch_runtime(
 	}
 }
 
-/// Serves the operations that load, parse, print, and count an `Nfa`: `nfa:load`, `nfa:parse`,
-/// `nfa:literal`, `nfa:print-to-mata`, `nfa:print-to-dot`, `nfa:print-to-regex`,
-/// `nfa:number-of-states`, and `nfa:number-of-transitions`.
+/// Serves the operations that load, parse, print, and count an `Nfa`.
 fn dispatch_nfa_inspection(
 	handler: &str,
 	name: &str,
@@ -2477,6 +2488,23 @@ fn dispatch_nfa_inspection(
 				RegexPrintMode::Fast
 			};
 			let mut regex = nfa.regex().mode(mode);
+			if !engine.script_alphabet.is_empty() {
+				regex = regex.alphabet(&engine.script_alphabet);
+			}
+			regex
+				.render()
+				.map(Value::String)
+				.map_err(|error| Error::plain(error.to_string()))
+		}
+		"nfa_print_to_smtlib_regex" => {
+			let [value] = take(arguments, name)?;
+			let nfa = expect_nfa(&value)?;
+			let mode = if hint_value(engine, "nfa:print-to-smtlib-regex", "mode") == "readable" {
+				RegexPrintMode::Readable
+			} else {
+				RegexPrintMode::Fast
+			};
+			let mut regex = nfa.smtlib_regex().mode(mode);
 			if !engine.script_alphabet.is_empty() {
 				regex = regex.alphabet(&engine.script_alphabet);
 			}

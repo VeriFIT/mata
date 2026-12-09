@@ -578,6 +578,18 @@ class Nfa : public Automaton {
 	std::string print_to_regex(RegexPrintMode mode = RegexPrintMode::Fast, const Alphabet* alphabet = nullptr) const;
 
 	/**
+	 * @brief Prints the language as an SMT-LIB 2.7 UnicodeStrings regular expression term.
+	 *
+	 * Symbol and alphabet interpretation is the same as for print_to_regex(), except that characters above
+	 *  U+2FFFF cannot be represented by SMT-LIB 2.7 and are rejected. Surrogates are also rejected.
+	 *  Readable selects using RE2 length estimates, not the length of the resulting SMT-LIB term.
+	 * @throws std::invalid_argument If a used symbol or name cannot be represented.
+	 * @see print_to_regex(RegexPrintMode, const Alphabet*) const
+	 */
+	std::string
+		print_to_smtlib_regex(RegexPrintMode mode = RegexPrintMode::Fast, const Alphabet* alphabet = nullptr) const;
+
+	/**
 	 * @brief Prints the language of the automaton to the output stream as a regular expression
 	 *
 	 * The regex is written in blocks as it is printed, without a line ending, and @p output is flushed before

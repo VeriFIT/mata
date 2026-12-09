@@ -57,6 +57,7 @@ constexpr Regex NO_REGEX{std::numeric_limits<Regex>::max()};
 constexpr std::uint64_t MAX_LENGTH{std::numeric_limits<std::uint64_t>::max()};
 /// RE2 rejects a repetition count above 1000, also as the product of the counts of nested repetitions.
 constexpr Count MAX_BRACED_COUNT{1'000};
+constexpr Char MAX_SMT_CHAR{0x2'FF'FF};
 /// The regex of the empty language: a character class without characters, as there is no syntax for it.
 constexpr std::string_view EMPTY_LANGUAGE{R"([^\s\S])"};
 
@@ -181,6 +182,26 @@ void append_class(std::string& text, const std::span<const CharRange> ranges) {
 		append_char(text, range.high, true);
 	}
 	text += ']';
+}
+
+void append_smt_string(std::string& text, const Char character) {
+	constexpr std::string_view hex{"0123456789ABCDEF"};
+	text += '"';
+	if (character == '"') {
+		text += "\"\"";
+	} else if (character >= 0x20 && character <= 0x7E && character != '\\') {
+		text += static_cast<char>(character);
+	} else {
+		text += "\\u{";
+		bool started{false};
+		for (int shift{16}; shift >= 0; shift -= 4) {
+			const Char digit{(character >> shift) & 0xF};
+			if (digit != 0 || shift == 0) { started = true; }
+			if (started) { text += hex[digit]; }
+		}
+		text += '}';
+	}
+	text += '"';
 }
 
 /// The printed regex, passed on to a stream in blocks when it has one.
@@ -430,6 +451,83 @@ class Regexes {
 					for (Count i{0}; i < form.plain; ++i) { push_operand(node.begin, child_kind == Kind::Union); }
 					break;
 				}
+			}
+			output.flush_block();
+		}
+	}
+
+	void print_smtlib(const Regex root, Output& output) const {
+		struct Item {
+			Regex regex;
+			std::string_view literal;
+		};
+		std::vector<Item> stack{{root, {}}};
+		std::string& text{output.text()};
+		const auto literal = [&](const std::string_view value) { stack.push_back({NO_REGEX, value}); };
+		const auto operand = [&](const Regex value) { stack.push_back({value, {}}); };
+		while (!stack.empty()) {
+			const Item item{stack.back()};
+			stack.pop_back();
+			if (item.regex == NO_REGEX) {
+				text += item.literal;
+				continue;
+			}
+			const Node& node{nodes_[item.regex]};
+			switch (node.kind) {
+				case Kind::Epsilon:
+					text += "(str.to_re \"\")";
+					break;
+				case Kind::Chars: {
+					const auto chars{ranges(node)};
+					if (chars.size() > 1) { text += "(re.union "; }
+					bool first{true};
+					for (const CharRange& range : chars) {
+						if (!first) { text += ' '; }
+						first = false;
+						text += range.low == range.high ? "(str.to_re " : "(re.range ";
+						append_smt_string(text, range.low);
+						if (range.low != range.high) {
+							text += ' ';
+							append_smt_string(text, range.high);
+						}
+						text += ')';
+					}
+					if (chars.size() > 1) { text += ')'; }
+					break;
+				}
+				case Kind::Concat:
+				case Kind::Union: {
+					text += node.kind == Kind::Concat ? "(re.++ " : "(re.union ";
+					literal(")");
+					bool first{true};
+					for (const Regex child : children(node) | std::views::reverse) {
+						if (!first) { literal(" "); }
+						first = false;
+						operand(child);
+					}
+					break;
+				}
+				case Kind::Repeat:
+					if (node.max == UNBOUNDED && node.min > 1) {
+						text += "(re.++ ((_ re.^ " + std::to_string(node.min) + ") ";
+						literal("))");
+						operand(node.begin);
+						literal(") (re.* ");
+						operand(node.begin);
+					} else {
+						if (node.max == UNBOUNDED) {
+							text += node.min == 0 ? "(re.* " : "(re.+ ";
+						} else if (node.min == 0 && node.max == 1) {
+							text += "(re.opt ";
+						} else if (node.min == node.max) {
+							text += "((_ re.^ " + std::to_string(node.min) + ") ";
+						} else {
+							text += "((_ re.loop " + std::to_string(node.min) + " " + std::to_string(node.max) + ") ";
+						}
+						literal(")");
+						operand(node.begin);
+					}
+					break;
 			}
 			output.flush_block();
 		}
@@ -1039,7 +1137,9 @@ class Regexes {
 /// Translates the symbols of an automaton to the characters of its regex.
 class Characters {
   public:
-	explicit Characters(const mata::Alphabet* alphabet) : alphabet_{alphabet} {}
+	explicit Characters(const mata::Alphabet* alphabet, const bool smtlib = false)
+		: alphabet_{alphabet},
+		  smtlib_{smtlib} {}
 	Characters(const Characters&) = delete;
 	Characters(Characters&&) = delete;
 	Characters& operator=(const Characters&) = delete;
@@ -1053,6 +1153,9 @@ class Characters {
 					"print_to_regex: symbol " + std::to_string(symbol) + " is not a Unicode scalar value"
 				);
 			}
+			if (smtlib_ && symbol > MAX_SMT_CHAR) {
+				throw std::invalid_argument("print_to_smtlib_regex: symbol exceeds the SMT-LIB character range");
+			}
 			return symbol;
 		}
 		// Reverse lookups may scan the whole alphabet; translate each symbol once.
@@ -1065,6 +1168,9 @@ class Characters {
 					"print_to_regex: the name '" + name + "' of symbol " + std::to_string(symbol) +
 					" is not a single character"
 				);
+			}
+			if (smtlib_ && *character > MAX_SMT_CHAR) {
+				throw std::invalid_argument("print_to_smtlib_regex: symbol exceeds the SMT-LIB character range");
 			}
 			named->second = *character;
 		}
@@ -1104,6 +1210,7 @@ class Characters {
 	}
 
 	const mata::Alphabet* alphabet_;
+	bool smtlib_;
 	std::unordered_map<Symbol, Char> names_{};
 };
 
@@ -1395,17 +1502,26 @@ Regex find_short_regex(const Nfa& aut, Characters& characters, Regexes& regexes)
 	return shortest;
 }
 
-void write_regex(const Nfa& aut, Output& output, const RegexPrintMode mode, const mata::Alphabet* alphabet) {
+void write_regex(
+	const Nfa& aut, Output& output, const RegexPrintMode mode, const mata::Alphabet* alphabet, const bool smtlib = false
+) {
 	if (aut.is_lang_empty()) {
-		output.text() += EMPTY_LANGUAGE;
+		output.text() += smtlib ? "re.none" : EMPTY_LANGUAGE;
 		return;
 	}
-	Characters characters{alphabet != nullptr ? alphabet : aut.alphabet.get()};
+	Characters characters{alphabet != nullptr ? alphabet : aut.alphabet.get(), smtlib};
 	Regexes plain{false};
 	const Regex fast{Elimination{label_by_regexes(aut, characters, plain), plain}.run({.initial_last = true})};
+	const auto print = [&](const Regexes& regexes, const Regex regex) {
+		if (smtlib) {
+			regexes.print_smtlib(regex, output);
+		} else {
+			regexes.print(regex, output);
+			assert(output.written() == regexes.length(regex));
+		}
+	};
 	if (mode == RegexPrintMode::Fast) {
-		plain.print(fast, output);
-		assert(output.written() == plain.length(fast));
+		print(plain, fast);
 		return;
 	}
 	try {
@@ -1413,15 +1529,13 @@ void write_regex(const Nfa& aut, Output& output, const RegexPrintMode mode, cons
 		const Regex readable{find_short_regex(aut, characters, polished)};
 		// The rules that polish mostly shorten a regex, but not always.
 		if (plain.length(fast) >= polished.length(readable)) {
-			polished.print(readable, output);
-			assert(output.written() == polished.length(readable));
+			print(polished, readable);
 			return;
 		}
 	} catch (const ReadableStorageLimit&) {
 		// The unpolished regex, already computed above, is unaffected by the readable storage limit.
 	}
-	plain.print(fast, output);
-	assert(output.written() == plain.length(fast));
+	print(plain, fast);
 }
 
 } // namespace
@@ -1429,6 +1543,12 @@ void write_regex(const Nfa& aut, Output& output, const RegexPrintMode mode, cons
 std::string Nfa::print_to_regex(const RegexPrintMode mode, const Alphabet* alphabet) const {
 	Output output{};
 	write_regex(*this, output, mode, alphabet);
+	return std::move(output.text());
+}
+
+std::string Nfa::print_to_smtlib_regex(const RegexPrintMode mode, const Alphabet* alphabet) const {
+	Output output{};
+	write_regex(*this, output, mode, alphabet, true);
 	return std::move(output.text());
 }
 

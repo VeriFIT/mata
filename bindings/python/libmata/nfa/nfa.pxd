@@ -226,6 +226,7 @@ cdef extern from "mata/nfa/nfa.hh" namespace "mata::nfa":
         COrdVector[Symbol] get_symbols_to_work_with(CAlphabet*) except +
         string print_to_mata(const CAlphabet*) except +
         string print_to_regex(CRegexPrintMode, const CAlphabet*) except +
+        string print_to_smtlib_regex(CRegexPrintMode, const CAlphabet*) except +
 
     # Automata tests
     cdef bool c_is_included "mata::nfa::is_included" (CNfa&, CNfa&, CAlphabet*, ParameterMap&) except + nogil

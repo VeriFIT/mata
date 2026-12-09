@@ -1232,6 +1232,16 @@ cdef class Nfa:
         cdef string result = self.thisptr.get().print_to_regex(c_mode, alph.unwrap_alphabet_or_null(alphabet))
         return result.decode('utf-8')
 
+    def to_smtlib_regex_str(self, mode=RegexPrintMode.Fast, alph.Alphabet alphabet = None) -> str:
+        """Return the automaton's language as an SMT-LIB regular expression term.
+
+        :param RegexPrintMode mode: `Fast` to optimize conversion speed, `Readable` to optimize readability.
+        :param alph.Alphabet alphabet: Alphabet to name symbols with; the automaton's own alphabet when `None`.
+        """
+        cdef mata_nfa.CRegexPrintMode c_mode = <mata_nfa.CRegexPrintMode><int>RegexPrintMode(mode)
+        cdef string result = self.thisptr.get().print_to_smtlib_regex(c_mode, alph.unwrap_alphabet_or_null(alphabet))
+        return result.decode('utf-8')
+
     def to_mata_str(self, alph.Alphabet alphabet = None, encoding='utf-8') -> str:
         """Transforms the automaton to a mata-format string.
 

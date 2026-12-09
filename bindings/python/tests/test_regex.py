@@ -87,3 +87,14 @@ def test_nfa_to_regex_str_explicit_alphabet():
 def test_nfa_to_regex_str_invalid_mode(mode):
     with pytest.raises(ValueError):
         parser.from_regex("a").to_regex_str(mode=mode)
+
+
+@pytest.mark.parametrize("mode", [mata_nfa.RegexPrintMode.Fast, mata_nfa.RegexPrintMode.Readable])
+def test_nfa_to_smtlib_regex_str(mode):
+    aut = parser.from_regex("a")
+    assert aut.to_smtlib_regex_str(mode=mode) == '(str.to_re "a")'
+
+
+def test_nfa_to_smtlib_regex_str_invalid_mode():
+    with pytest.raises(ValueError):
+        parser.from_regex("a").to_smtlib_regex_str(mode=-1)

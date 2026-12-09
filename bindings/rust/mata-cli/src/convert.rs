@@ -2,18 +2,19 @@
 
 use std::path::Path;
 
-use mata::Nfa;
+use mata::{Nfa, RegexPrintMode};
 
 use crate::cli::Exit;
 use crate::eval::Engine;
 use crate::{Error, display_value};
 
 /// The long help of `mata convert`.
-pub(crate) const ABOUT: &str = "Converts automata from the .mata format or DOT to the .mata format, DOT, or a \
-regular expression. An INPUT of `-` reads standard input, which can be used only once.
+pub(crate) const ABOUT: &str = "Converts automata from the .mata format, DOT, or RE2 regex to .mata, DOT, \
+RE2 regex, or SMT-LIB regex. An INPUT of `-` reads standard input, which can be used only once.
 
-Every input must hold the same kind of automaton. Regex output is for NFAs only. With several inputs and no \
---output, each converted automaton follows the previous one.";
+Every input must hold the same kind of automaton. Regex output is for NFAs only; --regex-mode readable searches \
+for a shorter expression but takes longer. With several inputs and no --output, each converted automaton follows \
+the previous one.";
 
 /// The arguments of `mata convert`.
 #[derive(clap::Args)]
@@ -27,6 +28,12 @@ pub(crate) struct ConvertArgs {
 	/// Parse every input as this kind, instead of detecting it
 	#[arg(long, value_enum)]
 	kind: Option<Kind>,
+	/// What regex output optimizes for
+	#[arg(long, value_enum, value_name = "MODE")]
+	regex_mode: Option<RegexMode>,
+	/// Fall back to fast above this number of states (not a resource bound)
+	#[arg(long, value_name = "STATES")]
+	readable_state_limit: Option<usize>,
 	/// Write to PATH; a directory gets one file per input
 	#[arg(short, long, value_name = "PATH")]
 	output: Option<String>,
@@ -39,6 +46,7 @@ pub(crate) struct ConvertArgs {
 enum SourceFormat {
 	Mata,
 	Dot,
+	Regex,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -46,12 +54,30 @@ enum TargetFormat {
 	Mata,
 	Dot,
 	Regex,
+	Smtlib,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 enum Kind {
 	Nfa,
 	Nft,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum RegexMode {
+	/// Converts fast, for a program to read; the default
+	Fast,
+	/// Looks for a short, legible regex, for a human to read; takes longer
+	Readable,
+}
+
+impl From<RegexMode> for RegexPrintMode {
+	fn from(mode: RegexMode) -> RegexPrintMode {
+		match mode {
+			RegexMode::Fast => RegexPrintMode::Fast,
+			RegexMode::Readable => RegexPrintMode::Readable,
+		}
+	}
 }
 
 /// The name a value of an option is written as.
@@ -68,6 +94,8 @@ pub(crate) struct Options {
 	from: String,
 	to: String,
 	kind: Option<String>,
+	regex_mode: Option<RegexPrintMode>,
+	readable_state_limit: Option<usize>,
 	output: Option<String>,
 	inputs: Vec<String>,
 }
@@ -82,6 +110,8 @@ impl From<ConvertArgs> for Options {
 			from: name(&arguments.from),
 			to: name(&arguments.to),
 			kind: arguments.kind.as_ref().map(name),
+			regex_mode: arguments.regex_mode.map(RegexPrintMode::from),
+			readable_state_limit: arguments.readable_state_limit,
 			output: arguments.output,
 			inputs,
 		}
@@ -95,10 +125,33 @@ pub(crate) fn main(options: &Options) -> Result<Exit, Error> {
 
 /// Converts every input, into one file per input or into one stream.
 fn convert(options: &Options) -> Result<Exit, Error> {
+	if options.regex_mode.is_some() && options.to != "regex" && options.to != "smtlib" {
+		return Err(Error::plain(
+			"--regex-mode is only for --to regex or smtlib".into(),
+		));
+	}
+	if options.readable_state_limit.is_some()
+		&& (options.regex_mode != Some(RegexPrintMode::Readable)
+			|| (options.to != "regex" && options.to != "smtlib"))
+	{
+		return Err(Error::plain(
+			"--readable-state-limit requires --to regex or smtlib and --regex-mode readable".into(),
+		));
+	}
+	if options
+		.inputs
+		.iter()
+		.filter(|input| input.as_str() == "-")
+		.count()
+		> 1
+	{
+		return Err(Error::plain("standard input can be read only once".into()));
+	}
 	let directory = output_directory(options)?;
 	let extension = match options.to.as_str() {
 		"dot" => "dot",
 		"regex" => "regex",
+		"smtlib" => "smt2",
 		_ => "mata",
 	};
 	if directory.is_some() {
@@ -116,7 +169,7 @@ fn convert(options: &Options) -> Result<Exit, Error> {
 	let mut kind: Option<String> = None;
 	let mut engine = Engine::new();
 	for input in &options.inputs {
-		if options.to == "regex" {
+		if options.to == "regex" || options.to == "smtlib" {
 			// Regex output uses the current input's names, not names accumulated from earlier inputs.
 			engine = Engine::new();
 		}
@@ -133,7 +186,7 @@ fn convert(options: &Options) -> Result<Exit, Error> {
 			}
 			Some(_) => {}
 		}
-		let rendered = render(&value, &engine, &options.to)?;
+		let rendered = render(&value, &engine, options)?;
 		if let Some(directory) = &directory {
 			let path = directory.join(target_name(input, extension)?);
 			std::fs::write(&path, &rendered)
@@ -183,6 +236,17 @@ fn parse_input(
 	options: &Options,
 	engine: &mut Engine,
 ) -> Result<(crate::eval::Value, String), Error> {
+	if options.from == "regex" {
+		if options.kind.as_deref() == Some("nft") {
+			return Err(Error::plain(
+				"regex input is for NFAs only; --kind nft was given".into(),
+			));
+		}
+		let pattern = source.strip_suffix('\n').unwrap_or(source);
+		let nfa = Nfa::from_regex(pattern)
+			.map_err(|error| Error::plain(format!("{input}: invalid regex: {error}")))?;
+		return Ok((crate::eval::Value::Nfa(std::rc::Rc::new(nfa)), "nfa".into()));
+	}
 	if options.from == "dot" {
 		// DOT carries no heading, so the kind shows only once the graph is read: a state label or a
 		// transducer's graph attribute makes it a transducer.
@@ -212,15 +276,29 @@ fn write_stream(text: &str, output: Option<&str>) -> Result<(), Error> {
 	}
 }
 
-fn render(value: &crate::eval::Value, engine: &Engine, to: &str) -> Result<String, Error> {
-	if to == "regex" {
+fn render(value: &crate::eval::Value, engine: &Engine, options: &Options) -> Result<String, Error> {
+	let to = options.to.as_str();
+	if to == "regex" || to == "smtlib" {
+		let mode = options.regex_mode.unwrap_or_default();
 		return match value {
-			crate::eval::Value::Nfa(nfa) => render_regex(nfa, engine),
+			crate::eval::Value::Nfa(nfa) => render_regex(
+				nfa,
+				engine,
+				mode,
+				to == "smtlib",
+				options.readable_state_limit,
+			),
 			crate::eval::Value::Nft(_) => Err(Error::plain(
 				"the input holds an NFT; regex output is for NFAs only".into(),
 			)),
 			crate::eval::Value::Automaton(automaton) => match &**automaton {
-				crate::eval::AutomatonKind::Nfa(nfa) => render_regex(nfa, engine),
+				crate::eval::AutomatonKind::Nfa(nfa) => render_regex(
+					nfa,
+					engine,
+					mode,
+					to == "smtlib",
+					options.readable_state_limit,
+				),
 				crate::eval::AutomatonKind::Nft(_) => Err(Error::plain(
 					"the input holds an NFT; regex output is for NFAs only".into(),
 				)),
@@ -247,8 +325,35 @@ fn render(value: &crate::eval::Value, engine: &Engine, to: &str) -> Result<Strin
 	}
 }
 
-fn render_regex(nfa: &Nfa, engine: &Engine) -> Result<String, Error> {
-	let mut regex = nfa.regex();
+fn render_regex(
+	nfa: &Nfa,
+	engine: &Engine,
+	mut mode: RegexPrintMode,
+	smtlib: bool,
+	limit: Option<usize>,
+) -> Result<String, Error> {
+	if limit.is_some_and(|limit| nfa.num_states() > limit) {
+		eprintln!(
+			"mata: readable regex skipped: {} states exceed the limit",
+			nfa.num_states()
+		);
+		mode = RegexPrintMode::Fast;
+	}
+	if smtlib {
+		let mut regex = nfa.smtlib_regex().mode(mode);
+		if engine
+			.script_alphabet
+			.iter()
+			.any(|(_, name)| name.is_some())
+		{
+			regex = regex.alphabet(&engine.script_alphabet);
+		}
+		return regex
+			.render()
+			.map(|regex| format!("{regex}\n"))
+			.map_err(|error| Error::plain(error.to_string()));
+	}
+	let mut regex = nfa.regex().mode(mode);
 	if engine
 		.script_alphabet
 		.iter()

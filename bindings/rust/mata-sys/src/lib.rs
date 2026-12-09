@@ -411,6 +411,14 @@ pub mod ffi {
 			names: &[String],
 			symbols: &[u32],
 		) -> Result<String>;
+		/// An SMT-LIB 2.7 regular expression term, using the same symbol mapping as `print_regex`.
+		fn print_smtlib_regex(
+			nfa: &Nfa,
+			mode: RegexPrintMode,
+			has_alphabet: bool,
+			names: &[String],
+			symbols: &[u32],
+		) -> Result<String>;
 
 		// Further operations of the library.
 

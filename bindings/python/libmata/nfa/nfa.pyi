@@ -487,6 +487,12 @@ class Nfa:
         :param alph.Alphabet alphabet: Alphabet to name the symbols with; the automaton's own alphabet when `None`.
         :return: The language of the automaton as an RE2 regular expression.
         """
+    def to_smtlib_regex_str(
+        self,
+        mode: RegexPrintMode = RegexPrintMode.Fast,
+        alphabet: alph.Alphabet | None = None,
+    ) -> str:
+        """Return the automaton's language as an SMT-LIB regular expression term."""
     def to_mata_str(self, alphabet: alph.Alphabet | None = None, encoding: str = "utf-8") -> str:
         """Transforms the automaton to a mata-format string.
 

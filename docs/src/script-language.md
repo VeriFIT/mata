@@ -837,6 +837,7 @@ Each application is one library call, with these exceptions:
 | `nfa:print-to-mata`                     | `Nfa::print_to_mata`; returns a string                                   |
 | `nfa:print-to-dot`                      | `Nfa::print_to_dot`; returns a string                                    |
 | `nfa:print-to-regex`                    | `Nfa::print_to_regex`; returns a string; `:mode` is `fast` or `readable` |
+| `nfa:print-to-smtlib-regex`             | SMT-LIB `RegLan` term; `:mode` is `fast` or `readable`                   |
 | `nfa:load`, `nfa:parse`, `nfa:literal`  | No single library counterpart                                            |
 
 The operations on one language, with the results as comments:
