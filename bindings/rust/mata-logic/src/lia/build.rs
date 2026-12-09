@@ -6,6 +6,7 @@
 //! - a block that binds every free variable of its body is decided right away,
 //!   under the options of the query.
 
+use itertools::Itertools;
 use mata_lazy::{Annotation, Heuristic, NodeKind, Options, Plan, PlanView, Policy};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -240,27 +241,19 @@ impl Builder<'_> {
 	}
 
 	/// The balanced conjunction of `props`, or disjunction if not `conjunction`.
-	fn balanced(&mut self, mut props: Vec<Prop>, conjunction: bool) -> Result<Prop, Error> {
-		if props.is_empty() {
-			return self.logic.constant(conjunction);
-		}
+	fn balanced(&mut self, props: Vec<Prop>, conjunction: bool) -> Result<Prop, Error> {
+		let joined = props.into_iter().map(Ok).tree_reduce(|lhs, rhs| {
+			let lhs = lhs?;
+			let rhs = rhs?;
 
-		while props.len() > 1 {
-			let mut next = Vec::with_capacity(props.len().div_ceil(2));
-			let mut level = props.into_iter();
-
-			while let Some(lhs) = level.next() {
-				next.push(match level.next() {
-					Some(rhs) if conjunction => self.logic.and(&lhs, &rhs)?,
-					Some(rhs) => self.logic.or(&lhs, &rhs)?,
-					None => lhs,
-				});
+			if conjunction {
+				self.logic.and(&lhs, &rhs)
+			} else {
+				self.logic.or(&lhs, &rhs)
 			}
+		});
 
-			props = next;
-		}
-
-		Ok(props.pop().expect("one prop"))
+		joined.unwrap_or_else(|| self.logic.constant(conjunction))
 	}
 }
 
@@ -357,5 +350,27 @@ fn body_polarity(quantifier: Quantifier) -> Polarity {
 	match quantifier {
 		Quantifier::Exists => Polarity::Positive,
 		Quantifier::Forall => Polarity::Negative,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use itertools::Itertools;
+
+	/// The junctions that [`balanced`](super::Builder::balanced) builds are as
+	/// high as [`depth_of`](crate::lia::expr::Nodes::depth_of) counts them.
+	#[test]
+	fn balanced_height() {
+		for n in 1_u32..=64 {
+			let height = (0..n)
+				.map(|_| 0)
+				.tree_reduce(|lhs: u32, rhs| lhs.max(rhs) + 1);
+
+			assert_eq!(
+				height,
+				Some(n.next_power_of_two().trailing_zeros()),
+				"n = {n}"
+			);
+		}
 	}
 }

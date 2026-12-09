@@ -144,6 +144,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use itertools::Itertools;
 use mata_lazy::Options;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -883,15 +884,10 @@ impl Lia {
 	/// The Bool in the most of `conjuncts`, which are propositional, as in DPLL,
 	/// or `None` if they are closed.
 	fn most_read(&mut self, conjuncts: &[NodeId]) -> Option<NodeId> {
-		let mut counts: BTreeMap<Var, usize> = BTreeMap::new();
-
-		for &conjunct in conjuncts {
-			let free = self.nodes.free_vars_of(conjunct);
-
-			for var in free {
-				*counts.entry(var).or_default() += 1;
-			}
-		}
+		let counts = conjuncts
+			.iter()
+			.flat_map(|&conjunct| self.nodes.free_vars_of(conjunct))
+			.counts();
 
 		most(counts).map(|var| self.nodes.boolean(var))
 	}
