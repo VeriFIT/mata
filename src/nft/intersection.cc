@@ -422,18 +422,14 @@ static Nft product_impl(
 					.push_back(SymbolPost{symbol, std::span<const State>{product_targets}});
 			}
 
-			// One-sided same-level EPSILON rounds. EPSILON matches only EPSILON, so the two-pointer merge
-			//  above pairs the sides only when BOTH have an EPSILON transition. But an EPSILON transition
-			//  to a target of the SAME level reads nothing on any tape, so the pair stays synchronized when
-			//  only one side takes it and the other stays in its source state: the round consumes nothing
-			//  for both sides. Losing it loses words of the intersection (an operand changes state silently).
-			//  A cross-level EPSILON must NOT be paired one-sidedly: the moving side leaves its level, and the
-			//  staying side would later read on both tapes against a side that reads on only one of them.
-			// The composition pipeline lets a side wait by the whole-round EPSILON self-loops it inserts, which
-			//  the direct composition reproduces; pairing here too would add EPSILON chains to its result.
-			if (pair_one_sided_epsilon && !pending_symbol.has_value()) {
-				// A pending product state owes its waiting side's continuation of the pending symbol: bind
-				//  every round to it and skip the non-consuming EPSILON rounds here.
+			// A genuine same-level EPSILON move can change one operand's state without advancing the other.
+			// Under AppendDontCares, level 0 to level 0 on multiple tapes spans a whole round, so it must
+			// match EPSILON on the other side just like its unwound chain. Preserve the legacy shortcut in
+			// the other modes. Composition waits via explicit loops and does not use this shortcut.
+			const bool spans_round{
+				jump_mode == JumpMode::AppendDontCares && lhs_source_level == 0 && product.levels.num_of_levels > 1
+			};
+			if (pair_one_sided_epsilon && !pending_symbol.has_value() && !spans_round) {
 				for (const bool lhs_moves : {true, false}) {
 					const StatePost& moving_state_post{lhs_moves ? lhs.delta[lhs_source] : rhs.delta[rhs_source]};
 					const State staying_state{lhs_moves ? rhs_source : lhs_source};
