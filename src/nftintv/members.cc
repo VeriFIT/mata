@@ -92,18 +92,6 @@ std::vector<Interval> alphabet_or_used(const NftIntv& aut, const std::span<const
 	return normalized_intervals({alphabet.begin(), alphabet.end()});
 }
 
-/// Alphabet expansion is part of the exact-widening fallback, not an elementary-interval partition.
-mata::utils::OrdVector<Symbol> expand_symbols(const std::span<const Interval> intervals) {
-	std::vector<Symbol> symbols;
-	for (const Interval interval : intervals) {
-		if (interval.lo > interval.hi) { throw std::invalid_argument("NftIntv: an interval with lo > hi"); }
-		for (uint64_t symbol{interval.lo}; symbol <= interval.hi; ++symbol) {
-			symbols.push_back(static_cast<Symbol>(symbol));
-		}
-	}
-	return mata::utils::OrdVector<Symbol>{std::move(symbols)};
-}
-
 /// The runs of consecutive symbols of @p symbols: a partition respecting them has @p symbols as a union of classes.
 std::vector<Interval> symbol_runs(const mata::utils::OrdVector<Symbol>& symbols) {
 	std::vector<Interval> runs{};

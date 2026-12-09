@@ -531,18 +531,20 @@ TEST_CASE("mata::nftintv native fast composition matches widening without jumps"
 					State inner{target};
 					for (Level level{0}; level < num_of_levels; ++level) {
 						const Symbol lo{static_cast<Symbol>(rng() % 6)};
-						const Symbol symbol{rng() % 5 == 0 ? DONT_CARE : rng() % 5 == 0 ? EPSILON : lo + rng() % 4};
+						const Symbol symbol{
+							rng() % 5 == 0	 ? DONT_CARE
+							: rng() % 5 == 0 ? EPSILON
+											 : static_cast<Symbol>(lo + rng() % 4)
+						};
 						State next{level + 1 == num_of_levels ? target : aut.add_state_with_level(level + 1)};
 						aut.add_transition(inner, Interval{symbol}, next);
 						if (rng() % 2 == 0) {
-							State alternative{
-								rng() % 2 == 0 ? next
-											   : aut.add_state_with_level(
-													 next == target	 ? 0
-													 : next == inner ? 0
-																	 : num_of_levels - 1
-												 )
+							const Level alternative_level{
+								next == target	? Level{0}
+								: next == inner ? Level{0}
+												: static_cast<Level>(num_of_levels - 1)
 							};
+							State alternative{rng() % 2 == 0 ? next : aut.add_state_with_level(alternative_level)};
 							aut.delta.add(inner, Interval{symbol}, alternative);
 						}
 						inner = next;
