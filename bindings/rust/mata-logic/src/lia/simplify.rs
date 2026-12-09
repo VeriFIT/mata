@@ -24,19 +24,21 @@
 //! - Intervals, in [`intervals`]. The intervals that the inequalities and
 //!   equations among the conjuncts give the variables decide atoms and turn
 //!   congruences into a few equations.
+//! - Implication, in [`imply`]. A conjunct that another conjunct implies goes.
 //!
 //! Then an inner block is miniscoped, in [`scope`]. The top block is not, since
 //! its variables are opened.
 //!
 //! A block that is an earlier block with its variables renamed in order gets the
-//! earlier block's result, so that equal blocks are rewritten once and become one
-//! node.
+//! earlier block's result, so that equal blocks are rewritten once and a block
+//! and the negation of its copy are found to contradict each other.
 //!
 //! A variable that a rule removes from the top block leaves a recipe, which
 //! computes its value from the values of the variables left. The recipes run last
 //! first.
 
 mod bounds;
+mod imply;
 mod intervals;
 mod scope;
 

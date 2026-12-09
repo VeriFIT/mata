@@ -270,6 +270,7 @@ impl Simplifier<'_> {
 	/// `outer` holds.
 	fn conjunction(&mut self, ids: &[NodeId], outer: &Intervals, memo: &mut Memo) -> Vec<NodeId> {
 		let mut conjuncts = self.conjuncts(ids);
+		self.imply(&mut conjuncts);
 		let Some(inner) = outer.clone().narrowed(self.atoms(&conjuncts)) else {
 			return vec![self.nodes.constant(false)];
 		};
@@ -621,7 +622,8 @@ impl Simplifier<'_> {
 
 		let bounded: Vec<NodeId> = block.conjuncts.iter().copied().chain(added).collect();
 		let rewritten = self.conjunction(&bounded, &Intervals::default(), &mut Memo::default());
-		if rewritten == self.conjuncts(&bounded) {
+		// A bound that implication drops again is no change.
+		if rewritten == self.conjuncts(&bounded) || rewritten == block.conjuncts {
 			return false;
 		}
 

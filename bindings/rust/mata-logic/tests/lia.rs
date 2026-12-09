@@ -1290,6 +1290,132 @@ fn splits() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn implied_window() -> Result<(), Error> {
+	// The window bound x <= 3 follows from the disjunction, so the conjunction
+	// drops it again, and the rule must not count that as a change.
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let even = lia.congruent(x + y, 0, 2)?;
+	let x_low = lia.compare(x, Cmp::Le, 0)?;
+	let y_low = lia.compare(y, Cmp::Eq, 0)?;
+	let low = lia.and([x_low, y_low])?;
+	let x_high = lia.compare(x, Cmp::Le, 1)?;
+	let y_high = lia.compare(y, Cmp::Eq, 1)?;
+	let high = lia.and([x_high, y_high])?;
+	let either = lia.or([low, high])?;
+	let both = lia.and([even, either])?;
+	let some_x = lia.exists([x], both)?;
+	let found = model(lia.check(some_x, &Options::new())?);
+	assert!(matches!(found.get(y), Some(0 | 1)), "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn loose_bounds() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let loose = lia.compare(x, Cmp::Le, 5)?;
+	let tight = lia.compare(x, Cmp::Le, 3)?;
+	let above = lia.compare(x, Cmp::Ge, 4)?;
+	let none = lia.and([loose, tight, above])?;
+	assert_eq!(lia.check(none, &Options::new())?, Answer::Unsat);
+
+	// The search reads the tightest bounds alone.
+	let options = Options::new().max_states(100);
+	let y = lia.int("y");
+	let mut conjuncts = Vec::new();
+
+	for copy in 0..2 {
+		conjuncts.push(lia.compare(x, Cmp::Le, (1_i64 << 40) + copy)?);
+		conjuncts.push(lia.compare(y, Cmp::Le, (1_i64 << 40) + copy)?);
+		conjuncts.push(lia.compare(x, Cmp::Ge, -(1_i64 << 40) - copy)?);
+		conjuncts.push(lia.compare(y, Cmp::Ge, -(1_i64 << 40) - copy)?);
+		conjuncts.push(lia.compare(10 * y - x, Cmp::Le, 9 + 7 * copy)?);
+	}
+
+	conjuncts.push(lia.compare(10 * y, Cmp::Ge, x)?);
+	conjuncts.push(lia.compare(x, Cmp::Ge, 1_i64 << 30)?);
+	let all = lia.and(conjuncts)?;
+	let found = model(lia.check(all, &options)?);
+	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(
+		x_value >= 1 << 30 && x_value <= 10 * y_value && 10 * y_value - x_value <= 9,
+		"{found}"
+	);
+
+	Ok(())
+}
+
+/// `forall n. n >= from => exists a, b >= 0. 3a + 5b = n`.
+fn every_payable(lia: &mut Lia, from: i128) -> Result<Expr, Error> {
+	let (n, claim) = coins(lia, from)?;
+	lia.forall([n], claim)
+}
+
+#[test]
+fn renamed_blocks() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let first = every_payable(&mut lia, 8)?;
+	let second = every_payable(&mut lia, 8)?;
+	let not_second = lia.not(second)?;
+	let both = lia.and([first, not_second])?;
+	assert_eq!(
+		lia.check(both, &Options::new().max_states(1))?,
+		Answer::Unsat
+	);
+
+	let seven = every_payable(&mut lia, 7)?;
+	let not_seven = lia.not(seven)?;
+	let apart = lia.and([first, not_seven])?;
+	assert!(matches!(lia.check(apart, &Options::new())?, Answer::Sat(_)));
+
+	Ok(())
+}
+
+#[test]
+fn implied_blocks() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let seven = every_payable(&mut lia, 7)?;
+	let eight = every_payable(&mut lia, 8)?;
+	let not_eight = lia.not(eight)?;
+	let both = lia.and([seven, not_eight])?;
+	assert_eq!(
+		lia.check(both, &Options::new().max_states(1))?,
+		Answer::Unsat
+	);
+
+	let not_seven = lia.not(seven)?;
+	let apart = lia.and([eight, not_seven])?;
+	assert!(matches!(lia.check(apart, &Options::new())?, Answer::Sat(_)));
+
+	Ok(())
+}
+
+#[test]
+fn random_implied_conjuncts() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+		bools: true,
+	};
+	let mut rng = StdRng::seed_from_u64(6);
+
+	for _ in 0..30 {
+		let strong = Tree::random(&mut rng, 3, START, kinds);
+		let weak = strong.weakened(&mut rng, START, kinds);
+		agrees(&mut rng, &Tree::And(vec![strong.clone(), weak.clone()]))?;
+		agrees(&mut rng, &Tree::And(vec![weak.clone(), strong.clone()]))?;
+		agrees(
+			&mut rng,
+			&Tree::And(vec![strong, Tree::Not(Box::new(weak))]),
+		)?;
+	}
+
+	Ok(())
+}
+
 // Random formulas over the free x0, x1, x2 and up to two bound variables, and
 // the free Bools p0, p1 and up to two bound ones.
 
@@ -1461,6 +1587,67 @@ impl Tree {
 					Tree::Forall(ints, body)
 				}
 			}
+		}
+	}
+
+	/// A formula that this one implies by its structure, over the variables
+	/// before `scope`: looser comparisons, fewer conjuncts and more disjuncts.
+	fn weakened(&self, rng: &mut StdRng, scope: Scope, kinds: Kinds) -> Tree {
+		match self {
+			Tree::Compare(coefficients, cmp, constant) => {
+				let slack = rng.random_range(0..=2);
+
+				match cmp {
+					Cmp::Le | Cmp::Lt => {
+						Tree::Compare(coefficients.clone(), *cmp, constant + slack)
+					}
+					Cmp::Ge | Cmp::Gt => {
+						Tree::Compare(coefficients.clone(), *cmp, constant - slack)
+					}
+					Cmp::Eq if rng.random_bool(0.5) => {
+						Tree::Compare(coefficients.clone(), Cmp::Le, constant + slack)
+					}
+					Cmp::Eq | Cmp::Ne => self.clone(),
+				}
+			}
+			Tree::And(operands) if operands.len() > 1 && rng.random_bool(0.5) => {
+				let mut operands = operands.clone();
+				operands.remove(rng.random_range(0..operands.len()));
+
+				Tree::And(operands)
+			}
+			Tree::And(operands) => Tree::And(
+				operands
+					.iter()
+					.map(|operand| operand.weakened(rng, scope, kinds))
+					.collect(),
+			),
+			Tree::Or(operands) => {
+				let mut operands: Vec<Tree> = operands
+					.iter()
+					.map(|operand| operand.weakened(rng, scope, kinds))
+					.collect();
+
+				if rng.random_bool(0.5) {
+					operands.push(Tree::random(rng, 1, scope, kinds));
+				}
+
+				Tree::Or(operands)
+			}
+			Tree::Exists(var, body) | Tree::Forall(var, body) => {
+				let inner = Scope {
+					ints: var + 1,
+					..scope
+				};
+				let body = Box::new(body.weakened(rng, inner, kinds));
+
+				if matches!(self, Tree::Exists(..)) {
+					Tree::Exists(*var, body)
+				} else {
+					Tree::Forall(*var, body)
+				}
+			}
+			_ => self.clone(),
 		}
 	}
 
