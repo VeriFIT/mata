@@ -400,7 +400,7 @@ static Nft product_impl(
 						std::optional<Symbol> new_pending{};
 						if (jump_mode == JumpMode::AppendDontCares) {
 							if (!targets_are_on_the_same_level && symbol == EPSILON) { new_pending = EPSILON; }
-						} else if (pending_symbol_restrictions && symbol != EPSILON) {
+						} else if (pending_symbol_restrictions) {
 							const bool lhs_waits =
 								lhs_state == lhs_source && !(targets_are_on_the_same_level || rhs_target_is_deeper);
 							const bool rhs_waits =
@@ -423,11 +423,11 @@ static Nft product_impl(
 			}
 
 			// A genuine same-level EPSILON move can change one operand's state without advancing the other.
-			// Under AppendDontCares, level 0 to level 0 on multiple tapes spans a whole round, so it must
-			// match EPSILON on the other side just like its unwound chain. Preserve the legacy shortcut in
-			// the other modes. Composition waits via explicit loops and does not use this shortcut.
+			// At level 0 on multiple tapes it instead spans a whole round, so it must match EPSILON on
+			//  the other side just like its unwound chain. Preserve this shortcut on one level. Composition
+			//  waits via explicit loops and does not use it.
 			const bool spans_round{
-				jump_mode == JumpMode::AppendDontCares && lhs_source_level == 0 && product.levels.num_of_levels > 1
+				sources_are_on_the_same_level && lhs_source_level == 0 && product.levels.num_of_levels > 1
 			};
 			if (pair_one_sided_epsilon && !pending_symbol.has_value() && !spans_round) {
 				for (const bool lhs_moves : {true, false}) {
