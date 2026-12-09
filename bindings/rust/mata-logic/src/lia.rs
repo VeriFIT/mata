@@ -92,7 +92,13 @@
 //! the Booleans of the model, a query finds a counterexample of each universal
 //! quantifier block it is false through, and the instance is the conjunct with
 //! the variables of those blocks at the values of the counterexamples, which
-//! rules out the model.
+//! rules out the model. A query splits into two, with a formula true and with it
+//! false, on the Boolean in the most conjuncts if no atom is left, as in DPLL,
+//! since rewriting the conjuncts propagates its value. Else it splits on the
+//! Boolean that conditions atoms in the most conjuncts while at most ten do, and
+//! else, twelve splits deep at most, on the atom in the most conjuncts. The
+//! splits are kept on a list, not on the call stack, so that a query over many
+//! Booleans cannot overflow it.
 //! Every query searches breadth first, so that the values it finds have the
 //! fewest bits, without the [antichain](Options::antichain) of the checked term,
 //! and under its own [plan](Options::plan), which replaces the plan of the
@@ -116,7 +122,7 @@ mod expr;
 mod linear;
 mod simplify;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -777,14 +783,71 @@ impl Lia {
 		vars: &[Var],
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
-		let Simplified { conjuncts, recipes } = simplify::top(&mut self.nodes, conjuncts, vars);
+		// The splits from the given query down to the current one, on the heap so
+		// that a deep search cannot overflow the stack.
+		let mut path: Vec<Split> = Vec::new();
+		let mut query = conjuncts.to_vec();
 
-		// Flattening conjunctions can deepen the tree that the assertion builds.
-		let assertion = self.nodes.and(conjuncts.iter().copied());
-		self.shallow(assertion)?;
+		let (mut values, recipes) = loop {
+			let Simplified { conjuncts, recipes } = simplify::top(&mut self.nodes, &query, vars);
 
-		let Some(mut values) = self.grouped(&conjuncts, options)? else {
-			return Ok(None);
+			// Flattening conjunctions can deepen the tree that the assertion builds.
+			let assertion = self.nodes.and(conjuncts.iter().copied());
+			self.shallow(assertion)?;
+
+			let propositional = conjuncts.iter().all(|&id| self.nodes.propositional(id));
+
+			let formula = if propositional {
+				self.most_read(&conjuncts)
+			} else {
+				self.branching(&conjuncts, vars, path.len())
+			};
+
+			if let Some(formula) = formula {
+				assert!(
+					!matches!(self.nodes[formula], Node::Bool(_))
+						|| path.iter().all(|split| split.formula != formula),
+					"a split Bool is gone from both of its branches"
+				);
+
+				query.clone_from(&conjuncts);
+				query.push(formula);
+				path.push(Split {
+					conjuncts,
+					recipes,
+					formula,
+					negated: false,
+				});
+
+				continue;
+			}
+
+			// A propositional query that no split is left for is closed.
+			let found = if propositional {
+				let holds = self
+					.nodes
+					.eval(assertion, &|_| None, &FxHashSet::default())
+					.expect("a closed formula");
+
+				holds.then(FxHashMap::default)
+			} else {
+				self.grouped(&conjuncts, options)?
+			};
+
+			if let Some(values) = found {
+				break (values, recipes);
+			}
+
+			// Go back to the last split whose other branch is left.
+			let Some(last) = path.iter().rposition(|split| !split.negated) else {
+				return Ok(None);
+			};
+
+			path.truncate(last + 1);
+			let split = &mut path[last];
+			split.negated = true;
+			query.clone_from(&split.conjuncts);
+			query.push(self.nodes.not(split.formula));
 		};
 
 		// The variables that no conjunct reads are free to be anything.
@@ -792,10 +855,86 @@ impl Lia {
 			values.entry(var).or_insert(0);
 		}
 
-		simplify::reconstruct(&self.nodes, &recipes, &mut values)
-			.map_err(|var| self.too_large(var))?;
+		let outward = path.iter().rev().map(|split| &split.recipes);
+
+		for recipes in std::iter::once(&recipes).chain(outward) {
+			simplify::reconstruct(&self.nodes, recipes, &mut values)
+				.map_err(|var| self.too_large(var))?;
+		}
 
 		Ok(Some(values))
+	}
+
+	/// The Bool in the most of `conjuncts`, which are propositional, as in DPLL,
+	/// or `None` if they are closed.
+	fn most_read(&mut self, conjuncts: &[NodeId]) -> Option<NodeId> {
+		let mut counts: BTreeMap<Var, usize> = BTreeMap::new();
+
+		for &conjunct in conjuncts {
+			let free = self
+				.nodes
+				.free_vars(conjunct)
+				.remove(&conjunct)
+				.expect("the free variables of the conjunct");
+
+			for var in free {
+				*counts.entry(var).or_default() += 1;
+			}
+		}
+
+		most(counts).map(|var| self.nodes.boolean(var))
+	}
+
+	/// The formula to split the search on, the Bool of `vars` that conditions
+	/// Int atoms in the most conjuncts, while at most [`MAX_SPLIT_BOOLS`] do, or
+	/// else, above [`MAX_SPLIT_DEPTH`], the atom in the most conjuncts if in two
+	/// or more.
+	fn branching(&mut self, conjuncts: &[NodeId], vars: &[Var], depth: usize) -> Option<NodeId> {
+		let mut bools: BTreeMap<Var, usize> = BTreeMap::new();
+		let mut atoms: BTreeMap<NodeId, usize> = BTreeMap::new();
+
+		for &conjunct in conjuncts {
+			if self.nodes.quantified(conjunct) {
+				continue;
+			}
+
+			let free = self
+				.nodes
+				.free_vars(conjunct)
+				.remove(&conjunct)
+				.expect("the free variables of the conjunct");
+
+			if free.iter().all(|&var| self.nodes.is_bool(var)) {
+				continue;
+			}
+
+			for var in free {
+				if self.nodes.is_bool(var) && vars.contains(&var) {
+					*bools.entry(var).or_default() += 1;
+				}
+			}
+
+			if depth < MAX_SPLIT_DEPTH {
+				let own: BTreeSet<NodeId> = self
+					.nodes
+					.post_order(conjunct)
+					.into_iter()
+					.filter(|&id| matches!(self.nodes[id], Node::Atom(_)))
+					.collect();
+
+				// An atom and its negation are one choice.
+				for atom in own {
+					let negated = self.nodes.not(atom);
+					*atoms.entry(atom.min(negated)).or_default() += 1;
+				}
+			}
+		}
+
+		if !bools.is_empty() && bools.len() <= MAX_SPLIT_BOOLS {
+			return most(bools).map(|var| self.nodes.boolean(var));
+		}
+
+		most(atoms.into_iter().filter(|&(_, count)| count >= 2))
 	}
 
 	/// Values that satisfy `conjuncts`, solved in groups that share no variable,
@@ -898,6 +1037,36 @@ impl Lia {
 		query: &[NodeId],
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+		// An automaton would read all the Bools of a propositional query in one
+		// letter, so the search splits on them instead.
+		if query.iter().all(|&id| self.nodes.propositional(id)) {
+			let vars: BTreeSet<Var> = query
+				.iter()
+				.flat_map(|&id| {
+					self.nodes
+						.free_vars(id)
+						.remove(&id)
+						.expect("the free variables of the conjunct")
+				})
+				.collect();
+			let vars: Vec<Var> = vars.into_iter().collect();
+			let found = self.satisfying(query, &vars, options)?;
+
+			// A wrong model would come back in every later round.
+			if let Some(values) = &found {
+				let all = self.nodes.and(query.iter().copied());
+				let holds =
+					self.nodes
+						.eval(all, &|var| values.get(&var).copied(), &FxHashSet::default());
+
+				if holds != Some(true) {
+					return Err(Error::WrongModel);
+				}
+			}
+
+			return Ok(found);
+		}
+
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
@@ -1128,6 +1297,32 @@ impl Lia {
 			name: self.name(var).to_owned(),
 		}
 	}
+}
+
+/// The most Bools that condition Int atoms in a query for the search to split
+/// on them.
+const MAX_SPLIT_BOOLS: usize = 10;
+
+/// The depth of splits below which the search splits on atoms.
+const MAX_SPLIT_DEPTH: usize = 12;
+
+/// A split of the search, which tries `formula` true and then false.
+struct Split {
+	/// The query that the split adds `formula` or its negation to.
+	conjuncts: Vec<NodeId>,
+	/// The recipes of the variables that rewriting removed to give `conjuncts`.
+	recipes: Vec<simplify::Recipe>,
+	formula: NodeId,
+	/// Whether the search is in the branch with `formula` false.
+	negated: bool,
+}
+
+/// The key with the largest count, the smallest key among equals.
+fn most<K: Ord>(counts: impl IntoIterator<Item = (K, usize)>) -> Option<K> {
+	counts
+		.into_iter()
+		.max_by(|(key, count), (other, other_count)| count.cmp(other_count).then(other.cmp(key)))
+		.map(|(key, _)| key)
 }
 
 /// Whether a lazy conjunct holds at the values of a query round.

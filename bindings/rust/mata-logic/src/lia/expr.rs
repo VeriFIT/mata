@@ -343,6 +343,14 @@ impl Nodes {
 			.any(|id| matches!(self.arena[id], Node::Quant { .. }))
 	}
 
+	/// Whether `root` has no atom and no quantifier, only Bools, constants and
+	/// connectives.
+	pub(crate) fn propositional(&self, root: NodeId) -> bool {
+		self.post_order(root)
+			.into_iter()
+			.all(|id| !matches!(self.arena[id], Node::Atom(_) | Node::Quant { .. }))
+	}
+
 	/// `root` with the atoms in `known` replaced by their values, except under a
 	/// quantifier that binds one of `vars`, the variables of those atoms.
 	pub(crate) fn assume(
