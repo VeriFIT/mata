@@ -1,35 +1,27 @@
-//! Rules that read the intervals that the inequalities and equations among the
-//! conjuncts of a block give its variables.
+//! Rules on the intervals that the `<=` and `=` atoms among the conjuncts of a
+//! block give its variables, each atom narrowed by the others. Each rewrite is
+//! an equivalence where those atoms hold, except Window, which keeps a model.
 //!
-//! The intervals come from the `<=` and `=` atoms among the conjuncts, each
-//! narrowed by the others. Each rule replaces a formula by one that is equivalent
-//! where those atoms hold, so the block keeps its models, or adds a bound that
-//! keeps a model if there is one.
+//! - Decide. An atom that the intervals decide becomes a constant; empty
+//!   intervals make the block false. In `ite(c, a, b)`, `a` also has the atoms
+//!   of `c`, and `b` has `not c` if that is an atom.
+//! - Linearize. `t = c (mod m)` with `t` in `[L, U]` becomes
+//!   `t = v_1 or ... or t = v_n` over the `v_i` in `[L, U]` with
+//!   `v_i = c (mod m)`, if `n <= MAX_VALUES`, and `n <= 1` unless the odd part
+//!   of m, the states a congruence keeps, is at least [`MIN_ODD`]. The
+//!   coefficients of `t` are taken modulo m closest to 0, for the narrowest
+//!   `[L, U]`.
+//! - Eliminate. For congruences `p = 0 (mod m)` and `r = 0 (mod n)` (or an
+//!   incongruence r), r becomes `r - k*c*p = 0 (mod n)` with
+//!   `c = n / gcd(m, n)`, so that `c*p = 0 (mod n)`, and k cancelling a
+//!   variable of r.
+//! - Window. An x with congruence period `P > 1`, atoms over x alone constant
+//!   above U, and other atoms only inequalities not truer as x grows, gets
+//!   `x <= U + P` (a model with a larger x stays one with `x - P`); the same
+//!   downwards. Tried once the other rules stop, kept only if one then fires.
 //!
-//! - Decide. An atom that the intervals decide becomes a constant, and a block
-//!   whose intervals are empty becomes false. The then branch of an `ite` also
-//!   has the atoms of its condition, and the else branch the negated condition if
-//!   it is an atom.
-//! - Linearize. A congruence `t = c (mod m)` whose term lies in `[L, U]` becomes
-//!   the disjunction of `t = v` over the `v` in `[L, U]` with `v = c (mod m)`, if
-//!   there are at most [`MAX_VALUES`] of them. A congruence keeps one state per
-//!   residue modulo the odd part of m, so two or more equations need an odd part
-//!   of at least [`MIN_ODD`]. The coefficients of t are taken closest to 0, which
-//!   gives the narrowest interval.
-//! - Eliminate. Of two congruences among the conjuncts, `p = 0 (mod m)` and
-//!   `r = 0 (mod n)`, r becomes `r - k*c*p = 0 (mod n)` if that drops a variable,
-//!   where `c = n / gcd(m, n)`, since `c*p = 0 (mod n)` holds where p does and k
-//!   is chosen to cancel a coefficient. An incongruence is reduced the same way.
-//! - Window. A variable x of the block whose congruences repeat with a period P,
-//!   whose atoms over x alone are all constant above U, and whose other atoms are
-//!   inequalities that do not get truer as x grows, gets the conjunct
-//!   `x <= U + P`. A model with a larger x stays a model with x - P, so a model
-//!   is kept if there is one. The same holds downwards. The bounds are tried once
-//!   the other rules no longer fire, and kept only if one of them then does,
-//!   since otherwise they only add states.
-//!
-//! The rules recurse into the conjuncts, so like the builder they skip a block
-//! with a conjunct deeper than [`MAX_DEPTH`].
+//! The rules recurse, so like the builder they skip a block with a conjunct
+//! deeper than [`MAX_DEPTH`].
 
 use std::collections::BTreeMap;
 
@@ -235,7 +227,7 @@ struct Signed {
 impl Simplifier<'_> {
 	/// Applies the rules of this module to the conjuncts of `block`, and whether
 	/// one did.
-	pub(super) fn bounded(&mut self, block: &mut Block) -> bool {
+	pub(super) fn intervals(&mut self, block: &mut Block) -> bool {
 		// Scope splits a block over a single disjunction, and the rules then run
 		// on each part. A bound added here would stop that split.
 		if let [conjunct] = block.conjuncts[..]
@@ -679,6 +671,7 @@ impl Simplifier<'_> {
 						id: *body,
 						..signed
 					};
+
 					self.occurrences(body, var, occurrences, seen);
 				}
 			}

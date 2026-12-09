@@ -1,16 +1,18 @@
-//! Imply. A conjunct that another conjunct implies goes, since a query multiplies
-//! the states of its conjuncts and the lazy join builds each one it joins.
+//! Implication between conjuncts. `p and q` with `p => q` becomes `p`, and with
+//! `p => not q` false, as a query multiplies the states of its conjuncts and
+//! the lazy join builds each one it joins.
 //!
-//! The implication is read from the structure of the two formulas, with
-//! negations pushed down: a conjunction implies what one of its operands implies
-//! and a disjunction what all of them imply, a formula implies a conjunction that
-//! it implies operand by operand and a disjunction with an operand that it
-//! implies, a block implies a block of the same quantifier and as many variables
-//! whose body its body implies with the variables paired in order, and an atom
-//! implies another over the same sum that is looser (see [`atom_implies`]). Each
-//! conjunct gets at most [`MAX_STEPS`] steps, so the rule misses implications but
-//! never drops a conjunct that another one does not imply. A conjunct that
-//! implies the negation of another makes the conjunction false.
+//! `p => q` is read off the structure, negations pushed down; sound but not
+//! complete, at most [`MAX_STEPS`] steps per conjunct.
+//!
+//! - `false => q` and `p => true`;
+//! - `p => q_1 and ... and q_n` if `p => q_i` for every i;
+//! - `p_1 or ... or p_n => q` if `p_i => q` for every i;
+//! - `p => q_1 or ... or q_n` if `p => q_i` for some i;
+//! - `p_1 and ... and p_n => q` if `p_i => q` for some i;
+//! - `Q x_1 ... x_n. p => Q y_1 ... y_n. q` if `p => q` with `x_i` read as
+//!   `y_i`;
+//! - atoms over the same sum by [`is_atom_implying`].
 
 use std::borrow::Cow;
 
@@ -49,7 +51,8 @@ enum View<'a> {
 	Opaque,
 }
 
-/// The bound variables of the implying side paired with those of the implied side.
+/// The bound variables of the implying side paired with those of the implied
+/// side.
 struct Renaming(Vec<(Var, Var)>);
 
 impl Renaming {
@@ -57,8 +60,8 @@ impl Renaming {
 		self.0.iter().all(|(from, to)| from == to)
 	}
 
-	/// The terms of `atom` with its variables renamed, ascending, or `None` if a variable of `atom` that is not
-	/// renamed is bound on the other side.
+	/// The terms of `atom` with its variables renamed, ascending, or `None` if a
+	/// variable of `atom` that is not renamed is bound on the other side.
 	fn terms(&self, atom: &Atom) -> Option<Vec<(Var, i128)>> {
 		let mut terms = Vec::with_capacity(atom.vars().count());
 
@@ -68,6 +71,7 @@ impl Renaming {
 				None if self.0.iter().any(|&(_, to)| to == var) => return None,
 				None => var,
 			};
+
 			terms.push((renamed, coefficient));
 		}
 
@@ -78,9 +82,9 @@ impl Renaming {
 }
 
 impl Simplifier<'_> {
-	/// Removes each conjunct that another one implies, of two that imply each
-	/// other the later one, or makes the conjunction false if a conjunct implies
-	/// the negation of another.
+	/// Removes each conjunct that a kept one implies (of two equivalent ones the
+	/// earlier), or makes the conjunction false if a conjunct implies the
+	/// negation of another.
 	pub(super) fn imply(&mut self, conjuncts: &mut Vec<NodeId>) {
 		let mut kept = vec![true; conjuncts.len()];
 		let mut contradiction = false;
@@ -97,8 +101,8 @@ impl Simplifier<'_> {
 					id: other,
 					positive: true,
 				};
-				let mut implies = |positive| {
-					self.implies(
+				let mut is_implied = |positive| {
+					self.is_implying(
 						other,
 						Signed { id, positive },
 						&mut Renaming(Vec::new()),
@@ -106,12 +110,12 @@ impl Simplifier<'_> {
 					)
 				};
 
-				if implies(false) {
+				if is_implied(false) {
 					contradiction = true;
 					break 'conjuncts;
 				}
 
-				if implies(true) {
+				if is_implied(true) {
 					kept[index] = false;
 					break;
 				}
@@ -129,7 +133,13 @@ impl Simplifier<'_> {
 
 	/// Whether `p` implies `q` by the rules of the module, reading the bound
 	/// variables of `p` through `renaming`; false once `steps` run out.
-	fn implies(&self, p: Signed, q: Signed, renaming: &mut Renaming, steps: &mut usize) -> bool {
+	fn is_implying(
+		&self,
+		p: Signed,
+		q: Signed,
+		renaming: &mut Renaming,
+		steps: &mut usize,
+	) -> bool {
 		if *steps == 0 {
 			return false;
 		}
@@ -151,7 +161,7 @@ impl Simplifier<'_> {
 				},
 			) => operands
 				.iter()
-				.all(|&id| self.implies(p, Signed { id, positive }, renaming, steps)),
+				.all(|&id| self.is_implying(p, Signed { id, positive }, renaming, steps)),
 			(
 				View::Operands {
 					and: false,
@@ -161,13 +171,13 @@ impl Simplifier<'_> {
 				_,
 			) => operands
 				.iter()
-				.all(|&id| self.implies(Signed { id, positive }, q, renaming, steps)),
+				.all(|&id| self.is_implying(Signed { id, positive }, q, renaming, steps)),
 			(View::Atom(p), View::Atom(q)) if renaming.0.is_empty() => {
-				atom_implies(&p, p.terms(), &q)
+				is_atom_implying(&p, p.terms(), &q)
 			}
 			(View::Atom(p), View::Atom(q)) => renaming
 				.terms(&p)
-				.is_some_and(|terms| atom_implies(&p, terms.iter().copied(), &q)),
+				.is_some_and(|terms| is_atom_implying(&p, terms.iter().copied(), &q)),
 			(
 				View::Block {
 					quantifier,
@@ -184,10 +194,11 @@ impl Simplifier<'_> {
 				renaming
 					.0
 					.extend(vars.iter().copied().zip(others.iter().copied()));
-				let implies = self.implies(body, other_body, renaming, steps);
+
+				let implying = self.is_implying(body, other_body, renaming, steps);
 				renaming.0.truncate(depth);
 
-				implies
+				implying
 			}
 			(p_view, q_view) => {
 				let some_operand_of_q = matches!(q_view, View::Operands { and: false, .. });
@@ -197,12 +208,12 @@ impl Simplifier<'_> {
 					&& self
 						.operands(q)
 						.iter()
-						.any(|&q| self.implies(p, q, renaming, steps)))
+						.any(|&q| self.is_implying(p, q, renaming, steps)))
 					|| (some_operand_of_p
 						&& self
 							.operands(p)
 							.iter()
-							.any(|&p| self.implies(p, q, renaming, steps)))
+							.any(|&p| self.is_implying(p, q, renaming, steps)))
 			}
 		}
 	}
@@ -259,13 +270,18 @@ impl Simplifier<'_> {
 	}
 }
 
-/// Whether `atom`, whose terms renamed are `terms`, implies `other`: over the
-/// same sum, `t <= c` implies `t <= d` for `d >= c` and `t != d` for `d > c`,
-/// `t = c` implies `t <= d` for `d >= c` and `t != d` for `d != c`, a congruence
-/// modulo m implies one modulo a divisor of m with the same residue, as an
-/// incongruence modulo a divisor of m implies one modulo m; an atom implies
-/// itself.
-fn atom_implies(
+/// Whether `atom`, with its terms renamed to `terms`, implies `other`. For a sum
+/// `t` and `d` dividing `m`,
+///
+/// - `t <= c` implies `t <= e` for `e >= c`, `t != e` for `e > c`, and
+///   `-t != e` for `e < -c`;
+/// - `t = c` implies `t <= e` for `e >= c`, `-t <= e` for `e >= -c`, and
+///   `t != e` for `e != c`;
+/// - `t = c (mod m)` implies `t = e (mod d)` for `e = c (mod d)` and
+///   `t != e (mod d)` for any other `e`;
+/// - `t != c (mod d)` implies `t != e (mod m)` for `e = c (mod d)`;
+/// - an atom implies itself.
+fn is_atom_implying(
 	atom: &Atom,
 	terms: impl Iterator<Item = (Var, i128)> + Clone,
 	other: &Atom,
@@ -274,7 +290,9 @@ fn atom_implies(
 	let negated = other
 		.terms()
 		.eq(terms.map(|(var, coefficient)| (var, -coefficient)));
-	let (constant, bound) = (atom.constant(), other.constant());
+
+	let constant = atom.constant();
+	let bound = other.constant();
 	let divides = |divisor: Modulus, modulus: Modulus| modulus.get() % divisor.get() == 0;
 
 	match (atom.relation(), other.relation()) {
@@ -319,7 +337,6 @@ mod tests {
 
 	fn exists(nodes: &mut Nodes, var: Var, conjuncts: &[NodeId]) -> NodeId {
 		let body = nodes.and(conjuncts.iter().copied());
-
 		nodes.quantifier(Quantifier::Exists, [var].into(), body)
 	}
 
@@ -358,7 +375,8 @@ mod tests {
 		let [y, z] = ["y", "z"].map(|name| logic.var(name));
 		let mut nodes = Nodes::default();
 
-		// `exists y. y <= 0 and z >= 5` is `z >= 5`, and `exists z. z >= 5 and z <= 0` is false.
+		// `exists y. y <= 0 and z >= 5` is `z >= 5`, and
+		// `exists z. z >= 5 and z <= 0` is false.
 		let low = at_most(&mut nodes, &[(y, 1)], 0);
 		let free = at_most(&mut nodes, &[(z, -1)], -5);
 		let holds = exists(&mut nodes, y, &[low, free]);

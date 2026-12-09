@@ -1100,7 +1100,8 @@ fn bool_quantifiers() -> Result<(), Error> {
 	let both = lia.forall([Variable::from(x), Variable::from(b)], chosen)?;
 	assert_eq!(lia.check(both, &Options::new())?, Answer::Unsat);
 
-	// `forall c. (c <=> b) => x = 1 or c` pins neither b nor x but needs one of them.
+	// `forall c. (c <=> b) => x = 1 or c` pins neither b nor x but needs one of
+	// them.
 	let c_holds = lia.holds(c);
 	let same = lia.iff(c_holds, holds)?;
 	let either = lia.or([one, c_holds])?;
@@ -1591,7 +1592,8 @@ impl Tree {
 	}
 
 	/// A formula that this one implies by its structure, over the variables
-	/// before `scope`: looser comparisons, fewer conjuncts and more disjuncts.
+	/// before `scope`, with looser comparisons, fewer conjuncts and more
+	/// disjuncts.
 	fn weakened(&self, rng: &mut StdRng, scope: Scope, kinds: Kinds) -> Tree {
 		match self {
 			Tree::Compare(coefficients, cmp, constant) => {
@@ -1639,6 +1641,7 @@ impl Tree {
 					ints: var + 1,
 					..scope
 				};
+
 				let body = Box::new(body.weakened(rng, inner, kinds));
 
 				if matches!(self, Tree::Exists(..)) {
@@ -1752,7 +1755,7 @@ impl Tree {
 	}
 
 	/// Whether the formula holds, with the quantifiers bounded to -BOUND..=BOUND.
-	fn eval(&self, values: &mut Point) -> bool {
+	fn is_true(&self, values: &mut Point) -> bool {
 		let sum = |coefficients: &[i128], values: &Point| -> i128 {
 			coefficients
 				.iter()
@@ -1763,7 +1766,7 @@ impl Tree {
 
 		match self {
 			Tree::Compare(coefficients, cmp, constant) => {
-				holds(sum(coefficients, values), *cmp, *constant)
+				is_related(sum(coefficients, values), *cmp, *constant)
 			}
 			Tree::Divided {
 				coefficients,
@@ -1780,7 +1783,7 @@ impl Tree {
 					sum.div_euclid(*divisor)
 				};
 
-				holds(part, *cmp, *constant)
+				is_related(part, *cmp, *constant)
 			}
 			Tree::Congruent(coefficients, constant, modulus) => {
 				let difference = sum(coefficients, values) - constant;
@@ -1789,16 +1792,16 @@ impl Tree {
 					modulus => difference.rem_euclid(i128::try_from(modulus).expect("small")) == 0,
 				}
 			}
-			Tree::Not(inner) => !inner.eval(values),
-			Tree::And(operands) => operands.iter().all(|operand| operand.eval(values)),
-			Tree::Or(operands) => operands.iter().any(|operand| operand.eval(values)),
-			Tree::Implies(lhs, rhs) => !lhs.eval(values) || rhs.eval(values),
-			Tree::Iff(lhs, rhs) => lhs.eval(values) == rhs.eval(values),
+			Tree::Not(inner) => !inner.is_true(values),
+			Tree::And(operands) => operands.iter().all(|operand| operand.is_true(values)),
+			Tree::Or(operands) => operands.iter().any(|operand| operand.is_true(values)),
+			Tree::Implies(lhs, rhs) => !lhs.is_true(values) || rhs.is_true(values),
+			Tree::Iff(lhs, rhs) => lhs.is_true(values) == rhs.is_true(values),
 			Tree::Ite(condition, then, otherwise) => {
-				if condition.eval(values) {
-					then.eval(values)
+				if condition.is_true(values) {
+					then.is_true(values)
 				} else {
-					otherwise.eval(values)
+					otherwise.is_true(values)
 				}
 			}
 			Tree::Exists(var, body) | Tree::Forall(var, body) => {
@@ -1806,7 +1809,7 @@ impl Tree {
 				let mut found = Vec::new();
 				for value in -BOUND..=BOUND {
 					values.ints[*var] = value;
-					found.push(body.eval(values));
+					found.push(body.is_true(values));
 				}
 
 				values.ints[*var] = saved;
@@ -1823,7 +1826,7 @@ impl Tree {
 				let mut found = Vec::new();
 				for value in [false, true] {
 					values.bools[*var] = value;
-					found.push(body.eval(values));
+					found.push(body.is_true(values));
 				}
 
 				values.bools[*var] = saved;
@@ -1903,7 +1906,7 @@ impl Tree {
 	}
 }
 
-fn holds(lhs: i128, cmp: Cmp, rhs: i128) -> bool {
+fn is_related(lhs: i128, cmp: Cmp, rhs: i128) -> bool {
 	match cmp {
 		Cmp::Eq => lhs == rhs,
 		Cmp::Ne => lhs != rhs,
@@ -1991,11 +1994,11 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 
 	match lia.check(expr, &Options::new())? {
 		Answer::Sat(model) => assert!(
-			tree.eval(&mut free_values(&model, &vars)),
+			tree.is_true(&mut free_values(&model, &vars)),
 			"{tree:?} {model}"
 		),
 		Answer::Unsat => assert!(
-			grid().iter_mut().all(|values| !tree.eval(values)),
+			grid().iter_mut().all(|values| !tree.is_true(values)),
 			"{tree:?}"
 		),
 		other => panic!("{other} for {tree:?}"),
@@ -2030,7 +2033,7 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 
 		let pinned = lia.and(pins.into_iter().chain([expr]))?;
 		let holds = matches!(lia.check(pinned, &Options::new())?, Answer::Sat(_));
-		assert_eq!(holds, tree.eval(&mut point), "{tree:?} at {point:?}");
+		assert_eq!(holds, tree.is_true(&mut point), "{tree:?} at {point:?}");
 	}
 
 	Ok(())
@@ -2220,9 +2223,12 @@ fn random_propositional() -> Result<(), Error> {
 					}),
 				};
 
-				assert!(tree.eval(&mut point), "{tree:?} {model}");
+				assert!(tree.is_true(&mut point), "{tree:?} {model}");
 			}
-			Answer::Unsat => assert!(points.all(|mut point| !tree.eval(&mut point)), "{tree:?}"),
+			Answer::Unsat => assert!(
+				points.all(|mut point| !tree.is_true(&mut point)),
+				"{tree:?}"
+			),
 			other => panic!("{other} for {tree:?}"),
 		}
 	}

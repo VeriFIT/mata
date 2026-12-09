@@ -60,7 +60,7 @@ use mata_logic::lia::{Answer, Cmp, Lia};
 fn main() -> Result<(), mata_logic::Error> {
 	let mut lia = Lia::new();
 	let [n, a, b] = ["n", "a", "b"].map(|name| lia.int(name));
-	// Every amount from 8 on can be paid with coins of 3 and 5.
+	// forall n. n >= 8 => exists a, b >= 0. 3a + 5b = n
 	let paid = lia.compare(3 * a + 5 * b, Cmp::Eq, n)?;
 	let a_natural = lia.compare(a, Cmp::Ge, 0)?;
 	let b_natural = lia.compare(b, Cmp::Ge, 0)?;
@@ -74,9 +74,9 @@ fn main() -> Result<(), mata_logic::Error> {
 }
 ```
 
-- **Terms.** An `IntTerm` is a linear term over `IntVar`s, built with `+`, `-` and `*` by a constant, with exact coefficients; a term that leaves 128 bits is an `Overflow` error when it is compared. `rem_euclid` and `div_euclid` divide a term by a constant, as `mod` and `div` of SMT-LIB.
-- **Formulas.** `compare` (`=`, `!=`, `<=`, `<`, `>=`, `>`) and `congruent` make atoms, `holds` makes a formula of a `BoolVar` (from `bool`), and `not`, `and`, `or`, `implies`, `iff`, `ite`, `exists` and `forall` combine them. A quantifier binds `IntVar`s and `BoolVar`s together (as `Variable`s); integers range over all integers.
-- **Answers.** `check` answers `Sat` with a model, `Unsat`, or `Unknown` when a limit of the options is hit or an atom has more than 16 variables. `counterexample` looks for an assignment that falsifies a formula. A model gives the free variables and the variables of the existential quantifiers at the top of the formula, an integer by `get` and a Boolean by `get_bool`.
+- **Terms.** `IntTerm` is linear over `IntVar`s with `+`, `-` and `*` by a constant and exact coefficients; a term past 128 bits is an `Overflow` error when compared. `rem_euclid` and `div_euclid` by a constant are the `mod` and `div` of SMT-LIB.
+- **Formulas.** Atoms `compare` (`=`, `!=`, `<=`, `<`, `>=`, `>`), `congruent`, and `holds` of a `BoolVar` (from `bool`); connectives `not`, `and`, `or`, `implies`, `iff`, `ite`; `exists` and `forall` over `IntVar`s and `BoolVar`s together (as `Variable`s). Integers range over all integers.
+- **Answers.** `check` gives `Sat` with a model, `Unsat`, or `Unknown` (a limit of the options, or an atom over more than 16 variables), and `counterexample` checks the negation. A model holds the free variables and those of the existentials at the top, read by `get` (integers) and `get_bool` (Booleans).
 
 ## Limits
 

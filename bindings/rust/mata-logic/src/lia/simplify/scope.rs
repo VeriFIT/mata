@@ -1,13 +1,12 @@
-//! Miniscoping of an inner block `exists B. c_1 and ... and c_n`, read as its
-//! dual for a forall.
+//! Miniscoping of an inner block `exists B. c_1 and ... and c_n` (a forall by
+//! duality):
 //!
-//! - The conjuncts that read no variable of B move out of the block.
-//! - The others split into blocks that share no variable.
-//! - A block over a single disjunction `exists B. (a or b)` becomes
-//!   `(exists B. a) or (exists B. b)`, and the rules run on each part. So does a
-//!   block `exists B. (e_1 or ... or e_k) and rest` whose disjunction holds at
-//!   most [`MAX_VALUES`] equations, each with the coefficient 1 or -1 on a
-//!   variable of B, which Unit then removes.
+//! - conjuncts that read no variable of B move out;
+//! - the rest splits into blocks that share no variable;
+//! - `exists B. a or b` becomes `(exists B. a) or (exists B. b)`, the rules
+//!   running on each part, and so does `exists B. (e_1 or ... or e_k) and rest`
+//!   for at most [`MAX_VALUES`] equations `e_i`, each with the coefficient 1 or
+//!   -1 on a variable of B, which Unit then removes.
 
 use std::collections::BTreeSet;
 

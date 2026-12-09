@@ -1,15 +1,14 @@
 //! Rules on inequalities.
 //!
-//! - Crossing. Single-variable bounds `x <= c` and `x >= d` with `d > c` make the
-//!   block false, and with `d = c` they become `x = c`.
-//! - Fourier-Motzkin. A bound variable that only inequalities read is removed by
-//!   the pairwise sums of its lower and upper bounds, where these have the
-//!   integer solutions of the real ones. That holds for a pair `a*x >= l` and
-//!   `b*x <= u` if a or b is 1, or if `b*l - a*u` is a constant c with c > 0 or
-//!   `c + (a - 1)*(b - 1) <= 0`, where the real and the dark shadow of the Omega
-//!   test agree. A variable bounded on one side only loses its bounds, and may
-//!   then also be read by one congruence, which holds again a modulus further
-//!   away.
+//! - Crossing. `x <= c and x >= d` is false for `d > c`, and `x = c` for
+//!   `d = c`.
+//! - Fourier-Motzkin on a bound x that only inequalities read, at most
+//!   [`MAX_PAIRS`] pairs. Each pair `a*x >= l`, `b*x <= u` gives
+//!   `b*l - a*u <= 0`. Applied only where exact over the integers, that is for
+//!   `a = 1` or `b = 1`, or for a constant `c = b*l - a*u` with `c > 0` or
+//!   `c + (a - 1)*(b - 1) <= 0` (the real and the dark shadow agree).
+//! - A one-sided x loses its bounds, also when one congruence reads it, which
+//!   x keeps by moving a multiple of the modulus.
 
 use std::collections::BTreeMap;
 

@@ -1,26 +1,20 @@
-//! Remainders and quotients of terms by constants, as fresh variables with
-//! definitions.
+//! `t mod k` and `t div k` for a linear `t` and a constant `k`, as fresh
+//! variables `r` and `q` with definitions. One `r` and one `q` per `t` and
+//! `n = |k|`, each made when first read; `t div -k` is `-q`.
 //!
-//! The division of a linear term `t` by `k` has a remainder variable `r` and a
-//! quotient variable `q`, each made when a term first reads it and shared by
-//! every division of `t` by `k` or `-k`. Before a formula is decided, the
-//! definition of each division it reads is placed at the innermost quantifier
-//! that binds a variable of `t`, and its variables join that block, as
-//! `exists q, r. def and body` or `forall q, r. def => body`. The two agree
-//! because the definition gives every `t` one `q` and one `r`, so no quantifier
-//! alternation is added. The divisions of terms over free variables are placed
-//! the same way in an existential block at the top.
+//! - `t = r (mod n) and 0 <= r < n` defines `r` alone,
+//! - `0 <= t - n*q < n` defines `q` alone,
+//! - `t = n*q + r and 0 <= r < n` defines both.
 //!
-//! A remainder alone is defined by `t = r (mod |k|)` and `0 <= r < |k|`, which
-//! needs no quotient. A quotient alone is defined by `0 <= t - |k|*q < |k|`, and
-//! both together by `t = |k|*q + r` and the bounds of `r`.
+//! [`place`](Divisions::place) puts each definition at the innermost
+//! quantifier that binds a variable of `t`, or in an `exists` at the top:
+//! `exists q, r. def and body` or `forall q, r. def => body`. The two agree, as
+//! `def` gives every `t` one `q` and one `r`, so no alternation is added.
 //!
-//! No variable is made when `|k|` divides every coefficient of `t`, since the
-//! division is then exact but for the constant of `t`. An atom `r = c` or
-//! `r != c` over a remainder alone is placed as the congruence `t = c (mod |k|)`
-//! or its negation, which is false or true for a c out of `0..|k|`. When the
-//! quotient of `t` is read too, the atom stays, as its definition is placed
-//! anyway.
+//! - If `n` divides every coefficient of `t`, the term is exact and no variable
+//!   is made.
+//! - `r = c` or `r != c` with only `r` made is placed as `t = c (mod n)` or its
+//!   negation, false or true for `c` outside `0..n`.
 
 use std::collections::BTreeSet;
 
@@ -166,7 +160,7 @@ impl Divisions {
 	}
 
 	/// Whether `var` is the remainder or quotient of a division.
-	pub(crate) fn defines(&self, var: Var) -> bool {
+	pub(crate) fn is_defined(&self, var: Var) -> bool {
 		self.by_var.contains_key(&var)
 	}
 
