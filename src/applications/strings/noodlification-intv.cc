@@ -752,6 +752,49 @@ void unify_initial_and_final_states(
 	}
 }
 
+/**
+ * @brief The minimal DFA of @p aut when it has fewer states than @p aut, std::nullopt otherwise.
+ *
+ * The segments of a product follow the states of its operands, so equivalent states that simulation cannot merge
+ *  multiply the noodles: Noodler's transducer inputs of hundreds of states have minimal DFAs of about ten. The subset
+ *  construction stops once its macrostates hold more states than @c MINIMIZE_BUDGET times those of @p aut, which
+ *  bounds it by a few passes over the transitions of @p aut. Automata below @c MINIMIZE_MIN_STATES are kept: their
+ *  products stay small, and Noodler's length reasoning on the noodles is sensitive to their shape.
+ */
+std::optional<NfaIntv> minimal_if_smaller(const NfaIntv& aut) {
+	constexpr size_t MINIMIZE_MIN_STATES{64};
+	const size_t num_of_states{aut.num_of_states()};
+	if (num_of_states < MINIMIZE_MIN_STATES) { return std::nullopt; }
+	NfaIntv trimmed{aut};
+	trimmed.trim();
+	constexpr size_t MINIMIZE_BUDGET{8};
+	size_t budget{MINIMIZE_BUDGET * num_of_states};
+	bool completed{true};
+	NfaIntv dfa{nfaintv::algorithms::determinize_classical(
+		trimmed, nullptr, [&](const NfaIntv&, const State state, const StateSet& macrostate) {
+			completed = state < num_of_states && macrostate.size() <= budget;
+			budget -= completed ? macrostate.size() : 0;
+			return completed;
+		}
+	)};
+	if (!completed) { return std::nullopt; }
+	dfa.trim();
+	NfaIntv minimal{nfaintv::algorithms::minimize_hopcroft(dfa)};
+	if (minimal.num_of_states() >= num_of_states) { return std::nullopt; }
+	return minimal;
+}
+
+/// Each of @p nfas, or its minimal DFA when that is smaller: see minimal_if_smaller().
+std::vector<std::shared_ptr<NfaIntv>> minimal_if_smaller(const std::vector<std::shared_ptr<NfaIntv>>& nfas) {
+	std::vector<std::shared_ptr<NfaIntv>> result{};
+	result.reserve(nfas.size());
+	for (const auto& nfa : nfas) {
+		std::optional<NfaIntv> minimal{minimal_if_smaller(*nfa)};
+		result.push_back(minimal ? std::make_shared<NfaIntv>(std::move(*minimal)) : nfa);
+	}
+	return result;
+}
+
 /// Whether @p aut contributes no states, initial states, or final states to a concatenation.
 bool is_empty_concatenation_operand(const NfaIntv& aut) {
 	return aut.num_of_states() == 0 || aut.initial.empty() || aut.final.empty();
@@ -991,12 +1034,14 @@ struct TransducerProduct {
 ///  language is empty. See transducer_product() of noodlification.cc.
 std::optional<TransducerProduct> transducer_product(
 	const std::shared_ptr<NftIntv>& nft,
-	const std::vector<std::shared_ptr<NfaIntv>>& input_automata,
-	const std::vector<std::shared_ptr<NfaIntv>>& output_automata,
+	const std::vector<std::shared_ptr<NfaIntv>>& given_input_automata,
+	const std::vector<std::shared_ptr<NfaIntv>>& given_output_automata,
 	const bool reduce_intersection,
 	const bool use_homomorphic_heuristic
 ) {
-	if (input_automata.empty() || output_automata.empty()) { return std::nullopt; }
+	if (given_input_automata.empty() || given_output_automata.empty()) { return std::nullopt; }
+	const std::vector<std::shared_ptr<NfaIntv>> input_automata{minimal_if_smaller(given_input_automata)};
+	const std::vector<std::shared_ptr<NfaIntv>> output_automata{minimal_if_smaller(given_output_automata)};
 
 	std::unordered_set<std::shared_ptr<NfaIntv>> unified_nfas;
 	unify_initial_and_final_states(input_automata, unified_nfas);
@@ -1108,7 +1153,8 @@ std::optional<TransducerProduct> transducer_product(
  *  included, and a jump [a,b] one edge over [a,b] on either side. The result is reduced before the removal of EPSILON
  *  too, which the simulation quotient allows as it keeps the language with EPSILON read as a letter. For Noodler's
  *  per-symbol transducers, project_to() and the EPSILON closure have tens of times more transitions than the
- *  transducer.
+ *  transducer. A projection forgets the other track, so it is often far from minimal after the simulation
+ *  reduction; it is replaced by its minimal DFA when that is smaller, see minimal_if_smaller().
  */
 NfaIntv projection(const NftIntv& transducer, const Level level) {
 	NfaIntv projected{transducer.num_of_states(), transducer.initial, transducer.final};
@@ -1135,6 +1181,7 @@ NfaIntv projection(const NftIntv& transducer, const Level level) {
 	}
 	projected.trim();
 	if (has_epsilon) { projected = nfaintv::remove_epsilon(nfaintv::reduce(projected)); }
+	if (std::optional<NfaIntv> minimal{minimal_if_smaller(projected)}) { return std::move(*minimal); }
 	return nfaintv::reduce(projected);
 }
 
@@ -1231,12 +1278,14 @@ std::vector<Noodle> noodlify_for_equation(
 }
 
 std::vector<NoodleWithEpsilonsCounter> noodlify_for_equation(
-	const std::vector<std::shared_ptr<NfaIntv>>& lhs_automata,
-	const std::vector<std::shared_ptr<NfaIntv>>& rhs_automata,
+	const std::vector<std::shared_ptr<NfaIntv>>& given_lhs_automata,
+	const std::vector<std::shared_ptr<NfaIntv>>& given_rhs_automata,
 	const bool include_empty,
 	const ParameterMap& params
 ) {
-	if (lhs_automata.empty() || rhs_automata.empty()) { return {}; }
+	if (given_lhs_automata.empty() || given_rhs_automata.empty()) { return {}; }
+	const std::vector<std::shared_ptr<NfaIntv>> lhs_automata{minimal_if_smaller(given_lhs_automata)};
+	const std::vector<std::shared_ptr<NfaIntv>> rhs_automata{minimal_if_smaller(given_rhs_automata)};
 	std::unordered_set<std::shared_ptr<NfaIntv>> unified_nfas;
 	unify_initial_and_final_states(lhs_automata, unified_nfas);
 	unify_initial_and_final_states(rhs_automata, unified_nfas);
