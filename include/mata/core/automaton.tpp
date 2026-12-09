@@ -13,17 +13,17 @@
 #include <span>
 #include <utility>
 
+#include "mata/core/tarjan.hh"
 #include "mata/utils/assert.hh"
 #include "mata/utils/ord-vector.hh"
 #include "mata/utils/sparse-set.hh"
-#include "mata/core/tarjan.hh"
 
 namespace mata {
 
 template <DeltaLike D>
-AutomatonBase<D>& AutomatonBase<D>::operator=(AutomatonBase&& other) noexcept(
-	std::is_nothrow_move_assignable_v<D> && std::is_nothrow_move_assignable_v<utils::SparseSet<State>>
-) {
+AutomatonBase<D>& AutomatonBase<D>::operator=(
+	AutomatonBase&& other
+) noexcept(std::is_nothrow_move_assignable_v<D> && std::is_nothrow_move_assignable_v<utils::SparseSet<State>>) {
 	if (this != &other) {
 		delta = std::move(other.delta);
 		initial = std::move(other.initial);
@@ -157,16 +157,14 @@ PredecessorIndex<typename D::State> build_predecessor_index(
 		});
 	}
 	// Each slice has to be filled exactly up to the start of the next one.
-	MATA_ASSERT(std::ranges::equal(
-		fill_cursors, std::span<const size_t>{index.offsets}.subspan(1)
-	));
+	MATA_ASSERT(std::ranges::equal(fill_cursors, std::span<const size_t>{index.offsets}.subspan(1)));
 	return index;
 }
 } // namespace internal.
 
 template <DeltaLike D>
 typename AutomatonBase<D>::StateSet
-AutomatonBase<D>::get_reachable_states(const std::function<bool(State)>& filter) const {
+	AutomatonBase<D>::get_reachable_states(const std::function<bool(State)>& filter) const {
 	const StateBoolArray reachable_bool_array{reachable_states_(initial)};
 
 	StateSet reachable_states{};
@@ -177,8 +175,7 @@ AutomatonBase<D>::get_reachable_states(const std::function<bool(State)>& filter)
 	return reachable_states;
 }
 
-template <DeltaLike D>
-typename AutomatonBase<D>::StateSet AutomatonBase<D>::get_terminating_states() const {
+template <DeltaLike D> typename AutomatonBase<D>::StateSet AutomatonBase<D>::get_terminating_states() const {
 	// States that can reach a final state, by a backward search over predecessors. Building the reverted automaton
 	//  first costs one sorted insert per transition, while the traversal only needs the predecessor lists.
 	const size_t num_of_states{this->num_of_states()};
@@ -239,8 +236,7 @@ template <DeltaLike D> std::vector<typename AutomatonBase<D>::State> AutomatonBa
 	return distances;
 }
 
-template <DeltaLike D>
-std::vector<typename AutomatonBase<D>::State> AutomatonBase<D>::distances_to_final() const {
+template <DeltaLike D> std::vector<typename AutomatonBase<D>::State> AutomatonBase<D>::distances_to_final() const {
 	// A BFS from the final states over the predecessor lists, which is all the reverted automaton would be used for.
 	const size_t num_states{this->num_of_states()};
 	const auto pred_index{internal::build_predecessor_index(delta, num_states)};
@@ -477,7 +473,6 @@ Self& AutomatonBase<D>::trim(this Self& self, StateRenaming* state_renaming) {
 	const BoolVector useful_states{self.get_useful_states()};
 	return self.trim_impl(useful_states, state_renaming);
 }
-
 
 template <DeltaLike D>
 template <typename Self>

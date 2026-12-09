@@ -30,7 +30,8 @@ void DeltaBase<P, TT>::add_keys_to(A& target_alphabet) const {
 
 template <typename P, typename TT>
 utils::OrdVector<typename P::Key> DeltaBase<P, TT>::get_used_keys() const
-	requires std::totally_ordered<typename P::Key> {
+	requires std::totally_ordered<typename P::Key>
+{
 	// TODO: look at the variants in profiling (there are tests in tests-nfa-profiling.cc),
 	//  for instance figure out why NumberPredicate and OrdVector are slow,
 	//  try also with _STATIC_DATA_STRUCTURES_, it changes things.
@@ -92,7 +93,8 @@ utils::OrdVector<typename P::Key> DeltaBase<P, TT>::get_used_keys() const
 // Returns symbols appearing in the relation.
 template <typename P, typename TT>
 utils::OrdVector<typename P::Key> DeltaBase<P, TT>::get_used_keys_vec() const
-	requires std::totally_ordered<typename P::Key> {
+	requires std::totally_ordered<typename P::Key>
+{
 	using Symbol = typename P::Key;
 	// Keep small alphabets sorted incrementally; retain the full sort/deduplicate for wider alphabets,
 	// so many distinct symbols cannot make insertion quadratic.
@@ -137,14 +139,13 @@ utils::OrdVector<typename P::Key> DeltaBase<P, TT>::get_used_keys_vec() const
 // returns symbols appearing in the relation, inserts to a std::set
 template <typename P, typename TT>
 std::set<typename P::Key> DeltaBase<P, TT>::get_used_keys_set() const
-	requires std::totally_ordered<typename P::Key> {
+	requires std::totally_ordered<typename P::Key>
+{
 	using Symbols = typename P::Key;
 	// Not a function-local `static`: one shared by every call would be shared by every thread too.
 	std::set<Symbols> symbols{};
 	for (const PostType& state_post : state_posts_) {
-		for (const Entry& symbol_post : state_post) {
-			symbols.insert(symbol_post.key());
-		}
+		for (const Entry& symbol_post : state_post) { symbols.insert(symbol_post.key()); }
 	}
 	return symbols;
 	// utils::OrdVector<Key>  sorted_symbols(symbols.begin(),symbols.end());
@@ -155,14 +156,13 @@ std::set<typename P::Key> DeltaBase<P, TT>::get_used_keys_set() const
 // Seems to be the fastest option, but could have problems with large maximum symbols
 template <typename P, typename TT>
 utils::SparseSet<typename P::Key> DeltaBase<P, TT>::get_used_keys_sps() const
-	requires std::unsigned_integral<typename P::Key> {
+	requires std::unsigned_integral<typename P::Key>
+{
 	using Symbols = typename P::Key;
 	utils::SparseSet<Symbols> symbols(64);
 	// symbols.dont_track_elements();
 	for (const PostType& state_post : state_posts_) {
-		for (const Entry& symbol_post : state_post) {
-			symbols.insert(symbol_post.key());
-		}
+		for (const Entry& symbol_post : state_post) { symbols.insert(symbol_post.key()); }
 	}
 	// TODO: is it necessary to return ordered vector? Would the number predicate suffice?
 	return symbols;
@@ -172,7 +172,8 @@ utils::SparseSet<typename P::Key> DeltaBase<P, TT>::get_used_keys_sps() const
 // Seems to be the fastest option, but could have problems with large maximum symbols
 template <typename P, typename TT>
 std::vector<bool> DeltaBase<P, TT>::get_used_keys_bv() const
-	requires std::unsigned_integral<typename P::Key> {
+	requires std::unsigned_integral<typename P::Key>
+{
 	std::vector<bool> symbols(64, false);
 	// symbols.dont_track_elements();
 	for (const PostType& state_post : state_posts_) {
@@ -191,7 +192,8 @@ std::vector<bool> DeltaBase<P, TT>::get_used_keys_bv() const
 
 template <typename P, typename TT>
 BoolVector DeltaBase<P, TT>::get_used_keys_chv() const
-	requires std::unsigned_integral<typename P::Key> {
+	requires std::unsigned_integral<typename P::Key>
+{
 	BoolVector symbols(64, false);
 	// symbols.dont_track_elements();
 	for (const PostType& state_post : state_posts_) {
@@ -212,7 +214,8 @@ BoolVector DeltaBase<P, TT>::get_used_keys_chv() const
 
 template <typename P, typename TT>
 std::optional<typename P::Key> DeltaBase<P, TT>::get_max_key() const
-	requires std::totally_ordered<typename P::Key> {
+	requires std::totally_ordered<typename P::Key>
+{
 	std::optional<typename P::Key> max{};
 	for (const PostType& state_post : state_posts_) {
 		for (const Entry& symbol_post : state_post) {

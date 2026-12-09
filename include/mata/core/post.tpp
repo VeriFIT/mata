@@ -10,9 +10,9 @@
 namespace mata::posts::internal {
 
 template <typename K, typename N>
-PostEntryCore<K, N>& PostEntryCore<K, N>::operator=(PostEntryCore&& rhs) noexcept(
-	std::is_nothrow_move_assignable_v<N> && std::is_nothrow_move_assignable_v<K>
-) {
+PostEntryCore<K, N>& PostEntryCore<K, N>::operator=(
+	PostEntryCore&& rhs
+) noexcept(std::is_nothrow_move_assignable_v<N> && std::is_nothrow_move_assignable_v<K>) {
 	// Self-assignment is checked by address: operator== compares only the key, so a by-value check
 	//  would also skip assigning an entry with the same key but different targets (std::sort does this).
 	if (this != &rhs) {

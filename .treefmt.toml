@@ -35,6 +35,7 @@ includes = [
   ".geom",
   ".frag",
   ".comp",
+  "*.tpp",
 ]
 options = ["-i"]
 

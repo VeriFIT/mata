@@ -39,6 +39,8 @@
             "tests-integration/pycobench/*"
           ];
           allow-missing-formatter = true;
+          # Appended to the defaults of programs.clang-format, which setting its 'includes' would replace.
+          formatter.clang-format.includes = [ "*.tpp" ];
         };
         programs = {
           prettier.enable = true;
