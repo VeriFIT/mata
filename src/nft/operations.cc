@@ -1441,17 +1441,60 @@ Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
 		new_transitions.emplace_back(entry->second, symbol, target);
 	};
 
-	// Reverse adjacency among the inner states, walked backwards from a tail to cut a context down to the
-	//  states that lie on a path to that tail.
-	std::vector<std::vector<State>> inner_predecessors(num_of_states);
+	// The moves (target, symbol) of every inner state s, in moves[moves_begin[s] .. moves_begin[s + 1]): first those
+	//  to inner states, then those to tails sorted by the tail, from tails_begin[s] on. A context then visits only
+	//  the moves to its own tail, not those of every context an inner state is shared by.
+	std::vector<std::pair<State, Symbol>> moves;
+	moves.reserve(aut.delta.num_of_transitions());
+	std::vector<size_t> moves_begin(num_of_states + 1, 0);
+	std::vector<size_t> tails_begin(num_of_states, 0);
+	std::vector<std::pair<State, Symbol>> tail_moves;
 	for (State s{0}; s < num_of_states; ++s) {
+		moves_begin[s] = moves.size();
+		tails_begin[s] = moves.size();
 		if (aut.levels[s] == 0) { continue; }
+		tail_moves.clear();
 		for (const SymbolPost& symbol_post : aut.delta[s]) {
 			for (const State target : symbol_post.targets) {
-				if (aut.levels[target] != 0) { inner_predecessors[target].push_back(s); }
+				if (aut.levels[target] == 0) {
+					tail_moves.emplace_back(target, symbol_post.symbol);
+				} else {
+					moves.emplace_back(target, symbol_post.symbol);
+				}
 			}
 		}
+		tails_begin[s] = moves.size();
+		std::ranges::sort(tail_moves);
+		moves.insert(moves.end(), tail_moves.begin(), tail_moves.end());
 	}
+	moves_begin[num_of_states] = moves.size();
+	const auto inner_moves_of = [&](const State s) {
+		return std::span{moves.data() + moves_begin[s], moves.data() + tails_begin[s]};
+	};
+	const auto tail_moves_of = [&](const State s, const State tail) {
+		const std::span all{moves.data() + tails_begin[s], moves.data() + moves_begin[s + 1]};
+		return std::ranges::equal_range(all, tail, std::less{}, &std::pair<State, Symbol>::first);
+	};
+	// Reverse adjacency among the inner states, walked backwards from a tail to cut a context down to the states
+	//  that lie on a path to that tail: the inner predecessors of s are predecessors[predecessors_begin[s] ..
+	//  predecessors_begin[s + 1]).
+	std::vector<size_t> predecessors_begin(num_of_states + 1, 0);
+	for (State s{0}; s < num_of_states; ++s) {
+		for (const auto& [target, symbol] : inner_moves_of(s)) { ++predecessors_begin[target + 1]; }
+	}
+	for (State s{0}; s < num_of_states; ++s) { predecessors_begin[s + 1] += predecessors_begin[s]; }
+	std::vector<State> predecessors(predecessors_begin[num_of_states]);
+	{
+		std::vector<size_t> next_predecessor(predecessors_begin.begin(), predecessors_begin.end() - 1);
+		for (State s{0}; s < num_of_states; ++s) {
+			for (const auto& [target, symbol] : inner_moves_of(s)) { predecessors[next_predecessor[target]++] = s; }
+		}
+	}
+	// The moves (target, symbol) of the current head to inner states, sorted by the target; a direct successor s of
+	//  the head (head_stamp[s] == forward_mark) has its moves from head_moves_begin[s] on.
+	std::vector<std::pair<State, Symbol>> head_moves;
+	std::vector<size_t> head_moves_begin(num_of_states, 0);
+	std::vector<size_t> head_stamp(num_of_states, 0);
 
 	// Stamped visited arrays, reset by bumping the mark instead of clearing.
 	std::vector<size_t> forward_stamp(num_of_states, 0);
@@ -1462,9 +1505,12 @@ Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
 	std::vector<State> worklist;
 	std::vector<State> context_inner; ///< Inner states on some head -> tail path, i.e. the current context.
 	std::vector<std::pair<State, State>> tail_entries; ///< (tail, its inner predecessor) for the current head.
+	// new_transitions[first .. second) are the transitions of a source, sorted.
+	std::vector<std::pair<size_t, size_t>> source_transitions;
 
 	for (State head{0}; head < num_of_states; ++head) {
 		if (aut.levels[head] != 0) { continue; }
+		const size_t head_transitions_begin{new_transitions.size()};
 
 		// A level-zero successor of the head closes a segment on its own, so the transition belongs to no
 		//  context and is copied once.
@@ -1482,30 +1528,42 @@ Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
 		++forward_mark;
 		tail_entries.clear();
 		worklist.clear();
+		head_moves.clear();
 		for (const SymbolPost& symbol_post : aut.delta[head]) {
 			for (const State target : symbol_post.targets) {
-				if (aut.levels[target] != 0 && forward_stamp[target] != forward_mark) {
+				if (aut.levels[target] == 0) { continue; }
+				head_moves.emplace_back(target, symbol_post.symbol);
+				if (forward_stamp[target] != forward_mark) {
 					forward_stamp[target] = forward_mark;
 					worklist.push_back(target);
 				}
 			}
 		}
+		std::ranges::sort(head_moves);
+		for (size_t move_index{0}; move_index < head_moves.size(); ++move_index) {
+			const State target{head_moves[move_index].first};
+			if (head_stamp[target] != forward_mark) {
+				head_stamp[target] = forward_mark;
+				head_moves_begin[target] = move_index;
+			}
+		}
 		while (!worklist.empty()) {
 			const State s{worklist.back()};
 			worklist.pop_back();
-			for (const SymbolPost& symbol_post : aut.delta[s]) {
-				for (const State target : symbol_post.targets) {
-					if (aut.levels[target] == 0) {
-						tail_entries.emplace_back(target, s);
-					} else if (forward_stamp[target] != forward_mark) {
-						forward_stamp[target] = forward_mark;
-						worklist.push_back(target);
-					}
+			for (const auto& [target, symbol] : inner_moves_of(s)) {
+				if (forward_stamp[target] != forward_mark) {
+					forward_stamp[target] = forward_mark;
+					worklist.push_back(target);
+				}
+			}
+			for (size_t move_index{tails_begin[s]}; move_index < moves_begin[s + 1]; ++move_index) {
+				const State tail{moves[move_index].first};
+				if (move_index == tails_begin[s] || moves[move_index - 1].first != tail) {
+					tail_entries.emplace_back(tail, s);
 				}
 			}
 		}
 		std::ranges::sort(tail_entries);
-		tail_entries.erase(std::ranges::unique(tail_entries).begin(), tail_entries.end());
 
 		// One context per (head, tail) pair, holding the inner states on some head -> tail path. Mapping every
 		//  inner state to a single inverted state instead would be compact but wrong: for h -a-> p, p -b-> q1,
@@ -1527,7 +1585,9 @@ Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
 			while (!worklist.empty()) {
 				const State s{worklist.back()};
 				worklist.pop_back();
-				for (const State predecessor : inner_predecessors[s]) {
+				for (const State predecessor : std::span{
+						 predecessors.data() + predecessors_begin[s], predecessors.data() + predecessors_begin[s + 1]
+					 }) {
 					if (forward_stamp[predecessor] == forward_mark && context_stamp[predecessor] != context_mark) {
 						context_stamp[predecessor] = context_mark;
 						context_inner.push_back(predecessor);
@@ -1542,42 +1602,63 @@ Nft nft::invert_levels(const Nft& aut, const JumpMode jump_mode) {
 			}
 			// Every original transition of the context is emitted once, carrying its own symbol.
 			for (const State s : context_inner) {
-				for (const SymbolPost& symbol_post : aut.delta[s]) {
-					for (const State target : symbol_post.targets) {
-						if (aut.levels[target] == 0) {
-							// s -a-> tail becomes head -a-> s'.
-							if (target != tail) { continue; }
-							add_inverted_transition(
-								zero_renaming[head], symbol_post.symbol, context_state[s],
-								num_of_levels - aut.levels[s] > 1
-							);
-						} else if (context_stamp[target] == context_mark) {
-							// u -a-> v between inner states becomes v' -a-> u'.
-							add_inverted_transition(
-								context_state[target], symbol_post.symbol, context_state[s],
-								aut.levels[target] - aut.levels[s] > 1
-							);
-						}
-					}
+				for (const auto& [target, symbol] : tail_moves_of(s, tail)) {
+					// s -a-> tail becomes head -a-> s'.
+					add_inverted_transition(
+						zero_renaming[head], symbol, context_state[s], num_of_levels - aut.levels[s] > 1
+					);
 				}
-			}
-			for (const SymbolPost& symbol_post : aut.delta[head]) {
-				for (const State target : symbol_post.targets) {
-					// head -a-> v becomes v' -a-> tail.
-					if (aut.levels[target] != 0 && context_stamp[target] == context_mark) {
-						add_inverted_transition(
-							context_state[target], symbol_post.symbol, zero_renaming[tail], aut.levels[target] > 1
-						);
-					}
+				for (const auto& [target, symbol] : inner_moves_of(s)) {
+					if (context_stamp[target] != context_mark) { continue; }
+					// u -a-> v between inner states becomes v' -a-> u'.
+					add_inverted_transition(
+						context_state[target], symbol, context_state[s], aut.levels[target] - aut.levels[s] > 1
+					);
+				}
+				if (head_stamp[s] != forward_mark) { continue; }
+				for (size_t move_index{head_moves_begin[s]};
+					 move_index < head_moves.size() && head_moves[move_index].first == s; ++move_index) {
+					// head -a-> s becomes s' -a-> tail.
+					add_inverted_transition(
+						context_state[s], head_moves[move_index].second, zero_renaming[tail], aut.levels[s] > 1
+					);
 				}
 			}
 		}
+
+		// Every transition of a source is emitted while its head is read (the source is the head or a state, an
+		//  auxiliary one too, created for it), so sorting the transitions of one head orders those of each source.
+		std::ranges::sort(
+			new_transitions.begin() + static_cast<std::ptrdiff_t>(head_transitions_begin), new_transitions.end()
+		);
+		source_transitions.resize(new_levels.size());
+		for (size_t index{head_transitions_begin}; index < new_transitions.size();) {
+			const State source{new_transitions[index].source};
+			const size_t source_begin{index};
+			while (index < new_transitions.size() && new_transitions[index].source == source) { ++index; }
+			source_transitions[source] = {source_begin, index};
+		}
 	}
 
-	// Sorted (source, symbol, target), every add appends at the back of its posts.
-	std::ranges::sort(new_transitions);
-	Delta new_delta;
-	for (const Transition& transition : new_transitions) { new_delta.add(transition); }
+	// A shared auxiliary state repeats its DONT_CARE move, so the sorted transitions skip repeats.
+	DeltaBuilder delta_builder{new_levels.size()};
+	for (State source{0}; source < source_transitions.size(); ++source) {
+		const auto [source_begin, source_end] = source_transitions[source];
+		if (source_begin == source_end) { continue; }
+		delta_builder.begin_state(source);
+		for (size_t index{source_begin}; index < source_end;) {
+			const Symbol symbol{new_transitions[index].symbol};
+			delta_builder.begin_key(symbol);
+			for (; index < source_end && new_transitions[index].symbol == symbol; ++index) {
+				if (index == source_begin || new_transitions[index - 1] != new_transitions[index]) {
+					delta_builder.push_sorted_target(new_transitions[index].target);
+				}
+			}
+			delta_builder.finish_key();
+		}
+		delta_builder.finish_state();
+	}
+	Delta new_delta{delta_builder.finish()};
 	if (new_delta.num_of_states() < new_levels.size()) { new_delta.allocate(new_levels.size()); }
 	return Nft::with_levels(
 		Levels{num_of_levels, std::move(new_levels)}, std::move(new_delta), std::move(new_initial),
