@@ -557,6 +557,9 @@ class Nfa : public Automaton {
 	 *    conversions takes considerably longer than @c RegexPrintMode::Fast.
 	 *
 	 * The length of the regex is exponential in the number of states in the worst case, in both modes.
+	 * Construction limits edge pairs and regex construction requests to two million combined per phase.
+	 * If readable search exhausts its budget, the fast candidate is used. Neither budget bounds wall-clock
+	 * time or process memory.
 	 *
 	 * The regex is written in the syntax mata::nfa::builder::create_from_regex() reads (RE2), restricted to
 	 *  characters, escapes ('\\n', '\\x41', '\\x{17F}'), character classes ('[a-c]'), groups, '|', '*', '+', '?',
@@ -574,6 +577,7 @@ class Nfa : public Automaton {
 	 * @return The regular expression.
 	 * @throws std::invalid_argument If a symbol is larger than 0x10FFFF or a surrogate, or its name in the alphabet is
 	 *  not a single character encoded in UTF-8.
+	 * @throws std::length_error If fast construction exhausts its budget or the output exceeds 64 MiB.
 	 */
 	std::string print_to_regex(RegexPrintMode mode = RegexPrintMode::Fast, const Alphabet* alphabet = nullptr) const;
 
@@ -584,6 +588,7 @@ class Nfa : public Automaton {
 	 *  U+2FFFF cannot be represented by SMT-LIB 2.7 and are rejected. Surrogates are also rejected.
 	 *  Readable selects using RE2 length estimates, not the length of the resulting SMT-LIB term.
 	 * @throws std::invalid_argument If a used symbol or name cannot be represented.
+	 * @throws std::length_error If fast construction exhausts its budget or the output exceeds 64 MiB.
 	 * @see print_to_regex(RegexPrintMode, const Alphabet*) const
 	 */
 	std::string

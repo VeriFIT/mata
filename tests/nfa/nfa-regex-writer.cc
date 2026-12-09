@@ -355,6 +355,16 @@ TEST_CASE("SMT-LIB output uses alphabet names and supports deep expressions") {
 	CHECK_FALSE(chain.print_to_smtlib_regex().empty());
 }
 
+TEST_CASE("regex conversion reports an exhausted construction budget") {
+	constexpr State states{220};
+	Nfa dense{states, {0}, {states - 1}};
+	for (State source{0}; source < states; ++source) {
+		for (State target{0}; target < states; ++target) { dense.delta.add(source, 'a', target); }
+	}
+	CHECK_THROWS_AS(dense.print_to_regex(), std::length_error);
+	CHECK_THROWS_AS(dense.print_to_smtlib_regex(RegexPrintMode::Readable), std::length_error);
+}
+
 #ifndef _WIN32
 // /dev/full opens successfully but rejects every write on POSIX.
 TEST_CASE("mata::nfa::Nfa::print_to_regex() to a file reports a failed write") {

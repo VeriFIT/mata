@@ -204,6 +204,9 @@ void append_smt_string(std::string& text, const Char character) {
 	text += '"';
 }
 
+constexpr size_t regex_work_limit{2'000'000};
+constexpr size_t regex_output_limit{64 * 1'024 * 1'024};
+
 /// The printed regex, passed on to a stream in blocks when it has one.
 class Output {
   public:
@@ -217,11 +220,17 @@ class Output {
 	std::string& text() { return text_; }
 
 	void flush_block() {
+		check_size(written());
 		constexpr size_t block_size{size_t{1} << 16U};
 		if (stream_ != nullptr && text_.size() >= block_size) { flush(); }
 	}
 
+	static void check_size(const std::uint64_t size) {
+		if (size > regex_output_limit) { throw std::length_error("print_to_regex: output budget exceeded"); }
+	}
+
 	void flush() {
+		check_size(written());
 		if (stream_ == nullptr) { return; }
 		stream_->write(text_.data(), static_cast<std::streamsize>(text_.size()));
 		flushed_ += text_.size();
@@ -270,6 +279,9 @@ struct RepeatForm {
 };
 
 struct ReadableStorageLimit final {};
+struct RegexWorkLimit final : std::length_error {
+	RegexWorkLimit() : std::length_error("print_to_regex: construction work budget exceeded") {}
+};
 
 /**
  * @brief A store of regexes, each kept only once.
@@ -296,8 +308,10 @@ class Regexes {
 
 	std::uint64_t length(const Regex regex) const { return nodes_[regex].length; }
 
-	/// The number of regexes asked for so far, as a measure of the work done.
-	size_t work() const { return work_; }
+	void charge_work() {
+		if (work_ == regex_work_limit) { throw RegexWorkLimit{}; }
+		++work_;
+	}
 
 	/// One character of the normalized, nonempty @p ranges.
 	Regex chars(const std::span<const CharRange> ranges) {
@@ -470,6 +484,7 @@ class Regexes {
 			stack.pop_back();
 			if (item.regex == NO_REGEX) {
 				text += item.literal;
+				output.flush_block();
 				continue;
 			}
 			const Node& node{nodes_[item.regex]};
@@ -491,6 +506,7 @@ class Regexes {
 							append_smt_string(text, range.high);
 						}
 						text += ')';
+						output.flush_block();
 					}
 					if (chars.size() > 1) { text += ')'; }
 					break;
@@ -660,7 +676,7 @@ class Regexes {
 		if (nodes_.size() >= limit || children_.size() > limit || ranges_.size() > limit) {
 			throw std::length_error("print_to_regex: the regex is too large");
 		}
-		++work_;
+		charge_work();
 		Node node{
 			.kind = kind,
 			.begin = static_cast<std::uint32_t>(begin),
@@ -1422,6 +1438,7 @@ class Elimination {
 			merged.reserve(source_out.size() + out.size());
 			auto old{source_out.cbegin()};
 			for (const Edge& edge : out) {
+				regexes_.charge_work();
 				for (; old != source_out.cend() && old->target < edge.target; ++old) { merged.push_back(*old); }
 				Regex through{regexes_.concat(prefix, edge.label)};
 				if (old != source_out.cend() && old->target == edge.target) {
@@ -1463,8 +1480,6 @@ std::optional<Nfa> minimize_within(const Nfa& aut, const size_t max_states) {
 Regex find_short_regex(const Nfa& aut, Characters& characters, Regexes& regexes) {
 	/// An equivalent automaton is only made of an automaton with at most this many states.
 	constexpr size_t max_states_to_rebuild{256};
-	/// No further elimination is started once this many regexes have been asked for.
-	constexpr size_t work_limit{2'000'000};
 	constexpr unsigned num_of_random_orders{24};
 
 	std::vector<LabelledAutomaton> automata{};
@@ -1485,7 +1500,6 @@ Regex find_short_regex(const Nfa& aut, Characters& characters, Regexes& regexes)
 
 	Regex shortest{NO_REGEX};
 	const auto eliminate = [&](const LabelledAutomaton& labelled, const Order& order) {
-		if (shortest != NO_REGEX && regexes.work() > work_limit) { return; }
 		const Regex regex{Elimination{labelled, regexes}.run(order)};
 		if (shortest == NO_REGEX || regexes.length(regex) < regexes.length(shortest)) { shortest = regex; }
 	};
@@ -1516,6 +1530,7 @@ void write_regex(
 		if (smtlib) {
 			regexes.print_smtlib(regex, output);
 		} else {
+			Output::check_size(regexes.length(regex));
 			regexes.print(regex, output);
 			assert(output.written() == regexes.length(regex));
 		}
@@ -1524,16 +1539,18 @@ void write_regex(
 		print(plain, fast);
 		return;
 	}
+	Regexes polished{true};
+	Regex readable{NO_REGEX};
 	try {
-		Regexes polished{true};
-		const Regex readable{find_short_regex(aut, characters, polished)};
-		// The rules that polish mostly shorten a regex, but not always.
-		if (plain.length(fast) >= polished.length(readable)) {
-			print(polished, readable);
-			return;
-		}
+		readable = find_short_regex(aut, characters, polished);
 	} catch (const ReadableStorageLimit&) {
-		// The unpolished regex, already computed above, is unaffected by the readable storage limit.
+		// The fast candidate remains available.
+	} catch (const RegexWorkLimit&) {
+		// The fast candidate remains available.
+	}
+	if (readable != NO_REGEX && plain.length(fast) >= polished.length(readable)) {
+		print(polished, readable);
+		return;
 	}
 	print(plain, fast);
 }

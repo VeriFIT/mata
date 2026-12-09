@@ -277,6 +277,10 @@ mata convert [--from mata|dot|regex] [--to mata|dot|regex|smtlib] [--kind nfa|nf
 - `--readable-state-limit STATES` opts into falling back to `fast` when the NFA has more than that many states;
   it requires `--regex-mode readable`. A warning is printed when it falls back. This heuristic does not bound time,
   memory, or output size, and there is no cutoff by default.
+- Each regex term is limited to 64 MiB. Construction also limits edge pairs and regex construction requests
+  to two million combined per phase. If the readable search exhausts its budget, the writer tries the fast
+  result; if fast construction exhausts its budget or the selected output is too large, conversion fails.
+  These limits do not guarantee wall-clock time or process memory.
 - `--output -` writes to standard output, the default. `INPUT` of `-` reads standard input, but standard input can be
   used only once.
 - `mata convert --from dot` is the only part that accepts DOT. The DOT it accepts is exactly what
