@@ -95,7 +95,9 @@ pub(crate) fn open(nodes: &Nodes, root: NodeId) -> Top {
 		}
 	}
 
+	// A block can rebind a variable of an opened block around it.
 	vars.sort_unstable();
+	vars.dedup();
 
 	Top {
 		conjuncts,
