@@ -90,6 +90,8 @@
 //!       1 to 10 Bools condition atoms: the one in the most conjuncts
 //!       below 12 splits: the atom in the most conjuncts, at least 2
 //!     f: C = C + [f], later C + [not f]; continue
+//!     d = a or r in C, quantified: C = C - [d] + [a], later C - [d] + [r];
+//!       continue
 //!     m = evaluate C if propositional, else lazy(G) for each group G of
 //!         conjuncts sharing variables
 //!     m: run the recipes from this query back to the first; return m
@@ -111,6 +113,8 @@
 //!   literals and definitions (`b`, `not b`, `b <=> f`), Bools of one
 //!   polarity. Inner blocks also lose their Ints to test points if all of them
 //!   go, and are miniscoped and shared up to renaming.
+//! - A quantified disjunction is split so that its operands are queried apart,
+//!   each on its own variables, not as one union over all of them.
 //! - `c` is false at `m` by evaluation, else by a query of `c` with `m`
 //!   substituted.
 //! - The instance of `c` at `m` is `c` with the variables of each universal
@@ -827,7 +831,9 @@ impl Lia {
 			if let Some(formula) = formula {
 				assert!(
 					!matches!(self.nodes[formula], Node::Bool(_))
-						|| path.iter().all(|split| split.formula != formula),
+						|| path
+							.iter()
+							.all(|split| split.branches != Branches::Cases(formula)),
 					"a split Bool is gone from both of its branches"
 				);
 
@@ -836,8 +842,32 @@ impl Lia {
 				path.push(Split {
 					conjuncts,
 					recipes,
-					formula,
-					negated: false,
+					branches: Branches::Cases(formula),
+					second: false,
+				});
+
+				continue;
+			}
+
+			// Else a quantified disjunction splits into its first operand and the
+			// rest.
+			let disjunction = conjuncts.iter().position(|&id| {
+				matches!(self.nodes[id], Node::Or(_)) && self.nodes.is_quantified(id)
+			});
+
+			if let Some(index) = disjunction {
+				let mut others = conjuncts;
+				let disjunction = others.remove(index);
+				let operands = self.nodes.children(disjunction).to_vec();
+				let rest = self.nodes.or(operands[1..].iter().copied());
+
+				query.clone_from(&others);
+				query.push(operands[0]);
+				path.push(Split {
+					conjuncts: others,
+					recipes,
+					branches: Branches::Disjunction { rest },
+					second: false,
 				});
 
 				continue;
@@ -860,15 +890,21 @@ impl Lia {
 			}
 
 			// Backtrack to the last split with a branch left.
-			let Some(last) = path.iter().rposition(|split| !split.negated) else {
+			let Some(last) = path.iter().rposition(|split| !split.second) else {
 				return Ok(None);
 			};
 
 			path.truncate(last + 1);
 			let split = &mut path[last];
-			split.negated = true;
+			split.second = true;
 			query.clone_from(&split.conjuncts);
-			query.push(self.nodes.not(split.formula));
+
+			let otherwise = match split.branches {
+				Branches::Cases(formula) => self.nodes.not(formula),
+				Branches::Disjunction { rest } => rest,
+			};
+
+			query.push(otherwise);
 		};
 
 		// A variable that no conjunct reads can take any value.
@@ -1301,15 +1337,26 @@ const MAX_SPLIT_BOOLS: usize = 10;
 /// The depth of splits below which the search splits on atoms.
 const MAX_SPLIT_DEPTH: usize = 12;
 
-/// A split of the search, which tries `formula` true and then false.
+/// A split of the search, which adds one branch to its query and then the
+/// other.
 struct Split {
-	/// The query that the split adds `formula` or its negation to.
+	/// The query that the split adds a branch to.
 	conjuncts: Vec<NodeId>,
-	/// The recipes of the variables that rewriting removed to give `conjuncts`.
+	/// The recipes of the variables that rewriting removed before the split.
 	recipes: Vec<simplify::Recipe>,
-	formula: NodeId,
-	/// Whether the search is in the branch with `formula` false.
-	negated: bool,
+	branches: Branches,
+	/// Whether the search is in the second branch.
+	second: bool,
+}
+
+/// The formulas that a split adds to its query in turn.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Branches {
+	/// A formula, then its negation.
+	Cases(NodeId),
+	/// The first operand of a quantified disjunction, which the query no longer
+	/// holds, then `rest`, the disjunction of the others.
+	Disjunction { rest: NodeId },
 }
 
 /// The key with the largest count, the smallest key among equals.
