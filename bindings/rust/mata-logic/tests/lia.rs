@@ -13,6 +13,7 @@ use mata_logic::lia::{
 use num_integer::gcd;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
+use rand::seq::index::sample;
 use rand::{RngExt, SeedableRng};
 
 fn model(answer: Answer) -> Assignment {
@@ -913,6 +914,132 @@ fn test_points() -> Result<(), Error> {
 	let expected = lia.compare(z, Cmp::Ge, 2)?;
 	let equivalence = lia.iff(some, expected)?;
 	assert_eq!(lia.counterexample(equivalence, &options)?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn lp_decide() -> Result<(), Error> {
+	// `x - y - 5z <= 0` and `y + 5z <= -13` give `x <= -13`, though they bound
+	// no variable alone. So each branch is false and the atoms with the
+	// coefficient 65537 are never built, which this limit needs.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
+	let large = 65_537;
+
+	let first = lia.compare(x - y - 5 * z, Cmp::Le, 0)?;
+	let second = lia.compare(y + 5 * z, Cmp::Le, -13)?;
+	let heavy = lia.compare(large * w + 3 * y - z, Cmp::Eq, 1)?;
+	let other = lia.compare(large * w - 3 * x + z, Cmp::Le, 1)?;
+	let low = lia.compare(x, Cmp::Ge, -12)?;
+	let high = lia.compare(x, Cmp::Ge, -5)?;
+	let left = lia.and([low, heavy])?;
+	let right = lia.and([high, other])?;
+	let either = lia.or([left, right])?;
+	let all = lia.and([first, second, either])?;
+	assert_eq!(lia.check(all, &options)?, Answer::Unsat);
+
+	let below = lia.compare(x, Cmp::Le, -13)?;
+	let either = lia.or([below, heavy])?;
+	let all = lia.and([first, second, either])?;
+	let found = model(lia.check(all, &options)?);
+	let [x, y, z, w] = [x, y, z, w].map(|var| found.get(var).unwrap_or(0));
+	assert!(x - y - 5 * z <= 0 && y + 5 * z <= -13, "{found}");
+	assert!(x <= -13 || large * w + 3 * y - z == 1, "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn lp_refute() -> Result<(), Error> {
+	// `3x - 2y <= -1`, `3y - 2z <= -1` and `3z - 2x <= -1` sum to
+	// `x + y + z <= -3`, against `x + y + z >= 0`, so the heavy atom is never
+	// built.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
+
+	let first = lia.compare(3 * x - 2 * y, Cmp::Le, -1)?;
+	let second = lia.compare(3 * y - 2 * z, Cmp::Le, -1)?;
+	let third = lia.compare(3 * z - 2 * x, Cmp::Le, -1)?;
+	let sum = lia.compare(x + y + z, Cmp::Ge, 0)?;
+	let heavy = lia.compare(65_537 * w + x - 3 * y, Cmp::Eq, 7)?;
+	let all = lia.and([first, second, third, sum, heavy])?;
+	assert_eq!(lia.check(all, &options)?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn lp_fix() -> Result<(), Error> {
+	// `2a + 3b = 9` and `3a - 2b = 7` fix `a = 3` and `b = 1`, though neither
+	// has a coefficient 1. The disequation reads 17 variables, too many for an
+	// atom until the 10 fixed ones are gone.
+	let mut lia = Lia::new();
+	let fixed: Vec<IntVar> = (0..10).map(|index| lia.int(format!("x{index}"))).collect();
+	let bits: Vec<IntVar> = (0..7).map(|index| lia.int(format!("w{index}"))).collect();
+	let mut conjuncts = Vec::new();
+
+	for pair in fixed.chunks(2) {
+		conjuncts.push(lia.compare(2 * pair[0] + 3 * pair[1], Cmp::Eq, 9)?);
+		conjuncts.push(lia.compare(3 * pair[0] - 2 * pair[1], Cmp::Eq, 7)?);
+	}
+
+	for &bit in &bits {
+		conjuncts.push(lia.compare(bit, Cmp::Ge, 0)?);
+		conjuncts.push(lia.compare(bit, Cmp::Le, 1)?);
+	}
+
+	let sum = fixed
+		.iter()
+		.chain(&bits)
+		.fold(IntTerm::from(0), |sum, &var| sum + var);
+
+	conjuncts.push(lia.compare(sum, Cmp::Ne, 20)?);
+	let all = lia.and(conjuncts)?;
+	let found = model(lia.check(all, &Options::new())?);
+
+	for pair in fixed.chunks(2) {
+		let values = pair.iter().map(|&var| found.get(var));
+		assert!(values.eq([Some(3), Some(1)]), "{found}");
+	}
+
+	let values: Vec<i128> = bits
+		.iter()
+		.map(|&bit| found.get(bit).unwrap_or(0))
+		.collect();
+
+	assert!(
+		values.iter().all(|value| (0..=1).contains(value)),
+		"{found}"
+	);
+	assert_ne!(values.iter().sum::<i128>(), 0, "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn lp_linearize() -> Result<(), Error> {
+	// `x <= z`, `z + 2y <= 10` and `x + 2y >= 0` put `x + 2y` in [0, 10],
+	// though they bound no variable alone. So a congruence of `x + 2y` modulo
+	// 299993 becomes an equation, and its residues are never built.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+
+	let below = lia.compare(x, Cmp::Le, z)?;
+	let above = lia.compare(z + 2 * y, Cmp::Le, 10)?;
+	let low = lia.compare(x + 2 * y, Cmp::Ge, 0)?;
+	let missed = lia.congruent(x + 2 * y, 299_990, 299_993)?;
+	let all = lia.and([below, above, low, missed])?;
+	assert_eq!(lia.check(all, &options)?, Answer::Unsat);
+
+	let hit = lia.congruent(x + 2 * y, 5, 299_993)?;
+	let all = lia.and([below, above, low, hit])?;
+	let found = model(lia.check(all, &options)?);
+	let [x, y, z] = [x, y, z].map(|var| found.get(var).unwrap_or(0));
+	assert!(x <= z && z + 2 * y <= 10 && x + 2 * y == 5, "{found}");
 
 	Ok(())
 }
@@ -2940,6 +3067,89 @@ fn random_disjunction_queries() -> Result<(), Error> {
 #[ignore = "needs z3 on PATH"]
 fn random_disjunction_queries_against_z3() -> Result<(), Error> {
 	against_z3(19, disjunction_query)
+}
+
+/// A conjunction of 2 to 5 comparisons, 1 to 3 random formulas and, half of
+/// the time, 1 to 3 terms between two bounds, each also compared near a bound
+/// in an iff, under an existential block over x3 or its negation half of the
+/// time. Each term has 2 or 3 variables with a coefficient up to 5 either way.
+fn lp_block(rng: &mut StdRng) -> Tree {
+	let kinds = Kinds {
+		quantifiers: false,
+		divisions: false,
+		bools: false,
+	};
+
+	let quantified = rng.random_bool(0.5);
+	let scope = Scope {
+		ints: if quantified { FREE + 1 } else { FREE },
+		..START
+	};
+
+	let term = |rng: &mut StdRng| {
+		let mut coefficients = vec![0; scope.ints];
+		let count = rng.random_range(2..=3);
+
+		for var in sample(rng, scope.ints, count) {
+			coefficients[var] = *[-5, -3, -2, -1, 1, 2, 3, 5]
+				.choose(rng)
+				.expect("coefficients");
+		}
+
+		coefficients
+	};
+
+	let mut conjuncts: Vec<Tree> = (0..rng.random_range(2..=5))
+		.map(|_| {
+			let cmp = *[Cmp::Le, Cmp::Ge, Cmp::Eq, Cmp::Ne]
+				.choose(rng)
+				.expect("comparisons");
+
+			Tree::Compare(term(rng), cmp, rng.random_range(-12..=12))
+		})
+		.collect();
+
+	for _ in 0..rng.random_range(1..=3) {
+		conjuncts.push(Tree::random(rng, 2, scope, kinds));
+	}
+
+	if rng.random_bool(0.5) {
+		for _ in 0..rng.random_range(1..=3) {
+			let coefficients = term(rng);
+			let low = rng.random_range(-15..=10);
+			let high = low + rng.random_range(0..=12);
+			conjuncts.push(Tree::Compare(coefficients.clone(), Cmp::Ge, low));
+			conjuncts.push(Tree::Compare(coefficients.clone(), Cmp::Le, high));
+
+			let end = *[low - 1, low, high, high + 1].choose(rng).expect("ends");
+			let cmp = *CMPS.choose(rng).expect("comparisons");
+			let near = Box::new(Tree::Compare(coefficients, cmp, end));
+			let other = Box::new(Tree::random(rng, 1, scope, kinds));
+			conjuncts.push(Tree::Iff(near, other));
+		}
+	}
+
+	let body = Tree::And(conjuncts);
+
+	if !quantified {
+		body
+	} else if rng.random_bool(0.5) {
+		Tree::Exists(FREE, Box::new(body))
+	} else {
+		Tree::Not(Box::new(Tree::Exists(FREE, Box::new(body))))
+	}
+}
+
+#[test]
+fn random_lp_blocks() -> Result<(), Error> {
+	against_enumeration(20, 100, lp_block)
+}
+
+/// Random conjunctions of comparisons with nested atoms against z3 on `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_lp_blocks_against_z3() -> Result<(), Error> {
+	against_z3(21, lp_block)
 }
 
 /// A comparison with coefficients near 1000, or 0, on the first `ints`
