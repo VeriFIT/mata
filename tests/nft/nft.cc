@@ -2054,6 +2054,27 @@ TEST_CASE("mata::nft naive inclusion preserves a separating witness label") {
 	}
 }
 
+TEST_CASE("mata::nft naive inclusion validates a counterexample without enumerating EPSILON jump outcomes") {
+	// Replaying EPSILON^30 in the bigger by membership would explore all 2^30 consume-or-skip outcomes of its EPSILON
+	//  jump into a dead sink.
+	constexpr size_t num_of_levels{30};
+	Nft smaller{Nft::with_levels(num_of_levels, num_of_levels + 1, {0}, {num_of_levels})};
+	std::vector<State> path{0};
+	for (State state{0}; state < num_of_levels; ++state) {
+		smaller.levels[state] = static_cast<Level>(state);
+		smaller.delta.add(state, EPSILON, state + 1);
+		path.push_back(state + 1);
+	}
+	Nft bigger{Nft::with_levels(num_of_levels, 3, {0}, {2})};
+	bigger.delta.add(0, EPSILON, 1);
+	bigger.delta.add(0, 'a', 2);
+
+	Run cex;
+	REQUIRE_FALSE(algorithms::is_included_naive(smaller, bigger, nullptr, &cex));
+	CHECK(cex.path == path);
+	CHECK(cex.word == Word(num_of_levels, EPSILON));
+}
+
 TEST_CASE("mata::nft naive inclusion keeps DONT_CARE distinct from a synthesized EPSILON") {
 	// The bigger transducer carries a DONT_CARE letter and one unreachable EPSILON loop; with EPSILON added to the
 	//  complement alphabet, make_complete() would synthesize an EPSILON move on every state that misses it. The
