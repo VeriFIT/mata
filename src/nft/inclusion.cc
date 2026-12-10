@@ -32,6 +32,45 @@ bool has_dont_care_transition(const Nft& nft) {
 	});
 }
 
+/// Whether @p run.word is read by exactly @p run.path under @p jump_mode.
+bool word_follows_path(const Nft& nft, const Run& run, const JumpMode jump_mode) {
+	if (run.path.empty()) { return run.word.empty(); }
+	size_t word_index{0};
+	for (size_t i{1}; i < run.path.size(); ++i) {
+		const State source{run.path[i - 1]};
+		const State target{run.path[i]};
+		bool found{false};
+		for (const auto& symbol_post : nft.delta[source]) {
+			for (const State candidate : symbol_post.targets) {
+				if (candidate != target) { continue; }
+				const Level source_level{nft.levels[source]};
+				const Level target_level{nft.levels[target]};
+				const size_t stop_level{
+					target_level == 0 ? nft.levels.num_of_levels : static_cast<size_t>(target_level)
+				};
+				const size_t span{stop_level - source_level};
+				size_t end{word_index};
+				for (size_t offset{0}; offset < span && end < run.word.size(); ++offset) {
+					const Symbol expected{
+						symbol_post.symbol == EPSILON || jump_mode != JumpMode::AppendDontCares || offset == 0
+							? symbol_post.symbol
+							: DONT_CARE
+					};
+					if (!symbols_match(expected, run.word[end])) { break; }
+					++end;
+				}
+				if (end - word_index != span) { continue; }
+				word_index = end;
+				found = true;
+				break;
+			}
+			if (found) { break; }
+		}
+		if (!found) { return false; }
+	}
+	return word_index == run.word.size();
+}
+
 /// The replacements of DONT_CARE that the unwinding of @p lhs and @p rhs uses: the letters of @p alphabet
 ///  (internal::letters_of()), or the concrete symbols of both transducers. Without any concrete symbol, keep DONT_CARE
 ///  as a marker: every input letter then behaves alike, and dropping it instead would drop the wildcard links from the
@@ -667,7 +706,12 @@ bool algorithms::is_included_naive(
 			if (smaller.is_in_lang(smaller_cex, false, jump_mode) &&
 				!bigger.is_in_lang(smaller_cex, false, jump_mode)) {
 				*cex = std::move(smaller_cex);
+				return result;
 			}
+		}
+		smaller_cex.word = cex->word;
+		if (word_follows_path(smaller, smaller_cex, jump_mode) && !bigger.is_in_lang(smaller_cex, false, jump_mode)) {
+			*cex = std::move(smaller_cex);
 		}
 	}
 	return result;
