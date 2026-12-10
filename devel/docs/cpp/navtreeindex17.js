@@ -1,5 +1,7 @@
 var NAVTREEINDEX17 =
 {
+"functions_z.html":[14,2,0,23],
+"functions_~.html":[14,2,0,24],
 "generator-support_8hh.html":[15,0,1,0,6,6],
 "generator-support_8hh.html#a5b5605c22bf432a0e0efd3f5a534c600":[15,0,1,0,6,6,0],
 "generator-support_8hh.html#af785309bb8bef4b8f6132f78e843b1f6":[15,0,1,0,6,6,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX17 =
 "namespacemata_1_1nfa_1_1algorithms.html#a1f5c83737cd871a1438e2630af7f2337":[12,0,0,3,0,14],
 "namespacemata_1_1nfa_1_1algorithms.html#a3382185ffaafefb93606c99eb5ca5223":[12,0,0,3,0,27],
 "namespacemata_1_1nfa_1_1algorithms.html#a3c35109d318e1e2194102a746faa4d5b":[12,0,0,3,0,30],
-"namespacemata_1_1nfa_1_1algorithms.html#a4a8770f7292e3e52bde05554ba6992a1":[12,0,0,3,0,26],
-"namespacemata_1_1nfa_1_1algorithms.html#a4fdb6996e7d9f16f9d362838bf1fa57f":[12,0,0,3,0,20],
-"namespacemata_1_1nfa_1_1algorithms.html#a68b8f1e22b2ffcd5b337a503db9e063c":[12,0,0,3,0,7]
+"namespacemata_1_1nfa_1_1algorithms.html#a4a8770f7292e3e52bde05554ba6992a1":[12,0,0,3,0,26]
 };

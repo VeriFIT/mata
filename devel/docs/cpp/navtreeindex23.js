@@ -1,5 +1,7 @@
 var NAVTREEINDEX23 =
 {
+"types_8hh.html":[15,0,1,0,10],
+"types_8hh_source.html":[15,0,1,0,10],
 "unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html":[12,0,0,7,4,0],
 "unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html":[14,0,0,7,4,0],
 "unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html#a1467972fd461c92ef67c7c2edc4cf1a8":[12,0,0,7,4,0,1],

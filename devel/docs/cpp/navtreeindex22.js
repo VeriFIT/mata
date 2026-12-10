@@ -1,5 +1,7 @@
 var NAVTREEINDEX22 =
 {
+"structmata_1_1posts_1_1Transition.html#aed546c3c8b2d1ebc5ce82f7c06406b6e":[14,0,0,1,15,3],
+"structmata_1_1posts_1_1internal_1_1Chain.html":[12,0,0,1,0,2],
 "structmata_1_1posts_1_1internal_1_1Chain.html":[14,0,0,1,0,2],
 "structmata_1_1posts_1_1internal_1_1Chain_3_01K_00_01Rest_8_8_8_01_4.html":[12,0,0,1,0,5],
 "structmata_1_1posts_1_1internal_1_1Chain_3_01K_00_01Rest_8_8_8_01_4.html":[14,0,0,1,0,5],
@@ -247,7 +249,5 @@ var NAVTREEINDEX22 =
 "transition_8hh.html":[15,0,1,0,1,9],
 "transition_8hh_source.html":[15,0,1,0,1,9],
 "two-dimensional-map_8hh.html":[15,0,1,0,6,12],
-"two-dimensional-map_8hh_source.html":[15,0,1,0,6,12],
-"types_8hh.html":[15,0,1,0,10],
-"types_8hh_source.html":[15,0,1,0,10]
+"two-dimensional-map_8hh_source.html":[15,0,1,0,6,12]
 };

@@ -226,14 +226,14 @@ var NAVTREEINDEX =
 "classmata_1_1posts_1_1internal_1_1PostEntryCore.html",
 "classmata_1_1ta_1_1TreeTransducer.html#abd16a346bda79c1ae8bf7b8b2b559779",
 "classmata_1_1utils_1_1SmallOrdVector.html#a5c1a3cbb665cbe777466ca7c13b7cad9",
-"classmata_1_1utils_1_1TwoDimensionalMap.html#a1e3d8861d2cee174f0e1c28d3736798d",
-"generator-support_8hh.html",
-"namespacemata_1_1nfa_1_1algorithms.html#a6f467abfafe5ac888f195fed5c9d332b",
-"namespacemata_1_1ta.html#a0314c4e3727110b7543f6befde270a07",
-"structmata_1_1ClosedSet.html#a3bf2eb6c48adbc51434839b6694de01c",
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html",
-"structmata_1_1posts_1_1internal_1_1Chain.html",
-"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html"
+"classmata_1_1utils_1_1TwoDimensionalMap.html#a1aaf192027acf281933c714c085e6849",
+"functions_z.html",
+"namespacemata_1_1nfa_1_1algorithms.html#a4fdb6996e7d9f16f9d362838bf1fa57f",
+"namespacemata_1_1ta.html",
+"structmata_1_1ClosedSet.html#a23b824ab2821cf24b7bb8b73bed22293",
+"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a8dd8d364d2315d3708aedfa4f4d2a1bd",
+"structmata_1_1posts_1_1Transition.html#aed546c3c8b2d1ebc5ce82f7c06406b6e",
+"types_8hh.html"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

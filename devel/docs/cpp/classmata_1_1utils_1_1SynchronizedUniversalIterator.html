@@ -126,11 +126,17 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a81cf8630f18c3694b2d11857bc4f817b"><td class="mdescLeft">&#160;</td><td class="mdescRight">"minimum" would be the smallest class bounded from below by all positions that appears in all OrdContainers.  <br /></td></tr>
 <tr class="memitem:a23949497780e1e56674f94047c248fa5" id="r_a23949497780e1e56674f94047c248fa5"><td class="memItemLeft">std::vector&lt; Iterator &gt;&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1utils_1_1SynchronizedIterator.html#a23949497780e1e56674f94047c248fa5">positions</a> {}</td></tr>
 <tr class="memitem:a5a21348c55abdbda633a27996da45aa9" id="r_a5a21348c55abdbda633a27996da45aa9"><td class="memItemLeft">std::vector&lt; Iterator &gt;&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1utils_1_1SynchronizedIterator.html#a5a21348c55abdbda633a27996da45aa9">ends</a> {}</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pri-static-methods" class="groupheader"><a id="pri-static-methods" name="pri-static-methods"></a>
+Static Private Member Functions</h2></td></tr>
+<tr class="memitem:ac2627d506401e52709d8f930bb5d85ea" id="r_ac2627d506401e52709d8f930bb5d85ea"><td class="memTemplParams" colspan="2">template&lt;typename Value&gt; </td></tr>
+<tr class="memitem:ac2627d506401e52709d8f930bb5d85ea template"><td class="memItemLeft">static Iterator&#160;</td><td class="memItemRight"><a class="el" href="#ac2627d506401e52709d8f930bb5d85ea">skip_below</a> (Iterator first, const Iterator last, const Value &amp;value)</td></tr>
+<tr class="memdesc:ac2627d506401e52709d8f930bb5d85ea"><td class="mdescLeft">&#160;</td><td class="mdescRight">The first position in [<code class="param">first</code>, <code class="param">last</code>) not below <code class="param">value</code>, given that <code class="param">first</code> is below it. Searches exponentially from <code class="param">first</code> when the positions allow it, so a narrow post meeting a wide one skips over the wide one in logarithmic time and two posts of interleaved symbols still advance one step at a time.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Iterator&gt;<br />
 class mata::utils::SynchronizedUniversalIterator&lt; Iterator &gt;</div>
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00093">93</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00095">95</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="adb6c8179ec8661432f7cf5582a2a445c" name="adb6c8179ec8661432f7cf5582a2a445c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#adb6c8179ec8661432f7cf5582a2a445c">&#9670;&#160;</a></span>SynchronizedUniversalIterator()</h2>
@@ -157,7 +163,7 @@ template&lt;typename Iterator&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00165">165</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00186">186</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
 </div>
 </div>
@@ -191,9 +197,9 @@ template&lt;typename Iterator&gt; </div>
 <p>If positions are synchronized to start with, then synchronized_at_current_minimum decides whether to stay or advance further. The general of the algorithm is to synchronize everybody with position[0].</p>
 <dl class="section pre"><dt>Precondition</dt><dd>At least one input was pushed since construction or the last <code><a class="el" href="#ad0186d81f543b2208a435db927ae7a70">reset()</a></code> (asserted in debug builds); universal synchronization over no inputs is not meaningful. In release builds this keeps returning false, and both callers (NFT intersection in <code>src/nft/intersection.cc</code> and composition in <code>src/nft/composition.cc</code>) push two inputs anyway. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00114">114</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00116">116</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="synchronized-iterator_8hh_source.html#l00099">synchronized_at_current_minimum</a>.</p>
+<p class="reference">References <a class="el" href="synchronized-iterator_8hh_source.html#l00101">synchronized_at_current_minimum</a>.</p>
 
 </div>
 </div>
@@ -224,7 +230,7 @@ template&lt;typename Iterator&gt; </div>
 
 <p>Returns the vector of current positions. </p>
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00163">163</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00184">184</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
 </div>
 </div>
@@ -260,7 +266,7 @@ template&lt;typename Iterator&gt; </div>
 <p>This is supposed to be called only before an iteration, after constructor of reset. </p>
 <p>Calling after advance breaks the iterator. Specifies begin and end of one vector, to initialise before the iteration starts. </p>
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00067">67</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00069">69</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
 </div>
 </div>
@@ -289,7 +295,7 @@ template&lt;typename Iterator&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00087">87</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00089">89</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
 </div>
 </div>
@@ -318,7 +324,49 @@ template&lt;typename Iterator&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00167">167</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00188">188</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+
+</div>
+</div>
+<a id="ac2627d506401e52709d8f930bb5d85ea" name="ac2627d506401e52709d8f930bb5d85ea"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac2627d506401e52709d8f930bb5d85ea">&#9670;&#160;</a></span>skip_below()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Iterator&gt; </div>
+<div class="memtemplate">
+template&lt;typename Value&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">Iterator skip_below </td>
+          <td>(</td>
+          <td class="paramtype">Iterator</td>          <td class="paramname"><span class="paramname"><em>first</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const Iterator</td>          <td class="paramname"><span class="paramname"><em>last</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const Value &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The first position in [<code class="param">first</code>, <code class="param">last</code>) not below <code class="param">value</code>, given that <code class="param">first</code> is below it. Searches exponentially from <code class="param">first</code> when the positions allow it, so a narrow post meeting a wide one skips over the wide one in logarithmic time and two posts of interleaved symbols still advance one step at a time. </p>
+
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00168">168</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
 </div>
 </div>
@@ -345,7 +393,7 @@ template&lt;typename Iterator&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00054">54</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00056">56</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
 </div>
 </div>
@@ -371,7 +419,7 @@ template&lt;typename Iterator&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00053">53</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00055">55</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
 </div>
 </div>
@@ -392,9 +440,9 @@ template&lt;typename Iterator&gt; </div>
 <p>"minimum" would be the smallest class bounded from below by all positions that appears in all OrdContainers. </p>
 <p>Are we sure that all positions at this class? Invariant: it can be true only if all positions are indeed synchronized. </p>
 
-<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00099">99</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="synchronized-iterator_8hh_source.html#l00101">101</a> of file <a class="el" href="synchronized-iterator_8hh_source.html">synchronized-iterator.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="synchronized-iterator_8hh_source.html#l00114">advance()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="synchronized-iterator_8hh_source.html#l00116">advance()</a>.</p>
 
 </div>
 </div>

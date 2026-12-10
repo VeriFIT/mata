@@ -1,5 +1,7 @@
 var NAVTREEINDEX19 =
 {
+"namespacemata_1_1ta.html":[12,0,0,6],
+"namespacemata_1_1ta.html#a010c57f3a80561142b6dd66c4d5ed6c6":[12,0,0,6,11],
 "namespacemata_1_1ta.html#a0314c4e3727110b7543f6befde270a07":[12,0,0,6,16],
 "namespacemata_1_1ta.html#a0314c4e3727110b7543f6befde270a07a021f1340f5979a4f4f9642940221ad53":[12,0,0,6,16,0],
 "namespacemata_1_1ta.html#a0314c4e3727110b7543f6befde270a07a2fad4fd9e0a2737fdcac5ff87ffe403c":[12,0,0,6,16,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX19 =
 "structmata_1_1ClosedSet.html#a1a4ca73f11d8a3222822445e008e7928":[14,0,0,36,10],
 "structmata_1_1ClosedSet.html#a218257a0b3cba868d94f04f29b154202":[12,0,0,36,6],
 "structmata_1_1ClosedSet.html#a218257a0b3cba868d94f04f29b154202":[14,0,0,36,6],
-"structmata_1_1ClosedSet.html#a23b824ab2821cf24b7bb8b73bed22293":[12,0,0,36,27],
-"structmata_1_1ClosedSet.html#a23b824ab2821cf24b7bb8b73bed22293":[14,0,0,36,27],
-"structmata_1_1ClosedSet.html#a3bf2eb6c48adbc51434839b6694de01c":[12,0,0,36,7]
+"structmata_1_1ClosedSet.html#a23b824ab2821cf24b7bb8b73bed22293":[12,0,0,36,27]
 };
