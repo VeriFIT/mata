@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use mata_lazy::{
-	AllEager, AllLazy, Annotation, Automaton, Error, Eval, Formula, Heuristic, NodeKind, Options,
-	Order, Outcome, Plan, PlanView, Policy, Symbol, Tape, Term,
+	AllEager, AllLazy, Annotation, Automaton, Error, Eval, ExplicitOptions, Formula, Heuristic,
+	NodeKind, Options, Order, Outcome, Plan, PlanView, Policy, Symbol, Tape, Term, Witness,
 };
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -914,6 +914,25 @@ fn a_long_explicit_chain_is_reduced_in_quasi_linear_time() -> Result<(), Error> 
 	)?;
 	assert!(!outcome.is_empty());
 	assert_eq!(outcome.stats.explicit[0].states, LENGTH as usize + 1);
+
+	Ok(())
+}
+
+#[test]
+fn explicit_union_budget() -> Result<(), Error> {
+	let mut formula = Formula::new();
+	let ten = formula.leaf(&Zeros { length: 10 })?;
+	let eleven = formula.leaf(&Zeros { length: 11 })?;
+	let union = formula.union(ten, eleven)?;
+	let explicit = formula.explicit_with(union, ExplicitOptions::new().max_states(11))?;
+	let outcome = formula.check(explicit, &Options::new())?;
+
+	let length = outcome.witness.as_ref().map(Witness::len);
+	assert!(matches!(length, Some(10 | 11)), "{outcome:?}");
+	assert!(
+		!outcome.stats.explicit[0].lazy,
+		"the 12 subset states fit four times the budget of 11"
+	);
 
 	Ok(())
 }

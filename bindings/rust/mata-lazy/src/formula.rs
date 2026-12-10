@@ -136,6 +136,14 @@ pub(crate) struct SyncSpec {
 }
 
 impl SyncSpec {
+	/// The operand tapes that the result reads, those of a synchronized pair counted both.
+	pub(crate) fn kept_tapes(&self) -> usize {
+		self.layout
+			.iter()
+			.map(|tape| 1 + usize::from(tape.peer.is_some()))
+			.sum()
+	}
+
 	/// Whether this is the canonical binary composition `((u,v), (v,w)) ↦ (u,w)`.
 	pub(crate) fn is_composition(&self) -> bool {
 		self.pairs.as_ref() == [TapePair { lhs: 1, rhs: 0 }]
@@ -631,8 +639,8 @@ impl Formula {
 	/// Explicit nodes stacked on each other therefore keep the size of their languages, not of their products. The
 	/// query's limits hold through this work, and an automaton built in full is kept even if the query then passes
 	/// a limit. Rewrites stop at this node. Materialized automata are reused by later queries over the same
-	/// alphabets (see [`clear_cache`](Formula::clear_cache)). When the exploration passes `options.max_states`, the
-	/// node stays lazy.
+	/// alphabets (see [`clear_cache`](Formula::clear_cache)). When the exploration passes the
+	/// [budget](ExplicitOptions::max_states) of `options`, the node stays lazy.
 	///
 	/// # Errors
 	///

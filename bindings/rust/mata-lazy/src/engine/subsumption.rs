@@ -1,7 +1,8 @@
 //! Subsumption of macrostates, and the antichain that prunes the search.
 //!
 //! `s1 ⊑ s2` implies that `s1` accepts a subset of what `s2` accepts. Leaves use their simulation, products
-//! compare componentwise, and complement sets `S1 ⊑ S2` when every member of `S2` is below a member of `S1`.
+//! compare componentwise, complement sets `S1 ⊑ S2` when every member of `S2` is below a member of `S1`, and subset
+//! sets `S1 ⊑ S2` when every member of `S1` is below a member of `S2` in its branch.
 //! A macrostate below an explored one cannot reach acceptance first, so the search skips it.
 
 use std::cmp::Reverse;
@@ -17,7 +18,7 @@ use super::closure::Closures;
 use super::deep;
 use super::exec::{Exec, LeafRef, Op};
 use super::memo::Memo;
-use super::store::Store;
+use super::store::{Store, Tagged};
 use crate::ids::{ExecId, Id, StateId};
 use crate::leaf::Leaf;
 use crate::simulation::{IDENTITY, Simulation, TimedOut, Until};
@@ -145,16 +146,7 @@ impl Subsumption {
 		let store = &stores[node];
 		match exec.nodes[node].op {
 			Op::Union(ref branches) => {
-				let (smaller, larger) = (store.tagged(s1), store.tagged(s2));
-
-				smaller.branch == larger.branch
-					&& self.subsumed(
-						exec,
-						stores,
-						branches[smaller.branch as usize],
-						smaller.state,
-						larger.state,
-					)
+				self.tagged_subsumed(exec, stores, branches, store.tagged(s1), store.tagged(s2))
 			}
 			Op::Intersection(a, b) | Op::Sync(a, b, _) | Op::Diagonal(a, b) => {
 				let (smaller, larger) = (store.pair(s1), store.pair(s2));
@@ -173,6 +165,16 @@ impl Subsumption {
 							.any(|&y| self.subsumed(exec, stores, child, x, y))
 					})
 			}
+			// A set accepts what its members accept.
+			Op::Subset(ref branches) => {
+				let (smaller, larger) = (store.subset(s1), store.subset(s2));
+
+				smaller.iter().all(|&x| {
+					larger
+						.iter()
+						.any(|&y| self.tagged_subsumed(exec, stores, branches, x, y))
+				})
+			}
 			// The same tag (the padding step, or whether a last-step macrostate
 			// accepts), and the child's states compare.
 			Op::PadClosure(child, _) => {
@@ -183,6 +185,19 @@ impl Subsumption {
 			}
 			_ => unreachable!("leaves and transparent nodes are handled above"),
 		}
+	}
+
+	/// `x ⊑ y` for states tagged with their branch of `branches`.
+	fn tagged_subsumed(
+		&mut self,
+		exec: &Exec<'_>,
+		stores: &TiVec<ExecId, Store>,
+		branches: &[ExecId],
+		x: Tagged,
+		y: Tagged,
+	) -> bool {
+		x.branch == y.branch
+			&& self.subsumed(exec, stores, branches[x.branch as usize], x.state, y.state)
 	}
 
 	/// `s1 ⊑ s2` for the complement `node` over `leaf`, by subset or closure; `None` if `s1` gets no closure.
@@ -377,6 +392,8 @@ impl Subsumption {
 					rank -= i64::try_from(store.set(state).len()).unwrap_or(i64::MAX);
 				}
 				Op::PadClosure(child, _) => self.pending.push((child, store.tagged(state).state)),
+				// Sets compare member by member, which no sum of ranks follows.
+				Op::Subset(_) => {}
 				_ => unreachable!("owners are not transparent"),
 			}
 		}

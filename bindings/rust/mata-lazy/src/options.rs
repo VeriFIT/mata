@@ -254,7 +254,9 @@ impl ExplicitOptions {
 		ExplicitOptions::default()
 	}
 
-	/// Keeps the node lazy when its exploration reaches more than `max_states` states.
+	/// Keeps the node lazy when its exploration reaches more than `max_states` states. The query builds a union of
+	/// deterministic leaves, or of intersections and complements over them, as a subset construction, and a node with
+	/// such a union below may reach four times `max_states` states.
 	#[must_use]
 	pub fn max_states(mut self, max_states: usize) -> ExplicitOptions {
 		self.max_states = Some(max_states);

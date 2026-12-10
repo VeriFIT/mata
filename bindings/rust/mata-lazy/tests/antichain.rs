@@ -109,6 +109,44 @@ impl Automaton for Clause<'_> {
 	}
 }
 
+/// The assignments of `variables` variables, one symbol 0 or 1 each, that satisfy `literal`. Deterministic, so a
+/// union of them is a subset construction.
+struct Assigns {
+	variables: u32,
+	literal: Literal,
+}
+
+impl Automaton for Assigns {
+	/// The variables read.
+	type State = u32;
+
+	fn arity(&self) -> usize {
+		1
+	}
+
+	fn initial_states(&self) -> impl IntoIterator<Item = u32> {
+		[0]
+	}
+
+	fn is_final(&self, read: u32) -> bool {
+		read == self.variables
+	}
+
+	fn for_each_move(&self, read: u32, mut visit: impl FnMut(&[Symbol], u32)) {
+		if read == self.variables {
+			return;
+		}
+
+		let (variable, value) = self.literal;
+
+		for bit in [false, true] {
+			if read != variable || bit == value {
+				visit(&[Symbol::from(u8::from(bit))], read + 1);
+			}
+		}
+	}
+}
+
 /// The words of `variables` bits whose 1s at the positions `residue` modulo `modulus` are odd in number iff `odd`.
 struct Parity {
 	variables: u32,
@@ -211,6 +249,14 @@ fn satisfies(cnf: &[Vec<Literal>], assignment: &[bool]) -> bool {
 	})
 }
 
+fn assignments(variables: u32) -> impl Iterator<Item = Vec<bool>> {
+	(0..1_u32 << variables).map(move |bits| {
+		(0..variables)
+			.map(|variable| bits >> variable & 1 == 1)
+			.collect()
+	})
+}
+
 fn random_cnf(rng: &mut StdRng, variables: u32) -> Vec<Vec<Literal>> {
 	let clauses = rng.random_range(1..=6 * variables);
 
@@ -275,13 +321,7 @@ fn products_of_clauses_agree_with_brute_force_with_and_without_the_antichain() -
 	for _ in 0..SEEDS {
 		let variables = rng.random_range(1..=8);
 		let cnf = random_cnf(&mut rng, variables);
-		let satisfiable = (0..1_u32 << variables).any(|bits| {
-			let assignment: Vec<bool> = (0..variables)
-				.map(|variable| bits >> variable & 1 == 1)
-				.collect();
-
-			satisfies(&cnf, &assignment)
-		});
+		let satisfiable = assignments(variables).any(|assignment| satisfies(&cnf, &assignment));
 
 		let mut formula = Formula::new();
 		let clauses = cnf
@@ -311,6 +351,69 @@ fn products_of_clauses_agree_with_brute_force_with_and_without_the_antichain() -
 
 		for options in [Options::new(), Options::new().antichain(false)] {
 			assert!(formula.check(meet, &options)?.is_empty(), "{cnf:?}");
+		}
+	}
+
+	Ok(())
+}
+
+/// The union of the leaves of `literals`.
+fn any_of(formula: &mut Formula, variables: u32, literals: &[Literal]) -> Result<Term, Error> {
+	let leaves = literals
+		.iter()
+		.map(|&literal| formula.leaf(&Assigns { variables, literal }))
+		.collect::<Result<Vec<Term>, Error>>()?;
+
+	leaves[1..]
+		.iter()
+		.try_fold(leaves[0], |union, &leaf| formula.union(union, leaf))
+}
+
+#[test]
+fn unions_of_literals() -> Result<(), Error> {
+	let mut rng = StdRng::seed_from_u64(2);
+
+	for _ in 0..SEEDS {
+		let variables = rng.random_range(1..=8);
+		let cnf = random_cnf(&mut rng, variables);
+		let satisfiable = assignments(variables).any(|assignment| satisfies(&cnf, &assignment));
+		let falsifiable = assignments(variables).any(|assignment| !satisfies(&cnf, &assignment));
+
+		let mut formula = Formula::new();
+		let clauses = cnf
+			.iter()
+			.map(|literals| any_of(&mut formula, variables, literals))
+			.collect::<Result<Vec<Term>, Error>>()?;
+
+		let root = balanced(&mut formula, &clauses)?;
+		let every_assignment = any_of(&mut formula, variables, &[(0, false), (0, true)])?;
+		let not_root = formula.complement(root)?;
+		let falsified = formula.intersection(every_assignment, not_root)?;
+
+		for (options, mode) in [
+			(Options::new(), "antichain"),
+			(Options::new().antichain(false), "no antichain"),
+			(Options::new().subsumption(false), "no subsumption"),
+		] {
+			assert_answers(
+				&formula.check(root, &options)?,
+				&cnf,
+				variables,
+				satisfiable,
+				mode,
+			);
+
+			let outcome = formula.check(falsified, &options)?;
+			assert_eq!(outcome.is_empty(), !falsifiable, "{mode}: {cnf:?}");
+
+			if let Some(witness) = &outcome.witness {
+				let one = Symbol::from(1_u8);
+				let assignment: Vec<bool> = witness.steps().map(|step| step == [one]).collect();
+				assert!(
+					!satisfies(&cnf, &assignment),
+					"{mode}: {cnf:?} by {witness}"
+				);
+			}
 		}
 	}
 

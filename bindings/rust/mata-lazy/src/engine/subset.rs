@@ -3,6 +3,9 @@
 //! A macrostate is the set of tagged states that a word reaches, minimized per branch, so one word reaches one
 //! macrostate. The post splits the tapes into regions as a complement does, and padding is a part of its own on every
 //! tape where a move reads it. A step that pads every tape is a step like any other.
+//!
+//! The root of `acceptance_combinations` is a subset construction, and so is a union of live-deterministic branches
+//! in a formula. Below the root, a region that no move covers reaches no set.
 
 use std::rc::Rc;
 
@@ -92,6 +95,11 @@ impl Engine<'_> {
 	) -> Result<(), Limit> {
 		self.budget.step(self.stores[node].len() - start);
 		if self.budget.passed() {
+			return Ok(());
+		}
+
+		// The empty set accepts nothing, and only the root of `acceptance_combinations` reports the words to it.
+		if active.is_empty() && node != self.exec.root {
 			return Ok(());
 		}
 

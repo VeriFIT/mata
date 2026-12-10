@@ -12,6 +12,7 @@ use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet, FxHasher};
 
 use crate::ids::{Id, StateId};
 use crate::simulation::{Simulation, TimedOut, Until};
+use crate::symbol::merge;
 use crate::{Automaton, Error, Symbol};
 
 /// How long a query waits for another one's simulation before it reads its cancellation again.
@@ -974,6 +975,47 @@ impl Leaf {
 			})
 	}
 
+	/// Whether at most one initial state has moves and the moves of each state to states with moves read disjoint
+	/// tuples, so that a word keeps at most one run that can go on. A state without moves only ends a run.
+	pub(crate) fn is_live_deterministic(&self) -> bool {
+		let has_moves = |state: StateId| self.moves(state).len() > 0;
+		let overlap = |lhs: &[Symbol], rhs: &[Symbol]| {
+			lhs.iter().zip(rhs).all(|(&a, &b)| merge(a, b).is_some())
+		};
+
+		let starts = self
+			.initial
+			.iter()
+			.filter(|&&state| has_moves(state))
+			.count();
+
+		let mut tuples: Vec<&[Symbol]> = Vec::new();
+
+		starts <= 1
+			&& (0..self.num_states()).map(StateId::new).all(|state| {
+				tuples.clear();
+				tuples.extend(
+					self.moves(state)
+						.filter(|&(_, target)| has_moves(target))
+						.map(|(tuple, _)| tuple),
+				);
+
+				// The moves are sorted by tuple, so equal tuples are adjacent, and other tuples overlap only
+				// through a wildcard.
+				tuples.windows(2).all(|pair| pair[0] != pair[1])
+					&& tuples
+						.iter()
+						.enumerate()
+						.filter(|(_, tuple)| tuple.contains(&Symbol::ANY))
+						.all(|(index, wild)| {
+							tuples
+								.iter()
+								.enumerate()
+								.all(|(other, tuple)| other == index || !overlap(wild, tuple))
+						})
+			})
+	}
+
 	/// The moves from `state`, sorted by tuple, then target.
 	pub(crate) fn moves(
 		&self,
@@ -1145,4 +1187,100 @@ fn useful_states_until(
 	}
 
 	Ok(renumbered)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::Leaf;
+	use crate::{Automaton, Symbol};
+
+	const A: Symbol = Symbol::new(0);
+	const B: Symbol = Symbol::new(1);
+
+	/// A two-tape automaton given by its initial states and moves, accepting in state 9.
+	struct Moves {
+		initial: &'static [u8],
+		moves: &'static [(u8, [Symbol; 2], u8)],
+	}
+
+	impl Automaton for Moves {
+		type State = u8;
+
+		fn arity(&self) -> usize {
+			2
+		}
+
+		fn initial_states(&self) -> impl IntoIterator<Item = u8> {
+			self.initial.iter().copied()
+		}
+
+		fn is_final(&self, state: u8) -> bool {
+			state == 9
+		}
+
+		fn for_each_move(&self, state: u8, mut visit: impl FnMut(&[Symbol], u8)) {
+			for (source, tuple, target) in self.moves {
+				if *source == state {
+					visit(tuple, *target);
+				}
+			}
+		}
+	}
+
+	fn is_live_deterministic(
+		initial: &'static [u8],
+		moves: &'static [(u8, [Symbol; 2], u8)],
+	) -> bool {
+		Leaf::import(&Moves { initial, moves }, Vec::new())
+			.expect("two-tape moves")
+			.is_live_deterministic()
+	}
+
+	#[test]
+	fn live_determinism() {
+		assert!(
+			!is_live_deterministic(&[0, 1], &[(0, [A, A], 9), (1, [B, B], 9)]),
+			"two initial states with moves"
+		);
+		assert!(
+			is_live_deterministic(&[0], &[(0, [A, A], 9), (0, [A, A], 1), (1, [B, B], 9)]),
+			"a second move on a tuple to a state without moves"
+		);
+		assert!(
+			!is_live_deterministic(
+				&[0],
+				&[
+					(0, [Symbol::ANY, A], 1),
+					(0, [B, A], 2),
+					(1, [A, A], 9),
+					(2, [B, B], 9)
+				]
+			),
+			"a wildcard that overlaps"
+		);
+		assert!(
+			is_live_deterministic(
+				&[0],
+				&[
+					(0, [Symbol::ANY, A], 1),
+					(0, [B, B], 2),
+					(1, [A, A], 9),
+					(2, [A, A], 9)
+				]
+			),
+			"a wildcard disjoint on the other tape"
+		);
+		assert!(
+			is_live_deterministic(
+				&[0],
+				&[
+					(0, [Symbol::ANY, A], 1),
+					(0, [Symbol::EPSILON, A], 2),
+					(1, [A, A], 9),
+					(2, [A, A], 9)
+				]
+			),
+			"a wildcard disjoint from padding"
+		);
+	}
 }
