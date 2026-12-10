@@ -75,10 +75,23 @@ impl Renaming {
 }
 
 impl Simplifier<'_> {
-	/// Removes each conjunct that a kept one implies (of two equivalent ones the
-	/// earlier), or makes the conjunction false if a conjunct implies the
-	/// negation of another.
-	pub(super) fn imply(&mut self, conjuncts: &mut Vec<NodeId>) {
+	/// `conjuncts` without each one that a kept one implies (of two equivalent
+	/// ones the earlier), or false if a conjunct implies the negation of
+	/// another. The result depends on the conjuncts alone, so each list of them
+	/// is done once.
+	pub(super) fn imply(&mut self, conjuncts: &[NodeId]) -> Vec<NodeId> {
+		if let Some(implied) = self.implied.get(conjuncts) {
+			return implied.clone();
+		}
+
+		let implied = self.unimplied(conjuncts);
+		self.implied.insert(conjuncts.to_vec(), implied.clone());
+
+		implied
+	}
+
+	/// [`imply`](Simplifier::imply) without the memo.
+	fn unimplied(&mut self, conjuncts: &[NodeId]) -> Vec<NodeId> {
 		let mut kept = vec![true; conjuncts.len()];
 
 		for (index, &id) in conjuncts.iter().enumerate() {
@@ -103,8 +116,7 @@ impl Simplifier<'_> {
 				};
 
 				if is_implied(false) {
-					*conjuncts = vec![self.nodes.constant(false)];
-					return;
+					return vec![self.nodes.constant(false)];
 				}
 
 				if is_implied(true) {
@@ -114,11 +126,11 @@ impl Simplifier<'_> {
 			}
 		}
 
-		*conjuncts = conjuncts
+		conjuncts
 			.iter()
 			.zip(kept)
 			.filter_map(|(&id, kept)| kept.then_some(id))
-			.collect();
+			.collect()
 	}
 
 	/// Whether `p` implies `q` by the rules of the module, reading the bound
@@ -351,14 +363,12 @@ mod tests {
 		let natural = at_most(&mut nodes, &[(z, -1)], 0);
 		let apart = exists(&mut nodes, z, &[sum, natural]);
 
-		let mut conjuncts = vec![wide, narrow, apart];
-		Simplifier::new(&mut nodes).imply(&mut conjuncts);
-		assert_eq!(conjuncts, [narrow, apart]);
+		let implied = Simplifier::new(&mut nodes).imply(&[wide, narrow, apart]);
+		assert_eq!(implied, [narrow, apart]);
 
 		let not_wide = nodes.not(wide);
-		let mut conjuncts = vec![narrow, not_wide];
-		Simplifier::new(&mut nodes).imply(&mut conjuncts);
-		assert_eq!(conjuncts, [nodes.constant(false)]);
+		let implied = Simplifier::new(&mut nodes).imply(&[narrow, not_wide]);
+		assert_eq!(implied, [nodes.constant(false)]);
 	}
 
 	#[test]
@@ -375,8 +385,7 @@ mod tests {
 		let low = at_most(&mut nodes, &[(z, 1)], 0);
 		let empty = exists(&mut nodes, z, &[free, low]);
 
-		let mut conjuncts = vec![holds, empty];
-		Simplifier::new(&mut nodes).imply(&mut conjuncts);
-		assert_eq!(conjuncts, [holds, empty]);
+		let implied = Simplifier::new(&mut nodes).imply(&[holds, empty]);
+		assert_eq!(implied, [holds, empty]);
 	}
 }

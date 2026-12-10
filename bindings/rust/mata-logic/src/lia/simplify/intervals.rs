@@ -234,8 +234,8 @@ impl Simplifier<'_> {
 	/// The conjuncts of the conjunction of `ids` with the rules applied, where
 	/// `outer` holds.
 	fn conjunction(&mut self, ids: &[NodeId], outer: &Intervals, memo: &mut Memo) -> Vec<NodeId> {
-		let mut conjuncts = self.conjuncts(ids);
-		self.imply(&mut conjuncts);
+		let conjuncts = self.conjuncts(ids);
+		let mut conjuncts = self.imply(&conjuncts);
 		let Some(inner) = outer.clone().narrowed(self.atoms(&conjuncts)) else {
 			return vec![self.nodes.constant(false)];
 		};
