@@ -94,12 +94,32 @@ pub(crate) enum Node {
 	},
 }
 
+impl Node {
+	fn children(&self) -> &[NodeId] {
+		match self {
+			Node::Const(_) | Node::Atom(_) | Node::Bool(_) => &[],
+			Node::Not(inner) | Node::Quant { body: inner, .. } => slice::from_ref(inner),
+			Node::And(operands) | Node::Or(operands) => operands,
+			Node::Iff(sides) => sides,
+			Node::Ite(operands) => operands,
+		}
+	}
+}
+
+/// Whether a quantifier and whether an atom lie under a node, the node included.
+#[derive(Clone, Copy, Debug, Default)]
+struct Below {
+	quantifier: bool,
+	atom: bool,
+}
+
 /// The nodes of all formulas of a solver.
 #[derive(Debug, Default)]
 pub(crate) struct Nodes {
 	arena: TiVec<NodeId, Node>,
 	/// The Boolean nesting depth of each node, as the props built from it nest.
 	depths: TiVec<NodeId, u32>,
+	below: TiVec<NodeId, Below>,
 	interned: HashTable<NodeId>,
 	/// The Bool variables.
 	bools: FxHashSet<Var>,
@@ -275,17 +295,17 @@ impl Nodes {
 	/// `root` with `term / divisor` for the free `var`, each atom that reads it
 	/// multiplied by `divisor`, or `None` if an atom overflows or gets too wide.
 	/// The `divisor` is positive, divides `term`, and is 1 if a congruence reads
-	/// `var`. No quantifier under `root` may bind a variable of `term`.
+	/// `var`. No quantifier under `root` may bind a variable of `term`. The nodes
+	/// in `done` are rewritten already, by the same substitution.
 	pub(crate) fn substitute(
 		&mut self,
 		root: NodeId,
 		var: Var,
 		term: &Linear,
 		divisor: i128,
+		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> Option<NodeId> {
-		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
-
-		for id in self.post_order(root) {
+		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
 			let children = self.children(id);
 			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
 
@@ -442,11 +462,16 @@ impl Nodes {
 	}
 
 	/// `root` with `formula` for the free Bool `var`. No quantifier under `root`
-	/// may bind a free variable of `formula`.
-	pub(crate) fn replace(&mut self, root: NodeId, var: Var, formula: NodeId) -> NodeId {
-		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
-
-		for id in self.post_order(root) {
+	/// may bind a free variable of `formula`. The nodes in `done` are rewritten
+	/// already, by the same replacement.
+	pub(crate) fn replace(
+		&mut self,
+		root: NodeId,
+		var: Var,
+		formula: NodeId,
+		done: &mut FxHashMap<NodeId, NodeId>,
+	) -> NodeId {
+		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
 			let children = self.children(id);
 			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
 
@@ -477,41 +502,39 @@ impl Nodes {
 				return Some(node);
 			};
 
+			let mut done = FxHashMap::default();
 			if self.is_bool(var) {
 				let constant = self.constant(value != 0);
-				return Some(self.replace(node, var, constant));
+				return Some(self.replace(node, var, constant, &mut done));
 			}
 
-			self.substitute(node, var, &Linear::from(value), 1)
+			self.substitute(node, var, &Linear::from(value), 1, &mut done)
 		})
 	}
 
 	/// Whether `root` holds a quantifier.
 	pub(crate) fn is_quantified(&self, root: NodeId) -> bool {
-		self.post_order(root)
-			.into_iter()
-			.any(|id| matches!(self.arena[id], Node::Quant { .. }))
+		self.below[root].quantifier
 	}
 
 	/// Whether `root` has no atom and no quantifier, only Bools, constants and
 	/// connectives.
 	pub(crate) fn is_propositional(&self, root: NodeId) -> bool {
-		self.post_order(root)
-			.into_iter()
-			.all(|id| !matches!(self.arena[id], Node::Atom(_) | Node::Quant { .. }))
+		let below = self.below[root];
+		!below.quantifier && !below.atom
 	}
 
 	/// `root` with each atom that `known` gives a value replaced by it, except
 	/// under a quantifier that binds one of `vars`, the variables of those atoms.
+	/// The nodes in `done` are rewritten already, with the same `known`.
 	pub(crate) fn assume(
 		&mut self,
 		root: NodeId,
 		known: impl Fn(NodeId, &Atom) -> Option<bool>,
 		vars: &BTreeSet<Var>,
+		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> NodeId {
-		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
-
-		for id in self.post_order(root) {
+		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
 			let children = self.children(id);
 			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
 
@@ -528,22 +551,43 @@ impl Nodes {
 		done[&root]
 	}
 
-	/// Whether a quantifier under `root` binds one of `vars`.
-	pub(crate) fn is_capturing(&self, root: NodeId, vars: &BTreeSet<Var>) -> bool {
-		self.post_order(root)
-			.into_iter()
-			.any(|id| match &self.arena[id] {
-				Node::Quant { vars: bound, .. } => bound.iter().any(|var| vars.contains(var)),
-				_ => false,
-			})
+	/// Whether a quantifier under `root` binds one of `vars`. No quantifier
+	/// under the nodes of `checked` does, and if none under `root` does, its
+	/// nodes join them.
+	pub(crate) fn is_capturing(
+		&self,
+		root: NodeId,
+		vars: &BTreeSet<Var>,
+		checked: &mut FxHashSet<NodeId>,
+	) -> bool {
+		let order = self.post_order_undone(root, |id| {
+			checked.contains(&id) || !self.below[id].quantifier
+		});
+
+		let capturing = order.iter().any(|&id| match &self.arena[id] {
+			Node::Quant { vars: bound, .. } => bound.iter().any(|var| vars.contains(var)),
+			_ => false,
+		});
+
+		if !capturing {
+			checked.extend(order);
+		}
+
+		capturing
 	}
 
-	/// The polarities of the free Bool variables of `root`. A condition of an ite
-	/// and a side of an iff occur in both.
-	pub(crate) fn occurrences(&self, root: NodeId) -> FxHashMap<Var, Occurrence> {
-		let mut below = bottom_up::<FxHashMap<Var, Occurrence>>(
+	/// Adds the polarities of the free Bool variables of `root` and of the nodes
+	/// under it to `occurrences`, which has those of its nodes and the nodes
+	/// under them. A condition of an ite and a side of an iff occur in both.
+	pub(crate) fn occurrences(
+		&self,
+		root: NodeId,
+		occurrences: &mut FxHashMap<NodeId, FxHashMap<Var, Occurrence>>,
+	) {
+		bottom_up(
 			root,
 			|id| self.children(id),
+			occurrences,
 			|id, below| {
 				let mut own: FxHashMap<Var, Occurrence> = FxHashMap::default();
 				let mut add = |child: &NodeId, map: fn(Occurrence) -> Occurrence| {
@@ -584,20 +628,30 @@ impl Nodes {
 				own
 			},
 		);
-
-		below.remove(&root).expect("the occurrences of the root")
 	}
 
 	/// `root` and every node under it, each after its children.
 	pub(crate) fn post_order(&self, root: NodeId) -> Vec<NodeId> {
-		post_order(root, |id| self.children(id))
+		self.post_order_undone(root, |_| false)
 	}
 
-	/// The free variables of `root` and of every node under it.
-	pub(crate) fn free_vars(&self, root: NodeId) -> FxHashMap<NodeId, BTreeSet<Var>> {
-		bottom_up::<BTreeSet<Var>>(
+	/// The nodes under `root`, itself included, that are not done and that it
+	/// reaches through nodes that are not done, each after its children.
+	pub(crate) fn post_order_undone(
+		&self,
+		root: NodeId,
+		is_done: impl Fn(NodeId) -> bool,
+	) -> Vec<NodeId> {
+		post_order(root, |id| self.children(id), is_done)
+	}
+
+	/// Adds the free variables of `root` and of the nodes under it to `free`,
+	/// which has those of its nodes and the nodes under them.
+	pub(crate) fn free_vars(&self, root: NodeId, free: &mut FxHashMap<NodeId, BTreeSet<Var>>) {
+		bottom_up(
 			root,
 			|id| self.children(id),
+			free,
 			|id, free| {
 				let mut vars: BTreeSet<Var> = self
 					.children(id)
@@ -616,14 +670,15 @@ impl Nodes {
 
 				vars
 			},
-		)
+		);
 	}
 
 	/// The free variables of `root`.
 	pub(crate) fn free_vars_of(&self, root: NodeId) -> BTreeSet<Var> {
-		self.free_vars(root)
-			.remove(&root)
-			.expect("the free variables of the root")
+		let mut free = FxHashMap::default();
+		self.free_vars(root, &mut free);
+
+		free.remove(&root).expect("the free variables of the root")
 	}
 
 	/// Whether `root` holds under `values`, or `None` if that is not known. An
@@ -634,9 +689,11 @@ impl Nodes {
 		values: &impl Fn(Var) -> Option<i128>,
 		opened: &FxHashSet<NodeId>,
 	) -> Option<bool> {
-		let known = bottom_up(
+		let mut known = FxHashMap::default();
+		bottom_up(
 			root,
 			|id| self.evaluated_children(id, opened),
+			&mut known,
 			|id, known| self.eval_node(id, known, values, opened),
 		);
 
@@ -681,13 +738,7 @@ impl Nodes {
 	}
 
 	pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
-		match &self.arena[id] {
-			Node::Const(_) | Node::Atom(_) | Node::Bool(_) => &[],
-			Node::Not(inner) | Node::Quant { body: inner, .. } => slice::from_ref(inner),
-			Node::And(operands) | Node::Or(operands) => operands,
-			Node::Iff(sides) => sides,
-			Node::Ite(operands) => operands,
-		}
+		self.arena[id].children()
 	}
 
 	/// `id`, or its negation if `value` is false.
@@ -767,8 +818,10 @@ impl Nodes {
 		}
 
 		let depth = self.depth_of(&node);
+		let below = self.below_of(&node);
 		let id = self.arena.push_and_get_key(node);
 		self.depths.push(depth);
+		self.below.push(below);
 		self.interned
 			.insert_unique(hash, id, |&id| FxBuildHasher.hash_one(&self.arena[id]));
 
@@ -793,11 +846,33 @@ impl Nodes {
 			Node::Quant { body, .. } => depth(body) + 2,
 		}
 	}
+
+	fn below_of(&self, node: &Node) -> Below {
+		let own = Below {
+			quantifier: matches!(node, Node::Quant { .. }),
+			atom: matches!(node, Node::Atom(_)),
+		};
+
+		node.children().iter().fold(own, |below, &child| Below {
+			quantifier: below.quantifier || self.below[child].quantifier,
+			atom: below.atom || self.below[child].atom,
+		})
+	}
 }
 
-/// The nodes that `children` reaches from `root`, each once, after its children.
-fn post_order<'n>(root: NodeId, children: impl Fn(NodeId) -> &'n [NodeId]) -> Vec<NodeId> {
+/// The nodes that `is_done` does not hold for which `children` reaches from
+/// `root` through such nodes, each once, after its children.
+fn post_order<'n>(
+	root: NodeId,
+	children: impl Fn(NodeId) -> &'n [NodeId],
+	is_done: impl Fn(NodeId) -> bool,
+) -> Vec<NodeId> {
 	let mut order = Vec::new();
+
+	if is_done(root) {
+		return order;
+	}
+
 	let mut done = FxHashSet::default();
 	let mut stack = vec![root];
 
@@ -808,7 +883,11 @@ fn post_order<'n>(root: NodeId, children: impl Fn(NodeId) -> &'n [NodeId]) -> Ve
 		}
 
 		let height = stack.len();
-		stack.extend(children(id).iter().filter(|child| !done.contains(*child)));
+		stack.extend(
+			children(id)
+				.iter()
+				.filter(|&&child| !done.contains(&child) && !is_done(child)),
+		);
 		if stack.len() > height {
 			continue;
 		}
@@ -821,20 +900,19 @@ fn post_order<'n>(root: NodeId, children: impl Fn(NodeId) -> &'n [NodeId]) -> Ve
 	order
 }
 
-/// The `value` of each node that `children` reaches from `root`, children first.
+/// Adds to `values` the `value` of each node that `children` reaches from
+/// `root`, children first. A node in `values` keeps its value, and so do the
+/// nodes under it, which `values` has too.
 fn bottom_up<'n, T>(
 	root: NodeId,
 	children: impl Fn(NodeId) -> &'n [NodeId],
+	values: &mut FxHashMap<NodeId, T>,
 	value: impl Fn(NodeId, &FxHashMap<NodeId, T>) -> T,
-) -> FxHashMap<NodeId, T> {
-	let mut values = FxHashMap::default();
-
-	for id in post_order(root, children) {
-		let computed = value(id, &values);
+) {
+	for id in post_order(root, children, |id| values.contains_key(&id)) {
+		let computed = value(id, values);
 		values.insert(id, computed);
 	}
-
-	values
 }
 
 /// The three-valued conjunction of `values`, or disjunction if `absorbing`.

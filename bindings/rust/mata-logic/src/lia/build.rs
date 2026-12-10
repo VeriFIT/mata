@@ -69,7 +69,9 @@ enum Task {
 /// The conjuncts at the top of `root`, with the existentials there opened unless
 /// another conjunct has one of their variables free.
 pub(crate) fn open(nodes: &Nodes, root: NodeId) -> Top {
-	let free = nodes.free_vars(root);
+	let mut free = FxHashMap::default();
+	nodes.free_vars(root, &mut free);
+
 	let mut conjuncts = Vec::new();
 	let mut opened = FxHashSet::default();
 	let mut vars: Vec<Var> = free[&root].iter().copied().collect();

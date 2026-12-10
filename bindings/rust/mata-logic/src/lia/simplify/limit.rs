@@ -267,12 +267,13 @@ impl Simplifier<'_> {
 				{
 					block.conjuncts.retain(|id| !readers.contains(id));
 				} else if readers.iter().all(|&id| walk.is_pure(id, true, &none)) {
+					let mut done = FxHashMap::default();
 					let limits: Vec<NodeId> = block
 						.conjuncts
 						.iter()
 						.map(|&id| {
 							if readers.contains(&id) {
-								self.at_limit(id, var, toward)
+								self.at_limit(id, var, toward, &mut done)
 							} else {
 								id
 							}
@@ -300,9 +301,15 @@ impl Simplifier<'_> {
 
 	/// `root` with each atom over `var` replaced by its limit toward `toward`.
 	/// Each such atom outside a block that binds `var` has a limit and reads no
-	/// variable bound under `root`.
-	pub(super) fn at_limit(&mut self, root: NodeId, var: Var, toward: Infinity) -> NodeId {
+	/// variable bound under `root`. The nodes in `done` have their limits already.
+	pub(super) fn at_limit(
+		&mut self,
+		root: NodeId,
+		var: Var,
+		toward: Infinity,
+		done: &mut FxHashMap<NodeId, NodeId>,
+	) -> NodeId {
 		let limit = |_, atom: &Atom| atom_limit(atom, var, toward);
-		self.nodes.assume(root, limit, &BTreeSet::from([var]))
+		self.nodes.assume(root, limit, &BTreeSet::from([var]), done)
 	}
 }

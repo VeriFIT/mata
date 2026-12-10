@@ -32,7 +32,7 @@
 
 use std::collections::BTreeSet;
 
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::bounds::Bound;
 use super::limit::Infinity;
@@ -186,19 +186,24 @@ impl Simplifier<'_> {
 		})
 		.min_by_key(|(_, points)| points.len())?;
 
+		let mut done = FxHashMap::default();
 		let limits: Vec<NodeId> = block
 			.conjuncts
 			.iter()
-			.map(|&id| self.at_limit(id, var, toward))
+			.map(|&id| self.at_limit(id, var, toward, &mut done))
 			.collect();
 
 		let mut copies = vec![self.nodes.and(limits)];
 
 		for point in points {
+			let mut done = FxHashMap::default();
 			let mut substituted = block
 				.conjuncts
 				.iter()
-				.map(|&id| self.nodes.substitute(id, var, &point.term, point.divisor))
+				.map(|&id| {
+					self.nodes
+						.substitute(id, var, &point.term, point.divisor, &mut done)
+				})
 				.collect::<Option<Vec<NodeId>>>()?;
 
 			if let Some(modulus) = Modulus::new(point.divisor) {
