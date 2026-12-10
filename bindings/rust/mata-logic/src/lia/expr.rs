@@ -477,12 +477,12 @@ impl Nodes {
 			.all(|id| !matches!(self.arena[id], Node::Atom(_) | Node::Quant { .. }))
 	}
 
-	/// `root` with the atoms in `known` replaced by their values, except under a
-	/// quantifier that binds one of `vars`, the variables of those atoms.
+	/// `root` with each atom that `known` gives a value replaced by it, except
+	/// under a quantifier that binds one of `vars`, the variables of those atoms.
 	pub(crate) fn assume(
 		&mut self,
 		root: NodeId,
-		known: &FxHashMap<NodeId, bool>,
+		known: impl Fn(NodeId, &Atom) -> Option<bool>,
 		vars: &BTreeSet<Var>,
 	) -> NodeId {
 		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
@@ -492,7 +492,7 @@ impl Nodes {
 			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
 
 			let node = match &self.arena[id] {
-				Node::Atom(_) => known.get(&id).map_or(id, |&value| self.constant(value)),
+				Node::Atom(atom) => known(id, atom).map_or(id, |value| self.constant(value)),
 				Node::Quant { vars: bound, .. } if bound.iter().any(|var| vars.contains(var)) => id,
 				_ if rewritten == children => id,
 				_ => self.with_children(id, &rewritten),

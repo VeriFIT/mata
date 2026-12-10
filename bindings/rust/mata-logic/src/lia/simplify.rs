@@ -17,6 +17,7 @@
 //!   `t = 0 (mod g)` for `=`, `t = 0 (mod gcd(g, m))` for a congruence modulo m,
 //!   and true otherwise (Bezout).
 //! - Crossing and Fourier-Motzkin, in [`bounds`].
+//! - The infinite test point, in [`limit`].
 //! - Assumption. Each atom conjunct is assumed true in the other conjuncts;
 //!   `a and not a` is false.
 //! - Intervals, in [`intervals`], with implication, in [`imply`].
@@ -34,6 +35,7 @@
 mod bounds;
 mod imply;
 mod intervals;
+mod limit;
 mod scope;
 
 use std::collections::BTreeSet;
@@ -43,7 +45,8 @@ use num_integer::{Integer, div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use self::bounds::Bounds;
-use super::atom::{Modulus, Relation};
+use self::limit::Limit;
+use super::atom::{Atom, Modulus, Relation};
 use super::expr::{Node, NodeId, Nodes, Occurrence, Quantifier};
 use super::linear::Linear;
 use crate::Var;
@@ -63,6 +66,8 @@ pub(crate) enum Recipe {
 	Bounds(Bounds),
 	/// The Bool `var` is the value of the quantifier-free `formula`.
 	Bool { var: Var, formula: NodeId },
+	/// A value of a variable toward an infinity.
+	Limit(Limit),
 }
 
 /// The top block after the rules, with the recipes of the variables they removed.
@@ -119,7 +124,7 @@ pub(crate) fn top(nodes: &mut Nodes, conjuncts: &[NodeId], vars: &[Var]) -> Simp
 	};
 
 	let mut recipes = Vec::new();
-	let fired = simplifier.rules(&mut block, &mut recipes);
+	let fired = simplifier.rules(&mut block, &mut recipes, true);
 
 	let conjuncts = if fired || rewritten != conjuncts {
 		block.conjuncts
@@ -173,6 +178,10 @@ pub(crate) fn reconstruct(
 					.ok_or(var)?;
 
 				values.insert(var, i128::from(value));
+			}
+			Recipe::Limit(limit) => {
+				let value = limit.value(nodes, values).ok_or(limit.var)?;
+				values.insert(limit.var, value);
 			}
 		}
 	}
@@ -401,7 +410,7 @@ impl<'a> Simplifier<'a> {
 	/// `block` under `quantifier` after the rules and miniscoping, or `None` if
 	/// neither changed it.
 	fn block(&mut self, quantifier: Quantifier, block: &mut Block) -> Option<NodeId> {
-		let fired = self.rules(block, &mut Vec::new());
+		let fired = self.rules(block, &mut Vec::new(), false);
 		if let Some(scoped) = self.scope(quantifier, block) {
 			return Some(scoped);
 		}
@@ -458,8 +467,9 @@ impl<'a> Simplifier<'a> {
 		conjuncts
 	}
 
-	/// Applies the rules to `block` until none applies, and whether one did.
-	fn rules(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+	/// Applies the rules to `block`, the top block if `top`, until none applies,
+	/// and whether one did.
+	fn rules(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>, top: bool) -> bool {
 		let mut fired = false;
 
 		loop {
@@ -484,6 +494,11 @@ impl<'a> Simplifier<'a> {
 			}
 
 			if self.fourier_motzkin(block, recipes) {
+				fired = true;
+				continue;
+			}
+
+			if self.limit(block, recipes, top) {
 				fired = true;
 				continue;
 			}
@@ -651,6 +666,7 @@ impl<'a> Simplifier<'a> {
 			return false;
 		}
 
+		let value = |id, _: &Atom| known.get(&id).copied();
 		let mut fired = false;
 
 		for conjunct in &mut block.conjuncts {
@@ -658,7 +674,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			let assumed = self.nodes.assume(*conjunct, &known, &vars);
+			let assumed = self.nodes.assume(*conjunct, value, &vars);
 			if assumed != *conjunct {
 				*conjunct = assumed;
 				fired = true;
@@ -847,6 +863,16 @@ impl<'a> Simplifier<'a> {
 		}
 
 		&self.free[&id]
+	}
+
+	/// The Int variables of `block`.
+	fn ints(&self, block: &Block) -> Vec<Var> {
+		block
+			.vars
+			.iter()
+			.copied()
+			.filter(|&var| !self.nodes.is_bool(var))
+			.collect()
 	}
 }
 
