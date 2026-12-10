@@ -106,10 +106,10 @@
 //! ```
 //!
 //! - Elimination, on the top block and every inner one, by unit equations
-//!   (`x + t = 0`), divisibility (Bezout), Fourier-Motzkin where exact,
-//!   intervals, implication between conjuncts, Bool literals and definitions
-//!   (`b`, `not b`, `b <=> f`), Bools of one polarity. Inner blocks are also
-//!   miniscoped and shared up to renaming.
+//!   (`x + t = 0`), divisibility (Bezout), Fourier-Motzkin where exact, the
+//!   infinite test point, intervals, implication between conjuncts, Bool
+//!   literals and definitions (`b`, `not b`, `b <=> f`), Bools of one
+//!   polarity. Inner blocks are also miniscoped and shared up to renaming.
 //! - `c` is false at `m` by evaluation, else by a query of `c` with `m`
 //!   substituted.
 //! - The instance of `c` at `m` is `c` with the variables of each universal

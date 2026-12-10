@@ -748,6 +748,123 @@ fn crossing_bounds() -> Result<(), Error> {
 }
 
 #[test]
+fn infinite_test_point() -> Result<(), Error> {
+	// Each k is decided toward an infinity, so the atoms with the coefficient
+	// 2^16 are never built and this limit suffices.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let [x, y, z, k] = ["x", "y", "z", "k"].map(|name| lia.int(name));
+	let large = 65_536;
+
+	// `forall k. k >= 0 => k <= x and (2^16*k <= y or k = 0 (mod 3))` fails at
+	// every k beyond x, though the congruence has no limit.
+	let natural = lia.compare(k, Cmp::Ge, 0)?;
+	let below = lia.compare(k, Cmp::Le, x)?;
+	let scaled = lia.compare(large * k, Cmp::Le, y)?;
+	let multiple = lia.congruent(k, 0, 3)?;
+	let either = lia.or([scaled, multiple])?;
+	let both = lia.and([below, either])?;
+	let claim = lia.implies(natural, both)?;
+	let every = lia.forall([k], claim)?;
+	assert_eq!(lia.check(every, &options)?, Answer::Unsat);
+
+	// `exists k. ite(y > 0, 2^16*k > x and z > 0, 2^16*k > z and x > 0)` is
+	// `ite(y > 0, z > 0, x > 0)`.
+	let condition = lia.compare(y, Cmp::Gt, 0)?;
+	let past_x = lia.compare(large * k, Cmp::Gt, x)?;
+	let z_positive = lia.compare(z, Cmp::Gt, 0)?;
+	let past_z = lia.compare(large * k, Cmp::Gt, z)?;
+	let x_positive = lia.compare(x, Cmp::Gt, 0)?;
+	let then = lia.and([past_x, z_positive])?;
+	let otherwise = lia.and([past_z, x_positive])?;
+	let choice = lia.ite(condition, then, otherwise)?;
+	let some = lia.exists([k], choice)?;
+	let expected = lia.ite(condition, z_positive, x_positive)?;
+	let equivalence = lia.iff(some, expected)?;
+	assert_eq!(lia.counterexample(equivalence, &options)?, Answer::Unsat);
+
+	// A free x that holds toward plus infinity gets a value far enough out.
+	let over_y = lia.compare(large * x, Cmp::Gt, y)?;
+	let sum = lia.compare(y + z, Cmp::Eq, 3)?;
+	let left = lia.or([over_y, sum])?;
+	let over_z = lia.compare(x - z, Cmp::Gt, 7)?;
+	let twice = lia.compare(2 * y, Cmp::Lt, z)?;
+	let right = lia.or([over_z, twice])?;
+	let open = lia.and([left, right])?;
+	let found = model(lia.check(open, &options)?);
+	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	assert!(large * x > y || y + z == 3, "{found}");
+	assert!(x - z > 7 || 2 * y < z, "{found}");
+
+	Ok(())
+}
+
+/// `forall k. k <= 2y or k >= 3y or k = 0 (mod 5)`, each k between 2y and 3y a
+/// multiple of 5, which is `y <= 2`.
+fn fives_between(lia: &mut Lia, k: IntVar, y: IntVar) -> Result<Expr, Error> {
+	let low = lia.compare(k, Cmp::Le, 2 * y)?;
+	let high = lia.compare(k, Cmp::Ge, 3 * y)?;
+	let multiple = lia.congruent(k, 0, 5)?;
+	let outside = lia.or([low, high, multiple])?;
+
+	lia.forall([k], outside)
+}
+
+#[test]
+fn limit_blocks() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y, z, k] = ["x", "y", "z", "k"].map(|name| lia.int(name));
+	let every = fives_between(&mut lia, k, y)?;
+
+	// `exists k. (k > x and forall k. psi) or (k > z and y < -5)` is
+	// `(forall k. psi) or y < -5`, where the inner k is another variable.
+	let past_x = lia.compare(k, Cmp::Gt, x)?;
+	let first = lia.and([past_x, every])?;
+	let past_z = lia.compare(k, Cmp::Gt, z)?;
+	let negative = lia.compare(y, Cmp::Lt, -5)?;
+	let second = lia.and([past_z, negative])?;
+	let either = lia.or([first, second])?;
+	let some = lia.exists([k], either)?;
+	let expected = lia.or([every, negative])?;
+	let equivalence = lia.iff(some, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	// Both sides of the ite hold toward plus infinity of the free x, but no
+	// recipe can evaluate its condition.
+	let over_y = lia.compare(x, Cmp::Gt, y)?;
+	let over_z = lia.compare(x, Cmp::Gt, z)?;
+	let choice = lia.ite(every, over_y, over_z)?;
+	let found = model(lia.check(choice, &Options::new())?);
+	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	assert!(if y <= 2 { x > y } else { x > z }, "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn limit_inner_binders() -> Result<(), Error> {
+	// `exists k. k > x and k <= 2`, with `k <= 2` written as a block over j, is
+	// `x < 2`. The atoms of the inner block read j, so they have no limit in k.
+	let mut lia = Lia::new();
+	let [x, k, j] = ["x", "k", "j"].map(|name| lia.int(name));
+	let nested = fives_between(&mut lia, j, k)?;
+	let past_x = lia.compare(k, Cmp::Gt, x)?;
+	let both = lia.and([past_x, nested])?;
+	let some = lia.exists([k], both)?;
+	let small = lia.compare(x, Cmp::Lt, 2)?;
+	let equivalence = lia.iff(some, small)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	Ok(())
+}
+
+#[test]
 fn assumed_literals() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
@@ -2259,11 +2376,15 @@ const START: Scope = Scope {
 	bools: FREE_BOOLS,
 };
 
-/// Checks `count` random formulas of `kinds` against enumeration.
-fn random(seed: u64, count: usize, kinds: Kinds) -> Result<(), Error> {
+/// Checks `count` formulas of `random` against enumeration.
+fn against_enumeration(
+	seed: u64,
+	count: usize,
+	mut random: impl FnMut(&mut StdRng) -> Tree,
+) -> Result<(), Error> {
 	let mut rng = StdRng::seed_from_u64(seed);
 	for _ in 0..count {
-		let tree = Tree::random(&mut rng, 3, START, kinds);
+		let tree = random(&mut rng);
 		agrees(&mut rng, &tree)?;
 	}
 
@@ -2278,7 +2399,7 @@ fn random_quantifier_free() -> Result<(), Error> {
 		bools: false,
 	};
 
-	random(1, 60, kinds)
+	against_enumeration(1, 60, |rng| Tree::random(rng, 3, START, kinds))
 }
 
 #[test]
@@ -2289,7 +2410,7 @@ fn random_bounded_quantifiers() -> Result<(), Error> {
 		bools: false,
 	};
 
-	random(2, 40, kinds)
+	against_enumeration(2, 40, |rng| Tree::random(rng, 3, START, kinds))
 }
 
 #[test]
@@ -2300,7 +2421,7 @@ fn random_divisions() -> Result<(), Error> {
 		bools: false,
 	};
 
-	random(4, 60, kinds)
+	against_enumeration(4, 60, |rng| Tree::random(rng, 3, START, kinds))
 }
 
 #[test]
@@ -2311,7 +2432,7 @@ fn random_bounded_divisions() -> Result<(), Error> {
 		bools: false,
 	};
 
-	random(5, 40, kinds)
+	against_enumeration(5, 40, |rng| Tree::random(rng, 3, START, kinds))
 }
 
 #[test]
@@ -2322,7 +2443,7 @@ fn random_bools() -> Result<(), Error> {
 		bools: true,
 	};
 
-	random(7, 80, kinds)
+	against_enumeration(7, 80, |rng| Tree::random(rng, 3, START, kinds))
 }
 
 #[test]
@@ -2333,7 +2454,7 @@ fn random_bounded_bools() -> Result<(), Error> {
 		bools: true,
 	};
 
-	random(8, 60, kinds)
+	against_enumeration(8, 60, |rng| Tree::random(rng, 3, START, kinds))
 }
 
 /// Random blocks `Q x3. (x0 R c and phi and Q x0. (a*x0 <= x3 <= b*x0 and psi))`
@@ -2510,6 +2631,69 @@ fn random_propositional() -> Result<(), Error> {
 	Ok(())
 }
 
+/// A block over x3 on a conjunction of disjunctions or a disjunction of
+/// conjunctions, 2 or 3 parts, each of a comparison of x3 with the free
+/// variables and a random formula, mostly over the free variables only.
+fn limit_block(rng: &mut StdRng) -> Tree {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+		bools: false,
+	};
+	let inner = Scope {
+		ints: FREE + 1,
+		..START
+	};
+
+	let conjunction = rng.random_bool(0.5);
+	let parts = (0..rng.random_range(2..=3))
+		.map(|_| {
+			let mut coefficients: Vec<i128> = (0..FREE).map(|_| rng.random_range(-2..=2)).collect();
+			coefficients.push(*[-3, -1, 1, 3].choose(rng).expect("coefficients"));
+
+			let comparison = Tree::Compare(
+				coefficients,
+				*CMPS.choose(rng).expect("comparisons"),
+				rng.random_range(-4..=4),
+			);
+
+			let scope = if rng.random_bool(0.7) { START } else { inner };
+			let part = vec![comparison, Tree::random(rng, 1, scope, kinds)];
+
+			if conjunction {
+				Tree::Or(part)
+			} else {
+				Tree::And(part)
+			}
+		})
+		.collect();
+
+	let body = Box::new(if conjunction {
+		Tree::And(parts)
+	} else {
+		Tree::Or(parts)
+	});
+
+	if rng.random_bool(0.5) {
+		Tree::Exists(FREE, body)
+	} else {
+		Tree::Forall(FREE, body)
+	}
+}
+
+#[test]
+fn random_limit_blocks() -> Result<(), Error> {
+	against_enumeration(12, 40, limit_block)
+}
+
+/// Random blocks whose variable a comparison bounds on one side against z3 on
+/// `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_limit_blocks_against_z3() -> Result<(), Error> {
+	against_z3(13, limit_block)
+}
+
 /// Random formulas with Bool variables and unbounded quantifiers against z3 on
 /// `PATH`.
 #[test]
@@ -2521,7 +2705,7 @@ fn random_bools_against_z3() -> Result<(), Error> {
 		bools: true,
 	};
 
-	against_z3(9, kinds)
+	against_z3(9, |rng| Tree::random(rng, 3, START, kinds))
 }
 
 /// Random formulas with unbounded quantifiers against z3 on `PATH`.
@@ -2534,7 +2718,7 @@ fn random_against_z3() -> Result<(), Error> {
 		bools: false,
 	};
 
-	against_z3(3, kinds)
+	against_z3(3, |rng| Tree::random(rng, 3, START, kinds))
 }
 
 /// Random formulas with divisions and unbounded quantifiers against z3 on `PATH`.
@@ -2547,14 +2731,15 @@ fn random_divisions_against_z3() -> Result<(), Error> {
 		bools: false,
 	};
 
-	against_z3(6, kinds)
+	against_z3(6, |rng| Tree::random(rng, 3, START, kinds))
 }
 
-fn against_z3(seed: u64, kinds: Kinds) -> Result<(), Error> {
+/// Checks 200 formulas of `random` against z3.
+fn against_z3(seed: u64, mut random: impl FnMut(&mut StdRng) -> Tree) -> Result<(), Error> {
 	let mut rng = StdRng::seed_from_u64(seed);
 
 	for _ in 0..200 {
-		let tree = Tree::random(&mut rng, 3, START, kinds);
+		let tree = random(&mut rng);
 		let mut lia = Lia::new();
 		let vars = Vars::new(&mut lia);
 		let expr = tree.build(&mut lia, &vars, false)?;
