@@ -669,6 +669,25 @@ TEST_CASE("mata::nftintv::determinize and reduce pass through state maps") {
 	CHECK(same_structure(reduce(nondet), nft::reduce(nondet.to_nft())));
 }
 
+TEST_CASE("mata::nftintv reduce keeps a jump and a step with identical continuation") {
+	NftIntv aut{NftIntv::with_levels(Levels{2, {0, 0, 1, 0, 1}}, 5, {0}, {3})};
+	aut.add_transition(0, {'a', 'b'}, 1);
+	aut.add_transition(0, {'a', 'b'}, 2);
+	aut.add_transition(0, 'c', 4);
+	for (const State source : std::array<State, 3>{1, 2, 4}) { aut.add_transition(source, EPSILON, 3); }
+
+	StateRenaming renaming;
+	const NftIntv reduced{reduce(aut, &renaming)};
+	CHECK(renaming.at(2) == renaming.at(4));
+	CHECK(renaming.at(1) != renaming.at(2));
+	for (State q{0}; q < aut.num_of_states(); ++q) { CHECK(reduced.levels[renaming.at(q)] == aut.levels[q]); }
+	CHECK(reduced.is_in_lang_by_levels({Word{'a'}, Word{}}));
+	CHECK(reduced.is_in_lang_by_levels({Word{'b'}, Word{'b'}}));
+	CHECK_FALSE(reduced.is_in_lang_by_levels({Word{'a'}, Word{'b'}}));
+	CHECK(reduced.is_in_lang_by_levels({Word{'a'}, Word{'b'}}, false, JumpMode::AppendDontCares));
+	CHECK_FALSE(reduced.is_in_lang_by_levels({Word{'c'}, Word{'c'}}));
+}
+
 TEST_CASE("mata::nftintv::inclusion and equivalence distinguish copies from pairs") {
 	const NftIntv copied{copy_aut('a', 'c')};
 	const NftIntv pairs{independent_pairs('a', 'c')};
