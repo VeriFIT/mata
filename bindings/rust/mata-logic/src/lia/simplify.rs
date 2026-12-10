@@ -108,6 +108,8 @@ struct Simplifier<'a> {
 	free: FxHashMap<NodeId, BTreeSet<Var>>,
 	/// The Bool occurrences of the nodes seen so far.
 	occurrences: FxHashMap<NodeId, FxHashMap<Var, Occurrence>>,
+	/// The [implied](Simplifier::imply) conjuncts of each list of conjuncts.
+	implied: FxHashMap<Vec<NodeId>, Vec<NodeId>>,
 	/// The blocks rewritten so far, by quantifier, number of variables and
 	/// [`shape`](Nodes::shape).
 	blocks: FxHashMap<(Quantifier, usize, u64), Vec<Rewritten>>,
@@ -337,6 +339,7 @@ impl<'a> Simplifier<'a> {
 			done: FxHashMap::default(),
 			free: FxHashMap::default(),
 			occurrences: FxHashMap::default(),
+			implied: FxHashMap::default(),
 			blocks: FxHashMap::default(),
 		}
 	}
