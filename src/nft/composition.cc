@@ -1420,7 +1420,26 @@ std::optional<Nft> compose_fast_with(
 			return composition_storage[0];
 		}
 	}};
-	std::unordered_map<State, State> waiting_state_storage;
+	struct WaitingKey {
+		State stationary;
+		State running;
+		Level result_level;
+		EpsilonFilterMode epsilon_filter_mode;
+		bool is_lhs_waiting;
+		bool operator==(const WaitingKey&) const = default;
+	};
+	struct WaitingKeyHash {
+		size_t operator()(const WaitingKey& key) const {
+			size_t hash{hash_combine(HASH_SEED, key.stationary)};
+			hash = hash_combine(hash, key.running);
+			hash = hash_combine(hash, key.result_level);
+			hash = hash_combine(hash, key.epsilon_filter_mode);
+			return hash_combine(hash, key.is_lhs_waiting);
+		}
+	};
+	// The synchronization block is fixed for one fast composition; every other field that decides the continuation
+	//  of a waiting state is in the key.
+	std::unordered_map<WaitingKey, State, WaitingKeyHash> waiting_state_storage;
 	GeneratedStates generated{};
 
 	// I use a queue for the worklist to process states in a breadth-first manner.
@@ -1560,6 +1579,20 @@ std::optional<Nft> compose_fast_with(
 		}
 		worklist.push({key.first, key.second, new_state, epsilon_filter_mode});
 		return new_state;
+	};
+
+	auto intern_waiting_state = [&](const State stationary, const State running, const Level result_level,
+									const bool is_lhs_waiting, const EpsilonFilterMode epsilon_filter_mode,
+									std::queue<std::pair<State, State>>& waiting_worklist) {
+		const WaitingKey key{stationary, running, result_level, epsilon_filter_mode, is_lhs_waiting};
+		auto [it, inserted]{waiting_state_storage.try_emplace(key, Limits::max_state)};
+		if (inserted) {
+			it->second = result.add_state_with_level(result_level);
+			if (normalize_generated) { generated.add(it->second, GeneratedKind::Waiting); }
+			waiting_worklist.emplace(it->second, running);
+		}
+		MATA_ASSERT(result.levels[it->second] == result_level);
+		return it->second;
 	};
 
 	// Composing two two-level NFTs on the output of the LHS and the input of the RHS with the synchronization level
@@ -1963,15 +1996,10 @@ std::optional<Nft> compose_fast_with(
 						// because, while waiting in the stationary state, we are not exactly at that state,
 						// but rather in virtual (nonexistent) states of the waiting loop over it.
 						// A waiting state is expanded once: a cache hit only adds the transition.
-						State new_composition_state;
-						if (const auto it{waiting_state_storage.find(copy_target)}; it != waiting_state_storage.end()) {
-							new_composition_state = it->second;
-						} else {
-							new_composition_state = result.add_state_with_level(new_composition_state_level);
-							if (normalize_generated) { generated.add(new_composition_state, GeneratedKind::Waiting); }
-							waiting_state_storage.emplace(copy_target, new_composition_state);
-							waiting_worklist->emplace(new_composition_state, copy_target);
-						}
+						const State new_composition_state{intern_waiting_state(
+							stationar_state, copy_target, new_composition_state_level, !is_copy_state_lhs,
+							epsilon_filter_mode, *waiting_worklist
+						)};
 						// A cached waiting state can be smaller than a target added before it.
 						symbol_post.insert(new_composition_state);
 					} else {
@@ -2023,7 +2051,6 @@ std::optional<Nft> compose_fast_with(
 	auto model_waiting = [&](const State composition_root_state, const State waiting_root_state,
 							 const State running_root_state, const bool is_lhs_waiting,
 							 const EpsilonFilterMode epsilon_filter_mode) {
-		waiting_state_storage.clear();
 		const auto& running_sync_props = is_lhs_waiting ? rhs_sync_props : lhs_sync_props;
 		const auto& waiting_sync_props = is_lhs_waiting ? lhs_sync_props : rhs_sync_props;
 		const Level sync_level = running_sync_props.sync_level;
@@ -2167,16 +2194,10 @@ std::optional<Nft> compose_fast_with(
 						// so we simply add a transition to the next state and
 						// continue the waiting.
 						MATA_ASSERT(result.levels[composition_state] + 1 < result.levels.num_of_levels);
-						State new_composition_state;
-						if (const auto it{waiting_state_storage.find(running_epsilon_target)};
-							it != waiting_state_storage.end()) {
-							new_composition_state = it->second;
-						} else {
-							new_composition_state = result.add_state_with_level(result.levels[composition_state] + 1);
-							if (normalize_generated) { generated.add(new_composition_state, GeneratedKind::Waiting); }
-							waiting_state_storage.emplace(running_epsilon_target, new_composition_state);
-							worklist.emplace(new_composition_state, running_epsilon_target);
-						}
+						const State new_composition_state{intern_waiting_state(
+							waiting_root_state, running_epsilon_target, result.levels[composition_state] + 1,
+							is_lhs_waiting, epsilon_filter_mode, worklist
+						)};
 						// A cached waiting state can be smaller than a target added before it.
 						epsilon_symbol_post.insert(new_composition_state);
 					}
