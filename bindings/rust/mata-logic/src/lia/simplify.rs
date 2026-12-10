@@ -22,8 +22,9 @@
 //!   `a and not a` is false.
 //! - Intervals, in [`intervals`], with implication, in [`imply`].
 //!
-//! Then an inner block is miniscoped, in [`scope`]; the top block is not, as
-//! its variables are opened.
+//! Then the Ints of an inner block go by test points if all of them do, in
+//! [`points`], and the block is miniscoped, in [`scope`]. The top block gets
+//! neither, as its variables are opened.
 //!
 //! A block equal to an earlier one up to renaming its variables in order gets
 //! the earlier result, so equal blocks are rewritten once and a block and the
@@ -36,6 +37,7 @@ mod bounds;
 mod imply;
 mod intervals;
 mod limit;
+mod points;
 mod scope;
 
 use std::collections::BTreeSet;
@@ -77,13 +79,14 @@ pub(crate) struct Simplified {
 }
 
 /// A block `exists vars. conjuncts` under rewriting.
+#[derive(Clone)]
 struct Block {
 	vars: BTreeSet<Var>,
 	conjuncts: Vec<NodeId>,
 }
 
 /// A node that holds positively if `positive`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Signed {
 	id: NodeId,
 	positive: bool,
@@ -406,10 +409,14 @@ impl<'a> Simplifier<'a> {
 		})
 	}
 
-	/// `block` under `quantifier` after the rules and miniscoping, or `None` if
-	/// neither changed it.
+	/// `block` under `quantifier` after the rules, test points and miniscoping,
+	/// or `None` if none changed it.
 	fn block(&mut self, quantifier: Quantifier, block: &mut Block) -> Option<NodeId> {
-		let fired = self.rules(block, &mut Vec::new(), false);
+		let mut fired = self.rules(block, &mut Vec::new(), false);
+		if self.points(block) {
+			fired = true;
+		}
+
 		if let Some(scoped) = self.scope(quantifier, block) {
 			return Some(scoped);
 		}
@@ -551,7 +558,7 @@ impl<'a> Simplifier<'a> {
 				let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
 				let conjuncts =
 					self.rewritten(block, Some(index), var, &captured, |nodes, conjunct| {
-						nodes.substitute(conjunct, var, &term)
+						nodes.substitute(conjunct, var, &term, 1)
 					});
 
 				if let Some(conjuncts) = conjuncts {

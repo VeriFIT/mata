@@ -865,6 +865,59 @@ fn limit_inner_binders() -> Result<(), Error> {
 }
 
 #[test]
+fn test_points() -> Result<(), Error> {
+	// Each block goes by test points, so the atoms with the coefficient 2^16 are
+	// never built and this limit suffices.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
+	let large = 65_536;
+
+	// `exists x. 2^16*y + z <= x <= 2^16*y + 2 and x != 2^16*y + 1, 2^16*y + 2`
+	// is `z <= 0`.
+	let low = lia.compare(x, Cmp::Ge, large * y + z)?;
+	let high = lia.compare(x, Cmp::Le, large * y + 2)?;
+	let first = lia.compare(x, Cmp::Ne, large * y + 1)?;
+	let second = lia.compare(x, Cmp::Ne, large * y + 2)?;
+	let body = lia.and([low, high, first, second])?;
+	let some = lia.exists([x], body)?;
+	let expected = lia.compare(z, Cmp::Le, 0)?;
+	let equivalence = lia.iff(some, expected)?;
+	assert_eq!(lia.counterexample(equivalence, &options)?, Answer::Unsat);
+
+	// `exists x. 3x = 2^16*y`, written as two bounds, is `y = 0 (mod 3)`.
+	let below = lia.compare(3 * x, Cmp::Le, large * y)?;
+	let above = lia.compare(3 * x, Cmp::Ge, large * y)?;
+	let both = lia.and([below, above])?;
+	let some = lia.exists([x], both)?;
+	let multiple = lia.congruent(y, 0, 3)?;
+	let equivalence = lia.iff(some, multiple)?;
+	assert_eq!(lia.counterexample(equivalence, &options)?, Answer::Unsat);
+
+	// `forall x. x < 2^16*y or x = z` fails toward plus infinity.
+	let under = lia.compare(x, Cmp::Lt, large * y)?;
+	let equal = lia.compare(x, Cmp::Eq, z)?;
+	let either = lia.or([under, equal])?;
+	let every = lia.forall([x], either)?;
+	assert_eq!(lia.check(every, &options)?, Answer::Unsat);
+
+	// With x and w shifted by 2^16*y, `exists x, w. x >= 0 and x != 1 and
+	// x + 2 <= w <= z and w != 3` is `z >= 2`.
+	let x_low = lia.compare(x, Cmp::Ge, large * y)?;
+	let x_skip = lia.compare(x, Cmp::Ne, large * y + 1)?;
+	let w_low = lia.compare(w, Cmp::Ge, x + 2)?;
+	let w_high = lia.compare(w, Cmp::Le, large * y + z)?;
+	let w_skip = lia.compare(w, Cmp::Ne, large * y + 3)?;
+	let body = lia.and([x_low, x_skip, w_low, w_high, w_skip])?;
+	let some = lia.exists([x, w], body)?;
+	let expected = lia.compare(z, Cmp::Ge, 2)?;
+	let equivalence = lia.iff(some, expected)?;
+	assert_eq!(lia.counterexample(equivalence, &options)?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
 fn windowed_atoms() -> Result<(), Error> {
 	// `65535x + 65536y + 65537z` is `65536(x + y + z) + z - x`, which misses
 	// `65536*10 + 32768` with x, y and z in [0, 7]. The carries of the equation
@@ -2751,6 +2804,58 @@ fn random_limit_blocks() -> Result<(), Error> {
 #[ignore = "needs z3 on PATH"]
 fn random_limit_blocks_against_z3() -> Result<(), Error> {
 	against_z3(13, limit_block)
+}
+
+/// A universal or negated existential block over x3 on 2 to 4 comparisons of
+/// x3, with a coefficient up to 3 either way, and the free variables, in a
+/// conjunction or a disjunction of two, with a random formula over the free
+/// variables.
+fn point_block(rng: &mut StdRng) -> Tree {
+	let kinds = Kinds {
+		quantifiers: false,
+		divisions: false,
+		bools: false,
+	};
+
+	let mut parts: Vec<Tree> = (0..rng.random_range(2..=4))
+		.map(|_| {
+			let mut coefficients: Vec<i128> = (0..FREE).map(|_| rng.random_range(-2..=2)).collect();
+			coefficients.push(*[-3, -2, -1, 1, 2, 3].choose(rng).expect("coefficients"));
+
+			Tree::Compare(
+				coefficients,
+				*CMPS.choose(rng).expect("comparisons"),
+				rng.random_range(-4..=4),
+			)
+		})
+		.collect();
+
+	parts.push(Tree::random(rng, 1, START, kinds));
+
+	let body = if rng.random_bool(0.5) {
+		Tree::And(parts)
+	} else {
+		let rest = parts.split_off(rng.random_range(1..parts.len()));
+		Tree::Or(vec![Tree::And(parts), Tree::And(rest)])
+	};
+
+	if rng.random_bool(0.5) {
+		Tree::Forall(FREE, Box::new(body))
+	} else {
+		Tree::Not(Box::new(Tree::Exists(FREE, Box::new(body))))
+	}
+}
+
+#[test]
+fn random_point_blocks() -> Result<(), Error> {
+	against_enumeration(16, 40, point_block)
+}
+
+/// Random blocks that test points remove against z3 on `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_point_blocks_against_z3() -> Result<(), Error> {
+	against_z3(17, point_block)
 }
 
 /// A comparison with coefficients near 1000, or 0, on the first `ints`
