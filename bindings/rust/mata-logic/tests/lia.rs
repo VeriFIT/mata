@@ -1381,6 +1381,146 @@ fn joined_contexts() -> Result<(), Error> {
 }
 
 #[test]
+fn series_chain() -> Result<(), Error> {
+	// Each diamond gives `x_{i+1} <= a_i <= x_i` or `x_{i+1} <= b_i <= x_i`, so
+	// the chain falls. Series reduction collapses it, so this limit suffices.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let xs: Vec<IntVar> = (0..=8).map(|index| lia.int(format!("x{index}"))).collect();
+	let mut diamonds = Vec::new();
+
+	for (index, pair) in xs.windows(2).enumerate() {
+		let [top, bottom] = [pair[0], pair[1]];
+		let a = lia.int(format!("a{index}"));
+		let b = lia.int(format!("b{index}"));
+		let into_a = lia.compare(a, Cmp::Le, top)?;
+		let through_a = lia.compare(bottom, Cmp::Le, a)?;
+		let into_b = lia.compare(b, Cmp::Le, top)?;
+		let either = lia.or([through_a, into_b])?;
+		let through_b = lia.compare(bottom, Cmp::Le, b)?;
+		diamonds.extend([into_a, either, through_b]);
+	}
+
+	let chain = lia.and(diamonds)?;
+	let last = xs[xs.len() - 1];
+	let rising = lia.compare(last, Cmp::Gt, xs[0])?;
+	let both = lia.and([chain, rising])?;
+	assert_eq!(lia.check(both, &options)?, Answer::Unsat);
+
+	let level = lia.compare(last, Cmp::Eq, xs[0])?;
+	let both = lia.and([chain, level])?;
+	let found = model(lia.check(both, &options)?);
+	assert_eq!(found.get(last), found.get(xs[0]), "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn series_directions() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
+
+	// `exists x. x <= y and (x >= z or x > w)` is `y >= z or y > w`.
+	let bound = lia.compare(x, Cmp::Le, y)?;
+	let over_z = lia.compare(x, Cmp::Ge, z)?;
+	let over_w = lia.compare(x, Cmp::Gt, w)?;
+	let either = lia.or([over_z, over_w])?;
+	let body = lia.and([bound, either])?;
+	let raised = lia.exists([x], body)?;
+	let y_over_z = lia.compare(y, Cmp::Ge, z)?;
+	let y_over_w = lia.compare(y, Cmp::Gt, w)?;
+	let expected = lia.or([y_over_z, y_over_w])?;
+	let equivalence = lia.iff(raised, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	// `exists x. x >= y and (x <= z or 2x < w)` is `y <= z or 2y < w`.
+	let bound = lia.compare(x, Cmp::Ge, y)?;
+	let under_z = lia.compare(x, Cmp::Le, z)?;
+	let under_w = lia.compare(2 * x, Cmp::Lt, w)?;
+	let either = lia.or([under_z, under_w])?;
+	let body = lia.and([bound, either])?;
+	let lowered = lia.exists([x], body)?;
+	let y_under_z = lia.compare(y, Cmp::Le, z)?;
+	let y_under_w = lia.compare(2 * y, Cmp::Lt, w)?;
+	let expected = lia.or([y_under_z, y_under_w])?;
+	let equivalence = lia.iff(lowered, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	// `exists x. 2x <= y and (x >= z or x >= w)` is `2z <= y or 2w <= y`, as x
+	// cannot rise to y / 2.
+	let bound = lia.compare(2 * x, Cmp::Le, y)?;
+	let over_z = lia.compare(x, Cmp::Ge, z)?;
+	let over_w = lia.compare(x, Cmp::Ge, w)?;
+	let either = lia.or([over_z, over_w])?;
+	let body = lia.and([bound, either])?;
+	let halved = lia.exists([x], body)?;
+	let z_half = lia.compare(2 * z, Cmp::Le, y)?;
+	let w_half = lia.compare(2 * w, Cmp::Le, y)?;
+	let expected = lia.or([z_half, w_half])?;
+	let equivalence = lia.iff(halved, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	// `exists x. x <= y and not (x >= w and z >= 0)` holds at any low x.
+	let bound = lia.compare(x, Cmp::Le, y)?;
+	let over_w = lia.compare(x, Cmp::Ge, w)?;
+	let natural = lia.compare(z, Cmp::Ge, 0)?;
+	let both = lia.and([over_w, natural])?;
+	let neither = lia.not(both)?;
+	let body = lia.and([bound, neither])?;
+	let low = lia.exists([x], body)?;
+	assert_eq!(lia.counterexample(low, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
+fn series_both_polarities() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let bound = lia.compare(x, Cmp::Le, y)?;
+	let three = lia.compare(x, Cmp::Ge, 3)?;
+	let one = lia.compare(z, Cmp::Eq, 1)?;
+	let two = lia.compare(z, Cmp::Eq, 2)?;
+	let y_three = lia.compare(y, Cmp::Ge, 3)?;
+
+	// `exists x. x <= y and (x >= 3 <=> z = 1)` is `z != 1 or y >= 3`, as a
+	// low x takes the other side.
+	let sides = lia.iff(three, one)?;
+	let body = lia.and([bound, sides])?;
+	let some = lia.exists([x], body)?;
+	let expected = lia.implies(one, y_three)?;
+	let equivalence = lia.iff(some, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	// `exists x. x <= y and ite(x >= 3, z = 1, z = 2)` is
+	// `z = 2 or (z = 1 and y >= 3)`.
+	let choice = lia.ite(three, one, two)?;
+	let body = lia.and([bound, choice])?;
+	let some = lia.exists([x], body)?;
+	let high = lia.and([one, y_three])?;
+	let expected = lia.or([two, high])?;
+	let equivalence = lia.iff(some, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	Ok(())
+}
+
+#[test]
 fn equation_split() -> Result<(), Error> {
 	// `exists y. (y = x or y = x + 1) and y >= 10` splits on its equations and is
 	// x >= 9. Under a negation it stays an inner block.
@@ -3326,6 +3466,92 @@ fn random_windows() -> Result<(), Error> {
 #[ignore = "needs z3 on PATH"]
 fn random_windows_against_z3() -> Result<(), Error> {
 	against_z3(15, heavy_formula)
+}
+
+/// A block over x3 with a bound `x3 <= t` or `x3 >= t` and 1 to 3 more parts,
+/// each a comparison of x3 with the free variables, mostly one that gets truer
+/// as x3 moves one way, alone, negated, in a disjunction, in an iff or as the
+/// condition of an ite with random formulas over the free variables. Against
+/// enumeration x3 also gets the bounds -BOUND and BOUND, one of which may be
+/// the only bound that the parts do not get truer toward.
+fn series_block(rng: &mut StdRng) -> Tree {
+	let kinds = Kinds {
+		quantifiers: false,
+		divisions: false,
+		bools: false,
+	};
+	let free =
+		|rng: &mut StdRng| -> Vec<i128> { (0..FREE).map(|_| rng.random_range(-2..=2)).collect() };
+
+	let mut bound = free(rng);
+	bound.push(1);
+
+	let cmp = if rng.random_bool(0.5) {
+		Cmp::Le
+	} else {
+		Cmp::Ge
+	};
+
+	let up = rng.random_bool(0.5);
+	let mut conjuncts = vec![Tree::Compare(bound, cmp, rng.random_range(-3..=3))];
+
+	for _ in 0..rng.random_range(1..=3) {
+		let a = *[-3, -2, -1, 1, 2, 3].choose(rng).expect("coefficients");
+		let mut coefficients = free(rng);
+		coefficients.push(a);
+
+		// `a*x3 >= c` with `a > 0` gets truer as x3 rises.
+		let truer = if (a > 0) == up {
+			[Cmp::Ge, Cmp::Gt]
+		} else {
+			[Cmp::Le, Cmp::Lt]
+		};
+
+		let cmp = if rng.random_bool(0.8) {
+			*truer.choose(rng).expect("comparisons")
+		} else {
+			*CMPS.choose(rng).expect("comparisons")
+		};
+
+		let comparison = Tree::Compare(coefficients, cmp, rng.random_range(-4..=4));
+		let other = Box::new(Tree::random(rng, 1, START, kinds));
+
+		conjuncts.push(match rng.random_range(0..5) {
+			0 => comparison,
+			1 => Tree::Not(Box::new(Tree::And(vec![
+				Tree::Not(Box::new(comparison)),
+				*other,
+			]))),
+			2 => Tree::Or(vec![comparison, *other]),
+			3 => Tree::Iff(Box::new(comparison), other),
+			_ => Tree::Ite(
+				Box::new(comparison),
+				other,
+				Box::new(Tree::random(rng, 1, START, kinds)),
+			),
+		});
+	}
+
+	let body = Tree::And(conjuncts);
+
+	if rng.random_bool(0.5) {
+		Tree::Exists(FREE, Box::new(body))
+	} else {
+		Tree::Forall(FREE, Box::new(Tree::Not(Box::new(body))))
+	}
+}
+
+#[test]
+fn random_series_blocks() -> Result<(), Error> {
+	against_enumeration(22, 60, series_block)
+}
+
+/// Random blocks with a bound on their variable that series reduction may take
+/// against z3 on `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_series_blocks_against_z3() -> Result<(), Error> {
+	against_z3(23, series_block)
 }
 
 /// Random formulas with Bool variables and unbounded quantifiers against z3 on
