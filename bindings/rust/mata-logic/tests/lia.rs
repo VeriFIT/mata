@@ -4,7 +4,7 @@ use std::fmt;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use itertools::iproduct;
+use itertools::{iproduct, izip};
 use mata_lazy::Options;
 use mata_logic::Error;
 use mata_logic::lia::{
@@ -799,12 +799,12 @@ fn infinite_test_point() -> Result<(), Error> {
 	Ok(())
 }
 
-/// `forall k. k <= 2y or k >= 3y or k = 0 (mod 5)`, each k between 2y and 3y a
-/// multiple of 5, which is `y <= 2`.
-fn fives_between(lia: &mut Lia, k: IntVar, y: IntVar) -> Result<Expr, Error> {
+/// `forall k. k <= 2y or k >= 3y or k = 0 (mod m)`, each k between 2y and 3y a
+/// multiple of m, which is `y <= 2` for m = 5 and `y <= 1` for m = 7 or 9.
+fn multiples_between(lia: &mut Lia, k: IntVar, y: IntVar, m: u128) -> Result<Expr, Error> {
 	let low = lia.compare(k, Cmp::Le, 2 * y)?;
 	let high = lia.compare(k, Cmp::Ge, 3 * y)?;
-	let multiple = lia.congruent(k, 0, 5)?;
+	let multiple = lia.congruent(k, 0, m)?;
 	let outside = lia.or([low, high, multiple])?;
 
 	lia.forall([k], outside)
@@ -814,7 +814,7 @@ fn fives_between(lia: &mut Lia, k: IntVar, y: IntVar) -> Result<Expr, Error> {
 fn limit_blocks() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y, z, k] = ["x", "y", "z", "k"].map(|name| lia.int(name));
-	let every = fives_between(&mut lia, k, y)?;
+	let every = multiples_between(&mut lia, k, y, 5)?;
 
 	// `exists k. (k > x and forall k. psi) or (k > z and y < -5)` is
 	// `(forall k. psi) or y < -5`, where the inner k is another variable.
@@ -850,7 +850,7 @@ fn limit_inner_binders() -> Result<(), Error> {
 	// `x < 2`. The atoms of the inner block read j, so they have no limit in k.
 	let mut lia = Lia::new();
 	let [x, k, j] = ["x", "k", "j"].map(|name| lia.int(name));
-	let nested = fives_between(&mut lia, j, k)?;
+	let nested = multiples_between(&mut lia, j, k, 5)?;
 	let past_x = lia.compare(k, Cmp::Gt, x)?;
 	let both = lia.and([past_x, nested])?;
 	let some = lia.exists([k], both)?;
@@ -972,6 +972,45 @@ fn window_branches() -> Result<(), Error> {
 	let all = lia.and(bounds.into_iter().chain([choice]))?;
 	let found = model(lia.check(all, &Options::new())?);
 	assert_eq!([x, y].map(|var| found.get(var)), [Some(-2), Some(3)]);
+
+	Ok(())
+}
+
+#[test]
+fn disjunction_split() -> Result<(), Error> {
+	// The search splits the disjunction and queries each block on its own
+	// variable, which keeps the queries within this limit. One query of the
+	// disjunction over all three variables passes it.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let ints = ["x", "y", "z"].map(|name| lia.int(name));
+	let bound = ["k", "j", "i"].map(|name| lia.int(name));
+	let blocks = izip!([5, 7, 9], ints, bound)
+		.map(|(m, y, k)| multiples_between(&mut lia, k, y, m))
+		.collect::<Result<Vec<Expr>, Error>>()?;
+
+	let any = lia.or(blocks)?;
+	let large = ints
+		.iter()
+		.map(|&var| lia.compare(var, Cmp::Ge, 3))
+		.collect::<Result<Vec<Expr>, Error>>()?;
+
+	let all = lia.and(large.iter().copied().chain([any]))?;
+	assert_eq!(lia.check(all, &options)?, Answer::Unsat);
+
+	// One variable left free gets a value whose block holds.
+	for (free, largest) in [2, 1, 1].into_iter().enumerate() {
+		let others = large
+			.iter()
+			.enumerate()
+			.filter(|&(index, _)| index != free)
+			.map(|(_, &expr)| expr);
+
+		let query = lia.and(others.chain([any]))?;
+		let found = model(lia.check(query, &options)?);
+		let value = found.get(ints[free]).expect("a free variable");
+		assert!(value <= largest, "{found}");
+	}
 
 	Ok(())
 }
@@ -2856,6 +2895,51 @@ fn random_point_blocks() -> Result<(), Error> {
 #[ignore = "needs z3 on PATH"]
 fn random_point_blocks_against_z3() -> Result<(), Error> {
 	against_z3(17, point_block)
+}
+
+/// A random formula over the free variables and a disjunction of 2 or 3 blocks
+/// over x3, each on a random formula.
+fn disjunction_query(rng: &mut StdRng) -> Tree {
+	let free = Kinds {
+		quantifiers: false,
+		divisions: false,
+		bools: false,
+	};
+	let quantified = Kinds {
+		quantifiers: true,
+		..free
+	};
+
+	let inner = Scope {
+		ints: FREE + 1,
+		..START
+	};
+
+	let blocks = (0..rng.random_range(2..=3))
+		.map(|_| {
+			let body = Box::new(Tree::random(rng, 2, inner, quantified));
+
+			if rng.random_bool(0.5) {
+				Tree::Exists(FREE, body)
+			} else {
+				Tree::Forall(FREE, body)
+			}
+		})
+		.collect();
+
+	Tree::And(vec![Tree::random(rng, 2, START, free), Tree::Or(blocks)])
+}
+
+#[test]
+fn random_disjunction_queries() -> Result<(), Error> {
+	against_enumeration(18, 40, disjunction_query)
+}
+
+/// Random queries over a disjunction of blocks against z3 on `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_disjunction_queries_against_z3() -> Result<(), Error> {
+	against_z3(19, disjunction_query)
 }
 
 /// A comparison with coefficients near 1000, or 0, on the first `ints`
