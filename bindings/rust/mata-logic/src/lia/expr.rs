@@ -272,9 +272,17 @@ impl Nodes {
 		}
 	}
 
-	/// `root` with `term` for the free `var`, or `None` if an atom overflows or
-	/// gets too wide. No quantifier under `root` may bind a variable of `term`.
-	pub(crate) fn substitute(&mut self, root: NodeId, var: Var, term: &Linear) -> Option<NodeId> {
+	/// `root` with `term / divisor` for the free `var`, each atom that reads it
+	/// multiplied by `divisor`, or `None` if an atom overflows or gets too wide.
+	/// The `divisor` is positive, divides `term`, and is 1 if a congruence reads
+	/// `var`. No quantifier under `root` may bind a variable of `term`.
+	pub(crate) fn substitute(
+		&mut self,
+		root: NodeId,
+		var: Var,
+		term: &Linear,
+		divisor: i128,
+	) -> Option<NodeId> {
 		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
 
 		for id in self.post_order(root) {
@@ -286,9 +294,12 @@ impl Nodes {
 				Node::Atom(atom) if atom.coefficient(var) != 0 => {
 					let coefficient = atom.coefficient(var);
 					let relation = atom.relation();
-					let mut linear = atom.linear();
-					linear.terms.remove(&var);
-					let linear = linear.checked_add(&term.clone().checked_mul(coefficient)?)?;
+					let mut rest = atom.linear();
+					rest.terms.remove(&var);
+					let linear = rest
+						.checked_mul(divisor)?
+						.checked_add(&term.clone().checked_mul(coefficient)?)?;
+
 					if linear.terms.len() > MAX_ATOM_VARS {
 						return None;
 					}
@@ -471,7 +482,7 @@ impl Nodes {
 				return Some(self.replace(node, var, constant));
 			}
 
-			self.substitute(node, var, &Linear::from(value))
+			self.substitute(node, var, &Linear::from(value), 1)
 		})
 	}
 

@@ -32,13 +32,13 @@ use crate::lia::expr::{Node, NodeId, Nodes};
 
 /// The infinity that a variable goes to.
 #[derive(Clone, Copy)]
-enum Infinity {
+pub(super) enum Infinity {
 	Plus,
 	Minus,
 }
 
 impl Infinity {
-	fn sign(self) -> i128 {
+	pub(super) fn sign(self) -> i128 {
 		match self {
 			Infinity::Plus => 1,
 			Infinity::Minus => -1,
@@ -298,9 +298,10 @@ impl Simplifier<'_> {
 		false
 	}
 
-	/// `root` with each atom over the pure `var` replaced by its limit toward
-	/// `toward`.
-	fn at_limit(&mut self, root: NodeId, var: Var, toward: Infinity) -> NodeId {
+	/// `root` with each atom over `var` replaced by its limit toward `toward`.
+	/// Each such atom outside a block that binds `var` has a limit and reads no
+	/// variable bound under `root`.
+	pub(super) fn at_limit(&mut self, root: NodeId, var: Var, toward: Infinity) -> NodeId {
 		let limit = |_, atom: &Atom| atom_limit(atom, var, toward);
 		self.nodes.assume(root, limit, &BTreeSet::from([var]))
 	}

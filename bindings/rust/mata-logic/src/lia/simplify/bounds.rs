@@ -18,7 +18,7 @@ use rustc_hash::FxHashMap;
 
 use super::{Block, Recipe, Simplifier, eval};
 use crate::Var;
-use crate::lia::atom::{MAX_ATOM_VARS, Relation};
+use crate::lia::atom::{Atom, MAX_ATOM_VARS, Relation};
 use crate::lia::expr::{Node, NodeId};
 use crate::lia::linear::Linear;
 
@@ -27,9 +27,9 @@ const MAX_PAIRS: usize = 16;
 
 /// `coefficient*var >= rest` for a lower bound and `coefficient*var <= rest` for
 /// an upper one, with a positive coefficient.
-struct Bound {
-	coefficient: i128,
-	rest: Linear,
+pub(super) struct Bound {
+	pub(super) coefficient: i128,
+	pub(super) rest: Linear,
 }
 
 /// The bounds of a variable that a rule removed, and the step that keeps its
@@ -57,6 +57,23 @@ struct Readers {
 	lowers: Vec<Bound>,
 	uppers: Vec<Bound>,
 	modulus: Option<i128>,
+}
+
+impl Bound {
+	/// `atom`, an inequality or an equation that reads `var`, as a bound on
+	/// `var`, or `None` on overflow.
+	pub(super) fn new(atom: &Atom, var: Var) -> Option<Bound> {
+		// `k*var + rest <= 0` is `k*var <= -rest` for a positive k and
+		// `-k*var >= rest` otherwise.
+		let coefficient = atom.coefficient(var);
+		let mut rest = atom.linear();
+		rest.terms.remove(&var);
+
+		Some(Bound {
+			coefficient: coefficient.checked_abs()?,
+			rest: rest.checked_mul(-coefficient.signum())?,
+		})
+	}
 }
 
 impl Bounds {
@@ -220,23 +237,13 @@ impl Simplifier<'_> {
 
 			match atom.relation() {
 				Relation::Le => {
-					// `k*var + rest <= 0` is `k*var <= -rest` for a positive k
-					// and `-k*var >= rest` otherwise.
-					let coefficient = atom.coefficient(var);
-					let mut rest = atom.linear();
-					rest.terms.remove(&var);
+					let bound = Bound::new(atom, var)?;
 					readers.inequalities.push(index);
 
-					if coefficient > 0 {
-						readers.uppers.push(Bound {
-							coefficient,
-							rest: rest.checked_mul(-1)?,
-						});
+					if atom.coefficient(var) > 0 {
+						readers.uppers.push(bound);
 					} else {
-						readers.lowers.push(Bound {
-							coefficient: -coefficient,
-							rest,
-						});
+						readers.lowers.push(bound);
 					}
 				}
 				Relation::Cong(modulus) | Relation::Incong(modulus)
