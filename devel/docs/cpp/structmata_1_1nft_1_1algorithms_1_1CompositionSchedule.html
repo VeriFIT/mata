@@ -137,7 +137,7 @@ Public Attributes</h2></td></tr>
 <p>The aligned levels come in blocks, one per synchronization level and one after the last: the levels only <code>lhs</code> reads, then the levels only <code>rhs</code> reads, then the synchronization level, which the last block lacks. The result of the composition has the aligned levels in this order, without the synchronization levels when they are projected out. Example: </p><pre class="fragment">           LHS                         |                    RHS
 </pre><p> -----------------------------------------&mdash;+------------------------------------------&mdash; num_of_levels = 5 | num_of_levels = 4 sync_levels = { 2, 4 } | sync_levels = { 1, 2 } -----------------------------------------&mdash;+------------------------------------------&mdash; positions: lhs 0, lhs 1, rhs 0, sync (2, 1), lhs 3, sync (4, 2), rhs 3 <a class="el" href="#aa9d6854655b755d2b476ec6573721f38" title="The mask of the aligned levels insert_levels() inserts into lhs: those only rhs reads.">lhs_new_levels_mask()</a> = { 0, 0, 1, 0, 0, 0, 1 }, <a class="el" href="#a00eb7c927c8d522de50058def7a8d0ad" title="The mask of the aligned levels insert_levels() inserts into rhs: those only lhs reads.">rhs_new_levels_mask()</a> = { 1, 1, 0, 0, 1, 0, 0 } </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_2algorithms_8hh_source.html#l00288">288</a> of file <a class="el" href="nft_2algorithms_8hh_source.html">algorithms.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_2algorithms_8hh_source.html#l00289">289</a> of file <a class="el" href="nft_2algorithms_8hh_source.html">algorithms.hh</a>.</p>
 </div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Member Enumeration Documentation</h2>
 <a id="aea97c1c205c073f8c463bf6a8574130d" name="aea97c1c205c073f8c463bf6a8574130d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aea97c1c205c073f8c463bf6a8574130d">&#9670;&#160;</a></span>Owner</h2>
@@ -169,7 +169,7 @@ Public Attributes</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="nft_2algorithms_8hh_source.html#l00290">290</a> of file <a class="el" href="nft_2algorithms_8hh_source.html">algorithms.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_2algorithms_8hh_source.html#l00291">291</a> of file <a class="el" href="nft_2algorithms_8hh_source.html">algorithms.hh</a>.</p>
 
 </div>
 </div>
@@ -280,7 +280,7 @@ Public Attributes</h2></td></tr>
 
 <p>The aligned levels, in the order of the result levels. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_2algorithms_8hh_source.html#l00307">307</a> of file <a class="el" href="nft_2algorithms_8hh_source.html">algorithms.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_2algorithms_8hh_source.html#l00308">308</a> of file <a class="el" href="nft_2algorithms_8hh_source.html">algorithms.hh</a>.</p>
 
 </div>
 </div>
