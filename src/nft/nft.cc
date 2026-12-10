@@ -294,7 +294,7 @@ void Nft::print_to_dot(
 				target_symbols.emplace_back(target, move.symbol);
 			}
 		}
-		std::sort(target_symbols.begin(), target_symbols.end());
+		std::ranges::sort(target_symbols);
 		for (auto move_it{target_symbols.begin()}; move_it != target_symbols.end();) {
 			// One edge per target, over the sorted symbols leading to it.
 			const State target{move_it->first};
