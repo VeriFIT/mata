@@ -212,15 +212,15 @@ Nft random_post_nft(
 
 std::vector<Word> random_level_words(std::mt19937& rng, const size_t num_of_levels, const size_t max_length) {
 	std::vector<Word> words(num_of_levels);
-	// Literal EPSILON markers exercise independent consumption on the links of a jump.
-	if (draw(rng, 2) == 0) {
-		Word& word{words[draw(rng, num_of_levels)]};
-		if (!word.empty()) { word[draw(rng, word.size())] = EPSILON; }
-	}
 	for (Word& word : words) {
 		for (size_t length{draw(rng, max_length + 1)}; word.size() < length;) {
 			word.push_back(static_cast<Symbol>(draw(rng, 3)));
 		}
+	}
+	// Literal EPSILON markers exercise independent consumption on the links of a jump.
+	if (draw(rng, 2) == 0) {
+		Word& word{words[draw(rng, num_of_levels)]};
+		if (!word.empty()) { word[draw(rng, word.size())] = EPSILON; }
 	}
 	return words;
 }
@@ -804,6 +804,17 @@ TEST_CASE("mata::nft::Nft literal EPSILON markers in per-tape words") {
 			CHECK(unwound.is_in_lang_by_levels(words, false, JumpMode::NoJump, false) == expected);
 			CHECK(unwound.read_word_by_levels(words, JumpMode::NoJump).contains(unwound_qf) == expected);
 		}
+	}
+
+	SECTION("interned positions preserve multiple consumed markers") {
+		Nft n{Nft::with_levels({33, {0, 2, 0}}, 3, {0}, {2})};
+		n.delta.add(0, EPSILON, 1);
+		n.delta.add(1, a, 2);
+		std::vector<Word> words(33, Word{a});
+		words[0] = Word{EPSILON};
+		words[1] = Word{EPSILON};
+		CHECK(n.is_in_lang_by_levels(words));
+		CHECK(n.read_word_by_levels(words).contains(2));
 	}
 }
 

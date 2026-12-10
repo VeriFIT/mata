@@ -1058,9 +1058,9 @@ class InternedPositions {
 		tuple.assign(block, block + static_cast<std::ptrdiff_t>(width_));
 	}
 
-	/// The id of configuration @p id, whose positions are @p tuple, with the used levels [first, last) advanced.
-	uint32_t advance(const uint32_t /*id*/, const Tuple& tuple, const size_t first, const size_t last) {
-		scratch_.assign(tuple.begin(), tuple.end());
+	/// The id of configuration @p id, with the used levels [first, last) advanced.
+	uint32_t advance(const uint32_t id, const Tuple& /*tuple*/, const size_t first, const size_t last) {
+		decode(id, scratch_);
 		for (size_t used{first}; used < last; ++used) { ++scratch_[used]; }
 		return intern(scratch_);
 	}
