@@ -21,6 +21,7 @@
 //! - Assumption. Each atom conjunct is assumed true in the other conjuncts;
 //!   `a and not a` is false.
 //! - Intervals, in [`intervals`], with implication, in [`imply`].
+//! - LP bounds, in [`lp`].
 //!
 //! Then the Ints of an inner block go by test points if all of them do, in
 //! [`points`], and the block is miniscoped, in [`scope`]. The top block gets
@@ -37,6 +38,7 @@ mod bounds;
 mod imply;
 mod intervals;
 mod limit;
+mod lp;
 mod points;
 mod scope;
 
@@ -51,7 +53,7 @@ use self::limit::Limit;
 use super::atom::{Atom, Modulus, Relation, nearest};
 use super::expr::{Node, NodeId, Nodes, Occurrence, Quantifier};
 use super::linear::Linear;
-use crate::Var;
+use crate::{MAX_DEPTH, Var};
 
 /// How to compute the values of variables that a rule removed from the top block.
 pub(crate) enum Recipe {
@@ -519,6 +521,11 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
+			if self.lp(block) {
+				fired = true;
+				continue;
+			}
+
 			return fired;
 		}
 	}
@@ -879,6 +886,15 @@ impl<'a> Simplifier<'a> {
 			.copied()
 			.filter(|&var| !self.nodes.is_bool(var))
 			.collect()
+	}
+
+	/// Whether a conjunct of `block` is deeper than [`MAX_DEPTH`], which the
+	/// rules that recurse skip, like the builder.
+	fn is_deep(&self, block: &Block) -> bool {
+		block
+			.conjuncts
+			.iter()
+			.any(|&id| self.nodes.depth(id) > MAX_DEPTH)
 	}
 }
 

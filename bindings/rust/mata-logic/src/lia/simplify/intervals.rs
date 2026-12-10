@@ -27,7 +27,7 @@
 //! light atoms give intervals, so no window rests on another.
 //!
 //! The rules recurse, so like the builder they skip a block with a conjunct
-//! deeper than [`MAX_DEPTH`].
+//! deeper than [`MAX_DEPTH`](crate::MAX_DEPTH).
 
 use std::collections::BTreeMap;
 
@@ -35,10 +35,10 @@ use num_integer::{div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Block, Signed, Simplifier, extended};
+use crate::Var;
 use crate::lia::atom::{Atom, Interval, Relation, nearest};
 use crate::lia::expr::{Node, NodeId};
 use crate::lia::linear::Linear;
-use crate::{MAX_DEPTH, Var};
 
 /// The most equations a congruence becomes.
 pub(super) const MAX_VALUES: usize = 4;
@@ -213,11 +213,7 @@ impl Simplifier<'_> {
 			return false;
 		}
 
-		if block
-			.conjuncts
-			.iter()
-			.any(|&id| self.nodes.depth(id) > MAX_DEPTH)
-		{
+		if self.is_deep(block) {
 			return false;
 		}
 
@@ -251,10 +247,7 @@ impl Simplifier<'_> {
 
 		for &id in &conjuncts {
 			// The atoms that give the intervals stay.
-			let kept = matches!(&self.nodes[id], Node::Atom(atom)
-				if matches!(atom.relation(), Relation::Le | Relation::Eq));
-
-			let node = if kept {
+			let node = if is_constraint(&self.nodes[id]) {
 				id
 			} else {
 				self.under(id, &context, memo)
@@ -487,65 +480,62 @@ impl Simplifier<'_> {
 			}
 			Relation::Eq => (fixed || below || above).then_some(fixed),
 			Relation::Ne => (fixed || below || above).then_some(!fixed),
-			Relation::Cong(modulus) => {
-				return self.linearized(id, modulus.get(), intervals).unwrap_or(id);
-			}
-			// An incongruence has the terms and the constant of its negation.
-			Relation::Incong(modulus) => {
-				return self
-					.linearized(id, modulus.get(), intervals)
-					.map_or(id, |congruence| self.nodes.not(congruence));
+			Relation::Cong(modulus) | Relation::Incong(modulus) => {
+				let range = intervals.range(nearest_terms(atom, modulus.get()));
+				return self.linearized(id, range).unwrap_or(id);
 			}
 		};
 
 		value.map_or(id, |value| self.nodes.constant(value))
 	}
 
-	/// The congruence modulo `modulus` of the terms and the constant of the atom
-	/// `id`, as a disjunction of equations where `intervals` hold, or `None` if
-	/// it stays.
-	fn linearized(&mut self, id: NodeId, modulus: i128, intervals: &Intervals) -> Option<NodeId> {
+	/// The congruence `id` as a disjunction of equations, or the incongruence
+	/// `id` as its negation, where its [nearest terms](nearest_terms) sum to a
+	/// value in `range`, or `None` if it stays.
+	pub(super) fn linearized(&mut self, id: NodeId, range: Interval) -> Option<NodeId> {
 		let Node::Atom(atom) = &self.nodes[id] else {
 			return None;
 		};
 
-		let terms: BTreeMap<Var, i128> = atom
-			.terms()
-			.map(|(var, coefficient)| (var, nearest(coefficient, modulus)))
-			.collect();
+		// An incongruence has the terms and the constant of its negation.
+		let (modulus, holds) = match atom.relation() {
+			Relation::Cong(modulus) => (modulus.get(), true),
+			Relation::Incong(modulus) => (modulus.get(), false),
+			Relation::Eq | Relation::Ne | Relation::Le => return None,
+		};
 
+		let terms: BTreeMap<Var, i128> = nearest_terms(atom, modulus).collect();
 		let target = atom.constant();
-		let sum = intervals.range(terms.iter().map(|(&var, &coefficient)| (var, coefficient)));
-		let low = sum.low?;
-		let high = sum.high?;
+		let low = range.low?;
+		let high = range.high?;
 		let first = low.checked_add(target.checked_sub(low)?.rem_euclid(modulus))?;
 
-		if first > high {
-			return Some(self.nodes.constant(false));
-		}
+		let congruence = if first > high {
+			self.nodes.constant(false)
+		} else if low == high {
+			self.nodes.constant(true)
+		} else {
+			let count = high.checked_sub(first)? / modulus + 1;
+			if count > MAX_VALUES as i128 || (count > 1 && odd_part(modulus) < MIN_ODD) {
+				return None;
+			}
 
-		if low == high {
-			return Some(self.nodes.constant(true));
-		}
+			let equations = (0..count)
+				.map(|step| {
+					// `step*modulus` is at most `high - first`.
+					let linear = Linear {
+						terms: terms.clone(),
+						constant: (first + step * modulus).checked_neg()?,
+					};
 
-		let count = high.checked_sub(first)? / modulus + 1;
-		if count > MAX_VALUES as i128 || (count > 1 && odd_part(modulus) < MIN_ODD) {
-			return None;
-		}
+					self.nodes.atom(&linear, Relation::Eq)
+				})
+				.collect::<Option<Vec<NodeId>>>()?;
 
-		let equations = (0..count)
-			.map(|step| {
-				// `step*modulus` is at most `high - first`.
-				let linear = Linear {
-					terms: terms.clone(),
-					constant: (first + step * modulus).checked_neg()?,
-				};
+			self.nodes.or(equations)
+		};
 
-				self.nodes.atom(&linear, Relation::Eq)
-			})
-			.collect::<Option<Vec<NodeId>>>()?;
-
-		Some(self.nodes.or(equations))
+		Some(self.nodes.equal_to(congruence, holds))
 	}
 
 	/// Reduces the congruences among `conjuncts` by each other while that drops
@@ -675,7 +665,7 @@ impl Simplifier<'_> {
 			if !occurrences.up
 				&& let Some(top) = cut.high.checked_add(occurrences.period)
 				&& interval.high.is_none_or(|high| high > top)
-				&& let Some(linear) = at_most(var, top)
+				&& let Some(linear) = minus(var, top)
 			{
 				added.extend(self.nodes.atom(&linear, Relation::Le));
 			}
@@ -811,8 +801,20 @@ impl Occurrences {
 	}
 }
 
-/// `var - value <= 0`, or `None` if `-value` overflows.
-fn at_most(var: Var, value: i128) -> Option<Linear> {
+/// Whether `node` is a `<=` or `=` atom, one that gives intervals.
+pub(super) fn is_constraint(node: &Node) -> bool {
+	matches!(node, Node::Atom(atom) if matches!(atom.relation(), Relation::Le | Relation::Eq))
+}
+
+/// The terms of `atom` with their coefficients taken modulo `modulus` closest
+/// to 0.
+pub(super) fn nearest_terms(atom: &Atom, modulus: i128) -> impl Iterator<Item = (Var, i128)> {
+	atom.terms()
+		.map(move |(var, coefficient)| (var, nearest(coefficient, modulus)))
+}
+
+/// `var - value`, or `None` if `-value` overflows.
+pub(super) fn minus(var: Var, value: i128) -> Option<Linear> {
 	Some(Linear {
 		terms: [(var, 1)].into(),
 		constant: value.checked_neg()?,
