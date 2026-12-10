@@ -2036,6 +2036,20 @@ TEST_CASE("mata::nft naive inclusion reconstructs the counterexample in the smal
 	CHECK(word.word == cex.word);
 }
 
+TEST_CASE("mata::nft naive inclusion preserves a separating witness label") {
+	Nft smaller{Nft::with_levels(1, 2, {0}, {1})};
+	smaller.delta.add(0, 'a', 1);
+	smaller.delta.add(0, 'b', 1);
+	Nft bigger{Nft::with_levels(1, 2, {0}, {1})};
+	bigger.delta.add(0, 'a', 1);
+
+	Run cex;
+	REQUIRE_FALSE(algorithms::is_included_naive(smaller, bigger, nullptr, &cex));
+	CHECK(cex.word == Word{'b'});
+	CHECK(smaller.is_in_lang(cex));
+	CHECK(!bigger.is_in_lang(cex));
+}
+
 TEST_CASE("mata::nft naive inclusion keeps DONT_CARE distinct from a synthesized EPSILON") {
 	// The bigger transducer carries a DONT_CARE letter and one unreachable EPSILON loop; with EPSILON added to the
 	//  complement alphabet, make_complete() would synthesize an EPSILON move on every state that misses it. The

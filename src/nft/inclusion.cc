@@ -663,7 +663,11 @@ bool algorithms::is_included_naive(
 		auto [word, found]{smaller.get_word_for_path(smaller_cex)};
 		if (found) {
 			smaller_cex.word = std::move(word.word);
-			*cex = std::move(smaller_cex);
+			// The first matching smaller transition need not carry the product's separating label.
+			if (smaller.is_in_lang(smaller_cex, false, jump_mode) &&
+				!bigger.is_in_lang(smaller_cex, false, jump_mode)) {
+				*cex = std::move(smaller_cex);
+			}
 		}
 	}
 	return result;
