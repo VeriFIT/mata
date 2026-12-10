@@ -579,9 +579,22 @@ void check_simulation(const unsigned seed) {
 	CHECK(block_projection == projection);
 }
 
-/// reduce_simulation() gives the quotient by the simulation the engine computes, with the same numbering, on a
-///  random NFA of up to 300 states: rows of one to four bit words, and the engine from 257 states on (seeds 255 and
-///  256 give 256 and 257 states).
+/// Simulation reduction gives the engine's exact quotient, including the numbering of its states.
+size_t check_reduction_against_engine(const Nfa& nfa) {
+	const Simlib::Util::BinaryRelation relation{algorithms::compute_relation(nfa)};
+	std::vector<size_t> projection;
+	relation.get_symmetric_quotient_projection(projection);
+	StateRenaming expected_renaming;
+	const Nfa expected{algorithms::quotient_by_simulation(nfa, relation, projection, nullptr, &expected_renaming)};
+	StateRenaming renaming;
+	const Nfa reduced{algorithms::reduce_simulation(nfa, renaming)};
+	CHECK(reduced.is_identical(expected));
+	CHECK(reduced.num_of_states() == expected.num_of_states());
+	CHECK(renaming == expected_renaming);
+	return reduced.num_of_states();
+}
+
+/// Random NFAs up to 300 states, including dense automata on both sides of 256 states.
 void check_reduction(const unsigned seed) {
 	std::mt19937 rng{seed};
 	const size_t num_of_states{1 + seed % 300};
@@ -599,17 +612,36 @@ void check_reduction(const unsigned seed) {
 	}
 	INFO(describe(seed, nfa));
 
-	const Simlib::Util::BinaryRelation relation{algorithms::compute_relation(nfa)};
-	std::vector<size_t> projection;
-	relation.get_symmetric_quotient_projection(projection);
-	StateRenaming expected_renaming;
-	const Nfa expected{algorithms::quotient_by_simulation(nfa, relation, projection, nullptr, &expected_renaming)};
-	StateRenaming renaming;
-	const Nfa reduced{algorithms::reduce_simulation(nfa, renaming)};
-	CHECK(reduced.delta == expected.delta);
-	CHECK(reduced.initial == expected.initial);
-	CHECK(reduced.final == expected.final);
-	CHECK(renaming == expected_renaming);
+	check_reduction_against_engine(nfa);
+}
+
+/// Two mutually simulating copies with distinct posts and a shared high-in-degree target.
+Nfa random_sparse_nfa(std::mt19937& rng, const mata::nfa::State half, const Symbol num_of_symbols) {
+	const mata::nfa::State dead{2 * half};
+	Nfa nfa{static_cast<size_t>(dead) + 1};
+	const auto add = [&](const mata::nfa::State source, const Symbol symbol, const mata::nfa::State target) {
+		nfa.delta.add(source, symbol, target);
+		nfa.delta.add(half + source, symbol, draw(rng, 2) == 0 ? target : half + target);
+	};
+	for (mata::nfa::State source{0}; source < half; ++source) {
+		const mata::nfa::State next{(source + 1) % half};
+		nfa.delta.add(source, 0, next);
+		nfa.delta.add(half + source, 0, half + next);
+		const auto symbol{static_cast<Symbol>(1 + draw(rng, num_of_symbols - 1))};
+		const auto target{static_cast<mata::nfa::State>(draw(rng, half))};
+		add(source, symbol, target);
+		if (draw(rng, 5) == 0) { add(source, 1, 0); }
+		if (draw(rng, 6) == 0) {
+			nfa.final.insert(source);
+			nfa.final.insert(half + source);
+		}
+	}
+	nfa.initial.insert(0);
+	nfa.initial.insert(half);
+	add(0, 1, 0);
+	add(0, 1, 1);
+	nfa.delta.add(0, 1, dead); // A dominated transition present in only one copy.
+	return nfa;
 }
 
 /// The lazy emptiness agrees with the materialized product, and every nonempty answer carries a witness that
@@ -1073,4 +1105,18 @@ TEST_CASE("mata::nfa differential: member concatenation connects every final to 
 
 TEST_CASE("mata::nfa differential: the reduction is the quotient by the simulation", "[differential]") {
 	for (unsigned seed{0}; seed < 400; ++seed) { check_reduction(seed); }
+}
+
+TEST_CASE(
+	"mata::nfa differential: the reduction of large sparse automata is the quotient by the simulation", "[differential]"
+) {
+	std::mt19937 rng{18};
+	for (const auto half :
+		 {mata::nfa::State{128}, mata::nfa::State{256}, mata::nfa::State{1'023}, mata::nfa::State{1'024}}) {
+		for (const Symbol num_of_symbols : {Symbol{4}, Symbol{41}}) {
+			CAPTURE(half, num_of_symbols);
+			const Nfa nfa{random_sparse_nfa(rng, half, num_of_symbols)};
+			CHECK(check_reduction_against_engine(nfa) < nfa.num_of_states());
+		}
+	}
 }
