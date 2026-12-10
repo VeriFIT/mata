@@ -305,6 +305,40 @@ TEST_CASE("mata::utils::SynchronizedUniversalIterator against a brute-force inte
 	}
 }
 
+TEST_CASE("mata::utils::SynchronizedUniversalIterator skips long runs of unmatched values") {
+	// A narrow input against a wide one: matches at the ends, at powers of two and just next to them, so that skipping
+	//  over the wide input lands on, before and after every probe of its search.
+	std::vector<int> wide(1'000);
+	for (int i{0}; i < 1'000; ++i) { wide[static_cast<size_t>(i)] = 2 * i; }
+	for (const std::vector<int>& narrow : std::vector<std::vector<int>>{
+			 {0},
+			 {1'998},
+			 {1'999},
+			 {-1},
+			 {2, 4, 8, 16, 32, 64, 128, 256, 512, 1'024},
+			 {3, 5, 9, 17, 33, 65, 129, 257},
+			 {30, 31, 62, 63, 126, 127, 254, 255, 510, 511, 1'022, 1'023, 1'996, 1'998},
+			 {1, 1'997}
+		 }) {
+		for (const bool narrow_first : {true, false}) {
+			INFO("narrow first " << narrow_first);
+			std::vector<int> expected{};
+			std::ranges::set_intersection(narrow, wide, std::back_inserter(expected));
+			SynchronizedUniversalIterator<std::vector<int>::const_iterator> sync_iterator;
+			push_back(sync_iterator, narrow_first ? narrow : wide);
+			push_back(sync_iterator, narrow_first ? wide : narrow);
+			std::vector<int> synchronizations{};
+			while (sync_iterator.advance()) {
+				const auto& current{sync_iterator.get_current()};
+				REQUIRE(*current[0] == *current[1]);
+				synchronizations.push_back(*current[0]);
+				REQUIRE(synchronizations.size() <= expected.size());
+			}
+			CHECK(synchronizations == expected);
+		}
+	}
+}
+
 TEST_CASE("mata::utils::SynchronizedExistentialIterator against a brute-force merge (randomized)") {
 	for (unsigned seed{0}; seed < 300; ++seed) {
 		std::mt19937 rng{seed};

@@ -80,7 +80,11 @@ Levels& Levels::operator=(std::vector<Level>&& levels) {
 
 Levels& Levels::set(const State state, const Level level) {
 	MATA_ASSERT(level < num_of_levels, "Levels::set: level is out of range of the set number of levels.");
-	if (size() <= state) { resize(nfa::num_of_states_for(state), DEFAULT_LEVEL); }
+	if (state == size()) {
+		push_back(level);
+		return *this;
+	}
+	if (size() < state) { resize(nfa::num_of_states_for(state), DEFAULT_LEVEL); }
 	(*this)[state] = level;
 	return *this;
 }
