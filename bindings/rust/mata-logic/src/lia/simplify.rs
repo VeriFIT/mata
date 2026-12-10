@@ -46,7 +46,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use self::bounds::Bounds;
 use self::limit::Limit;
-use super::atom::{Atom, Modulus, Relation};
+use super::atom::{Atom, Modulus, Relation, nearest};
 use super::expr::{Node, NodeId, Nodes, Occurrence, Quantifier};
 use super::linear::Linear;
 use crate::Var;
@@ -133,6 +133,11 @@ pub(crate) fn top(nodes: &mut Nodes, conjuncts: &[NodeId], vars: &[Var]) -> Simp
 	};
 
 	Simplified { conjuncts, recipes }
+}
+
+/// `conjuncts` with a window on each heavy atom, for a query.
+pub(crate) fn windowed(nodes: &mut Nodes, conjuncts: &[NodeId]) -> Vec<NodeId> {
+	Simplifier::new(nodes).windowed(conjuncts)
 }
 
 /// Adds the variables that `recipes` removed to `values`, which holds the rest.
@@ -318,12 +323,6 @@ fn extended(a: i128, b: i128) -> Option<Bezout> {
 	}
 
 	Some(previous)
-}
-
-/// The representative of `a` modulo `m` closest to 0.
-fn nearest(a: i128, m: i128) -> i128 {
-	let a = a.rem_euclid(m);
-	if a > m - a { a - m } else { a }
 }
 
 impl<'a> Simplifier<'a> {

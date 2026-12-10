@@ -865,6 +865,65 @@ fn limit_inner_binders() -> Result<(), Error> {
 }
 
 #[test]
+fn windowed_atoms() -> Result<(), Error> {
+	// `65535x + 65536y + 65537z` is `65536(x + y + z) + z - x`, which misses
+	// `65536*10 + 32768` with x, y and z in [0, 7]. The carries of the equation
+	// without a window take more states than the limit.
+	let options = Options::new().max_states(100);
+	let mut lia = Lia::new();
+	let vars = ["x", "y", "z"].map(|name| lia.int(name));
+	let mut bounds = Vec::new();
+
+	for var in vars {
+		bounds.push(lia.compare(var, Cmp::Ge, 0)?);
+		bounds.push(lia.compare(var, Cmp::Le, 7)?);
+	}
+
+	let [x, y, z] = vars;
+	let sum = 65_535 * x + 65_536 * y + 65_537 * z;
+	let missed = lia.compare(sum.clone(), Cmp::Eq, 65_536 * 10 + 32_768)?;
+	let all = lia.and(bounds.iter().copied().chain([missed]))?;
+	assert_eq!(lia.check(all, &options)?, Answer::Unsat);
+
+	let hit = lia.compare(sum, Cmp::Eq, 65_536 * 10 + 3)?;
+	let all = lia.and(bounds.into_iter().chain([hit]))?;
+	let found = model(lia.check(all, &Options::new().max_states(10_000))?);
+	let [x, y, z] = vars.map(|var| found.get(var).expect("a free variable"));
+	assert!(
+		[x, y, z].iter().all(|value| (0..=7).contains(value))
+			&& 65_535 * x + 65_536 * y + 65_537 * z == 65_536 * 10 + 3,
+		"{found}"
+	);
+
+	Ok(())
+}
+
+#[test]
+fn window_branches() -> Result<(), Error> {
+	// `1000x + 1001y` is `1000(x + y) + y`, at `x + y = 1` 1003 only at
+	// `(-2, 3)` and 1002 only at `(-1, 2)`, so only the first branch holds.
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let mut bounds = Vec::new();
+
+	for var in [x, y] {
+		bounds.push(lia.compare(var, Cmp::Ge, -3)?);
+		bounds.push(lia.compare(var, Cmp::Le, 3)?);
+	}
+
+	let sum = 1000 * x + 1001 * y;
+	let first = lia.compare(sum.clone(), Cmp::Eq, 1003)?;
+	let second = lia.compare(sum, Cmp::Eq, 1002)?;
+	let condition = lia.compare(x, Cmp::Le, 0)?;
+	let choice = lia.ite(condition, first, second)?;
+	let all = lia.and(bounds.into_iter().chain([choice]))?;
+	let found = model(lia.check(all, &Options::new())?);
+	assert_eq!([x, y].map(|var| found.get(var)), [Some(-2), Some(3)]);
+
+	Ok(())
+}
+
+#[test]
 fn assumed_literals() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
@@ -2692,6 +2751,116 @@ fn random_limit_blocks() -> Result<(), Error> {
 #[ignore = "needs z3 on PATH"]
 fn random_limit_blocks_against_z3() -> Result<(), Error> {
 	against_z3(13, limit_block)
+}
+
+/// A comparison with coefficients near 1000, or 0, on the first `ints`
+/// variables, heavy with two of them, and a constant near its sum at a point in
+/// -BOUND..=BOUND.
+fn heavy(rng: &mut StdRng, ints: usize) -> Tree {
+	let coefficients: Vec<i128> = (0..ints)
+		.map(|_| {
+			let sign = if rng.random_bool(0.5) { 1 } else { -1 };
+
+			if rng.random_bool(0.7) {
+				sign * rng.random_range(990..=1010)
+			} else {
+				0
+			}
+		})
+		.collect();
+
+	let sum: i128 = coefficients
+		.iter()
+		.map(|a| a * rng.random_range(-BOUND..=BOUND))
+		.sum();
+
+	Tree::Compare(
+		coefficients,
+		*CMPS.choose(rng).expect("comparisons"),
+		sum + rng.random_range(-1..=1),
+	)
+}
+
+/// The light bound `x_index cmp constant`.
+fn bound(index: usize, cmp: Cmp, constant: i128) -> Tree {
+	let mut coefficients = vec![0; index + 1];
+	coefficients[index] = 1;
+
+	Tree::Compare(coefficients, cmp, constant)
+}
+
+/// Each free variable between light bounds in -BOUND..=BOUND, and two heavy
+/// comparisons in a conjunction, in the branches of an ite on a bound, in a
+/// block over x3, or in a disjunction in a block that binds a free variable
+/// again.
+fn heavy_formula(rng: &mut StdRng) -> Tree {
+	let mut conjuncts = Vec::new();
+
+	for index in 0..FREE {
+		conjuncts.push(bound(index, Cmp::Ge, rng.random_range(-BOUND..=0)));
+		conjuncts.push(bound(index, Cmp::Le, rng.random_range(0..=BOUND)));
+	}
+
+	let universal = rng.random_bool(0.5);
+	let block = |var, body| {
+		if universal {
+			Tree::Forall(var, Box::new(body))
+		} else {
+			Tree::Exists(var, Box::new(body))
+		}
+	};
+
+	let formula = match rng.random_range(0..4) {
+		0 => Tree::And(vec![heavy(rng, FREE), heavy(rng, FREE)]),
+		1 => {
+			let var = rng.random_range(0..FREE);
+
+			let cmp = if rng.random_bool(0.5) {
+				Cmp::Le
+			} else {
+				Cmp::Ge
+			};
+
+			let condition = bound(var, cmp, rng.random_range(-BOUND..=BOUND));
+			let then = heavy(rng, FREE);
+			let otherwise = heavy(rng, FREE);
+
+			Tree::Ite(Box::new(condition), Box::new(then), Box::new(otherwise))
+		}
+		2 => {
+			let parts = vec![heavy(rng, FREE + 1), heavy(rng, FREE + 1)];
+
+			let body = if rng.random_bool(0.5) {
+				Tree::And(parts)
+			} else {
+				Tree::Or(parts)
+			};
+
+			block(FREE, body)
+		}
+		_ => {
+			let var = rng.random_range(0..FREE);
+			let parts = vec![heavy(rng, FREE), heavy(rng, FREE)];
+
+			block(var, Tree::Or(parts))
+		}
+	};
+
+	conjuncts.push(formula);
+
+	Tree::And(conjuncts)
+}
+
+#[test]
+fn random_windows() -> Result<(), Error> {
+	against_enumeration(14, 60, heavy_formula)
+}
+
+/// Random heavy comparisons with light bounds against z3 on `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_windows_against_z3() -> Result<(), Error> {
+	against_z3(15, heavy_formula)
 }
 
 /// Random formulas with Bool variables and unbounded quantifiers against z3 on

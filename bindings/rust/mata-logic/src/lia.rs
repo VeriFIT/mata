@@ -130,6 +130,9 @@
 //! - An atom `a_1*x_1 + ... + a_k*x_k <= c` (or `=`, `!=`, congruences) is an
 //!   automaton whose state is the constant that the unread bits must reach;
 //!   `2^k` columns per step.
+//! - An atom whose coefficients sum to at least 1024 in absolute value is built
+//!   with the intervals that the light atoms around it give its variables, and
+//!   its automaton merges the carries that no value in them tells apart.
 //! - Negations go into the atoms; only quantifier alternations complement.
 
 mod atom;
@@ -1067,12 +1070,13 @@ impl Lia {
 			return Ok(found);
 		}
 
+		let windowed = simplify::windowed(&mut self.nodes, query);
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
 			options,
 		};
-		let prop = builder.assertion(&self.nodes, query)?;
+		let prop = builder.assertion(&self.nodes, &windowed)?;
 		let Some(model) = build::model(&self.logic, &prop, options)? else {
 			return Ok(None);
 		};
@@ -1247,13 +1251,14 @@ impl Lia {
 
 		let closed = simplify::formula(&mut self.nodes, closed);
 		let closed = self.shallow(closed)?;
+		let closed = simplify::windowed(&mut self.nodes, &[closed]);
 
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
 			options,
 		};
-		let prop = builder.prop(&self.nodes, closed)?;
+		let prop = builder.assertion(&self.nodes, &closed)?;
 
 		build::model(&self.logic, &prop, options).map(|model| model.is_some())
 	}
