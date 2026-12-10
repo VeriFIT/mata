@@ -616,6 +616,28 @@ fn capture() -> Result<(), Error> {
 }
 
 #[test]
+fn captured_term() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let next = lia.compare(x, Cmp::Eq, y + 1)?;
+	// x is 2y for a bound y = 1 (mod 3), so x = 2 (mod 6).
+	let doubled = lia.compare(x, Cmp::Eq, 2 * y)?;
+	let residue = lia.congruent(y, 1, 3)?;
+	let half = lia.and([doubled, residue])?;
+	let even = lia.exists([y], half)?;
+	let both = lia.and([next, even])?;
+	let found = model(lia.check(both, &Options::new())?);
+	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(x_value == y_value + 1 && x_value % 6 == 2, "{found}");
+
+	let odd = lia.congruent(x, 1, 2)?;
+	let pinned = lia.and([both, odd])?;
+	assert_eq!(lia.check(pinned, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
 fn divisibility() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [f, b, c] = ["f", "b", "c"].map(|name| lia.int(name));

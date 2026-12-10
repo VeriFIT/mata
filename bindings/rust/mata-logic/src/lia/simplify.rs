@@ -106,7 +106,7 @@ struct Simplifier<'a> {
 	nodes: &'a mut Nodes,
 	done: FxHashMap<NodeId, NodeId>,
 	free: FxHashMap<NodeId, BTreeSet<Var>>,
-	/// The Bool occurrences of the conjuncts seen so far.
+	/// The Bool occurrences of the nodes seen so far.
 	occurrences: FxHashMap<NodeId, FxHashMap<Var, Occurrence>>,
 	/// The blocks rewritten so far, by quantifier, number of variables and
 	/// [`shape`](Nodes::shape).
@@ -343,11 +343,10 @@ impl<'a> Simplifier<'a> {
 
 	/// `root` with its blocks rewritten.
 	fn node(&mut self, root: NodeId) -> NodeId {
-		for id in self.nodes.post_order(root) {
-			if self.done.contains_key(&id) {
-				continue;
-			}
-
+		for id in self
+			.nodes
+			.post_order_undone(root, |id| self.done.contains_key(&id))
+		{
 			let children = self.nodes.children(id);
 			let rewritten: Vec<NodeId> = children.iter().map(|child| self.done[child]).collect();
 
@@ -563,9 +562,10 @@ impl<'a> Simplifier<'a> {
 				};
 
 				let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
+				let mut done = FxHashMap::default();
 				let conjuncts =
 					self.rewritten(block, Some(index), var, &captured, |nodes, conjunct| {
-						nodes.substitute(conjunct, var, &term, 1)
+						nodes.substitute(conjunct, var, &term, 1, &mut done)
 					});
 
 				if let Some(conjuncts) = conjuncts {
@@ -680,6 +680,7 @@ impl<'a> Simplifier<'a> {
 		}
 
 		let value = |id, _: &Atom| known.get(&id).copied();
+		let mut done = FxHashMap::default();
 		let mut fired = false;
 
 		for conjunct in &mut block.conjuncts {
@@ -687,7 +688,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			let assumed = self.nodes.assume(*conjunct, value, &vars);
+			let assumed = self.nodes.assume(*conjunct, value, &vars, &mut done);
 			if assumed != *conjunct {
 				*conjunct = assumed;
 				fired = true;
@@ -738,12 +739,9 @@ impl<'a> Simplifier<'a> {
 		let mut occurrences: FxHashMap<Var, Occurrence> = FxHashMap::default();
 
 		for &conjunct in &block.conjuncts {
-			let own = self
-				.occurrences
-				.entry(conjunct)
-				.or_insert_with(|| self.nodes.occurrences(conjunct));
+			self.nodes.occurrences(conjunct, &mut self.occurrences);
 
-			for (&var, &occurrence) in own.iter() {
+			for (&var, &occurrence) in &self.occurrences[&conjunct] {
 				occurrences.entry(var).or_default().join(occurrence);
 			}
 		}
@@ -822,9 +820,10 @@ impl<'a> Simplifier<'a> {
 		formula: NodeId,
 	) -> Option<Vec<NodeId>> {
 		let captured = self.free(formula).clone();
+		let mut done = FxHashMap::default();
 
 		self.rewritten(block, skip, var, &captured, |nodes, conjunct| {
-			Some(nodes.replace(conjunct, var, formula))
+			Some(nodes.replace(conjunct, var, formula, &mut done))
 		})
 	}
 
@@ -840,6 +839,7 @@ impl<'a> Simplifier<'a> {
 		mut rewrite: impl FnMut(&mut Nodes, NodeId) -> Option<NodeId>,
 	) -> Option<Vec<NodeId>> {
 		let mut conjuncts = Vec::with_capacity(block.conjuncts.len());
+		let mut checked = FxHashSet::default();
 
 		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
 			if Some(index) == skip {
@@ -851,7 +851,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if self.nodes.is_capturing(conjunct, captured) {
+			if self.nodes.is_capturing(conjunct, captured, &mut checked) {
 				return None;
 			}
 
@@ -871,10 +871,7 @@ impl<'a> Simplifier<'a> {
 
 	/// The free variables of `id`.
 	fn free(&mut self, id: NodeId) -> &BTreeSet<Var> {
-		if !self.free.contains_key(&id) {
-			self.free.extend(self.nodes.free_vars(id));
-		}
-
+		self.nodes.free_vars(id, &mut self.free);
 		&self.free[&id]
 	}
 
