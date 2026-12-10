@@ -19,7 +19,7 @@ use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
-use super::atom::{Atom, MAX_ATOM_VARS, Normal, Relation};
+use super::atom::{Atom, Interval, MAX_ATOM_VARS, Normal, Relation};
 use super::linear::Linear;
 use crate::Var;
 
@@ -139,6 +139,19 @@ impl Nodes {
 		};
 
 		Some(id)
+	}
+
+	/// The atom `id` with the window that `intervals` gives, or `id` if it gets
+	/// none.
+	pub(crate) fn windowed(&mut self, id: NodeId, intervals: impl Fn(Var) -> Interval) -> NodeId {
+		let Node::Atom(atom) = &self.arena[id] else {
+			unreachable!("only atoms get windows");
+		};
+
+		match atom.windowed(intervals) {
+			Some(windowed) => self.intern(Node::Atom(windowed)),
+			None => id,
+		}
 	}
 
 	pub(crate) fn not(&mut self, id: NodeId) -> NodeId {

@@ -20,6 +20,12 @@
 //!   `x <= U + P` (a model with a larger x stays one with `x - P`); the same
 //!   downwards. Tried once the other rules stop, kept only if one then fires.
 //!
+//! Atom windows are no rule but the last step before a query is built. Each
+//! [heavy](Atom::is_heavy) atom gets the intervals that the light atoms of its
+//! conjunctions give as its window, in an ite branch also those of the
+//! condition, without those of the variables of a quantifier between. Only
+//! light atoms give intervals, so no window rests on another.
+//!
 //! The rules recurse, so like the builder they skip a block with a conjunct
 //! deeper than [`MAX_DEPTH`].
 
@@ -28,8 +34,8 @@ use std::collections::BTreeMap;
 use num_integer::{div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{Block, Signed, Simplifier, extended, nearest};
-use crate::lia::atom::{Atom, Relation};
+use super::{Block, Signed, Simplifier, extended};
+use crate::lia::atom::{Atom, Interval, Relation, nearest};
 use crate::lia::expr::{Node, NodeId};
 use crate::lia::linear::Linear;
 use crate::{MAX_DEPTH, Var};
@@ -43,13 +49,6 @@ const MIN_ODD: i128 = 64;
 /// The most rounds of narrowing the intervals by the inequalities.
 const NARROW_ROUNDS: usize = 20;
 
-/// The integers from `low` to `high`, with `None` for an infinite end.
-#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
-struct Interval {
-	low: Option<i128>,
-	high: Option<i128>,
-}
-
 /// The intervals of variables, where a variable without one is unbounded.
 #[derive(Clone, Default, PartialEq, Eq, Hash)]
 struct Intervals(BTreeMap<Var, Interval>);
@@ -61,29 +60,11 @@ impl Intervals {
 
 	/// The interval of `sum a_i * x_i`, an end that overflows taken as infinite.
 	fn range(&self, terms: impl IntoIterator<Item = (Var, i128)>) -> Interval {
-		let zero = Interval {
-			low: Some(0),
-			high: Some(0),
-		};
-
-		terms.into_iter().fold(zero, |sum, (var, coefficient)| {
-			let interval = self.get(var);
-			let add = |sum: Option<i128>, end: Option<i128>| {
-				sum?.checked_add(coefficient.checked_mul(end?)?)
-			};
-
-			if coefficient < 0 {
-				Interval {
-					low: add(sum.low, interval.high),
-					high: add(sum.high, interval.low),
-				}
-			} else {
-				Interval {
-					low: add(sum.low, interval.low),
-					high: add(sum.high, interval.high),
-				}
-			}
-		})
+		Interval::sum(
+			terms
+				.into_iter()
+				.map(|(var, coefficient)| (coefficient, self.get(var))),
+		)
 	}
 
 	/// The intervals narrowed by the `<=` and `=` atoms among `atoms`, or `None`
@@ -370,6 +351,120 @@ impl Simplifier<'_> {
 				self.under(id, &narrowed, memo)
 			}
 			None => self.under(id, context, memo),
+		}
+	}
+
+	/// `ids` with a window on each heavy atom.
+	pub(super) fn windowed(&mut self, ids: &[NodeId]) -> Vec<NodeId> {
+		self.windowed_conjunction(ids, &Intervals::default(), &mut Memo::default())
+	}
+
+	/// The conjuncts `ids` with windows, where `outer` holds.
+	fn windowed_conjunction(
+		&mut self,
+		ids: &[NodeId],
+		outer: &Intervals,
+		memo: &mut Memo,
+	) -> Vec<NodeId> {
+		let light = self.atoms(ids).filter(|atom| !atom.is_heavy());
+		let Some(inner) = outer.clone().narrowed(light) else {
+			return ids.to_vec();
+		};
+
+		let context = memo.context(inner);
+
+		ids.iter()
+			.map(|&id| self.windowed_node(id, &context, memo))
+			.collect()
+	}
+
+	/// `id` with windows in `context`.
+	fn windowed_node(&mut self, id: NodeId, context: &Context, memo: &mut Memo) -> NodeId {
+		let visit = Visit {
+			id,
+			context: context.number,
+		};
+		if let Some(&rewritten) = memo.rewritten.get(&visit) {
+			return rewritten;
+		}
+
+		let rewritten = match &self.nodes[id] {
+			Node::Atom(atom) if atom.is_heavy() => {
+				self.nodes.windowed(id, |var| context.intervals.get(var))
+			}
+			Node::Const(_) | Node::Bool(_) | Node::Atom(_) => id,
+			&Node::Not(inner) => {
+				let inner = self.windowed_node(inner, context, memo);
+				self.nodes.not(inner)
+			}
+			Node::And(operands) => {
+				let operands = operands.to_vec();
+				let conjuncts = self.windowed_conjunction(&operands, &context.intervals, memo);
+
+				self.nodes.and(conjuncts)
+			}
+			Node::Or(operands) => {
+				let operands = operands.to_vec();
+				let rewritten: Vec<NodeId> = operands
+					.into_iter()
+					.map(|operand| self.windowed_node(operand, context, memo))
+					.collect();
+
+				self.nodes.or(rewritten)
+			}
+			&Node::Iff([lhs, rhs]) => {
+				let lhs = self.windowed_node(lhs, context, memo);
+				let rhs = self.windowed_node(rhs, context, memo);
+
+				self.nodes.iff(lhs, rhs)
+			}
+			&Node::Ite([condition, then, otherwise]) => {
+				let windowed = self.windowed_node(condition, context, memo);
+				let holds = self.conjuncts(&[condition]);
+				let negated = self.nodes.not(condition);
+				let fails = self.conjuncts(&[negated]);
+				let then = self.windowed_branch(then, &holds, context, memo);
+				let otherwise = self.windowed_branch(otherwise, &fails, context, memo);
+
+				self.nodes.ite(windowed, then, otherwise)
+			}
+			&Node::Quant {
+				quantifier,
+				ref vars,
+				body,
+			} => {
+				let vars = vars.clone();
+				let mut intervals = context.intervals.clone();
+				intervals.0.retain(|var, _| !vars.contains(var));
+				let inner = memo.context(intervals);
+				let body = self.windowed_node(body, &inner, memo);
+
+				self.nodes.quantifier(quantifier, vars, body)
+			}
+		};
+
+		memo.rewritten.insert(visit, rewritten);
+
+		rewritten
+	}
+
+	/// `id` with windows in `context` narrowed by the light atoms among
+	/// `assumed`.
+	fn windowed_branch(
+		&mut self,
+		id: NodeId,
+		assumed: &[NodeId],
+		context: &Context,
+		memo: &mut Memo,
+	) -> NodeId {
+		let light = self.atoms(assumed).filter(|atom| !atom.is_heavy());
+
+		match context.intervals.clone().narrowed(light) {
+			Some(narrowed) => {
+				let narrowed = memo.context(narrowed);
+				self.windowed_node(id, &narrowed, memo)
+			}
+			None => self.windowed_node(id, context, memo),
 		}
 	}
 
