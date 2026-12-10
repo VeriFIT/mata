@@ -24,6 +24,7 @@
 #include "mata/utils/assert.hh"
 #include "mata/utils/sparse-set.hh"
 #include "nft-internal.hh"
+#include "../simulation-bit-row.hh"
 
 using namespace mata::utils;
 using namespace mata::nft;
@@ -89,10 +90,10 @@ template <class Relation> Relation compute_fw_direct_simulation(const Nft& aut) 
 	}
 }
 
-Nft reduce_size_by_simulation(const Nft& aut, StateRenaming& state_renaming) {
+template <class Relation>
+Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRenaming& state_renaming) {
 	Nft result;
 	result.levels.num_of_levels = aut.levels.num_of_levels;
-	const auto sim_relation{compute_fw_direct_simulation<Simlib::Util::PartitionRelation>(aut)};
 
 	// for State q, quot_proj[q] should be the representative state representing the symmetric class of states in
 	// simulation
@@ -163,6 +164,16 @@ Nft reduce_size_by_simulation(const Nft& aut, StateRenaming& state_renaming) {
 	}
 
 	return result;
+}
+
+Nft reduce_size_by_simulation(const Nft& aut, StateRenaming& state_renaming) {
+	const std::span<const Level> levels{aut.levels.data(), aut.levels.size()};
+	if (simulation::computes_bit_row_simulation(aut)) {
+		return quotient_by_simulation(aut, simulation::bit_row_fw_direct_simulation(aut, levels), state_renaming);
+	}
+	return quotient_by_simulation(
+		aut, compute_fw_direct_simulation<Simlib::Util::PartitionRelation>(aut), state_renaming
+	);
 }
 
 /**
