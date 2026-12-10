@@ -5,6 +5,7 @@
 #include <functional>
 #include <limits>
 #include <queue>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,45 @@ bool has_dont_care_transition(const Nft& nft) {
 	return std::ranges::any_of(nft.delta, [](const StatePost& state_post) {
 		return state_post.find(DONT_CARE) != state_post.end();
 	});
+}
+
+/// Whether @p run.word is read by exactly @p run.path under @p jump_mode.
+bool word_follows_path(const Nft& nft, const Run& run, const JumpMode jump_mode) {
+	if (run.path.empty()) { return run.word.empty(); }
+	size_t word_index{0};
+	for (size_t i{1}; i < run.path.size(); ++i) {
+		const State source{run.path[i - 1]};
+		const State target{run.path[i]};
+		bool found{false};
+		for (const auto& symbol_post : nft.delta[source]) {
+			for (const State candidate : symbol_post.targets) {
+				if (candidate != target) { continue; }
+				const Level source_level{nft.levels[source]};
+				const Level target_level{nft.levels[target]};
+				const size_t stop_level{
+					target_level == 0 ? nft.levels.num_of_levels : static_cast<size_t>(target_level)
+				};
+				const size_t span{stop_level - source_level};
+				size_t end{word_index};
+				for (size_t offset{0}; offset < span && end < run.word.size(); ++offset) {
+					const Symbol expected{
+						symbol_post.symbol == EPSILON || jump_mode != JumpMode::AppendDontCares || offset == 0
+							? symbol_post.symbol
+							: DONT_CARE
+					};
+					if (!symbols_match(expected, run.word[end])) { break; }
+					++end;
+				}
+				if (end - word_index != span) { continue; }
+				word_index = end;
+				found = true;
+				break;
+			}
+			if (found) { break; }
+		}
+		if (!found) { return false; }
+	}
+	return word_index == run.word.size();
 }
 
 /// The replacements of DONT_CARE that the unwinding of @p lhs and @p rhs uses: the letters of @p alphabet
@@ -636,10 +676,45 @@ bool algorithms::is_included_naive(
 	if (complement_symbols.contains(EPSILON) && has_dont_care_transition(bigger)) {
 		return is_included_antichains(smaller, bigger, alphabet, cex, jump_mode);
 	}
-	const Nft bigger_cmpl{complement(bigger, complement_symbols)};
-	const Nft nft_isect = intersection(smaller, bigger_cmpl, nullptr, jump_mode);
+	// Complement reads jumps in RepeatSymbol mode, so spell out AppendDontCares padding first.
+	const Nft bigger_cmpl{
+		jump_mode == JumpMode::AppendDontCares && bigger.contains_jump_transitions()
+			? complement(bigger.unwind_jumps(symbols, jump_mode), complement_symbols)
+			: complement(bigger, complement_symbols)
+	};
+	std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>> prod_map;
+	const Nft nft_isect = intersection(smaller, bigger_cmpl, cex != nullptr ? &prod_map : nullptr, jump_mode);
 
-	return nft_isect.is_lang_empty(cex);
+	const bool result = nft_isect.is_lang_empty(cex);
+	if (cex != nullptr && !result) {
+		std::unordered_map<State, State> nft_isect_state_to_smaller_state;
+		for (const auto& [states_orig, state_res] : prod_map) {
+			nft_isect_state_to_smaller_state[state_res] = states_orig.first;
+		}
+		// Product labels and intermediate waiting states need not form a word in smaller; use its own transitions.
+		Run smaller_cex;
+		smaller_cex.path.reserve(cex->path.size());
+		for (const State state : cex->path) {
+			const auto smaller_state{nft_isect_state_to_smaller_state.find(state)};
+			if (smaller_state == nft_isect_state_to_smaller_state.end()) { return result; }
+			smaller_cex.path.push_back(smaller_state->second);
+		}
+		auto [word, found]{smaller.get_word_for_path(smaller_cex)};
+		if (found) {
+			smaller_cex.word = std::move(word.word);
+			// The first matching smaller transition need not carry the product's separating label.
+			if (smaller.is_in_lang(smaller_cex, false, jump_mode) &&
+				!bigger.is_in_lang(smaller_cex, false, jump_mode)) {
+				*cex = std::move(smaller_cex);
+				return result;
+			}
+		}
+		smaller_cex.word = cex->word;
+		if (word_follows_path(smaller, smaller_cex, jump_mode) && !bigger.is_in_lang(smaller_cex, false, jump_mode)) {
+			*cex = std::move(smaller_cex);
+		}
+	}
+	return result;
 } // is_included_naive }}}
 
 /// language inclusion check using Antichains

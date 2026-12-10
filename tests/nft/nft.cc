@@ -559,6 +559,17 @@ TEST_CASE("mata::nft::get_word_for_path()") { // {{{
 		auto word_bool_pair = aut.get_word_for_path(path);
 		REQUIRE(!word_bool_pair.second);
 	}
+
+	SECTION("the last level is not appended a second time") {
+		Nft nft{Nft::with_levels({4, {0, 1, 2, 3}})};
+		nft.delta.add(0, EPSILON, 1);
+		nft.delta.add(1, EPSILON, 2);
+		nft.delta.add(2, 'a', 3);
+		Run path{{EPSILON, EPSILON, 'a'}, {0, 1, 2, 3}};
+		const auto [word, found]{nft.get_word_for_path(path)};
+		REQUIRE(found);
+		CHECK(word.word == Word{EPSILON, EPSILON, 'a'});
+	}
 }
 
 TEST_CASE("mata::nft::is_lang_empty_cex()") {
@@ -2005,6 +2016,44 @@ TEST_CASE("mata::nft naive inclusion keeps EPSILON among its complement symbols"
 	CHECK(!are_equivalent(ear, empty));
 }
 
+TEST_CASE("mata::nft naive inclusion reconstructs the counterexample in the smaller NFT") {
+	const Nft smaller{[&] {
+		Nft nft{Nft::with_levels(2, 4, {1}, {3})};
+		nft.levels.set({0, 0, 1, 0});
+		nft.delta.add(1, EPSILON, 2);
+		nft.delta.add(2, 'a', 3);
+		return nft;
+	}()};
+	const Nft empty{Nft::with_levels(2, 4, {0}, {3})};
+	Run cex;
+	REQUIRE_FALSE(algorithms::is_included_naive(smaller, empty, nullptr, &cex));
+	CHECK(cex.path == std::vector<State>{1, 2, 3});
+	CHECK(cex.word == Word{EPSILON, 'a'});
+	CHECK(smaller.is_in_lang(cex));
+	CHECK(!empty.is_in_lang(cex));
+	const auto [word, found]{smaller.get_word_for_path(cex)};
+	REQUIRE(found);
+	CHECK(word.word == cex.word);
+}
+
+TEST_CASE("mata::nft naive inclusion preserves a separating witness label") {
+	for (const State initial : {State{0}, State{2}}) {
+		INFO("smaller initial state " << initial);
+		Nft smaller{Nft::with_levels(1, 4, {initial}, {initial + 1})};
+		smaller.delta.add(initial, 'a', initial + 1);
+		smaller.delta.add(initial, 'b', initial + 1);
+		Nft bigger{Nft::with_levels(1, 2, {0}, {1})};
+		bigger.delta.add(0, 'a', 1);
+
+		Run cex;
+		REQUIRE_FALSE(algorithms::is_included_naive(smaller, bigger, nullptr, &cex));
+		CHECK(cex.path == std::vector<State>{initial, initial + 1});
+		CHECK(cex.word == Word{'b'});
+		CHECK(smaller.is_in_lang(cex));
+		CHECK(!bigger.is_in_lang(cex));
+	}
+}
+
 TEST_CASE("mata::nft naive inclusion keeps DONT_CARE distinct from a synthesized EPSILON") {
 	// The bigger transducer carries a DONT_CARE letter and one unreachable EPSILON loop; with EPSILON added to the
 	//  complement alphabet, make_complete() would synthesize an EPSILON move on every state that misses it. The
@@ -2034,6 +2083,21 @@ TEST_CASE("mata::nft naive inclusion keeps DONT_CARE distinct from a synthesized
 	CHECK(!is_included(eps_with, wc_with));
 	CHECK(is_included(wc_with, wc_with));
 	CHECK(!is_included(eps_with, wc_with, nullptr, JumpMode::RepeatSymbol, {{"algorithm", "naive"}}));
+}
+
+TEST_CASE("mata::nft naive inclusion complements AppendDontCares jumps with their padding intact") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft bigger{Nft::with_levels({2, {0, 0}}, 2, {0}, {1})};
+	bigger.delta.add(0, 'a', 1);
+	Nft smaller{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	smaller.delta.add(0, 'a', 1);
+	smaller.delta.add(1, 'b', 2);
+
+	const auto included = [&](const Nft& rhs) {
+		return algorithms::is_included_naive(smaller, rhs, nullptr, nullptr, jump_mode);
+	};
+	REQUIRE(included(bigger.unwind_jumps({DONT_CARE}, jump_mode)));
+	CHECK(included(bigger));
 }
 
 TEST_CASE("mata::nft::revert()") { // {{{
@@ -5988,6 +6052,19 @@ TEST_CASE("mata::nft::Nft::print_to_dot() prints the edges of a state in ascendi
 		edges_of_one ==
 		std::vector<std::string>{"1 -> 1 [label=\"0\"];", "1 -> 2 [label=\"0\"];", "1 -> 14 [label=\"0\"];"}
 	);
+}
+
+TEST_CASE("mata::nft::insert_level() keeps DONT_CARE padding inside an EPSILON jump under AppendDontCares") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft jumping{Nft::with_levels(2, 2, {0}, {1})};
+	jumping.delta.add(0, EPSILON, 1);
+	Nft reference{Nft::with_levels(3, 2, {0}, {1})};
+	reference.insert_word(0, {EPSILON, DONT_CARE, EPSILON}, 1);
+
+	const Nft inserted{insert_level(jumping, 1, nullptr, jump_mode)};
+	CHECK(are_equivalent(inserted, reference, jump_mode));
+	CHECK(inserted.is_in_lang_by_levels({{}, {'a'}, {}}, false, jump_mode));
+	CHECK_FALSE(inserted.is_in_lang_by_levels({{'a'}, {'a'}, {}}, false, jump_mode));
 }
 
 TEST_CASE("mata::nft::insert_level() and mata::nft::insert_levels()") {

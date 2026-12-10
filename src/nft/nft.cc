@@ -1058,9 +1058,9 @@ class InternedPositions {
 		tuple.assign(block, block + static_cast<std::ptrdiff_t>(width_));
 	}
 
-	/// The id of configuration @p id, whose positions are @p tuple, with the used levels [first, last) advanced.
-	uint32_t advance(const uint32_t /*id*/, const Tuple& tuple, const size_t first, const size_t last) {
-		scratch_.assign(tuple.begin(), tuple.end());
+	/// The id of configuration @p id, with the used levels [first, last) advanced.
+	uint32_t advance(const uint32_t id, const Tuple& /*tuple*/, const size_t first, const size_t last) {
+		decode(id, scratch_);
 		for (size_t used{first}; used < last; ++used) { ++scratch_[used]; }
 		return intern(scratch_);
 	}
@@ -1247,6 +1247,31 @@ StateSet search_by_words(const Nft& nft, const PostQuery& query, Positions& posi
 				const size_t first_used{query.num_of_used_below[current_level]};
 				const size_t last_used{query.num_of_used_below[stop_level]};
 
+				if (transition_symbol == EPSILON && last_used - first_used > 1) {
+					// An unwound EPSILON chain consumes a literal EPSILON or moves silently at each link,
+					// independently. Explore exactly those choices; tapes without a literal marker take only
+					// the silent move. Projected-out levels never enter the search, just as in the chain.
+					auto expand_epsilon_chain = [&](auto&& self, const size_t used, const uint32_t positions_id,
+													const size_t num_of_consumed) -> void {
+						if (used == last_used) {
+							discover(positions_id, target, current_consumed + num_of_consumed);
+							return;
+						}
+						const Word& word{*query.used_words[used]};
+						if (current_positions[used] < word.size() && word[current_positions[used]] == EPSILON) {
+							self(
+								self, used + 1, positions.advance(positions_id, current_positions, used, used + 1),
+								num_of_consumed + 1
+							);
+							if (stopped) { return; }
+						}
+						self(self, used + 1, positions_id, num_of_consumed);
+					};
+					expand_epsilon_chain(expand_epsilon_chain, first_used, current_positions_id, 0);
+					if (stopped) { return; }
+					continue;
+				}
+
 				// Consuming step: check that one input symbol can be read on each used level of the span. A level
 				// with no input left cannot be read, so the step fails. Because exhaustion is detected by the
 				// reading-head position (not an EPSILON sentinel), a literal EPSILON symbol in an input word is
@@ -1273,10 +1298,8 @@ StateSet search_by_words(const Nft& nft, const PostQuery& query, Positions& posi
 					if (stopped) { return; }
 				}
 
-				// Non-consuming step: an EPSILON transition may change state without reading any input. This is what
-				// lets it be taken when a tape is exhausted; kept separate from the consuming step above so that a
-				// literal EPSILON in an input word can still be read there. Positions are unchanged, so the source
-				// id is reused directly.
+				// A one-level EPSILON transition still has its silent alternative. Longer EPSILON jumps were
+				// handled above, with a silent alternative at every spanned level.
 				if (transition_symbol == EPSILON) {
 					discover(current_positions_id, target, current_consumed);
 					if (stopped) { return; }

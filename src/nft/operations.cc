@@ -1214,15 +1214,19 @@ Nft mata::nft::insert_levels(
 
 		// Construct the first n-1 parts of the original transition.
 		bool is_old_level_processed = false;
-		while (next_inner_levels[src_lvl] < next_inner_levels[stop_level]) {
-			const State inner = get_inner_state(
-				trans.source, next_inner_levels[src_lvl], new_levels_mask[src_lvl], is_old_level_processed
-			);
+		const bool split_epsilon{jump_mode == JumpMode::AppendDontCares && trans.symbol == EPSILON};
+		while (src_lvl < stop_level) {
+			// An EPSILON jump cannot stand for an old level's EPSILON followed by inserted DONT_CARE padding.
+			const Level next{
+				split_epsilon && !new_levels_mask[src_lvl] ? static_cast<Level>(src_lvl + 1)
+														   : next_inner_levels[src_lvl]
+			};
+			if (next > stop_level) { break; }
+			const State inner = get_inner_state(trans.source, next, new_levels_mask[src_lvl], is_old_level_processed);
 			create_transition(src, trans.symbol, inner, new_levels_mask[src_lvl], is_old_level_processed);
 			if (!new_levels_mask[src_lvl]) { is_old_level_processed = true; }
 			src = inner;
-			src_lvl = result.levels[src];
-			MATA_ASSERT(src_lvl == result.levels[inner]);
+			src_lvl = next;
 		}
 		// Construct the n-th part of the transition.
 		create_transition(src, trans.symbol, trans.target, new_levels_mask[src_lvl], is_old_level_processed);
@@ -1718,9 +1722,19 @@ bool Nft::is_in_lang_by_levels(
 	// The caller is trusted on the absence of epsilon cycles; it would be too expensive to check for them every time.
 	if ((jump_mode == JumpMode::RepeatSymbol || jump_mode == JumpMode::NoJump) && !has_epsilon_cycles) {
 		MATA_ASSERT(!has_epsilon_cycle(*this));
-		if (const std::optional<bool> accepted{is_in_lang_by_levels_repeat_symbol(*this, level_words, match_prefix)};
-			accepted.has_value()) {
-			return *accepted;
+		// The dedicated worklist treats an EPSILON jump either wholly silently or wholly consuming. A multi-level
+		// one can instead consume a literal EPSILON on an arbitrary subset of its levels, like the unwound chain;
+		// defer to the general search in exactly that situation.
+		const bool has_literal_epsilon{std::ranges::any_of(level_words, [](const Word& word) {
+			return std::ranges::find(word, EPSILON) != word.end();
+		})};
+		if (!has_literal_epsilon || !contains_jump_transitions()) {
+			if (const std::optional<bool> accepted{
+					is_in_lang_by_levels_repeat_symbol(*this, level_words, match_prefix)
+				};
+				accepted.has_value()) {
+				return *accepted;
+			}
 		}
 	}
 
@@ -1783,7 +1797,6 @@ std::pair<Run, bool> Nft::get_word_for_path(const Run& run) const {
 						 level_loop = levels.next_level_after(level_loop)) {
 						word.word.push_back(symbol_map.symbol);
 					}
-					word.word.push_back(symbol_map.symbol);
 					found = true;
 					break;
 				}

@@ -1,13 +1,13 @@
 // Tests for the tuple-oriented Nft::post(...) family and the Nft::is_in_lang(...) /
 // Nft::is_prefix_in_lang(...) methods built on top of them.
 //
-// These methods interpret an NFT as a k-tape machine (k = num_of_levels): a single
 // "transducer step" walks a path of zero-level -> level 1 -> ... -> level k-1 -> zero-level
 // states, reading one symbol per level from the corresponding tape (word). An EPSILON
 // transition on a level consumes nothing on that tape, a DONT_CARE transition matches any
 // single real input symbol (but not epsilon), and a jump transition (target skipping levels)
 // reads the same symbol on every skipped level (JumpMode::RepeatSymbol) or the symbol on the
-// first level and DONT_CARE on the rest (JumpMode::AppendDontCares).
+// first level and DONT_CARE on the rest (JumpMode::AppendDontCares), except that an EPSILON jump
+// independently reads EPSILON or moves without consuming input on each level it spans.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -130,6 +130,23 @@ ReferencePost reference_post(
 				const Level target_level{nft.levels[target]};
 				const size_t stop_level{target_level == 0 ? num_levels : target_level};
 				std::vector<size_t> next_positions{positions};
+				if (symbol_post.symbol == EPSILON && stop_level - current_level > 1) {
+					auto expand_epsilon_chain = [&](auto&& self, const Level level) -> void {
+						if (level == stop_level) {
+							discover(target, next_positions);
+							return;
+						}
+						if (use_level[level] && positions[level] < words[level].size() &&
+							words[level][positions[level]] == EPSILON) {
+							next_positions[level] = positions[level] + 1;
+							self(self, level + 1);
+						}
+						next_positions[level] = positions[level];
+						self(self, level + 1);
+					};
+					expand_epsilon_chain(expand_epsilon_chain, static_cast<Level>(current_level));
+					continue;
+				}
 				bool consumed{true};
 				for (size_t level = current_level; level < stop_level; ++level) {
 					if (!use_level[level]) { continue; }
@@ -199,6 +216,11 @@ std::vector<Word> random_level_words(std::mt19937& rng, const size_t num_of_leve
 		for (size_t length{draw(rng, max_length + 1)}; word.size() < length;) {
 			word.push_back(static_cast<Symbol>(draw(rng, 3)));
 		}
+	}
+	// Literal EPSILON markers exercise independent consumption on the links of a jump.
+	if (draw(rng, 2) == 0) {
+		Word& word{words[draw(rng, num_of_levels)]};
+		if (!word.empty()) { word[draw(rng, word.size())] = EPSILON; }
 	}
 	return words;
 }
@@ -673,6 +695,129 @@ TEST_CASE("mata::nft::Nft::is_in_lang_by_levels — JumpMode::RepeatSymbol dedic
 	}
 }
 
+TEST_CASE("mata::nft::Nft literal EPSILON markers in per-tape words") {
+	const auto make_jumping = [] {
+		Nft n{Nft::with_levels(2)};
+		const State q0{n.add_state_with_level(0)};
+		const State qf{n.add_state_with_level(0)};
+		n.initial.insert(q0);
+		n.final.insert(qf);
+		n.delta.add(q0, EPSILON, qf);
+		return n;
+	};
+	const auto make_unwound = [] {
+		Nft n{Nft::with_levels(2)};
+		const State q0{n.add_state_with_level(0)};
+		const State q1{n.add_state_with_level(1)};
+		const State qf{n.add_state_with_level(0)};
+		n.initial.insert(q0);
+		n.final.insert(qf);
+		n.delta.add(q0, EPSILON, q1);
+		n.delta.add(q1, EPSILON, qf);
+		return n;
+	};
+	const Nft jumping{make_jumping()};
+	const Nft unwound{make_unwound()};
+	const State qf{*jumping.final.begin()};
+	const State unwound_qf{*unwound.final.begin()};
+
+	SECTION("every pair of literal markers agrees with its unwound chain") {
+		for (unsigned marker_mask{0}; marker_mask < 4; marker_mask++) {
+			std::vector<Word> words(2);
+			if ((marker_mask & 1U) != 0) { words[0].push_back(EPSILON); }
+			if ((marker_mask & 2U) != 0) { words[1].push_back(EPSILON); }
+			INFO("literal EPSILON mask " << marker_mask);
+			for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+				for (const bool has_epsilon_cycles : {false, true}) {
+					CHECK(jumping.is_in_lang_by_levels(words, false, mode, has_epsilon_cycles));
+					CHECK(unwound.is_in_lang_by_levels(words, false, mode, has_epsilon_cycles));
+				}
+				CHECK(jumping.read_word_by_levels(words, mode).contains(qf));
+				CHECK(unwound.read_word_by_levels(words, mode).contains(unwound_qf));
+				for (const bool closure_after : {false, true}) {
+					const StateSet expected{
+						marker_mask == 0 ? (closure_after ? StateSet{0, qf} : StateSet{0}) : StateSet{qf}
+					};
+					CHECK(jumping.post(StateSet{0}, words, nullptr, closure_after, mode) == expected);
+					CHECK(
+						unwound.post(StateSet{0}, words, nullptr, closure_after, mode).contains(unwound_qf) ==
+						(marker_mask != 0 || closure_after)
+					);
+				}
+			}
+		}
+	}
+
+	SECTION("a literal marker can be consumed independently of a real or exhausted tape") {
+		for (const std::vector<Word>& words :
+			 {std::vector<Word>{Word{EPSILON}, Word{a}}, std::vector<Word>{Word{a}, Word{EPSILON}},
+			  std::vector<Word>{Word{EPSILON, EPSILON}, Word{}}, std::vector<Word>{Word{}, Word{EPSILON, EPSILON}}}) {
+			for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+				const bool expected{words[0].size() + words[1].size() <= 1};
+				CHECK(jumping.is_in_lang_by_levels(words, false, mode) == expected);
+				CHECK(unwound.is_in_lang_by_levels(words, false, mode) == expected);
+				CHECK(jumping.read_word_by_levels(words, mode).contains(qf) == expected);
+			}
+		}
+	}
+
+	SECTION("projecting a level leaves its reading head alone") {
+		const BoolVector level_masks[]{{true, false}, {false, true}, {false, false}};
+		for (const BoolVector& use_level : level_masks) {
+			for (const bool closure_after : {false, true}) {
+				CHECK(
+					jumping.post(StateSet{0}, std::vector<Word>{Word{}, Word{}}, use_level, nullptr, closure_after)
+						.contains(qf) == closure_after
+				);
+			}
+		}
+		const BoolVector only_level_zero{true, false};
+		const BoolVector only_level_one{false, true};
+		CHECK(jumping.post(StateSet{0}, std::vector<Word>{Word{EPSILON}, Word{}}, only_level_one) == StateSet{});
+		CHECK(jumping.post(StateSet{0}, std::vector<Word>{Word{}, Word{EPSILON}}, only_level_one) == StateSet{qf});
+		CHECK(jumping.post(StateSet{0}, std::vector<Word>{Word{}, Word{a}}, only_level_zero) == StateSet{});
+	}
+
+	SECTION("prefix membership can stop after consuming just one marker") {
+		for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+			for (const bool has_epsilon_cycles : {false, true}) {
+				CHECK_FALSE(jumping.is_in_lang_by_levels(
+					std::vector<Word>{Word{a}, Word{EPSILON}}, false, mode, has_epsilon_cycles
+				));
+				CHECK(jumping.is_in_lang_prefix_by_levels(
+					std::vector<Word>{Word{a}, Word{EPSILON}}, mode, has_epsilon_cycles
+				));
+				CHECK(unwound.is_in_lang_prefix_by_levels(
+					std::vector<Word>{Word{a}, Word{EPSILON}}, mode, has_epsilon_cycles
+				));
+			}
+		}
+	}
+
+	SECTION("one-level EPSILON transitions and NoJump keep their read-or-skip semantics") {
+		const std::pair<std::vector<Word>, bool> cases[]{
+			{{Word{}, Word{}}, true},		 {{Word{EPSILON}, Word{}}, true},
+			{{Word{}, Word{EPSILON}}, true}, {{Word{EPSILON}, Word{EPSILON}}, true},
+			{{Word{a}, Word{}}, false},
+		};
+		for (const auto& [words, expected] : cases) {
+			CHECK(unwound.is_in_lang_by_levels(words, false, JumpMode::NoJump, false) == expected);
+			CHECK(unwound.read_word_by_levels(words, JumpMode::NoJump).contains(unwound_qf) == expected);
+		}
+	}
+
+	SECTION("interned positions preserve multiple consumed markers") {
+		Nft n{Nft::with_levels({33, {0, 2, 0}}, 3, {0}, {2})};
+		n.delta.add(0, EPSILON, 1);
+		n.delta.add(1, a, 2);
+		std::vector<Word> words(33, Word{a});
+		words[0] = Word{EPSILON};
+		words[1] = Word{EPSILON};
+		CHECK(n.is_in_lang_by_levels(words));
+		CHECK(n.read_word_by_levels(words).contains(2));
+	}
+}
+
 TEST_CASE("mata::nft::Nft::is_in_lang_by_levels — long words on three levels around the 32-bit position rank") {
 	// One zero-level state with a jump loop that reads 'a' on all three levels at once. With words of length n there
 	// are (n + 1)^3 reading-head tuples: 1601^3 still fits in 32 bits, 1701^3 does not.
@@ -729,6 +874,7 @@ TEST_CASE("mata::nft::Nft::post(words) — differential against a plain vector-t
 		const StateSet starts{nft.initial.begin(), nft.initial.end()};
 		INFO("seed " << seed << ", levels " << num_of_levels << ", use_level " << describe(use_level));
 		for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+			INFO("jump mode " << static_cast<unsigned>(jump_mode));
 			const ReferencePost reference{reference_post(nft, starts, words, use_level, true, jump_mode)};
 			StateSet visited{};
 			CHECK(nft.post(starts, words, use_level, &visited, true, jump_mode) == reference.result);
@@ -747,6 +893,13 @@ TEST_CASE("mata::nft::Nft::post(words) — differential against a plain vector-t
 				nft.is_in_lang_by_levels(words, false, jump_mode, true) ==
 				reference_post(nft, starts, words, BoolVector(num_of_levels, true), true, jump_mode).hits_final_at_end
 			);
+			if (!has_epsilon_cycle(nft)) {
+				CHECK(
+					nft.is_in_lang_by_levels(words, false, jump_mode, false) ==
+					reference_post(nft, starts, words, BoolVector(num_of_levels, true), true, jump_mode)
+						.hits_final_at_end
+				);
+			}
 		}
 	}
 }

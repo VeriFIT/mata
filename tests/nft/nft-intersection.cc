@@ -204,7 +204,7 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::AppendDontCares
 			expected.delta.add(0, 'b', 2);
 			expected.delta.add(1, 'a', 3);
 			expected.delta.add(2, 'a', 4);
-			expected.delta.add(4, EPSILON, 4);
+			// a's epsilon jump on state 4 has no matching round in b.
 
 			res = intersection(a, b, nullptr, JumpMode::AppendDontCares);
 
@@ -311,14 +311,10 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::AppendDontCares
 		expected.delta.add(5, 'a', 6);
 		expected.delta.add(5, 'c', 7);
 		expected.delta.add(6, 'b', 8);
-		expected.delta.add(7, EPSILON, 7);
-		expected.delta.add(8, EPSILON, 8);
-		expected.delta.add(8, EPSILON, 9);
+		// b's EPSILON jump 4 -> 4 cannot run alone or match a's EPSILON jump 6 -> 4 followed by 'b'.
 		expected.delta.add(9, 'b', 8);
 		expected.delta.add(11, 'a', 12);
-		expected.delta.add(12, EPSILON, 12);
 		expected.delta.add(13, 'a', 14);
-		expected.delta.add(14, EPSILON, 14);
 
 		res = intersection(a, b, nullptr, JumpMode::AppendDontCares);
 
@@ -581,7 +577,7 @@ TEST_CASE("mata::nft::intersection() with jump_mode == JumpMode::RepeatSymbol") 
 			expected.delta.add(0, 'b', 2);
 			expected.delta.add(1, 'a', 3);
 			expected.delta.add(2, 'a', 4);
-			expected.delta.add(4, EPSILON, 4);
+			// a's whole-round EPSILON jump on state 4 has no matching round in b.
 
 			res = intersection(a, b);
 
@@ -1142,6 +1138,109 @@ TEST_CASE("mata::nft::intersection() does not match DONT_CARE with EPSILON (#987
 	CHECK(intersection(letter, any_symbol).is_in_lang(mata::Word{'a'}));
 }
 
+TEST_CASE("mata::nft::intersection() reads EPSILON on every level of an EPSILON jump under AppendDontCares") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	// A single EPSILON jump over the whole round reads (EPSILON, EPSILON, EPSILON).
+	Nft eps_round{Nft::with_levels({3, {0, 0}}, 2, {0}, {1})};
+	eps_round.delta.add(0, EPSILON, 1);
+	// An EPSILON jump from level 0 to level 2 followed by 'b' reads (EPSILON, EPSILON, 'b').
+	Nft eps_then_b{Nft::with_levels({3, {0, 2, 0}}, 3, {0}, {2})};
+	eps_then_b.delta.add(0, EPSILON, 1);
+	eps_then_b.delta.add(1, 'b', 2);
+
+	const auto by_levels = [](const mata::Symbol first, const mata::Symbol second, const mata::Symbol third) {
+		Nft nft{Nft::with_levels({3, {0, 1, 2, 0}}, 4, {0}, {3})};
+		nft.delta.add(0, first, 1);
+		nft.delta.add(1, second, 2);
+		nft.delta.add(2, third, 3);
+		return nft;
+	};
+	const Nft eps_a_b{by_levels(EPSILON, 'a', 'b')};
+	const Nft eps_eps_eps{by_levels(EPSILON, EPSILON, EPSILON)};
+	const Nft eps_eps_b{by_levels(EPSILON, EPSILON, 'b')};
+
+	const auto check = [&](const Nft& jumping, const Nft& stepping, const std::vector<mata::Word>& tapes,
+						   const bool expected) {
+		const Nft reference{intersection(jumping.unwind_jumps({DONT_CARE}, jump_mode), stepping, nullptr, jump_mode)};
+		for (const Nft& result :
+			 {intersection(jumping, stepping, nullptr, jump_mode),
+			  intersection(stepping, jumping, nullptr, jump_mode)}) {
+			CHECK(result.is_in_lang_by_levels(tapes, false, jump_mode) == expected);
+			CHECK(result.is_lang_empty() == !expected);
+			CHECK(are_equivalent(result, reference, jump_mode));
+		}
+	};
+	// The side waiting behind the EPSILON jump reads EPSILON, so the other side cannot read letters there.
+	check(eps_round, eps_a_b, {{}, {'a'}, {'b'}}, false);
+	check(eps_round, eps_eps_eps, {{}, {}, {}}, true);
+	check(eps_then_b, eps_a_b, {{}, {'a'}, {'b'}}, false);
+	check(eps_then_b, eps_eps_b, {{}, {}, {'b'}}, true);
+}
+
+TEST_CASE("mata::nft::intersection() synchronizes whole-round EPSILON jumps under AppendDontCares") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft jumping{Nft::with_levels(2, 2, {0}, {1})};
+	jumping.delta.add(0, EPSILON, 1);
+	const Nft empty_run{Nft::with_levels(2, 1, {0}, {0})};
+	const Nft unwound{jumping.unwind_jumps({DONT_CARE}, jump_mode)};
+	const Nft empty_reference{intersection(unwound, empty_run, nullptr, jump_mode)};
+	REQUIRE(empty_reference.is_lang_empty());
+	CHECK(are_equivalent(intersection(jumping, empty_run, nullptr, jump_mode), empty_reference, jump_mode));
+	CHECK(are_equivalent(intersection(empty_run, jumping, nullptr, jump_mode), empty_reference, jump_mode));
+
+	const Nft both_jumps{intersection(jumping, jumping, nullptr, jump_mode)};
+	CHECK(both_jumps.is_in_lang_by_levels({{EPSILON}, {EPSILON}}, false, jump_mode));
+	CHECK(are_equivalent(both_jumps, intersection(unwound, unwound, nullptr, jump_mode), jump_mode));
+
+	// On one level, EPSILON does not jump over a round and the one-sided move is still allowed.
+	Nft one_level{Nft::with_levels(1, 2, {0}, {1})};
+	one_level.delta.add(0, EPSILON, 1);
+	CHECK_FALSE(intersection(one_level, Nft::with_levels(1, 1, {0}, {0}), nullptr, jump_mode).is_lang_empty());
+}
+
+TEST_CASE("mata::nft::intersection() synchronizes whole-round EPSILON jumps under RepeatSymbol") {
+	Nft jumping{Nft::with_levels(2, 2, {0}, {1})};
+	jumping.delta.add(0, EPSILON, 1);
+	jumping.delta.add(0, 'a', 1);
+	Nft mixed{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	mixed.delta.add(0, EPSILON, 1);
+	mixed.delta.add(1, 'a', 2);
+	const Nft mixed_reference{intersection(jumping.unwind_jumps({DONT_CARE}), mixed)};
+	REQUIRE(mixed_reference.is_lang_empty());
+	for (const Nft& result : {intersection(jumping, mixed), intersection(mixed, jumping)}) {
+		CHECK(result.is_lang_empty());
+		CHECK(are_equivalent(result, mixed_reference));
+	}
+
+	const Nft empty_run{Nft::with_levels(2, 1, {0}, {0})};
+	CHECK(intersection(jumping, empty_run).is_lang_empty());
+	CHECK(intersection(empty_run, jumping).is_lang_empty());
+
+	Nft eps_chain{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	eps_chain.delta.add(0, EPSILON, 1);
+	eps_chain.delta.add(1, EPSILON, 2);
+	const Nft eps_reference{intersection(jumping.unwind_jumps({DONT_CARE}), eps_chain)};
+	REQUIRE(!eps_reference.is_lang_empty());
+	for (const Nft& result : {intersection(jumping, eps_chain), intersection(eps_chain, jumping)}) {
+		CHECK(result.is_in_lang_by_levels({{}, {}}));
+		CHECK(are_equivalent(result, eps_reference));
+	}
+	CHECK(intersection(jumping, jumping).is_in_lang_by_levels({{}, {}}));
+}
+
+TEST_CASE("mata::nft::intersection() does not match EPSILON with jump padding under AppendDontCares") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft jumping{Nft::with_levels({2, {0, 0}}, 2, {0}, {1})};
+	jumping.delta.add(0, 'a', 1);
+	Nft stepping{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	stepping.delta.add(0, 'a', 1);
+	stepping.delta.add(1, EPSILON, 2);
+
+	const Nft reference{intersection(jumping.unwind_jumps({DONT_CARE}, jump_mode), stepping, nullptr, jump_mode)};
+	CHECK(are_equivalent(intersection(jumping, stepping, nullptr, jump_mode), reference, jump_mode));
+	CHECK(are_equivalent(intersection(stepping, jumping, nullptr, jump_mode), reference, jump_mode));
+}
+
 TEST_CASE("mata::nft::algorithms::product() takes a named final-state predicate - issue #769") {
 	Nft lhs{Nft::with_levels(1, 2, {0}, {1})};
 	lhs.delta.add(0, 'a', 1);
@@ -1156,19 +1255,40 @@ TEST_CASE("mata::nft::algorithms::product() takes a named final-state predicate 
 	CHECK(result.delta.num_of_transitions() == 1);
 }
 
+TEST_CASE("mata::nft::algorithms::composition_product() preserves EPSILON jump padding under AppendDontCares") {
+	const JumpMode jump_mode{JumpMode::AppendDontCares};
+	Nft jumping{Nft::with_levels(2, 2, {0}, {1})};
+	jumping.delta.add(0, EPSILON, 1);
+	Nft stepping{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+	stepping.delta.add(0, EPSILON, 1);
+	stepping.delta.add(1, 'a', 2);
+
+	const auto product = [&](const Nft& lhs, const Nft& rhs) {
+		return algorithms::composition_product(
+			lhs, rhs, [&](State ls, State rs) { return lhs.final.contains(ls) && rhs.final.contains(rs); }, jump_mode,
+			Limits::max_state, Limits::max_state
+		);
+	};
+	const Nft unwound{jumping.unwind_jumps({DONT_CARE}, jump_mode)};
+	CHECK(are_equivalent(product(jumping, stepping), product(unwound, stepping), jump_mode));
+
+	// Unlike intersection, the composition product matches EPSILON against DONT_CARE and emits EPSILON.
+	stepping.delta.add(1, DONT_CARE, 2);
+	CHECK(are_equivalent(product(stepping, jumping), product(stepping, unwound), jump_mode));
+}
+
 TEST_CASE("mata::nft::intersection() pairs one-sided same-level EPSILON moves") {
 	// A one-sided EPSILON transition to a target of the same level reads nothing on any tape, so
 	//  the other side may stay in its source state for that round. The two-pointer symbol merge
 	//  used to pair a symbol only when both sides had it, so such an EPSILON SymbolPost vanished
 	//  and the product lost the words accepted by taking the EPSILON move.
-	// The empty word: rhs moves 0-EPS->1 at level 0 (a same-level move), lhs stays in its initial
-	//  final state. Without the fix, the product of two empty-word automata rejects the empty word.
-	Nft lhs{Nft::with_levels({2, {0}}, 1, {0}, {0})};
-	Nft rhs{Nft::with_levels({2, {0, 0}}, 2, {0}, {1})};
+	// The empty word on one level: rhs moves 0-EPSILON->1 while lhs stays in its initial final state.
+	Nft lhs{Nft::with_levels({1, {0}}, 1, {0}, {0})};
+	Nft rhs{Nft::with_levels({1, {0, 0}}, 2, {0}, {1})};
 	rhs.delta.add(0, EPSILON, 1);
 
 	const Nft result{intersection(lhs, rhs)};
-	CHECK(result.is_in_lang_by_levels({mata::Word{}, mata::Word{}}));
+	CHECK(result.is_in_lang_by_levels({mata::Word{}}));
 
 	// The same at level 1, where the round is observable: after lhs reads 'a' on both tapes
 	//  (a level-0-to-level-0 transition), lhs takes a same-level EPSILON to a state reading 'b'
