@@ -1791,21 +1791,25 @@ std::optional<Nft> compose_fast_with(
 		// predecessors to their successors, we simply perform the synchronization, note the reached targets,
 		// and remove (vanish) the synchronization level and its transition from the result NFT.
 		const bool vanish_sync_level = !reconnect && project_out_sync_levels;
+		std::optional<SymbolPost> reconnection_post{};
+		if (reconnect) { reconnection_post.emplace(reconnection_symbol); }
 
 		// Helper function to combine LHS and RHS targets over the given symbol.
 		auto combine_targets = [&](const SmallStateSet& lhs_sync_targets, const SmallStateSet& rhs_sync_targets,
 								   const Symbol symbol) {
 			if (!vanish_sync_level) {
-				// Do a standard combination of targets.
+				// Do a standard combination of targets. Reconnection maps every match to one symbol, so collect all its
+				//  targets in one post instead of merging that post into the delta once per match.
 				SymbolPost symbol_post{symbol};
+				SymbolPost& output_post{reconnect ? *reconnection_post : symbol_post};
 				for (const State lhs_sync_target : lhs_sync_targets) {
 					for (const State rhs_sync_target : rhs_sync_targets) {
-						symbol_post.insert(
+						output_post.insert(
 							create_composition_state(lhs_sync_target, rhs_sync_target, composition_target_level)
 						);
 					}
 				}
-				insert_symbol_post_to_delta(composition_state, std::move(symbol_post));
+				if (!reconnect) { insert_symbol_post_to_delta(composition_state, std::move(symbol_post)); }
 				return;
 			}
 
@@ -1911,6 +1915,9 @@ std::optional<Nft> compose_fast_with(
 
 		synchronization_on_dont_care(lhs_state, rhs_state, true);
 		synchronization_on_dont_care(rhs_state, lhs_state, false);
+		if (reconnection_post && !reconnection_post->targets.empty()) {
+			insert_symbol_post_to_delta(composition_state, std::move(*reconnection_post));
+		}
 	};
 
 	/**
