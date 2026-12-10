@@ -673,6 +673,18 @@ impl Nodes {
 		);
 	}
 
+	/// The number of nodes under `roots`, the roots included, each counted once.
+	pub(crate) fn size(&self, roots: &[NodeId]) -> usize {
+		let mut seen = FxHashSet::default();
+
+		for &root in roots {
+			let order = self.post_order_undone(root, |id| seen.contains(&id));
+			seen.extend(order);
+		}
+
+		seen.len()
+	}
+
 	/// The free variables of `root`.
 	pub(crate) fn free_vars_of(&self, root: NodeId) -> BTreeSet<Var> {
 		let mut free = FxHashMap::default();

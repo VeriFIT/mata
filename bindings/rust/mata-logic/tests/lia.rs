@@ -1337,6 +1337,50 @@ fn branch_context() -> Result<(), Error> {
 }
 
 #[test]
+fn joined_contexts() -> Result<(), Error> {
+	// `x <= 2 or x >= 7 or y = 5` is `x <= 2 or y = 5` in the then branch and
+	// `x >= 7 or y = 5` in the else branch. Its two copies outgrow the formula,
+	// so the branches are rewritten where 0 <= x <= 10 holds.
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let p = lia.bool("p");
+	let low = lia.compare(x, Cmp::Ge, 0)?;
+	let high = lia.compare(x, Cmp::Le, 10)?;
+	let small = lia.compare(x, Cmp::Le, 2)?;
+	let large = lia.compare(x, Cmp::Ge, 7)?;
+	let five = lia.compare(y, Cmp::Eq, 5)?;
+	let apart = lia.or([small, large, five])?;
+	let holds = lia.holds(p);
+	let fails = lia.not(holds)?;
+	let then = lia.and([apart, holds])?;
+	let otherwise = lia.and([apart, fails])?;
+	let four = lia.compare(x, Cmp::Le, 4)?;
+	let choice = lia.ite(four, then, otherwise)?;
+	let formula = lia.and([low, high, choice])?;
+
+	// The same formula over other atoms, so that the copies are new nodes.
+	let one = lia.compare(x, Cmp::Le, 1)?;
+	let two = lia.compare(x, Cmp::Eq, 2)?;
+	let low_part = lia.or([one, two, five])?;
+	let seven = lia.compare(x, Cmp::Eq, 7)?;
+	let eight = lia.compare(x, Cmp::Ge, 8)?;
+	let high_part = lia.or([seven, eight, five])?;
+	let then = lia.and([low_part, holds])?;
+	let otherwise = lia.and([high_part, fails])?;
+	let five_or_less = lia.compare(x, Cmp::Lt, 5)?;
+	let choice = lia.ite(five_or_less, then, otherwise)?;
+	let expected = lia.and([low, high, choice])?;
+
+	let equivalence = lia.iff(formula, expected)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	Ok(())
+}
+
+#[test]
 fn equation_split() -> Result<(), Error> {
 	// `exists y. (y = x or y = x + 1) and y >= 10` splits on its equations and is
 	// x >= 9. Under a negation it stays an inner block.
