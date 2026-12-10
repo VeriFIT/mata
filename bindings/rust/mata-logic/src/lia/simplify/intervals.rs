@@ -2,6 +2,13 @@
 //! block give its variables, each atom narrowed by the others. Each rewrite is
 //! an equivalence where those atoms hold, except Window, which keeps a model.
 //!
+//! A node is rewritten once per context, the intervals that hold where it
+//! occurs, so a node shared by several contexts can split into several. If the
+//! rules leave the block with more nodes than it had, they run again with each
+//! compound node in the outermost context, as a dataflow analysis joins paths.
+//! Every other context narrows that one, so the rewrite is still an
+//! equivalence where its own context holds. Atoms keep their own contexts.
+//!
 //! - Decide. An atom that the intervals decide becomes a constant; empty
 //!   intervals make the block false. In `ite(c, a, b)`, `a` also has the atoms
 //!   of `c`, and `b` has `not c` if that is an atom.
@@ -154,10 +161,19 @@ struct Visit {
 struct Memo {
 	numbers: FxHashMap<Intervals, usize>,
 	rewritten: FxHashMap<Visit, NodeId>,
+	/// Whether compound nodes are rewritten in the first context, the
+	/// outermost, instead of their own.
+	joined: bool,
+	/// The intervals of the first context.
+	first: Intervals,
 }
 
 impl Memo {
 	fn context(&mut self, intervals: Intervals) -> Context {
+		if self.numbers.is_empty() {
+			self.first = intervals.clone();
+		}
+
 		let next = self.numbers.len();
 		let number = *self.numbers.entry(intervals.clone()).or_insert(next);
 
@@ -217,11 +233,20 @@ impl Simplifier<'_> {
 			return false;
 		}
 
-		let conjuncts = self.conjunction(
+		let mut conjuncts = self.conjunction(
 			&block.conjuncts,
 			&Intervals::default(),
 			&mut Memo::default(),
 		);
+
+		if self.nodes.size(&conjuncts) > self.nodes.size(&block.conjuncts) {
+			let mut joined = Memo {
+				joined: true,
+				..Memo::default()
+			};
+
+			conjuncts = self.conjunction(&block.conjuncts, &Intervals::default(), &mut joined);
+		}
 
 		if conjuncts != block.conjuncts {
 			block.conjuncts = conjuncts;
@@ -284,6 +309,19 @@ impl Simplifier<'_> {
 			context: context.number,
 		};
 		if let Some(&rewritten) = memo.rewritten.get(&visit) {
+			return rewritten;
+		}
+
+		let compound = matches!(
+			self.nodes[id],
+			Node::Not(_) | Node::And(_) | Node::Or(_) | Node::Iff(_) | Node::Ite(_)
+		);
+
+		if memo.joined && compound && context.number != 0 {
+			let first = memo.context(memo.first.clone());
+			let rewritten = self.under(id, &first, memo);
+			memo.rewritten.insert(visit, rewritten);
+
 			return rewritten;
 		}
 
