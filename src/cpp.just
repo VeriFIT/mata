@@ -38,11 +38,12 @@ check MODE=BUILD_MODE:
 	make -C '{{ ROOT }}' check BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
 
 # Run clang-tidy over the compilation database of the build, which is rebuilt first so that the
-# database matches the current sources. Extra ARGS go to run-clang-tidy, e.g. '-fix' to apply the fixes or '-checks=...' to override the '.clang-tidy' set.
+# database matches the current sources. Extra ARGS go to run-clang-tidy, e.g. '-fix' to apply the fixes, '-checks=...' to override the '.clang-tidy' set, or regexes on source paths to lint only the matching files of 'src/'.
 [positional-arguments]
 lint MODE=BUILD_MODE *ARGS: (build MODE)
 	#!/usr/bin/env bash
-	# Which headers are analysed is decided by '.clang-tidy'; here we only pick the source files.
+	# Which headers are analysed is decided by '.clang-tidy'; here we only pick the source files: those of 'src/',
+	# narrowed by the file regexes in ARGS. run-clang-tidy unites its file regexes, so 'src/' is a '-source-filter'.
 	set -euo pipefail
 	# Drop MODE: "$@" is then ARGS, each kept one argument, so '|' or '*' in them reaches run-clang-tidy verbatim.
 	shift
@@ -56,8 +57,8 @@ lint MODE=BUILD_MODE *ARGS: (build MODE)
 		sed -n '/^#include <\.\.\.>/,/^End of search/{ s/^ \([^ ]*\)$/\1/p }')
 	# run-clang-tidy echoes the full clang-tidy command line for every translation unit; keep the
 	# progress counter and drop the rest. 'pipefail' keeps the exit code of run-clang-tidy.
-	run-clang-tidy -p "$db" -j '{{ JOBS }}' -quiet -use-color \
-		"${extra_args[@]}" "$@" '^{{ ROOT }}/src/.*\.cc$' |
+	run-clang-tidy -p "$db" -j '{{ JOBS }}' -quiet -use-color -source-filter='{{ ROOT }}/src/.*\.cc$' \
+		"${extra_args[@]}" "$@" |
 		sed -u -E 's#^(\[[0-9]+/[0-9]+\]\[[^]]*\]) .*#\1#'
 
 # Run clang-tidy as a gate: any reported diagnostic fails the recipe.
