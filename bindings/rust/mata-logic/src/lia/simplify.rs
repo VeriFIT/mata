@@ -17,6 +17,7 @@
 //!   `t = 0 (mod g)` for `=`, `t = 0 (mod gcd(g, m))` for a congruence modulo m,
 //!   and true otherwise (Bezout).
 //! - Crossing and Fourier-Motzkin, in [`bounds`].
+//! - Series reduction, in [`monotone`].
 //! - The infinite test point, in [`limit`].
 //! - Assumption. Each atom conjunct is assumed true in the other conjuncts;
 //!   `a and not a` is false.
@@ -39,6 +40,7 @@ mod imply;
 mod intervals;
 mod limit;
 mod lp;
+mod monotone;
 mod points;
 mod scope;
 
@@ -508,6 +510,11 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
+			if self.monotone(block, recipes) {
+				fired = true;
+				continue;
+			}
+
 			if self.limit(block, recipes, top) {
 				fired = true;
 				continue;
@@ -534,8 +541,8 @@ impl<'a> Simplifier<'a> {
 
 	/// Removes a variable of `block` with the coefficient 1 or -1 in an equation.
 	fn unit(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
-		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
-			let Node::Atom(atom) = &self.nodes[conjunct] else {
+		for index in 0..block.conjuncts.len() {
+			let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
 				continue;
 			};
 
@@ -543,45 +550,61 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			let units: Vec<(Var, i128)> = atom
+			let units: Vec<Var> = atom
 				.terms()
 				.filter(|&(var, coefficient)| {
 					coefficient.unsigned_abs() == 1 && block.vars.contains(&var)
 				})
+				.map(|(var, _)| var)
 				.collect();
 
-			if units.is_empty() {
-				continue;
-			}
-
-			let linear = atom.linear();
-
-			for (var, coefficient) in units {
-				// `coefficient*var + rest = 0` gives `var = -coefficient*rest`.
-				let mut rest = linear.clone();
-				rest.terms.remove(&var);
-				let Some(term) = rest.checked_mul(-coefficient) else {
-					continue;
-				};
-
-				let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
-				let mut done = FxHashMap::default();
-				let conjuncts =
-					self.rewritten(block, Some(index), var, &captured, |nodes, conjunct| {
-						nodes.substitute(conjunct, var, &term, 1, &mut done)
-					});
-
-				if let Some(conjuncts) = conjuncts {
-					block.conjuncts = conjuncts;
-					block.vars.remove(&var);
-					recipes.push(Recipe::Term { var, term });
-
+			for var in units {
+				if self.solve_for(block, recipes, index, var) {
 					return true;
 				}
 			}
 		}
 
 		false
+	}
+
+	/// Removes `var` from `block` by the term that the atom at `index`, with the
+	/// coefficient 1 or -1 on `var`, gives it as an equation, and whether it
+	/// did. It does not on capture, on overflow, or if an atom gets too wide.
+	fn solve_for(
+		&mut self,
+		block: &mut Block,
+		recipes: &mut Vec<Recipe>,
+		index: usize,
+		var: Var,
+	) -> bool {
+		let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
+			unreachable!("a variable is solved for in an atom");
+		};
+
+		// `coefficient*var + rest = 0` gives `var = -coefficient*rest`.
+		let coefficient = atom.coefficient(var);
+		let mut rest = atom.linear();
+		rest.terms.remove(&var);
+		let Some(term) = rest.checked_mul(-coefficient) else {
+			return false;
+		};
+
+		let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
+		let mut done = FxHashMap::default();
+		let conjuncts = self.rewritten(block, Some(index), var, &captured, |nodes, conjunct| {
+			nodes.substitute(conjunct, var, &term, 1, &mut done)
+		});
+
+		let Some(conjuncts) = conjuncts else {
+			return false;
+		};
+
+		block.conjuncts = conjuncts;
+		block.vars.remove(&var);
+		recipes.push(Recipe::Term { var, term });
+
+		true
 	}
 
 	/// Projects away the variables of `block` that only one atom among the
