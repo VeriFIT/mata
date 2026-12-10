@@ -699,18 +699,22 @@ bool algorithms::is_included_naive(
 			if (smaller_state == nft_isect_state_to_smaller_state.end()) { return result; }
 			smaller_cex.path.push_back(smaller_state->second);
 		}
+		// Membership enumerates the consume-or-skip outcomes of EPSILON jumps, also those into states that cannot
+		//  accept; replay in the bigger's useful part only.
+		const Nft useful_bigger{Nft{bigger}.trim()};
 		auto [word, found]{smaller.get_word_for_path(smaller_cex)};
 		if (found) {
 			smaller_cex.word = std::move(word.word);
 			// The first matching smaller transition need not carry the product's separating label.
 			if (smaller.is_in_lang(smaller_cex, false, jump_mode) &&
-				!bigger.is_in_lang(smaller_cex, false, jump_mode)) {
+				!useful_bigger.is_in_lang(smaller_cex, false, jump_mode)) {
 				*cex = std::move(smaller_cex);
 				return result;
 			}
 		}
 		smaller_cex.word = cex->word;
-		if (word_follows_path(smaller, smaller_cex, jump_mode) && !bigger.is_in_lang(smaller_cex, false, jump_mode)) {
+		if (word_follows_path(smaller, smaller_cex, jump_mode) &&
+			!useful_bigger.is_in_lang(smaller_cex, false, jump_mode)) {
 			*cex = std::move(smaller_cex);
 		}
 	}

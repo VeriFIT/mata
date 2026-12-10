@@ -294,7 +294,7 @@ void Nft::print_to_dot(
 				target_symbols.emplace_back(target, move.symbol);
 			}
 		}
-		std::sort(target_symbols.begin(), target_symbols.end());
+		std::ranges::sort(target_symbols);
 		for (auto move_it{target_symbols.begin()}; move_it != target_symbols.end();) {
 			// One edge per target, over the sorted symbols leading to it.
 			const State target{move_it->first};
@@ -1153,6 +1153,15 @@ StateSet search_by_words(const Nft& nft, const PostQuery& query, Positions& posi
 	};
 	std::priority_queue<QueueItem> best_first_queue; // used when best_first
 	std::vector<std::pair<uint32_t, State>> stack; // used otherwise
+	// The undecided links of EPSILON jumps (see expand_epsilon_link), a max-heap on consumed when best_first.
+	struct EpsilonLink {
+		size_t consumed;
+		uint32_t positions_id;
+		uint32_t used; // the used level the link reads
+		State target; // the target of the jump
+		bool operator<(const EpsilonLink& other) const { return consumed < other.consumed; }
+	};
+	std::vector<EpsilonLink> epsilon_links;
 
 	// Positions of the used levels of the configuration being expanded, and of a discovered one together with the
 	// positions of all levels when the public early-exit predicate needs them.
@@ -1190,6 +1199,32 @@ StateSet search_by_words(const Nft& nft, const PostQuery& query, Positions& posi
 		}
 	};
 
+	// Decides the link on used level @p used of an EPSILON jump to @p target from @c current_positions, the positions
+	// of @p positions_id: it consumes a literal EPSILON or moves silently, independently of the other links. Deciding
+	// the links one at a time, instead of generating all subsets of consumed markers at once, lets best-first search
+	// follow the most consuming continuation first.
+	auto expand_epsilon_link = [&](const uint32_t positions_id, const State target, const size_t used,
+								   const size_t consumed) {
+		const Level target_level{nft.levels[target]};
+		const size_t last_used{
+			query.num_of_used_below[target_level == 0 ? nft.levels.num_of_levels : static_cast<size_t>(target_level)]
+		};
+		const auto reach = [&](const uint32_t next_positions_id, const size_t next_consumed) {
+			if (used + 1 == last_used) {
+				discover(next_positions_id, target, next_consumed);
+				return;
+			}
+			epsilon_links.push_back({next_consumed, next_positions_id, static_cast<uint32_t>(used + 1), target});
+			if (best_first) { std::push_heap(epsilon_links.begin(), epsilon_links.end()); }
+		};
+		const Word& word{*query.used_words[used]};
+		if (current_positions[used] < word.size() && word[current_positions[used]] == EPSILON) {
+			reach(positions.advance(positions_id, current_positions, used, used + 1), consumed + 1);
+			if (stopped) { return; }
+		}
+		reach(positions_id, consumed);
+	};
+
 	for (const State state : query.states) { discover(positions.start_id(), state, 0); }
 
 	// Two symbols match iff they are equal, or one is DONT_CARE and neither is EPSILON.
@@ -1199,7 +1234,16 @@ StateSet search_by_words(const Nft& nft, const PostQuery& query, Positions& posi
 											  : (a == b || a == DONT_CARE || b == DONT_CARE);
 	};
 
-	while (!stopped && (best_first ? !best_first_queue.empty() : !stack.empty())) {
+	while (!stopped && (!epsilon_links.empty() || (best_first ? !best_first_queue.empty() : !stack.empty()))) {
+		if (!epsilon_links.empty() && (!best_first || best_first_queue.empty() ||
+									   epsilon_links.front().consumed >= best_first_queue.top().consumed)) {
+			if (best_first) { std::pop_heap(epsilon_links.begin(), epsilon_links.end()); }
+			const EpsilonLink link{epsilon_links.back()};
+			epsilon_links.pop_back();
+			positions.decode(link.positions_id, current_positions);
+			expand_epsilon_link(link.positions_id, link.target, link.used, link.consumed);
+			continue;
+		}
 		// Best-first (most input consumed) when short-circuiting, depth-first otherwise (see the worklist comment).
 		uint32_t current_positions_id;
 		State current_state;
@@ -1248,26 +1292,10 @@ StateSet search_by_words(const Nft& nft, const PostQuery& query, Positions& posi
 				const size_t last_used{query.num_of_used_below[stop_level]};
 
 				if (transition_symbol == EPSILON && last_used - first_used > 1) {
-					// An unwound EPSILON chain consumes a literal EPSILON or moves silently at each link,
-					// independently. Explore exactly those choices; tapes without a literal marker take only
-					// the silent move. Projected-out levels never enter the search, just as in the chain.
-					auto expand_epsilon_chain = [&](auto&& self, const size_t used, const uint32_t positions_id,
-													const size_t num_of_consumed) -> void {
-						if (used == last_used) {
-							discover(positions_id, target, current_consumed + num_of_consumed);
-							return;
-						}
-						const Word& word{*query.used_words[used]};
-						if (current_positions[used] < word.size() && word[current_positions[used]] == EPSILON) {
-							self(
-								self, used + 1, positions.advance(positions_id, current_positions, used, used + 1),
-								num_of_consumed + 1
-							);
-							if (stopped) { return; }
-						}
-						self(self, used + 1, positions_id, num_of_consumed);
-					};
-					expand_epsilon_chain(expand_epsilon_chain, first_used, current_positions_id, 0);
+					// An unwound EPSILON chain consumes a literal EPSILON or moves silently at each link. Tapes
+					// without a literal marker take only the silent move. Projected-out levels never enter the
+					// search, just as in the chain.
+					expand_epsilon_link(current_positions_id, target, first_used, current_consumed);
 					if (stopped) { return; }
 					continue;
 				}

@@ -816,6 +816,21 @@ TEST_CASE("mata::nft::Nft literal EPSILON markers in per-tape words") {
 		CHECK(n.is_in_lang_by_levels(words));
 		CHECK(n.read_word_by_levels(words).contains(2));
 	}
+
+	SECTION("membership follows the consuming route through a long EPSILON jump") {
+		// The jump has 2^32 consume-or-skip outcomes on its 32 marked tapes; acceptance needs only the one consuming
+		// them all.
+		constexpr size_t num_of_levels{33};
+		Nft n{Nft::with_levels({num_of_levels, {0, num_of_levels - 1, 0}}, 3, {0}, {2})};
+		n.delta.add(0, EPSILON, 1);
+		n.delta.add(1, a, 2);
+		std::vector<Word> words(num_of_levels, Word{EPSILON});
+		words.back() = Word{a};
+		for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+			CHECK(n.is_in_lang_by_levels(words, false, mode));
+			CHECK(n.is_in_lang_prefix_by_levels(words, mode));
+		}
+	}
 }
 
 TEST_CASE("mata::nft::Nft::is_in_lang_by_levels — long words on three levels around the 32-bit position rank") {
