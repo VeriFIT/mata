@@ -205,6 +205,52 @@ TEST_CASE("mata::nfa::Delta::get_used_symbols() handles the 64-symbol boundary a
 	CHECK(std::vector<Symbol>{result.begin(), result.end()} == std::vector<Symbol>{expected.begin(), expected.end()});
 }
 
+TEST_CASE("mata::nfa::Delta::get_used_symbols() invalidates its cache on every mutation") {
+	Delta delta{};
+	delta.add(0, 'a', 0);
+	REQUIRE(delta.get_used_symbols() == mata::utils::OrdVector<Symbol>{'a'});
+
+	delta.add(0, 'b', 1);
+	CHECK(delta.get_used_symbols() == mata::utils::OrdVector<Symbol>{'a', 'b'});
+	delta.add(0, 'b', 1);
+	CHECK(delta.get_used_symbols() == mata::utils::OrdVector<Symbol>{'a', 'b'});
+	delta.remove(0, 'a', 0);
+	CHECK(delta.get_used_symbols() == mata::utils::OrdVector<Symbol>{'b'});
+
+	StatePost& mutable_post{delta.mutable_state_post(0)};
+	mutable_post.erase(mutable_post.find('b'));
+	CHECK(delta.get_used_symbols().empty());
+
+	Delta assigned{};
+	assigned.add(0, 'c', 0);
+	(void) assigned.get_used_symbols();
+	delta = assigned;
+	CHECK(delta.get_used_symbols() == mata::utils::OrdVector<Symbol>{'c'});
+	assigned.add(0, 'd', 0);
+	delta = std::move(assigned);
+	CHECK(delta.get_used_symbols() == mata::utils::OrdVector<Symbol>{'c', 'd'});
+	delta.clear();
+	CHECK(delta.get_used_symbols().empty());
+}
+
+TEST_CASE("mata::nfa::Delta::get_used_symbols() supports concurrent const queries") {
+	Delta delta{};
+	delta.add(0, 'a', 0);
+	delta.add(1, 'b', 1);
+	(void) delta.get_used_symbols();
+	std::atomic<size_t> wrong{0};
+	const auto reader{[&] {
+		for (size_t iteration{0}; iteration < 10'000; ++iteration) {
+			if (delta.get_used_symbols() != mata::utils::OrdVector<Symbol>{'a', 'b'}) { ++wrong; }
+		}
+	}};
+	std::thread first{reader};
+	std::thread second{reader};
+	first.join();
+	second.join();
+	CHECK(wrong == 0);
+}
+
 TEST_CASE("mata::nfa::Delta::state_post()") {
 	Nfa aut{};
 

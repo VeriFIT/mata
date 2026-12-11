@@ -32,9 +32,13 @@ template <typename P, typename TT>
 utils::OrdVector<typename P::Key> DeltaBase<P, TT>::get_used_keys() const
 	requires std::totally_ordered<typename P::Key>
 {
-	// TODO: look at the variants in profiling (there are tests in tests-nfa-profiling.cc),
-	//  for instance figure out why NumberPredicate and OrdVector are slow,
-	//  try also with _STATIC_DATA_STRUCTURES_, it changes things.
+	{
+		std::shared_lock lock{used_keys_mutex_};
+		if (cached_used_keys_.has_value()) { return *cached_used_keys_; }
+	}
+	std::unique_lock lock{used_keys_mutex_};
+	if (!cached_used_keys_.has_value()) { cached_used_keys_.emplace(get_used_keys_vec()); }
+	return *cached_used_keys_;
 
 	// below are different variant, with different data structures for accumulating symbols,
 	// that then must be converted to an OrdVector
