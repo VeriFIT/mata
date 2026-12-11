@@ -1420,7 +1420,43 @@ std::optional<Nft> compose_fast_with(
 			return composition_storage[0];
 		}
 	}};
-	std::unordered_map<State, State> waiting_state_storage;
+	struct WaitingKey {
+		State stationary;
+		State running;
+		Level result_level;
+		EpsilonFilterMode epsilon_filter_mode;
+		bool is_lhs_waiting;
+		bool operator==(const WaitingKey&) const = default;
+	};
+	struct WaitingKeyHash {
+		size_t operator()(const WaitingKey& key) const {
+			size_t hash{hash_combine(HASH_SEED, key.stationary)};
+			hash = hash_combine(hash, key.running);
+			hash = hash_combine(hash, key.result_level);
+			hash = hash_combine(hash, key.epsilon_filter_mode);
+			return hash_combine(hash, key.is_lhs_waiting);
+		}
+	};
+	// The synchronization block is fixed for one fast composition; every other field that decides the continuation
+	//  of a waiting state is in the key.
+	std::unordered_map<WaitingKey, State, WaitingKeyHash> waiting_state_storage;
+	struct PaddingSuffixKey {
+		State target;
+		size_t path_length;
+		Level source_level;
+		GeneratedKind kind;
+		bool operator==(const PaddingSuffixKey&) const = default;
+	};
+	struct PaddingSuffixKeyHash {
+		size_t operator()(const PaddingSuffixKey& key) const {
+			size_t hash{hash_combine(HASH_SEED, key.target)};
+			hash = hash_combine(hash, key.path_length);
+			hash = hash_combine(hash, key.source_level);
+			return hash_combine(hash, key.kind);
+		}
+	};
+	// Maps a complete continuation to the first state of its already-built EPSILON suffix.
+	std::unordered_map<PaddingSuffixKey, State, PaddingSuffixKeyHash> padding_suffix_storage;
 	GeneratedStates generated{};
 
 	// I use a queue for the worklist to process states in a breadth-first manner.
@@ -1491,6 +1527,32 @@ std::optional<Nft> compose_fast_with(
 		return current_source;
 	};
 
+	// Share a suffix only when its sole target and every property of the path match; equal-looking prefixes are not
+	//  enough. Multi-target paths keep their existing common prefix within one expansion.
+	auto connect_epsilon_path = [&](const State source, const size_t common_path_length, const GeneratedKind kind,
+									SymbolPost&& symbol_post) {
+		MATA_ASSERT(!symbol_post.targets.empty());
+		if (common_path_length == 0 || symbol_post.targets.size() != 1) {
+			const State internal_state = create_epsilon_transition_with_common_path(source, common_path_length, kind);
+			insert_symbol_post_to_delta(internal_state, std::move(symbol_post));
+			return;
+		}
+
+		const State target{symbol_post.targets.front()};
+		const PaddingSuffixKey key{target, common_path_length, result.levels[source], kind};
+		if (const auto it{padding_suffix_storage.find(key)}; it != padding_suffix_storage.end()) {
+			SymbolPost first_transition{EPSILON};
+			first_transition.push_back(it->second);
+			insert_symbol_post_to_delta(source, std::move(first_transition));
+			return;
+		}
+
+		const State first_state{static_cast<State>(result.num_of_states())};
+		const State internal_state = create_epsilon_transition_with_common_path(source, common_path_length, kind);
+		insert_symbol_post_to_delta(internal_state, std::move(symbol_post));
+		padding_suffix_storage.emplace(key, first_state);
+	};
+
 	/**
 	 * @brief Creates an EPSILON transition from source to target, possibly with a common path in between, or one
 	 *  EPSILON jump if @c chains_epsilon_in_one_jump.
@@ -1503,12 +1565,13 @@ std::optional<Nft> compose_fast_with(
 		const Level target_level = result.levels[target];
 		const size_t common_path_length =
 			(target_level == 0 ? result.levels.num_of_levels : target_level) - source_level - 1;
-		const State internal_state = chains_epsilon_in_one_jump
-										 ? source
-										 : create_epsilon_transition_with_common_path(source, common_path_length);
 		SymbolPost symbol_post{EPSILON};
 		symbol_post.insert(target);
-		insert_symbol_post_to_delta(internal_state, std::move(symbol_post));
+		if (chains_epsilon_in_one_jump) {
+			insert_symbol_post_to_delta(source, std::move(symbol_post));
+			return;
+		}
+		connect_epsilon_path(source, common_path_length, GeneratedKind::Padding, std::move(symbol_post));
 	};
 
 	/**
@@ -1560,6 +1623,20 @@ std::optional<Nft> compose_fast_with(
 		}
 		worklist.push({key.first, key.second, new_state, epsilon_filter_mode});
 		return new_state;
+	};
+
+	auto intern_waiting_state = [&](const State stationary, const State running, const Level result_level,
+									const bool is_lhs_waiting, const EpsilonFilterMode epsilon_filter_mode,
+									std::queue<std::pair<State, State>>& waiting_worklist) {
+		const WaitingKey key{stationary, running, result_level, epsilon_filter_mode, is_lhs_waiting};
+		auto [it, inserted]{waiting_state_storage.try_emplace(key, Limits::max_state)};
+		if (inserted) {
+			it->second = result.add_state_with_level(result_level);
+			if (normalize_generated) { generated.add(it->second, GeneratedKind::Waiting); }
+			waiting_worklist.emplace(it->second, running);
+		}
+		MATA_ASSERT(result.levels[it->second] == result_level);
+		return it->second;
 	};
 
 	// Composing two two-level NFTs on the output of the LHS and the input of the RHS with the synchronization level
@@ -1963,15 +2040,10 @@ std::optional<Nft> compose_fast_with(
 						// because, while waiting in the stationary state, we are not exactly at that state,
 						// but rather in virtual (nonexistent) states of the waiting loop over it.
 						// A waiting state is expanded once: a cache hit only adds the transition.
-						State new_composition_state;
-						if (const auto it{waiting_state_storage.find(copy_target)}; it != waiting_state_storage.end()) {
-							new_composition_state = it->second;
-						} else {
-							new_composition_state = result.add_state_with_level(new_composition_state_level);
-							if (normalize_generated) { generated.add(new_composition_state, GeneratedKind::Waiting); }
-							waiting_state_storage.emplace(copy_target, new_composition_state);
-							waiting_worklist->emplace(new_composition_state, copy_target);
-						}
+						const State new_composition_state{intern_waiting_state(
+							stationar_state, copy_target, new_composition_state_level, !is_copy_state_lhs,
+							epsilon_filter_mode, *waiting_worklist
+						)};
 						// A cached waiting state can be smaller than a target added before it.
 						symbol_post.insert(new_composition_state);
 					} else {
@@ -2023,7 +2095,6 @@ std::optional<Nft> compose_fast_with(
 	auto model_waiting = [&](const State composition_root_state, const State waiting_root_state,
 							 const State running_root_state, const bool is_lhs_waiting,
 							 const EpsilonFilterMode epsilon_filter_mode) {
-		waiting_state_storage.clear();
 		const auto& running_sync_props = is_lhs_waiting ? rhs_sync_props : lhs_sync_props;
 		const auto& waiting_sync_props = is_lhs_waiting ? lhs_sync_props : rhs_sync_props;
 		const Level sync_level = running_sync_props.sync_level;
@@ -2124,16 +2195,15 @@ std::optional<Nft> compose_fast_with(
 				// There should be an EPSILON transition. It has been told by the SynchronizationType.
 				MATA_ASSERT(running_epsilon_post_it != running_delta[running_state].end());
 
-				if (num_of_epsilons_to_replace_sync > 1) {
-					// The synchronization will be replaced by an EPSILON transition anyway.
-					// To reduce the number of redundant EPSILON transitions in the resulting NFT,
-					// we can add N-1 EPSILON transitions now, and then use the last one to connect
-					// to the adequate target state, where N is num_of_epsilons_to_replace_sync.
-					composition_state = create_epsilon_transition_with_common_path(
-						composition_state, num_of_epsilons_to_replace_sync - 1, GeneratedKind::ProjectedBridge
-					);
-				}
-
+				// The synchronization is replaced by N EPSILON transitions. Build their common N-1 prefix only after
+				// the
+				//  targets are known, so a single-target path can share the whole suffix with an earlier expansion.
+				const size_t common_path_length{
+					num_of_epsilons_to_replace_sync > 0 ? num_of_epsilons_to_replace_sync - 1 : 0
+				};
+				const Level synchronized_source_level{
+					static_cast<Level>(result.levels[composition_state] + common_path_length)
+				};
 				SymbolPost epsilon_symbol_post{EPSILON};
 				for (const State running_epsilon_target : running_epsilon_post_it->targets) {
 					if (running_state_level == 0 && running_num_of_levels != 1 &&
@@ -2154,9 +2224,9 @@ std::optional<Nft> compose_fast_with(
 						// We are connecting to the zero-level state, therefore we have to
 						// create a new composition state that will be put into the main worklist
 						// (side effect of the create_composition_state).
-						MATA_ASSERT(result.levels[composition_state] + 1 == result.levels.num_of_levels);
+						MATA_ASSERT(synchronized_source_level + 1 == result.levels.num_of_levels);
 						MATA_ASSERT(
-							result.levels[composition_state] + (num_of_epsilons_to_replace_sync >= 1 ? 1 : 0) ==
+							synchronized_source_level + (num_of_epsilons_to_replace_sync >= 1 ? 1 : 0) ==
 							result.levels.num_of_levels
 						);
 						epsilon_symbol_post.insert(create_composition_state(
@@ -2166,23 +2236,20 @@ std::optional<Nft> compose_fast_with(
 						// We are connecting to the next state in the waiting loop,
 						// so we simply add a transition to the next state and
 						// continue the waiting.
-						MATA_ASSERT(result.levels[composition_state] + 1 < result.levels.num_of_levels);
-						State new_composition_state;
-						if (const auto it{waiting_state_storage.find(running_epsilon_target)};
-							it != waiting_state_storage.end()) {
-							new_composition_state = it->second;
-						} else {
-							new_composition_state = result.add_state_with_level(result.levels[composition_state] + 1);
-							if (normalize_generated) { generated.add(new_composition_state, GeneratedKind::Waiting); }
-							waiting_state_storage.emplace(running_epsilon_target, new_composition_state);
-							worklist.emplace(new_composition_state, running_epsilon_target);
-						}
+						MATA_ASSERT(synchronized_source_level + 1 < result.levels.num_of_levels);
+						const State new_composition_state{intern_waiting_state(
+							waiting_root_state, running_epsilon_target, synchronized_source_level + 1, is_lhs_waiting,
+							epsilon_filter_mode, worklist
+						)};
 						// A cached waiting state can be smaller than a target added before it.
 						epsilon_symbol_post.insert(new_composition_state);
 					}
 				}
 				if (!epsilon_symbol_post.targets.empty()) {
-					insert_symbol_post_to_delta(composition_state, std::move(epsilon_symbol_post));
+					connect_epsilon_path(
+						composition_state, common_path_length, GeneratedKind::ProjectedBridge,
+						std::move(epsilon_symbol_post)
+					);
 				}
 			} else if (running_state_level == 0 && !first_running_transition) {
 				// We are at a leaf zero-level state in the running NFT.
