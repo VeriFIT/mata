@@ -998,7 +998,7 @@ impl Leaf {
 		}
 
 		let mut tuples: Vec<&[Symbol]> = Vec::new();
-		let mut checks = 0;
+		let mut checks: usize = 0;
 
 		for state in (0..self.num_states()).map(StateId::new) {
 			tuples.clear();
@@ -1019,7 +1019,7 @@ impl Leaf {
 				.enumerate()
 				.filter(|(_, tuple)| tuple.contains(&Symbol::ANY));
 
-			checks += wild.clone().count() * tuples.len();
+			checks = checks.saturating_add(wild.clone().count().saturating_mul(tuples.len()));
 			if checks > MAX_OVERLAP_CHECKS {
 				return false;
 			}
