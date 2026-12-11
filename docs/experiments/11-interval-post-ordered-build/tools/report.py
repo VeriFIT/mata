@@ -12,7 +12,8 @@ def geometric_mean(values):
 
 
 def micro(rows):
-    print("## Synthetic construction, 8 interleaved repeats\n")
+    repetitions = len({row["rep"] for row in rows})
+    print(f"## Synthetic construction, {repetitions} interleaved repeats\n")
     print("| case | base median ns | candidate median ns | candidate/base geometric | range |")
     print("| --- | ---: | ---: | ---: | ---: |")
     for kind in dict.fromkeys(row["kind"] for row in rows):
@@ -27,7 +28,8 @@ def micro(rows):
 
 def replay(rows):
     variants = ("base", "base2", "candidate")
-    print("## Heavy replay, 12 rotated repeats\n")
+    repetitions = len({row["rep"] for row in rows})
+    print(f"## Heavy replay, {repetitions} rotated repeats\n")
     print(
         "| input | base median ns | duplicate-base median ns | candidate median ns | candidate/base | duplicate/base |"
     )

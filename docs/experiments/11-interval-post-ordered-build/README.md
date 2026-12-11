@@ -99,19 +99,37 @@ python3 "$record/tools/measure.py" micro --bin-dir "$run" --output "$run/micro.c
 python3 "$record/tools/report.py" micro "$run/micro.csv"
 ```
 
-For the replay, link the listed `delta.cc` before `libmata.a` in each checkout. Link the base twice as `base` and
-`base2`, and the candidate as `candidate`:
+For the replay, link the listed `delta.cc` before `libmata.a` in each checkout. Link the base twice as `base-replay`
+and `base2-replay`, and the candidate as `candidate-replay`; the suffix distinguishes them from the microbenchmark:
 
 ```sh
 nix develop --command g++ $flags "$record/tools/replay.cc" src/nfaintv/delta.cc \
-    build/release/g++/src/libmata.a -o "$run/base"  # Likewise base2 and candidate.
+    build/release/g++/src/libmata.a -o "$run/base-replay"  # Likewise base2-replay and candidate-replay.
 python3 "$record/tools/measure.py" replay --bin-dir "$run" --output "$run/replay.csv" --cpu 14 \
     --repeats 12 -- "$dump/t0" "$dump/t1" "$dump/t2"
 python3 "$record/tools/report.py" replay "$run/replay.csv"
 ```
 
-`$dump` contains the noodlification replay inputs. Each `tN` names `tN-nft.mata`, zero or more `tN-inK.mata` files and
-zero or more `tN-outK.mata` files, as read by `tools/replay.cc`.
+The measured `$dump/t0` through `$dump/t2` were the first three transducer calls from one Noodler run on
+`QF_SLIA/20230331-transducer-plus/Commutativity/htmlUnescape-trim.smt2` in smt-bench. Generate them in a fresh empty
+`$dump` directory. Set `$mata` to a disposable Mata checkout, `$noodler` to a z3-noodler checkout, and `$smt` to an
+smt-bench checkout, then apply the temporary, compile-checked dump probe and build Noodler against that Mata source:
+
+```sh
+cd "$mata"
+git apply "$record/tools/dump-noodlify.patch"
+nix develop "$noodler" --command cmake -S "$noodler" -B "$noodler/build/rd" \
+    -DCMAKE_DISABLE_FIND_PACKAGE_mata=ON -DFETCHCONTENT_SOURCE_DIR_MATA="$mata"
+nix develop "$noodler" --command cmake --build "$noodler/build/rd" --target shell --parallel 4
+MATA_DUMP_NOODLIFY="$dump" timeout 15 "$noodler/build/rd/z3" \
+    "$smt/QF_SLIA/20230331-transducer-plus/Commutativity/htmlUnescape-trim.smt2"
+for t in t0 t1 t2; do test -f "$dump/$t-nft.mata"; done
+```
+
+The wider correctness replay added 32 calls from `Duality/htmlEscape-toLower.smt2`, generated the same way with a
+20-second timeout and a fresh output directory. Each `tN` names `tN-nft.mata`, zero or more `tN-inK.mata` files and
+zero or more `tN-outK.mata` files, as read by `tools/replay.cc`. Remove the probe with `git apply --reverse` after
+dumping; it is not part of the candidate or the library change.
 
 Run the candidate correctness check from its checkout:
 
