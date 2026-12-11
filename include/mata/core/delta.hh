@@ -12,8 +12,10 @@
 #include <format>
 #include <functional>
 #include <limits>
+#include <mutex>
 #include <optional>
 #include <set>
+#include <shared_mutex>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -244,6 +246,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		std::vector<PostType> state_posts{other.state_posts_};
 		state_posts_ = std::move(state_posts);
 		copy_count_from(other);
+		cached_used_keys_.reset();
 		return *this;
 	}
 	/// Leaves @p other empty, so that its count stays true to it.
@@ -251,6 +254,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		if (this == &other) { return *this; }
 		state_posts_ = std::move(other.state_posts_);
 		copy_count_from(other);
+		cached_used_keys_.reset();
 		other.clear();
 		return *this;
 	}
@@ -319,6 +323,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 
 	void clear() {
 		state_posts_.clear();
+		cached_used_keys_.reset();
 		cached_transition_count_.store(0, std::memory_order_relaxed);
 		count_dirty_.store(false, std::memory_order_relaxed);
 	}
@@ -630,6 +635,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	 * @brief Get the set of keys used on the transitions.
 	 *
 	 * Does not necessarily have to equal the set of symbols in the alphabet used by the automaton.
+	 * Cached until a mutation; concurrent const queries are safe.
 	 */
 	utils::OrdVector<typename P::Key> get_used_keys() const
 		requires std::totally_ordered<typename P::Key>;
@@ -702,7 +708,10 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	}
 
 	/// @brief Mark the cached transition count dirty, so that the next query recounts it.
-	void mark_count_dirty() { count_dirty_.store(true, std::memory_order_relaxed); }
+	void mark_count_dirty() {
+		cached_used_keys_.reset();
+		count_dirty_.store(true, std::memory_order_relaxed);
+	}
 
 	/**
 	 * @brief Record new transitions. A no-op while the count is dirty.
@@ -710,6 +719,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	 * @param added Number of transitions added to the relation.
 	 */
 	void note_added(const size_t added) {
+		cached_used_keys_.reset();
 		if (!count_dirty_.load(std::memory_order_relaxed)) {
 			cached_transition_count_.store(
 				cached_transition_count_.load(std::memory_order_relaxed) + added, std::memory_order_relaxed
@@ -723,6 +733,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	 * @param removed Number of transitions removed from the relation.
 	 */
 	void note_removed(const size_t removed) {
+		cached_used_keys_.reset();
 		if (!count_dirty_.load(std::memory_order_relaxed)) {
 			const size_t count{cached_transition_count_.load(std::memory_order_relaxed)};
 			MATA_ASSERT(removed <= count);
@@ -754,6 +765,8 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		count_dirty_.store(dirty, std::memory_order_relaxed);
 	}
 
+	mutable std::shared_mutex used_keys_mutex_{};
+	mutable std::optional<utils::OrdVector<typename P::Key>> cached_used_keys_{};
 	std::vector<PostType> state_posts_;
 	/// Exact number of transitions whenever @c count_dirty_ is false. Both are atomic because concurrent const
 	///  queries may recount; mutators run exclusively, so they use relaxed order.
