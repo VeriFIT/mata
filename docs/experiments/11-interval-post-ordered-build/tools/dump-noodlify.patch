@@ -1,0 +1,44 @@
+diff --git a/src/applications/strings/noodlification-intv.cc b/src/applications/strings/noodlification-intv.cc
+index dde719b6fe..2ad265ddd3 100644
+--- a/src/applications/strings/noodlification-intv.cc
++++ b/src/applications/strings/noodlification-intv.cc
+@@ -10,12 +10,16 @@
+ 
+ #include "mata/applications/strings.hh"
+ #include "mata/nfaintv/algorithms.hh"
++#include "mata/nfaintv/builder.hh" // PROBE
+ #include "mata/nftintv/algorithms.hh"
++#include "mata/nftintv/builder.hh" // PROBE
+ #include "mata/nftintv/operations.hh"
+ #include "mata/utils/assert.hh"
+ 
+ #include <algorithm>
++#include <cstdlib> // PROBE
+ #include <deque>
++#include <fstream> // PROBE
+ #include <limits>
+ #include <list>
+ #include <map>
+@@ -1397,6 +1401,22 @@ std::vector<TransducerNoodle> noodlify_for_transducer(
+ 	const bool reduce_intersection,
+ 	const bool use_homomorphic_heuristic
+ ) {
++	if (const char* dir{std::getenv("MATA_DUMP_NOODLIFY")}) { // PROBE
++		static int dump_no{0};
++		const std::string base{std::string{dir} + "/t" + std::to_string(dump_no++)};
++		{
++			std::ofstream out{base + "-nft.mata"};
++			out << nftintv::print_to_mata(*nft);
++		}
++		for (size_t i{0}; i < input_automata.size(); ++i) {
++			std::ofstream out{base + "-in" + std::to_string(i) + ".mata"};
++			out << nfaintv::print_to_mata(*input_automata[i]);
++		}
++		for (size_t i{0}; i < output_automata.size(); ++i) {
++			std::ofstream out{base + "-out" + std::to_string(i) + ".mata"};
++			out << nfaintv::print_to_mata(*output_automata[i]);
++		}
++	}
+ 	const std::optional<TransducerProduct> product{
+ 		transducer_product(nft, input_automata, output_automata, reduce_intersection, use_homomorphic_heuristic)
+ 	};

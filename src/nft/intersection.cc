@@ -88,8 +88,10 @@ Nft mata::nft::algorithms::composition_product(
 	const State lhs_first_aux_state,
 	const State rhs_first_aux_state
 ) {
+	// A side waiting inside a kept jump must continue with the symbol it started: composing a jump with another
+	//  transition of its source state would accept tuples outside the relation.
 	return product_impl(
-		lhs, rhs, final_condition, nullptr, jump_mode, lhs_first_aux_state, rhs_first_aux_state, true, false, false
+		lhs, rhs, final_condition, nullptr, jump_mode, lhs_first_aux_state, rhs_first_aux_state, true, true, false
 	);
 }
 
@@ -198,9 +200,9 @@ static Nft product_impl(
 				// A side mid-way through a DONT_CARE jump continues on its DONT_CARE transitions, which match any
 				//  symbol of the other side. The waiting side is the one behind, on the lower level of the round.
 				const bool dont_care_side_resumes_dont_care{
-					pending_symbol == DONT_CARE && dont_care_src_level < specific_src_level
+					*pending_symbol == DONT_CARE && dont_care_src_level < specific_src_level
 				};
-				if (!dont_care_side_resumes_dont_care && specific_symbol_post.symbol != pending_symbol) { continue; }
+				if (!dont_care_side_resumes_dont_care && specific_symbol_post.symbol != *pending_symbol) { continue; }
 			}
 			product_targets.clear();
 			for (const State dont_care_target : dont_care_symbol_post_it->targets) {
@@ -349,8 +351,7 @@ static Nft product_impl(
 					++rhs_symbol_post;
 					continue;
 				}
-				if (pending_symbol_restrictions && pending_symbol.has_value() &&
-					lhs_symbol_post->symbol != pending_symbol) {
+				if (pending_symbol_restrictions && pending_symbol && lhs_symbol_post->symbol != *pending_symbol) {
 					// Not the pending symbol: the waiting side cannot take part in this round.
 					++lhs_symbol_post;
 					++rhs_symbol_post;

@@ -10,7 +10,9 @@
 #include <span>
 
 #include "mata/nfa/nfa.hh"
+#include "mata/nfaintv/nfaintv.hh"
 #include "mata/nft/nft.hh"
+#include "mata/nftintv/nftintv.hh"
 #include "mata/utils/generator-support.hh"
 #include "mata/utils/lazy-generator.hh"
 
@@ -123,6 +125,9 @@ std::optional<std::vector<Word>> get_words_of_lengths(const Nft& nft, const std:
  * @brief Get all the one symbol words accepted by @p nfa.
  */
 std::set<Symbol> get_accepted_symbols(const Nfa& nfa);
+/// All concrete symbols on transitions from an initial to a final state of an interval NFA.
+/// @note This enumerates the returned symbols; interval processing is not used for the output set.
+std::set<Symbol> get_accepted_symbols(const nfaintv::NfaIntv& nfa);
 
 /**
  * @brief Get the lengths of all words in the automaton @p aut. The function returns a set of pairs <u,v> where for each
@@ -133,6 +138,8 @@ std::set<Symbol> get_accepted_symbols(const Nfa& nfa);
  * @return Set of pairs describing lengths
  */
 std::set<std::pair<int, int>> get_word_lengths(const Nfa& aut);
+/// Interval-automaton variant. It abstract labels before invoking the concrete helper, without expanding intervals.
+std::set<std::pair<int, int>> get_word_lengths(const nfaintv::NfaIntv& aut);
 
 /**
  * @brief Checks if the automaton @p nfa accepts only a single word \eps.
@@ -141,6 +148,8 @@ std::set<std::pair<int, int>> get_word_lengths(const Nfa& aut);
  * @return true iff L(nfa) = {\eps}
  */
 bool is_lang_eps(const Nfa& nfa);
+/// Interval-automaton variant of @c is_lang_eps().
+bool is_lang_eps(const nfaintv::NfaIntv& nfa);
 
 /**
  * Segment Automata including structs and algorithms.
@@ -955,7 +964,167 @@ class ReluctantReplace {
 	);
 };
 
+/**
+ * @name Replace transducers over interval alphabets
+ *
+ * Interval counterparts of the transducers above. @p alphabet holds sorted disjoint intervals without @c EPSILON
+ *  and @c DONT_CARE; it may be wide, as no interval is enumerated. A result relates the same words as the
+ *  transducer above over an @c EnumAlphabet of every symbol of @p alphabet, without markers.
+ *
+ * Shape of a result (2 levels): an identity over a symbol range is one @c JumpMode::RepeatSymbol jump between
+ *  level-zero states. Every other edge reads an interval or @c EPSILON on level zero into a level-one state that
+ *  writes one concrete symbol or @c EPSILON; such an interval is an independent choice, as nothing copies it.
+ * @throws std::invalid_argument When @p alphabet is not as described above.
+ * @{
+ */
+
+/// Identity over @p alphabet with @p num_of_levels levels: one state with one jump per interval.
+nftintv::NftIntv create_identity(std::span<const nfaintv::Interval> alphabet, size_t num_of_levels = 2);
+
+/// Identity over @p alphabet with @p from_symbol replaced with @p replacement.
+nftintv::NftIntv create_identity_with_single_symbol_replace(
+	std::span<const nfaintv::Interval> alphabet,
+	Symbol from_symbol,
+	Symbol replacement,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Identity over @p alphabet with @p from_symbol replaced with @p replacement.
+/// @throws std::runtime_error When @p alphabet does not contain @p from_symbol.
+nftintv::NftIntv create_identity_with_single_symbol_replace(
+	std::span<const nfaintv::Interval> alphabet,
+	Symbol from_symbol,
+	const Word& replacement,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Reluctant leftmost replace of the regex @p aut, which is determinized when it is not deterministic.
+nftintv::NftIntv replace_reluctant_regex(
+	nfaintv::NfaIntv aut,
+	const Word& replacement,
+	std::span<const nfaintv::Interval> alphabet,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Leftmost replace of @p literal, by a KMP automaton: for a literal of length n with d distinct symbols, a
+///  replacement of length m and k intervals in @p alphabet, O(n^2 d + n k + m) transitions.
+nftintv::NftIntv replace_reluctant_literal(
+	const Word& literal,
+	const Word& replacement,
+	std::span<const nfaintv::Interval> alphabet,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Replace of @p from_symbol with @p replacement.
+nftintv::NftIntv replace_reluctant_single_symbol(
+	Symbol from_symbol,
+	Symbol replacement,
+	std::span<const nfaintv::Interval> alphabet,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// Replace of @p from_symbol with @p replacement.
+nftintv::NftIntv replace_reluctant_single_symbol(
+	Symbol from_symbol,
+	const Word& replacement,
+	std::span<const nfaintv::Interval> alphabet,
+	ReplaceMode replace_mode = ReplaceMode::All
+);
+
+/// @}
+
 } // namespace replace
+
+/**
+ * Noodlification of interval automata: @c seg_nfa for @c nfaintv::NfaIntv and @c nftintv::NftIntv, on symbol
+ *  intervals instead of single symbols. The noodles are those of @c seg_nfa on the widened automata, up to the
+ *  languages of their segments.
+ */
+namespace seg_nfaintv {
+
+using NfaIntv = nfaintv::NfaIntv;
+using NftIntv = nftintv::NftIntv;
+
+/// @c seg_nfa::NoodleSegment over interval automata.
+struct NoodleSegment {
+	std::shared_ptr<const NfaIntv> automaton;
+	State initial;
+
+	/// The segment as an automaton of its own: @c automaton trimmed to the states reachable from @c initial.
+	NfaIntv to_nfa() const;
+	/// Whether the language of the segment is {ε}.
+	bool is_epsilon_only() const;
+
+	bool operator==(const NoodleSegment&) const = default;
+};
+
+using Noodle = std::vector<NoodleSegment>;
+using SegmentWithEpsilonsCounter = std::pair<NoodleSegment, seg_nfa::VisitedEpsilonsCounterVector>;
+using NoodleWithEpsilonsCounter = std::vector<SegmentWithEpsilonsCounter>;
+
+/**
+ * @brief @c seg_nfa::noodlify_for_equation() for a sequence of left side automata and one right side automaton.
+ * @note Modifies @p lhs_automata: their initial and final states are unified in place.
+ */
+std::vector<Noodle> noodlify_for_equation(
+	const std::vector<std::reference_wrapper<NfaIntv>>& lhs_automata,
+	const NfaIntv& rhs_automaton,
+	bool include_empty = false,
+	const ParameterMap& params = {{"reduce", "false"}}
+);
+
+/**
+ * @brief @c seg_nfa::noodlify_for_equation() for both sides given as sequences of automata.
+ * @note Modifies the automata of both sides: their initial and final states are unified in place, each automaton
+ *  once even if it occurs several times.
+ */
+std::vector<NoodleWithEpsilonsCounter> noodlify_for_equation(
+	const std::vector<std::shared_ptr<NfaIntv>>& lhs_automata,
+	const std::vector<std::shared_ptr<NfaIntv>>& rhs_automata,
+	bool include_empty = false,
+	const ParameterMap& params = {{"reduce", "false"}}
+);
+
+/// @c seg_nfa::TransducerNoodleElement over interval automata.
+struct TransducerNoodleElement {
+	std::shared_ptr<NftIntv> transducer;
+	std::shared_ptr<NfaIntv> input_aut;
+	unsigned input_index;
+	std::shared_ptr<NfaIntv> output_aut;
+	unsigned output_index;
+};
+
+using TransducerNoodle = std::vector<TransducerNoodleElement>;
+
+/**
+ * @brief @c seg_nfa::noodlify_for_transducer() for an interval transducer.
+ *
+ * @p nft has two levels; besides edges between the levels it may contain @c JumpMode::RepeatSymbol identity jumps
+ *  `[a,b]` from level 0 to level 0. They stay jumps throughout, so no interval is enumerated: the compositions run in
+ *  @c JumpMode::RepeatSymbol mode, and the noodle transducers keep the levels of the product, so a jump stays a jump
+ *  and projects to an edge `[a,b]` on either side. With jumps, @p reduce_intersection also removes the rounds
+ *  (EPSILON, EPSILON) that the native composition builds; a noodle transducer may then differ from the one of
+ *  @c seg_nfa on the unwound transducer in such rounds only, which relate no symbols.
+ * @note Modifies @p input_automata and @p output_automata: their initial and final states are unified in place, each
+ *  automaton once even if it occurs several times.
+ */
+std::vector<TransducerNoodle> noodlify_for_transducer(
+	const std::shared_ptr<NftIntv>& nft,
+	const std::vector<std::shared_ptr<NfaIntv>>& input_automata,
+	const std::vector<std::shared_ptr<NfaIntv>>& output_automata,
+	bool reduce_intersection = true,
+	bool use_homomorphic_heuristic = true
+);
+
+/**
+ * @brief Whether the two-level transducer @p nft is for sure homomorphic: T(u.v) = T(u).T(v) for all words u, v.
+ *
+ * A heuristic, as in @c seg_nfa: it holds when @p nft has one state that is both its only initial and only final
+ *  state, and every transition leaving another level-0 state reads EPSILON on the first level.
+ */
+bool is_nft_homomorphic(const NftIntv& nft);
+
+} // namespace seg_nfaintv
 
 } // namespace mata::applications::strings.
 

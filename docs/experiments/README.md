@@ -21,6 +21,7 @@ Before starting a performance or design change, check here whether it has been t
 | [EXP-8][exp-8]                          | NFT quotient renaming with a state-indexed vector   | rejected |
 | [EXP-9][exp-9]                          | Lazy and early-exit backtracking in ARMC            | rejected |
 | [EXP-10][exp-10]                        | Linear search in small sorted vectors               | rejected |
+| [EXP-11][exp-11]                        | Fuse ordered interval-post construction checks      | rejected |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -30,6 +31,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-8]: 8-nft-quotient-vector-map/README.md
 [exp-9]: 9-armc-lazy-backtracking/README.md
 [exp-10]: 10-linear-small-search/README.md
+[exp-11]: 11-interval-post-ordered-build/README.md
 
 ## Adding a record
 

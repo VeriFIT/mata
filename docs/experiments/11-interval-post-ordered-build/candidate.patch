@@ -1,0 +1,47 @@
+diff --git a/src/nfaintv/delta.cc b/src/nfaintv/delta.cc
+index cb7a6a4f88..f0dabe1d60 100644
+--- a/src/nfaintv/delta.cc
++++ b/src/nfaintv/delta.cc
+@@ -169,6 +169,33 @@ void IntervalPostBuilder::emit(IntervalPost& post, const uint64_t lo, const uint
+ }
+ 
+ IntervalPost IntervalPostBuilder::build() {
++	IntervalPost ordered_post;
++	size_t first{0};
++	bool ordered{true};
++	// Avoid sorting large ordered posts. Small posts use the general path because a fallback would cost more than the
++	// saved branches; the next-label check avoids emitting an entry at a failing interval boundary.
++	while (items_.size() > 16 && first < items_.size()) {
++		active_.clear();
++		size_t last{first};
++		for (; last < items_.size() && items_[last].lo == items_[first].lo && items_[last].hi == items_[first].hi;
++			 ++last) {
++			const State target{items_[last].target};
++			if (!active_.empty() && target < active_.back()) {
++				ordered = false;
++				break;
++			}
++			if (active_.empty() || active_.back() != target) { active_.push_back(target); }
++		}
++		if (!ordered || (last < items_.size() && items_[last].lo <= items_[first].hi)) { break; }
++		emit(ordered_post, items_[first].lo, items_[first].hi);
++		first = last;
++	}
++	if (first == items_.size()) {
++		items_.clear();
++		active_.clear();
++		return ordered_post;
++	}
++
+ 	IntervalPost post;
+ 	std::ranges::sort(items_, [](const Item& lhs, const Item& rhs) {
+ 		if (lhs.lo != rhs.lo) { return lhs.lo < rhs.lo; }
+@@ -182,7 +209,7 @@ IntervalPost IntervalPostBuilder::build() {
+ 	if (overlapping) {
+ 		sweep(post);
+ 	} else {
+-		for (size_t first{0}; first < items_.size();) {
++		for (first = 0; first < items_.size();) {
+ 			active_.clear();
+ 			size_t last{first};
+ 			for (; last < items_.size() && items_[last].lo == items_[first].lo && items_[last].hi == items_[first].hi;

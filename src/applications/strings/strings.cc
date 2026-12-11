@@ -310,6 +310,32 @@ std::set<std::pair<int, int>> mata::applications::strings::get_word_lengths(cons
 	return ret;
 }
 
+std::set<std::pair<int, int>> mata::applications::strings::get_word_lengths(const nfaintv::NfaIntv& aut) {
+	return get_word_lengths(aut.get_one_letter_aut().to_nfa());
+}
+
+std::set<mata::Symbol> mata::applications::strings::get_accepted_symbols(const nfaintv::NfaIntv& aut) {
+	std::set<mata::Symbol> accepted_symbols;
+	for (const State init : aut.initial) {
+		for (const auto& entry : aut.delta[init]) {
+			if (!aut.final.intersects_with(entry.targets)) { continue; }
+			for (uint64_t symbol = entry.lo; symbol <= entry.hi; ++symbol) {
+				accepted_symbols.insert(static_cast<Symbol>(symbol));
+			}
+		}
+	}
+	return accepted_symbols;
+}
+
+bool mata::applications::strings::is_lang_eps(const nfaintv::NfaIntv& nfa) {
+	nfaintv::NfaIntv trimmed{nfa};
+	trimmed.trim();
+	if (trimmed.initial.empty()) { return false; }
+	return std::ranges::all_of(trimmed.initial, [&](const auto& initial) {
+		return trimmed.delta[initial].empty() && trimmed.final[initial];
+	});
+}
+
 bool mata::applications::strings::is_lang_eps(const Nfa& nfa) {
 	Nfa tr_aut{nfa};
 	tr_aut.trim();

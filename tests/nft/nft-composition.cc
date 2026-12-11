@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "mata/nfa/builder.hh"
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/builder.hh"
 #include "mata/nft/nft.hh"
@@ -3163,7 +3164,7 @@ TEST_CASE("mata::nft::algorithms::compose_general_direct() - issue #814") {
 		}
 	}
 
-	SECTION("an operand reading every aligned level chooses its jump again") {
+	SECTION("an operand reading every aligned level continues its jump") {
 		// LHS tracks [X, A], synchronizing X: the whole-round jumps (a, a) and (b, b). RHS tracks [X]: the round (a).
 		Nft lhs_jumps{Nft::with_levels({2, {0, 0, 0}}, 3, {0}, {1, 2})};
 		lhs_jumps.delta.add(0, a, 1);
@@ -3180,18 +3181,21 @@ TEST_CASE("mata::nft::algorithms::compose_general_direct() - issue #814") {
 					*direct,
 					algorithms::compose_general_reference(lhs_jumps, rhs_one_level, {0}, {0}, project_out, jump_mode)
 				));
-				if (jump_mode == JumpMode::AppendDontCares || project_out) { continue; }
-				// The pipeline keeps the jumps of the LHS, into which it inserts no level, and product() lets the
-				//  LHS, waiting in the source state, take (b, b) on A after (a, a) has synchronized on X.
-				CHECK(direct->is_in_lang_by_levels({{a}, {a}}));
-				CHECK(direct->is_in_lang_by_levels({{a}, {b}}));
-				CHECK(!direct->is_in_lang_by_levels({{b}, {b}}));
+				if (jump_mode == JumpMode::AppendDontCares) { continue; }
+				// The pipeline keeps the jumps of the LHS, into which it inserts no level. Waiting in the source state
+				//  after (a, a) has synchronized on X, the LHS has to go on with a on A, not with (b, b).
+				if (project_out) {
+					CHECK(epsilon_free_tuples(*direct) == std::set<std::vector<mata::Word>>{{{a}}});
+				} else {
+					CHECK(epsilon_free_tuples(*direct) == std::set<std::vector<mata::Word>>{{{a}, {a}}});
+					CHECK(!direct->is_in_lang_by_levels({{a}, {b}}));
+				}
 			}
 		}
 
 		// LHS tracks [X, Y, A, B], synchronizing X and Y: (EPSILON, EPSILON, EPSILON) into a dead end, or (b, b, b)
-		//  then (c). RHS tracks [X, Y] only wait. Going along the waiting RHS, the LHS reads EPSILON on X and Y, then
-		//  b on A: no single jump of it reads that, so the round lookahead must not prune the round.
+		//  then (c). RHS tracks [X, Y] only wait. Going along the waiting RHS, the LHS would have to read EPSILON on X
+		//  and Y, then b on A: no single jump of it reads that, so only the empty tuple remains.
 		Nft lhs_combined{Nft::with_levels({4, {0, 3, 3}}, 3, {0}, {0})};
 		lhs_combined.delta.add(0, EPSILON, 1);
 		lhs_combined.delta.add(0, b, 2);
@@ -3206,7 +3210,10 @@ TEST_CASE("mata::nft::algorithms::compose_general_direct() - issue #814") {
 				*direct,
 				algorithms::compose_general_reference(lhs_combined, rhs_waiting, {0, 1}, {0, 1}, false, jump_mode)
 			));
-			if (jump_mode != JumpMode::AppendDontCares) { CHECK(direct->is_in_lang_by_levels({{}, {}, {b}, {c}})); }
+			if (jump_mode != JumpMode::AppendDontCares) {
+				CHECK(!direct->is_in_lang_by_levels({{}, {}, {b}, {c}}));
+				CHECK(epsilon_free_tuples(*direct) == std::set<std::vector<mata::Word>>{{{}, {}, {}, {}}});
+			}
 		}
 	}
 
@@ -3259,10 +3266,10 @@ TEST_CASE("mata::nft::algorithms::compose_general_direct() - issue #814") {
 		CHECK(direct->is_in_lang_by_levels({{a, a}}));
 	}
 
-	SECTION("a jump is chosen again for a round its earlier fixed jumps cannot cover") {
-		// LHS has four levels, RHS three, synchronized on {1,2,3} against {0,1,2}. The LHS starts on 'a' and can only
-		//  continue on 'x' at the first synchronization level, which the RHS labels 'x','a','a': the 'a' jump cannot
-		//  match that, so the all-bits fallback must let it choose its jumps again.
+	SECTION("a jump is not combined with another jump of its source state") {
+		// LHS has four levels, RHS three, synchronized on {1,2,3} against {0,1,2}. The LHS reads 'a' on all levels into
+		//  the accepting state, or 'x' on the first three into a dead end. The RHS labels the synchronization levels
+		//  'x','a','a': neither jump matches that, and starting with 'a' and going on with 'x' would mix the two.
 		Nft jumps{Nft::with_levels(4)};
 		const State start = jumps.add_state_with_level(0);
 		const State accept = jumps.add_state_with_level(0);
@@ -3287,7 +3294,8 @@ TEST_CASE("mata::nft::algorithms::compose_general_direct() - issue #814") {
 		CHECK(same_tape_relation(
 			*direct, algorithms::compose_general_reference(jumps, round, {1, 2, 3}, {0, 1, 2}, false)
 		));
-		CHECK(direct->is_in_lang_by_levels({{'a'}, {'x'}, {'a'}, {'a'}}));
+		CHECK(!direct->is_in_lang_by_levels({{'a'}, {'x'}, {'a'}, {'a'}}));
+		CHECK(direct->is_lang_empty());
 	}
 
 	SECTION("outside the domain") {
@@ -5040,4 +5048,50 @@ TEST_CASE("mata::nft::compose() shares the states that end a round with the same
 	const Nft result{compose(lhs, rhs, 1, 0)};
 	CHECK(result.num_of_states() < NUM_OF_SYMBOLS);
 	CHECK(are_equivalent(result, expected));
+}
+
+TEST_CASE("mata::nft::compose() continues a kept jump with its own symbol") {
+	constexpr mata::Symbol a{'a'}, b{'b'};
+	// The identity over {a, b} by whole-round jumps (x, x), optionally with the EPSILON round (EPSILON, EPSILON). It
+	//  reads every aligned level of a composition on its level 0, so the pipeline keeps its jumps: after reading the
+	//  first level of a jump, it has to read the same symbol on the second one, not another jump of its source state.
+	Nft identity{Nft::with_levels(2, 1, {0}, {0})};
+	identity.delta.add(0, a, 0);
+	identity.delta.add(0, b, 0);
+	Nft identity_with_epsilon{identity};
+	identity_with_epsilon.delta.add(0, EPSILON, 0);
+	const mata::nfa::Nfa word_nfa{mata::nfa::builder::create_single_word_nfa(std::vector<mata::Symbol>{a, b})};
+	const Nft word{Nft::from_nfa(word_nfa)};
+	const std::set<std::vector<mata::Word>> image{{{a, b}}};
+	const std::set<std::vector<mata::Word>> pair{{{a, b}, {a, b}}};
+	for (const Nft* const jumps : {&identity, &identity_with_epsilon}) {
+		for (const bool project_out : {false, true}) {
+			INFO("EPSILON round " << (jumps == &identity_with_epsilon) << " project_out " << project_out);
+			const std::set<std::vector<mata::Word>>& expected{project_out ? image : pair};
+			for (const CompositionMode mode : {CompositionMode::Auto, CompositionMode::General}) {
+				CHECK(
+					epsilon_free_tuples(compose(word, *jumps, 0, 0, project_out, JumpMode::RepeatSymbol, mode)) ==
+					expected
+				);
+				// The preimage, read from level 1 of the identity.
+				CHECK(
+					epsilon_free_tuples(compose(*jumps, word, 1, 0, project_out, JumpMode::RepeatSymbol, mode)) ==
+					expected
+				);
+			}
+			CHECK(epsilon_free_tuples(jumps->apply(mata::Word{a, b}, 0, project_out)) == expected);
+			CHECK(epsilon_free_tuples(jumps->apply(word_nfa, 0, project_out)) == expected);
+		}
+	}
+
+	// A one-level operand accepting only the empty word against the identity read from its level 1: reading a on
+	//  level 0 and then the EPSILON round on level 1 is no round of the identity.
+	const Nft empty_word{Nft::with_levels(1, 1, {0}, {0})};
+	for (const JumpMode jump_mode : {JumpMode::RepeatSymbol, JumpMode::NoJump}) {
+		CHECK(
+			epsilon_free_tuples(
+				algorithms::compose_general(identity_with_epsilon, empty_word, {1}, {0}, false, jump_mode)
+			) == std::set<std::vector<mata::Word>>{{{}, {}}}
+		);
+	}
 }

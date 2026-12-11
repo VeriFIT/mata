@@ -16,6 +16,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "../simulation-bit-row.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/delta.hh"
@@ -89,10 +90,10 @@ template <class Relation> Relation compute_fw_direct_simulation(const Nft& aut) 
 	}
 }
 
-Nft reduce_size_by_simulation(const Nft& aut, StateRenaming& state_renaming) {
+template <class Relation>
+Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRenaming& state_renaming) {
 	Nft result;
 	result.levels.num_of_levels = aut.levels.num_of_levels;
-	const auto sim_relation{compute_fw_direct_simulation<Simlib::Util::PartitionRelation>(aut)};
 
 	// for State q, quot_proj[q] should be the representative state representing the symmetric class of states in
 	// simulation
@@ -163,6 +164,16 @@ Nft reduce_size_by_simulation(const Nft& aut, StateRenaming& state_renaming) {
 	}
 
 	return result;
+}
+
+Nft reduce_size_by_simulation(const Nft& aut, StateRenaming& state_renaming) {
+	const std::span<const Level> levels{aut.levels.data(), aut.levels.size()};
+	if (simulation::computes_bit_row_simulation(aut)) {
+		return quotient_by_simulation(aut, simulation::bit_row_fw_direct_simulation(aut, levels), state_renaming);
+	}
+	return quotient_by_simulation(
+		aut, compute_fw_direct_simulation<Simlib::Util::PartitionRelation>(aut), state_renaming
+	);
 }
 
 /**
@@ -563,10 +574,8 @@ Nft mata::nft::remove_epsilon(const Nft& aut, Symbol epsilon) {
 								safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
 								eps_delta[state].insert(target);
 								eps_delta_inverse[target].insert(state);
-							} else if (in_degree[target] == 1) {
-								// we are not at the last level, next state must be level incremented by one (assuming
-								// no jumps)
-								MATA_ASSERT(aut.levels[target] == cur_level + 1);
+							} else if (aut.levels[target] == cur_level + 1 && in_degree[target] == 1) {
+								// A jump is not a link of a safe all-levels epsilon run.
 								epsilon_runs.push_back({safe_epsilon_run_index, target});
 								// this safe epsilon run is not finished yet, we save new_state_safe_epsilon_runs to
 								// return to it
@@ -1062,6 +1071,8 @@ Nft mata::nft::project_to(const Nft& nft, const OrdVector<Level>& levels_to_proj
 	for (Level level{0}; level < nft.levels.num_of_levels; ++level) { all_levels.push_back(level); }
 	OrdVector<Level> levels_to_project_out{OrdVector<Level>::with_reserved(nft.levels.num_of_levels)};
 	std::ranges::set_difference(all_levels, levels_to_project, std::back_inserter(levels_to_project_out));
+	// Keeping every level projects nothing out, which project_out() does not accept.
+	if (levels_to_project_out.empty()) { return nft; }
 	return project_out(nft, levels_to_project_out, jump_mode);
 }
 
