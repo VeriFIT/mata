@@ -1,7 +1,11 @@
 var searchData=
 [
-  ['wildcard_5f_0',['wildcard_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#aa83721bdf31fef371effe078064acd9a',1,'mata::nft::internal::JumpSubsets']]],
-  ['wildcard_5ftargets_5f_1',['wildcard_targets_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a8705660779cdc752ac5025f889df1c34',1,'mata::nft::internal::JumpSubsets']]],
-  ['word_2',['word',['../structmata_1_1Run.html#a8eba7e80d9e3401773cf72ca063aa4ca',1,'mata::Run']]],
-  ['worklist_3',['worklist',['../structmata_1_1PostWorkspace.html#a1f2db82d5b5701e09910bf0cf00e4725',1,'mata::PostWorkspace']]]
+  ['valid_0',['valid',['../structmata_1_1OnTheFlyAlphabet_1_1SortedSymbols.html#a6a1c56a30fef59e8f25234c41362acc8',1,'mata::OnTheFlyAlphabet::SortedSymbols']]],
+  ['value_1',['value',['../structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseSlot.html#a4fc7f59e3113e19697159919a5aad095',1,'mata::utils::TwoDimensionalMap::SparseSlot::value'],['../structmata_1_1utils_1_1TwoDimensionalMap_1_1Slot.html#a4fc7f59e3113e19697159919a5aad095',1,'mata::utils::TwoDimensionalMap::Slot::value']]],
+  ['value_5f_2',['value_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1LazyView.html#ae496c0f6edafccdab7ef2e2b9d0c7e03',1,'mata::applications::strings::seg_nfa::Segmentation::LazyView']]],
+  ['vec_5f_3',['vec_',['../classmata_1_1utils_1_1OrdVector.html#aac04a11d284ee967c7122bc253787a73',1,'mata::utils::OrdVector']]],
+  ['views_5f_4',['views_',['../classmata_1_1FormulaGraphChildren.html#a5f579989343cc90337fd855d77dc9e09',1,'mata::FormulaGraphChildren']]],
+  ['visited_5',['visited',['../structmata_1_1PostWorkspace.html#a9e4a31684dfeeeaa0798325e6e209419',1,'mata::PostWorkspace']]],
+  ['visited_5feps_5f_6',['visited_eps_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#aa2a2fd129098e85ac372fb66cc9cc907',1,'mata::applications::strings::seg_nfa::Segmentation']]],
+  ['visited_5fzero_5flevel_5fstates_7',['visited_zero_level_states',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#a0bac445cca3228d975bcfa3a4ef3d35e',1,'mata::nft::internal::PostQuery']]]
 ];

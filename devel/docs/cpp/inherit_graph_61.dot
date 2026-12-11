@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="MoveTypeOf\< P \>",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1posts_1_1internal_1_1MoveTypeOf.html",tooltip="The move type of the post P: the MoveType its entries name, or Move of its key and target."];
+  Node0 [id="Node000000",label="InternedPositions",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$classmata_1_1nft_1_1internal_1_1InternedPositions.html",tooltip="Reading-head positions of the used levels hash-consed into fixed-width blocks of one append-only aren..."];
 }

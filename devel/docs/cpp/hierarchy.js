@@ -1,5 +1,11 @@
 var hierarchy =
 [
+    [ "CompositionKey&lt; UseFilter &gt;", "structCompositionKey.html", null ],
+    [ "CompositionKey&lt; false &gt;", "structCompositionKey_3_01false_01_4.html", null ],
+    [ "CursorOperand", "classCursorOperand.html", null ],
+    [ "CursorOperand::PlaceLevels", "structCursorOperand_1_1PlaceLevels.html", null ],
+    [ "CursorOperand::PlacePosts", "structCursorOperand_1_1PlacePosts.html", null ],
+    [ "FastComposer&lt; UseFilter, Operand &gt;", "classFastComposer.html", null ],
     [ "KeyedAccess&lt; DeltaBase&lt; PostChain&lt; Ts... &gt;, DefaultTransitionTraits&lt; PostChain&lt; Ts... &gt; &gt; &gt;, PostChain&lt; Ts... &gt; &gt;", null, [
       [ "DeltaBase< PostChain< Ts... > >", "classmata_1_1posts_1_1DeltaBase.html", null ]
     ] ],
@@ -18,12 +24,18 @@ var hierarchy =
     [ "Segmentation::StateDepthTuple", "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html", null ],
     [ "Segmentation::Worklist", "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html", null ],
     [ "TransducerNoodleElement", "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html", null ],
+    [ "NoodleSegment", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html", null ],
+    [ "TransducerNoodleElement", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1TransducerNoodleElement.html", null ],
     [ "ShortestWordsMap", "classmata_1_1applications_1_1strings_1_1ShortestWordsMap.html", null ],
     [ "AutomatonBase&lt; D &gt;", "classmata_1_1AutomatonBase.html", null ],
     [ "AutomatonBase&lt; D &gt;::TarjanDiscoverCallback", "structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html", null ],
     [ "AutomatonBase&lt; Delta &gt;", "classmata_1_1AutomatonBase.html", [
       [ "Nfa", "classmata_1_1nfa_1_1Nfa.html", null ],
+      [ "NfaIntv", "classmata_1_1nfaintv_1_1NfaIntv.html", null ],
       [ "Nft", "classmata_1_1nft_1_1Nft.html", null ]
+    ] ],
+    [ "AutomatonBase&lt; nfaintv::Delta &gt;", "classmata_1_1AutomatonBase.html", [
+      [ "NftIntv", "classmata_1_1nftintv_1_1NftIntv.html", null ]
     ] ],
     [ "BDD", "classmata_1_1BDD.html", null ],
     [ "BddManager", "classmata_1_1BddManager.html", null ],
@@ -53,11 +65,34 @@ var hierarchy =
     [ "ProcessedAntichain::Bucket", "structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1Bucket.html", null ],
     [ "ProcessedAntichain::Entry", "structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1Entry.html", null ],
     [ "Step", "structmata_1_1nfa_1_1internal_1_1Step.html", null ],
+    [ "FourRussiansOptions", "structmata_1_1nfaintv_1_1algorithms_1_1FourRussiansOptions.html", null ],
+    [ "AlphabetPartition", "classmata_1_1nfaintv_1_1AlphabetPartition.html", null ],
+    [ "Delta", "classmata_1_1nfaintv_1_1Delta.html", null ],
+    [ "Delta::Cursor", "classmata_1_1nfaintv_1_1Delta_1_1Cursor.html", null ],
+    [ "Delta::Cursor::Iterator", "classmata_1_1nfaintv_1_1Delta_1_1Cursor_1_1Iterator.html", null ],
+    [ "MacrostatePost", "classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html", null ],
+    [ "Interval", "structmata_1_1nfaintv_1_1Interval.html", null ],
+    [ "IntervalPost", "classmata_1_1nfaintv_1_1IntervalPost.html", null ],
+    [ "IntervalPost::Entry", "structmata_1_1nfaintv_1_1IntervalPost_1_1Entry.html", null ],
+    [ "IntervalPostBuilder", "classmata_1_1nfaintv_1_1IntervalPostBuilder.html", null ],
+    [ "IntervalPostBuilder::Item", "structmata_1_1nfaintv_1_1IntervalPostBuilder_1_1Item.html", null ],
+    [ "IntervalTransition", "structmata_1_1nfaintv_1_1IntervalTransition.html", null ],
     [ "CompositionSchedule", "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html", null ],
     [ "CompositionSchedule::Position", "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule_1_1Position.html", null ],
     [ "BoolPack&lt;... &gt;", "structmata_1_1nft_1_1BoolPack.html", null ],
+    [ "InternedPositions", "classmata_1_1nft_1_1internal_1_1InternedPositions.html", null ],
     [ "JumpSubsets", "classmata_1_1nft_1_1internal_1_1JumpSubsets.html", null ],
+    [ "MoveFilter", "structmata_1_1nft_1_1internal_1_1MoveFilter.html", null ],
+    [ "PostQuery", "structmata_1_1nft_1_1internal_1_1PostQuery.html", null ],
+    [ "PostStop", "structmata_1_1nft_1_1internal_1_1PostStop.html", null ],
+    [ "RankedPositions&lt; WIDTH &gt;", "classmata_1_1nft_1_1internal_1_1RankedPositions.html", null ],
     [ "Levels::Ordering", "classmata_1_1nft_1_1Levels_1_1Ordering.html", null ],
+    [ "CompositionSchedule", "structmata_1_1nftintv_1_1algorithms_1_1CompositionSchedule.html", null ],
+    [ "CompositionSchedule::Position", "structmata_1_1nftintv_1_1algorithms_1_1CompositionSchedule_1_1Position.html", null ],
+    [ "AlphabetPartition", "classmata_1_1nftintv_1_1AlphabetPartition.html", null ],
+    [ "LabelledTarget", "structmata_1_1nftintv_1_1internal_1_1LabelledTarget.html", null ],
+    [ "PostBuffers", "structmata_1_1nftintv_1_1internal_1_1PostBuffers.html", null ],
+    [ "PostBuffers::Event", "structmata_1_1nftintv_1_1internal_1_1PostBuffers_1_1Event.html", null ],
     [ "OnTheFlyAlphabet::SortedSymbols", "structmata_1_1OnTheFlyAlphabet_1_1SortedSymbols.html", null ],
     [ "OnTheFlyAlphabet::SymbolNames", "structmata_1_1OnTheFlyAlphabet_1_1SymbolNames.html", null ],
     [ "BodyToken", "structmata_1_1parser_1_1BodyToken.html", null ],
@@ -116,6 +151,7 @@ var hierarchy =
     [ "PostWorkspace", "structmata_1_1PostWorkspace.html", null ],
     [ "ReservedKeys&lt; K, MinEpsilon, MaxOrdinary, EpsilonIsGreatest &gt;", "structmata_1_1ReservedKeys.html", null ],
     [ "Run", "structmata_1_1Run.html", null ],
+    [ "BitRowRelation", "classmata_1_1simulation_1_1BitRowRelation.html", null ],
     [ "Delta", "classmata_1_1ta_1_1Delta.html", null ],
     [ "ProductRule", "structmata_1_1ta_1_1detail_1_1ProductRule.html", null ],
     [ "ProductState", "structmata_1_1ta_1_1detail_1_1ProductState.html", null ],
@@ -196,6 +232,7 @@ var hierarchy =
       [ "BoolVector", "classmata_1_1BoolVector.html", null ],
       [ "Levels", "classmata_1_1nft_1_1Levels.html", null ]
     ] ],
+    [ "SynchronizationProperties&lt; Operand &gt;", "classSynchronizationProperties.html", null ],
     [ "OrdVector&lt; PostEntry&lt; K, typename Chain&lt; Rest... &gt;::type &gt;, std::allocator&lt; PostEntry&lt; K, typename Chain&lt; Rest... &gt;::type &gt; &gt; &gt;", null, [
       [ "Post< PostEntry< K, typename Chain< Rest... >::type > >", "classmata_1_1posts_1_1Post.html", null ]
     ] ],

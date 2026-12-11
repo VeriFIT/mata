@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="AutomatonBase\< D \>",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$classmata_1_1AutomatonBase.html",tooltip="A class representing the structural part of an automaton."];
+  Node0 [id="Node000000",label="AlphabetPartition",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$classmata_1_1nfaintv_1_1AlphabetPartition.html",tooltip="The coarsest partition of the symbol space that respects a set of intervals: every interval is a unio..."];
 }

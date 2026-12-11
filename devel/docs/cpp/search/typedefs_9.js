@@ -1,8 +1,7 @@
 var searchData=
 [
-  ['map_0',['Map',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a63d575d250fd0cfaff206ae7da8b9457',1,'mata::utils::TwoDimensionalMap::Map'],['../classmata_1_1parser_1_1StateNameMap.html#aa284596724a51a493bf31c82e29a14c1',1,'mata::parser::StateNameMap::Map']]],
-  ['matrixstorage_1',['MatrixStorage',['../classmata_1_1utils_1_1TwoDimensionalMap.html#ab6fca80418c7e46f76a84b7cbc184fba',1,'mata::utils::TwoDimensionalMap']]],
-  ['move_2',['Move',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a5e823b08ea82cb3b22c81f96c132b18b',1,'mata::nft::internal::JumpSubsets::Move'],['../namespacemata_1_1nfa.html#a2b5ee769421792ea892234685beab051',1,'mata::nfa::Move'],['../namespacemata_1_1nft.html#a2b5ee769421792ea892234685beab051',1,'mata::nft::Move']]],
-  ['moves_3',['Moves',['../classmata_1_1posts_1_1Post.html#af88695ae873ce71519e7727f0c964181',1,'mata::posts::Post']]],
-  ['movetype_4',['MoveType',['../classmata_1_1posts_1_1PostMoves.html#aa3fc47c6291c38322c8fda6df4d62011',1,'mata::posts::PostMoves::MoveType'],['../classmata_1_1SymbolPost.html#aa04f91cce468ca1d1b4bba8f72e41f1e',1,'mata::SymbolPost::MoveType']]]
+  ['lazywordgenerator_0',['LazyWordGenerator',['../namespacemata_1_1utils.html#abf41697b488d27b989837c80f8489835',1,'mata::utils']]],
+  ['level_1',['Level',['../namespacemata_1_1nft.html#a97aecfb9b258182c8667d88fe93f9d4f',1,'mata::nft::Level'],['../namespacemata_1_1nftintv.html#a8bc178472857d5aada54175c5d365ad1',1,'mata::nftintv::Level'],['../namespacemata.html#a7bc29ef86c92eec2d3d6cc26dd6b19f5',1,'mata::Level']]],
+  ['levels_2',['Levels',['../namespacemata_1_1nftintv.html#af30872836e2fd852ac9a201f469ecf1d',1,'mata::nftintv']]],
+  ['limits_3',['Limits',['../namespacemata_1_1nfa.html#a3adab600f6597a068fe02716592f928b',1,'mata::nfa::Limits'],['../namespacemata_1_1nfaintv.html#a010c57f3a80561142b6dd66c4d5ed6c6',1,'mata::nfaintv::Limits'],['../namespacemata_1_1nft.html#a3adab600f6597a068fe02716592f928b',1,'mata::nft::Limits'],['../namespacemata_1_1ta.html#a010c57f3a80561142b6dd66c4d5ed6c6',1,'mata::ta::Limits']]]
 ];

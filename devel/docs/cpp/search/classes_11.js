@@ -6,7 +6,7 @@ var searchData=
   ['tarjandiscovercallback_3',['TarjanDiscoverCallback',['../structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html',1,'mata::AutomatonBase']]],
   ['tarjannodedata_4',['TarjanNodeData',['../structmata_1_1internal_1_1TarjanNodeData.html',1,'mata::internal']]],
   ['transducerdelta_5',['TransducerDelta',['../classmata_1_1ta_1_1TransducerDelta.html',1,'mata::ta']]],
-  ['transducernoodleelement_6',['TransducerNoodleElement',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html',1,'mata::applications::strings::seg_nfa']]],
+  ['transducernoodleelement_6',['TransducerNoodleElement',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html',1,'TransducerNoodleElement'],['../structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1TransducerNoodleElement.html',1,'TransducerNoodleElement']]],
   ['transducertransition_7',['TransducerTransition',['../structmata_1_1ta_1_1TransducerTransition.html',1,'mata::ta']]],
   ['transition_8',['Transition',['../structmata_1_1posts_1_1Transition.html',1,'Transition&lt; St, K, T &gt;'],['../structmata_1_1ta_1_1Transition.html',1,'Transition'],['../structmata_1_1Transition.html',1,'Transition']]],
   ['transition_3c_20state_2c_20keyof_3c_20p_2c_200_20_3e_2c_20target_5fof_3c_20p_20_3e_20_3e_9',['Transition&lt; State, KeyOf&lt; P, 0 &gt;, target_of&lt; P &gt; &gt;',['../structmata_1_1posts_1_1Transition.html',1,'mata::posts']]],

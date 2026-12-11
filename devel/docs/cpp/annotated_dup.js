@@ -12,6 +12,10 @@ var annotated_dup =
           [ "replace", "namespacemata_1_1applications_1_1strings_1_1replace.html", [
             [ "ReluctantReplace", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace" ]
           ] ],
+          [ "seg_nfaintv", "namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html", [
+            [ "NoodleSegment", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment" ],
+            [ "TransducerNoodleElement", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1TransducerNoodleElement.html", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1TransducerNoodleElement" ]
+          ] ],
           [ "ShortestWordsMap", "classmata_1_1applications_1_1strings_1_1ShortestWordsMap.html", "classmata_1_1applications_1_1strings_1_1ShortestWordsMap" ]
         ] ]
       ] ],
@@ -68,16 +72,48 @@ var annotated_dup =
         [ "Nfa", "classmata_1_1nfa_1_1Nfa.html", "classmata_1_1nfa_1_1Nfa" ],
         [ "bool_pack", "structmata_1_1nfa_1_1bool__pack.html", null ]
       ] ],
+      [ "nfaintv", "namespacemata_1_1nfaintv.html", [
+        [ "algorithms", "namespacemata_1_1nfaintv_1_1algorithms.html", [
+          [ "ExternalSolverNotFound", "classmata_1_1nfaintv_1_1algorithms_1_1ExternalSolverNotFound.html", null ],
+          [ "FourRussiansOptions", "structmata_1_1nfaintv_1_1algorithms_1_1FourRussiansOptions.html", "structmata_1_1nfaintv_1_1algorithms_1_1FourRussiansOptions" ]
+        ] ],
+        [ "internal", "namespacemata_1_1nfaintv_1_1internal.html", [
+          [ "MacrostatePost", "classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html", "classmata_1_1nfaintv_1_1internal_1_1MacrostatePost" ]
+        ] ],
+        [ "IntervalPost", "classmata_1_1nfaintv_1_1IntervalPost.html", "classmata_1_1nfaintv_1_1IntervalPost" ],
+        [ "IntervalPostBuilder", "classmata_1_1nfaintv_1_1IntervalPostBuilder.html", "classmata_1_1nfaintv_1_1IntervalPostBuilder" ],
+        [ "IntervalTransition", "structmata_1_1nfaintv_1_1IntervalTransition.html", "structmata_1_1nfaintv_1_1IntervalTransition" ],
+        [ "Delta", "classmata_1_1nfaintv_1_1Delta.html", "classmata_1_1nfaintv_1_1Delta" ],
+        [ "NfaIntv", "classmata_1_1nfaintv_1_1NfaIntv.html", "classmata_1_1nfaintv_1_1NfaIntv" ],
+        [ "AlphabetPartition", "classmata_1_1nfaintv_1_1AlphabetPartition.html", "classmata_1_1nfaintv_1_1AlphabetPartition" ],
+        [ "Interval", "structmata_1_1nfaintv_1_1Interval.html", "structmata_1_1nfaintv_1_1Interval" ]
+      ] ],
       [ "nft", "namespacemata_1_1nft.html", [
         [ "algorithms", "namespacemata_1_1nft_1_1algorithms.html", [
           [ "CompositionSchedule", "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html", "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule" ]
         ] ],
         [ "internal", "namespacemata_1_1nft_1_1internal.html", [
-          [ "JumpSubsets", "classmata_1_1nft_1_1internal_1_1JumpSubsets.html", "classmata_1_1nft_1_1internal_1_1JumpSubsets" ]
+          [ "JumpSubsets", "classmata_1_1nft_1_1internal_1_1JumpSubsets.html", "classmata_1_1nft_1_1internal_1_1JumpSubsets" ],
+          [ "PostStop", "structmata_1_1nft_1_1internal_1_1PostStop.html", "structmata_1_1nft_1_1internal_1_1PostStop" ],
+          [ "PostQuery", "structmata_1_1nft_1_1internal_1_1PostQuery.html", "structmata_1_1nft_1_1internal_1_1PostQuery" ],
+          [ "RankedPositions", "classmata_1_1nft_1_1internal_1_1RankedPositions.html", "classmata_1_1nft_1_1internal_1_1RankedPositions" ],
+          [ "InternedPositions", "classmata_1_1nft_1_1internal_1_1InternedPositions.html", "classmata_1_1nft_1_1internal_1_1InternedPositions" ],
+          [ "MoveFilter", "structmata_1_1nft_1_1internal_1_1MoveFilter.html", "structmata_1_1nft_1_1internal_1_1MoveFilter" ]
         ] ],
         [ "Nft", "classmata_1_1nft_1_1Nft.html", "classmata_1_1nft_1_1Nft" ],
         [ "BoolPack", "structmata_1_1nft_1_1BoolPack.html", null ],
         [ "Levels", "classmata_1_1nft_1_1Levels.html", "classmata_1_1nft_1_1Levels" ]
+      ] ],
+      [ "nftintv", "namespacemata_1_1nftintv.html", [
+        [ "algorithms", "namespacemata_1_1nftintv_1_1algorithms.html", [
+          [ "CompositionSchedule", "structmata_1_1nftintv_1_1algorithms_1_1CompositionSchedule.html", "structmata_1_1nftintv_1_1algorithms_1_1CompositionSchedule" ]
+        ] ],
+        [ "internal", "namespacemata_1_1nftintv_1_1internal.html", [
+          [ "LabelledTarget", "structmata_1_1nftintv_1_1internal_1_1LabelledTarget.html", "structmata_1_1nftintv_1_1internal_1_1LabelledTarget" ],
+          [ "PostBuffers", "structmata_1_1nftintv_1_1internal_1_1PostBuffers.html", "structmata_1_1nftintv_1_1internal_1_1PostBuffers" ]
+        ] ],
+        [ "NftIntv", "classmata_1_1nftintv_1_1NftIntv.html", "classmata_1_1nftintv_1_1NftIntv" ],
+        [ "AlphabetPartition", "classmata_1_1nftintv_1_1AlphabetPartition.html", "classmata_1_1nftintv_1_1AlphabetPartition" ]
       ] ],
       [ "parser", "namespacemata_1_1parser.html", [
         [ "BodyToken", "structmata_1_1parser_1_1BodyToken.html", "structmata_1_1parser_1_1BodyToken" ],
@@ -127,6 +163,9 @@ var annotated_dup =
         [ "TuplePrinter", "structmata_1_1utils_1_1TuplePrinter.html", "structmata_1_1utils_1_1TuplePrinter" ],
         [ "TuplePrinter&lt; Tuple, 1 &gt;", "structmata_1_1utils_1_1TuplePrinter_3_01Tuple_00_011_01_4.html", "structmata_1_1utils_1_1TuplePrinter_3_01Tuple_00_011_01_4" ]
       ] ],
+      [ "simulation", "namespacemata_1_1simulation.html", [
+        [ "BitRowRelation", "classmata_1_1simulation_1_1BitRowRelation.html", "classmata_1_1simulation_1_1BitRowRelation" ]
+      ] ],
       [ "Alphabet", "classmata_1_1Alphabet.html", "classmata_1_1Alphabet" ],
       [ "IntAlphabet", "classmata_1_1IntAlphabet.html", "classmata_1_1IntAlphabet" ],
       [ "EnumAlphabet", "classmata_1_1EnumAlphabet.html", "classmata_1_1EnumAlphabet" ],
@@ -173,5 +212,10 @@ var annotated_dup =
       [ "tuple_element&lt; 1, mata::SymbolPost &gt;", "structstd_1_1tuple__element_3_011_00_01mata_1_1SymbolPost_01_4.html", "structstd_1_1tuple__element_3_011_00_01mata_1_1SymbolPost_01_4" ],
       [ "hash&lt; mata::BDD &gt;", "structstd_1_1hash_3_01mata_1_1BDD_01_4.html", "structstd_1_1hash_3_01mata_1_1BDD_01_4" ],
       [ "hash&lt; mata::utils::OrdVector&lt; Key, Allocator &gt; &gt;", "structstd_1_1hash_3_01mata_1_1utils_1_1OrdVector_3_01Key_00_01Allocator_01_4_01_4.html", "structstd_1_1hash_3_01mata_1_1utils_1_1OrdVector_3_01Key_00_01Allocator_01_4_01_4" ]
-    ] ]
+    ] ],
+    [ "CompositionKey", "structCompositionKey.html", "structCompositionKey" ],
+    [ "CompositionKey&lt; false &gt;", "structCompositionKey_3_01false_01_4.html", "structCompositionKey_3_01false_01_4" ],
+    [ "CursorOperand", "classCursorOperand.html", "classCursorOperand" ],
+    [ "FastComposer", "classFastComposer.html", "classFastComposer" ],
+    [ "SynchronizationProperties", "classSynchronizationProperties.html", "classSynchronizationProperties" ]
 ];

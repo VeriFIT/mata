@@ -98,6 +98,16 @@ $(function(){initNavTree('namespacemata_1_1nft_1_1internal.html','',''); });
 Classes</h2></td></tr>
 <tr class="memitem:JumpSubsets" id="r_JumpSubsets"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nft_1_1internal_1_1JumpSubsets.html">JumpSubsets</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The subsets of states of a transducer as the subset construction over its unwinding <code>Nft::unwind_jumps(symbols, JumpMode::RepeatSymbol)</code> sees them, without building the unwound copy.  <a href="classmata_1_1nft_1_1internal_1_1JumpSubsets.html#details">More...</a><br /></td></tr>
+<tr class="memitem:PostStop" id="r_PostStop"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nft_1_1internal_1_1PostStop.html">PostStop</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">When the multiword search of <a class="el" href="classmata_1_1nft_1_1Nft.html#a46d88acc7ff3070eee4802c1221de3e5" title="Returns a reference to targets (states) reachable from the given state over the given symbol.">Nft::post()</a> halts early.  <a href="structmata_1_1nft_1_1internal_1_1PostStop.html#details">More...</a><br /></td></tr>
+<tr class="memitem:PostQuery" id="r_PostQuery"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nft_1_1internal_1_1PostQuery.html">PostQuery</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A multiword <a class="el" href="classmata_1_1nft_1_1Nft.html#a46d88acc7ff3070eee4802c1221de3e5" title="Returns a reference to targets (states) reachable from the given state over the given symbol.">Nft::post()</a> query. A configuration keeps the reading-head positions of the used levels only: projected-out levels never move.  <a href="structmata_1_1nft_1_1internal_1_1PostQuery.html#details">More...</a><br /></td></tr>
+<tr class="memitem:RankedPositions" id="r_RankedPositions"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nft_1_1internal_1_1RankedPositions.html">RankedPositions</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reading-head positions of the used levels as one mixed-radix rank below 2^32: used level i contributes position * stride[i], so advancing the used levels [first, last) adds a difference of stride prefix sums. <code class="param">WIDTH</code> is the number of used levels, or std::dynamic_extent. A fixed width unrolls the decoding: with one used level the rank is the position itself, two used levels take one division.  <a href="classmata_1_1nft_1_1internal_1_1RankedPositions.html#details">More...</a><br /></td></tr>
+<tr class="memitem:InternedPositions" id="r_InternedPositions"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nft_1_1internal_1_1InternedPositions.html">InternedPositions</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reading-head positions of the used levels hash-consed into fixed-width blocks of one append-only arena, for when the ranks would not fit in 32 bits: an id indexes its block. A successor is built in reused scratch storage and looked up there, so a tuple is copied only when it is new.  <a href="classmata_1_1nft_1_1internal_1_1InternedPositions.html#details">More...</a><br /></td></tr>
+<tr class="memitem:MoveFilter" id="r_MoveFilter"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nft_1_1internal_1_1MoveFilter.html">MoveFilter</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which outgoing transitions of an expanded state can fire.  <a href="structmata_1_1nft_1_1internal_1_1MoveFilter.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -109,6 +119,12 @@ Functions</h2></td></tr>
 <tr class="memdesc:a3c3938a2ded7be6e479ba2fd9b205531"><td class="mdescLeft">&#160;</td><td class="mdescRight">The letters of <code class="param">symbols:</code> a DONT_CARE next to other symbols stands for any of them and is no letter of its own, so it is dropped; alone, it is the only letter.  <br /></td></tr>
 <tr class="memitem:a4678c9930162638dd64f21047798fbb6" id="r_a4678c9930162638dd64f21047798fbb6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4678c9930162638dd64f21047798fbb6">append_shifted_levels</a> (<a class="el" href="classmata_1_1nft_1_1Levels.html">Levels</a> &amp;levels, size_t num_of_states, const <a class="el" href="classmata_1_1nft_1_1Levels.html">Levels</a> &amp;appended, size_t appended_num_of_states)</td></tr>
 <tr class="memdesc:a4678c9930162638dd64f21047798fbb6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Lay the levels of <code class="param">appended_num_of_states</code> states, taken from <code class="param">appended</code>, after the levels of the first <code class="param">num_of_states</code> states in <code class="param">levels</code>, as the states of an operand shifted by <code class="param">num_of_states</code>.  <br /></td></tr>
+<tr class="memitem:af29f7e9468c689b293c04ee899ae7743" id="r_af29f7e9468c689b293c04ee899ae7743"><td class="memTemplParams" colspan="2">template&lt;class Aut, class Positions, class Moves&gt; </td></tr>
+<tr class="memitem:af29f7e9468c689b293c04ee899ae7743 template"><td class="memItemLeft"><a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#af29f7e9468c689b293c04ee899ae7743">search_by_words</a> (const Aut &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, const <a class="el" href="structmata_1_1nft_1_1internal_1_1PostQuery.html">PostQuery</a> &amp;query, Positions &amp;positions, bool &amp;stopped, const Moves &amp;moves)</td></tr>
+<tr class="memdesc:af29f7e9468c689b293c04ee899ae7743"><td class="mdescLeft">&#160;</td><td class="mdescRight">The search of the multiword post over configurations (positions id, state), with <code class="param">positions</code> for the reading-head positions.  <br /></td></tr>
+<tr class="memitem:a28079aa278fd9f33076d2a1d02c9dd09" id="r_a28079aa278fd9f33076d2a1d02c9dd09"><td class="memTemplParams" colspan="2">template&lt;class Aut, class Moves&gt; </td></tr>
+<tr class="memitem:a28079aa278fd9f33076d2a1d02c9dd09 template"><td class="memItemLeft"><a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#a28079aa278fd9f33076d2a1d02c9dd09">post_by_words</a> (const Aut &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, const bool no_transitions, const <a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;states, const std::vector&lt; <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt; &amp;tape_symbols, const <a class="el" href="classmata_1_1BoolVector.html">BoolVector</a> &amp;use_tape, <a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> *const visited_zero_level_states, const bool epsilon_closure_after, const <a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode, const <a class="el" href="structmata_1_1nft_1_1internal_1_1PostStop.html">PostStop</a> &amp;stop, bool &amp;stopped, const Moves &amp;moves)</td></tr>
+<tr class="memdesc:a28079aa278fd9f33076d2a1d02c9dd09"><td class="mdescLeft">&#160;</td><td class="mdescRight">The multiword post of <code class="param">nft</code> (see <code><a class="el" href="classmata_1_1nft_1_1Nft.html#a46d88acc7ff3070eee4802c1221de3e5" title="Returns a reference to targets (states) reachable from the given state over the given symbol.">Nft::post()</a></code>), halting as <code class="param">stop</code> says.  <br /></td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a4678c9930162638dd64f21047798fbb6" name="a4678c9930162638dd64f21047798fbb6"></a>
@@ -161,6 +177,128 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The letters of <code class="param">symbols:</code> a DONT_CARE next to other symbols stands for any of them and is no letter of its own, so it is dropped; alone, it is the only letter. </p>
+
+</div>
+</div>
+<a id="a28079aa278fd9f33076d2a1d02c9dd09" name="a28079aa278fd9f33076d2a1d02c9dd09"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a28079aa278fd9f33076d2a1d02c9dd09">&#9670;&#160;</a></span>post_by_words()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;class Aut, class Moves&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> post_by_words </td>
+          <td>(</td>
+          <td class="paramtype">const Aut &amp;</td>          <td class="paramname"><span class="paramname"><em>nft</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const bool</td>          <td class="paramname"><span class="paramname"><em>no_transitions</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>states</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>tape_symbols</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1BoolVector.html">BoolVector</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>use_tape</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> *const</td>          <td class="paramname"><span class="paramname"><em>visited_zero_level_states</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const bool</td>          <td class="paramname"><span class="paramname"><em>epsilon_closure_after</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a></td>          <td class="paramname"><span class="paramname"><em>jump_mode</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structmata_1_1nft_1_1internal_1_1PostStop.html">PostStop</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>stop</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool &amp;</td>          <td class="paramname"><span class="paramname"><em>stopped</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const Moves &amp;</td>          <td class="paramname"><span class="paramname"><em>moves</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The multiword post of <code class="param">nft</code> (see <code><a class="el" href="classmata_1_1nft_1_1Nft.html#a46d88acc7ff3070eee4802c1221de3e5" title="Returns a reference to targets (states) reachable from the given state over the given symbol.">Nft::post()</a></code>), halting as <code class="param">stop</code> says. </p>
+<p>Sets <code class="param">stopped</code> when it did.</p>
+<p><code class="param">no_transitions</code> says that <code class="param">nft</code> has no transitions; <code class="param">moves</code> picks transitions as in <code><a class="el" href="#af29f7e9468c689b293c04ee899ae7743" title="The search of the multiword post over configurations (positions id, state), with positions for the re...">search_by_words()</a></code>. </p>
+
+<p class="definition">Definition at line <a class="el" href="post-by-words_8hh_source.html#l00454">454</a> of file <a class="el" href="post-by-words_8hh_source.html">post-by-words.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="post-by-words_8hh_source.html#l00033">PostStop::at_final</a>, and <a class="el" href="post-by-words_8hh_source.html#l00050">PostQuery::end_reachable</a>.</p>
+
+</div>
+</div>
+<a id="af29f7e9468c689b293c04ee899ae7743" name="af29f7e9468c689b293c04ee899ae7743"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af29f7e9468c689b293c04ee899ae7743">&#9670;&#160;</a></span>search_by_words()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;class Aut, class Positions, class Moves&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> search_by_words </td>
+          <td>(</td>
+          <td class="paramtype">const Aut &amp;</td>          <td class="paramname"><span class="paramname"><em>nft</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structmata_1_1nft_1_1internal_1_1PostQuery.html">PostQuery</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>query</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Positions &amp;</td>          <td class="paramname"><span class="paramname"><em>positions</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool &amp;</td>          <td class="paramname"><span class="paramname"><em>stopped</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const Moves &amp;</td>          <td class="paramname"><span class="paramname"><em>moves</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The search of the multiword post over configurations (positions id, state), with <code class="param">positions</code> for the reading-head positions. </p>
+<p>Sets <code class="param">stopped</code> when <code>query.stop</code> halted it.</p>
+<p><code class="param">moves(query, state, filter, positions_of_used_levels, expand)</code> calls <span class="tt">expand(symbol, targets)</span> for the outgoing transitions of <code class="param">state</code> that <code class="param">filter</code> admits, in ascending symbol order, and returns as soon as <code>expand</code> returns true (the search stopped). It may skip a symbol whose transitions behave exactly as those of a lower symbol already expanded, since every configuration is discovered once. </p>
+
+<p class="definition">Definition at line <a class="el" href="post-by-words_8hh_source.html#l00205">205</a> of file <a class="el" href="post-by-words_8hh_source.html">post-by-words.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="post-by-words_8hh_source.html#l00050">PostQuery::end_reachable</a>, and <a class="el" href="post-by-words_8hh_source.html#l00042">PostQuery::epsilon_closure_after</a>.</p>
 
 </div>
 </div>

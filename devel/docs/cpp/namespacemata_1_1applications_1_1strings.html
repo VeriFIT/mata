@@ -102,6 +102,8 @@ Namespaces</h2></td></tr>
 <tr class="memitem:seg_5Fnfa" id="r_seg_5Fnfa"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html">seg_nfa</a></td></tr>
 <tr class="memdesc:namespacemata_1_1applications_1_1strings_1_1seg__nfa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Segment Automata including structs and algorithms. <br /></td></tr>
 <tr class="memitem:replace" id="r_replace"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1applications_1_1strings_1_1replace.html">replace</a></td></tr>
+<tr class="memitem:seg_5Fnfaintv" id="r_seg_5Fnfaintv"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html">seg_nfaintv</a></td></tr>
+<tr class="memdesc:namespacemata_1_1applications_1_1strings_1_1seg__nfaintv"><td class="mdescLeft">&#160;</td><td class="mdescRight">Noodlification of interval automata: <code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html" title="Segment Automata including structs and algorithms.">seg_nfa</a></code> for <code><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html" title="An NFA whose transitions are labelled by symbol intervals.">nfaintv::NfaIntv</a></code> and <code><a class="el" href="classmata_1_1nftintv_1_1NftIntv.html" title="An NFT with interval labels and JumpMode::RepeatSymbol jumps.">nftintv::NftIntv</a></code>, on symbol intervals instead of single symbols. <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
@@ -128,10 +130,16 @@ Functions</h2></td></tr>
 <tr class="memdesc:aa5e549b53697d589da2f8607159eed9d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get the accepting words for each tape of <code class="param">nft</code> with specific lengths.  <br /></td></tr>
 <tr class="memitem:aeb0ca0d834b83d49a9c760b54393670a" id="r_aeb0ca0d834b83d49a9c760b54393670a"><td class="memItemLeft">std::set&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aeb0ca0d834b83d49a9c760b54393670a">get_accepted_symbols</a> (const <a class="el" href="#a3147796d43948c57776028596d066fd7">Nfa</a> &amp;<a class="el" href="namespacemata_1_1nfa.html">nfa</a>)</td></tr>
 <tr class="memdesc:aeb0ca0d834b83d49a9c760b54393670a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get all the one symbol words accepted by <code class="param">nfa</code>.  <br /></td></tr>
+<tr class="memitem:a8cb13296826272825980842eee892d91" id="r_a8cb13296826272825980842eee892d91"><td class="memItemLeft">std::set&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8cb13296826272825980842eee892d91">get_accepted_symbols</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">nfaintv::NfaIntv</a> &amp;<a class="el" href="namespacemata_1_1nfa.html">nfa</a>)</td></tr>
+<tr class="memdesc:a8cb13296826272825980842eee892d91"><td class="mdescLeft">&#160;</td><td class="mdescRight">All concrete symbols on transitions from an initial to a final state of an interval NFA.  <br /></td></tr>
 <tr class="memitem:aa4c8b64197df357c9c50287abdf8c95e" id="r_aa4c8b64197df357c9c50287abdf8c95e"><td class="memItemLeft">std::set&lt; std::pair&lt; int, int &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa4c8b64197df357c9c50287abdf8c95e">get_word_lengths</a> (const <a class="el" href="#a3147796d43948c57776028596d066fd7">Nfa</a> &amp;aut)</td></tr>
 <tr class="memdesc:aa4c8b64197df357c9c50287abdf8c95e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get the lengths of all words in the automaton <code class="param">aut</code>.  <br /></td></tr>
+<tr class="memitem:ae934976c7cf777cd9720700a6c39c3bf" id="r_ae934976c7cf777cd9720700a6c39c3bf"><td class="memItemLeft">std::set&lt; std::pair&lt; int, int &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae934976c7cf777cd9720700a6c39c3bf">get_word_lengths</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">nfaintv::NfaIntv</a> &amp;aut)</td></tr>
+<tr class="memdesc:ae934976c7cf777cd9720700a6c39c3bf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Interval-automaton variant. It abstract labels before invoking the concrete helper, without expanding intervals.  <br /></td></tr>
 <tr class="memitem:aa407884a08dab64170b80f74954c2588" id="r_aa407884a08dab64170b80f74954c2588"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aa407884a08dab64170b80f74954c2588">is_lang_eps</a> (const <a class="el" href="#a3147796d43948c57776028596d066fd7">Nfa</a> &amp;<a class="el" href="namespacemata_1_1nfa.html">nfa</a>)</td></tr>
 <tr class="memdesc:aa407884a08dab64170b80f74954c2588"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks if the automaton <code class="param">nfa</code> accepts only a single word \eps.  <br /></td></tr>
+<tr class="memitem:a1255b19773d08be71ddff8c09393ccc7" id="r_a1255b19773d08be71ddff8c09393ccc7"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a1255b19773d08be71ddff8c09393ccc7">is_lang_eps</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">nfaintv::NfaIntv</a> &amp;<a class="el" href="namespacemata_1_1nfa.html">nfa</a>)</td></tr>
+<tr class="memdesc:a1255b19773d08be71ddff8c09393ccc7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Interval-automaton variant of <code><a class="el" href="#aa407884a08dab64170b80f74954c2588" title="Checks if the automaton nfa accepts only a single word \eps.">is_lang_eps()</a></code>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Operations on NFAs/NFTs used for string constraint solving. </p>
@@ -148,7 +156,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00028">28</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00030">30</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -164,7 +172,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00035">35</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00037">37</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -180,7 +188,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00032">32</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00034">34</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -196,7 +204,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00029">29</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00031">31</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -212,7 +220,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00030">30</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00032">32</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -228,7 +236,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00033">33</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00035">35</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -244,13 +252,13 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00031">31</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00033">33</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="aeb0ca0d834b83d49a9c760b54393670a" name="aeb0ca0d834b83d49a9c760b54393670a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aeb0ca0d834b83d49a9c760b54393670a">&#9670;&#160;</a></span>get_accepted_symbols()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aeb0ca0d834b83d49a9c760b54393670a">&#9670;&#160;</a></span>get_accepted_symbols() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -265,6 +273,26 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Get all the one symbol words accepted by <code class="param">nfa</code>. </p>
+
+</div>
+</div>
+<a id="a8cb13296826272825980842eee892d91" name="a8cb13296826272825980842eee892d91"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8cb13296826272825980842eee892d91">&#9670;&#160;</a></span>get_accepted_symbols() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::set&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; get_accepted_symbols </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">nfaintv::NfaIntv</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>nfa</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>All concrete symbols on transitions from an initial to a final state of an interval NFA. </p>
+<dl class="section note"><dt>Note</dt><dd>This enumerates the returned symbols; interval processing is not used for the output set. </dd></dl>
 
 </div>
 </div>
@@ -311,7 +339,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="aa4c8b64197df357c9c50287abdf8c95e" name="aa4c8b64197df357c9c50287abdf8c95e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa4c8b64197df357c9c50287abdf8c95e">&#9670;&#160;</a></span>get_word_lengths()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aa4c8b64197df357c9c50287abdf8c95e">&#9670;&#160;</a></span>get_word_lengths() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -334,6 +362,25 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of pairs describing lengths </dd></dl>
+
+</div>
+</div>
+<a id="ae934976c7cf777cd9720700a6c39c3bf" name="ae934976c7cf777cd9720700a6c39c3bf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae934976c7cf777cd9720700a6c39c3bf">&#9670;&#160;</a></span>get_word_lengths() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::set&lt; std::pair&lt; int, int &gt; &gt; get_word_lengths </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">nfaintv::NfaIntv</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Interval-automaton variant. It abstract labels before invoking the concrete helper, without expanding intervals. </p>
 
 </div>
 </div>
@@ -377,7 +424,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="aa407884a08dab64170b80f74954c2588" name="aa407884a08dab64170b80f74954c2588"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa407884a08dab64170b80f74954c2588">&#9670;&#160;</a></span>is_lang_eps()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aa407884a08dab64170b80f74954c2588">&#9670;&#160;</a></span>is_lang_eps() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -399,6 +446,25 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>true iff L(nfa) = {\eps} </dd></dl>
+
+</div>
+</div>
+<a id="a1255b19773d08be71ddff8c09393ccc7" name="a1255b19773d08be71ddff8c09393ccc7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1255b19773d08be71ddff8c09393ccc7">&#9670;&#160;</a></span>is_lang_eps() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool is_lang_eps </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">nfaintv::NfaIntv</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>nfa</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Interval-automaton variant of <code><a class="el" href="#aa407884a08dab64170b80f74954c2588" title="Checks if the automaton nfa accepts only a single word \eps.">is_lang_eps()</a></code>. </p>
 
 </div>
 </div>

@@ -88,7 +88,9 @@ var NAVTREE =
         [ "AFA (Alternating finite automata)", "automata-format.html#afa-alternating-finite-automata", null ]
       ] ],
       [ "Distinguishing between states, symbols, and nodes", "automata-format.html#distinguishing-between-states-symbols-and-nodes", null ],
-      [ "AFA and NFA Examples", "automata-format.html#afa-and-nfa-examples", null ],
+      [ "AFA and NFA Examples", "automata-format.html#afa-and-nfa-examples", [
+        [ "NFA over intervals", "automata-format.html#nfa-over-intervals", null ]
+      ] ],
       [ "Transducer", "automata-format.html#transducer", null ],
       [ "Special formulas and relations over symbols and transducer track names.", "automata-format.html#special-formulas-and-relations-over-symbols-and-transducer-track-names", null ],
       [ "Aliases", "automata-format.html#aliases", null ],
@@ -201,6 +203,7 @@ var NAVTREE =
       [ "File List", "files.html", "files_dup" ],
       [ "File Members", "globals.html", [
         [ "All", "globals.html", null ],
+        [ "Functions", "globals_func.html", null ],
         [ "Enumerations", "globals_enum.html", null ],
         [ "Macros", "globals_defs.html", null ]
       ] ]
@@ -211,29 +214,34 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "abstraction_8hh.html",
-"classmata_1_1AutomatonBase.html#ac8bb3912a3ce86b15842e79d0b421204",
-"classmata_1_1Delta.html#aaa24e13cfd85c7efcb3b37f8718d162d",
-"classmata_1_1FormulaNode.html#a0d72686b188e88ea20f49e4190c77fa4",
-"classmata_1_1IntermediateAut.html#afb57c55c3304a334c9b4a43a07237e7aa9d71760e2dd451db2df354d0fd29cd7f",
-"classmata_1_1StatePost.html#a3a4d7a069691e20bb38362401065e958",
-"classmata_1_1SymbolPost.html#ad67842697c0518702c1e68a0e06558cd",
-"classmata_1_1nfa_1_1Nfa.html#a517ccaad5cfcaece95baead025656370",
-"classmata_1_1nft_1_1Levels.html#ac4939a2af3fc6580589bad590204310a",
-"classmata_1_1nft_1_1Nft.html#aafca1734dbbb4ab0c2a05da1872e185b",
-"classmata_1_1parser_1_1StateNameMap.html#abc4ffeac9a73ea9a3d839946d331f452",
-"classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html",
-"classmata_1_1posts_1_1Post.html#ab8d4aede146f7b5d3a3547aa3bc42a01",
-"classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html#a29305669b60ca1680752e2fc3592ba99",
-"classmata_1_1ta_1_1TreeTransducer.html#a8a9c3e15718739680eb77d42d1ee803d",
-"classmata_1_1utils_1_1SmallOrdVector.html#a4fd0fa43d212f9effc3366b8bce40fb5",
-"classmata_1_1utils_1_1SynchronizedUniversalIterator.html#adb6c8179ec8661432f7cf5582a2a445c",
-"functions_vars_q.html",
-"namespacemata_1_1nfa_1_1algorithms.html#a10a22ca3cb508992cf3507ba3c8b4d13",
-"namespacemata_1_1posts.html#aa697504189595f616ab548febe3e9cfa",
-"structmata_1_1ClosedSet.html#a0a2e274bda82815a7698bc0f5c2d4dd9",
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a876b486d3a5241a126bd5751c5f70f79",
-"structmata_1_1posts_1_1Transition.html#a3eeca0bc60045eb7b93b598c28158419",
-"transducer-builder_8hh.html"
+"classmata_1_1AutomatonBase.html#a192cdd5b7a9fb0726e4880a940c7b10d",
+"classmata_1_1Delta.html#a644718bb2fb240de962dc3c9a1fdf0dc",
+"classmata_1_1FormulaGraphChildren.html#a053d3386f599cd978e3c1c99778bfb78",
+"classmata_1_1IntermediateAut.html#a947f303f804df11697feb65142f92531a2fde395696d0116fe70d707744935e46",
+"classmata_1_1StatePost.html#a01b8eaadcc7b0371e112b61253eead5d",
+"classmata_1_1SymbolPost.html#a247d15eb0ba1a910a14e8297195c9d74",
+"classmata_1_1nfa_1_1Nfa.html#a1eb56e3967c0132d2b5be257f26a93d1",
+"classmata_1_1nfaintv_1_1AlphabetPartition.html#a259cb5a711406a8c3e5d937eb9350cca",
+"classmata_1_1nfaintv_1_1NfaIntv.html#a50366344c7cf149923a99613ca7dad32",
+"classmata_1_1nft_1_1Nft.html#a120d1122cf889d2b517910aab6699057",
+"classmata_1_1nft_1_1Nft.html#af141a81b4e55b871e7305362d2b7a104",
+"classmata_1_1nftintv_1_1NftIntv.html#a348b02bf70019c0ef2251f63c47f65da",
+"classmata_1_1parser_1_1MataWriter.html#a5f31775800bbb46b35b5791def1f3acc",
+"classmata_1_1posts_1_1DeltaBuilder.html#a1093007739141042ed51179b4fdd352b",
+"classmata_1_1posts_1_1Post.html#a7249724996be814bd9849b5f09982b48",
+"classmata_1_1posts_1_1PostMoves_1_1const__iterator.html#ac75a130d46144cb0614a69d449ebb877",
+"classmata_1_1ta_1_1Ta.html#ae41eba2dc86e3069c08eb953b8b08606",
+"classmata_1_1utils_1_1OrdVector.html#af2d75115a89bd6720db09453a8a1231f",
+"classmata_1_1utils_1_1SparseSet.html#ae8dccb1d8356c048b99caa5189aee7f0",
+"dir_3f0570e3ab35ad216a24d91c850d4a65.html",
+"namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aff7505a18ab635bf1861a49388ed9fe6",
+"namespacemata_1_1nfaintv_1_1algorithms.html#aa82c1585452f6308d365ce1eaf8972f1",
+"namespacemata_1_1nftintv.html#afbd279b1265b3abb671eedb0f4a53c5a",
+"nfa_2delta_8hh.html",
+"structmata_1_1Mintermization_1_1MintermPartition.html#a42fde0663083abf7242cbfa1367abc24",
+"structmata_1_1nfa_1_1internal_1_1Node.html#a1a9f9f770bfc29a5d674e6ecae6c940c",
+"structmata_1_1parser_1_1Re2Options.html",
+"structmata_1_1utils_1_1TuplePrinter.html#a3316febe84493648cabcb6b512659a70"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

@@ -18,5 +18,6 @@ var searchData=
   ['options_15',['Additional benchmarking options',['../benchmarking.html#additional-benchmarking-options',1,'']]],
   ['other_20namespaces_16',['Other namespaces',['../script-language.html#other-namespaces',1,'']]],
   ['output_20conventions_17',['Output conventions',['../cli.html#output-conventions',1,'']]],
-  ['over_20symbols_20and_20transducer_20track_20names_18',['Special formulas and relations over symbols and transducer track names.',['../automata-format.html#special-formulas-and-relations-over-symbols-and-transducer-track-names',1,'']]]
+  ['over_20intervals_18',['NFA over intervals',['../automata-format.html#nfa-over-intervals',1,'']]],
+  ['over_20symbols_20and_20transducer_20track_20names_19',['Special formulas and relations over symbols and transducer track names.',['../automata-format.html#special-formulas-and-relations-over-symbols-and-transducer-track-names',1,'']]]
 ];

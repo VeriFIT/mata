@@ -9,9 +9,10 @@ var searchData=
   ['chunk_5fcapacity_5f_6',['chunk_capacity_',['../classmata_1_1NameStore.html#aec3276e5f67629a84dba134efc41188d',1,'mata::NameStore']]],
   ['chunk_5fsize_7',['CHUNK_SIZE',['../classmata_1_1parser_1_1MataWriter.html#a3a82a8a05d4dee6688eb2e36ae52dd28',1,'mata::parser::MataWriter']]],
   ['chunks_5f_8',['chunks_',['../classmata_1_1NameStore.html#a726d5f73881d9f53fe1a379cdad29c40',1,'mata::NameStore']]],
-  ['count_5fdirty_5f_9',['count_dirty_',['../classmata_1_1posts_1_1DeltaBase.html#ae1ddf5d5b129134a3733ae8f13505df8',1,'mata::posts::DeltaBase']]],
-  ['current_5fsuccessor_5fit_10',['current_successor_it',['../structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302',1,'mata::internal::TarjanNodeData']]],
-  ['currently_5fsynchronized_11',['currently_synchronized',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a79a0afcd1829ce29118115795f9b77f2',1,'mata::utils::SynchronizedExistentialIterator']]],
-  ['cursor_5f_12',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]],
-  ['cursors_5f_13',['cursors_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#af3e669e63a8007716667fe52f367b1b1',1,'mata::nft::internal::JumpSubsets']]]
+  ['composition_5fstate_9',['composition_state',['../structCompositionKey.html#aa18b1e732e3cca6b9f2c566b7722ca78',1,'CompositionKey::composition_state'],['../structCompositionKey_3_01false_01_4.html#aa18b1e732e3cca6b9f2c566b7722ca78',1,'CompositionKey&lt; false &gt;::composition_state']]],
+  ['count_5fdirty_5f_10',['count_dirty_',['../classmata_1_1posts_1_1DeltaBase.html#ae1ddf5d5b129134a3733ae8f13505df8',1,'mata::posts::DeltaBase']]],
+  ['current_5fsuccessor_5fit_11',['current_successor_it',['../structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302',1,'mata::internal::TarjanNodeData']]],
+  ['currently_5fsynchronized_12',['currently_synchronized',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a79a0afcd1829ce29118115795f9b77f2',1,'mata::utils::SynchronizedExistentialIterator']]],
+  ['cursor_5f_13',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]],
+  ['cursors_5f_14',['cursors_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#af3e669e63a8007716667fe52f367b1b1',1,'mata::nft::internal::JumpSubsets']]]
 ];

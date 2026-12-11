@@ -117,7 +117,8 @@ $(function(){initNavTree('types_8hh_source.html','',''); });
 <div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span> </div>
 <div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span><span class="keyword">namespace</span> <a class="code hl_namespace" href="namespacemata.html">mata</a> {</div>
 <div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span> </div>
-<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span><span class="comment">/// @name Basic types used by the automata in Mata.</span></div>
+<div class="foldopen" id="foldopen00025" data-start="{" data-end="};">
+<div class="line"><a id="l00025" name="l00025"></a><span class="lineno"><a class="line" href="namespacemata_1_1nftintv.html#a7ab819e148ca173289b95c321befc27e">   25</a></span><span class="comment">/// @name Basic types used by the automata in Mata.</span></div>
 <div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span><span class="comment">///@{</span></div>
 <div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span><span class="keyword">static_assert</span>(MATA_STATE_BITS == 32 || MATA_STATE_BITS == 64, <span class="stringliteral">&quot;MATA_STATE_BITS must be 32 or 64&quot;</span>);</div>
 <div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span><span class="comment">/// A state of an automaton. Its width is chosen when configuring Mata (CMake option @c MATA_STATE_BITS, 32 by default).</span></div>
@@ -191,6 +192,7 @@ $(function(){initNavTree('types_8hh_source.html','',''); });
 <div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span> </div>
 <div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span><span class="comment">// An epsilon symbol which is now defined as the maximal value of data type used for symbols.</span></div>
 <div class="line"><a id="l00088" name="l00088"></a><span class="lineno"><a class="line" href="namespacemata.html#a7ab819e148ca173289b95c321befc27e">   88</a></span><span class="keyword">constexpr</span> <a class="code hl_typedef" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> <a class="code hl_variable" href="namespacemata.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>{<a class="code hl_struct" href="structmata_1_1Limits.html">Limits</a><a class="code hl_variable" href="structmata_1_1Limits.html#a557178455fdc92179d211ea2fd8847ce">::</a><a class="code hl_variable" href="structmata_1_1Limits.html#a557178455fdc92179d211ea2fd8847ce">max_symbol</a>};</div>
+</div>
 <div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span> </div>
 <div class="foldopen" id="foldopen00090" data-start="{" data-end="};">
 <div class="line"><a id="l00090" name="l00090"></a><span class="lineno"><a class="line" href="namespacemata.html#afb27eb04a06e8de2237cf1f66856be93">   90</a></span><span class="keyword">enum</span> <span class="keyword">class</span> <a class="code hl_enumeration" href="namespacemata.html#afb27eb04a06e8de2237cf1f66856be93">ProductFinalStateCondition</a> : <a class="code hl_enumeration" href="namespacemata.html#afb27eb04a06e8de2237cf1f66856be93">std</a>::<a class="code hl_enumeration" href="namespacemata.html#afb27eb04a06e8de2237cf1f66856be93">uint8_t</a> {</div>

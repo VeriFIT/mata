@@ -202,6 +202,20 @@ q2 x &amp; !y q3
 q [a-z] s
 @endicode 
 
+@subsection nfa-over-intervals NFA over intervals
+
+&lt;tt&gt;\@NFA-intervals&lt;/tt&gt; sections are read as &lt;tt&gt;mata::nfaintv::NfaIntv&lt;/tt&gt; by &lt;tt&gt;nfaintv::builder::parse_from_mata()&lt;/tt&gt; and written by
+&lt;tt&gt;nfaintv::print_to_mata()&lt;/tt&gt;. Their body has &lt;tt&gt;%Initial&lt;/tt&gt; and &lt;tt&gt;%Final&lt;/tt&gt; lists and transitions &lt;tt&gt;source label target&lt;/tt&gt;; a
+transition may also have labels &lt;tt&gt;label | label | ...&lt;/tt&gt;. A label is a character class, a single letter, or &lt;tt&gt;\&lt;eps\&gt;&lt;/tt&gt; for an
+epsilon transition. A class contains a union of letters and inclusive ranges, such as &lt;tt&gt;[ab0-9a-z]&lt;/tt&gt;, and &lt;tt&gt;[^...]&lt;/tt&gt; is its
+complement from &lt;tt&gt;\\min&lt;/tt&gt; to &lt;tt&gt;\\max&lt;/tt&gt;. A label of one interval is the transition, not all symbols of its class independently.
+
+A letter is a UTF-8 character, its code point written &lt;tt&gt;\\u{hex}&lt;/tt&gt;, or &lt;tt&gt;\\min&lt;/tt&gt; and &lt;tt&gt;\\max&lt;/tt&gt; for symbols &lt;tt&gt;0&lt;/tt&gt; and &lt;tt&gt;0xfffffffe&lt;/tt&gt;.
+Use &lt;tt&gt;\\c&lt;/tt&gt; to escape &lt;tt&gt;-&lt;/tt&gt;, &lt;tt&gt;]&lt;/tt&gt;, &lt;tt&gt;^&lt;/tt&gt;, &lt;tt&gt;[&lt;/tt&gt;, and &lt;tt&gt;\\&lt;/tt&gt;. The character &lt;tt&gt;\"&lt;/tt&gt; is written &lt;tt&gt;\\u{22}&lt;/tt&gt;. Quoted state names have their
+usual meaning; a label containing characters that the tokenizer rejects or splits on must be quoted or written with the
+&lt;tt&gt;\\u{...}&lt;/tt&gt; form. &lt;tt&gt;%Alphabet-utf&lt;/tt&gt; and &lt;tt&gt;%States-auto&lt;/tt&gt; are accepted as in the example above but are not interpreted by this
+reader: states and labels are known by their positions.
+
 @section transducer Transducer
 
 \warning 

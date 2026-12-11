@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="TuplePrinter\< Tuple, N \>",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1utils_1_1TuplePrinter.html",tooltip=" "];
+  Node0 [id="Node000000",label="sorted_unique_t",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1utils_1_1sorted__unique__t.html",tooltip="Tag selecting the OrdVector constructor that adopts an already sorted, duplicate-free vector."];
 }

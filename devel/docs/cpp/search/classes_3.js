@@ -2,7 +2,7 @@ var searchData=
 [
   ['defaulttransitiontraitsof_0',['DefaultTransitionTraitsOf',['../structmata_1_1posts_1_1internal_1_1DefaultTransitionTraitsOf.html',1,'mata::posts::internal']]],
   ['defaulttransitiontraitsof_3c_20p_2c_201_20_3e_1',['DefaultTransitionTraitsOf&lt; P, 1 &gt;',['../structmata_1_1posts_1_1internal_1_1DefaultTransitionTraitsOf_3_01P_00_011_01_4.html',1,'mata::posts::internal']]],
-  ['delta_2',['Delta',['../classmata_1_1Delta.html',1,'Delta'],['../classmata_1_1ta_1_1Delta.html',1,'Delta']]],
+  ['delta_2',['Delta',['../classmata_1_1Delta.html',1,'Delta'],['../classmata_1_1nfaintv_1_1Delta.html',1,'Delta'],['../classmata_1_1ta_1_1Delta.html',1,'Delta']]],
   ['deltaallocator_3',['DeltaAllocator',['../structmata_1_1utils_1_1DeltaAllocator.html',1,'mata::utils']]],
   ['deltabase_4',['DeltaBase',['../classmata_1_1posts_1_1DeltaBase.html',1,'mata::posts']]],
   ['deltabase_3c_20postchain_3c_20ts_2e_2e_2e_20_3e_20_3e_5',['DeltaBase&lt; PostChain&lt; Ts... &gt; &gt;',['../classmata_1_1posts_1_1DeltaBase.html',1,'mata::posts']]],

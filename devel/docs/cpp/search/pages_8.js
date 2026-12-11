@@ -16,7 +16,8 @@ var searchData=
   ['instrumenting_20the_20benchmarks_20for_20gcov_13',['Instrumenting the benchmarks for gcov',['../benchmarking.html#instrumenting-the-benchmarks-for-gcov',1,'']]],
   ['integration_14',['Benchmarking through VeriFIT/mata &lt;span class=&quot;tt&quot;&gt;./tests-integration/&lt;/span&gt;',['../benchmarking.html#benchmarking-through-verifitmata-tests-integration',1,'']]],
   ['integration_20testing_20of_20the_20mata_20library_15',['Guidelines for Profiling, Performance, and Integration Testing of the Mata library',['../benchmarking.html',1,'']]],
-  ['io_16',['Installation from crates.io',['../index.html#installation-from-cratesio',1,'']]],
-  ['issues_17',['Referencing issues',['../contributing.html#referencing-issues',1,'']]],
-  ['iterator_18',['Synchronized Iterator',['../synchronized_iterator.html',1,'']]]
+  ['intervals_16',['NFA over intervals',['../automata-format.html#nfa-over-intervals',1,'']]],
+  ['io_17',['Installation from crates.io',['../index.html#installation-from-cratesio',1,'']]],
+  ['issues_18',['Referencing issues',['../contributing.html#referencing-issues',1,'']]],
+  ['iterator_19',['Synchronized Iterator',['../synchronized_iterator.html',1,'']]]
 ];

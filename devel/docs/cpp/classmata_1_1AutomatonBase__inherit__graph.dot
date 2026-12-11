@@ -11,5 +11,12 @@ digraph "AutomatonBase&lt; D &gt;"
   Node2 -> Node3 [id="edge2_Node000002_Node000003",dir="back",color="steelblue1",style="solid",tooltip=" "];
   Node3 [id="Node000003",label="Nfa",height=0.2,width=0.4,color="gray40", fillcolor="white", style="filled",URL="$classmata_1_1nfa_1_1Nfa.html",tooltip="A class representing an NFA."];
   Node2 -> Node4 [id="edge3_Node000002_Node000004",dir="back",color="steelblue1",style="solid",tooltip=" "];
-  Node4 [id="Node000004",label="Nft",height=0.2,width=0.4,color="gray40", fillcolor="white", style="filled",URL="$classmata_1_1nft_1_1Nft.html",tooltip="A class representing an NFT."];
+  Node4 [id="Node000004",label="NfaIntv",height=0.2,width=0.4,color="gray40", fillcolor="white", style="filled",URL="$classmata_1_1nfaintv_1_1NfaIntv.html",tooltip="An NFA whose transitions are labelled by symbol intervals."];
+  Node2 -> Node5 [id="edge4_Node000002_Node000005",dir="back",color="steelblue1",style="solid",tooltip=" "];
+  Node5 [id="Node000005",label="Nft",height=0.2,width=0.4,color="gray40", fillcolor="white", style="filled",URL="$classmata_1_1nft_1_1Nft.html",tooltip="A class representing an NFT."];
+  Node1 -> Node6 [id="edge5_Node000001_Node000006",dir="back",color="orange",style="dashed",tooltip=" ",label=<<TABLE CELLBORDER="0" BORDER="0"><TR><TD VALIGN="top" ALIGN="LEFT" CELLPADDING="1" CELLSPACING="0">&lt; nfaintv::Delta &gt;</TD></TR>
+</TABLE>> ,fontcolor="grey" ];
+  Node6 [id="Node000006",label="AutomatonBase\< nfaintv\l::Delta \>",height=0.2,width=0.4,color="gray40", fillcolor="white", style="filled",URL="$classmata_1_1AutomatonBase.html",tooltip=" "];
+  Node6 -> Node7 [id="edge6_Node000006_Node000007",dir="back",color="steelblue1",style="solid",tooltip=" "];
+  Node7 [id="Node000007",label="NftIntv",height=0.2,width=0.4,color="gray40", fillcolor="white", style="filled",URL="$classmata_1_1nftintv_1_1NftIntv.html",tooltip="An NFT with interval labels and JumpMode::RepeatSymbol jumps."];
 }

@@ -24,10 +24,11 @@ var searchData=
   ['symbolnames_21',['SymbolNames',['../structmata_1_1OnTheFlyAlphabet_1_1SymbolNames.html',1,'mata::OnTheFlyAlphabet']]],
   ['symbolpost_22',['SymbolPost',['../classmata_1_1SymbolPost.html',1,'mata']]],
   ['symboltransitiontraits_23',['SymbolTransitionTraits',['../structmata_1_1posts_1_1SymbolTransitionTraits.html',1,'mata::posts']]],
-  ['synchronizedexistentialiterator_24',['SynchronizedExistentialIterator',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html',1,'mata::utils']]],
-  ['synchronizedexistentialiterator_3c_20statepost_3a_3aconst_5fiterator_20_3e_25',['SynchronizedExistentialIterator&lt; StatePost::const_iterator &gt;',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html',1,'mata::utils']]],
-  ['synchronizedexistentialsymbolpostiterator_26',['SynchronizedExistentialSymbolPostIterator',['../classmata_1_1SynchronizedExistentialSymbolPostIterator.html',1,'mata']]],
-  ['synchronizediterator_27',['SynchronizedIterator',['../classmata_1_1utils_1_1SynchronizedIterator.html',1,'mata::utils']]],
-  ['synchronizediterator_3c_20statepost_3a_3aconst_5fiterator_20_3e_28',['SynchronizedIterator&lt; StatePost::const_iterator &gt;',['../classmata_1_1utils_1_1SynchronizedIterator.html',1,'mata::utils']]],
-  ['synchronizeduniversaliterator_29',['SynchronizedUniversalIterator',['../classmata_1_1utils_1_1SynchronizedUniversalIterator.html',1,'mata::utils']]]
+  ['synchronizationproperties_24',['SynchronizationProperties',['../classSynchronizationProperties.html',1,'']]],
+  ['synchronizedexistentialiterator_25',['SynchronizedExistentialIterator',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html',1,'mata::utils']]],
+  ['synchronizedexistentialiterator_3c_20statepost_3a_3aconst_5fiterator_20_3e_26',['SynchronizedExistentialIterator&lt; StatePost::const_iterator &gt;',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html',1,'mata::utils']]],
+  ['synchronizedexistentialsymbolpostiterator_27',['SynchronizedExistentialSymbolPostIterator',['../classmata_1_1SynchronizedExistentialSymbolPostIterator.html',1,'mata']]],
+  ['synchronizediterator_28',['SynchronizedIterator',['../classmata_1_1utils_1_1SynchronizedIterator.html',1,'mata::utils']]],
+  ['synchronizediterator_3c_20statepost_3a_3aconst_5fiterator_20_3e_29',['SynchronizedIterator&lt; StatePost::const_iterator &gt;',['../classmata_1_1utils_1_1SynchronizedIterator.html',1,'mata::utils']]],
+  ['synchronizeduniversaliterator_30',['SynchronizedUniversalIterator',['../classmata_1_1utils_1_1SynchronizedUniversalIterator.html',1,'mata::utils']]]
 ];
