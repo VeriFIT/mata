@@ -4550,6 +4550,43 @@ TEST_CASE("mata::nft::compose_fast_no_jump() shares EPSILON suffixes with the sa
 	check_same_relation(distinct_raw, distinct_reference);
 }
 
+TEST_CASE("mata::nft::compose_fast_no_jump() preserves reconnected synchronization relations - issue #817") {
+	const auto make_operand = [](const mata::Symbol first) {
+		Nft nft{Nft::with_levels(2)};
+		const State root{nft.add_state_with_level(0)};
+		const State sync{nft.add_state_with_level(1)};
+		const State shared_final{nft.add_state_with_level(0)};
+		const State other_final{nft.add_state_with_level(0)};
+		nft.initial.insert(root);
+		nft.final.insert(shared_final);
+		nft.final.insert(other_final);
+		nft.delta.add(root, first, sync);
+		for (const mata::Symbol symbol : {mata::Symbol{'x'}, mata::Symbol{'y'}, mata::Symbol{'z'}}) {
+			nft.delta.add(sync, symbol, shared_final);
+		}
+		nft.delta.add(sync, 'z', other_final);
+		nft.delta.add(sync, DONT_CARE, shared_final);
+		return nft;
+	};
+	const Nft lhs{make_operand('a')};
+	const Nft rhs{make_operand('b')};
+	const Nft fast{algorithms::compose_fast_no_jump(lhs, rhs, 1, 1, true)};
+	CHECK(fast.is_in_lang_by_levels({{'a'}, {'b'}}));
+	CHECK(!fast.is_in_lang_by_levels({{'a'}, {'x'}}));
+	Nft fast_without_epsilon{fast};
+	fast_without_epsilon.trim();
+	fast_without_epsilon.remove_epsilon();
+	Nft expected{Nft::with_levels(2)};
+	const State expected_root{expected.add_state_with_level(0)};
+	const State expected_middle{expected.add_state_with_level(1)};
+	const State expected_final{expected.add_state_with_level(0)};
+	expected.initial.insert(expected_root);
+	expected.final.insert(expected_final);
+	expected.delta.add(expected_root, 'a', expected_middle);
+	expected.delta.add(expected_middle, 'b', expected_final);
+	CHECK(are_equivalent(fast_without_epsilon, expected));
+}
+
 TEST_CASE("mata::nft::compose_fast_no_jump() skips the pairs whose synchronization symbols differ - issue #816") {
 	constexpr size_t NUM_OF_BRANCHES{16};
 	// The LHS reads one of the x_i and then 'a' on its synchronization level 1; the RHS reads one of the y_j, then
