@@ -7495,6 +7495,32 @@ TEST_CASE("mata::nft::Nft::apply()") {
 		CHECK(nfa::are_equivalent(result, expected));
 	}
 
+	SECTION("long literal image and preimage with silent rounds") {
+		Nft nft{Nft::with_levels({2, {0, 0, 1, 1, 1, 0}}, 6, {0}, {1})};
+		nft.delta.add(0, EPSILON, 1);
+		nft.delta.add(1, 'a', 2);
+		nft.delta.add(2, 'b', 1);
+		nft.delta.add(1, 'a', 3);
+		nft.delta.add(3, 'b', 5); // Matching but dead nondeterministic branch.
+		nft.delta.add(1, EPSILON, 4);
+		nft.delta.add(4, EPSILON, 1); // A cycle consuming neither tape.
+		// Dead alternatives on the first round make this a large product without growing the expected image.
+		for (size_t i{0}; i < 512; ++i) {
+			const State dead{nft.add_state_with_level(1)};
+			nft.delta.add(0, 'a', dead);
+		}
+		const mata::Word input(4'096, 'a'), output(4'096, 'b');
+		const auto input_nfa{nfa::builder::create_single_word_nfa(input)};
+		const auto output_nfa{nfa::builder::create_single_word_nfa(output)};
+		for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::NoJump, JumpMode::AppendDontCares}) {
+			CHECK(nfa::are_equivalent(nft.apply(input, 0, true, mode).to_nfa_move(), output_nfa));
+			CHECK(nfa::are_equivalent(nft.apply(output, 1, true, mode).to_nfa_move(), input_nfa));
+		}
+		auto rejected{input};
+		rejected.back() = 'c';
+		CHECK(nft.apply(rejected).is_lang_empty());
+	}
+
 	SECTION("apply with 5 tapes") {
 		Nfa nfa = nfa::builder::create_from_regex("(a|b)*");
 		Nft nft{Nft::with_levels({5, {0, 0}}, 1, {0}, {0})};

@@ -2064,9 +2064,126 @@ Nft Nft::apply(
 	);
 }
 
+namespace {
+// Build the projected product with a word directly. A state of the product is a transducer state and a word offset.
+// Only non-EPSILON moves on the selected tape change the offset. Compute co-reachability first without allocating
+// any product transitions, then emit the reachable part of that graph.
+std::optional<Nft> apply_projected_literal(const Nft& nft, const Word& word, const Level tape) {
+	const size_t states{nft.num_of_states()};
+	// Small products do not amortize the reverse index; cap large ones at 64 MiB of reachability bits.
+	constexpr size_t min_cells{size_t{1} << 21};
+	constexpr size_t max_cells{size_t{1} << 29};
+	if (word.size() < 4'096 || states == 0 || word.size() < states || states < min_cells / word.size() ||
+		word.size() >= max_cells / states || nft.levels.size() < states ||
+		std::ranges::any_of(word, [](Symbol s) { return s >= DONT_CARE; })) {
+		return std::nullopt;
+	}
+	if (std::ranges::any_of(nft.levels, [](Level l) { return l > 1; }) ||
+		std::ranges::any_of(nft.initial, [&](State s) { return nft.levels[s] != 0; }) ||
+		std::ranges::any_of(nft.final, [&](State s) { return nft.levels[s] != 0; })) {
+		return std::nullopt;
+	}
+	for (const Transition tr : nft.delta.transitions()) {
+		const Level from{nft.levels[tr.source]}, to{nft.levels[tr.target]};
+		if (tr.symbol == DONT_CARE || (from == to && !(from == 0 && tr.symbol == EPSILON))) { return std::nullopt; }
+	}
+
+	Nft result{Nft::with_levels(size_t{1})};
+	if (nft.initial.empty() || nft.final.empty()) { return result; }
+	const auto reverse{nft.delta.reverted(states)};
+	const size_t end{word.size()};
+	std::vector<bool> live((end + 1) * states);
+	std::vector<State> current, next;
+	const auto mark = [&](const size_t offset, const State state, std::vector<State>& queue) {
+		const size_t key{offset * states + state};
+		if (!live[key]) {
+			live[key] = true;
+			queue.push_back(state);
+		}
+	};
+	// With no jumps, every non-EPSILON edge into a state comes from the opposite level.
+	const auto visit = [](const StatePost& post, const bool consumes, const Symbol input, const auto& move) {
+		if (!consumes) {
+			for (const SymbolPost& edge : post) { move(edge, false); }
+		} else {
+			if (input != EPSILON) {
+				if (const auto it{post.find(input)}; it != post.end()) { move(*it, true); }
+			}
+			if (!post.empty() && post.back().symbol == EPSILON) { move(post.back(), false); }
+		}
+	};
+	for (const State state : nft.final) { mark(end, state, current); }
+	for (size_t offset{end};; --offset) {
+		for (size_t i{0}; i < current.size(); ++i) {
+			const State state{current[i]};
+			visit(
+				reverse[state], nft.levels[state] != tape, offset == 0 ? EPSILON : word[offset - 1],
+				[&](const SymbolPost& edge, const bool advance) {
+					for (const State source : edge.targets) {
+						if (advance) {
+							mark(offset - 1, source, next);
+						} else {
+							mark(offset, source, current);
+						}
+					}
+				}
+			);
+		}
+		current.clear();
+		if (offset == 0 || next.empty()) { break; }
+		current.swap(next);
+	}
+
+	std::vector<State> ids(states, Limits::max_state), next_ids(states, Limits::max_state);
+	const auto intern = [&](const size_t offset, const State state, std::vector<State>& row,
+							std::vector<State>& queue) {
+		if (!live[offset * states + state]) { return Limits::max_state; }
+		State& id{row[state]};
+		if (id == Limits::max_state) {
+			id = result.add_state();
+			queue.push_back(state);
+		}
+		return id;
+	};
+	next.clear();
+	for (const State state : nft.initial) {
+		if (const State id{intern(0, state, ids, current)}; id != Limits::max_state) { result.initial.insert(id); }
+	}
+	for (size_t offset{0}; !current.empty(); ++offset) {
+		for (size_t i{0}; i < current.size(); ++i) {
+			const State state{current[i]}, id{ids[state]};
+			if (offset == end && nft.final.contains(state)) { result.final.insert(id); }
+			const bool projected{nft.levels[state] == tape};
+			visit(
+				nft.delta[state], projected, offset == end ? EPSILON : word[offset],
+				[&](const SymbolPost& edge, const bool advance) {
+					const Symbol label{projected ? EPSILON : edge.symbol};
+					for (const State target : edge.targets) {
+						const State dest{
+							advance ? intern(offset + 1, target, next_ids, next) : intern(offset, target, ids, current)
+						};
+						if (dest != Limits::max_state) { result.delta.add(id, label, dest); }
+					}
+				}
+			);
+		}
+		for (const State state : current) { ids[state] = Limits::max_state; }
+		current.clear();
+		current.swap(next);
+		ids.swap(next_ids);
+	}
+	return result;
+}
+} // namespace
+
 Nft Nft::apply(
 	const Word& word, const Level level_to_apply_on, const bool project_out_applied_level, const JumpMode jump_mode
 ) const {
+	if (project_out_applied_level && levels.num_of_levels == 2 && level_to_apply_on < 2) {
+		if (auto result{apply_projected_literal(*this, word, level_to_apply_on)}; result.has_value()) {
+			return std::move(*result);
+		}
+	}
 	return apply(nfa::builder::create_single_word_nfa(word), level_to_apply_on, project_out_applied_level, jump_mode);
 }
 
