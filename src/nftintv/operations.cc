@@ -366,7 +366,7 @@ NftIntv invert_levels(const NftIntv& aut, const JumpMode jump_mode) {
 	std::unordered_map<InvertedAuxKey, State, InvertedAuxKeyHash> auxiliary_states{};
 	auto add_inverted_transition = [&](const State source, const Interval interval, const State target,
 									   const bool original_jump_is_long) {
-		if (jump_mode != JumpMode::AppendDontCares || !original_jump_is_long) {
+		if (interval.is_epsilon() || jump_mode != JumpMode::AppendDontCares || !original_jump_is_long) {
 			transitions.emplace_back(source, interval, target);
 			return;
 		}
@@ -671,8 +671,9 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 						continue;
 					}
 					const Interval interval{
-						closure_projected && jump_mode == JumpMode::AppendDontCares ? Interval{DONT_CARE}
-																					: entry.interval()
+						closure_projected && jump_mode == JumpMode::AppendDontCares && !entry.interval().is_epsilon()
+							? Interval{DONT_CARE}
+							: entry.interval()
 					};
 					stored_moves.push_back({interval.lo, interval.hi, target});
 				}
@@ -819,7 +820,8 @@ NftIntv insert_levels(
 	auto create_transition = [&](const State source, const Interval interval, const State target,
 								 const bool is_inserted_level, const bool is_old_level_processed) {
 		const Interval label{
-			!is_inserted_level && (jump_mode != JumpMode::AppendDontCares || !is_old_level_processed)
+			!is_inserted_level &&
+					(interval.is_epsilon() || jump_mode != JumpMode::AppendDontCares || !is_old_level_processed)
 				? interval
 				: Interval{DONT_CARE}
 		};
@@ -853,14 +855,21 @@ NftIntv insert_levels(
 			static_cast<Level>(result.levels[original_target] == 0 ? mask_size - 1 : result.levels[original_target] - 1)
 		};
 		bool is_old_level_processed{false};
-		while (next_inner_levels[source_level] < next_inner_levels[stop_level]) {
-			const State inner{get_inner_state(
-				original_source, next_inner_levels[source_level], new_levels_mask[source_level], is_old_level_processed
-			)};
+		const bool split_epsilon{interval.is_epsilon() && jump_mode == JumpMode::AppendDontCares};
+		while (source_level < stop_level) {
+			// A single EPSILON jump would also consume EPSILON on the inserted wildcard levels.
+			const Level next{
+				split_epsilon && !new_levels_mask[source_level] ? static_cast<Level>(source_level + 1)
+																: next_inner_levels[source_level]
+			};
+			if (next > stop_level) { break; }
+			const State inner{
+				get_inner_state(original_source, next, new_levels_mask[source_level], is_old_level_processed)
+			};
 			create_transition(source, interval, inner, new_levels_mask[source_level], is_old_level_processed);
 			if (!new_levels_mask[source_level]) { is_old_level_processed = true; }
 			source = inner;
-			source_level = result.levels[source];
+			source_level = next;
 		}
 		create_transition(source, interval, original_target, new_levels_mask[source_level], is_old_level_processed);
 	};

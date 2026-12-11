@@ -5,6 +5,7 @@
 
 #include "mata/nftintv/algorithms.hh"
 
+#include "../nfaintv/concatenation-internal.hh"
 #include "../nft/nft-internal.hh"
 #include "mata/alphabet.hh"
 #include "mata/nftintv/partition.hh"
@@ -42,6 +43,31 @@ OrdVector<Symbol>
 bool concatenation_is_empty(const NftIntv& lhs, const NftIntv& rhs) {
 	return lhs.num_of_states() == 0 || rhs.num_of_states() == 0 || lhs.initial.empty() || lhs.final.empty() ||
 		   rhs.initial.empty() || rhs.final.empty();
+}
+
+/// Whether an epsilon-labelled path can complete a round.
+bool may_have_epsilon_run(const NftIntv& aut, const Symbol epsilon) {
+	const size_t num_of_states{aut.num_of_states()};
+	std::vector<bool> visited(num_of_states, false);
+	std::vector<State> stack{};
+	for (State state{0}; state < num_of_states; ++state) {
+		if (aut.levels[state] != 0) { continue; }
+		stack.push_back(state);
+		while (!stack.empty()) {
+			const State source{stack.back()};
+			stack.pop_back();
+			const Targets* const targets{aut.delta[source].find(epsilon)};
+			if (targets == nullptr) { continue; }
+			for (const State target : *targets) {
+				if (aut.levels[target] == 0) { return true; }
+				if (!visited[target]) {
+					visited[target] = true;
+					stack.push_back(target);
+				}
+			}
+		}
+	}
+	return false;
 }
 
 /// Shared body of every @c concatenate_eps() overload, as @c nft::algorithms::concatenate_eps() has it: consumes
@@ -101,6 +127,16 @@ NftIntv concatenate_eps_consuming(
 	internal::append_shifted(result.delta, rhs.delta, offset);
 	nft::internal::append_shifted_levels(result.levels, lhs_states_num, rhs.levels, rhs_states_num);
 	result.add_state(static_cast<State>(result_num_of_states - 1));
+
+	if (!use_epsilon && std::ranges::all_of(lhs_final_states, [&](const State s) { return result.levels[s] == 0; }) &&
+		std::ranges::all_of(rhs.initial, [&](const State s) { return result.levels[offset + s] == 0; }) &&
+		!may_have_epsilon_run(result, epsilon)) {
+		result.final = mata::nfaintv::internal::connect_concatenation(
+			result.delta, lhs_final_states, rhs.initial, rhs.final, offset, result_num_of_states
+		);
+		if constexpr (consume_rhs) { rhs = NftIntv::with_levels(rhs_num_of_levels); }
+		return result;
+	}
 
 	// Share one epsilon chain per lhs final state across all rhs initial states, the multi-target edge in one append
 	//  so it need not sort the symbols per target.

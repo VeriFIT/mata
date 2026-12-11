@@ -1323,8 +1323,9 @@ StateSet NftIntv::post(
 					const Level target_level{levels[target]};
 					if (target_level <= symbol_level && target_level != 0) {
 						enqueue(target);
-					} else if ((jump_mode == JumpMode::AppendDontCares && symbol != EPSILON) ||
-							   (jump_mode == JumpMode::RepeatSymbol && is_symbol_match)) {
+					} else if (entry.interval().is_epsilon() || jump_mode == JumpMode::RepeatSymbol
+								   ? is_symbol_match
+								   : symbol != EPSILON) {
 						// The jump crosses the symbol level, reading it as its mode says.
 						add_to_result_or_enqueue(target);
 					}
@@ -1391,9 +1392,15 @@ bool NftIntv::is_in_lang_by_levels(
 	// As in nft::Nft: the worklist without a visited set is faster until duplicate expansion is certain.
 	if ((jump_mode == JumpMode::RepeatSymbol || jump_mode == JumpMode::NoJump) && !has_epsilon_cycles) {
 		MATA_ASSERT(!has_epsilon_cycle(*this));
-		if (const std::optional<bool> accepted{is_in_lang_by_levels_repeat_symbol(*this, level_words, match_prefix)};
-			accepted.has_value()) {
-			return *accepted;
+		const bool has_literal_epsilon{std::ranges::any_of(level_words, [](const Word& word) {
+			return std::ranges::find(word, EPSILON) != word.end();
+		})};
+		// Literal markers may be consumed on only some levels of an EPSILON jump.
+		if (!has_literal_epsilon || !contains_jump_transitions()) {
+			if (const auto accepted{is_in_lang_by_levels_repeat_symbol(*this, level_words, match_prefix)};
+				accepted.has_value()) {
+				return *accepted;
+			}
 		}
 	}
 	bool stopped{false};
@@ -1423,7 +1430,6 @@ std::pair<Run, bool> NftIntv::get_word_for_path(const Run& run) const {
 			for (Level level{current_level}; level != next_level; level = levels.next_level_after(level)) {
 				result.word.push_back(entry->lo);
 			}
-			result.word.push_back(entry->lo);
 		}
 		current_level = next_level;
 	}

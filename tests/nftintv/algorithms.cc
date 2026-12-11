@@ -140,7 +140,7 @@ bool is_product_of(
 	const ProductMap& expected_map,
 	const JumpMode jump_mode
 ) {
-	if (!mata::nft::are_equivalent(actual.to_nft(), expected, jump_mode)) { return false; }
+	if (!test::equivalent_products(actual.to_nft(), expected, jump_mode)) { return false; }
 	for (const auto& [pair, state] : actual_map) {
 		if (!expected_map.contains(pair)) { return false; }
 	}
@@ -517,7 +517,13 @@ TEST_CASE("mata::nftintv::algorithms on the alphabet partition agree with wideni
 				expected_cex = {};
 				const bool antichains{intv_alg::is_universal_antichains(*aut, symbols, &actual_cex)};
 				CHECK(antichains == nft_alg::is_universal_antichains(aut_nft, expanded, &expected_cex));
-				if (!antichains) { CHECK(actual_cex.word == expected_cex.word); }
+				if (!antichains) {
+					const auto letters{expanded.get_alphabet_symbols()};
+					CHECK(std::ranges::all_of(actual_cex.word, [&](const Symbol symbol) {
+						return letters.contains(symbol);
+					}));
+					CHECK_FALSE(aut_nft.to_nfa_update_copy(letters).is_in_lang(actual_cex.word));
+				}
 			}
 		}
 

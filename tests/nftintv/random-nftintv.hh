@@ -5,6 +5,7 @@
 #ifndef MATA_TESTS_NFTINTV_RANDOM_NFTINTV_HH
 #define MATA_TESTS_NFTINTV_RANDOM_NFTINTV_HH
 
+#include "mata/nfa/algorithms.hh"
 #include "mata/nft/nft.hh"
 #include "mata/nftintv/nftintv.hh"
 
@@ -96,7 +97,10 @@ void check_identical(
 /// Checks that @p actual() and @p expected(), which return interval NFTs, both throw, or are equivalent.
 template <typename Actual, typename Expected>
 void check_equivalent(
-	Actual&& actual, Expected&& expected, const std::source_location location = std::source_location::current()
+	Actual&& actual,
+	Expected&& expected,
+	const JumpMode mode = JumpMode::RepeatSymbol,
+	const std::source_location location = std::source_location::current()
 ) {
 	INFO("checked at line " << location.line());
 	std::optional<NftIntv> expected_result{};
@@ -106,7 +110,30 @@ void check_equivalent(
 		CHECK_THROWS(actual());
 		return;
 	}
-	CHECK(nft::are_equivalent(actual().to_nft(), expected_result->to_nft()));
+	CHECK(nft::are_equivalent(actual().to_nft(), expected_result->to_nft(), mode));
+}
+
+/// Compare product paths, including paths ending at an intentionally final inner state.
+inline bool equivalent_products(
+	nft::Nft actual, nft::Nft expected, const JumpMode mode, const Alphabet* const alphabet = nullptr
+) {
+	utils::OrdVector<Symbol> symbols{
+		alphabet != nullptr
+			? alphabet->get_alphabet_symbols()
+			: utils::OrdVector<Symbol>::set_union(actual.delta.get_used_symbols(), expected.delta.get_used_symbols())
+	};
+	symbols.erase(EPSILON);
+	if (symbols.size() > 1) { symbols.erase(DONT_CARE); }
+	const auto flatten = [&](nft::Nft& aut) {
+		// Unwinding requires whole-round final states. Reattach the original finals to the flat path language.
+		auto final{std::move(aut.final)};
+		aut.final.clear();
+		aut.unwind_jumps_inplace(symbols, mode);
+		auto result{aut.to_nfa_move()};
+		result.final = std::move(final);
+		return result;
+	};
+	return nfa::algorithms::are_equivalent_epsilon_as_symbol(flatten(actual), flatten(expected), alphabet);
 }
 
 } // namespace mata::nftintv::test

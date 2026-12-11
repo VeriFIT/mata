@@ -16,10 +16,10 @@
  *    waiting side, on the lower level, takes DONT_CARE transitions and the moving side anything but EPSILON. From a
  *    pair pending on EPSILON, which DONT_CARE does not match, a round reads EPSILON on both sides.
  *  - AppendDontCares: both sides move and the pair has the less advanced of their levels. A pair on two levels moves
- *    the less advanced side by its transitions alone, while the other side reads the DONT_CAREs of its jump. Pending
- *    pairs only arise from self-loops there, and behave as the plain pair.
- *  - A pair that is not pending also takes a one-sided EPSILON transition to a target on the level of the other side,
- *    which stays.
+ *    the less advanced side while the other side reads the padding of its jump: EPSILON after an EPSILON jump,
+ *    DONT_CARE otherwise. An EPSILON continuation has its own pending state.
+ *  - A pair that is not pending also takes a one-sided EPSILON move to the other side's level, except at level 0
+ *    on multiple tapes, where a zero-to-zero EPSILON jump spans a whole round.
  *  - Every created pair, pending or not, is final when the final condition holds for it.
  *
  * With intervals, a pending pair cannot simply remember an interval: its later rounds would read the symbols of the
@@ -144,12 +144,12 @@ class Product {
 			}
 			if (pair.pending == Pending::DontCare) {
 				dont_care_round(pair.lhs, pair.rhs);
+			} else if (!repeat_ && lhs_.levels[pair.lhs] != rhs_.levels[pair.rhs]) {
+				append_round(pair);
 			} else if (pair.pending == Pending::Epsilon) {
 				epsilon_round(pair.lhs, pair.rhs);
-			} else if (repeat_ || lhs_.levels[pair.lhs] == rhs_.levels[pair.rhs]) {
-				plain_round(pair.lhs, pair.rhs);
 			} else {
-				append_round(pair.lhs, pair.rhs);
+				plain_round(pair.lhs, pair.rhs);
 			}
 			build_post(source);
 		}
@@ -183,16 +183,17 @@ class Product {
 		return state;
 	}
 
+	Level product_level(const State lhs_state, const State rhs_state) const {
+		const Level lhs_level{lhs_.levels[lhs_state]};
+		const Level rhs_level{rhs_.levels[rhs_state]};
+		return repeat_ || lhs_level == 0 || rhs_level == 0 ? std::max(lhs_level, rhs_level)
+														   : std::min(lhs_level, rhs_level);
+	}
+
 	State plain_state(const State lhs_state, const State rhs_state) {
 		const State existing{plain_states_.get(lhs_state, rhs_state)};
 		if (existing != Limits::max_state) { return existing; }
-		const Level lhs_level{lhs_.levels[lhs_state]};
-		const Level rhs_level{rhs_.levels[rhs_state]};
-		const Level level{
-			repeat_ || lhs_level == 0 || rhs_level == 0 ? std::max(lhs_level, rhs_level)
-														: std::min(lhs_level, rhs_level)
-		};
-		const State state{create(lhs_state, rhs_state, Pending::Nothing, level)};
+		const State state{create(lhs_state, rhs_state, Pending::Nothing, product_level(lhs_state, rhs_state))};
 		plain_states_.insert(lhs_state, rhs_state, state);
 		return state;
 	}
@@ -201,10 +202,7 @@ class Product {
 	State pending_state(const State lhs_state, const State rhs_state, const Pending pending) {
 		auto& states{pending == Pending::DontCare ? dont_care_states_ : epsilon_states_};
 		const auto [it, inserted]{states.try_emplace(std::pair{lhs_state, rhs_state}, Limits::max_state)};
-		if (inserted) {
-			it->second =
-				create(lhs_state, rhs_state, pending, std::max(lhs_.levels[lhs_state], rhs_.levels[rhs_state]));
-		}
+		if (inserted) { it->second = create(lhs_state, rhs_state, pending, product_level(lhs_state, rhs_state)); }
 		return it->second;
 	}
 
@@ -236,8 +234,13 @@ class Product {
 			for (const State rhs_target : rhs_entry.targets) {
 				const Level rhs_level{rhs_.levels[rhs_target]};
 				if (rhs_level != 0 && rhs_level <= lhs_source_level) { continue; }
-				if (!repeat_ || lhs_level == rhs_level) {
+				if (lhs_level == rhs_level) {
 					add(label, plain_state(lhs_target, rhs_target));
+					continue;
+				}
+				if (!repeat_) {
+					add(label, label.is_epsilon() ? pending_state(lhs_target, rhs_target, Pending::Epsilon)
+												  : plain_state(lhs_target, rhs_target));
 					continue;
 				}
 				const bool lhs_waits{rhs_level != 0 && (rhs_level < lhs_level || lhs_level == 0)};
@@ -316,17 +319,22 @@ class Product {
 			lhs_post.entries(), rhs_post.entries(), ALL_SYMBOLS,
 			[&](const Interval label, const Entry& a, const Entry& b) { land(a, b, label, lhs_state, rhs_state); }
 		);
-		if (const Entry* const epsilon{special_entry(lhs_post, EPSILON)}) {
-			for (const State target : epsilon->targets) {
-				if (lhs_.levels[target] == rhs_.levels[rhs_state]) {
-					add(Interval{EPSILON}, plain_state(target, rhs_state));
+		const bool spans_round{
+			lhs_.levels[lhs_state] == 0 && rhs_.levels[rhs_state] == 0 && lhs_.levels.num_of_levels > 1
+		};
+		if (!spans_round) {
+			if (const Entry* const epsilon{special_entry(lhs_post, EPSILON)}) {
+				for (const State target : epsilon->targets) {
+					if (lhs_.levels[target] == rhs_.levels[rhs_state]) {
+						add(Interval{EPSILON}, plain_state(target, rhs_state));
+					}
 				}
 			}
-		}
-		if (const Entry* const epsilon{special_entry(rhs_post, EPSILON)}) {
-			for (const State target : epsilon->targets) {
-				if (rhs_.levels[target] == lhs_.levels[lhs_state]) {
-					add(Interval{EPSILON}, plain_state(lhs_state, target));
+			if (const Entry* const epsilon{special_entry(rhs_post, EPSILON)}) {
+				for (const State target : epsilon->targets) {
+					if (rhs_.levels[target] == lhs_.levels[lhs_state]) {
+						add(Interval{EPSILON}, plain_state(lhs_state, target));
+					}
 				}
 			}
 		}
@@ -370,17 +378,33 @@ class Product {
 		}
 	}
 
-	/// AppendDontCares on two levels: the less advanced side moves alone.
-	void append_round(const State lhs_state, const State rhs_state) {
-		const Level lhs_level{lhs_.levels[lhs_state]};
-		const Level rhs_level{rhs_.levels[rhs_state]};
-		if ((lhs_level < rhs_level && lhs_level != 0) || (lhs_level != 0 && rhs_level == 0)) {
-			for (const Entry& a : lhs_.delta[lhs_state]) {
-				for (const State target : a.targets) { add(a.interval(), plain_state(target, rhs_state)); }
+	/// The less advanced side moves alone, matching the waiting side's padding.
+	void append_round(const Pair pair) {
+		const auto round_position = [&](const Level level) -> size_t {
+			return level == 0 ? lhs_.levels.num_of_levels : level;
+		};
+		const size_t lhs_position{round_position(lhs_.levels[pair.lhs])};
+		const size_t rhs_position{round_position(rhs_.levels[pair.rhs])};
+		const bool lhs_moves{lhs_position < rhs_position};
+		const NftIntv& moving{lhs_moves ? lhs_ : rhs_};
+		const IntervalPost& post{moving.delta[lhs_moves ? pair.lhs : pair.rhs]};
+		const size_t waiting_position{lhs_moves ? rhs_position : lhs_position};
+		const auto add_entry = [&](const Entry& entry) {
+			for (const State target : entry.targets) {
+				const State lhs_target{lhs_moves ? target : pair.lhs};
+				const State rhs_target{lhs_moves ? pair.rhs : target};
+				const bool pending{
+					pair.pending == Pending::Epsilon && round_position(moving.levels[target]) != waiting_position
+				};
+				add(entry.interval(), pending ? pending_state(lhs_target, rhs_target, Pending::Epsilon)
+											  : plain_state(lhs_target, rhs_target));
 			}
+		};
+		if (pair.pending == Pending::Epsilon) {
+			if (const Entry* const epsilon{special_entry(post, EPSILON)}) { add_entry(*epsilon); }
 		} else {
-			for (const Entry& b : rhs_.delta[rhs_state]) {
-				for (const State target : b.targets) { add(b.interval(), plain_state(lhs_state, target)); }
+			for (const Entry& entry : post) {
+				if (!entry.interval().is_epsilon()) { add_entry(entry); }
 			}
 		}
 	}

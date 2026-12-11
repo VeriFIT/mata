@@ -128,7 +128,7 @@ void check_product(
 	const std::function<bool(State, State)>& final_condition,
 	const mata::Alphabet* const alphabet = nullptr
 ) {
-	CHECK(nft::are_equivalent(actual.to_nft(), expected, alphabet, jump_mode));
+	CHECK(test::equivalent_products(actual.to_nft(), expected, jump_mode, alphabet));
 	CHECK(same_level_pairs(actual_map, lhs, rhs) == same_level_pairs(expected_map, lhs, rhs));
 	for (const auto& [pair, state] : actual_map) {
 		CHECK(expected_map.contains(pair));
@@ -312,10 +312,13 @@ TEST_CASE("mata::nftintv::intersection resumes a pending EPSILON jump") {
 		const Nft expected{nft::intersection(lhs.to_nft(), rhs.to_nft(), &expected_map, jump_mode)};
 		check_product(lhs, rhs, actual, actual_map, expected, expected_map, jump_mode, both_final);
 	}
-	// Waiting inside its EPSILON jump, the lhs reads EPSILON on level 1, not a by its other jump.
-	const Nft repeated{intersection(lhs, rhs).to_nft()};
-	CHECK_FALSE(repeated.is_in_lang_by_levels({Word{}, Word{'a'}}));
-	CHECK(repeated.is_in_lang_by_levels({Word{}, Word{}}));
+	// No jump mode can match the EPSILON padding against a letter on level 1.
+	for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+		CAPTURE(mode);
+		const NftIntv result{intersection(lhs, rhs, nullptr, mode)};
+		CHECK_FALSE(result.is_in_lang_by_levels({Word{}, Word{'a'}}, false, mode));
+		CHECK(result.is_in_lang_by_levels({Word{}, Word{}}, false, mode));
+	}
 }
 
 TEST_CASE("mata::nftintv::intersection and algorithms::product agree with the NFT product on random operands") {
@@ -1086,29 +1089,29 @@ TEST_CASE("mata::nftintv operations on the alphabet partition agree with widenin
 				);
 			}
 
-			check_identical(
+			check_equivalent(
 				[&] { return invert_levels(lhs, jump_mode); },
-				[&] { return NftIntv::from_nft(nft::invert_levels(lhs_nft, jump_mode)); }
+				[&] { return NftIntv::from_nft(nft::invert_levels(lhs_nft, jump_mode)); }, jump_mode
 			);
 
 			if (num_of_levels > 1) {
 				const auto level{static_cast<Level>((seed / 3) % num_of_levels)};
 				const OrdVector<Level> levels{0, static_cast<Level>(num_of_levels - 1)};
-				check_identical(
+				check_equivalent(
 					[&] { return project_out(lhs, level, jump_mode); },
-					[&] { return NftIntv::from_nft(nft::project_out(lhs_nft, level, jump_mode)); }
+					[&] { return NftIntv::from_nft(nft::project_out(lhs_nft, level, jump_mode)); }, jump_mode
 				);
-				check_identical(
+				check_equivalent(
 					[&] { return project_out(lhs, levels, jump_mode); },
-					[&] { return NftIntv::from_nft(nft::project_out(lhs_nft, levels, jump_mode)); }
+					[&] { return NftIntv::from_nft(nft::project_out(lhs_nft, levels, jump_mode)); }, jump_mode
 				);
-				check_identical(
+				check_equivalent(
 					[&] { return project_to(lhs, level, jump_mode); },
-					[&] { return NftIntv::from_nft(nft::project_to(lhs_nft, level, jump_mode)); }
+					[&] { return NftIntv::from_nft(nft::project_to(lhs_nft, level, jump_mode)); }, jump_mode
 				);
-				check_identical(
+				check_equivalent(
 					[&] { return project_to(lhs, levels, jump_mode); },
-					[&] { return NftIntv::from_nft(nft::project_to(lhs_nft, levels, jump_mode)); }
+					[&] { return NftIntv::from_nft(nft::project_to(lhs_nft, levels, jump_mode)); }, jump_mode
 				);
 			}
 
@@ -1448,6 +1451,7 @@ TEST_CASE("mata::nftintv::compose of a wide identity jump does not enumerate it"
 }
 
 TEST_CASE("mata::nftintv reduce, remove_epsilon and projection of identity jumps match widening") {
+	using test::check_equivalent;
 	using test::check_identical;
 	for (uint32_t seed{0}; seed < 150; ++seed) {
 		CAPTURE(seed);
@@ -1468,11 +1472,11 @@ TEST_CASE("mata::nftintv reduce, remove_epsilon and projection of identity jumps
 			);
 		}
 		for (const Level level : {Level{0}, Level{1}}) {
-			check_identical(
+			check_equivalent(
 				[&] { return project_out(aut, level); },
 				[&] { return NftIntv::from_nft(nft::project_out(aut_nft, level)); }
 			);
-			check_identical(
+			check_equivalent(
 				[&] { return project_to(aut, level); },
 				[&] { return NftIntv::from_nft(nft::project_to(aut_nft, level)); }
 			);

@@ -415,6 +415,18 @@ TEST_CASE("mata::nftintv::NftIntv apply and semantic NFA flattening") {
 	CHECK(jump.levels.num_of_levels == 2);
 }
 
+TEST_CASE("mata::nftintv::NftIntv a literal EPSILON marker can be read on part of a jump") {
+	NftIntv aut{NftIntv::with_levels(3, 2, {0}, {1})};
+	aut.add_transition(0, EPSILON, 1);
+	const std::vector<Word> words{{EPSILON}, {}, {EPSILON}};
+	for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares, JumpMode::NoJump}) {
+		CAPTURE(mode);
+		CHECK(aut.to_nft().is_in_lang_by_levels(words, false, mode, false));
+		CHECK(aut.is_in_lang_by_levels(words, false, mode, false));
+		CHECK_FALSE(aut.is_in_lang_by_levels({{EPSILON}, {'x'}, {EPSILON}}, false, mode, false));
+	}
+}
+
 TEST_CASE("mata::nftintv::NftIntv word queries match widening on random automata") {
 	std::mt19937 rng{0x1a'2b'3c'4d};
 	for (size_t trial{0}; trial < 40; ++trial) {
