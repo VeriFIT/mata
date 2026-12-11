@@ -10,7 +10,6 @@
 #include <format>
 #include <functional>
 #include <ostream>
-#include <set>
 #include <span>
 #include <string>
 #include <tuple>
@@ -458,45 +457,6 @@ class Delta : public posts::DeltaBase<StatePost, TransitionTraits> {
 	 * @return The used symbols, ordered.
 	 */
 	utils::OrdVector<mata::Symbol> get_used_symbols() const { return Base::get_used_keys(); }
-
-	/**
-	 * @brief Get the symbols used on the transitions.
-	 *
-	 * @return The used symbols, ordered.
-	 */
-	utils::OrdVector<mata::Symbol> get_used_symbols_vec() const { return Base::get_used_keys_vec(); }
-
-	/**
-	 * @brief Get the symbols used on the transitions.
-	 *
-	 * @return The used symbols, as a @c std::set.
-	 */
-	std::set<mata::Symbol> get_used_symbols_set() const { return Base::get_used_keys_set(); }
-
-	/**
-	 * @brief Get the symbols used on the transitions.
-	 *
-	 * @return The used symbols, as a sparse set.
-	 */
-	utils::SparseSet<mata::Symbol> get_used_symbols_sps() const { return Base::get_used_keys_sps(); }
-
-	/**
-	 * @brief Get the symbols used on the transitions.
-	 *
-	 * @note Indexed by symbol, so it allocates up to the greatest symbol used, epsilons included.
-	 *
-	 * @return A bit vector, true at every used symbol.
-	 */
-	std::vector<bool> get_used_symbols_bv() const { return Base::get_used_keys_bv(); }
-
-	/**
-	 * @brief Get the symbols used on the transitions.
-	 *
-	 * @note Indexed by symbol, so it allocates up to the greatest symbol used, epsilons included.
-	 *
-	 * @return A @c BoolVector, true at every used symbol.
-	 */
-	BoolVector get_used_symbols_chv() const { return Base::get_used_keys_chv(); }
 
 	/**
 	 * @brief Get the greatest symbol used on the transitions, epsilons included.
