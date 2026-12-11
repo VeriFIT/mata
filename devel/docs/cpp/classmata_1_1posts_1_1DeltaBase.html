@@ -251,6 +251,8 @@ Static Protected Member Functions</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pro-attribs" class="groupheader"><a id="pro-attribs" name="pro-attribs"></a>
 Protected Attributes</h2></td></tr>
+<tr class="memitem:a2db46a36ff3af6011151288fdd7c0a9b" id="r_a2db46a36ff3af6011151288fdd7c0a9b"><td class="memItemLeft">std::shared_mutex&#160;</td><td class="memItemRight"><a class="el" href="#a2db46a36ff3af6011151288fdd7c0a9b">used_keys_mutex_</a> {}</td></tr>
+<tr class="memitem:a3ad0adacb5e4d09bccc573e56acb75f3" id="r_a3ad0adacb5e4d09bccc573e56acb75f3"><td class="memItemLeft">std::optional&lt; <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; typename P::Key &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3ad0adacb5e4d09bccc573e56acb75f3">cached_used_keys_</a> {}</td></tr>
 <tr class="memitem:a5e08a27a9c54d8c8b0e8edc3fa74f5ea" id="r_a5e08a27a9c54d8c8b0e8edc3fa74f5ea"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a5d5ca48dfe53c8da08d52f113624f6de">PostType</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5e08a27a9c54d8c8b0e8edc3fa74f5ea">state_posts_</a></td></tr>
 <tr class="memitem:ab10ba06e41fb366733de3cd1c3377341" id="r_ab10ba06e41fb366733de3cd1c3377341"><td class="memItemLeft">std::atomic&lt; size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab10ba06e41fb366733de3cd1c3377341">cached_transition_count_</a> {0}</td></tr>
 <tr class="memdesc:ab10ba06e41fb366733de3cd1c3377341"><td class="mdescLeft">&#160;</td><td class="mdescRight">Exact number of transitions whenever <code>count_dirty_</code> is false. Both are atomic because concurrent const queries may recount; mutators run exclusively, so they use relaxed order.  <br /></td></tr>
@@ -316,7 +318,7 @@ Post protocol</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt;<br />
 class mata::posts::DeltaBase&lt; P, TT &gt;</div>
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00192">192</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00194">194</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="ae820d86ed17326eed8953121b1661c66" name="ae820d86ed17326eed8953121b1661c66"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae820d86ed17326eed8953121b1661c66">&#9670;&#160;</a></span>const_iterator</h2>
@@ -332,7 +334,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00485">485</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00490">490</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -352,7 +354,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00226">226</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00228">228</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -372,7 +374,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00222">222</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00224">224</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -394,7 +396,7 @@ template&lt;size_t I&gt; </div>
 
 <p>The key at index <code class="param">I</code>, counted from the outermost one. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00205">205</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00207">207</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -414,7 +416,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The result type of the keyed <code>get_successors</code>. The result type of the unkeyed <code>get_successors:</code> whatever the post returns, e.g. a <code><a class="el" href="namespacemata.html#a80df479a6368a9ae1edd6b64fd62a70a" title="A set of automaton states/targets. Target states of a SymbolPost: an ordered set that stores small se...">StateSet</a></code> for <code><a class="el" href="classmata_1_1StatePost.html" title="Symbol posts keyed by states. Their block comes from utils::DeltaAllocator, like a spilled target set...">mata::StatePost</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00209">209</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00211">211</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -434,7 +436,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00223">223</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00225">225</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -456,7 +458,7 @@ template&lt;size_t I&gt; </div>
 
 <p>The post at index <code class="param">I</code>, counted from the outermost one. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00203">203</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00205">205</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -476,7 +478,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00196">196</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00198">198</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -498,7 +500,7 @@ template&lt;size_t I&gt; </div>
 
 <p>The reserved keys at index <code class="param">I</code>, counted from the outermost one. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00207">207</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00209">209</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -518,7 +520,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>What indexes this relation. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00199">199</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00201">201</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -538,7 +540,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00212">212</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00214">214</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -558,7 +560,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>What visiting the successors yields. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00197">197</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00199">199</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -578,7 +580,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>How the keyed members take a target. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00198">198</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00200">200</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -598,7 +600,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00208">208</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00210">210</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -616,7 +618,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00491">491</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00496">496</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -636,7 +638,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00224">224</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00226">226</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -656,7 +658,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00225">225</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00227">227</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -686,9 +688,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00232">232</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00234">234</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00232">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::DeltaBase()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00234">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::DeltaBase()</a>.</p>
 
 </div>
 </div>
@@ -717,9 +719,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00233">233</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00235">235</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00233">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::DeltaBase()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00235">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::DeltaBase()</a>.</p>
 
 </div>
 </div>
@@ -750,9 +752,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>Leaves <code class="param">other</code> empty, so that its count stays true to it. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00235">235</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00237">237</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00235">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::DeltaBase()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00237">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::DeltaBase()</a>.</p>
 
 </div>
 </div>
@@ -781,9 +783,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00239">239</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00241">241</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00239">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::DeltaBase()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00241">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::DeltaBase()</a>.</p>
 
 </div>
 </div>
@@ -848,7 +850,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00382">382</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00387">387</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -917,7 +919,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00333">333</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00338">338</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -954,7 +956,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00419">419</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00424">424</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -983,7 +985,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00488">488</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00493">493</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1012,7 +1014,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00486">486</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00491">491</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1041,7 +1043,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00487">487</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00492">492</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1072,7 +1074,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>Throws <code>std::overflow_error</code> unless <code class="param">num_of_states</code> states can be numbered by <code><a class="el" href="#a7d1a0c4349b27de7de51d7aef7444779" title="What indexes this relation.">State</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00689">689</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00695">695</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1101,7 +1103,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00320">320</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00324">324</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1149,7 +1151,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00671">671</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00677">677</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1187,7 +1189,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the relation contains the transition, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00401">401</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00406">406</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1224,9 +1226,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00748">748</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00759">759</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00241">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::operator=()</a>, and <a class="el" href="core_2delta_8hh_source.html#l00250">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::operator=()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00243">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::operator=()</a>, and <a class="el" href="core_2delta_8hh_source.html#l00253">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::operator=()</a>.</p>
 
 </div>
 </div>
@@ -1293,7 +1295,7 @@ template&lt;typename... Args&gt; </div>
 
 <p>Append a state post built from <code class="param">args</code>. The returned reference may be used for edits under the same rule as <code><a class="el" href="#aaa24e13cfd85c7efcb3b37f8718d162d" title="Get mutable (non-constant) reference to the state post of source.">mutable_state_post()</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00314">314</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00318">318</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1326,7 +1328,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 <dl class="section return"><dt>Returns</dt><dd>True if there are no transitions in the automaton, false otherwise. </dd></dl>
 <dl class="section note"><dt>Note</dt><dd><code><a class="el" href="#a4f7cc450c9e01e84fcfa00d56d581578">num_of_transitions()</a></code> == 0, so as cheap as the count and never in disagreement with it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00412">412</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00417">417</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1355,7 +1357,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00489">489</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00494">494</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1505,7 +1507,7 @@ template&lt;typename Fn&gt; </div>
 
 <p>Apply <code class="param">fn</code> to every <code><a class="el" href="classmata_1_1posts_1_1Move.html" title="A move is a (key, target) pair, as yielded by PostMoves.">Move</a></code> leaving <code class="param">source</code>, as a (key, target) pair. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00448">448</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00453">453</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1542,7 +1544,7 @@ template&lt;typename Fn&gt; </div>
 
 <p>Apply <code class="param">fn</code> to every target reachable from <code class="param">source</code>, under any key. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00441">441</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00446">446</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -1777,7 +1779,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </div><div class="memdoc">
 
 <p>Get the set of keys used on the transitions. </p>
-<p>Does not necessarily have to equal the set of symbols in the alphabet used by the automaton. </p>
+<p>Does not necessarily have to equal the set of symbols in the alphabet used by the automaton. Cached until a mutation; concurrent const queries are safe. </p>
 
 </div>
 </div>
@@ -1973,7 +1975,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">state</code> has a transition back to itself under any key, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00475">475</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00480">480</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2016,9 +2018,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">target</code> is among the successors of <code class="param">source</code>, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00459">459</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00464">464</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00475">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::has_self_loop()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00480">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::has_self_loop()</a>.</p>
 
 </div>
 </div>
@@ -2049,9 +2051,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>Mark the cached transition count dirty, so that the next query recounts it. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00705">705</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00711">711</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00314">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::emplace_back()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00318">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::emplace_back()</a>.</p>
 
 </div>
 </div>
@@ -2117,7 +2119,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00712">712</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00721">721</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2155,7 +2157,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00725">725</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00735">735</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2185,7 +2187,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Number of states in the whole relation, including both source and target states. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00347">347</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00352">352</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2216,7 +2218,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The number of states needed to contain <code class="param">state</code>, throwing <code>std::overflow_error</code> for the sentinel. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00697">697</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00703">703</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2266,7 +2268,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00241">241</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00243">243</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2297,7 +2299,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>Leaves <code class="param">other</code> empty, so that its count stays true to it. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00250">250</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00253">253</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2345,7 +2347,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00282">282</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00286">286</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2382,7 +2384,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00391">391</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00396">396</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2448,7 +2450,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00266">266</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00270">270</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2493,7 +2495,7 @@ template&lt;typename... States&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00525">525</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00530">530</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2530,7 +2532,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00738">738</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00749">749</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2568,9 +2570,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="#a7d1a0c4349b27de7de51d7aef7444779" title="What indexes this relation.">State</a> denoted by <code class="param">target</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00220">220</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00222">222</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00459">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::is_successor()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00464">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::is_successor()</a>.</p>
 
 </div>
 </div>
@@ -2609,9 +2611,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="#a7d1a0c4349b27de7de51d7aef7444779" title="What indexes this relation.">State</a> post of <code class="param">source</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00278">278</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00282">282</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00671">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::collect_transitions_to_()</a>, <a class="el" href="core_2delta_8hh_source.html#l00448">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::for_each_move()</a>, <a class="el" href="core_2delta_8hh_source.html#l00441">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::for_each_successor()</a>, <a class="el" href="core_2delta_8hh_source.html#l00459">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::is_successor()</a>, and <a class="el" href="core_2delta_8hh_source.html#l00282">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::operator[]()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00677">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::collect_transitions_to_()</a>, <a class="el" href="core_2delta_8hh_source.html#l00453">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::for_each_move()</a>, <a class="el" href="core_2delta_8hh_source.html#l00446">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::for_each_successor()</a>, <a class="el" href="core_2delta_8hh_source.html#l00464">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::is_successor()</a>, and <a class="el" href="core_2delta_8hh_source.html#l00286">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::operator[]()</a>.</p>
 
 </div>
 </div>
@@ -2650,7 +2652,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A resumable cursor over the successors of <code class="param">source</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00483">483</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00488">488</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2681,7 +2683,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>Get iterator over transitions represented as <code><a class="el" href="structmata_1_1posts_1_1Transition.html" title="Transition with a source state, a key, and a target.">Transition</a></code> instances. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00496">496</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00501">501</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2712,7 +2714,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>Check whether the <code class="param">state</code> is used in the relation. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00352">352</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00357">357</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2747,7 +2749,7 @@ template&lt;typename D&gt; </div>
 <p>Every symbol post is created once with exact capacity, instead of being grown target by target.</p>
 <p>The builder is the generic <code><a class="el" href="classmata_1_1posts_1_1DeltaBuilder.html" title="The generic transition relation: a vector of posts indexed by source state.">posts::DeltaBuilder</a></code> over this relation; </p><dl class="section see"><dt>See also</dt><dd><code><a class="el" href="classmata_1_1posts_1_1DeltaBuilder.html" title="The generic transition relation: a vector of posts indexed by source state.">mata::posts::DeltaBuilder</a></code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00764">764</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00777">777</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2773,7 +2775,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00361">361</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00366">366</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2802,7 +2804,33 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>Exact number of transitions whenever <code>count_dirty_</code> is false. Both are atomic because concurrent const queries may recount; mutators run exclusively, so they use relaxed order. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00760">760</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00773">773</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+
+</div>
+</div>
+<a id="a3ad0adacb5e4d09bccc573e56acb75f3" name="a3ad0adacb5e4d09bccc573e56acb75f3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3ad0adacb5e4d09bccc573e56acb75f3">&#9670;&#160;</a></span>cached_used_keys_</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt;typename P::Key&gt; &gt; cached_used_keys_ {}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel mutable">mutable</span><span class="mlabel protected">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00769">769</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2830,7 +2858,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>Set by edits whose effect on the count is not known, such as through <code><a class="el" href="#aaa24e13cfd85c7efcb3b37f8718d162d" title="Get mutable (non-constant) reference to the state post of source.">mutable_state_post()</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00762">762</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00775">775</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2858,9 +2886,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>A constant returned when a state post is requested for a source that has no allocated post. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00230">230</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00232">232</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00278">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::state_post()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00282">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::state_post()</a>.</p>
 
 </div>
 </div>
@@ -2888,7 +2916,7 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The post reached from one source state. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00200">200</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00202">202</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>
@@ -2916,9 +2944,9 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 
 <p>The largest <code><a class="el" href="#a7d1a0c4349b27de7de51d7aef7444779" title="What indexes this relation.">State</a></code> is the "no state" sentinel: states are 0, ..., max - 1. </p>
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00687">687</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00693">693</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00689">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::check_num_of_states_()</a>, and <a class="el" href="core_2delta_8hh_source.html#l00697">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::num_of_states_for_()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="core_2delta_8hh_source.html#l00695">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::check_num_of_states_()</a>, and <a class="el" href="core_2delta_8hh_source.html#l00703">DeltaBase&lt; typename D::PostType, typename D::TransitionTraits &gt;::num_of_states_for_()</a>.</p>
 
 </div>
 </div>
@@ -2944,7 +2972,33 @@ template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00757">757</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00770">770</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
+
+</div>
+</div>
+<a id="a2db46a36ff3af6011151288fdd7c0a9b" name="a2db46a36ff3af6011151288fdd7c0a9b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2db46a36ff3af6011151288fdd7c0a9b">&#9670;&#160;</a></span>used_keys_mutex_</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename P, typename TT = DefaultTransitionTraits&lt;P&gt;&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_mutex used_keys_mutex_ {}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel mutable">mutable</span><span class="mlabel protected">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="core_2delta_8hh_source.html#l00768">768</a> of file <a class="el" href="core_2delta_8hh_source.html">delta.hh</a>.</p>
 
 </div>
 </div>

@@ -1,5 +1,13 @@
 var NAVTREEINDEX20 =
 {
+"structmata_1_1ClosedSet.html#a0a2e274bda82815a7698bc0f5c2d4dd9":[14,0,0,36,28],
+"structmata_1_1ClosedSet.html#a0feb3e0e52dc4da36b8b1c5e8e9248da":[12,0,0,36,1],
+"structmata_1_1ClosedSet.html#a0feb3e0e52dc4da36b8b1c5e8e9248da":[14,0,0,36,1],
+"structmata_1_1ClosedSet.html#a1a4ca73f11d8a3222822445e008e7928":[12,0,0,36,10],
+"structmata_1_1ClosedSet.html#a1a4ca73f11d8a3222822445e008e7928":[14,0,0,36,10],
+"structmata_1_1ClosedSet.html#a218257a0b3cba868d94f04f29b154202":[12,0,0,36,6],
+"structmata_1_1ClosedSet.html#a218257a0b3cba868d94f04f29b154202":[14,0,0,36,6],
+"structmata_1_1ClosedSet.html#a23b824ab2821cf24b7bb8b73bed22293":[12,0,0,36,27],
 "structmata_1_1ClosedSet.html#a23b824ab2821cf24b7bb8b73bed22293":[14,0,0,36,27],
 "structmata_1_1ClosedSet.html#a3bf2eb6c48adbc51434839b6694de01c":[12,0,0,36,7],
 "structmata_1_1ClosedSet.html#a3bf2eb6c48adbc51434839b6694de01c":[14,0,0,36,7],
@@ -241,13 +249,5 @@ var NAVTREEINDEX20 =
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a547a0224e84924283393082b9317cc02":[14,0,0,0,0,0,0,2,0],
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a5b1b2ba1bc1949cb6a13a2ecd263ee94":[12,0,0,0,0,0,0,2,1],
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a5b1b2ba1bc1949cb6a13a2ecd263ee94":[14,0,0,0,0,0,0,2,1],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a876b486d3a5241a126bd5751c5f70f79":[12,0,0,0,0,0,0,2,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a876b486d3a5241a126bd5751c5f70f79":[14,0,0,0,0,0,0,2,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html":[12,0,0,0,0,0,0,3],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html":[14,0,0,0,0,0,0,3],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a2feb907aefe3aba3a01a0cd03864c4a8":[12,0,0,0,0,0,0,3,0],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a2feb907aefe3aba3a01a0cd03864c4a8":[14,0,0,0,0,0,0,3,0],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a73799e3c96f14a744fbda3a532bbea42":[12,0,0,0,0,0,0,3,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a73799e3c96f14a744fbda3a532bbea42":[14,0,0,0,0,0,0,3,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html#a8dd8d364d2315d3708aedfa4f4d2a1bd":[12,0,0,0,0,0,0,3,1]
+"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a876b486d3a5241a126bd5751c5f70f79":[12,0,0,0,0,0,0,2,2]
 };

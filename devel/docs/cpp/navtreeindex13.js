@@ -1,5 +1,13 @@
 var NAVTREEINDEX13 =
 {
+"classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html#a29305669b60ca1680752e2fc3592ba99":[14,0,0,1,2,3],
+"classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html#ab8fa2dfbfa4944e2608352a4f1eb2f9d":[12,0,0,1,2,2],
+"classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html#ab8fa2dfbfa4944e2608352a4f1eb2f9d":[14,0,0,1,2,2],
+"classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html#accf7a0b43d2ee250fdea3b9264d15bce":[12,0,0,1,2,6],
+"classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html#accf7a0b43d2ee250fdea3b9264d15bce":[14,0,0,1,2,6],
+"classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html#ae30ba6e81a42ae79de8629114da57864":[12,0,0,1,2,4],
+"classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html#ae30ba6e81a42ae79de8629114da57864":[14,0,0,1,2,4],
+"classmata_1_1posts_1_1internal_1_1PostEntryCore.html":[12,0,0,1,0,1],
 "classmata_1_1posts_1_1internal_1_1PostEntryCore.html":[14,0,0,1,0,1],
 "classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a04b8c53f99232a50cbb09cd388c5ff7d":[12,0,0,1,0,1,9],
 "classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a04b8c53f99232a50cbb09cd388c5ff7d":[14,0,0,1,0,1,9],
@@ -241,13 +249,5 @@ var NAVTREEINDEX13 =
 "classmata_1_1ta_1_1TreeTransducer.html#a693ed158675965531b456d0607be10db":[14,0,0,6,8,2],
 "classmata_1_1ta_1_1TreeTransducer.html#a86d056d2ed8987165dfa8d97c4df664a":[12,0,0,6,10,13],
 "classmata_1_1ta_1_1TreeTransducer.html#a86d056d2ed8987165dfa8d97c4df664a":[14,0,0,6,8,13],
-"classmata_1_1ta_1_1TreeTransducer.html#a8a9c3e15718739680eb77d42d1ee803d":[12,0,0,6,10,0],
-"classmata_1_1ta_1_1TreeTransducer.html#a8a9c3e15718739680eb77d42d1ee803d":[14,0,0,6,8,0],
-"classmata_1_1ta_1_1TreeTransducer.html#a9c34327a9bf5e3fd1990b964100cba40":[12,0,0,6,10,14],
-"classmata_1_1ta_1_1TreeTransducer.html#a9c34327a9bf5e3fd1990b964100cba40":[14,0,0,6,8,14],
-"classmata_1_1ta_1_1TreeTransducer.html#aadb24b3b5d74a75f8c50c41479f141ed":[12,0,0,6,10,6],
-"classmata_1_1ta_1_1TreeTransducer.html#aadb24b3b5d74a75f8c50c41479f141ed":[14,0,0,6,8,6],
-"classmata_1_1ta_1_1TreeTransducer.html#ab3a68a01a1c7c22bfbd9f3f6d20e7d5a":[12,0,0,6,10,11],
-"classmata_1_1ta_1_1TreeTransducer.html#ab3a68a01a1c7c22bfbd9f3f6d20e7d5a":[14,0,0,6,8,11],
-"classmata_1_1ta_1_1TreeTransducer.html#abd16a346bda79c1ae8bf7b8b2b559779":[12,0,0,6,10,12]
+"classmata_1_1ta_1_1TreeTransducer.html#a8a9c3e15718739680eb77d42d1ee803d":[12,0,0,6,10,0]
 };

@@ -108,9 +108,11 @@ var classmata_1_1Delta =
     [ "transitions", "classmata_1_1Delta.html#ae859cab402d6959478bd8ac2fe295f8b", null ],
     [ "uses_state", "classmata_1_1Delta.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6", null ],
     [ "cached_transition_count_", "classmata_1_1Delta.html#ab10ba06e41fb366733de3cd1c3377341", null ],
+    [ "cached_used_keys_", "classmata_1_1Delta.html#a3ad0adacb5e4d09bccc573e56acb75f3", null ],
     [ "count_dirty_", "classmata_1_1Delta.html#ae1ddf5d5b129134a3733ae8f13505df8", null ],
     [ "empty_state_post", "classmata_1_1Delta.html#afa6896d1e96fdb060f87bd4fbc4134f0", null ],
     [ "key_arity", "classmata_1_1Delta.html#ae4cad8afa770e8afec78a7a21fb412ed", null ],
     [ "no_state_", "classmata_1_1Delta.html#a315a4130b7ec6be771bd490a614cd1d0", null ],
-    [ "state_posts_", "classmata_1_1Delta.html#a5e08a27a9c54d8c8b0e8edc3fa74f5ea", null ]
+    [ "state_posts_", "classmata_1_1Delta.html#a5e08a27a9c54d8c8b0e8edc3fa74f5ea", null ],
+    [ "used_keys_mutex_", "classmata_1_1Delta.html#a2db46a36ff3af6011151288fdd7c0a9b", null ]
 ];

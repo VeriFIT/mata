@@ -81,9 +81,11 @@ var classmata_1_1posts_1_1DeltaBase =
     [ "DeltaBuilder", "classmata_1_1posts_1_1DeltaBase.html#a068a9ba331cc68cdbf3ca362d2c3af9d", null ],
     [ "KeyedAccess< DeltaBase, P >", "classmata_1_1posts_1_1DeltaBase.html#a620bf97f4ff378e6b91e43baaa61c205", null ],
     [ "cached_transition_count_", "classmata_1_1posts_1_1DeltaBase.html#ab10ba06e41fb366733de3cd1c3377341", null ],
+    [ "cached_used_keys_", "classmata_1_1posts_1_1DeltaBase.html#a3ad0adacb5e4d09bccc573e56acb75f3", null ],
     [ "count_dirty_", "classmata_1_1posts_1_1DeltaBase.html#ae1ddf5d5b129134a3733ae8f13505df8", null ],
     [ "empty_state_post", "classmata_1_1posts_1_1DeltaBase.html#afa6896d1e96fdb060f87bd4fbc4134f0", null ],
     [ "key_arity", "classmata_1_1posts_1_1DeltaBase.html#ae4cad8afa770e8afec78a7a21fb412ed", null ],
     [ "no_state_", "classmata_1_1posts_1_1DeltaBase.html#a315a4130b7ec6be771bd490a614cd1d0", null ],
-    [ "state_posts_", "classmata_1_1posts_1_1DeltaBase.html#a5e08a27a9c54d8c8b0e8edc3fa74f5ea", null ]
+    [ "state_posts_", "classmata_1_1posts_1_1DeltaBase.html#a5e08a27a9c54d8c8b0e8edc3fa74f5ea", null ],
+    [ "used_keys_mutex_", "classmata_1_1posts_1_1DeltaBase.html#a2db46a36ff3af6011151288fdd7c0a9b", null ]
 ];
