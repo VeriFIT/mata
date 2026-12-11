@@ -101,7 +101,7 @@ use self::alphabet::Alphabets;
 use self::budget::{Budget, Limit};
 use self::cache::CacheBudget;
 pub(crate) use self::combinations::CombinationSearch;
-use self::exec::{Exec, LeafRef, Op, reachable};
+use self::exec::{Exec, LeafRef, Op};
 use self::initial::{INITIAL_BATCH, batches};
 use self::join::{JoinPlan, Scratch};
 use self::post::{JoinBuffers, Post, TapeLabel, Target, for_each_concrete};
@@ -559,13 +559,25 @@ impl<'f> Engine<'f> {
 
 	/// The most states that exploring `child` for an explicit node may reach.
 	fn explicit_budget(&self, child: ExecId, max_states: Option<usize>) -> Option<usize> {
-		let subset = reachable(&self.exec.nodes, child)
-			.iter_enumerated()
-			.any(|(node, &reached)| reached && matches!(self.exec.nodes[node].op, Op::Subset(_)));
+		let max = max_states?;
+		let mut stack = vec![child];
+		let mut seen = FxHashSet::from_iter([child]);
 
-		let factor = if subset { DETERMINIZE_FACTOR } else { 1 };
+		// A subset node below makes the exploration a subset construction already.
+		while let Some(node) = stack.pop() {
+			let op = &self.exec.nodes[node].op;
+			if matches!(op, Op::Subset(_)) {
+				return Some(max.saturating_mul(DETERMINIZE_FACTOR));
+			}
 
-		max_states.map(|max| max.saturating_mul(factor))
+			for next in op.children() {
+				if seen.insert(next) {
+					stack.push(next);
+				}
+			}
+		}
+
+		Some(max)
 	}
 
 	/// Visits every macrostate of `node` reachable from its initial ones.
