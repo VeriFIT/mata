@@ -4469,6 +4469,87 @@ TEST_CASE("mata::nft::compose_fast_no_jump() shares waiting configurations acros
 	check_same_relation(distinct_raw, reference);
 }
 
+TEST_CASE("mata::nft::compose_fast_no_jump() shares EPSILON suffixes with the same target - issue #813") {
+	constexpr size_t AFTER_SYNC{4};
+	const auto check_same_relation = [](const Nft& lhs, const Nft& rhs) {
+		REQUIRE(lhs.levels.num_of_levels == rhs.levels.num_of_levels);
+		Nft lhs_normalized{lhs};
+		lhs_normalized.trim();
+		lhs_normalized.remove_epsilon();
+		Nft rhs_normalized{rhs};
+		rhs_normalized.trim();
+		rhs_normalized.remove_epsilon();
+		CHECK(are_equivalent(lhs_normalized, rhs_normalized));
+	};
+
+	Nft lhs{Nft::with_levels(AFTER_SYNC + 1)};
+	const State lhs_root{lhs.add_state_with_level(0)};
+	lhs.initial.insert(lhs_root);
+	State lhs_current{lhs_root};
+	for (size_t level{1}; level <= AFTER_SYNC; ++level) {
+		const State next{lhs.add_state_with_level(static_cast<Level>(level))};
+		lhs.delta.add(lhs_current, level == 1 ? 'a' : 'x', next);
+		lhs_current = next;
+	}
+	const State lhs_final{lhs.add_state_with_level(0)};
+	lhs.delta.add(lhs_current, 'x', lhs_final);
+	lhs.final.insert(lhs_final);
+
+	Nft rhs{Nft::with_levels(AFTER_SYNC + 1)};
+	State rhs_current{rhs.add_state_with_level(1)};
+	for (const State root : {rhs.add_state_with_level(0), rhs.add_state_with_level(0)}) {
+		rhs.initial.insert(root);
+		rhs.delta.add(root, EPSILON, rhs_current);
+	}
+	for (size_t level{1}; level <= AFTER_SYNC; ++level) {
+		const State next{rhs.add_state_with_level(static_cast<Level>(level == AFTER_SYNC ? 0 : level + 1))};
+		rhs.delta.add(rhs_current, 'c', next);
+		rhs_current = next;
+	}
+	for (size_t level{0}; level <= AFTER_SYNC; ++level) {
+		const State next{rhs.add_state_with_level(static_cast<Level>(level == AFTER_SYNC ? 0 : level + 1))};
+		rhs.delta.add(rhs_current, level == 0 ? 'a' : 'd', next);
+		rhs_current = next;
+	}
+	rhs.final.insert(rhs_current);
+
+	// Both roots wait through the same continuation. Their three-state EPSILON suffixes are identical too.
+	const Nft raw{algorithms::compose_fast_no_jump(lhs, rhs, 0, 0, true)};
+	CHECK(raw.num_of_states() == 18);
+	const std::vector<State> initial(raw.initial.begin(), raw.initial.end());
+	REQUIRE(initial.size() == 2);
+	CHECK(raw.delta[initial[0]] == raw.delta[initial[1]]);
+	const Nft reference{compose(lhs, rhs, 0, 0, true, JumpMode::NoJump, CompositionMode::General)};
+	check_same_relation(raw, reference);
+
+	// Equal-length paths with different stationary states have different targets and must not be shared.
+	Nft distinct_lhs{Nft::with_levels(AFTER_SYNC + 1)};
+	for (size_t branch{0}; branch < 2; ++branch) {
+		const State root{distinct_lhs.add_state_with_level(0)};
+		distinct_lhs.initial.insert(root);
+		State current{root};
+		const mata::Symbol branch_symbol{static_cast<mata::Symbol>(branch == 0 ? 'x' : 'b')};
+		for (size_t level{1}; level <= AFTER_SYNC; ++level) {
+			const State next{distinct_lhs.add_state_with_level(static_cast<Level>(level))};
+			distinct_lhs.delta.add(current, level == 1 ? 'a' : branch_symbol, next);
+			current = next;
+		}
+		const State final{distinct_lhs.add_state_with_level(0)};
+		distinct_lhs.delta.add(current, branch_symbol, final);
+		distinct_lhs.final.insert(final);
+	}
+	Nft distinct_rhs{rhs};
+	distinct_rhs.initial.erase(*std::next(distinct_rhs.initial.begin()));
+	const Nft distinct_raw{algorithms::compose_fast_no_jump(distinct_lhs, distinct_rhs, 0, 0, true)};
+	const std::vector<State> distinct_initial(distinct_raw.initial.begin(), distinct_raw.initial.end());
+	REQUIRE(distinct_initial.size() == 2);
+	CHECK(distinct_raw.delta[distinct_initial[0]] != distinct_raw.delta[distinct_initial[1]]);
+	const Nft distinct_reference{
+		compose(distinct_lhs, distinct_rhs, 0, 0, true, JumpMode::NoJump, CompositionMode::General)
+	};
+	check_same_relation(distinct_raw, distinct_reference);
+}
+
 TEST_CASE("mata::nft::compose_fast_no_jump() skips the pairs whose synchronization symbols differ - issue #816") {
 	constexpr size_t NUM_OF_BRANCHES{16};
 	// The LHS reads one of the x_i and then 'a' on its synchronization level 1; the RHS reads one of the y_j, then
