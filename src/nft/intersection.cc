@@ -189,7 +189,11 @@ static Nft product_impl(
 		const auto dont_care_symbol_post_it = dont_care_state_post.find(DONT_CARE);
 		if (dont_care_symbol_post_it == dont_care_state_post.end()) { return; }
 		for (const auto& specific_symbol_post : specific_state_post) {
-			if (!dont_care_matches_epsilon && specific_symbol_post.symbol == EPSILON) { continue; }
+			// The classic two-pointer merge already handles DONT_CARE with DONT_CARE.
+			if (specific_symbol_post.symbol == DONT_CARE ||
+				(!dont_care_matches_epsilon && specific_symbol_post.symbol == EPSILON)) {
+				continue;
+			}
 			if (pending_symbol_restrictions && pending_symbol.has_value()) {
 				// A side mid-way through a DONT_CARE jump continues on its DONT_CARE transitions, which match any
 				//  symbol of the other side. The waiting side is the one behind, on the lower level of the round.

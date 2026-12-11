@@ -1080,6 +1080,22 @@ TEST_CASE("mata::nft::intersection() deduplicates repeated targets within one sy
 	CHECK(result.delta.num_of_transitions() == 1);
 }
 
+TEST_CASE("mata::nft::intersection() keeps DONT_CARE pairs from classic and wildcard passes") {
+	Nft lhs{Nft::with_levels(1, 2, {0}, {1})};
+	lhs.delta.add(0, DONT_CARE, 1);
+	lhs.delta.add(0, 'x', 1);
+	const Nft rhs{lhs};
+
+	const Nft result{intersection(lhs, rhs)};
+	const StatePost& source_post{result.delta.state_post(0)};
+	REQUIRE(source_post.find(DONT_CARE) != source_post.end());
+	REQUIRE(source_post.find('x') != source_post.end());
+	CHECK(source_post.find(DONT_CARE)->targets.size() == 1);
+	CHECK(source_post.find('x')->targets.size() == 1);
+	CHECK(result.delta.num_of_transitions() == 2);
+	CHECK(are_equivalent(result, lhs));
+}
+
 TEST_CASE("mata::nft::intersection() keeps exactly the symbols both state posts have") {
 	// The product walks both state posts with a two-pointer merge. The operands below share one symbol per level and
 	//  surround it with symbols only one of them has, so a merge that mismatches the posts shows up immediately.
