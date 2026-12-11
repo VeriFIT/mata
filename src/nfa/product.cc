@@ -19,6 +19,92 @@ using namespace mata::nfa;
 
 namespace mata::nfa {
 
+namespace {
+
+/// Whether @p aut runs in the scalar product kernel: one initial state, one target per symbol post and, when
+///  @p first_epsilon has a value, no symbol post at or above it (every symbol is then synchronized).
+bool is_deterministic_epsilon_free(const Nfa& aut, const std::optional<Symbol> first_epsilon) {
+	if (aut.initial.size() != 1) { return false; }
+	const size_t aut_size{aut.num_of_states()};
+	for (State state = 0; state < aut_size; ++state) {
+		for (const SymbolPost& symbol_post : aut.delta[state]) {
+			if (symbol_post.num_of_targets() != 1) { return false; }
+			if (first_epsilon.has_value() && symbol_post.symbol >= *first_epsilon) { return false; }
+		}
+	}
+	return true;
+}
+
+/**
+ * @brief Product of two deterministic automata without epsilon symbol posts: a scalar two-pointer kernel.
+ *
+ * Every state post of both operands has a single target per symbol, so each shared symbol yields one product
+ *  transition and no product state is reachable from two different pairs. The traversal and the numbering of the
+ *  product states reproduce internal::product() exactly (stack worklist, states numbered at creation in symbol
+ *  order), so product_map holds the same mapping as the generic code.
+ */
+Nfa dfa_product(
+	const Nfa& lhs,
+	const Nfa& rhs,
+	const std::function<bool(State, State)>& final_condition,
+	std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>>* product_map
+) {
+	Nfa product{};
+	utils::TwoDimensionalMap<State> product_storage{lhs.num_of_states(), rhs.num_of_states()};
+	std::deque<State> worklist{};
+
+	const State lhs_initial{*lhs.initial.begin()};
+	const State rhs_initial{*rhs.initial.begin()};
+	const State product_initial{product.add_state()};
+	product_storage.insert(lhs_initial, rhs_initial, product_initial);
+	if (product_map != nullptr) { (*product_map)[{lhs_initial, rhs_initial}] = product_initial; }
+	worklist.push_back(product_initial);
+	product.initial.insert(product_initial);
+	if (final_condition(lhs_initial, rhs_initial)) { product.final.insert(product_initial); }
+
+	while (!worklist.empty()) {
+		const State product_source{worklist.back()};
+		worklist.pop_back();
+		const State lhs_source{product_storage.get_first_inverted(product_source)};
+		const State rhs_source{product_storage.get_second_inverted(product_source)};
+		const StatePost& lhs_state_post{lhs.delta[lhs_source]};
+		const StatePost& rhs_state_post{rhs.delta[rhs_source]};
+
+		// Built locally: add_state() below may reallocate the delta and invalidate a reference into it.
+		StatePost product_state_post{};
+		product_state_post.reserve(std::min(lhs_state_post.size(), rhs_state_post.size()));
+		auto lhs_symbol_post{lhs_state_post.begin()};
+		auto rhs_symbol_post{rhs_state_post.begin()};
+		while (lhs_symbol_post != lhs_state_post.end() && rhs_symbol_post != rhs_state_post.end()) {
+			if (lhs_symbol_post->symbol < rhs_symbol_post->symbol) {
+				++lhs_symbol_post;
+				continue;
+			}
+			if (rhs_symbol_post->symbol < lhs_symbol_post->symbol) {
+				++rhs_symbol_post;
+				continue;
+			}
+
+			const State lhs_target{lhs_symbol_post->targets.front()};
+			const State rhs_target{rhs_symbol_post->targets.front()};
+			State product_target{product_storage.get(lhs_target, rhs_target)};
+			if (product_target == product_storage.no_value) {
+				product_target = product.add_state();
+				product_storage.insert(lhs_target, rhs_target, product_target);
+				if (product_map != nullptr) { (*product_map)[{lhs_target, rhs_target}] = product_target; }
+				worklist.push_back(product_target);
+				if (final_condition(lhs_target, rhs_target)) { product.final.insert(product_target); }
+			}
+			product_state_post.push_back(SymbolPost{lhs_symbol_post->symbol, product_target});
+			++lhs_symbol_post;
+			++rhs_symbol_post;
+		}
+		product.delta.mutable_state_post(product_source) = std::move(product_state_post);
+	}
+	return product;
+}
+} // namespace
+
 // TODO: move this method to nfa.hh? It is something one might want to use (e.g. for union, inclusion, equivalence of
 // DFAs).
 Nfa internal::product(
@@ -28,6 +114,10 @@ Nfa internal::product(
 	const std::optional<Symbol> first_epsilon,
 	std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>>* product_map
 ) {
+	if (is_deterministic_epsilon_free(lhs, first_epsilon) && is_deterministic_epsilon_free(rhs, first_epsilon)) {
+		return dfa_product(lhs, rhs, final_condition, product_map);
+	}
+
 	Nfa product{}; // The product automaton.
 	utils::TwoDimensionalMap<State> product_storage{lhs.num_of_states(), rhs.num_of_states()};
 	std::deque<State> worklist{}; // Set of product states to process.
