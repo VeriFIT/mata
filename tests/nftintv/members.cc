@@ -4,10 +4,12 @@
 
 #include "mata/nfaintv/nfaintv.hh"
 #include "mata/nftintv/nftintv.hh"
+#include "mata/nftintv/plumbing.hh"
 #include "random-intv.hh"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <numeric>
 #include <set>
 #include <utility>
@@ -375,6 +377,10 @@ TEST_CASE("mata::nftintv::NftIntv word enumeration returns elementary intervals"
 	std::set<std::vector<Interval>> lazy;
 	for (const auto& word : jump.get_words_lazy(1)) { lazy.insert(word); }
 	CHECK(lazy == expected);
+	std::unique_ptr<mata::utils::LazyGenerator<std::vector<Interval>>> lazy_ptr{plumbing::get_words_lazy_ptr(jump, 1)};
+	std::set<std::vector<Interval>> lazy_from_ptr;
+	while (!lazy_ptr->done()) { lazy_from_ptr.insert(lazy_ptr->next()); }
+	CHECK(lazy_from_ptr == expected);
 #endif
 
 	NftIntv pair{interval_pair(Interval{'a', 'c'}, Interval{'x', 'z'})};

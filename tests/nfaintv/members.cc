@@ -6,6 +6,7 @@
 #include "mata/nfa/builder.hh"
 #include "mata/nfa/nfa.hh"
 #include "mata/nfaintv/nfaintv.hh"
+#include "mata/nfaintv/plumbing.hh"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -15,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <memory>
 #include <random>
 #include <set>
 #include <sstream>
@@ -577,6 +579,12 @@ TEST_CASE("mata::nfaintv::NfaIntv::get_words and get_words_lazy") {
 		std::set<std::vector<Interval>> lazy;
 		for (std::vector<Interval> word : aut.get_words_lazy(3)) { lazy.insert(std::move(word)); }
 		CHECK(lazy == interval_words);
+		std::unique_ptr<mata::utils::LazyGenerator<std::vector<Interval>>> lazy_ptr{
+			plumbing::get_words_lazy_ptr(aut, 3)
+		};
+		std::set<std::vector<Interval>> lazy_from_ptr;
+		while (!lazy_ptr->done()) { lazy_from_ptr.insert(lazy_ptr->next()); }
+		CHECK(lazy_from_ptr == interval_words);
 #endif
 	}
 	// Words of intervals stand for millions of words of symbols.

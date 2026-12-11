@@ -181,11 +181,11 @@ inline void reduce_residual_after(NfaIntv* res, const NfaIntv& nfa) { *res = alg
  * @return A heap-allocated generator; the caller takes ownership and must delete it.
  * @throws std::runtime_error When @c MATA_HAS_GENERATOR_SUPPORT is unset.
  */
-inline utils::LazyWordGenerator* get_words_lazy_ptr(
+inline utils::LazyGenerator<std::vector<Interval>>* get_words_lazy_ptr(
 	[[maybe_unused]] const NfaIntv& aut, [[maybe_unused]] const std::optional<size_t> max_length = std::nullopt
 ) {
 #if MATA_HAS_GENERATOR_SUPPORT
-	return new utils::LazyWordGenerator(aut.get_words_lazy(max_length));
+	return new utils::LazyGenerator<std::vector<Interval>>(aut.get_words_lazy(max_length));
 #else
 	throw std::runtime_error("mata was built without std::generator support, get_words_lazy() is unavailable");
 #endif
