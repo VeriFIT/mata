@@ -242,7 +242,7 @@ template <bool UseFilter, typename Operand> class FastComposer {
 		  result_{
 			  NftIntv::with_levels(lhs.levels.num_of_levels + rhs.levels.num_of_levels - (project_out_levels ? 2 : 1))
 		  },
-		  storage_{make_storage(lhs.num_of_states(), rhs.num_of_states())} {}
+		  storage_{lhs.num_of_states(), rhs.num_of_states()} {}
 
 	NftIntv run() {
 		posts_.resize(result_.num_of_states());
@@ -263,18 +263,17 @@ template <bool UseFilter, typename Operand> class FastComposer {
 	void set_normalization(const CompositionNormalization normalization) { normalization_ = normalization; }
 
   private:
-	using Storage = std::array<TwoDimensionalMap<State, false>, UseFilter ? NUMBER_OF_EPSILON_FILTER_MODES : 1>;
-	static Storage make_storage(const size_t lhs_states, const size_t rhs_states) {
-		return [&]<size_t... I>(std::index_sequence<I...>) {
-			return Storage{((void) I, TwoDimensionalMap<State, false>{lhs_states, rhs_states})...};
-		}(std::make_index_sequence<UseFilter ? NUMBER_OF_EPSILON_FILTER_MODES : 1>{});
-	}
+	/// The RhsMovedAlone map is allocated on its first use, as in the NFT fast composer.
 	TwoDimensionalMap<State, false>& storage_for(const EpsilonFilterMode mode) {
 		if constexpr (UseFilter) {
-			return storage_[static_cast<size_t>(mode)];
-		} else {
-			return storage_[0];
+			if (mode == EpsilonFilterMode::RhsMovedAlone) {
+				if (!rhs_moved_alone_storage_.has_value()) {
+					rhs_moved_alone_storage_.emplace(lhs_.num_of_states(), rhs_.num_of_states());
+				}
+				return *rhs_moved_alone_storage_;
+			}
 		}
+		return storage_;
 	}
 	void add_transition(const State source, const Interval label, const State target) {
 		if (target >= posts_.size()) { posts_.resize(target + 1); }
@@ -685,7 +684,8 @@ template <bool UseFilter, typename Operand> class FastComposer {
 	const bool normalize_generated_;
 	CompositionNormalization normalization_{CompositionNormalization::None};
 	NftIntv result_;
-	Storage storage_;
+	TwoDimensionalMap<State, false> storage_;
+	std::optional<TwoDimensionalMap<State, false>> rhs_moved_alone_storage_{};
 	std::queue<CompositionKey<UseFilter>> worklist_{};
 	std::unordered_map<State, State> waiting_states_{};
 	std::vector<std::vector<std::pair<Interval, State>>> posts_{};

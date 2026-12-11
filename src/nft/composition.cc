@@ -166,11 +166,12 @@ inline std::optional<EpsilonFilterMode> epsilon_filter_step(
 /// in @p nft; @p state must be a zero-level state itself. @p Operand is an @c Nft or a @c CursorOperand.
 template <typename Operand> bool has_fast_epsilon_move(const Operand& nft, const State state) {
 	if (nft.levels.num_of_levels == 1) { return false; }
-	const auto epsilon_post_it = nft.delta[state].find(EPSILON);
-	if (epsilon_post_it == nft.delta[state].end()) { return false; }
-	return std::ranges::any_of(epsilon_post_it->targets, [&nft](const State target) {
-		return nft.levels[target] == 0;
-	});
+	const auto& state_post{nft.delta[state]};
+	// EPSILON is the largest symbol, so its post is the last one of the sorted state post.
+	if (state_post.begin() == state_post.end()) { return false; }
+	const SymbolPost& last{*std::prev(state_post.end())};
+	if (last.symbol != EPSILON) { return false; }
+	return std::ranges::any_of(last.targets, [&nft](const State target) { return nft.levels[target] == 0; });
 }
 
 /// Whether @p rhs can ever move alone: a fast EPSILON transition or a waiting round on an EPSILON. Only such a move
@@ -180,7 +181,9 @@ template <typename Operand> bool can_move_alone(const Operand& rhs) {
 	if (rhs.levels.num_of_levels == 1) { return true; }
 	const size_t num_of_states{rhs.num_of_states()};
 	for (State state{0}; state < num_of_states; ++state) {
-		if (rhs.delta[state].find(EPSILON) != rhs.delta[state].end()) { return true; }
+		const auto& state_post{rhs.delta[state]};
+		// EPSILON is the largest symbol, so its post is the last one of the sorted state post.
+		if (state_post.begin() != state_post.end() && std::prev(state_post.end())->symbol == EPSILON) { return true; }
 	}
 	return false;
 }
@@ -1386,20 +1389,22 @@ std::optional<Nft> compose_fast_with(
 	// because waiting in virtual states would spoil the inverse mapping.
 	// The EPSILON-composition filter mode is a part of the key of zero-level states only: after a
 	// synchronized symbol both modes coincide again, so the intermediate configurations of a
-	// synchronized round are shared in the LhsMayMoveAlone map.
-	std::array<TwoDimensionalMap<State, false>, UseFilter ? NUMBER_OF_EPSILON_FILTER_MODES : 1> composition_storage{
-		[&]<size_t... Index>(std::index_sequence<Index...>) {
-			return std::array{((void) Index, TwoDimensionalMap<State, false>{lhs_num_of_states, rhs_num_of_states})...};
-		}(std::make_index_sequence<UseFilter ? NUMBER_OF_EPSILON_FILTER_MODES : 1>{})
-	};
+	// synchronized round are shared in the LhsMayMoveAlone map. The RhsMovedAlone map is allocated on its first use:
+	// most compositions never switch the filter, and allocating it costs as much as a small composition.
+	TwoDimensionalMap<State, false> composition_storage{lhs_num_of_states, rhs_num_of_states};
+	std::optional<TwoDimensionalMap<State, false>> rhs_moved_alone_storage{};
 	/// The state map of the zero-level configurations reached in @p epsilon_filter_mode.
 	const auto storage_for{[&](const EpsilonFilterMode epsilon_filter_mode) -> TwoDimensionalMap<State, false>& {
 		if constexpr (UseFilter) {
-			return composition_storage[static_cast<size_t>(epsilon_filter_mode)];
-		} else {
-			MATA_ASSERT(epsilon_filter_mode == EpsilonFilterMode::LhsMayMoveAlone);
-			return composition_storage[0];
+			if (epsilon_filter_mode == EpsilonFilterMode::RhsMovedAlone) {
+				if (!rhs_moved_alone_storage.has_value()) {
+					rhs_moved_alone_storage.emplace(lhs_num_of_states, rhs_num_of_states);
+				}
+				return *rhs_moved_alone_storage;
+			}
 		}
+		MATA_ASSERT(epsilon_filter_mode == EpsilonFilterMode::LhsMayMoveAlone);
+		return composition_storage;
 	}};
 	struct WaitingKey {
 		State stationary;
