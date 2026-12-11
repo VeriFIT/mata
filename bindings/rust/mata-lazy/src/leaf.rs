@@ -18,6 +18,9 @@ use crate::{Automaton, Error, Symbol};
 /// How long a query waits for another one's simulation before it reads its cancellation again.
 const LOCK_SLICE: Duration = Duration::from_millis(10);
 
+/// Overlap checks after which a leaf counts as not live-deterministic, since the check runs before any limit.
+const MAX_OVERLAP_CHECKS: usize = 1 << 22;
+
 /// Transitions collected before trimming and sorting.
 #[derive(Debug)]
 pub(crate) struct Raw {
@@ -976,7 +979,8 @@ impl Leaf {
 	}
 
 	/// Whether at most one initial state has moves and the moves of each state to states with moves read disjoint
-	/// tuples, so that a word keeps at most one run that can go on. A state without moves only ends a run.
+	/// tuples, so that a word keeps at most one run that can go on. A state without moves only ends a run. A leaf
+	/// that needs more than [`MAX_OVERLAP_CHECKS`] checks counts as not live-deterministic.
 	pub(crate) fn is_live_deterministic(&self) -> bool {
 		let has_moves = |state: StateId| self.moves(state).len() > 0;
 		let overlap = |lhs: &[Symbol], rhs: &[Symbol]| {
@@ -989,31 +993,50 @@ impl Leaf {
 			.filter(|&&state| has_moves(state))
 			.count();
 
+		if starts > 1 {
+			return false;
+		}
+
 		let mut tuples: Vec<&[Symbol]> = Vec::new();
+		let mut checks = 0;
 
-		starts <= 1
-			&& (0..self.num_states()).map(StateId::new).all(|state| {
-				tuples.clear();
-				tuples.extend(
-					self.moves(state)
-						.filter(|&(_, target)| has_moves(target))
-						.map(|(tuple, _)| tuple),
-				);
+		for state in (0..self.num_states()).map(StateId::new) {
+			tuples.clear();
+			tuples.extend(
+				self.moves(state)
+					.filter(|&(_, target)| has_moves(target))
+					.map(|(tuple, _)| tuple),
+			);
 
-				// The moves are sorted by tuple, so equal tuples are adjacent, and other tuples overlap only
-				// through a wildcard.
-				tuples.windows(2).all(|pair| pair[0] != pair[1])
-					&& tuples
-						.iter()
-						.enumerate()
-						.filter(|(_, tuple)| tuple.contains(&Symbol::ANY))
-						.all(|(index, wild)| {
-							tuples
-								.iter()
-								.enumerate()
-								.all(|(other, tuple)| other == index || !overlap(wild, tuple))
-						})
-			})
+			// The moves are sorted by tuple, so equal tuples are adjacent, and other tuples overlap only through
+			// a wildcard.
+			if tuples.windows(2).any(|pair| pair[0] == pair[1]) {
+				return false;
+			}
+
+			let mut wild = tuples
+				.iter()
+				.enumerate()
+				.filter(|(_, tuple)| tuple.contains(&Symbol::ANY));
+
+			checks += wild.clone().count() * tuples.len();
+			if checks > MAX_OVERLAP_CHECKS {
+				return false;
+			}
+
+			let overlapping = wild.any(|(index, wildcard)| {
+				tuples
+					.iter()
+					.enumerate()
+					.any(|(other, tuple)| other != index && overlap(wildcard, tuple))
+			});
+
+			if overlapping {
+				return false;
+			}
+		}
+
+		true
 	}
 
 	/// The moves from `state`, sorted by tuple, then target.
@@ -1191,7 +1214,7 @@ fn useful_states_until(
 
 #[cfg(test)]
 mod tests {
-	use super::Leaf;
+	use super::{Leaf, MAX_OVERLAP_CHECKS};
 	use crate::{Automaton, Symbol};
 
 	const A: Symbol = Symbol::new(0);
@@ -1282,5 +1305,50 @@ mod tests {
 			),
 			"a wildcard disjoint from padding"
 		);
+	}
+
+	/// Moves on a wildcard paired with each of `count` symbols, then a move on `[A, A]`.
+	struct Wildcards {
+		count: u32,
+	}
+
+	impl Automaton for Wildcards {
+		type State = u8;
+
+		fn arity(&self) -> usize {
+			2
+		}
+
+		fn initial_states(&self) -> impl IntoIterator<Item = u8> {
+			[0]
+		}
+
+		fn is_final(&self, state: u8) -> bool {
+			state == 2
+		}
+
+		fn for_each_move(&self, state: u8, mut visit: impl FnMut(&[Symbol], u8)) {
+			if state == 0 {
+				for symbol in 0..self.count {
+					visit(&[Symbol::ANY, Symbol::new(symbol)], 1);
+				}
+			} else if state == 1 {
+				visit(&[A, A], 2);
+			}
+		}
+	}
+
+	#[test]
+	fn many_wildcards() {
+		let is_live_deterministic = |count| {
+			Leaf::import(&Wildcards { count }, Vec::new())
+				.expect("two-tape moves")
+				.is_live_deterministic()
+		};
+
+		let past = u32::try_from(MAX_OVERLAP_CHECKS.isqrt() + 1).expect("a small count");
+
+		assert!(is_live_deterministic(16));
+		assert!(!is_live_deterministic(past), "too many checks");
 	}
 }
