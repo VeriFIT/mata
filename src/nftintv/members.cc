@@ -59,7 +59,7 @@ void append_symbolic_parts(IntervalPost& post, const Interval interval, const Ta
 	if (interval.contains(DONT_CARE)) { post.append(Interval{DONT_CARE}, targets); }
 }
 
-std::vector<Interval> normalized_intervals(std::vector<Interval> intervals) {
+std::vector<Interval> normalized_intervals(const std::span<const Interval> intervals) {
 	std::vector<Interval> split;
 	for (const Interval interval : intervals) {
 		IntervalPost parts;
@@ -84,12 +84,12 @@ std::vector<Interval> all_used_intervals(const NftIntv& aut) {
 	for (State source{0}; source < aut.delta.num_of_states(); ++source) {
 		for (const auto& entry : aut.delta[source]) { intervals.push_back(entry.interval()); }
 	}
-	return normalized_intervals(std::move(intervals));
+	return normalized_intervals(intervals);
 }
 
 std::vector<Interval> alphabet_or_used(const NftIntv& aut, const std::span<const Interval> alphabet) {
 	if (alphabet.empty()) { return all_used_intervals(aut); }
-	return normalized_intervals({alphabet.begin(), alphabet.end()});
+	return normalized_intervals(alphabet);
 }
 
 /// The runs of consecutive symbols of @p symbols: a partition respecting them has @p symbols as a union of classes.
@@ -1649,7 +1649,7 @@ std::vector<std::vector<Interval>> NftIntv::get_used_intervals() const {
 	for (State source{0}; source < delta.num_of_states(); ++source) {
 		for (const auto& entry : delta[source]) { result[levels[source]].push_back(entry.interval()); }
 	}
-	for (std::vector<Interval>& intervals : result) { intervals = normalized_intervals(std::move(intervals)); }
+	for (std::vector<Interval>& intervals : result) { intervals = normalized_intervals(intervals); }
 	return result;
 }
 
@@ -1659,5 +1659,5 @@ std::vector<Interval> NftIntv::get_used_intervals(const Level level) const {
 		if (levels[source] != level) { continue; }
 		for (const auto& entry : delta[source]) { result.push_back(entry.interval()); }
 	}
-	return normalized_intervals(std::move(result));
+	return normalized_intervals(result);
 }

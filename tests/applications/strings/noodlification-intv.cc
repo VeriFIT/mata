@@ -22,6 +22,7 @@
 #include "mata/nft/builder.hh"
 #include "mata/nft/nft.hh"
 #include "mata/nftintv/nftintv.hh"
+#include "mata/nftintv/partition.hh"
 
 using namespace mata::applications::strings;
 using mata::EPSILON;
@@ -190,6 +191,12 @@ size_t check_equation(
  *  NFA over pairs, the round (EPSILON, EPSILON) an EPSILON transition.
  */
 bool same_relation(const Nft& lhs, const Nft& rhs) {
+	const NftIntv lhs_interval_nft{NftIntv::from_nft(lhs)};
+	const NftIntv rhs_interval_nft{NftIntv::from_nft(rhs)};
+	// Pair construction must see the joint interval classes, not every concrete symbol of the widened alphabet.
+	const mata::nftintv::AlphabetPartition partition{{lhs_interval_nft, rhs_interval_nft}};
+	const Nft lhs_numbered{partition.to_nft(lhs_interval_nft)};
+	const Nft rhs_numbered{partition.to_nft(rhs_interval_nft)};
 	std::map<std::pair<Symbol, Symbol>, Symbol> letters{};
 	const auto pair_nfa = [&](const Nft& nft) -> std::optional<Nfa> {
 		Nfa result{nft.num_of_states(), nft.initial, nft.final};
@@ -210,8 +217,8 @@ bool same_relation(const Nft& lhs, const Nft& rhs) {
 		}
 		return mata::nfa::remove_epsilon(result);
 	};
-	const std::optional<Nfa> lhs_pairs{pair_nfa(lhs)};
-	const std::optional<Nfa> rhs_pairs{pair_nfa(rhs)};
+	const std::optional<Nfa> lhs_pairs{pair_nfa(lhs_numbered)};
+	const std::optional<Nfa> rhs_pairs{pair_nfa(rhs_numbered)};
 	return lhs_pairs && rhs_pairs && mata::nfa::are_equivalent(*lhs_pairs, *rhs_pairs);
 }
 

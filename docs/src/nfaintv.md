@@ -64,20 +64,24 @@ overlap or piece. The tests check this exactly.
 
 ### Measured performance
 
-The table compares the library implementation with `mata::nfa` on 3403 automata-lib-bench instances (every fifth
+The results compare the library implementation with `mata::nfa` on 3403 automata-lib-bench instances (every fifth
 `z3-noodler-intersect` instance). Runs use a release build with 60 s and 4 GiB per process. Product-state counts and
 inclusion verdicts agree everywhere they finish. Entry ratios are totals for the inputs. Time ratios compare total
 operation time, before (through the partition) and after (native). The one-time conversion from `Nfa` to `NfaIntv` is
 excluded because the operand already exists in either form.
 
-| family               | input entries | intersection, partition | intersection, native | inclusion, partition | inclusion, native |
-| -------------------- | ------------: | ----------------------: | -------------------: | -------------------: | ----------------: |
-| automata-inclusion   |         0.942 |                   1.373 |                1.099 |                1.039 |             0.855 |
-| bool-comb-cox        |         1.000 |                   1.472 |                1.096 |               21.784 |             1.180 |
-| email-filter         |         0.244 |                   1.962 |                0.454 |                3.435 |             0.420 |
-| bool-comb-ere        |         0.303 |                   1.677 |                0.916 |                2.397 |             0.921 |
-| bool-comb-intersect  |         0.040 |                   1.650 |                0.952 |                4.930 |             1.327 |
-| z3-noodler-intersect |         0.240 |                   3.286 |                0.450 |                1.416 |             0.360 |
+- `automata-inclusion`: input entries 0.942; intersection 1.373 partition, 1.099 native; inclusion 1.039 partition,
+  0.855 native.
+- `bool-comb-cox`: input entries 1.000; intersection 1.472 partition, 1.096 native; inclusion 21.784 partition,
+  1.180 native.
+- `email-filter`: input entries 0.244; intersection 1.962 partition, 0.454 native; inclusion 3.435 partition,
+  0.420 native.
+- `bool-comb-ere`: input entries 0.303; intersection 1.677 partition, 0.916 native; inclusion 2.397 partition,
+  0.921 native.
+- `bool-comb-intersect`: input entries 0.040; intersection 1.650 partition, 0.952 native; inclusion 4.930 partition,
+  1.327 native.
+- `z3-noodler-intersect`: input entries 0.240; intersection 3.286 partition, 0.450 native; inclusion 1.416 partition,
+  0.360 native.
 
 There are no differing outcomes. Through the partition, every operation was slower than mata: converting operands and
 results cost more than the saved loop iterations. Natively, the character-code families (`email-filter`,
@@ -166,11 +170,12 @@ DONT_CARE, EPSILON and all jump modes. Results agree in language everywhere; the
 
 Times below are interval / mata. `classes-jumps` contains identity jumps over ranges.
 
-| workload                   | entries | intersection | union | concatenate | revert | membership | reduce | determinize |
-| -------------------------- | ------: | -----------: | ----: | ----------: | -----: | ---------: | -----: | ----------: |
-| random per-symbol targets  |    1.00 |         1.00 |  1.02 |        0.78 |   1.03 |       1.01 |   1.08 |        1.25 |
-| character classes          |    0.04 |         0.21 |  0.11 |        0.11 |   0.10 |       0.96 |   0.57 |        0.70 |
-| classes and identity jumps |    0.04 |         0.12 |  0.12 |        0.10 |   0.10 |       0.97 |   0.81 |        0.95 |
+- Random per-symbol targets: entries 1.00; intersection 1.00; union 1.02; concatenate 0.78; revert 1.03;
+  membership 1.01; reduce 1.08; determinize 1.25.
+- Character classes: entries 0.04; intersection 0.21; union 0.11; concatenate 0.11; revert 0.10; membership 0.96;
+  reduce 0.57; determinize 0.70.
+- Classes and identity jumps: entries 0.04; intersection 0.12; union 0.12; concatenate 0.10; revert 0.10;
+  membership 0.97; reduce 0.81; determinize 0.95.
 
 The former 100–800× membership conversion penalty is gone. Union, concatenation and reversal exploit the 25× fewer
 entries on character classes. Per-symbol workloads retain a small 24-byte-entry overhead. Native level operations are
@@ -191,13 +196,13 @@ jumped operands). Full/general composition is not accelerated yet. Raw measureme
 
 ## Next iteration: registers scoped to a level transition
 
-To preserve copies through intermediate states, add an **intra-NFT-transition register** (a _level-transition register_).
-It is written when a level reads a symbol, readable by later levels of the same NFT transition, and cleared at level 0.
-It does not persist across the word.
+To preserve copies through intermediate states, add an **intra-NFT-transition register** (a
+_level-transition register_). It is written when a level reads a symbol, readable by later levels of the same NFT
+transition, and cleared at level 0. It does not persist across the word.
 
-This is not a general register automaton. General register automata keep values across a whole input word, have different
-complexity and closure properties, and would need separate algorithms. The proposed register is only a succinct encoding
-inside a regular, finite-alphabet NFT. Expanding it per symbol remains a correct fallback.
+This is not a general register automaton. General register automata keep values across a whole input word, have
+different complexity and closure properties, and would need separate algorithms. The proposed register is only a
+succinct encoding inside a regular, finite-alphabet NFT. Expanding it per symbol remains a correct fallback.
 
 ### Representation
 

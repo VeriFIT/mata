@@ -12,7 +12,6 @@ import glob
 import json
 import os
 import queue
-import resource
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -41,12 +40,16 @@ def instances():
             yield family, line, files
 
 
-def limit_address_space():
-    resource.setrlimit(resource.RLIMIT_AS, (MEM, MEM))
-
-
 def run_op(rep, op, files, cpu, record):
     command = [
+        sys.executable,
+        "-c",
+        (
+            "import os, resource, sys; "
+            "resource.setrlimit(resource.RLIMIT_AS, (int(sys.argv[1]),) * 2); "
+            "os.execvp(sys.argv[2], sys.argv[2:])"
+        ),
+        str(MEM),
         "taskset",
         "--cpu-list",
         str(cpu),
@@ -64,7 +67,6 @@ def run_op(rep, op, files, cpu, record):
             capture_output=True,
             text=True,
             timeout=TIMEOUT,
-            preexec_fn=limit_address_space,
         )
         status = "ok" if proc.returncode == 0 else f"exit {proc.returncode}"
         stdout = proc.stdout

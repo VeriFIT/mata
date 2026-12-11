@@ -216,7 +216,7 @@ bool native_fast_worthwhile(const NftIntv& lhs, const NftIntv& rhs) {
 	for (const NftIntv* const aut : {&lhs, &rhs}) {
 		for (State source{0}; source < aut->num_of_states(); ++source) {
 			for (const Entry& entry : aut->delta[source]) {
-				entries += entry.targets.size();
+				entries += static_cast<long double>(entry.targets.size());
 				widened += static_cast<long double>(entry.interval().size()) * entry.targets.size();
 			}
 		}

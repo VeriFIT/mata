@@ -87,6 +87,7 @@ std::string read_and_remove(const std::filesystem::path& path) {
 	std::ifstream input{path};
 	std::stringstream contents;
 	contents << input.rdbuf();
+	input.close();
 	std::filesystem::remove(path);
 	return contents.str();
 }

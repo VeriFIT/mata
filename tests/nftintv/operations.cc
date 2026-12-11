@@ -491,8 +491,8 @@ TEST_CASE("mata::nftintv composition distinguishes fast and general DONT_CARE EP
 			[&] {
 				return NftIntv::from_nft(
 					nft::compose(
-						lhs.to_nft(), rhs.to_nft(), {0}, {0}, project_out, JumpMode::RepeatSymbol,
-						CompositionMode::General
+						lhs.to_nft(), rhs.to_nft(), OrdVector<Level>{0}, OrdVector<Level>{0}, project_out,
+						JumpMode::RepeatSymbol, CompositionMode::General
 					)
 				);
 			}
@@ -1042,7 +1042,10 @@ TEST_CASE("mata::nftintv operations on the alphabet partition agree with widenin
 					[&] { return compose(lhs, rhs, lhs_sync, 0, project_out, jump_mode); },
 					[&] {
 						return NftIntv::from_nft(
-							nft::compose(lhs_nft, rhs_nft, {lhs_sync}, {0}, project_out, jump_mode)
+							nft::compose(
+								lhs_nft, rhs_nft, OrdVector<Level>{lhs_sync}, OrdVector<Level>{0}, project_out,
+								jump_mode
+							)
 						);
 					}
 				);
@@ -1402,7 +1405,10 @@ TEST_CASE("mata::nftintv::compose of identity jumps matches widening in every mo
 						[&] { return compose(lhs, rhs, lhs_sync, rhs_sync, project_out, jump_mode); },
 						[&] {
 							return NftIntv::from_nft(
-								nft::compose(lhs_nft, rhs_nft, {lhs_sync}, {rhs_sync}, project_out, jump_mode)
+								nft::compose(
+									lhs_nft, rhs_nft, OrdVector<Level>{lhs_sync}, OrdVector<Level>{rhs_sync},
+									project_out, jump_mode
+								)
 							);
 						}
 					);

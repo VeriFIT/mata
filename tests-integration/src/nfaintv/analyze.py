@@ -20,9 +20,7 @@ def ratio(rows):
     return f"{geomean([a / b for a, b in rows if b > 0]):.3f} ({total:.3f})"
 
 
-def main():
-    with open(sys.argv[1]) as stream:
-        records = [json.loads(line) for line in stream]
+def print_status(records):
     print("## Status\n")
     print("| family | ok | timeout | skip | other |")
     print("|---|---:|---:|---:|---:|")
@@ -35,6 +33,8 @@ def main():
             counts[status if status in ("ok", "timeout") else "skip" if status.startswith("skip") else "other"] += 1
         print(f"| {family} | {counts['ok']} | {counts['timeout']} | {counts['skip']} | {counts['other']} |")
 
+
+def print_differences(records):
     differing = 0
     for record in records:
         mata = record["reps"]["mata"].get("outcome")
@@ -50,6 +50,8 @@ def main():
                 print(f"- {op} {record['family']} {record['instance']}: {intv_results[op]} != {mata_results[op]}")
     print(f"\n{differing} differing outcomes.\n")
 
+
+def print_label_entries(records):
     print("## Label entries, intv / mata\n")
     print("Geometric mean of per-instance ratios; total ratio in parentheses. Entries are symbol posts in mata and")
     print("interval posts in the interval automaton.\n")
@@ -69,6 +71,8 @@ def main():
             elif rows:
                 print(f"| {family} | {len(rows)} | {ratio(input_rows)} | {ratio(rows)} |")
 
+
+def print_times(records):
     print("\n## Time, intv / mata\n")
     print("Geometric mean of per-instance ratios; total ratio in parentheses. Below 1 means intv is faster.\n")
     print("| family | operation | instances | total mata [s] | ratio |")
@@ -85,6 +89,15 @@ def main():
                         rows.append((intv, mata))
             if rows:
                 print(f"| {family} | {operation} | {len(rows)} | {sum(b for _, b in rows):.3f} | {ratio(rows)} |")
+
+
+def main():
+    with open(sys.argv[1]) as stream:
+        records = [json.loads(line) for line in stream]
+    print_status(records)
+    print_differences(records)
+    print_label_entries(records)
+    print_times(records)
 
 
 if __name__ == "__main__":
