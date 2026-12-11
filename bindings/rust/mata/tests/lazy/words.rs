@@ -59,14 +59,13 @@ pub(crate) fn every_word(formula: &mut Formula, len: u32) -> Result<Term, Error>
 }
 
 /// The intersection of `count` unions of {a} and {a, b}, which is the language {a, b} with 2^count initial
-/// macrostates.
+/// macrostates. Each union is one automaton with an initial state for either operand, so it is not merged into a
+/// subset construction.
 pub(crate) fn unions_of_a_and_ab(formula: &mut Formula, count: usize) -> Result<Term, Error> {
-	let a_or_b = nfa(2, &[0], &[1], &[(0, A, 1), (0, B, 1)]);
+	let a_or_ab = nfa(3, &[0, 2], &[1], &[(0, A, 1), (2, A, 1), (2, B, 1)]);
 	let mut unions = Vec::new();
 	for _ in 0..count {
-		let a = formula.leaf(&just(&[A]))?;
-		let either = formula.leaf(&a_or_b)?;
-		unions.push(formula.union(a, either)?);
+		unions.push(formula.leaf(&a_or_ab)?);
 	}
 
 	intersect(formula, unions)
