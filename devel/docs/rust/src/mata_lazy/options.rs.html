@@ -254,89 +254,91 @@
 <a href=#254 id=254 data-nosnippet>254</a>		ExplicitOptions::default()
 <a href=#255 id=255 data-nosnippet>255</a>	}
 <a href=#256 id=256 data-nosnippet>256</a>
-<a href=#257 id=257 data-nosnippet>257</a>	<span class="doccomment">/// Keeps the node lazy when its exploration reaches more than `max_states` states.
-<a href=#258 id=258 data-nosnippet>258</a>	</span><span class="attr">#[must_use]
-<a href=#259 id=259 data-nosnippet>259</a>	</span><span class="kw">pub fn </span>max_states(<span class="kw-2">mut </span><span class="self">self</span>, max_states: usize) -&gt; ExplicitOptions {
-<a href=#260 id=260 data-nosnippet>260</a>		<span class="self">self</span>.max_states = <span class="prelude-val">Some</span>(max_states);
-<a href=#261 id=261 data-nosnippet>261</a>
-<a href=#262 id=262 data-nosnippet>262</a>		<span class="self">self
-<a href=#263 id=263 data-nosnippet>263</a>	</span>}
-<a href=#264 id=264 data-nosnippet>264</a>}
-<a href=#265 id=265 data-nosnippet>265</a>
-<a href=#266 id=266 data-nosnippet>266</a><span class="doccomment">/// The result of [`check`](crate::Formula::check).
-<a href=#267 id=267 data-nosnippet>267</a></span><span class="attr">#[derive(Clone, Debug, PartialEq, Eq)]
-<a href=#268 id=268 data-nosnippet>268</a>#[non_exhaustive]
-<a href=#269 id=269 data-nosnippet>269</a></span><span class="kw">pub struct </span>Outcome {
-<a href=#270 id=270 data-nosnippet>270</a>	<span class="doccomment">/// A tuple of words in the relation, or `None` if there is none (of at most
-<a href=#271 id=271 data-nosnippet>271</a>	/// [`max_length`](Options::max_length) steps).
-<a href=#272 id=272 data-nosnippet>272</a>	</span><span class="kw">pub </span>witness: <span class="prelude-ty">Option</span>&lt;Witness&gt;,
-<a href=#273 id=273 data-nosnippet>273</a>	<span class="doccomment">/// Whether the search found no witness and left a macrostate unexpanded at
-<a href=#274 id=274 data-nosnippet>274</a>	/// [`max_length`](Options::max_length), so that longer words may be in the relation. Never with a witness.
-<a href=#275 id=275 data-nosnippet>275</a>	</span><span class="kw">pub </span>bounded: bool,
-<a href=#276 id=276 data-nosnippet>276</a>	<span class="doccomment">/// What the query did.
-<a href=#277 id=277 data-nosnippet>277</a>	</span><span class="kw">pub </span>stats: Stats,
-<a href=#278 id=278 data-nosnippet>278</a>}
-<a href=#279 id=279 data-nosnippet>279</a>
-<a href=#280 id=280 data-nosnippet>280</a><span class="kw">impl </span>Outcome {
-<a href=#281 id=281 data-nosnippet>281</a>	<span class="doccomment">/// Whether the relation is empty: no witness, and the search was not [`bounded`](Outcome::bounded).
-<a href=#282 id=282 data-nosnippet>282</a>	</span><span class="attr">#[must_use]
-<a href=#283 id=283 data-nosnippet>283</a>	</span><span class="kw">pub fn </span>is_empty(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
-<a href=#284 id=284 data-nosnippet>284</a>		<span class="self">self</span>.witness.is_none() &amp;&amp; !<span class="self">self</span>.bounded
-<a href=#285 id=285 data-nosnippet>285</a>	}
-<a href=#286 id=286 data-nosnippet>286</a>}
-<a href=#287 id=287 data-nosnippet>287</a>
-<a href=#288 id=288 data-nosnippet>288</a><span class="doccomment">/// Counters of one query.
-<a href=#289 id=289 data-nosnippet>289</a></span><span class="attr">#[derive(Clone, Debug, Default, PartialEq, Eq)]
-<a href=#290 id=290 data-nosnippet>290</a>#[cfg_attr(feature = <span class="string">"serde"</span>, derive(serde::Serialize))]
-<a href=#291 id=291 data-nosnippet>291</a>#[non_exhaustive]
-<a href=#292 id=292 data-nosnippet>292</a></span><span class="kw">pub struct </span>Stats {
-<a href=#293 id=293 data-nosnippet>293</a>	<span class="doccomment">/// Macrostates of the checked term whose successors were computed.
-<a href=#294 id=294 data-nosnippet>294</a>	</span><span class="kw">pub </span>explored: usize,
-<a href=#295 id=295 data-nosnippet>295</a>	<span class="doccomment">/// Macrostates of the checked term skipped because a found one subsumes them.
-<a href=#296 id=296 data-nosnippet>296</a>	</span><span class="kw">pub </span>pruned: usize,
-<a href=#297 id=297 data-nosnippet>297</a>	<span class="doccomment">/// Macrostates created in all nodes.
-<a href=#298 id=298 data-nosnippet>298</a>	</span><span class="kw">pub </span>macrostates: usize,
-<a href=#299 id=299 data-nosnippet>299</a>	<span class="doccomment">/// The explicit nodes of the query.
-<a href=#300 id=300 data-nosnippet>300</a>	</span><span class="kw">pub </span>explicit: Vec&lt;Materialized&gt;,
-<a href=#301 id=301 data-nosnippet>301</a>	<span class="doccomment">/// Cached successors dropped to stay within [`cache_budget`](Options::cache_budget).
-<a href=#302 id=302 data-nosnippet>302</a>	</span><span class="kw">pub </span>dropped: usize,
-<a href=#303 id=303 data-nosnippet>303</a>	<span class="doccomment">/// The terms of the query that it evaluates in a node of their own, by [`id`](Term::id).
-<a href=#304 id=304 data-nosnippet>304</a>	</span><span class="kw">pub </span>nodes: Vec&lt;NodeStats&gt;,
-<a href=#305 id=305 data-nosnippet>305</a>}
-<a href=#306 id=306 data-nosnippet>306</a>
-<a href=#307 id=307 data-nosnippet>307</a><span class="doccomment">/// The counters of one term of a query.
-<a href=#308 id=308 data-nosnippet>308</a>///
-<a href=#309 id=309 data-nosnippet>309</a>/// The query rewrites the formula first (complements pushed down, projections folded, structurally equal terms
-<a href=#310 id=310 data-nosnippet>310</a>/// merged), so a term is counted in the node that evaluates it. Terms merged into one node, or that share its
-<a href=#311 id=311 data-nosnippet>311</a>/// macrostates (an identity, a projection), report the same counts, so a sum over the terms can count some
-<a href=#312 id=312 data-nosnippet>312</a>/// twice. A term that becomes part of a larger node, such as a union flattened into the union above it, is not
-<a href=#313 id=313 data-nosnippet>313</a>/// listed.
-<a href=#314 id=314 data-nosnippet>314</a></span><span class="attr">#[derive(Clone, Debug, PartialEq, Eq)]
-<a href=#315 id=315 data-nosnippet>315</a>#[cfg_attr(feature = <span class="string">"serde"</span>, derive(serde::Serialize))]
-<a href=#316 id=316 data-nosnippet>316</a>#[non_exhaustive]
-<a href=#317 id=317 data-nosnippet>317</a></span><span class="kw">pub struct </span>NodeStats {
-<a href=#318 id=318 data-nosnippet>318</a>	<span class="doccomment">/// The term.
-<a href=#319 id=319 data-nosnippet>319</a>	</span><span class="kw">pub </span>term: Term,
-<a href=#320 id=320 data-nosnippet>320</a>	<span class="doccomment">/// Macrostates created in its node; 0 for a leaf or a term built explicitly.
-<a href=#321 id=321 data-nosnippet>321</a>	</span><span class="kw">pub </span>macrostates: usize,
-<a href=#322 id=322 data-nosnippet>322</a>	<span class="doccomment">/// Successors of its macrostates computed, again after [`cache_budget`](Options::cache_budget) dropped them.
-<a href=#323 id=323 data-nosnippet>323</a>	</span><span class="kw">pub </span>posts: usize,
-<a href=#324 id=324 data-nosnippet>324</a>}
-<a href=#325 id=325 data-nosnippet>325</a>
-<a href=#326 id=326 data-nosnippet>326</a><span class="doccomment">/// One explicit node of a query.
-<a href=#327 id=327 data-nosnippet>327</a></span><span class="attr">#[derive(Clone, Debug, PartialEq, Eq)]
-<a href=#328 id=328 data-nosnippet>328</a>#[cfg_attr(feature = <span class="string">"serde"</span>, derive(serde::Serialize))]
-<a href=#329 id=329 data-nosnippet>329</a>#[non_exhaustive]
-<a href=#330 id=330 data-nosnippet>330</a></span><span class="kw">pub struct </span>Materialized {
-<a href=#331 id=331 data-nosnippet>331</a>	<span class="doccomment">/// The term marked explicit.
-<a href=#332 id=332 data-nosnippet>332</a>	</span><span class="kw">pub </span>term: Term,
-<a href=#333 id=333 data-nosnippet>333</a>	<span class="doccomment">/// States of its automaton (trimmed and reduced), or the states explored before it fell back.
-<a href=#334 id=334 data-nosnippet>334</a>	</span><span class="kw">pub </span>states: usize,
-<a href=#335 id=335 data-nosnippet>335</a>	<span class="doccomment">/// Transitions of its automaton.
-<a href=#336 id=336 data-nosnippet>336</a>	</span><span class="kw">pub </span>transitions: usize,
-<a href=#337 id=337 data-nosnippet>337</a>	<span class="doccomment">/// Whether an earlier query built it.
-<a href=#338 id=338 data-nosnippet>338</a>	</span><span class="kw">pub </span>cached: bool,
-<a href=#339 id=339 data-nosnippet>339</a>	<span class="doccomment">/// Whether it passed its budget and stayed lazy.
-<a href=#340 id=340 data-nosnippet>340</a>	</span><span class="kw">pub </span>lazy: bool,
-<a href=#341 id=341 data-nosnippet>341</a>}
+<a href=#257 id=257 data-nosnippet>257</a>	<span class="doccomment">/// Keeps the node lazy when its exploration reaches more than `max_states` states. The query builds a union of
+<a href=#258 id=258 data-nosnippet>258</a>	/// deterministic leaves, or of intersections and complements over them, as a subset construction, and a node with
+<a href=#259 id=259 data-nosnippet>259</a>	/// such a union below may reach four times `max_states` states.
+<a href=#260 id=260 data-nosnippet>260</a>	</span><span class="attr">#[must_use]
+<a href=#261 id=261 data-nosnippet>261</a>	</span><span class="kw">pub fn </span>max_states(<span class="kw-2">mut </span><span class="self">self</span>, max_states: usize) -&gt; ExplicitOptions {
+<a href=#262 id=262 data-nosnippet>262</a>		<span class="self">self</span>.max_states = <span class="prelude-val">Some</span>(max_states);
+<a href=#263 id=263 data-nosnippet>263</a>
+<a href=#264 id=264 data-nosnippet>264</a>		<span class="self">self
+<a href=#265 id=265 data-nosnippet>265</a>	</span>}
+<a href=#266 id=266 data-nosnippet>266</a>}
+<a href=#267 id=267 data-nosnippet>267</a>
+<a href=#268 id=268 data-nosnippet>268</a><span class="doccomment">/// The result of [`check`](crate::Formula::check).
+<a href=#269 id=269 data-nosnippet>269</a></span><span class="attr">#[derive(Clone, Debug, PartialEq, Eq)]
+<a href=#270 id=270 data-nosnippet>270</a>#[non_exhaustive]
+<a href=#271 id=271 data-nosnippet>271</a></span><span class="kw">pub struct </span>Outcome {
+<a href=#272 id=272 data-nosnippet>272</a>	<span class="doccomment">/// A tuple of words in the relation, or `None` if there is none (of at most
+<a href=#273 id=273 data-nosnippet>273</a>	/// [`max_length`](Options::max_length) steps).
+<a href=#274 id=274 data-nosnippet>274</a>	</span><span class="kw">pub </span>witness: <span class="prelude-ty">Option</span>&lt;Witness&gt;,
+<a href=#275 id=275 data-nosnippet>275</a>	<span class="doccomment">/// Whether the search found no witness and left a macrostate unexpanded at
+<a href=#276 id=276 data-nosnippet>276</a>	/// [`max_length`](Options::max_length), so that longer words may be in the relation. Never with a witness.
+<a href=#277 id=277 data-nosnippet>277</a>	</span><span class="kw">pub </span>bounded: bool,
+<a href=#278 id=278 data-nosnippet>278</a>	<span class="doccomment">/// What the query did.
+<a href=#279 id=279 data-nosnippet>279</a>	</span><span class="kw">pub </span>stats: Stats,
+<a href=#280 id=280 data-nosnippet>280</a>}
+<a href=#281 id=281 data-nosnippet>281</a>
+<a href=#282 id=282 data-nosnippet>282</a><span class="kw">impl </span>Outcome {
+<a href=#283 id=283 data-nosnippet>283</a>	<span class="doccomment">/// Whether the relation is empty: no witness, and the search was not [`bounded`](Outcome::bounded).
+<a href=#284 id=284 data-nosnippet>284</a>	</span><span class="attr">#[must_use]
+<a href=#285 id=285 data-nosnippet>285</a>	</span><span class="kw">pub fn </span>is_empty(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#286 id=286 data-nosnippet>286</a>		<span class="self">self</span>.witness.is_none() &amp;&amp; !<span class="self">self</span>.bounded
+<a href=#287 id=287 data-nosnippet>287</a>	}
+<a href=#288 id=288 data-nosnippet>288</a>}
+<a href=#289 id=289 data-nosnippet>289</a>
+<a href=#290 id=290 data-nosnippet>290</a><span class="doccomment">/// Counters of one query.
+<a href=#291 id=291 data-nosnippet>291</a></span><span class="attr">#[derive(Clone, Debug, Default, PartialEq, Eq)]
+<a href=#292 id=292 data-nosnippet>292</a>#[cfg_attr(feature = <span class="string">"serde"</span>, derive(serde::Serialize))]
+<a href=#293 id=293 data-nosnippet>293</a>#[non_exhaustive]
+<a href=#294 id=294 data-nosnippet>294</a></span><span class="kw">pub struct </span>Stats {
+<a href=#295 id=295 data-nosnippet>295</a>	<span class="doccomment">/// Macrostates of the checked term whose successors were computed.
+<a href=#296 id=296 data-nosnippet>296</a>	</span><span class="kw">pub </span>explored: usize,
+<a href=#297 id=297 data-nosnippet>297</a>	<span class="doccomment">/// Macrostates of the checked term skipped because a found one subsumes them.
+<a href=#298 id=298 data-nosnippet>298</a>	</span><span class="kw">pub </span>pruned: usize,
+<a href=#299 id=299 data-nosnippet>299</a>	<span class="doccomment">/// Macrostates created in all nodes.
+<a href=#300 id=300 data-nosnippet>300</a>	</span><span class="kw">pub </span>macrostates: usize,
+<a href=#301 id=301 data-nosnippet>301</a>	<span class="doccomment">/// The explicit nodes of the query.
+<a href=#302 id=302 data-nosnippet>302</a>	</span><span class="kw">pub </span>explicit: Vec&lt;Materialized&gt;,
+<a href=#303 id=303 data-nosnippet>303</a>	<span class="doccomment">/// Cached successors dropped to stay within [`cache_budget`](Options::cache_budget).
+<a href=#304 id=304 data-nosnippet>304</a>	</span><span class="kw">pub </span>dropped: usize,
+<a href=#305 id=305 data-nosnippet>305</a>	<span class="doccomment">/// The terms of the query that it evaluates in a node of their own, by [`id`](Term::id).
+<a href=#306 id=306 data-nosnippet>306</a>	</span><span class="kw">pub </span>nodes: Vec&lt;NodeStats&gt;,
+<a href=#307 id=307 data-nosnippet>307</a>}
+<a href=#308 id=308 data-nosnippet>308</a>
+<a href=#309 id=309 data-nosnippet>309</a><span class="doccomment">/// The counters of one term of a query.
+<a href=#310 id=310 data-nosnippet>310</a>///
+<a href=#311 id=311 data-nosnippet>311</a>/// The query rewrites the formula first (complements pushed down, projections folded, structurally equal terms
+<a href=#312 id=312 data-nosnippet>312</a>/// merged), so a term is counted in the node that evaluates it. Terms merged into one node, or that share its
+<a href=#313 id=313 data-nosnippet>313</a>/// macrostates (an identity, a projection), report the same counts, so a sum over the terms can count some
+<a href=#314 id=314 data-nosnippet>314</a>/// twice. A term that becomes part of a larger node, such as a union flattened into the union above it, is not
+<a href=#315 id=315 data-nosnippet>315</a>/// listed.
+<a href=#316 id=316 data-nosnippet>316</a></span><span class="attr">#[derive(Clone, Debug, PartialEq, Eq)]
+<a href=#317 id=317 data-nosnippet>317</a>#[cfg_attr(feature = <span class="string">"serde"</span>, derive(serde::Serialize))]
+<a href=#318 id=318 data-nosnippet>318</a>#[non_exhaustive]
+<a href=#319 id=319 data-nosnippet>319</a></span><span class="kw">pub struct </span>NodeStats {
+<a href=#320 id=320 data-nosnippet>320</a>	<span class="doccomment">/// The term.
+<a href=#321 id=321 data-nosnippet>321</a>	</span><span class="kw">pub </span>term: Term,
+<a href=#322 id=322 data-nosnippet>322</a>	<span class="doccomment">/// Macrostates created in its node; 0 for a leaf or a term built explicitly.
+<a href=#323 id=323 data-nosnippet>323</a>	</span><span class="kw">pub </span>macrostates: usize,
+<a href=#324 id=324 data-nosnippet>324</a>	<span class="doccomment">/// Successors of its macrostates computed, again after [`cache_budget`](Options::cache_budget) dropped them.
+<a href=#325 id=325 data-nosnippet>325</a>	</span><span class="kw">pub </span>posts: usize,
+<a href=#326 id=326 data-nosnippet>326</a>}
+<a href=#327 id=327 data-nosnippet>327</a>
+<a href=#328 id=328 data-nosnippet>328</a><span class="doccomment">/// One explicit node of a query.
+<a href=#329 id=329 data-nosnippet>329</a></span><span class="attr">#[derive(Clone, Debug, PartialEq, Eq)]
+<a href=#330 id=330 data-nosnippet>330</a>#[cfg_attr(feature = <span class="string">"serde"</span>, derive(serde::Serialize))]
+<a href=#331 id=331 data-nosnippet>331</a>#[non_exhaustive]
+<a href=#332 id=332 data-nosnippet>332</a></span><span class="kw">pub struct </span>Materialized {
+<a href=#333 id=333 data-nosnippet>333</a>	<span class="doccomment">/// The term marked explicit.
+<a href=#334 id=334 data-nosnippet>334</a>	</span><span class="kw">pub </span>term: Term,
+<a href=#335 id=335 data-nosnippet>335</a>	<span class="doccomment">/// States of its automaton (trimmed and reduced), or the states explored before it fell back.
+<a href=#336 id=336 data-nosnippet>336</a>	</span><span class="kw">pub </span>states: usize,
+<a href=#337 id=337 data-nosnippet>337</a>	<span class="doccomment">/// Transitions of its automaton.
+<a href=#338 id=338 data-nosnippet>338</a>	</span><span class="kw">pub </span>transitions: usize,
+<a href=#339 id=339 data-nosnippet>339</a>	<span class="doccomment">/// Whether an earlier query built it.
+<a href=#340 id=340 data-nosnippet>340</a>	</span><span class="kw">pub </span>cached: bool,
+<a href=#341 id=341 data-nosnippet>341</a>	<span class="doccomment">/// Whether it passed its budget and stayed lazy.
+<a href=#342 id=342 data-nosnippet>342</a>	</span><span class="kw">pub </span>lazy: bool,
+<a href=#343 id=343 data-nosnippet>343</a>}
 </code></pre></div></section></main></body></html>
