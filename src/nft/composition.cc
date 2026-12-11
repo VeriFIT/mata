@@ -94,20 +94,19 @@ uint64_t synchronization_symbol_bit(const Symbol symbol) {
 }
 
 /**
- * @brief Filter state of the EPSILON-composition filter of Mohri (https://cs.nyu.edu/~mohri/pub/nway.pdf).
+ * @brief Filter state of the EPSILON-composition filter of Mohri (https://cs.nyu.edu/~mohri/pub/nway.pdf), the
+ *  sequence composition filter of OpenFst (@c SequenceComposeFilter, https://www.openfst.org; see "Filters for
+ *  Efficient Composition of Weighted Finite-State Transducers", https://doi.org/10.1007/978-3-642-18098-9_4).
  *
  * The unfiltered composer explores every interleaving of independent one-sided moves of the operands,
  * so n silent EPSILON moves on each side already build n^2 configurations for a relation that is a
  * single tuple. The filter state is a part of the composition key of two zero-level states and keeps
- * only the canonical interleaving, in which every silent LHS-only move comes before any silent
- * RHS-only move. A one-sided move is *silent* if it emits EPSILONs only, i.e., it is a fast EPSILON
- * transition or a whole-round EPSILON move of a one-level NFT. Silent moves of either side commute
- * even on the flattened word of the result: each of them appends the same count of EPSILONs and its
- * availability depends only on its own side's state, so every accepted interleaving has a canonical
- * representative with the very same word, and pruning the rest does not change the language of the
- * result. One-sided moves emitting real symbols (multi-level waiting rounds) do not commute on the
- * flattened word, so they are not reordered: they always stay allowed and reset the filter to
- * LhsMayMoveAlone.
+ * only the canonical interleaving, in which every LHS-only move comes before any RHS-only move. A one-sided
+ * move is *silent* if it emits EPSILONs only, i.e., it is a fast EPSILON transition or a whole-round EPSILON
+ * move of a one-level NFT; such moves commute even on the flattened word of the result. A waiting round of
+ * a multi-level operand emits real symbols, but only on the levels of its own operand, so moves of the two
+ * sides still commute on the tuples of the relation. The fast composer reorders both kinds, which keeps the
+ * relation but not the placement of EPSILON (see @c CompositionNormalization).
  */
 enum class EpsilonFilterMode : uint8_t {
 	LhsMayMoveAlone = 0, ///< No silent RHS-only move happened yet; both sides may move alone.
@@ -128,12 +127,12 @@ enum class EpsilonFilterAction : uint8_t {
  *
  * @param mode The filter mode of the source configuration.
  * @param action The kind of the one-sided move being taken.
- * @param lhs_has_a_silent_lhs_only_move Whether the LHS state can still move alone silently
- *                                       (a fast EPSILON move of it or a waiting round of a
- *                                       one-level LHS exists).
- * @param lhs_gets_stuck_without_moving Whether every move of the LHS state is a silent LHS-only
- *                                      move and the LHS state is not final, so that the LHS could
- *                                      never move again once the filter refuses its silent moves.
+ * @param lhs_has_a_silent_lhs_only_move Whether the LHS state can still move alone (a fast
+ *                                       EPSILON move or a waiting round of it exists); the
+ *                                       name keeps the action this argument applies to.
+ * @param lhs_gets_stuck_without_moving Whether the LHS state cannot synchronize on a symbol and is
+ *                                      not final, so that the LHS could never move again once the
+ *                                      filter refuses its one-sided moves.
  * @return The filter mode of the target configuration, or std::nullopt if the move is refused.
  */
 inline std::optional<EpsilonFilterMode> epsilon_filter_step(
@@ -174,32 +173,14 @@ template <typename Operand> bool has_fast_epsilon_move(const Operand& nft, const
 	});
 }
 
-/// Whether every outgoing transition of @p state is a silent LHS-only move, i.e., an EPSILON
-/// transition to another zero-level state (a fast EPSILON transition), or any EPSILON transition
-/// of a one-level NFT; @p state must be a zero-level state of the LHS. A state with no outgoing
-/// transition at all trivially qualifies.
-template <typename Operand> bool has_only_silent_lhs_only_moves(const Operand& nft, const State state) {
-	const StatePost& state_post = nft.delta[state];
-	for (const SymbolPost& symbol_post : state_post) {
-		if (symbol_post.symbol != EPSILON) { return false; }
-		if (nft.levels.num_of_levels != 1 &&
-			std::ranges::any_of(symbol_post.targets, [&nft](const State target) { return nft.levels[target] != 0; })) {
-			// An EPSILON on the synchronization level starts a non-silent waiting round of a
-			// multi-level NFT, which the filter does not reorder.
-			return false;
-		}
-	}
-	return true;
-}
-
-/// Whether @p rhs can ever make a silent RHS-only move: a fast EPSILON transition, or a waiting round of a one-level
-/// RHS. Only such a move switches the EPSILON-composition filter, so without one the filter keeps every configuration
-/// in the LhsMayMoveAlone mode and refuses nothing.
-template <typename Operand> bool can_move_alone_silently(const Operand& rhs) {
+/// Whether @p rhs can ever move alone: a fast EPSILON transition or a waiting round on an EPSILON. Only such a move
+/// switches the EPSILON-composition filter, so without one the filter keeps every configuration in the LhsMayMoveAlone
+/// mode and refuses nothing.
+template <typename Operand> bool can_move_alone(const Operand& rhs) {
 	if (rhs.levels.num_of_levels == 1) { return true; }
 	const size_t num_of_states{rhs.num_of_states()};
 	for (State state{0}; state < num_of_states; ++state) {
-		if (rhs.levels[state] == 0 && has_fast_epsilon_move(rhs, state)) { return true; }
+		if (rhs.delta[state].find(EPSILON) != rhs.delta[state].end()) { return true; }
 	}
 	return false;
 }
@@ -2325,9 +2306,9 @@ std::optional<Nft> compose_fast_with(
 	 * @param lhs_src The source state of a potential EPSILON transition in the LHS NFT.
 	 * @param rhs_src The source state of a potential EPSILON transition in the RHS NFT.
 	 * @param epsilon_filter_mode The filter mode of the source configuration.
-	 * @param lhs_has_a_silent_lhs_only_move Whether the LHS state can still move alone silently.
-	 * @param lhs_gets_stuck_without_moving Whether every move of the LHS state is a silent LHS-only
-	 *                                      move and the LHS state is not final.
+	 * @param lhs_has_a_silent_lhs_only_move Whether the LHS state can still move alone.
+	 * @param lhs_gets_stuck_without_moving Whether the LHS state cannot synchronize on a symbol and is
+	 *                                      not final.
 	 */
 	auto process_fast_epsilon_transitions = [&](const State composition_state, const State lhs_src, const State rhs_src,
 												const EpsilonFilterMode epsilon_filter_mode,
@@ -2444,49 +2425,42 @@ std::optional<Nft> compose_fast_with(
 					exist_synchronization(lhs_sync_type, rhs_sync_type) &&
 					lhs_sync_props.may_share_a_symbol(lhs_state, rhs_sync_props, rhs_state);
 
-				// The inputs of the EPSILON-composition filter. A silent LHS-only move is a fast EPSILON
-				// move of the LHS or a waiting round of a one-level LHS. The LHS gets stuck once the
-				// filter refuses its silent moves if every move of its state is a silent LHS-only move
-				// (and the state is not final); in that case a silent move of the RHS would lead nowhere.
-				// The filter reads both only for a silent RHS-only move, so they are not computed for the pairs
-				// where the RHS cannot move alone silently, nor at all without the filter.
-				const bool rhs_may_move_alone_silently{
-					UseFilter && ((perform_wait_on_lhs && rhs_sync_props.nft.levels.num_of_levels == 1) ||
-								  has_fast_epsilon_move(rhs_sync_props.nft, rhs_state))
+				// The inputs of the EPSILON-composition filter. A one-sided move is a fast EPSILON move or a waiting
+				// round. The LHS gets stuck once the filter refuses its one-sided moves if it cannot synchronize on a
+				// symbol (and the state is not final); in that case a one-sided move of the RHS would lead nowhere.
+				// The filter reads both only for a one-sided RHS move, so they are not computed for the pairs where
+				// the RHS cannot move alone, nor at all without the filter.
+				const bool rhs_may_move_alone{
+					UseFilter && (perform_wait_on_lhs || has_fast_epsilon_move(rhs_sync_props.nft, rhs_state))
 				};
-				const bool lhs_has_a_silent_lhs_only_move =
-					rhs_may_move_alone_silently &&
-					(has_fast_epsilon_move(lhs_sync_props.nft, lhs_state) ||
-					 (perform_wait_on_rhs && lhs_sync_props.nft.levels.num_of_levels == 1));
-				const bool lhs_gets_stuck_without_moving = rhs_may_move_alone_silently &&
-														   !lhs.final.contains(lhs_state) &&
-														   has_only_silent_lhs_only_moves(lhs, lhs_state);
+				const bool lhs_may_move_alone{
+					rhs_may_move_alone && (perform_wait_on_rhs || has_fast_epsilon_move(lhs_sync_props.nft, lhs_state))
+				};
+				const bool lhs_gets_stuck_without_moving{
+					rhs_may_move_alone && !lhs.final.contains(lhs_state) &&
+					!exist_intersection(lhs_sync_type, SynchronizationType::OnlyOnSymbol)
+				};
 
 				// Process potential fast EPSILON transitions.
 				process_fast_epsilon_transitions(
-					composition_state, lhs_state, rhs_state, epsilon_filter_mode, lhs_has_a_silent_lhs_only_move,
+					composition_state, lhs_state, rhs_state, epsilon_filter_mode, lhs_may_move_alone,
 					lhs_gets_stuck_without_moving
 				);
 
+				// Waiting rounds commute on the tuples, so they are filtered as silent moves (see EpsilonFilterMode).
 				if (perform_wait_on_lhs) {
 					// LHS is waiting (i.e., there is an EPSILON in the RHS that LHS can not synchronize on).
-					const bool is_a_silent_move = rhs_sync_props.nft.levels.num_of_levels == 1;
 					const std::optional<EpsilonFilterMode> next_mode = epsilon_filter_step(
-						epsilon_filter_mode,
-						is_a_silent_move ? EpsilonFilterAction::SilentRhsOnlyMove
-										 : EpsilonFilterAction::NonSilentRhsOnlyMove,
-						lhs_has_a_silent_lhs_only_move, lhs_gets_stuck_without_moving
+						epsilon_filter_mode, EpsilonFilterAction::SilentRhsOnlyMove, lhs_may_move_alone,
+						lhs_gets_stuck_without_moving
 					);
 					if (next_mode) { model_waiting(composition_state, lhs_state, rhs_state, true, *next_mode); }
 				}
 				if (perform_wait_on_rhs) {
 					// RHS is waiting (i.e., there is an EPSILON in the LHS that RHS can not synchronize on).
-					const bool is_a_silent_move = lhs_sync_props.nft.levels.num_of_levels == 1;
 					const std::optional<EpsilonFilterMode> next_mode = epsilon_filter_step(
-						epsilon_filter_mode,
-						is_a_silent_move ? EpsilonFilterAction::SilentLhsOnlyMove
-										 : EpsilonFilterAction::NonSilentLhsOnlyMove,
-						lhs_has_a_silent_lhs_only_move, lhs_gets_stuck_without_moving
+						epsilon_filter_mode, EpsilonFilterAction::SilentLhsOnlyMove, lhs_may_move_alone,
+						lhs_gets_stuck_without_moving
 					);
 					if (next_mode) { model_waiting(composition_state, rhs_state, lhs_state, false, *next_mode); }
 				}
@@ -2563,9 +2537,9 @@ std::optional<Nft> compose_fast_with(
 	return result;
 }
 
-/// Run @c compose_fast_with() with the EPSILON-composition filter if @p rhs needs it. The filter switches only on a
-///  silent move of the RHS alone. Without one it keeps every configuration in the LhsMayMoveAlone mode and refuses
-///  nothing, so the composition runs without its bookkeeping.
+/// Run @c compose_fast_with() with the EPSILON-composition filter if both operands can move alone. The filter refuses
+///  only a move of the LHS alone after one of the RHS alone; without both, it keeps every configuration in the
+///  LhsMayMoveAlone mode and refuses nothing, so the composition runs without its bookkeeping.
 template <typename Operand, typename Schedule>
 std::optional<Nft> compose_fast_choosing_filter(
 	const Operand& lhs,
@@ -2576,7 +2550,7 @@ std::optional<Nft> compose_fast_choosing_filter(
 	const bool normalize_generated,
 	Schedule&& schedule
 ) {
-	return can_move_alone_silently(rhs)
+	return can_move_alone(rhs) && can_move_alone(lhs)
 			   ? compose_fast_with<true>(
 					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, schedule
 				 )
