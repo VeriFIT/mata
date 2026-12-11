@@ -12,7 +12,12 @@
 //! - the operand of the smaller bound on its macrostates goes left, and an automatic intersection reassociates,
 //!   `(A ∩ B) ∩ C` becoming the cheapest of the three pairwise shapes;
 //! - a composition chain is re-associated to minimize its estimated intermediate macrostate bounds, without
-//!   changing the order of the relations.
+//!   changing the order of the relations;
+//! - a union whose branches are all live-deterministic becomes a subset construction, whose sets then hold at most
+//!   one state with moves per branch, so a product above it does not multiply its branches. A node is
+//!   live-deterministic when a word keeps at most one run in it that can go on. Such nodes are the leaves that pass
+//!   `is_live_deterministic`, complements, subset constructions, identities of such nodes, and intersections,
+//!   diagonals and sync products that keep every tape of two such nodes.
 //!
 //! Explicit nodes and nodes with a fixed operand order stop composition-chain flattening.
 //!
@@ -20,6 +25,7 @@
 //! explicit nodes of the formula lazy, and fix the operand order of an intersection (not one that De Morgan
 //! turns into a union) or of a synchronized product.
 
+use std::cell::OnceCell;
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, btree_map};
@@ -30,6 +36,7 @@ use indexmap::IndexSet;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
+use super::deep;
 use crate::formula::{Formula, Node, Pad, ResultTape, SyncSpec, TapePair};
 use crate::ids::{ExecId, Id, LeafId, NodeId};
 use crate::leaf::Leaf;
@@ -79,8 +86,9 @@ pub(crate) enum Op<'f> {
 	Transparent(ExecId),
 	/// The prefix closure, whose macrostates are its child's, accepting when they reach an accepting one.
 	Prefixes(ExecId),
-	/// The subset construction over the branches, each state tagged with its branch. Only the root of
-	/// [`acceptance_combinations`](crate::Formula::acceptance_combinations) is one.
+	/// The subset construction over the branches, each state tagged with its branch. The root of
+	/// [`acceptance_combinations`](crate::Formula::acceptance_combinations) is one, and so is a union of
+	/// live-deterministic branches.
 	Subset(Arc<[ExecId]>),
 }
 
@@ -502,6 +510,9 @@ struct Emitter<'f> {
 	nodes: TiVec<ExecId, ExecNode<'f>>,
 	costs: TiVec<ExecId, Cost>,
 	pads: TiVec<ExecId, bool>,
+	/// Whether each node is live-deterministic, which makes a union over it a subset construction. Only unions ask,
+	/// so a formula without them never scans its leaves.
+	deterministic: TiVec<ExecId, OnceCell<bool>>,
 	interned: FxHashMap<Key, ExecId>,
 	/// Intersections already reassociated, so that the pairwise shape they chose is not reassociated again.
 	reassociated: FxHashSet<ExecId>,
@@ -521,6 +532,7 @@ impl<'f> Emitter<'f> {
 				};
 
 				self.pads.push(pads);
+				self.deterministic.push(OnceCell::new());
 				let id = self.nodes.push_and_get_key(ExecNode { op, arity });
 				self.costs.push(cost);
 
@@ -667,10 +679,29 @@ impl<'f> Emitter<'f> {
 		!matches!(&self.nodes[node].op, Op::Leaf(_) | Op::Intersection(..))
 	}
 
+	fn is_deterministic(&self, node: ExecId) -> bool {
+		*self.deterministic[node].get_or_init(|| {
+			deep(|| match &self.nodes[node].op {
+				Op::Leaf(leaf) => leaf.is_live_deterministic(),
+				Op::Complement(_) | Op::Subset(_) => true,
+				Op::Identity(child) => self.is_deterministic(*child),
+				Op::Intersection(a, b) | Op::Diagonal(a, b) => {
+					self.is_deterministic(*a) && self.is_deterministic(*b)
+				}
+				Op::Sync(a, b, spec) => {
+					spec.kept_tapes() == self.nodes[*a].arity + self.nodes[*b].arity
+						&& self.is_deterministic(*a)
+						&& self.is_deterministic(*b)
+				}
+				_ => false,
+			})
+		})
+	}
+
 	/// The branches that `node` adds to a union above it.
 	fn push_branches(&self, node: ExecId, branches: &mut Vec<ExecId>) {
 		match &self.nodes[node].op {
-			Op::Union(inner) => branches.extend_from_slice(inner),
+			Op::Union(inner) | Op::Subset(inner) => branches.extend_from_slice(inner),
 			_ => branches.push(node),
 		}
 	}
@@ -684,7 +715,7 @@ impl<'f> Emitter<'f> {
 	}
 
 	/// One union node over `branches`, as a chain of binary unions would copy every macrostate into each union
-	/// above it.
+	/// above it. Over live-deterministic branches it is a subset construction.
 	fn union_of(&mut self, mut branches: Vec<ExecId>) -> ExecId {
 		branches.sort_unstable();
 		branches.dedup();
@@ -692,14 +723,32 @@ impl<'f> Emitter<'f> {
 			return only;
 		}
 
-		let key = Key::Union(branches.as_slice().into());
 		let costs = branches.iter().map(|&node| self.costs[node]);
+		let depth = costs.clone().map(|cost| cost.depth).max().unwrap_or(0) + 1;
+		let arity = self.nodes[branches[0]].arity;
+
+		if branches.iter().all(|&branch| self.is_deterministic(branch)) {
+			// Up to one macrostate per choice of a state in each branch.
+			let cost = Cost {
+				depth,
+				log_states: costs.map(|cost| cost.log_states).sum(),
+			};
+			let branches: Arc<[ExecId]> = branches.into();
+
+			return self.emit(
+				Key::Subset(Arc::clone(&branches)),
+				Op::Subset(branches),
+				arity,
+				cost,
+			);
+		}
+
+		let key = Key::Union(branches.as_slice().into());
 		let cost = Cost {
-			depth: costs.clone().map(|cost| cost.depth).max().unwrap_or(0) + 1,
+			depth,
 			log_states: log2_sum(costs.map(|cost| cost.log_states)),
 		};
 		branches.sort_by_key(|&branch| self.costs[branch]);
-		let arity = self.nodes[branches[0]].arity;
 
 		self.emit(key, Op::Union(branches.into()), arity, cost)
 	}
@@ -1060,13 +1109,48 @@ mod tests {
 		fn for_each_move(&self, (): (), _: impl FnMut(&[Symbol], ())) {}
 	}
 
-	#[test]
-	fn a_chain_of_unions_through_dropped_projections_holds_each_branch_once() {
-		const LEAVES: usize = 100;
+	/// The words 0 and 1, each from its own initial state.
+	struct TwoStarts;
+
+	impl Automaton for TwoStarts {
+		type State = u8;
+
+		fn arity(&self) -> usize {
+			1
+		}
+
+		fn initial_states(&self) -> impl IntoIterator<Item = u8> {
+			[0, 1]
+		}
+
+		fn is_final(&self, state: u8) -> bool {
+			state == 2
+		}
+
+		fn for_each_move(&self, state: u8, mut visit: impl FnMut(&[Symbol], u8)) {
+			if state < 2 {
+				visit(&[Symbol::from(state)], 2);
+			}
+		}
+	}
+
+	const LEAVES: usize = 100;
+
+	/// The branches that union nodes hold, and those that subset nodes hold.
+	#[derive(Debug, Default, PartialEq, Eq)]
+	struct Branches {
+		unions: usize,
+		subsets: usize,
+	}
+
+	/// The branches of a chain of unions of `LEAVES` copies of `leaf`, each union under a projection that is
+	/// dropped.
+	fn chain_branches(leaf: &impl Automaton) -> Branches {
 		let mut formula = Formula::new();
-		let mut root = formula.leaf(&Epsilon).expect("a unary leaf");
+		let mut root = formula.leaf(leaf).expect("a unary leaf");
+
 		for _ in 1..LEAVES {
-			let leaf = formula.leaf(&Epsilon).expect("a unary leaf");
+			let leaf = formula.leaf(leaf).expect("a unary leaf");
 			let union = formula.union(root, leaf).expect("unary operands");
 			root = formula
 				.project(union, &[0])
@@ -1075,16 +1159,32 @@ mod tests {
 
 		let root = formula.node(root).expect("a term of the formula");
 		let exec = build(&formula, root, &Annotations::default());
-		let branches: usize = exec
-			.nodes
-			.iter()
-			.map(|node| match &node.op {
-				Op::Union(branches) => branches.len(),
-				_ => 0,
-			})
-			.sum();
+		let mut branches = Branches::default();
 
-		assert_eq!(branches, LEAVES);
+		for node in &exec.nodes {
+			match &node.op {
+				Op::Union(inner) => branches.unions += inner.len(),
+				Op::Subset(inner) => branches.subsets += inner.len(),
+				_ => {}
+			}
+		}
+
+		branches
+	}
+
+	#[test]
+	fn a_chain_of_unions_through_dropped_projections_holds_each_branch_once() {
+		let nondeterministic = Branches {
+			unions: LEAVES,
+			subsets: 0,
+		};
+		let deterministic = Branches {
+			unions: 0,
+			subsets: LEAVES,
+		};
+
+		assert_eq!(chain_branches(&TwoStarts), nondeterministic);
+		assert_eq!(chain_branches(&Epsilon), deterministic);
 	}
 
 	struct Relation {

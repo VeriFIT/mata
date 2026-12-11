@@ -7,7 +7,9 @@
 //! 2. `alphabet` groups the tapes into classes that read the same symbols and gives each class its alphabet.
 //! 3. Explicit nodes, children first, are explored completely, numbered densely, trimmed and replaced by the
 //!    leaf they give. The formula keeps that leaf for later queries, keyed by the node and the alphabets below
-//!    it. A node whose exploration passes its `max_states` stays lazy.
+//!    it. A node whose exploration passes its `max_states` stays lazy. A node with a subset node below gets
+//!    `DETERMINIZE_FACTOR` times that, as its exploration is a subset construction already, and the reduction may
+//!    determinize an automaton of `max_states` states to that size.
 //! 4. The search explores the root's macrostates depth first until one accepts, and returns the path to it. For
 //!    the fewest steps it goes best first instead (see below). Under a length bound it expands no macrostate reached
 //!    in that many steps, and expands one again when it reaches it in fewer steps than before.
@@ -20,7 +22,7 @@
 //! | complement | a minimized set of child states | no member | symbolic Cartesian regions of the alphabets |
 //! | identity, projection | the child's | the child's | the child's moves, relabelled |
 //! | prefix closure | the child's | it reaches an accepting one (`prefixes`) | the child's moves |
-//! | subset (`combinations`) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
+//! | subset (`combinations`, a union of live-deterministic branches) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
 //!
 //! # Successors
 //!
@@ -47,12 +49,12 @@
 //! # Subsumption
 //!
 //! `s ⊑ t` implies that `s` accepts a subset of what `t` accepts (`subsumption`). Leaves use their maximal
-//! direct simulation (the `simulation` module), products compare componentwise, and complement sets
-//! `S ⊑ T` when every member of `T` is below a member of `S`. Complement sets drop the members below another
-//! member. Each node keeps the results it computed (`memo`), except a complement over a leaf, which compares
-//! sets through the closures of the transposed simulation (`closure`). The root keeps an antichain of the
-//! macrostates explored, grouped by the shape of the root so that a new macrostate is compared only with those
-//! it can be below.
+//! direct simulation (the `simulation` module), products compare componentwise, complement sets `S ⊑ T` when every
+//! member of `T` is below a member of `S`, and subset sets `S ⊑ T` when every member of `S` is below a member of `T`
+//! in its branch. Complement sets drop the members below another member. Each node keeps the results it computed
+//! (`memo`), except a complement over a leaf, which compares sets through the closures of the transposed simulation
+//! (`closure`). The root keeps an antichain of the macrostates explored, grouped by the shape of the root so that a
+//! new macrostate is compared only with those it can be below.
 //!
 //! # Initial macrostates
 //!
@@ -461,7 +463,7 @@ impl<'f> Engine<'f> {
 
 		let (leaf, cached) = match hit {
 			Some(leaf) => (leaf, true),
-			None => match self.explore(child, options.max_states)? {
+			None => match self.explore(child, self.explicit_budget(child, options.max_states))? {
 				Explored::Done(raw) => {
 					// The reduction reads the clock as the exploration does, so a limit stops it too.
 					let budget = &mut self.budget;
@@ -553,6 +555,29 @@ impl<'f> Engine<'f> {
 		}
 
 		signature
+	}
+
+	/// The most states that exploring `child` for an explicit node may reach.
+	fn explicit_budget(&self, child: ExecId, max_states: Option<usize>) -> Option<usize> {
+		let max = max_states?;
+		let mut stack = vec![child];
+		let mut seen = FxHashSet::from_iter([child]);
+
+		// A subset node below makes the exploration a subset construction already.
+		while let Some(node) = stack.pop() {
+			let op = &self.exec.nodes[node].op;
+			if matches!(op, Op::Subset(_)) {
+				return Some(max.saturating_mul(DETERMINIZE_FACTOR));
+			}
+
+			for next in op.children() {
+				if seen.insert(next) {
+					stack.push(next);
+				}
+			}
+		}
+
+		Some(max)
 	}
 
 	/// Visits every macrostate of `node` reachable from its initial ones.
