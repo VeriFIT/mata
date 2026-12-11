@@ -189,7 +189,11 @@ static Nft product_impl(
 		const auto dont_care_symbol_post_it = dont_care_state_post.find(DONT_CARE);
 		if (dont_care_symbol_post_it == dont_care_state_post.end()) { return; }
 		for (const auto& specific_symbol_post : specific_state_post) {
-			if (!dont_care_matches_epsilon && specific_symbol_post.symbol == EPSILON) { continue; }
+			// The classic two-pointer merge already handles DONT_CARE with DONT_CARE.
+			if (specific_symbol_post.symbol == DONT_CARE ||
+				(!dont_care_matches_epsilon && specific_symbol_post.symbol == EPSILON)) {
+				continue;
+			}
 			if (pending_symbol_restrictions && pending_symbol.has_value()) {
 				// A side mid-way through a DONT_CARE jump continues on its DONT_CARE transitions, which match any
 				//  symbol of the other side. The waiting side is the one behind, on the lower level of the round.
@@ -270,17 +274,14 @@ static Nft product_impl(
 			utils::sort_and_rmdupl(product_targets);
 			if (product_targets.empty()) { continue; }
 			StatePost& product_state_post{product.delta.mutable_state_post(product_source)};
-			const auto product_state_post_find_it = product_state_post.find(specific_symbol_post.symbol);
+			const Symbol symbol{specific_symbol_post.symbol};
+			if (product_state_post.empty() || product_state_post.back().symbol < symbol) {
+				product_state_post.emplace_back(symbol, std::span<const State>{product_targets});
+				continue;
+			}
+			const auto product_state_post_find_it = product_state_post.find(symbol);
 			if (product_state_post_find_it == product_state_post.end()) {
-				// Only a missing symbol pays for the temporary post; on a hit, insert from the span instead.
-				SymbolPost product_symbol_post{specific_symbol_post.symbol, std::span<const State>{product_targets}};
-				if (product_state_post.empty() || product_state_post.back().symbol < product_symbol_post.symbol) {
-					// Optimization: If the new symbol is greater than the last one, we can simply push it back.
-					product_state_post.push_back(std::move(product_symbol_post));
-				} else {
-					// Otherwise, we need to insert it in the correct position to keep the order.
-					product_state_post.insert(std::move(product_symbol_post));
-				}
+				product_state_post.insert(SymbolPost{symbol, std::span<const State>{product_targets}});
 			} else {
 				// Every incoming target follows the ones stored so far (they may be older product states read back
 				//  from product_storage, not just newly created ones), so the merge appends them in order. Reserve the
