@@ -967,8 +967,7 @@ Nfa mata::nfa::somewhat_simple_revert(const Nfa& aut) { return revert(aut); }
 
 bool mata::nfa::Nfa::is_deterministic() const {
 	if (initial.size() != 1) { return false; }
-	if (delta.empty()) { return true; }
-
+	// No delta.empty() short cut: a stored zero-target symbol post counts no transition, yet is not deterministic.
 	const size_t aut_size{num_of_states()};
 	for (State i = 0; i < aut_size; ++i) {
 		for (const auto& symbol_post : delta[i]) {
@@ -2576,6 +2575,99 @@ std::optional<mata::Word> Nfa::get_word_from_complement(const Alphabet* alphabet
 	return nfa_complete.get_word(std::nullopt);
 }
 
+namespace {
+
+/**
+ * @brief Language difference of two deterministic automata: a scalar kernel of mata::nfa::lang_difference().
+ *
+ * Every subset is a singleton and the excluded side's implicit sink of its completion is the missing successor, so
+ *  no set is hashed: macrostates are keyed on pairs of scalar states. The traversal and the numbering of the
+ *  macrostates reproduce lang_difference() exactly (stack worklist, macrostates numbered by the growing delta at
+ *  discovery in symbol order), and @p macrostate_discover is called with singleton sets in the same sequence.
+ */
+Nfa lang_difference_dfa(
+	const Nfa& nfa_included,
+	const Nfa& nfa_excluded,
+	const std::optional<
+		std::function<bool(const Nfa&, const Nfa&, const StateSet&, const StateSet&, const State, const Nfa&)>>
+		macrostate_discover
+) {
+	using MacrostateKey = std::pair<State, State>;
+	// The implicit sink of the excluded side's completion: no excluded successor over the symbol.
+	constexpr State excluded_sink{Limits::max_state};
+
+	Nfa nfa_lang_difference{};
+	std::unordered_map<MacrostateKey, State, mata::utils::PairHash<State, State>> macrostate_map{};
+	struct Macrostate {
+		State included;
+		State excluded;
+		State macrostate;
+	};
+	std::vector<Macrostate> worklist{};
+
+	const State included_initial{*nfa_included.initial.begin()};
+	const State excluded_initial{*nfa_excluded.initial.begin()};
+	const State new_initial{nfa_lang_difference.add_state()};
+	nfa_lang_difference.initial.insert(new_initial);
+	if (nfa_included.final.contains(included_initial) && !nfa_excluded.final.contains(excluded_initial)) {
+		nfa_lang_difference.final.insert(new_initial);
+	}
+	macrostate_map.emplace(std::make_pair(included_initial, excluded_initial), new_initial);
+	worklist.push_back({included_initial, excluded_initial, new_initial});
+	if (macrostate_discover.has_value() && !(*macrostate_discover)(
+											   nfa_included, nfa_excluded, StateSet{included_initial},
+											   StateSet{excluded_initial}, new_initial, nfa_lang_difference
+										   )) {
+		return nfa_lang_difference;
+	}
+
+	while (!worklist.empty()) {
+		const auto [included_state, excluded_state, macrostate]{worklist.back()};
+		worklist.pop_back();
+		const StatePost& included_post{nfa_included.delta[included_state]};
+		const StatePost& excluded_post{nfa_excluded.delta[excluded_state]};
+
+		// Both posts are sorted by symbol: a two-pointer walk emits one move per included symbol, to the excluded
+		//  successor or to the implicit sink when the excluded side has none.
+		auto included_symbol_post{included_post.begin()};
+		auto excluded_symbol_post{excluded_post.begin()};
+		while (included_symbol_post != included_post.end()) {
+			const Symbol symbol{included_symbol_post->symbol};
+			while (excluded_symbol_post != excluded_post.end() && excluded_symbol_post->symbol < symbol) {
+				++excluded_symbol_post;
+			}
+			const bool excluded_advances{
+				excluded_symbol_post != excluded_post.end() && excluded_symbol_post->symbol == symbol
+			};
+			const State included_target{included_symbol_post->targets.front()};
+			const State excluded_target{excluded_advances ? excluded_symbol_post->targets.front() : excluded_sink};
+			const auto [target_macrostate_it, macrostate_inserted]{macrostate_map.emplace(
+				std::make_pair(included_target, excluded_target), nfa_lang_difference.num_of_states()
+			)};
+			const State target_macrostate{target_macrostate_it->second};
+			nfa_lang_difference.delta.add(macrostate, symbol, target_macrostate);
+			if (macrostate_inserted) {
+				if (nfa_included.final.contains(included_target) &&
+					(excluded_target == excluded_sink || !nfa_excluded.final.contains(excluded_target))) {
+					nfa_lang_difference.final.insert(target_macrostate);
+				}
+				if (macrostate_discover.has_value() && !(*macrostate_discover)(
+														   nfa_included, nfa_excluded, StateSet{included_target},
+														   excluded_advances ? StateSet{excluded_target} : StateSet{},
+														   target_macrostate, nfa_lang_difference
+													   )) {
+					return nfa_lang_difference;
+				}
+				worklist.push_back({included_target, excluded_target, target_macrostate});
+			}
+			++included_symbol_post;
+			if (excluded_advances) { ++excluded_symbol_post; }
+		}
+	}
+	return nfa_lang_difference;
+}
+} // namespace
+
 Nfa mata::nfa::lang_difference(
 	const Nfa& nfa_included,
 	const Nfa& nfa_excluded,
@@ -2583,6 +2675,10 @@ Nfa mata::nfa::lang_difference(
 		std::function<bool(const Nfa&, const Nfa&, const StateSet&, const StateSet&, const State, const Nfa&)>>
 		macrostate_discover
 ) {
+	if (nfa_included.is_deterministic() && nfa_excluded.is_deterministic()) {
+		return lang_difference_dfa(nfa_included, nfa_excluded, macrostate_discover);
+	}
+
 	std::unordered_set<StateSet> subset_set_included{};
 	std::unordered_set<StateSet> subset_set_excluded{};
 	using SubsetMacrostatePair =

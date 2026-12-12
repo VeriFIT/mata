@@ -8442,3 +8442,89 @@ TEST_CASE("mata::nfa::Nfa::print_to_dot() prints the edges of a state in ascendi
 		std::vector<std::string>{"1 -> 1 [label=\"0\"];", "1 -> 2 [label=\"0\"];", "1 -> 14 [label=\"0\"];"}
 	);
 }
+
+namespace {
+
+Nfa make_random_dfa_for_lang_difference(std::mt19937& rng, size_t num_of_states, size_t num_of_symbols) {
+	Nfa dfa{};
+	dfa.add_state(static_cast<State>(num_of_states - 1));
+	dfa.initial = {0};
+	std::uniform_int_distribution<State> target_dist(0, static_cast<State>(num_of_states) - 1);
+	std::uniform_real_distribution<> presence_dist(0.0, 1.0);
+	for (State state = 0; state < num_of_states; ++state) {
+		for (Symbol symbol = 0; symbol < num_of_symbols; ++symbol) {
+			if (presence_dist(rng) < 0.5) { dfa.delta.add(state, symbol, target_dist(rng)); }
+		}
+	}
+	dfa.final = {target_dist(rng)};
+	return dfa;
+}
+
+} // namespace
+
+TEST_CASE("mata::nfa::lang_difference() on random DFAs agrees with the generic subset construction") {
+	std::mt19937 rng(1'234);
+	for (size_t round = 0; round < 50; ++round) {
+		const size_t included_states{6 + (round % 6) * 3};
+		const size_t excluded_states{6 + ((round + 2) % 6) * 3};
+		const size_t num_of_symbols{2 + (round % 3)};
+
+		Nfa included{make_random_dfa_for_lang_difference(rng, included_states, num_of_symbols)};
+		Nfa excluded{make_random_dfa_for_lang_difference(rng, excluded_states, num_of_symbols)};
+		CAPTURE(round, included_states, excluded_states, num_of_symbols);
+
+		const Nfa kernel_result{lang_difference(included, excluded)};
+
+		// Force the generic path by duplicating each initial state with a copy of its delta.
+		Nfa included_generic{included};
+		Nfa excluded_generic{excluded};
+		const State included_extra{included_generic.add_state()};
+		const State excluded_extra{excluded_generic.add_state()};
+		included_generic.initial.insert(included_extra);
+		excluded_generic.initial.insert(excluded_extra);
+		const StatePost& included_post{included.delta[*included.initial.begin()]};
+		for (const auto& symbol_post : included_post) {
+			for (const State target : symbol_post.targets) {
+				included_generic.delta.add(included_extra, symbol_post.symbol, target);
+			}
+		}
+		const StatePost& excluded_post{excluded.delta[*excluded.initial.begin()]};
+		for (const auto& symbol_post : excluded_post) {
+			for (const State target : symbol_post.targets) {
+				excluded_generic.delta.add(excluded_extra, symbol_post.symbol, target);
+			}
+		}
+		const Nfa generic_result{lang_difference(included_generic, excluded_generic)};
+
+		CHECK(are_equivalent(kernel_result, generic_result));
+		CHECK(are_equivalent(generic_result, kernel_result));
+	}
+
+	SECTION("get_word_from_lang_difference() early-stops on DFAs") {
+		for (size_t round = 0; round < 20; ++round) {
+			Nfa included{make_random_dfa_for_lang_difference(rng, 10 + (round % 5), 2)};
+			Nfa excluded{make_random_dfa_for_lang_difference(rng, 10 + ((round + 1) % 5), 2)};
+			const std::optional<mata::Word> witness{get_word_from_lang_difference(included, excluded)};
+			if (witness.has_value()) {
+				CHECK(included.is_in_lang(mata::Run{witness.value()}));
+				CHECK(!excluded.is_in_lang(mata::Run{witness.value()}));
+			} else {
+				CHECK(lang_difference(included, excluded).is_lang_empty());
+			}
+		}
+	}
+}
+
+TEST_CASE("mata::nfa::lang_difference() with a zero-target symbol post and no transitions") {
+	Nfa included{};
+	included.initial.insert(0);
+	included.final.insert(1);
+	included.delta.add(0, 'a', 1);
+	Nfa excluded{};
+	excluded.initial.insert(0);
+	// Stored, but no transition: the excluded side has no successor over 'a'.
+	excluded.delta.mutable_state_post(0).push_back(SymbolPost{'a'});
+	CHECK(!excluded.is_deterministic());
+	const Nfa result{lang_difference(included, excluded)};
+	CHECK(result.is_in_lang(mata::Run{{'a'}}));
+}

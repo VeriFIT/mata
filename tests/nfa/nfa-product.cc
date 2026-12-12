@@ -2,6 +2,7 @@
  */
 
 #include <functional>
+#include <random>
 #include <unordered_set>
 
 #include <catch2/catch_test_macros.hpp>
@@ -528,4 +529,79 @@ TEST_CASE("mata::nfa::algorithms::product() takes a named final-state predicate 
 	const Nfa result{algorithms::product(lhs, rhs, both_final)};
 	CHECK(result.is_in_lang(Run{{'a'}, {}}));
 	CHECK(!result.is_in_lang(Run{{}, {}}));
+}
+
+namespace {
+
+/// Adds one unreachable state with a two-target post, forcing the generic (non-kernel) product path while leaving
+///  the reachable part of the product untouched.
+Nfa with_unreachable_duplicate_state(const Nfa& automaton) {
+	Nfa result{automaton};
+	const State extra{result.add_state()};
+	// The symbol to use: the alphabet symbol of the first post anywhere in the delta, or 0 when the DFA is empty.
+	std::optional<mata::Symbol> some_symbol{};
+	for (State state = 0; state < result.num_of_states() && !some_symbol.has_value(); ++state) {
+		if (const StatePost& state_post{result.delta.state_post(state)}; !state_post.empty()) {
+			some_symbol = state_post.begin()->symbol;
+		}
+	}
+	const mata::Symbol symbol_to_use{some_symbol.value_or(0)};
+	const State target_a{static_cast<State>((extra + 1) % result.num_of_states())};
+	const State target_b{static_cast<State>((extra + 2) % result.num_of_states())};
+	result.delta.add(extra, symbol_to_use, target_a);
+	result.delta.add(extra, symbol_to_use, target_b);
+	return result;
+}
+
+Nfa make_random_dfa(std::mt19937& rng, size_t num_of_states, size_t num_of_symbols) {
+	Nfa dfa{};
+	dfa.add_state(static_cast<State>(num_of_states - 1));
+	dfa.initial = {0};
+	std::uniform_int_distribution<State> target_dist(0, static_cast<State>(num_of_states) - 1);
+	std::uniform_real_distribution<> presence_dist(0.0, 1.0);
+	for (State state = 0; state < num_of_states; ++state) {
+		for (mata::Symbol symbol = 0; symbol < num_of_symbols; ++symbol) {
+			if (presence_dist(rng) < 0.5) { dfa.delta.add(state, symbol, target_dist(rng)); }
+		}
+	}
+	dfa.final = {target_dist(rng)};
+	return dfa;
+}
+
+} // namespace
+
+TEST_CASE("mata::nfa::intersection() on random DFAs agrees with the generic product") {
+	std::mt19937 rng(42);
+	for (size_t round = 0; round < 50; ++round) {
+		const size_t lhs_states{8 + (round % 8) * 4};
+		const size_t rhs_states{8 + ((round + 3) % 8) * 4};
+		const size_t num_of_symbols{2 + (round % 3)};
+
+		Nfa lhs{make_random_dfa(rng, lhs_states, num_of_symbols)};
+		Nfa rhs{make_random_dfa(rng, rhs_states, num_of_symbols)};
+		Nfa lhs_generic{with_unreachable_duplicate_state(lhs)};
+		Nfa rhs_generic{with_unreachable_duplicate_state(rhs)};
+
+		CAPTURE(round, lhs_states, rhs_states, num_of_symbols);
+
+		const Nfa kernel_result{intersection(lhs, rhs)};
+		const Nfa generic_result{intersection(lhs_generic, rhs_generic)};
+
+		CHECK(are_equivalent(kernel_result, generic_result));
+		CHECK(are_equivalent(generic_result, kernel_result));
+
+		std::unordered_map<std::pair<State, State>, State, mata::utils::PairHash<State, State>> product_map{};
+		const Nfa kernel_result_mapped{intersection(lhs, rhs, EPSILON, &product_map)};
+		CHECK(kernel_result_mapped.num_of_states() == kernel_result.num_of_states());
+		CHECK(product_map.size() == kernel_result_mapped.num_of_states());
+	}
+
+	SECTION("DFA crossed with a non-deterministic operand falls back to the generic product") {
+		Nfa dfa{make_random_dfa(rng, 8, 2)};
+		Nfa nfa{};
+		FILL_WITH_AUT_B(nfa);
+		const Nfa result_dfa_nfa{intersection(dfa, nfa)};
+		const Nfa result_nfa_dfa{intersection(nfa, dfa)};
+		CHECK(are_equivalent(result_dfa_nfa, result_nfa_dfa));
+	}
 }
