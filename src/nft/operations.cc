@@ -698,29 +698,9 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 
 	// Only states that are useful in the input can survive projection and the final trim. The construction below
 	//  visits only states reachable from the initial ones, so of usefulness it needs only to reach a final state.
-	BoolVector original_useful_states(nft.num_of_states(), false);
-	{
-		const size_t num_of_states{nft.num_of_states()};
-		const auto predecessors{mata::internal::build_predecessor_index(nft.delta, num_of_states)};
-		std::vector<State> worklist{};
-		for (const State state : nft.final) {
-			if (state < num_of_states && !original_useful_states[state]) {
-				original_useful_states[state] = true;
-				worklist.push_back(state);
-			}
-		}
-		while (!worklist.empty()) {
-			const State state{worklist.back()};
-			worklist.pop_back();
-			for (size_t index{predecessors.offsets[state]}; index < predecessors.offsets[state + 1]; ++index) {
-				const State predecessor{predecessors.sources[index]};
-				if (!original_useful_states[predecessor]) {
-					original_useful_states[predecessor] = true;
-					worklist.push_back(predecessor);
-				}
-			}
-		}
-	}
+	const BoolVector original_useful_states{mata::internal::backward_reachable(
+		mata::internal::build_predecessor_index(nft.delta, nft.num_of_states()), nft.final
+	)};
 	const auto is_original_useful = [&](const State state) {
 		return state < original_useful_states.size() && original_useful_states[state];
 	};

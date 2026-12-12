@@ -37,6 +37,11 @@
 #include "mata/utils/utils.hh"
 
 namespace mata {
+namespace internal {
+template <typename D> class AnalysisContext;
+template <typename D> class GraphIndex;
+} // namespace internal
+
 namespace posts {
 /**
  * @brief The keyed writes and lookup of a relation: one member each, at every arity.
@@ -255,7 +260,8 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		std::vector<PostType> state_posts{other.state_posts_};
 		state_posts_ = std::move(state_posts);
 		copy_count_from(other);
-		copy_epoch_from(other);
+		// External indexes follow this object's lifetime, not the assigned relation's epoch.
+		mutation_epoch_.fetch_add(1, std::memory_order_relaxed);
 		cached_used_keys_.reset();
 		cached_deterministic_targets_.reset();
 		return *this;
@@ -265,7 +271,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		if (this == &other) { return *this; }
 		state_posts_ = std::move(other.state_posts_);
 		copy_count_from(other);
-		copy_epoch_from(other);
+		mutation_epoch_.fetch_add(1, std::memory_order_relaxed);
 		cached_used_keys_.reset();
 		cached_deterministic_targets_.reset();
 		other.clear();
@@ -810,6 +816,8 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	mutable std::atomic<bool> count_dirty_{false};
 	/// The builder installs finished posts directly; @see DeltaBuilder.
 	template <typename D> friend class DeltaBuilder;
+	template <typename D> friend class mata::internal::AnalysisContext;
+	template <typename D> friend class mata::internal::GraphIndex;
 }; // class mata::posts::DeltaBase.
 
 /**

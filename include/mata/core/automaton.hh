@@ -132,7 +132,7 @@ template <DeltaLike D> class AutomatonBase {
 	StateSet get_terminating_states() const; ///< Answered by a backward search over predecessor lists.
 
 	/**
-	 * @brief Get the useful states using a modified Tarjan's algorithm.
+	 * @brief Get the useful states by forward and backward reachability.
 	 *
 	 * A state is useful if it is reachable from an initial state and can reach a final state.
 	 *
@@ -274,6 +274,8 @@ template <DeltaLike D> class AutomatonBase {
 #endif
 
   private:
+	template <typename> friend class internal::AnalysisContext;
+
 	/// Bool array indexed by state: a byte per state, faster to test and set than the bits of @c std::vector<bool>.
 	using StateBoolArray = BoolVector;
 

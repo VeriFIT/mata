@@ -159,25 +159,7 @@ Nft& Nft::trim_reachable(StateRenaming* state_renaming) & {
 	const size_t num_of_states{this->num_of_states()};
 	MATA_ASSERT(get_reachable_states().size() == num_of_states, "trim_reachable(): every state must be reachable");
 	const auto predecessors{mata::internal::build_predecessor_index(delta, num_of_states)};
-	BoolVector useful_states(num_of_states, false);
-	std::vector<State> worklist{};
-	for (const State state : final) {
-		if (state < num_of_states && !useful_states[state]) {
-			useful_states[state] = true;
-			worklist.push_back(state);
-		}
-	}
-	while (!worklist.empty()) {
-		const State state{worklist.back()};
-		worklist.pop_back();
-		for (size_t index{predecessors.offsets[state]}; index < predecessors.offsets[state + 1]; ++index) {
-			const State predecessor{predecessors.sources[index]};
-			if (!useful_states[predecessor]) {
-				useful_states[predecessor] = true;
-				worklist.push_back(predecessor);
-			}
-		}
-	}
+	const BoolVector useful_states{mata::internal::backward_reachable(predecessors, final)};
 	return remove_useless_states(useful_states, state_renaming);
 }
 

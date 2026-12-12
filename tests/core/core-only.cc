@@ -11,6 +11,7 @@
 #include "mata/core/concepts.hh"
 #include "mata/core/cursor.hh"
 #include "mata/core/delta.hh"
+#include "mata/core/graph-index.hh"
 #include "mata/core/moves.hh"
 #include "mata/core/post.hh"
 #include "mata/core/tarjan.hh"

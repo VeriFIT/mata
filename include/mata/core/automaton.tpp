@@ -6,6 +6,7 @@
 #define MATA_CORE_AUTOMATON_TPP_
 
 #include <algorithm>
+#include <chrono>
 #include <deque>
 #include <iterator>
 #include <limits>
@@ -13,6 +14,7 @@
 #include <span>
 #include <utility>
 
+#include "mata/core/graph-index.hh"
 #include "mata/core/tarjan.hh"
 #include "mata/utils/assert.hh"
 #include "mata/utils/ord-vector.hh"
@@ -103,67 +105,6 @@ typename AutomatonBase<D>::StateBoolArray AutomatonBase<D>::reachable_states_(
 	return StateBoolArray{std::move(reachable)};
 }
 
-namespace internal {
-/**
- * @brief Label-free predecessor lists of a relation in the CSR (compressed sparse row) layout.
- *
- * The predecessors of a state @c target are the slice `sources[offsets[target]..offsets[target + 1])`. Keys are
- *  not stored: the backward traversals using the index only ask which states can reach a given state.
- */
-template <typename State> struct PredecessorIndex {
-	/// Start of the predecessor slice of each state; one element longer than the number of indexed states.
-	///  The values count edges, which can exceed what a @c State holds, so this has to be @c size_t.
-	std::vector<size_t> offsets{};
-	/// Sources of all indexed transitions, grouped by their target state.
-	std::vector<State> sources{};
-};
-
-/**
- * @brief Build the predecessor index of @p delta over @p num_of_states states.
- *
- * Only transitions leaving a state selected by @p source_filter are indexed (all of them without a filter); the others
- *  are skipped both when counting and when filling, so the index costs exactly one entry per kept transition.
- *
- * @param[in] delta Transition relation to index. All its target states have to be smaller than @p num_of_states.
- * @param[in] num_of_states Number of states to index.
- * @param[in] source_filter Bool array selecting the sources whose outgoing transitions are indexed.
- */
-template <DeltaLike D>
-PredecessorIndex<typename D::State> build_predecessor_index(
-	const D& delta, const size_t num_of_states, const BoolVector* const source_filter = nullptr
-) {
-	using State = typename D::State;
-	using Target = typename D::Target;
-	PredecessorIndex<State> index{};
-	index.offsets.assign(num_of_states + 1, 0);
-	const size_t num_of_delta_states{std::min(num_of_states, static_cast<size_t>(delta.num_of_states()))};
-	const auto kept = [&](const State source) { return source_filter == nullptr || (*source_filter)[source]; };
-
-	// Count the kept incoming transitions of each state in the offset of the following state.
-	for (State source{0}; source < num_of_delta_states; ++source) {
-		if (!kept(source)) { continue; }
-		delta.for_each_successor(source, [&](const Target& target) {
-			MATA_ASSERT(D::state_of(target) < num_of_states);
-			++index.offsets[D::state_of(target) + 1];
-		});
-	}
-	// Prefix sums turn the counts into the start of the predecessor slice of each state.
-	for (size_t state{0}; state < num_of_states; ++state) { index.offsets[state + 1] += index.offsets[state]; }
-
-	index.sources.resize(index.offsets.back());
-	std::vector<size_t> fill_cursors{index.offsets.begin(), std::prev(index.offsets.end())};
-	for (State source{0}; source < num_of_delta_states; ++source) {
-		if (!kept(source)) { continue; }
-		delta.for_each_successor(source, [&](const Target& target) {
-			index.sources[fill_cursors[D::state_of(target)]++] = source;
-		});
-	}
-	// Each slice has to be filled exactly up to the start of the next one.
-	MATA_ASSERT(std::ranges::equal(fill_cursors, std::span<const size_t>{index.offsets}.subspan(1)));
-	return index;
-}
-} // namespace internal.
-
 template <DeltaLike D>
 typename AutomatonBase<D>::StateSet
 	AutomatonBase<D>::get_reachable_states(const std::function<bool(State)>& filter) const {
@@ -177,16 +118,19 @@ typename AutomatonBase<D>::StateSet
 	return reachable_states;
 }
 
-template <DeltaLike D> typename AutomatonBase<D>::StateSet AutomatonBase<D>::get_terminating_states() const {
-	// States that can reach a final state, by a backward search over predecessors. Building the reverted automaton
-	//  first costs one sorted insert per transition, while the traversal only needs the predecessor lists.
-	const size_t num_of_states{this->num_of_states()};
-	const auto pred_index{internal::build_predecessor_index(delta, num_of_states)};
-
+namespace internal {
+/// A filtered index already omits unreachable sources. A shared, full index must check them during traversal.
+template <bool CheckSources = false, typename State>
+BoolVector backward_reachable(
+	const PredecessorIndex<State>& pred_index,
+	const utils::SparseSet<State>& final,
+	const BoolVector* const reachable = nullptr
+) {
+	const size_t num_of_states{pred_index.offsets.size() - 1};
 	BoolVector terminating(num_of_states, false);
 	std::vector<State> worklist{};
 	for (const State state : final) {
-		if (state < num_of_states && !terminating[state]) {
+		if (state < num_of_states && (!reachable || (*reachable)[state])) {
 			terminating[state] = true;
 			worklist.push_back(state);
 		}
@@ -194,20 +138,32 @@ template <DeltaLike D> typename AutomatonBase<D>::StateSet AutomatonBase<D>::get
 	while (!worklist.empty()) {
 		const State state{worklist.back()};
 		worklist.pop_back();
-		for (size_t i{pred_index.offsets[state]}; i < pred_index.offsets[state + 1]; ++i) {
-			const State predecessor{pred_index.sources[i]};
+		for (const State predecessor : pred_index.predecessors(state)) {
+			if constexpr (CheckSources) {
+				if (!(*reachable)[predecessor]) { continue; }
+			}
 			if (!terminating[predecessor]) {
 				terminating[predecessor] = true;
 				worklist.push_back(predecessor);
 			}
 		}
 	}
+	return terminating;
+}
 
-	StateSet result{};
-	for (State state{0}; state < num_of_states; ++state) {
+template <typename State>
+utils::OrdVector<State> terminating_states(const PredecessorIndex<State>& index, const utils::SparseSet<State>& final) {
+	const BoolVector terminating{backward_reachable(index, final)};
+	utils::OrdVector<State> result{};
+	for (State state{0}; state < terminating.size(); ++state) {
 		if (terminating[state]) { result.insert(state); }
 	}
 	return result;
+}
+} // namespace internal
+
+template <DeltaLike D> typename AutomatonBase<D>::StateSet AutomatonBase<D>::get_terminating_states() const {
+	return internal::terminating_states(internal::build_predecessor_index(delta, num_of_states()), final);
 }
 
 template <DeltaLike D> std::vector<typename AutomatonBase<D>::State> AutomatonBase<D>::distances_from_initial() const {
@@ -238,30 +194,34 @@ template <DeltaLike D> std::vector<typename AutomatonBase<D>::State> AutomatonBa
 	return distances;
 }
 
-template <DeltaLike D> std::vector<typename AutomatonBase<D>::State> AutomatonBase<D>::distances_to_final() const {
-	// A BFS from the final states over the predecessor lists, which is all the reverted automaton would be used for.
-	const size_t num_states{this->num_of_states()};
-	const auto pred_index{internal::build_predecessor_index(delta, num_states)};
-
+namespace internal {
+template <typename State>
+std::vector<State> distances_to_final(const PredecessorIndex<State>& pred_index, const utils::SparseSet<State>& final) {
+	const size_t num_states{pred_index.offsets.size() - 1};
 	constexpr State unreached{std::numeric_limits<State>::max()};
 	std::vector<State> distances(num_states + 1, unreached);
-	std::vector<State> queue;
-	queue.reserve(num_states);
+	// Each state enters the queue only once: the final set is unique and the first visit sets its distance.
+	const auto queue{std::make_unique_for_overwrite<State[]>(num_states)};
+	State* tail{queue.get()};
 	for (const State target_final : final) {
 		distances[target_final] = 0;
-		queue.push_back(target_final);
+		*tail++ = target_final;
 	}
-	for (size_t head{0}; head < queue.size(); ++head) {
-		const State target{queue[head]};
-		if (target >= num_states) { continue; }
-		for (size_t i{pred_index.offsets[target]}; i < pred_index.offsets[target + 1]; ++i) {
-			if (const State predecessor{pred_index.sources[i]}; distances[predecessor] == unreached) {
+	for (const State* head{queue.get()}; head != tail; ++head) {
+		const State target{*head};
+		for (const State predecessor : pred_index.predecessors(target)) {
+			if (distances[predecessor] == unreached) {
 				distances[predecessor] = distances[target] + 1;
-				queue.push_back(predecessor);
+				*tail++ = predecessor;
 			}
 		}
 	}
 	return distances;
+}
+} // namespace internal
+
+template <DeltaLike D> std::vector<typename AutomatonBase<D>::State> AutomatonBase<D>::distances_to_final() const {
+	return internal::distances_to_final(internal::build_predecessor_index(delta, num_of_states()), final);
 }
 
 /**
@@ -345,37 +305,71 @@ BoolVector AutomatonBase<D>::get_useful_states(
 
 	// Build predecessor index for forward-reachable states.
 	const auto pred_index{internal::build_predecessor_index(delta, num_of_states, &reachable)};
-
-	// Backward pass: BFS from final states over the predecessor index.
-	// Mark only the final states that are forward-reachable.
-	BoolVector useful(num_of_states, false);
-	std::vector<State> worklist{};
-	for (const State state : used_final_states) {
-		if (state < num_of_states && reachable[state]) {
-			worklist.push_back(state);
-			useful[state] = true;
-		}
-	}
-
-	// BFS backward over predecessors.
-	while (!worklist.empty()) {
-		const State state{worklist.back()};
-		worklist.pop_back();
-
-		// Iterate over predecessors of state.
-		const size_t pred_start{pred_index.offsets[state]};
-		const size_t pred_end{pred_index.offsets[state + 1]};
-		for (size_t pred_idx{pred_start}; pred_idx < pred_end; ++pred_idx) {
-			const State pred_state{pred_index.sources[pred_idx]};
-			if (!useful[pred_state]) {
-				useful[pred_state] = true;
-				worklist.push_back(pred_state);
-			}
-		}
-	}
-
-	return useful;
+	return internal::backward_reachable(pred_index, used_final_states, &reachable);
 }
+
+namespace internal {
+/// Pipeline-local views of one live automaton. Re-read initial and final states on every traversal;
+///  only the transition relation and state domain determine whether the index can be shared.
+template <typename D> class AnalysisContext {
+	using State = typename D::State;
+	using Clock = std::chrono::steady_clock;
+	const AutomatonBase<D>& aut_;
+	std::optional<GraphIndex<D>> index_{};
+	std::optional<uint64_t> epoch_{};
+	size_t states_{};
+	size_t reuse_count_{};
+	Clock::duration build_time_{};
+
+  public:
+	explicit AnalysisContext(const AutomatonBase<D>& aut) : aut_{aut} {}
+	AnalysisContext(const AutomatonBase<D>&&) = delete;
+	AnalysisContext(const AnalysisContext&) = delete;
+	AnalysisContext& operator=(const AnalysisContext&) = delete;
+
+	/// Borrow until the next mutation or context call. An outstanding mutable post can change without another
+	///  epoch bump, so never reuse or publish a snapshot while the transition count is dirty.
+	const GraphIndex<D>& graph(const GraphFeature features) {
+		const D& delta{aut_.delta};
+		const size_t n{aut_.num_of_states()};
+		const uint64_t epoch{delta.mutation_epoch()};
+		const bool dirty{delta.count_dirty_.load(std::memory_order_acquire)};
+		const bool valid{!dirty && epoch_ == epoch && states_ == n};
+		if (valid && index_->has(features)) {
+			++reuse_count_;
+			return *index_;
+		}
+		const auto start{Clock::now()};
+		if (valid) {
+			index_->extend(delta, n, features, nullptr);
+		} else {
+			epoch_.reset();
+			index_.emplace(delta, n, features);
+			states_ = n;
+			if (!dirty) { epoch_ = epoch; }
+		}
+		build_time_ += Clock::now() - start;
+		return *index_;
+	}
+
+	std::vector<State> distances_to_final() {
+		return internal::distances_to_final(graph(GraphFeature::Incoming).incoming(), aut_.final);
+	}
+
+	utils::OrdVector<State> get_terminating_states() {
+		return terminating_states(graph(GraphFeature::Incoming).incoming(), aut_.final);
+	}
+
+	BoolVector get_useful_states() {
+		const BoolVector reachable{aut_.reachable_states_(aut_.initial)};
+		return backward_reachable<true>(graph(GraphFeature::Incoming).incoming(), aut_.final, &reachable);
+	}
+
+	size_t reuse_count() const { return reuse_count_; }
+	size_t retained_bytes() const { return index_ ? index_->retained_bytes() : 0; }
+	Clock::duration build_time() const { return build_time_; }
+};
+} // namespace internal
 
 template <DeltaLike D> bool AutomatonBase<D>::find_accepting_path_(std::vector<State>& path) const {
 	// BFS over a vector queue, so the witness is still shortest in the number of transitions.
