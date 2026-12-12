@@ -750,24 +750,16 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 		if (levels_to_project.contains(lvl_old)) { lvl_sub++; }
 	}
 
-	// The closure of a projected state: the states useful in the input and reachable from it over transitions all
-	//  of whose levels are projected, expanding only projected states. A state that is not projected is its own
-	//  closure. Closures are computed lazily for the output-reachable sources only, into one flat buffer.
+	// A projected state's closure follows projected transitions through states that can reach a final state.
+	// Each reachable source is planned once, so reuse the storage after consuming its closure.
 	const size_t num_of_states_in_delta{nft.delta.num_of_states()};
 	constexpr size_t NO_INDEX{std::numeric_limits<size_t>::max()};
-	std::vector<size_t> closure_begin(num_of_states_in_delta, NO_INDEX);
-	std::vector<size_t> closure_end(num_of_states_in_delta, NO_INDEX);
 	std::vector<State> closure_states{};
 	std::vector<size_t> visited_in(num_of_states_in_delta, 0);
 	std::vector<State> closure_stack{};
 	size_t closure_mark{0};
-	auto ensure_closure = [&](const State source) -> std::span<const State> {
-		if (closure_begin[source] != NO_INDEX) {
-			return std::span<const State>{
-				closure_states.data() + closure_begin[source], closure_end[source] - closure_begin[source]
-			};
-		}
-		closure_begin[source] = closure_states.size();
+	auto get_projected_closure = [&](const State source) -> std::span<const State> {
+		closure_states.clear();
 		const size_t mark{++closure_mark};
 		visited_in[source] = mark;
 		closure_states.push_back(source);
@@ -787,10 +779,7 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 				}
 			}
 		}
-		closure_end[source] = closure_states.size();
-		return std::span<const State>{
-			closure_states.data() + closure_begin[source], closure_end[source] - closure_begin[source]
-		};
+		return closure_states;
 	};
 
 	// Plan and build only the states reachable in the output. Their moves are collected, sorted and deduplicated
@@ -847,7 +836,7 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 		}
 
 		const std::span<const State> closure_of_src{
-			is_projected_out(src_state) ? ensure_closure(src_state) : std::span<const State>{&src_state, 1}
+			is_projected_out(src_state) ? get_projected_closure(src_state) : std::span<const State>{&src_state, 1}
 		};
 		if (projected_moves_are_discarded && is_projected_out(src_state)) {
 			// Projected states contribute no moves when every nonzero level is projected.
