@@ -767,9 +767,7 @@ void reduce_as_params_say(Nfa& product, const mata::nfa::ParameterMap& params) {
 	const std::string& reduce_value = params.at("reduce");
 	if (reduce_value == "forward" || reduce_value == "bidirectional") { product = reduce(product); }
 	if (reduce_value == "backward" || reduce_value == "bidirectional") {
-		product = revert(product);
-		product = reduce(product);
-		product = revert(product);
+		product = reduce(product, nullptr, {{"algorithm", "simulation"}, {"direction", "backward"}});
 	}
 }
 

@@ -2074,7 +2074,18 @@ Nfa mata::nfa::reduce(const Nfa& aut, StateRenaming* state_renaming, const Param
 	}
 
 	const std::string& algorithm = params.at("algorithm");
-	if ("simulation" == algorithm) { return reduce(aut, state_renaming, ReductionAlgorithm::Simulation); }
+	if ("simulation" == algorithm) {
+		const std::string direction{haskey(params, "direction") ? params.at("direction") : "forward"};
+		if (direction != "forward" && direction != "backward") {
+			throw std::runtime_error(
+				std::string{__func__} + " received an unknown value of the \"direction\" key: " + direction
+			);
+		}
+		return reduce(
+			aut, state_renaming, ReductionAlgorithm::Simulation,
+			direction == "forward" ? ReductionDirection::Forward : ReductionDirection::Backward
+		);
+	}
 	if ("residual" == algorithm) {
 		// reduce type either 'after' or 'with' creation of residual automaton
 		if (!haskey(params, "type")) {
@@ -2846,8 +2857,10 @@ Nfa quotient_by(
 Nfa mata::nfa::algorithms::reduce_simulation(
 	const Nfa& aut, StateRenaming& state_renaming, const ReductionDirection direction
 ) {
-	if (direction != ReductionDirection::Forward) {
-		throw std::runtime_error(std::string{__func__} + " can only reduce by forward simulation (for now)");
+	// Backward simulation of `aut` is forward simulation of its reversal; both reversals keep the state numbers,
+	//  so the renaming of the forward quotient maps the original states as well.
+	if (direction == ReductionDirection::Backward) {
+		return revert(reduce_simulation(revert(aut), state_renaming, ReductionDirection::Forward));
 	}
 	const auto reduce_by_simulation = [](const Nfa& nfa, StateRenaming& renaming) {
 		// The simulation engine costs the product of the numbers of states and transitions even when it finds no

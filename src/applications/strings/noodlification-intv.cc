@@ -860,9 +860,7 @@ void reduce_as_params_say(NfaIntv& product, const ParameterMap& params) {
 	const std::string& reduce_value{params.at("reduce")};
 	if (reduce_value == "forward" || reduce_value == "bidirectional") { product = nfaintv::reduce(product); }
 	if (reduce_value == "backward" || reduce_value == "bidirectional") {
-		product = nfaintv::revert(product);
-		product = nfaintv::reduce(product);
-		product = nfaintv::revert(product);
+		product = nfaintv::reduce(product, nullptr, {{"algorithm", "simulation"}, {"direction", "backward"}});
 	}
 }
 

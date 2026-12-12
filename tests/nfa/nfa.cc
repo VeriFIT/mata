@@ -5644,6 +5644,35 @@ TEST_CASE("mata::nfa::reduce() with ReductionAlgorithm") {
 		CHECK(are_equivalent(reduced, aut));
 	}
 
+	SECTION("backward simulation") {
+		// Forward simulation of the reversal merges states 4 and 5, which forward simulation of `aut` keeps apart.
+		StateRenaming renaming;
+		const Nfa reduced{reduce(aut, &renaming, ReductionAlgorithm::Simulation, ReductionDirection::Backward)};
+		const Nfa expected{revert(reduce(revert(aut), nullptr, {{"algorithm", "simulation"}}))};
+		CHECK(reduced.is_identical(expected));
+		CHECK(are_equivalent(reduced, aut));
+		CHECK(renaming.size() == aut.num_of_states());
+		for (const auto& [original, reduced_state] : renaming) {
+			REQUIRE(original < aut.num_of_states());
+			CHECK(reduced_state < reduced.num_of_states());
+		}
+		CHECK(reduced.is_identical(reduce(aut, nullptr, {{"algorithm", "simulation"}, {"direction", "backward"}})));
+		StateRenaming plumbing_renaming;
+		Nfa plumbing_reduced;
+		plumbing::reduce(
+			&plumbing_reduced, aut, &plumbing_renaming, ReductionAlgorithm::Simulation, ReductionDirection::Backward
+		);
+		CHECK(plumbing_reduced.is_identical(reduced));
+		CHECK(plumbing_renaming == renaming);
+	}
+
+	SECTION("unknown simulation direction") {
+		CHECK_THROWS_WITH(
+			reduce(aut, nullptr, {{"algorithm", "simulation"}, {"direction", "sideways"}}),
+			Catch::Matchers::ContainsSubstring("received an unknown value of the \"direction\" key")
+		);
+	}
+
 	SECTION("residual") {
 		for (const auto& [algorithm, type] :
 			 {std::pair{ReductionAlgorithm::ResidualAfter, "after"},
