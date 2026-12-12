@@ -2543,7 +2543,8 @@ std::optional<Nft> compose_fast_with(
 		GeneratedStatesNormalizer{result, generated, result_jump_mode(lhs)}.run(project_out_sync_levels);
 	} else if (project_out_sync_levels) {
 		// TODO: Make trim on demand.
-		result.trim();
+		// The composition builds every state forward from the initial ones.
+		result.trim_reachable();
 	}
 
 	return result;

@@ -4506,6 +4506,27 @@ TEST_CASE("mata::nft::Nft::trim() bug") {
 	CHECK(are_equivalent(aut_copy.trim(), aut));
 }
 
+TEST_CASE("mata::nft::Nft::trim_reachable()") {
+	// Every state is reachable; 3 -c-> 4 leads to no final state, and 4 is not final.
+	Nft aut{Nft::with_levels(Levels{2, {0, 1, 0, 1, 0}}, 5, {0}, {2})};
+	aut.delta.add(0, 'a', 1);
+	aut.delta.add(1, 'b', 2);
+	aut.delta.add(2, 'a', 3);
+	aut.delta.add(0, 'c', 3);
+	aut.delta.add(3, 'c', 4);
+	aut.delta.add(3, 'd', 0);
+
+	Nft expected{aut};
+	StateRenaming expected_renaming{};
+	expected.trim(&expected_renaming);
+	StateRenaming renaming{};
+	aut.trim_reachable(&renaming);
+	CHECK(aut.num_of_states() == 4);
+	CHECK(aut.is_identical(expected));
+	CHECK(aut.levels == expected.levels);
+	CHECK(renaming == expected_renaming);
+}
+
 TEST_CASE("mata::nft::get_useful_states_tarjan") {
 	SECTION("Nft 1") {
 		Nft aut(5, {0}, {4});
