@@ -61,11 +61,14 @@ struct EpsilonComponents {
 EpsilonComponents find_epsilon_components(const Delta& delta, const Symbol epsilon) {
 	constexpr uint32_t unvisited{std::numeric_limits<uint32_t>::max()};
 	const size_t num_of_states{delta.num_of_states()};
-	std::vector<const Targets*> epsilon_targets(num_of_states, nullptr);
+	std::vector<const Targets*> epsilon_targets;
 	for (State state{0}; state < num_of_states; ++state) {
 		const Targets* const targets{delta[state].find(epsilon)};
-		if (targets != nullptr && !targets->empty()) { epsilon_targets[state] = targets; }
+		if (targets == nullptr || targets->empty()) { continue; }
+		if (epsilon_targets.empty()) { epsilon_targets.resize(num_of_states, nullptr); }
+		epsilon_targets[state] = targets;
 	}
+	if (epsilon_targets.empty()) { return {}; }
 
 	EpsilonComponents components;
 	components.component_of.assign(num_of_states, NO_COMPONENT);
@@ -468,6 +471,10 @@ void NfaIntv::remove_epsilon(const Symbol epsilon) {
 	// As mata::nfa::Nfa::remove_epsilon(): all states of an epsilon component have the same closure, whose post unites
 	//  the posts of its members and the closure posts of the components it reaches, which are written before it.
 	const EpsilonComponents components{find_epsilon_components(delta, epsilon)};
+	if (components.size() == 0) {
+		delta.shrink_to_used();
+		return;
+	}
 	BoolVector is_final(components.size(), false);
 	std::vector<uint32_t> merged_into(delta.num_of_states(), NO_COMPONENT);
 	IntervalPostBuilder builder;
