@@ -3,7 +3,7 @@ var classFastComposer =
     [ "FastComposer", "classFastComposer.html#a7c6d2ee7426d820bf758ccb9aefff13f", null ],
     [ "add_transition", "classFastComposer.html#a9b6d9498b89ee4eec00c24fe9d75635c", null ],
     [ "combine_targets", "classFastComposer.html#a7d21f4ee11dc991d9ccd744a0166a36a", null ],
-    [ "copy_transition", "classFastComposer.html#ac351eeed9961800fb3c90f08f898fc61", null ],
+    [ "copy_transition", "classFastComposer.html#a6a2dd752671b1ed483b6d7e1a8f4de28", null ],
     [ "create_epsilon_path", "classFastComposer.html#a5b758c6c2859364a5b4d83adbb679f96", null ],
     [ "create_epsilon_to", "classFastComposer.html#a4dc85222c199ddd93ad76894612a1d14", null ],
     [ "create_state", "classFastComposer.html#a1ef87f72718b66be9a2412ded6f74f6e", null ],
@@ -27,6 +27,7 @@ var classFastComposer =
     [ "rhs_moved_alone_storage_", "classFastComposer.html#a63454e3ac284a477c89ddd4a59c75eb5", null ],
     [ "rhs_sync_props_", "classFastComposer.html#a808249ac6260ed67348860c8e773fb8f", null ],
     [ "storage_", "classFastComposer.html#a11991167aeff5d4135bd64cce32c0417", null ],
+    [ "waiting_", "classFastComposer.html#a8056220f61394c5ecabd84ab52fdce8b", null ],
     [ "waiting_states_", "classFastComposer.html#a4c0dee8c465ebd66280d9c3a89e13700", null ],
     [ "worklist_", "classFastComposer.html#a0d0e25ef9834fe3af54e6ae99688dee3", null ]
 ];

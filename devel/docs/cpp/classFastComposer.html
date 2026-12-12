@@ -112,7 +112,7 @@ Private Member Functions</h2></td></tr>
 <tr class="memitem:a1ef87f72718b66be9a2412ded6f74f6e" id="r_a1ef87f72718b66be9a2412ded6f74f6e"><td class="memItemLeft">State&#160;</td><td class="memItemRight"><a class="el" href="#a1ef87f72718b66be9a2412ded6f74f6e">create_state</a> (const State first, const State second, const Level level, const bool first_is_lhs=true, const EpsilonFilterMode mode=EpsilonFilterMode::LhsMayMoveAlone)</td></tr>
 <tr class="memitem:a7d21f4ee11dc991d9ccd744a0166a36a" id="r_a7d21f4ee11dc991d9ccd744a0166a36a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7d21f4ee11dc991d9ccd744a0166a36a">combine_targets</a> (const State source, const State lhs_state, const State rhs_state, const Targets &amp;lhs_targets, const Targets &amp;rhs_targets, const Interval label, const bool reconnect, const bool vanish)</td></tr>
 <tr class="memitem:af54b62cbf10523424c9af6c30402d9ec" id="r_af54b62cbf10523424c9af6c30402d9ec"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af54b62cbf10523424c9af6c30402d9ec">synchronize</a> (const State source, const State lhs_state, const State rhs_state, const bool reconnect=false, const Interval reconnection_label=Interval{Limits::max_symbol})</td></tr>
-<tr class="memitem:ac351eeed9961800fb3c90f08f898fc61" id="r_ac351eeed9961800fb3c90f08f898fc61"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac351eeed9961800fb3c90f08f898fc61">copy_transition</a> (const State source, const State copy_state, const State stationary_state, const bool copy_is_lhs, const EpsilonFilterMode mode=EpsilonFilterMode::LhsMayMoveAlone, std::queue&lt; std::pair&lt; State, State &gt; &gt; *const waiting_worklist=nullptr)</td></tr>
+<tr class="memitem:a6a2dd752671b1ed483b6d7e1a8f4de28" id="r_a6a2dd752671b1ed483b6d7e1a8f4de28"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a6a2dd752671b1ed483b6d7e1a8f4de28">copy_transition</a> (const State source, const State copy_state, const State stationary_state, const bool copy_is_lhs, const EpsilonFilterMode mode=EpsilonFilterMode::LhsMayMoveAlone, std::vector&lt; std::pair&lt; State, State &gt; &gt; *const waiting_worklist=nullptr)</td></tr>
 <tr class="memitem:ad1895d78b7bbc95bb9f9a48f06bfc4ef" id="r_ad1895d78b7bbc95bb9f9a48f06bfc4ef"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad1895d78b7bbc95bb9f9a48f06bfc4ef">model_waiting</a> (const State root, const State waiting_root, const State running_root, const bool lhs_waiting, const EpsilonFilterMode mode)</td></tr>
 <tr class="memitem:ac7ade07f8cfae6872c468d526ac30374" id="r_ac7ade07f8cfae6872c468d526ac30374"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac7ade07f8cfae6872c468d526ac30374">process_fast_epsilon</a> (const State source, const State lhs_state, const State rhs_state, const EpsilonFilterMode mode, const bool lhs_has_silent, const bool lhs_stuck)</td></tr>
 <tr class="memitem:afc3eadb9c4b46b455a24661eecac28bf" id="r_afc3eadb9c4b46b455a24661eecac28bf"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#afc3eadb9c4b46b455a24661eecac28bf">expand</a> (const <a class="el" href="structCompositionKey.html">CompositionKey</a>&lt; UseFilter &gt; &amp;key)</td></tr>
@@ -131,6 +131,7 @@ Private Attributes</h2></td></tr>
 <tr class="memitem:a11991167aeff5d4135bd64cce32c0417" id="r_a11991167aeff5d4135bd64cce32c0417"><td class="memItemLeft">TwoDimensionalMap&lt; State, false &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a11991167aeff5d4135bd64cce32c0417">storage_</a></td></tr>
 <tr class="memitem:a63454e3ac284a477c89ddd4a59c75eb5" id="r_a63454e3ac284a477c89ddd4a59c75eb5"><td class="memItemLeft">std::optional&lt; TwoDimensionalMap&lt; State, false &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a63454e3ac284a477c89ddd4a59c75eb5">rhs_moved_alone_storage_</a> {}</td></tr>
 <tr class="memitem:a0d0e25ef9834fe3af54e6ae99688dee3" id="r_a0d0e25ef9834fe3af54e6ae99688dee3"><td class="memItemLeft">std::queue&lt; <a class="el" href="structCompositionKey.html">CompositionKey</a>&lt; UseFilter &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0d0e25ef9834fe3af54e6ae99688dee3">worklist_</a> {}</td></tr>
+<tr class="memitem:a8056220f61394c5ecabd84ab52fdce8b" id="r_a8056220f61394c5ecabd84ab52fdce8b"><td class="memItemLeft">std::vector&lt; std::pair&lt; State, State &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8056220f61394c5ecabd84ab52fdce8b">waiting_</a> {}</td></tr>
 <tr class="memitem:a4c0dee8c465ebd66280d9c3a89e13700" id="r_a4c0dee8c465ebd66280d9c3a89e13700"><td class="memItemLeft">std::unordered_map&lt; State, State &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4c0dee8c465ebd66280d9c3a89e13700">waiting_states_</a> {}</td></tr>
 <tr class="memitem:a7f8021df07af3d893d76de6f0c45a9fb" id="r_a7f8021df07af3d893d76de6f0c45a9fb"><td class="memItemLeft">std::vector&lt; std::vector&lt; std::pair&lt; Interval, State &gt; &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7f8021df07af3d893d76de6f0c45a9fb">posts_</a> {}</td></tr>
 <tr class="memitem:a738587eb81b4d2f95b77489bebcec1b0" id="r_a738587eb81b4d2f95b77489bebcec1b0"><td class="memItemLeft">State&#160;</td><td class="memItemRight"><a class="el" href="#a738587eb81b4d2f95b77489bebcec1b0">last_epsilon_path_end_</a> {Limits::max_state}</td></tr>
@@ -191,7 +192,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 
 <p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00228">228</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00679">lhs_</a>.</p>
+<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00678">lhs_</a>.</p>
 
 </div>
 </div>
@@ -295,12 +296,12 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 
 <p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00326">326</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00679">lhs_</a>, <a class="el" href="composition-fast_8hh_source.html#l00681">lhs_sync_props_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00680">rhs_</a>.</p>
+<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00678">lhs_</a>, <a class="el" href="composition-fast_8hh_source.html#l00680">lhs_sync_props_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00679">rhs_</a>.</p>
 
 </div>
 </div>
-<a id="ac351eeed9961800fb3c90f08f898fc61" name="ac351eeed9961800fb3c90f08f898fc61"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac351eeed9961800fb3c90f08f898fc61">&#9670;&#160;</a></span>copy_transition()</h2>
+<a id="a6a2dd752671b1ed483b6d7e1a8f4de28" name="a6a2dd752671b1ed483b6d7e1a8f4de28"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6a2dd752671b1ed483b6d7e1a8f4de28">&#9670;&#160;</a></span>copy_transition()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -338,7 +339,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::queue&lt; std::pair&lt; State, State &gt; &gt; *const</td>          <td class="paramname"><span class="paramname"><em>waiting_worklist</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+          <td class="paramtype">std::vector&lt; std::pair&lt; State, State &gt; &gt; *const</td>          <td class="paramname"><span class="paramname"><em>waiting_worklist</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -350,7 +351,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 
 <p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00425">425</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00681">lhs_sync_props_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00682">rhs_sync_props_</a>.</p>
+<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00680">lhs_sync_props_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00681">rhs_sync_props_</a>.</p>
 
 </div>
 </div>
@@ -466,7 +467,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 
 <p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00300">300</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00679">lhs_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00680">rhs_</a>.</p>
+<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00678">lhs_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00679">rhs_</a>.</p>
 
 </div>
 </div>
@@ -495,9 +496,9 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00621">621</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00620">620</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00679">lhs_</a>, <a class="el" href="composition-fast_8hh_source.html#l00681">lhs_sync_props_</a>, <a class="el" href="composition-fast_8hh_source.html#l00680">rhs_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00682">rhs_sync_props_</a>.</p>
+<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00678">lhs_</a>, <a class="el" href="composition-fast_8hh_source.html#l00680">lhs_sync_props_</a>, <a class="el" href="composition-fast_8hh_source.html#l00679">rhs_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00681">rhs_sync_props_</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00247">run()</a>.</p>
 
@@ -528,7 +529,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00669">669</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00668">668</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00247">run()</a>.</p>
 
@@ -580,7 +581,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 
 <p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00500">500</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00681">lhs_sync_props_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00682">rhs_sync_props_</a>.</p>
+<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00680">lhs_sync_props_</a>, and <a class="el" href="composition-fast_8hh_source.html#l00681">rhs_sync_props_</a>.</p>
 
 </div>
 </div>
@@ -633,9 +634,9 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00581">581</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00580">580</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00680">rhs_</a>.</p>
+<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00679">rhs_</a>.</p>
 
 </div>
 </div>
@@ -666,7 +667,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 
 <p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00247">247</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00621">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00669">finalize_posts()</a>.</p>
+<p class="reference">References <a class="el" href="composition-fast_8hh_source.html#l00620">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00668">finalize_posts()</a>.</p>
 
 </div>
 </div>
@@ -805,7 +806,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00692">692</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00693">693</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -831,9 +832,9 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00679">679</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00678">678</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00326">combine_targets()</a>, <a class="el" href="composition-fast_8hh_source.html#l00300">create_state()</a>, <a class="el" href="composition-fast_8hh_source.html#l00621">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00228">FastComposer()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00326">combine_targets()</a>, <a class="el" href="composition-fast_8hh_source.html#l00300">create_state()</a>, <a class="el" href="composition-fast_8hh_source.html#l00620">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00228">FastComposer()</a>.</p>
 
 </div>
 </div>
@@ -859,9 +860,9 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00681">681</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00680">680</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00326">combine_targets()</a>, <a class="el" href="composition-fast_8hh_source.html#l00425">copy_transition()</a>, <a class="el" href="composition-fast_8hh_source.html#l00621">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00500">model_waiting()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00326">combine_targets()</a>, <a class="el" href="composition-fast_8hh_source.html#l00425">copy_transition()</a>, <a class="el" href="composition-fast_8hh_source.html#l00620">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00500">model_waiting()</a>.</p>
 
 </div>
 </div>
@@ -887,7 +888,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00685">685</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00684">684</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -913,7 +914,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00684">684</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00683">683</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -939,7 +940,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00691">691</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00692">692</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -965,7 +966,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00683">683</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00682">682</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -991,7 +992,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00686">686</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00685">685</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -1017,9 +1018,9 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00680">680</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00679">679</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00326">combine_targets()</a>, <a class="el" href="composition-fast_8hh_source.html#l00300">create_state()</a>, <a class="el" href="composition-fast_8hh_source.html#l00621">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00581">process_fast_epsilon()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00326">combine_targets()</a>, <a class="el" href="composition-fast_8hh_source.html#l00300">create_state()</a>, <a class="el" href="composition-fast_8hh_source.html#l00620">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00580">process_fast_epsilon()</a>.</p>
 
 </div>
 </div>
@@ -1045,7 +1046,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00688">688</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00687">687</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -1071,9 +1072,9 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00682">682</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00681">681</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00425">copy_transition()</a>, <a class="el" href="composition-fast_8hh_source.html#l00621">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00500">model_waiting()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="composition-fast_8hh_source.html#l00425">copy_transition()</a>, <a class="el" href="composition-fast_8hh_source.html#l00620">expand()</a>, and <a class="el" href="composition-fast_8hh_source.html#l00500">model_waiting()</a>.</p>
 
 </div>
 </div>
@@ -1099,7 +1100,33 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00687">687</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00686">686</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+
+</div>
+</div>
+<a id="a8056220f61394c5ecabd84ab52fdce8b" name="a8056220f61394c5ecabd84ab52fdce8b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8056220f61394c5ecabd84ab52fdce8b">&#9670;&#160;</a></span>waiting_</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;bool UseFilter, typename Operand&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::pair&lt;State, State&gt; &gt; waiting_ {}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00690">690</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -1125,7 +1152,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00690">690</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00691">691</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -1151,7 +1178,7 @@ template&lt;bool UseFilter, typename Operand&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00689">689</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00688">688</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>

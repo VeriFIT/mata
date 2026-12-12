@@ -1,5 +1,6 @@
 var NAVTREEINDEX20 =
 {
+"contributing.html#new-features":[4,3],
 "contributing.html#pull-request-process":[4,4],
 "contributing.html#referencing-issues":[4,4,1],
 "contributing.html#testing":[4,5,4],
@@ -248,6 +249,5 @@ var NAVTREEINDEX20 =
 "namespacemata_1_1applications_1_1strings_1_1replace.html#ac46c2a8ea8961ee4dfe214162a34f261":[12,0,0,0,0,1,8],
 "namespacemata_1_1applications_1_1strings_1_1replace.html#aca4abc4fb3ea7e410a8ac6559f3481a9":[12,0,0,0,0,1,18],
 "namespacemata_1_1applications_1_1strings_1_1replace.html#adf2a435b61b0648eca48e1002c0e92c9":[12,0,0,0,0,1,17],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#ae8caee512cb5f36c4cba1024dd07c576":[12,0,0,0,0,1,11],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#af11a7d0cf168de7b870f323710ddb7b3":[12,0,0,0,0,1,10]
+"namespacemata_1_1applications_1_1strings_1_1replace.html#ae8caee512cb5f36c4cba1024dd07c576":[12,0,0,0,0,1,11]
 };

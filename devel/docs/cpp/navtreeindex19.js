@@ -1,5 +1,6 @@
 var NAVTREEINDEX19 =
 {
+"classmata_1_1utils_1_1SparseSet.html#ac1396d49d9ff9458d3eade1936677219":[14,0,0,9,5,22],
 "classmata_1_1utils_1_1SparseSet.html#ac1bcdf61aba8e4c15f0ed055ef86e503":[12,0,0,9,5,16],
 "classmata_1_1utils_1_1SparseSet.html#ac1bcdf61aba8e4c15f0ed055ef86e503":[14,0,0,9,5,16],
 "classmata_1_1utils_1_1SparseSet.html#ac8bb3912a3ce86b15842e79d0b421204":[12,0,0,9,5,13],
@@ -248,6 +249,5 @@ var NAVTREEINDEX19 =
 "contributing.html#for-maintainers":[4,7],
 "contributing.html#getting-help":[4,1],
 "contributing.html#getting-started":[4,0],
-"contributing.html#naming-conventions":[4,5,1],
-"contributing.html#new-features":[4,3]
+"contributing.html#naming-conventions":[4,5,1]
 };

@@ -1,5 +1,6 @@
 var NAVTREEINDEX22 =
 {
+"namespacemata_1_1nfaintv.html#af504cab2cddc38fe522c7e56b8550fe8":[12,0,0,4,20],
 "namespacemata_1_1nfaintv.html#af60171aa2cd3adf51d8675ff35b727b5":[12,0,0,4,37],
 "namespacemata_1_1nfaintv_1_1algorithms.html":[12,0,0,4,0],
 "namespacemata_1_1nfaintv_1_1algorithms.html#a083bbc5a61e096216dd913865ebe8b37":[12,0,0,4,0,7],
@@ -248,6 +249,5 @@ var NAVTREEINDEX22 =
 "namespacemata_1_1nftintv.html#a7ab819e148ca173289b95c321befc27e":[12,0,0,6,59],
 "namespacemata_1_1nftintv.html#a7b63caf3f4f5a97f2dde2fd81a600cee":[12,0,0,6,12],
 "namespacemata_1_1nftintv.html#a8076724689f68e654e0db5b9a5f93c53":[12,0,0,6,53],
-"namespacemata_1_1nftintv.html#a844a5a526f4b7925762ce7b3ddc419ed":[12,0,0,6,49],
-"namespacemata_1_1nftintv.html#a8683e38c954d28b2111345c1def3e2e7":[12,0,0,6,35]
+"namespacemata_1_1nftintv.html#a844a5a526f4b7925762ce7b3ddc419ed":[12,0,0,6,49]
 };

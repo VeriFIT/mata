@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"structmata_1_1internal_1_1TarjanNodeData.html#a8c9d4d5578050baf863b95443989238c":[12,0,0,2,1,4],
 "structmata_1_1internal_1_1TarjanNodeData.html#a8c9d4d5578050baf863b95443989238c":[14,0,0,2,1,4],
 "structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302":[12,0,0,2,1,6],
 "structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302":[14,0,0,2,1,6],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "structmata_1_1parser_1_1BodyToken.html#af0f5d2de7e09cf6e6b3a5e40f784dbab":[12,0,0,7,0,7],
 "structmata_1_1parser_1_1BodyToken.html#af0f5d2de7e09cf6e6b3a5e40f784dbab":[14,0,0,7,0,7],
 "structmata_1_1parser_1_1ExplicitToken.html":[12,0,0,7,5],
-"structmata_1_1parser_1_1ExplicitToken.html":[14,0,0,7,5],
-"structmata_1_1parser_1_1ExplicitToken.html#a9d1ca0934fbcd65975742949a31cc8a1":[12,0,0,7,5,0]
+"structmata_1_1parser_1_1ExplicitToken.html":[14,0,0,7,5]
 };

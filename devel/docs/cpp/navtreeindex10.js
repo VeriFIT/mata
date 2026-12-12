@@ -1,5 +1,6 @@
 var NAVTREEINDEX10 =
 {
+"classmata_1_1nft_1_1Nft.html#a0a941784e0c545323fea23a4226ee4ef":[14,0,0,5,2,117],
 "classmata_1_1nft_1_1Nft.html#a0b85b4fd8544ee67a560c02a901effd7":[12,0,0,5,4,99],
 "classmata_1_1nft_1_1Nft.html#a0b85b4fd8544ee67a560c02a901effd7":[14,0,0,5,2,99],
 "classmata_1_1nft_1_1Nft.html#a0c575391fe01c696ed20c021ef2cef38":[12,0,0,5,4,6],
@@ -248,6 +249,5 @@ var NAVTREEINDEX10 =
 "classmata_1_1nft_1_1Nft.html#adc1623593a7c26a793020d9c19cdaafc":[14,0,0,5,2,138],
 "classmata_1_1nft_1_1Nft.html#ae24dff3676cddbc543caf1c5c24dc184":[12,0,0,5,4,55],
 "classmata_1_1nft_1_1Nft.html#ae24dff3676cddbc543caf1c5c24dc184":[14,0,0,5,2,55],
-"classmata_1_1nft_1_1Nft.html#ae2762c4767afc98a714971a77bcd8957":[12,0,0,5,4,141],
-"classmata_1_1nft_1_1Nft.html#ae2762c4767afc98a714971a77bcd8957":[14,0,0,5,2,141]
+"classmata_1_1nft_1_1Nft.html#ae2762c4767afc98a714971a77bcd8957":[12,0,0,5,4,141]
 };

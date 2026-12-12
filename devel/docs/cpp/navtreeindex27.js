@@ -1,5 +1,6 @@
 var NAVTREEINDEX27 =
 {
+"structmata_1_1parser_1_1ExplicitToken.html#a9d1ca0934fbcd65975742949a31cc8a1":[12,0,0,7,5,0],
 "structmata_1_1parser_1_1ExplicitToken.html#a9d1ca0934fbcd65975742949a31cc8a1":[14,0,0,7,5,0],
 "structmata_1_1parser_1_1ExplicitToken.html#ab43737ecee6b757b4e5ed141055d8f2d":[12,0,0,7,5,1],
 "structmata_1_1parser_1_1ExplicitToken.html#ab43737ecee6b757b4e5ed141055d8f2d":[14,0,0,7,5,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX27 =
 "structmata_1_1utils_1_1DeltaAllocator.html#a8624c357688503acdbfedcc034242127":[12,0,0,9,0,5],
 "structmata_1_1utils_1_1DeltaAllocator.html#a8624c357688503acdbfedcc034242127":[14,0,0,9,0,5],
 "structmata_1_1utils_1_1DeltaAllocator.html#a9b7a1c333993934b1fe72db38976c222":[12,0,0,9,0,6],
-"structmata_1_1utils_1_1DeltaAllocator.html#a9b7a1c333993934b1fe72db38976c222":[14,0,0,9,0,6],
-"structmata_1_1utils_1_1DeltaAllocator.html#aad124ae267f126634fce16b2a59d46c1":[12,0,0,9,0,2]
+"structmata_1_1utils_1_1DeltaAllocator.html#a9b7a1c333993934b1fe72db38976c222":[14,0,0,9,0,6]
 };

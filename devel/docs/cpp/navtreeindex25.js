@@ -1,5 +1,6 @@
 var NAVTREEINDEX25 =
 {
+"structmata_1_1FormulaGraphEntry.html#a33da4fdd19e82c714a38a32bd2deca37":[12,0,0,21,0],
 "structmata_1_1FormulaGraphEntry.html#a33da4fdd19e82c714a38a32bd2deca37":[14,0,0,21,0],
 "structmata_1_1FormulaGraphEntry.html#a6832fe6050027018c5aa5e3455ae76af":[12,0,0,21,1],
 "structmata_1_1FormulaGraphEntry.html#a6832fe6050027018c5aa5e3455ae76af":[14,0,0,21,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX25 =
 "structmata_1_1internal_1_1TarjanNodeData.html#a71925737408e338032331c53f8ba03f5":[12,0,0,2,1,10],
 "structmata_1_1internal_1_1TarjanNodeData.html#a71925737408e338032331c53f8ba03f5":[14,0,0,2,1,10],
 "structmata_1_1internal_1_1TarjanNodeData.html#a7ef9ea8792e8492c11ab974b77c78440":[12,0,0,2,1,1],
-"structmata_1_1internal_1_1TarjanNodeData.html#a7ef9ea8792e8492c11ab974b77c78440":[14,0,0,2,1,1],
-"structmata_1_1internal_1_1TarjanNodeData.html#a8c9d4d5578050baf863b95443989238c":[12,0,0,2,1,4]
+"structmata_1_1internal_1_1TarjanNodeData.html#a7ef9ea8792e8492c11ab974b77c78440":[14,0,0,2,1,1]
 };
