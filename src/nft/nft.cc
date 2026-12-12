@@ -173,7 +173,9 @@ Nft& Nft::trim(StateRenaming* state_renaming) & {
 	return trim_impl(useful_states, state_renaming);
 }
 
-void Nft::remove_epsilon(const Symbol epsilon) { *this = nft::remove_epsilon(*this, epsilon); }
+void Nft::remove_epsilon(const Symbol epsilon) {
+	*this = internal::remove_epsilon_consuming(std::move(*this), epsilon);
+}
 
 std::string Nft::print_to_dot(
 	const bool decode_ascii_chars, const bool use_intervals, const int max_label_length, const Alphabet* alphabet

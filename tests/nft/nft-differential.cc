@@ -333,6 +333,9 @@ TEST_CASE("mata::nft differential: remove_epsilon() keeps the relation", "[diffe
 		INFO(describe(seed, nft));
 
 		const Nft result{remove_epsilon(nft)};
+		Nft in_place{nft};
+		in_place.remove_epsilon();
+		CHECK(in_place.is_identical(result));
 		CHECK(result.levels.num_of_levels == num_of_levels);
 		// Every tuple of words up to length 2, one word per level, is accepted by both or by neither.
 		const std::vector<Word> words{all_level_words(num_of_symbols, 2, 1)};

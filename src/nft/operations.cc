@@ -518,7 +518,7 @@ bool mata::nft::has_epsilon_cycle(const Nft& nft) {
 	return num_of_peeled_states != num_of_states_on_epsilon_transitions;
 }
 
-Nft mata::nft::remove_epsilon(const Nft& aut, Symbol epsilon) {
+Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 	const size_t num_of_states{aut.num_of_states()};
 	// How many transitions lead to each state. This used to be read off a reverted copy of the automaton, whose state
 	// post holds one entry per incoming symbol: a state with several epsilon predecessors looked like it had a single
@@ -617,14 +617,14 @@ Nft mata::nft::remove_epsilon(const Nft& aut, Symbol epsilon) {
 	// At this point eps_delta represents epsilon closure of level 0 states, but it might not be reflexive
 
 	// Construct the automaton without epsilon transitions.
-	Nft result{aut};
+	Nft result{std::move(aut)};
 	result.delta.allocate(num_of_states); // just to be safe
 
 	// we first remove all epsilon transitions
 	std::set<Transition> safe_epsilon_runs_transitions;
 	for (const size_t safe_epsilon_run_index : safe_epsilon_runs) {
 		std::vector<State> safe_epsilon_run;
-		safe_epsilon_run.reserve(aut.levels.num_of_levels + 1);
+		safe_epsilon_run.reserve(result.levels.num_of_levels + 1);
 		for (size_t node_index = safe_epsilon_run_index; node_index != 0;
 			 node_index = epsilon_runs[node_index].predecessor) {
 			safe_epsilon_run.push_back(epsilon_runs[node_index].target);
@@ -643,7 +643,7 @@ Nft mata::nft::remove_epsilon(const Nft& aut, Symbol epsilon) {
 	for (State state{0}; state < num_of_states; ++state) {
 		for (const State eps_cl_state : eps_delta[state]) { // For every state in its epsilon closure.
 			if (eps_cl_state != state) { // transitions from state are already in result
-				if (aut.final[eps_cl_state]) { result.final.insert(state); }
+				if (result.final[eps_cl_state]) { result.final.insert(state); }
 				// we only need to add the first transition to level 1 state
 				for (const SymbolPost& move : result.delta[eps_cl_state]) {
 					result.delta.add(state, move.symbol, move.targets);
@@ -652,6 +652,10 @@ Nft mata::nft::remove_epsilon(const Nft& aut, Symbol epsilon) {
 		}
 	}
 	return result;
+}
+
+Nft mata::nft::remove_epsilon(const Nft& aut, Symbol epsilon) {
+	return internal::remove_epsilon_consuming(Nft{aut}, epsilon);
 }
 
 Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels_to_project, const JumpMode jump_mode) {

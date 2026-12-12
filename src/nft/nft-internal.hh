@@ -46,6 +46,9 @@ utils::OrdVector<Symbol> letters_of(utils::OrdVector<Symbol> symbols);
  */
 void append_shifted_levels(Levels& levels, size_t num_of_states, const Levels& appended, size_t appended_num_of_states);
 
+/// Remove simple epsilon transitions from owned storage, leaving @p aut valid but unspecified.
+Nft remove_epsilon_consuming(Nft&& aut, Symbol epsilon);
+
 } // namespace mata::nft::internal
 
 #endif // MATA_SRC_NFT_NFT_INTERNAL_HH_
