@@ -2263,7 +2263,7 @@ class WordSearch {
 		  targets_by_level_(nft.levels.num_of_levels) {
 		std::vector<State> initial_states;
 		for (const State state : nft.initial) {
-			if (is_live(state, 0)) { initial_states.push_back(state); }
+			if (is_live(state, 0, 0)) { initial_states.push_back(state); }
 		}
 		if (!initial_states.empty()) {
 			frames_.push_back(Frame{.prefix_length = 0, .pending = {{Word{}, {{0, std::move(initial_states)}}}}});
@@ -2321,10 +2321,13 @@ class WordSearch {
 		PendingWords pending;
 	};
 
-	/// Whether @p state can still lead to an accepted word within the length bound after a word of @p length.
-	bool is_live(const State state, const size_t length) {
+	/// Whether @p state, reached by @p num_of_transitions transitions, can still lead to an accepted word within the
+	///  length bound after a word of @p length.
+	bool is_live(const State state, const size_t length, const size_t num_of_transitions) {
 		const size_t distance{final_distances_.distances[state]};
 		if (distance == NO_FINAL_REACHABLE) { return false; }
+		// A run with no transition left is accepted here or nowhere; it must not keep the deepening going.
+		if (distance != 0 && max_length_.has_value() && num_of_transitions >= max_length_.value()) { return false; }
 		if (length_bound_.has_value() &&
 			(length > length_bound_.value() || distance > length_bound_.value() - length)) {
 			cut_off_ = true;
@@ -2374,7 +2377,7 @@ class WordSearch {
 						}
 						std::vector<State>* targets{nullptr};
 						for (const State target : targets_for_level) {
-							if (!is_live(target, length + suffix_.size())) { continue; }
+							if (!is_live(target, length + suffix_.size(), num_of_transitions + 1)) { continue; }
 							if (targets == nullptr) { targets = &pending[suffix_][num_of_transitions + 1]; }
 							targets->push_back(target);
 						}
