@@ -1,0 +1,96 @@
+--- a/src/relation.cc
++++ b/src/relation.cc
+@@ -279,22 +279,51 @@
+ 	}
+ 	for (size_t target{0}; target < num_of_reversed_states; ++target) { offsets[target + 1] += offsets[target]; }
+ 
++	// Group each target's incoming edges by symbol with a counting sort instead of a comparison sort. The
++	//  distinct symbols of the whole delta index the counts; a target then lists only its own symbols, so the
++	//  work stays proportional to the number of (target, symbol) pairs rather than to targets times symbols.
++	std::vector<Symbol> symbols{};
++	for (const StatePost& state_post : state_posts_) {
++		for (const SymbolPost& symbol_post : state_post) { symbols.push_back(symbol_post.symbol); }
++	}
++	std::ranges::sort(symbols);
++	symbols.erase(std::unique(symbols.begin(), symbols.end()), symbols.end());
++	const auto symbol_index = [&symbols](const Symbol symbol) {
++		return static_cast<size_t>(std::ranges::lower_bound(symbols, symbol) - symbols.begin());
++	};
++	const size_t num_of_symbols{symbols.size()};
++	std::vector<size_t> counts(num_of_symbols * num_of_reversed_states, 0);
++	for (const StatePost& state_post : state_posts_) {
++		for (const SymbolPost& symbol_post : state_post) {
++			const size_t offset{symbol_index(symbol_post.symbol) * num_of_reversed_states};
++			for (const State target : symbol_post.targets) { ++counts[offset + target]; }
++		}
++	}
++
+ 	struct ReversedEdge {
+ 		Symbol symbol;
+ 		State source;
+-		bool operator<(const ReversedEdge& other) const {
+-			return symbol < other.symbol || (symbol == other.symbol && source < other.source);
+-		}
+-		bool operator==(const ReversedEdge& other) const = default;
+ 	};
+ 
+-	// Scatter the pairs (symbol, source) into the slice of their target; sources land in increasing order.
++	// Scatter the pairs (symbol, source) into the slice of their target, grouped by symbol: each symbol's
++	//  transitions occupy one run of the slice, laid out in ascending symbol order, sources ascending within a run.
++	std::vector<size_t> cursors(num_of_symbols * num_of_reversed_states);
++	std::vector<std::vector<size_t>> target_symbols(num_of_reversed_states);
++	for (size_t target{0}; target < num_of_reversed_states; ++target) {
++		size_t cursor{offsets[target]};
++		for (size_t index{0}; index < num_of_symbols; ++index) {
++			const size_t flat{index * num_of_reversed_states + target};
++			cursors[flat] = cursor;
++			cursor += counts[flat];
++			if (counts[flat] != 0) { target_symbols[target].push_back(index); }
++		}
++	}
+ 	std::vector<ReversedEdge> edges(offsets.back());
+-	std::vector<size_t> fill_cursors{offsets.begin(), std::prev(offsets.end())};
+ 	for (State source{0}; source < state_posts_.size(); ++source) {
+ 		for (const SymbolPost& symbol_post : state_posts_[source]) {
++			const size_t offset{symbol_index(symbol_post.symbol) * num_of_reversed_states};
+ 			for (const State target : symbol_post.targets) {
+-				edges[fill_cursors[target]++] = ReversedEdge{.symbol = symbol_post.symbol, .source = source};
++				edges[cursors[offset + target]++] = ReversedEdge{.symbol = symbol_post.symbol, .source = source};
+ 			}
+ 		}
+ 	}
+@@ -302,23 +331,21 @@
+ 	Delta result{};
+ 	result.reserve(num_of_reversed_states);
+ 	for (size_t target{0}; target < num_of_reversed_states; ++target) {
+-		// Sorting the slice by (symbol, source) yields exactly the state post of the reversed state: symbols
+-		//  in ascending order, sources sorted and, after the dedup, unique.
+-		const auto slice_first{edges.begin() + static_cast<std::ptrdiff_t>(offsets[target])};
+-		const auto slice_end{edges.begin() + static_cast<std::ptrdiff_t>(offsets[target + 1])};
+-		std::sort(slice_first, slice_end);
+-		const auto slice_last{std::unique(slice_first, slice_end)};
+ 		StatePost state_post{};
+-		for (auto run_first{slice_first}; run_first != slice_last;) {
+-			auto run_last{run_first};
+-			while (run_last != slice_last && run_last->symbol == run_first->symbol) { ++run_last; }
+-			SymbolPost symbol_post{run_first->symbol};
+-			symbol_post.targets.reserve(static_cast<size_t>(run_last - run_first));
+-			for (auto edge_it{run_first}; edge_it != run_last; ++edge_it) {
++		for (const size_t index : target_symbols[target]) {
++			const size_t flat{index * num_of_reversed_states + target};
++			// Sources are already ascending within the symbol; only duplicates have to be removed.
++			const auto run_first{edges.begin() + static_cast<std::ptrdiff_t>(cursors[flat] - counts[flat])};
++			const auto run_last{run_first + static_cast<std::ptrdiff_t>(counts[flat])};
++			const auto run_end{std::unique(run_first, run_last, [](const ReversedEdge& lhs, const ReversedEdge& rhs) {
++				return lhs.source == rhs.source;
++			})};
++			SymbolPost symbol_post{symbols[index]};
++			symbol_post.targets.reserve(static_cast<size_t>(run_end - run_first));
++			for (auto edge_it{run_first}; edge_it != run_end; ++edge_it) {
+ 				symbol_post.targets.push_back(edge_it->source);
+ 			}
+ 			state_post.push_back(std::move(symbol_post));
+-			run_first = run_last;
+ 		}
+ 		result.emplace_back(std::move(state_post));
+ 	}
