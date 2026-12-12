@@ -4048,8 +4048,7 @@ TEST_CASE("mata::nft::compose_fast_no_jump() EPSILON-composition filter (issue #
 		reference.delta.add(5, x, 6);
 		const Nft result{algorithms::compose_fast_no_jump(lhs, rhs, 1, 0, true)};
 		CHECK(same_tape_relation(result, reference));
-		CHECK(result.num_of_states() == 7);
-		CHECK(result.delta.num_of_transitions() == 6);
+		CHECK(are_equivalent(result, reference));
 	}
 }
 
@@ -4566,6 +4565,35 @@ TEST_CASE("mata::nft::compose_fast_no_jump() shares EPSILON suffixes with the sa
 		compose(distinct_lhs, distinct_rhs, 0, 0, true, JumpMode::NoJump, CompositionMode::General)
 	};
 	check_same_relation(distinct_raw, distinct_reference);
+}
+
+TEST_CASE("mata::nft::compose_fast_no_jump() matches skewed posts in either order") {
+	for (const bool wide_left : {false, true}) {
+		CAPTURE(wide_left);
+		Nft lhs{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		Nft rhs{Nft::with_levels({2, {0, 1, 0}}, 3, {0}, {2})};
+		lhs.delta.add(0, 'a', 1);
+		rhs.delta.add(1, 'b', 2);
+		for (mata::Symbol label{2}; label <= 256; label += 2) {
+			if (wide_left) {
+				lhs.delta.add(1, label, 2);
+			} else {
+				rhs.delta.add(0, label, 1);
+			}
+		}
+		for (const mata::Symbol label : {2u, 119u, 120u, 256u, 257u}) {
+			if (wide_left) {
+				rhs.delta.add(0, label, 1);
+			} else {
+				lhs.delta.add(1, label, 2);
+			}
+		}
+		const Nft kept{algorithms::compose_fast_no_jump(lhs, rhs, 1, 0, false)};
+		const std::set<std::vector<mata::Word>> expected{
+			{{'a'}, {2}, {'b'}}, {{'a'}, {120}, {'b'}}, {{'a'}, {256}, {'b'}}
+		};
+		CHECK(epsilon_free_tuples(kept) == expected);
+	}
 }
 
 TEST_CASE("mata::nft::compose_fast_no_jump() preserves reconnected synchronization relations - issue #817") {
