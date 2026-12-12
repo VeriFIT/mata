@@ -33,6 +33,7 @@ var classmata_1_1AutomatonBase =
     [ "tarjan_scc_discover", "classmata_1_1AutomatonBase.html#a0a941784e0c545323fea23a4226ee4ef", null ],
     [ "trim", "classmata_1_1AutomatonBase.html#ae2f6e685ee1380490a114fce75a379ea", null ],
     [ "trim_impl", "classmata_1_1AutomatonBase.html#a24380a09bc8571212f0437beba4470e2", null ],
+    [ "internal::AnalysisContext", "classmata_1_1AutomatonBase.html#af380c0d50dc091979459c0ec725066e1", null ],
     [ "delta", "classmata_1_1AutomatonBase.html#aa808cac97654081cf4fe558663336992", null ],
     [ "final", "classmata_1_1AutomatonBase.html#ad7f7024bcf368b25ea66565db75eb574", null ],
     [ "initial", "classmata_1_1AutomatonBase.html#a86eb9b2cd9b873669e4686ad49cd2077", null ]

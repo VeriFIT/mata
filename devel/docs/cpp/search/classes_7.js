@@ -1,15 +1,8 @@
 var searchData=
 [
-  ['intalphabet_0',['IntAlphabet',['../classmata_1_1IntAlphabet.html',1,'mata']]],
-  ['intalphabetsingleton_1',['IntAlphabetSingleton',['../classmata_1_1IntAlphabet_1_1IntAlphabetSingleton.html',1,'mata::IntAlphabet']]],
-  ['intermediateaut_2',['IntermediateAut',['../classmata_1_1IntermediateAut.html',1,'mata']]],
-  ['internedpositions_3',['InternedPositions',['../classmata_1_1nft_1_1internal_1_1InternedPositions.html',1,'mata::nft::internal']]],
-  ['interval_4',['Interval',['../structmata_1_1nfaintv_1_1Interval.html',1,'mata::nfaintv']]],
-  ['intervalpost_5',['IntervalPost',['../classmata_1_1nfaintv_1_1IntervalPost.html',1,'mata::nfaintv']]],
-  ['intervalpostbuilder_6',['IntervalPostBuilder',['../classmata_1_1nfaintv_1_1IntervalPostBuilder.html',1,'mata::nfaintv']]],
-  ['intervaltransition_7',['IntervalTransition',['../structmata_1_1nfaintv_1_1IntervalTransition.html',1,'mata::nfaintv']]],
-  ['is_5ftuple_8',['is_tuple',['../structmata_1_1posts_1_1internal_1_1is__tuple.html',1,'mata::posts::internal']]],
-  ['is_5ftuple_3c_20std_3a_3atuple_3c_20ts_2e_2e_2e_20_3e_20_3e_9',['is_tuple&lt; std::tuple&lt; Ts... &gt; &gt;',['../structmata_1_1posts_1_1internal_1_1is__tuple_3_01std_1_1tuple_3_01Ts_8_8_8_01_4_01_4.html',1,'mata::posts::internal']]],
-  ['item_10',['Item',['../structmata_1_1nfaintv_1_1IntervalPostBuilder_1_1Item.html',1,'mata::nfaintv::IntervalPostBuilder']]],
-  ['iterator_11',['Iterator',['../classmata_1_1nfaintv_1_1Delta_1_1Cursor_1_1Iterator.html',1,'mata::nfaintv::Delta::Cursor']]]
+  ['hash_3c_20mata_3a_3abdd_20_3e_0',['hash&lt; mata::BDD &gt;',['../structstd_1_1hash_3_01mata_1_1BDD_01_4.html',1,'std']]],
+  ['hash_3c_20mata_3a_3aposts_3a_3akeyedtransition_3c_20st_2c_20std_3a_3atuple_3c_20ks_2e_2e_2e_20_3e_2c_20t_20_3e_20_3e_1',['hash&lt; mata::posts::KeyedTransition&lt; St, std::tuple&lt; Ks... &gt;, T &gt; &gt;',['../structstd_1_1hash_3_01mata_1_1posts_1_1KeyedTransition_3_01St_00_01std_1_1tuple_3_01Ks_8_8_8_01_4_00_01T_01_4_01_4.html',1,'std']]],
+  ['hash_3c_20mata_3a_3aposts_3a_3atransition_3c_20st_2c_20k_2c_20t_20_3e_20_3e_2',['hash&lt; mata::posts::Transition&lt; St, K, T &gt; &gt;',['../structstd_1_1hash_3_01mata_1_1posts_1_1Transition_3_01St_00_01K_00_01T_01_4_01_4.html',1,'std']]],
+  ['hash_3c_20mata_3a_3atransition_20_3e_3',['hash&lt; mata::Transition &gt;',['../structstd_1_1hash_3_01mata_1_1Transition_01_4.html',1,'std']]],
+  ['hash_3c_20mata_3a_3autils_3a_3aordvector_3c_20key_2c_20allocator_20_3e_20_3e_4',['hash&lt; mata::utils::OrdVector&lt; Key, Allocator &gt; &gt;',['../structstd_1_1hash_3_01mata_1_1utils_1_1OrdVector_3_01Key_00_01Allocator_01_4_01_4.html',1,'std']]]
 ];

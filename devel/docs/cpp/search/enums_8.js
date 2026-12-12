@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['naming_0',['Naming',['../classmata_1_1IntermediateAut.html#afb50be5f2cfe68592ed862c74fa32eb9',1,'mata::IntermediateAut']]]
+  ['mode_0',['Mode',['../classmata_1_1AlphabetLevels.html#a72bb54b3e8e6b23b85f7b95d186e720b',1,'mata::AlphabetLevels']]]
 ];

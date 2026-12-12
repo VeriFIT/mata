@@ -12,5 +12,6 @@ var searchData=
   ['unwind_5fjumps_5finplace_9',['unwind_jumps_inplace',['../classmata_1_1nft_1_1Nft.html#a2a809de4510fbaa8958028fd47ffa292',1,'mata::nft::Nft::unwind_jumps_inplace()'],['../classmata_1_1nftintv_1_1NftIntv.html#a2a809de4510fbaa8958028fd47ffa292',1,'mata::nftintv::NftIntv::unwind_jumps_inplace()']]],
   ['unwinding_5fchanges_10',['unwinding_changes',['../namespacemata_1_1nft_1_1internal.html#a61fade24a11fc70b478f3cc86d779356',1,'mata::nft::internal']]],
   ['update_5fnext_5fsymbol_5fvalue_11',['update_next_symbol_value',['../classmata_1_1EnumAlphabet.html#aeb27901599fe497fd719a6aa5128a046',1,'mata::EnumAlphabet::update_next_symbol_value()'],['../classmata_1_1OnTheFlyAlphabet.html#aeb27901599fe497fd719a6aa5128a046',1,'mata::OnTheFlyAlphabet::update_next_symbol_value()']]],
-  ['uses_5fstate_12',['uses_state',['../classmata_1_1posts_1_1DeltaBase.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6',1,'mata::posts::DeltaBase']]]
+  ['used_5fkeys_12',['used_keys',['../classmata_1_1internal_1_1GraphIndex.html#a40d4e7ba2d8a014216baf6409c717c5b',1,'mata::internal::GraphIndex']]],
+  ['uses_5fstate_13',['uses_state',['../classmata_1_1posts_1_1DeltaBase.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6',1,'mata::posts::DeltaBase']]]
 ];

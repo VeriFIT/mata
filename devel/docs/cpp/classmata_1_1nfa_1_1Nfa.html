@@ -288,7 +288,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ae295192b34f148de43824b29e6bed591" id="r_ae295192b34f148de43824b29e6bed591"><td class="memItemLeft"><a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1AutomatonBase.html#ae295192b34f148de43824b29e6bed591">get_terminating_states</a> () const</td></tr>
 <tr class="memdesc:ae295192b34f148de43824b29e6bed591"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get set of terminating states.  <br /></td></tr>
 <tr class="memitem:a11be6ed933cc85c9ee105935dcac721f" id="r_a11be6ed933cc85c9ee105935dcac721f"><td class="memItemLeft"><a class="el" href="classmata_1_1BoolVector.html">BoolVector</a>&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1AutomatonBase.html#a11be6ed933cc85c9ee105935dcac721f">get_useful_states</a> (std::optional&lt; std::reference_wrapper&lt; const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &gt; &gt; initial_states=std::nullopt, std::optional&lt; std::reference_wrapper&lt; const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &gt; &gt; final_states=std::nullopt) const</td></tr>
-<tr class="memdesc:a11be6ed933cc85c9ee105935dcac721f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get the useful states using a modified Tarjan's algorithm.  <br /></td></tr>
+<tr class="memdesc:a11be6ed933cc85c9ee105935dcac721f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get the useful states by forward and backward reachability.  <br /></td></tr>
 <tr class="memitem:a0a941784e0c545323fea23a4226ee4ef" id="r_a0a941784e0c545323fea23a4226ee4ef"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1AutomatonBase.html#a0a941784e0c545323fea23a4226ee4ef">tarjan_scc_discover</a> (const TarjanDiscoverCallback &amp;callback, std::optional&lt; std::reference_wrapper&lt; const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &gt; &gt; initial_states=std::nullopt) const</td></tr>
 <tr class="memdesc:a0a941784e0c545323fea23a4226ee4ef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tarjan's SCC discover algorithm.  <br /></td></tr>
 <tr class="memitem:a750f7f7b0ce19a822982fdb2bde560a6" id="r_a750f7f7b0ce19a822982fdb2bde560a6"><td class="memItemLeft">std::vector&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1AutomatonBase.html#a750f7f7b0ce19a822982fdb2bde560a6">distances_from_initial</a> () const</td></tr>
@@ -431,7 +431,7 @@ Private Member Functions</h2></td></tr>
 
 <p>Bool array indexed by state: a byte per state, faster to test and set than the bits of <code>std::vector&lt;bool&gt;</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="automaton_8hh_source.html#l00278">278</a> of file <a class="el" href="automaton_8hh_source.html">automaton.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="automaton_8hh_source.html#l00280">280</a> of file <a class="el" href="automaton_8hh_source.html">automaton.hh</a>.</p>
 
 </div>
 </div>
@@ -1388,7 +1388,7 @@ Private Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Get the useful states using a modified Tarjan's algorithm. </p>
+<p>Get the useful states by forward and backward reachability. </p>
 <p>A state is useful if it is reachable from an initial state and can reach a final state.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">

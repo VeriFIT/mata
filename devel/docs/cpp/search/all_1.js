@@ -56,13 +56,14 @@ var searchData=
   ['buffer_5f_53',['buffer_',['../classmata_1_1utils_1_1SmallOrdVector.html#ad2f36135dba583ca36affd1bfc8853be',1,'mata::utils::SmallOrdVector']]],
   ['bug_20fixes_54',['Bug Fixes',['../contributing.html#bug-fixes',1,'']]],
   ['build_55',['build',['../classmata_1_1nfa_1_1builder_1_1BitvectorNfaReader.html#a80ab28cba890359c914fa68a7fb3ec68',1,'mata::nfa::builder::BitvectorNfaReader::build()'],['../classmata_1_1nfaintv_1_1IntervalPostBuilder.html#a6e19e1e7abd880544659ba689f607f84',1,'mata::nfaintv::IntervalPostBuilder::build()']]],
-  ['builder_2ehh_56',['builder.hh',['../nfa_2builder_8hh.html',1,'(Global Namespace)'],['../nfaintv_2builder_8hh.html',1,'(Global Namespace)'],['../nft_2builder_8hh.html',1,'(Global Namespace)'],['../nftintv_2builder_8hh.html',1,'(Global Namespace)'],['../ta_2builder_8hh.html',1,'(Global Namespace)']]],
-  ['building_20and_20installing_20from_20sources_57',['Building and installing from sources',['../index.html#building-and-installing-from-sources',1,'']]],
-  ['building_20from_20sources_20python_58',['Building from sources (Python)',['../index.html#building-from-sources-python',1,'']]],
-  ['building_20from_20sources_20rust_59',['Building from sources (Rust)',['../index.html#building-from-sources-rust',1,'']]],
-  ['built_20binaries_20from_20github_60',['Download pre-built binaries from GitHub',['../index.html#download-pre-built-binaries-from-github',1,'']]],
-  ['built_5f_61',['built_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1LazyView.html#a1f3d77f02b2976293d891e6488b60b1f',1,'mata::applications::strings::seg_nfa::Segmentation::LazyView']]],
-  ['by_20their_20transition_20type_62',['Automata by their transition type',['../automata-format.html#automata-by-their-transition-type',1,'']]],
-  ['by_5fend_5f_63',['by_end_',['../classmata_1_1nfaintv_1_1IntervalPostBuilder.html#ad9f96b9c49470413741f10ded156c675',1,'mata::nfaintv::IntervalPostBuilder']]],
-  ['bygeneralreader_64',['ByGeneralReader',['../classmata_1_1nfa_1_1builder_1_1BitvectorNfaReader.html#ac3135bf4fa0fbb72134acaf46a252b47a3fc6875ad77652008340dec5aba03990',1,'mata::nfa::builder::BitvectorNfaReader']]]
+  ['build_5fpredecessor_5findex_56',['build_predecessor_index',['../namespacemata_1_1internal.html#ac574595609e6d0381d5a6804a3b3670f',1,'mata::internal']]],
+  ['builder_2ehh_57',['builder.hh',['../nfa_2builder_8hh.html',1,'(Global Namespace)'],['../nfaintv_2builder_8hh.html',1,'(Global Namespace)'],['../nft_2builder_8hh.html',1,'(Global Namespace)'],['../nftintv_2builder_8hh.html',1,'(Global Namespace)'],['../ta_2builder_8hh.html',1,'(Global Namespace)']]],
+  ['building_20and_20installing_20from_20sources_58',['Building and installing from sources',['../index.html#building-and-installing-from-sources',1,'']]],
+  ['building_20from_20sources_20python_59',['Building from sources (Python)',['../index.html#building-from-sources-python',1,'']]],
+  ['building_20from_20sources_20rust_60',['Building from sources (Rust)',['../index.html#building-from-sources-rust',1,'']]],
+  ['built_20binaries_20from_20github_61',['Download pre-built binaries from GitHub',['../index.html#download-pre-built-binaries-from-github',1,'']]],
+  ['built_5f_62',['built_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1LazyView.html#a1f3d77f02b2976293d891e6488b60b1f',1,'mata::applications::strings::seg_nfa::Segmentation::LazyView']]],
+  ['by_20their_20transition_20type_63',['Automata by their transition type',['../automata-format.html#automata-by-their-transition-type',1,'']]],
+  ['by_5fend_5f_64',['by_end_',['../classmata_1_1nfaintv_1_1IntervalPostBuilder.html#ad9f96b9c49470413741f10ded156c675',1,'mata::nfaintv::IntervalPostBuilder']]],
+  ['bygeneralreader_65',['ByGeneralReader',['../classmata_1_1nfa_1_1builder_1_1BitvectorNfaReader.html#ac3135bf4fa0fbb72134acaf46a252b47a3fc6875ad77652008340dec5aba03990',1,'mata::nfa::builder::BitvectorNfaReader']]]
 ];

@@ -96,6 +96,11 @@ $(function(){initNavTree('namespacemata_1_1internal.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
+<tr class="memitem:AnalysisContext" id="r_AnalysisContext"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1internal_1_1AnalysisContext.html">AnalysisContext</a></td></tr>
+<tr class="memitem:GraphIndex" id="r_GraphIndex"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1internal_1_1GraphIndex.html">GraphIndex</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A snapshot of a single-key delta. Outgoing positions are transition IDs in delta iteration order. Only <a class="el" href="classmata_1_1internal_1_1AnalysisContext.html">AnalysisContext</a> may extend an existing snapshot, after checking the source epoch.  <a href="classmata_1_1internal_1_1GraphIndex.html#details">More...</a><br /></td></tr>
+<tr class="memitem:PredecessorIndex" id="r_PredecessorIndex"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1internal_1_1PredecessorIndex.html">PredecessorIndex</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Label-free incoming CSR, also usable on unkeyed relations.  <a href="structmata_1_1internal_1_1PredecessorIndex.html#details">More...</a><br /></td></tr>
 <tr class="memitem:TarjanCallbacks" id="r_TarjanCallbacks"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1internal_1_1TarjanCallbacks.html">TarjanCallbacks</a></td></tr>
 <tr class="memitem:TarjanNodeData" id="r_TarjanNodeData"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1internal_1_1TarjanNodeData.html">TarjanNodeData</a></td></tr>
 </table><table class="memberdecls">
@@ -105,8 +110,26 @@ Typedefs</h2></td></tr>
 <tr class="memitem:a187df78939238dd689de0f9daae2e62b template"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a187df78939238dd689de0f9daae2e62b">CursorIterator</a> = std::remove_cvref_t&lt;decltype(std::declval&lt;const C&amp;&gt;().begin())&gt;</td></tr>
 <tr class="memdesc:a187df78939238dd689de0f9daae2e62b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The iterator a cursor's <code>begin()</code> yields.  <br /></td></tr>
 </table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
+Enumerations</h2></td></tr>
+<tr class="memitem:a4de2e4dae590a823eb79a54f99b09235" id="r_a4de2e4dae590a823eb79a54f99b09235"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a> : unsigned { <br />
+&#160;&#160;<a class="el" href="#a4de2e4dae590a823eb79a54f99b09235a589ab34e870b80c8c7d035805452df19">Incoming</a> = 1u &lt;&lt; 0
+, <br />
+&#160;&#160;<a class="el" href="#a4de2e4dae590a823eb79a54f99b09235ae60340c5328bd1bdc50cd8f3efd83c88">Outgoing</a> = 1u &lt;&lt; 1
+, <br />
+&#160;&#160;<a class="el" href="#a4de2e4dae590a823eb79a54f99b09235a4ef7c36b99aec427afedc92a6125d56f">UsedKeys</a> = 1u &lt;&lt; 2
+<br />
+ }</td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:ac84c0dd6410b6296d11c97ab46a806a2" id="r_ac84c0dd6410b6296d11c97ab46a806a2"><td class="memItemLeft">size_t&#160;</td><td class="memItemRight"><a class="el" href="#ac84c0dd6410b6296d11c97ab46a806a2">prepare_cursors</a> (std::vector&lt; size_t &gt; &amp;offsets)</td></tr>
+<tr class="memdesc:ac84c0dd6410b6296d11c97ab46a806a2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Turn degrees in slots 1..n into write cursors. Filling advances each cursor to the end of its row, leaving the CSR offsets in place without a second O(n) array.  <br /></td></tr>
+<tr class="memitem:ac574595609e6d0381d5a6804a3b3670f" id="r_ac574595609e6d0381d5a6804a3b3670f"><td class="memTemplParams" colspan="2">template&lt;DeltaLike D, typename Filter = std::nullptr_t&gt; </td></tr>
+<tr class="memitem:ac574595609e6d0381d5a6804a3b3670f template"><td class="memItemLeft"><a class="el" href="structmata_1_1internal_1_1PredecessorIndex.html">PredecessorIndex</a>&lt; typename D::State &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac574595609e6d0381d5a6804a3b3670f">build_predecessor_index</a> (const D &amp;delta, const size_t num_of_states, const Filter source_filter=nullptr)</td></tr>
+<tr class="memdesc:ac574595609e6d0381d5a6804a3b3670f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Count and scatter in source order. Trim can skip unreachable sources in both passes.  <br /></td></tr>
+<tr class="memitem:a46213c59940068a4fbbb41d5ba856a6d" id="r_a46213c59940068a4fbbb41d5ba856a6d"><td class="memItemLeft">constexpr <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a>&#160;</td><td class="memItemRight"><a class="el" href="#a46213c59940068a4fbbb41d5ba856a6d">operator|</a> (const <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a> a, const <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a> b)</td></tr>
+<tr class="memitem:a2b4f8d7b468a2ab54c981937e9516305" id="r_a2b4f8d7b468a2ab54c981937e9516305"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#a2b4f8d7b468a2ab54c981937e9516305">has_feature</a> (const <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a> set, const <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a> flag)</td></tr>
 <tr class="memitem:ae3c22303e09e3ce7921fe59154ec4a23" id="r_ae3c22303e09e3ce7921fe59154ec4a23"><td class="memTemplParams" colspan="2">template&lt;typename Callback, typename... Args&gt; </td></tr>
 <tr class="memitem:ae3c22303e09e3ce7921fe59154ec4a23 template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ae3c22303e09e3ce7921fe59154ec4a23">call_callback</a> (const Callback &amp;callback, const Args &amp;... args)</td></tr>
 <tr class="memdesc:ae3c22303e09e3ce7921fe59154ec4a23"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calls <code class="param">callback</code> unless it is <code>nullptr</code> or an empty <code>std::function</code>. Returns true iff it asks to stop.  <br /></td></tr>
@@ -137,6 +160,36 @@ template&lt;typename C&gt; </div>
 <p>The iterator a cursor's <code>begin()</code> yields. </p>
 
 <p class="definition">Definition at line <a class="el" href="concepts_8hh_source.html#l00167">167</a> of file <a class="el" href="concepts_8hh_source.html">concepts.hh</a>.</p>
+
+</div>
+</div>
+<a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
+<a id="a4de2e4dae590a823eb79a54f99b09235" name="a4de2e4dae590a823eb79a54f99b09235"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4de2e4dae590a823eb79a54f99b09235">&#9670;&#160;</a></span>GraphFeature</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a> : unsigned</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a4de2e4dae590a823eb79a54f99b09235a589ab34e870b80c8c7d035805452df19" name="a4de2e4dae590a823eb79a54f99b09235a589ab34e870b80c8c7d035805452df19"></a>Incoming&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a4de2e4dae590a823eb79a54f99b09235ae60340c5328bd1bdc50cd8f3efd83c88" name="a4de2e4dae590a823eb79a54f99b09235ae60340c5328bd1bdc50cd8f3efd83c88"></a>Outgoing&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a4de2e4dae590a823eb79a54f99b09235a4ef7c36b99aec427afedc92a6125d56f" name="a4de2e4dae590a823eb79a54f99b09235a4ef7c36b99aec427afedc92a6125d56f"></a>UsedKeys&#160;</td><td class="fielddoc"></td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="graph-index_8hh_source.html#l00077">77</a> of file <a class="el" href="graph-index_8hh_source.html">graph-index.hh</a>.</p>
 
 </div>
 </div>
@@ -184,6 +237,38 @@ template&lt;typename C&gt; </div>
 </div><div class="memdoc">
 
 <p class="definition">Definition at line <a class="el" href="assert_8hh_source.html#l00021">21</a> of file <a class="el" href="assert_8hh_source.html">assert.hh</a>.</p>
+
+</div>
+</div>
+<a id="ac574595609e6d0381d5a6804a3b3670f" name="ac574595609e6d0381d5a6804a3b3670f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac574595609e6d0381d5a6804a3b3670f">&#9670;&#160;</a></span>build_predecessor_index()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;DeltaLike D, typename Filter = std::nullptr_t&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structmata_1_1internal_1_1PredecessorIndex.html">PredecessorIndex</a>&lt; typename D::State &gt; build_predecessor_index </td>
+          <td>(</td>
+          <td class="paramtype">const D &amp;</td>          <td class="paramname"><span class="paramname"><em>delta</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const size_t</td>          <td class="paramname"><span class="paramname"><em>num_of_states</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const Filter</td>          <td class="paramname"><span class="paramname"><em>source_filter</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Count and scatter in source order. Trim can skip unreachable sources in both passes. </p>
+
+<p class="definition">Definition at line <a class="el" href="graph-index_8hh_source.html#l00050">50</a> of file <a class="el" href="graph-index_8hh_source.html">graph-index.hh</a>.</p>
 
 </div>
 </div>
@@ -269,6 +354,101 @@ template&lt;typename K&gt; </div>
 </div><div class="memdoc">
 
 <p class="definition">Definition at line <a class="el" href="traits_8hh_source.html#l00023">23</a> of file <a class="el" href="traits_8hh_source.html">traits.hh</a>.</p>
+
+</div>
+</div>
+<a id="a2b4f8d7b468a2ab54c981937e9516305" name="a2b4f8d7b468a2ab54c981937e9516305"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2b4f8d7b468a2ab54c981937e9516305">&#9670;&#160;</a></span>has_feature()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool has_feature </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a></td>          <td class="paramname"><span class="paramname"><em>set</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a></td>          <td class="paramname"><span class="paramname"><em>flag</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="graph-index_8hh_source.html#l00087">87</a> of file <a class="el" href="graph-index_8hh_source.html">graph-index.hh</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="graph-index_8hh_source.html#l00107">GraphIndex&lt; D &gt;::extend()</a>.</p>
+
+</div>
+</div>
+<a id="a46213c59940068a4fbbb41d5ba856a6d" name="a46213c59940068a4fbbb41d5ba856a6d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a46213c59940068a4fbbb41d5ba856a6d">&#9670;&#160;</a></span>operator|()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a> operator| </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a></td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#a4de2e4dae590a823eb79a54f99b09235">GraphFeature</a></td>          <td class="paramname"><span class="paramname"><em>b</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="graph-index_8hh_source.html#l00083">83</a> of file <a class="el" href="graph-index_8hh_source.html">graph-index.hh</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="graph-index_8hh_source.html#l00107">GraphIndex&lt; D &gt;::extend()</a>, and <a class="el" href="graph-index_8hh_source.html#l00159">GraphIndex&lt; D &gt;::has()</a>.</p>
+
+</div>
+</div>
+<a id="ac84c0dd6410b6296d11c97ab46a806a2" name="ac84c0dd6410b6296d11c97ab46a806a2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac84c0dd6410b6296d11c97ab46a806a2">&#9670;&#160;</a></span>prepare_cursors()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">size_t prepare_cursors </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; size_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>offsets</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Turn degrees in slots 1..n into write cursors. Filling advances each cursor to the end of its row, leaving the CSR offsets in place without a second O(n) array. </p>
+
+<p class="definition">Definition at line <a class="el" href="graph-index_8hh_source.html#l00035">35</a> of file <a class="el" href="graph-index_8hh_source.html">graph-index.hh</a>.</p>
 
 </div>
 </div>

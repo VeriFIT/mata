@@ -1,5 +1,5 @@
 var searchData=
 [
-  ['operator_3c_3c_0',['operator&lt;&lt;',['../structmata_1_1ClosedSet.html#a0a2e274bda82815a7698bc0f5c2d4dd9',1,'mata::ClosedSet::operator&lt;&lt;()'],['../classmata_1_1utils_1_1OrdVector.html#ac973a20c0b03b6bedaca75e709983993',1,'mata::utils::OrdVector::operator&lt;&lt;()'],['../classmata_1_1utils_1_1SmallOrdVector.html#af6900e5925cce77bdb1012983608ef21',1,'mata::utils::SmallOrdVector::operator&lt;&lt;(std::ostream &amp;os, const SmallOrdVector &amp;set)']]],
-  ['operator_3d_3d_1',['operator==',['../classmata_1_1utils_1_1SmallOrdVector.html#ab2118d19d357c62dc14a07a43a0546c0',1,'mata::utils::SmallOrdVector']]]
+  ['mata_3a_3ainternal_3a_3aanalysiscontext_0',['AnalysisContext',['../classmata_1_1posts_1_1DeltaBase.html#a1a07590d64f12d350314d4f627d520cd',1,'mata::posts::DeltaBase']]],
+  ['mata_3a_3ainternal_3a_3agraphindex_1',['GraphIndex',['../classmata_1_1posts_1_1DeltaBase.html#a98378bd065be1a522064ef752077e9ae',1,'mata::posts::DeltaBase']]]
 ];

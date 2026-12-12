@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="OnTheFlyAlphabet::Sorted\lSymbols",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1OnTheFlyAlphabet_1_1SortedSymbols.html",tooltip="Sorted symbols of symbol_map_, built on the first read after the set of symbols changes...."];
+  Node0 [id="Node000000",label="NoodleSegment",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1applications_1_1strings_1_1seg__nfa_1_1NoodleSegment.html",tooltip="A segment of a noodle: the part of a segment automaton between one of its initial states and one of i..."];
 }

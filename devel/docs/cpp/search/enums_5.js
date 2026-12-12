@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['kind_0',['Kind',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1NoodleOrder.html#a1e60ceaf9ed82cdc2c07f5ac1b439457',1,'mata::applications::strings::seg_nfa::NoodleOrder']]]
+  ['jumpclasses_0',['JumpClasses',['../namespacemata_1_1nftintv.html#a1ab1c22c92a1ba45e793315a730389e8',1,'mata::nftintv']]],
+  ['jumpmode_1',['JumpMode',['../namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b',1,'mata::nft']]]
 ];

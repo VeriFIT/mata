@@ -44,4 +44,7 @@ digraph "OrdVector&lt; Key, Allocator &gt;"
   Node1 -> Node12 [id="edge12_Node000001_Node000012",dir="back",color="orange",style="dashed",tooltip=" ",label=<<TABLE CELLBORDER="0" BORDER="0"><TR><TD VALIGN="top" ALIGN="LEFT" CELLPADDING="1" CELLSPACING="0">&lt; Symbol &gt;</TD></TR>
 </TABLE>> ,fontcolor="grey" ];
   Node12 [id="Node000012",label="OrdVector\< Symbol \>",height=0.2,width=0.4,color="gray40", fillcolor="white", style="filled",URL="$classmata_1_1utils_1_1OrdVector.html",tooltip=" "];
+  Node1 -> Node13 [id="edge13_Node000001_Node000013",dir="back",color="orange",style="dashed",tooltip=" ",label=<<TABLE CELLBORDER="0" BORDER="0"><TR><TD VALIGN="top" ALIGN="LEFT" CELLPADDING="1" CELLSPACING="0">&lt; Key &gt;</TD></TR>
+</TABLE>> ,fontcolor="grey" ];
+  Node13 [id="Node000013",label="OrdVector\< Key \>",height=0.2,width=0.4,color="gray40", fillcolor="white", style="filled",URL="$classmata_1_1utils_1_1OrdVector.html",tooltip=" "];
 }

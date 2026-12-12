@@ -24,5 +24,6 @@ var searchData=
   ['evaluate_21',['evaluate',['../classmata_1_1ta_1_1Ta.html#aeffd82c41b7b8e9083a549534c076670',1,'mata::ta::Ta']]],
   ['exhaust_22',['exhaust',['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html#a7f35075e511d58193d88c1ef37d54ba1',1,'mata::posts::SuccessorCursor::const_iterator']]],
   ['expand_23',['expand',['../classmata_1_1nftintv_1_1AlphabetPartition.html#abcbaa8ec946f643459e6de026815d0a0',1,'mata::nftintv::AlphabetPartition::expand()'],['../classFastComposer.html#afc3eadb9c4b46b455a24661eecac28bf',1,'FastComposer::expand()']]],
-  ['explicitsectionreader_24',['ExplicitSectionReader',['../classmata_1_1parser_1_1ExplicitSectionReader.html#ac6c8d393c73c4127fcc44b480baa7474',1,'mata::parser::ExplicitSectionReader']]]
+  ['explicitsectionreader_24',['ExplicitSectionReader',['../classmata_1_1parser_1_1ExplicitSectionReader.html#ac6c8d393c73c4127fcc44b480baa7474',1,'mata::parser::ExplicitSectionReader']]],
+  ['extend_25',['extend',['../classmata_1_1internal_1_1GraphIndex.html#a9476e021131cbd31cf5dae8384195663',1,'mata::internal::GraphIndex']]]
 ];

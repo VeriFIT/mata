@@ -53,6 +53,9 @@ var annotated_dup =
         [ "DeltaTransitions", "classmata_1_1posts_1_1DeltaTransitions.html", "classmata_1_1posts_1_1DeltaTransitions" ]
       ] ],
       [ "internal", "namespacemata_1_1internal.html", [
+        [ "AnalysisContext", "classmata_1_1internal_1_1AnalysisContext.html", null ],
+        [ "GraphIndex", "classmata_1_1internal_1_1GraphIndex.html", "classmata_1_1internal_1_1GraphIndex" ],
+        [ "PredecessorIndex", "structmata_1_1internal_1_1PredecessorIndex.html", "structmata_1_1internal_1_1PredecessorIndex" ],
         [ "TarjanCallbacks", "structmata_1_1internal_1_1TarjanCallbacks.html", "structmata_1_1internal_1_1TarjanCallbacks" ],
         [ "TarjanNodeData", "structmata_1_1internal_1_1TarjanNodeData.html", "structmata_1_1internal_1_1TarjanNodeData" ]
       ] ],

@@ -1,11 +1,11 @@
 var searchData=
 [
-  ['macrostatepost_0',['MacrostatePost',['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html',1,'mata::nfaintv::internal']]],
-  ['matawriter_1',['MataWriter',['../classmata_1_1parser_1_1MataWriter.html',1,'mata::parser']]],
-  ['mintermization_2',['Mintermization',['../classmata_1_1Mintermization.html',1,'mata']]],
-  ['mintermpartition_3',['MintermPartition',['../structmata_1_1Mintermization_1_1MintermPartition.html',1,'mata::Mintermization']]],
-  ['move_4',['Move',['../structmata_1_1Move.html',1,'Move'],['../classmata_1_1posts_1_1Move.html',1,'Move&lt; K, T &gt;']]],
-  ['move_3c_20typename_20p_3a_3akey_2c_20typename_20p_3a_3atarget_20_3e_5',['Move&lt; typename P::Key, typename P::Target &gt;',['../classmata_1_1posts_1_1Move.html',1,'mata::posts']]],
-  ['movefilter_6',['MoveFilter',['../structmata_1_1nft_1_1internal_1_1MoveFilter.html',1,'mata::nft::internal']]],
-  ['movetypeof_7',['MoveTypeOf',['../structmata_1_1posts_1_1internal_1_1MoveTypeOf.html',1,'mata::posts::internal']]]
+  ['labelledtarget_0',['LabelledTarget',['../structmata_1_1nftintv_1_1internal_1_1LabelledTarget.html',1,'mata::nftintv::internal']]],
+  ['lazygenerator_1',['LazyGenerator',['../classmata_1_1utils_1_1LazyGenerator.html',1,'mata::utils']]],
+  ['lazygenerator_3c_20word_20_3e_2',['LazyGenerator&lt; Word &gt;',['../classmata_1_1utils_1_1LazyGenerator.html',1,'mata::utils']]],
+  ['lazyview_3',['LazyView',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1LazyView.html',1,'mata::applications::strings::seg_nfa::Segmentation']]],
+  ['lazyview_3c_20epsilondepthtransitionmap_20_3e_4',['LazyView&lt; EpsilonDepthTransitionMap &gt;',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1LazyView.html',1,'mata::applications::strings::seg_nfa::Segmentation']]],
+  ['lazyview_3c_20epsilondepthtransitions_20_3e_5',['LazyView&lt; EpsilonDepthTransitions &gt;',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1LazyView.html',1,'mata::applications::strings::seg_nfa::Segmentation']]],
+  ['levels_6',['Levels',['../classmata_1_1nft_1_1Levels.html',1,'mata::nft']]],
+  ['limits_7',['Limits',['../structmata_1_1Limits.html',1,'mata']]]
 ];

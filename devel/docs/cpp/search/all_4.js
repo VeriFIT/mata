@@ -68,6 +68,7 @@ var searchData=
   ['explicit_2dsection_2dreader_2ehh_65',['explicit-section-reader.hh',['../explicit-section-reader_8hh.html',1,'']]],
   ['explicitsectionreader_66',['ExplicitSectionReader',['../classmata_1_1parser_1_1ExplicitSectionReader.html',1,'ExplicitSectionReader'],['../classmata_1_1parser_1_1ExplicitSectionReader.html#ac6c8d393c73c4127fcc44b480baa7474',1,'mata::parser::ExplicitSectionReader::ExplicitSectionReader()']]],
   ['explicittoken_67',['ExplicitToken',['../structmata_1_1parser_1_1ExplicitToken.html',1,'mata::parser']]],
-  ['extensiblealphabet_68',['ExtensibleAlphabet',['../conceptmata_1_1ExtensibleAlphabet.html',1,'mata']]],
-  ['externalsolvernotfound_69',['ExternalSolverNotFound',['../classmata_1_1nfa_1_1algorithms_1_1ExternalSolverNotFound.html',1,'ExternalSolverNotFound'],['../classmata_1_1nfaintv_1_1algorithms_1_1ExternalSolverNotFound.html',1,'ExternalSolverNotFound']]]
+  ['extend_68',['extend',['../classmata_1_1internal_1_1GraphIndex.html#a9476e021131cbd31cf5dae8384195663',1,'mata::internal::GraphIndex']]],
+  ['extensiblealphabet_69',['ExtensibleAlphabet',['../conceptmata_1_1ExtensibleAlphabet.html',1,'mata']]],
+  ['externalsolvernotfound_70',['ExternalSolverNotFound',['../classmata_1_1nfa_1_1algorithms_1_1ExternalSolverNotFound.html',1,'ExternalSolverNotFound'],['../classmata_1_1nfaintv_1_1algorithms_1_1ExternalSolverNotFound.html',1,'ExternalSolverNotFound']]]
 ];

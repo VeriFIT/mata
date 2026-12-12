@@ -83,6 +83,8 @@ var classmata_1_1posts_1_1DeltaBase =
     [ "uses_state", "classmata_1_1posts_1_1DeltaBase.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6", null ],
     [ "DeltaBuilder", "classmata_1_1posts_1_1DeltaBase.html#a068a9ba331cc68cdbf3ca362d2c3af9d", null ],
     [ "KeyedAccess< DeltaBase, P >", "classmata_1_1posts_1_1DeltaBase.html#a620bf97f4ff378e6b91e43baaa61c205", null ],
+    [ "mata::internal::AnalysisContext", "classmata_1_1posts_1_1DeltaBase.html#a1a07590d64f12d350314d4f627d520cd", null ],
+    [ "mata::internal::GraphIndex", "classmata_1_1posts_1_1DeltaBase.html#a98378bd065be1a522064ef752077e9ae", null ],
     [ "cached_deterministic_targets_", "classmata_1_1posts_1_1DeltaBase.html#af2ce2e8e101de5ae9cf50f9353cf6f81", null ],
     [ "cached_transition_count_", "classmata_1_1posts_1_1DeltaBase.html#ab10ba06e41fb366733de3cd1c3377341", null ],
     [ "cached_used_keys_", "classmata_1_1posts_1_1DeltaBase.html#a3ad0adacb5e4d09bccc573e56acb75f3", null ],

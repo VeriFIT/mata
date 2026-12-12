@@ -147,7 +147,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ae295192b34f148de43824b29e6bed591" id="r_ae295192b34f148de43824b29e6bed591"><td class="memItemLeft"><a class="el" href="#a80df479a6368a9ae1edd6b64fd62a70a">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae295192b34f148de43824b29e6bed591">get_terminating_states</a> () const</td></tr>
 <tr class="memdesc:ae295192b34f148de43824b29e6bed591"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get set of terminating states.  <br /></td></tr>
 <tr class="memitem:a11be6ed933cc85c9ee105935dcac721f" id="r_a11be6ed933cc85c9ee105935dcac721f"><td class="memItemLeft"><a class="el" href="classmata_1_1BoolVector.html">BoolVector</a>&#160;</td><td class="memItemRight"><a class="el" href="#a11be6ed933cc85c9ee105935dcac721f">get_useful_states</a> (std::optional&lt; std::reference_wrapper&lt; const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#aac1a8dda33e5e55a260db157886d0c3f">State</a> &gt; &gt; &gt; initial_states=std::nullopt, std::optional&lt; std::reference_wrapper&lt; const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#aac1a8dda33e5e55a260db157886d0c3f">State</a> &gt; &gt; &gt; final_states=std::nullopt) const</td></tr>
-<tr class="memdesc:a11be6ed933cc85c9ee105935dcac721f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get the useful states using a modified Tarjan's algorithm.  <br /></td></tr>
+<tr class="memdesc:a11be6ed933cc85c9ee105935dcac721f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get the useful states by forward and backward reachability.  <br /></td></tr>
 <tr class="memitem:a0a941784e0c545323fea23a4226ee4ef" id="r_a0a941784e0c545323fea23a4226ee4ef"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0a941784e0c545323fea23a4226ee4ef">tarjan_scc_discover</a> (const <a class="el" href="structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html">TarjanDiscoverCallback</a> &amp;callback, std::optional&lt; std::reference_wrapper&lt; const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#aac1a8dda33e5e55a260db157886d0c3f">State</a> &gt; &gt; &gt; initial_states=std::nullopt) const</td></tr>
 <tr class="memdesc:a0a941784e0c545323fea23a4226ee4ef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tarjan's SCC discover algorithm.  <br /></td></tr>
 <tr class="memitem:a750f7f7b0ce19a822982fdb2bde560a6" id="r_a750f7f7b0ce19a822982fdb2bde560a6"><td class="memItemLeft">std::vector&lt; <a class="el" href="#aac1a8dda33e5e55a260db157886d0c3f">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a750f7f7b0ce19a822982fdb2bde560a6">distances_from_initial</a> () const</td></tr>
@@ -202,6 +202,11 @@ Private Member Functions</h2></td></tr>
 <tr class="memdesc:a06f6e9c2d94dd559fc36341afc1fc071"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute reachability of states considering only specified states.  <br /></td></tr>
 <tr class="memitem:a11d1999f7b9425ac188905000068bf20" id="r_a11d1999f7b9425ac188905000068bf20"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a11d1999f7b9425ac188905000068bf20">find_accepting_path_</a> (std::vector&lt; <a class="el" href="#aac1a8dda33e5e55a260db157886d0c3f">State</a> &gt; &amp;path) const</td></tr>
 <tr class="memdesc:a11d1999f7b9425ac188905000068bf20"><td class="mdescLeft">&#160;</td><td class="mdescRight">Find a shortest accepting path by BFS.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-friends" class="groupheader"><a id="friends" name="friends"></a>
+Friends</h2></td></tr>
+<tr class="memitem:af380c0d50dc091979459c0ec725066e1" id="r_af380c0d50dc091979459c0ec725066e1"><td class="memTemplParams" colspan="2">template&lt;typename&gt; </td></tr>
+<tr class="memitem:af380c0d50dc091979459c0ec725066e1 template"><td class="memItemLeft">class&#160;</td><td class="memItemRight"><a class="el" href="#af380c0d50dc091979459c0ec725066e1">internal::AnalysisContext</a></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;DeltaLike D&gt;<br />
@@ -286,7 +291,7 @@ template&lt;DeltaLike D&gt; </div>
 
 <p>Bool array indexed by state: a byte per state, faster to test and set than the bits of <code>std::vector&lt;bool&gt;</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="automaton_8hh_source.html#l00278">278</a> of file <a class="el" href="automaton_8hh_source.html">automaton.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="automaton_8hh_source.html#l00280">280</a> of file <a class="el" href="automaton_8hh_source.html">automaton.hh</a>.</p>
 
 </div>
 </div>
@@ -745,7 +750,7 @@ template&lt;DeltaLike D&gt; </div>
       </table>
 </div><div class="memdoc">
 
-<p>Get the useful states using a modified Tarjan's algorithm. </p>
+<p>Get the useful states by forward and backward reachability. </p>
 <p>A state is useful if it is reachable from an initial state and can reach a final state.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -1168,6 +1173,35 @@ template&lt;typename Self&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><code>self</code> after trimming. </dd></dl>
+
+</div>
+</div>
+<a name="doc-related-members" id="doc-related-members"></a><h2 id="header-doc-related-members" class="groupheader">Friends And Related Symbol Documentation</h2>
+<a id="af380c0d50dc091979459c0ec725066e1" name="af380c0d50dc091979459c0ec725066e1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af380c0d50dc091979459c0ec725066e1">&#9670;&#160;</a></span>internal::AnalysisContext</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;DeltaLike D&gt; </div>
+<div class="memtemplate">
+template&lt;typename&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">friend class <a class="el" href="classmata_1_1internal_1_1AnalysisContext.html">internal::AnalysisContext</a></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel friend">friend</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="automaton_8hh_source.html#l00277">277</a> of file <a class="el" href="automaton_8hh_source.html">automaton.hh</a>.</p>
 
 </div>
 </div>
