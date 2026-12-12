@@ -8,10 +8,11 @@ var searchData=
   ['dense_5f_5',['dense_',['../classmata_1_1utils_1_1SparseSet.html#acb040f5c0446f0721e6999030837f04e',1,'mata::utils::SparseSet']]],
   ['dense_5fnames_5f_6',['dense_names_',['../classmata_1_1OnTheFlyAlphabet.html#ace5fb1271dd3be115822b6f6fd4628cd',1,'mata::OnTheFlyAlphabet']]],
   ['depth_7',['depth',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#a547a0224e84924283393082b9317cc02',1,'mata::applications::strings::seg_nfa::Segmentation::EpsilonTransitionSpan::depth'],['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a547a0224e84924283393082b9317cc02',1,'mata::applications::strings::seg_nfa::Segmentation::StateDepthTuple::depth']]],
-  ['dict_8',['dict',['../structmata_1_1parser_1_1ParsedSection.html#a7fa9fb432f804051ae128219b819973d',1,'mata::parser::ParsedSection']]],
-  ['distances_5f_9',['distances_',['../classmata_1_1applications_1_1strings_1_1ShortestWordsMap.html#a8b744c3c0ee223a069d74554f7f5c0d1',1,'mata::applications::strings::ShortestWordsMap']]],
-  ['domain_5fsize_5f_10',['domain_size_',['../classmata_1_1utils_1_1SparseSet.html#a4786b9e7f1ff251aac28c3141d154d81',1,'mata::utils::SparseSet']]],
-  ['dominated_11',['dominated',['../structmata_1_1nfa_1_1internal_1_1Node.html#a6d77e5ed565e356b45f33d630bda1348',1,'mata::nfa::internal::Node']]],
-  ['dont_5fcare_12',['DONT_CARE',['../namespacemata_1_1nfaintv.html#ac28dae8f2bcd2bd24bc5d81acd703a12',1,'mata::nfaintv::DONT_CARE'],['../namespacemata_1_1nft.html#ac28dae8f2bcd2bd24bc5d81acd703a12',1,'mata::nft::DONT_CARE'],['../namespacemata_1_1nftintv.html#ac28dae8f2bcd2bd24bc5d81acd703a12',1,'mata::nftintv::DONT_CARE']]],
-  ['dont_5fcare_5fname_13',['DONT_CARE_NAME',['../namespacemata.html#afe2257e8d4e69cf549e1af0d553c1566',1,'mata']]]
+  ['determinism_5fmutex_5f_8',['determinism_mutex_',['../classmata_1_1posts_1_1DeltaBase.html#a835653ab048231b52a77bab9afb4b49b',1,'mata::posts::DeltaBase']]],
+  ['dict_9',['dict',['../structmata_1_1parser_1_1ParsedSection.html#a7fa9fb432f804051ae128219b819973d',1,'mata::parser::ParsedSection']]],
+  ['distances_5f_10',['distances_',['../classmata_1_1applications_1_1strings_1_1ShortestWordsMap.html#a8b744c3c0ee223a069d74554f7f5c0d1',1,'mata::applications::strings::ShortestWordsMap']]],
+  ['domain_5fsize_5f_11',['domain_size_',['../classmata_1_1utils_1_1SparseSet.html#a4786b9e7f1ff251aac28c3141d154d81',1,'mata::utils::SparseSet']]],
+  ['dominated_12',['dominated',['../structmata_1_1nfa_1_1internal_1_1Node.html#a6d77e5ed565e356b45f33d630bda1348',1,'mata::nfa::internal::Node']]],
+  ['dont_5fcare_13',['DONT_CARE',['../namespacemata_1_1nfaintv.html#ac28dae8f2bcd2bd24bc5d81acd703a12',1,'mata::nfaintv::DONT_CARE'],['../namespacemata_1_1nft.html#ac28dae8f2bcd2bd24bc5d81acd703a12',1,'mata::nft::DONT_CARE'],['../namespacemata_1_1nftintv.html#ac28dae8f2bcd2bd24bc5d81acd703a12',1,'mata::nftintv::DONT_CARE']]],
+  ['dont_5fcare_5fname_14',['DONT_CARE_NAME',['../namespacemata.html#afe2257e8d4e69cf549e1af0d553c1566',1,'mata']]]
 ];

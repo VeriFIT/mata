@@ -139,5 +139,7 @@ var searchData=
   ['multiple_20benchmarks_20through_20the_20benchmarking_20tool_20pycobench_136',['Run multiple benchmarks through the benchmarking tool &lt;span class=&quot;tt&quot;&gt;pycobench&lt;/span&gt;',['../benchmarking.html#run-multiple-benchmarks-through-the-benchmarking-tool-pycobench',1,'']]],
   ['mutable_5fpost_137',['mutable_post',['../classmata_1_1nfaintv_1_1Delta.html#ae23bf01303794a087ceb007ed3aa4ef9',1,'mata::nfaintv::Delta']]],
   ['mutable_5fstate_5fpost_138',['mutable_state_post',['../classmata_1_1posts_1_1DeltaBase.html#aaa24e13cfd85c7efcb3b37f8718d162d',1,'mata::posts::DeltaBase']]],
-  ['mutex_139',['mutex',['../structmata_1_1OnTheFlyAlphabet_1_1SortedSymbols.html#a1be3f7fa26e4521098de5f1ec0f865f3',1,'mata::OnTheFlyAlphabet::SortedSymbols']]]
+  ['mutation_5fepoch_139',['mutation_epoch',['../classmata_1_1posts_1_1DeltaBase.html#ae8d490320fc50bccf5b8cd5991595198',1,'mata::posts::DeltaBase']]],
+  ['mutation_5fepoch_5f_140',['mutation_epoch_',['../classmata_1_1posts_1_1DeltaBase.html#aaa6c80b49ed3dc6b57b414e80d5c3f0a',1,'mata::posts::DeltaBase']]],
+  ['mutex_141',['mutex',['../structmata_1_1OnTheFlyAlphabet_1_1SortedSymbols.html#a1be3f7fa26e4521098de5f1ec0f865f3',1,'mata::OnTheFlyAlphabet::SortedSymbols']]]
 ];
