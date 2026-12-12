@@ -148,8 +148,14 @@ void KeyedAccess<D, P, std::index_sequence<0>>::remove(const State source, const
 				"] does not exist."
 			);
 		} else {
-			if (symbol_transitions->erase(target)) { self().note_removed(1); }
-			if (symbol_transitions->empty()) { self().state_posts_[source].erase(*symbol_transitions); }
+			const bool removed{symbol_transitions->erase(target)};
+			if (symbol_transitions->empty()) {
+				self().state_posts_[source].erase(*symbol_transitions);
+				// Erasing an empty entry changes the relation even when @p target was absent.
+				self().note_removed(removed ? 1 : 0);
+			} else if (removed) {
+				self().note_removed(1);
+			}
 		}
 	}
 }
