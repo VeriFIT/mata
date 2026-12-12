@@ -1611,15 +1611,16 @@ std::optional<Nft> compose_fast_with(
 		return new_state;
 	};
 
+	using WaitingQueue = std::vector<std::pair<State, State>>;
 	auto intern_waiting_state = [&](const State stationary, const State running, const Level result_level,
 									const bool is_lhs_waiting, const EpsilonFilterMode epsilon_filter_mode,
-									std::queue<std::pair<State, State>>& waiting_worklist) {
+									WaitingQueue& waiting_worklist) {
 		const WaitingKey key{stationary, running, result_level, epsilon_filter_mode, is_lhs_waiting};
 		auto [it, inserted]{waiting_state_storage.try_emplace(key, Limits::max_state)};
 		if (inserted) {
 			it->second = result.add_state_with_level(result_level);
 			if (normalize_generated) { generated.add(it->second, GeneratedKind::Waiting); }
-			waiting_worklist.emplace(it->second, running);
+			waiting_worklist.emplace_back(it->second, running);
 		}
 		MATA_ASSERT(result.levels[it->second] == result_level);
 		return it->second;
@@ -1748,9 +1749,7 @@ std::optional<Nft> compose_fast_with(
 		}
 	};
 
-	// Reused by every synchronization, which keeps their buffers. Neither use nests: synchronize() is not reached from
-	//  its own iteration, and combine_targets() not from its own.
-	mata::utils::SynchronizedUniversalIterator<StatePost::const_iterator> sync_iterator(2);
+	// combine_targets() never nests, so all synchronizations can reuse the iterator's buffers.
 	mata::utils::SynchronizedExistentialIterator<StatePost::const_iterator> moving_sync_iterator{};
 
 	/**
@@ -1885,8 +1884,7 @@ std::optional<Nft> compose_fast_with(
 			auto dont_care_sync_it = dont_care_nft.delta[dont_care_state].find(DONT_CARE);
 			if (dont_care_sync_it != dont_care_nft.delta[dont_care_state].end()) {
 				for (const SymbolPost& symbol_post : other_nft.delta[other_state]) {
-					// DONT_CARE is not synchronized with EPSILON, and DONT_CARE with DONT_CARE has been synchronized
-					//  by the synchronized iterator already.
+					// The exact match below already handles DONT_CARE against itself.
 					if (symbol_post.symbol == EPSILON || symbol_post.symbol == DONT_CARE) { continue; }
 					const Symbol symbol = reconnect ? reconnection_symbol : symbol_post.symbol;
 					if (is_dont_care_lhs) {
@@ -1898,22 +1896,35 @@ std::optional<Nft> compose_fast_with(
 			}
 		};
 
-		// The body of the synchronization.
-		sync_iterator.reset();
-		mata::utils::push_back(sync_iterator, lhs.delta[lhs_state]);
-		mata::utils::push_back(sync_iterator, rhs.delta[rhs_state]);
-		while (sync_iterator.advance()) {
-			const std::vector<StatePost::const_iterator>& same_symbol_posts{sync_iterator.get_current()};
-			MATA_ASSERT(same_symbol_posts.size() == 2); // One move per state in the pair.
-			const Symbol symbol = reconnect ? reconnection_symbol : same_symbol_posts[0]->symbol;
-
-			if (same_symbol_posts[0]->symbol == EPSILON) {
-				// We don't want to synchronize EPSILON with EPSILON.
-				// This creates a redundant EPSILON transitions in this implementation.
-				// This is an optimization according to https://cs.nyu.edu/~mohri/pub/nway.pdf Figure 3.
-				continue;
+		// As in OpenFst 1.8.5, src/include/fst/compose.h, ComposeFstImpl::MatchInput, drive matching
+		// from the smaller post. For similar degrees a linear merge is cheaper than repeated searches.
+		const StatePost& left{lhs.delta[lhs_state]};
+		const StatePost& right{rhs.delta[rhs_state]};
+		const bool left_smaller{left.size() <= right.size()};
+		const StatePost& small{left_smaller ? left : right};
+		const StatePost& large{left_smaller ? right : left};
+		const bool search{large.size() / 8 > small.size()};
+		auto it{large.begin()};
+		const auto end{large.end()};
+		for (const SymbolPost& post : small) {
+			// EPSILON moves are handled separately by the waiting simulation.
+			if (it == end || post.symbol == EPSILON) { break; }
+			if (it->symbol < post.symbol) {
+				if (search) {
+					it = std::lower_bound(std::next(it), end, post);
+				} else {
+					do { ++it; } while (it != end && it->symbol < post.symbol);
+				}
+				if (it == end) { break; }
 			}
-			combine_targets(same_symbol_posts[0]->targets, same_symbol_posts[1]->targets, symbol);
+			if (it->symbol != post.symbol) { continue; }
+			const Symbol symbol{reconnect ? reconnection_symbol : post.symbol};
+			if (left_smaller) {
+				combine_targets(post.targets, it->targets, symbol);
+			} else {
+				combine_targets(it->targets, post.targets, symbol);
+			}
+			++it;
 		}
 
 		synchronization_on_dont_care(lhs_state, rhs_state, true);
@@ -1938,7 +1949,7 @@ std::optional<Nft> compose_fast_with(
 	auto copy_transition = [&](const State composition_state, const State copy_state, const State stationar_state,
 							   const bool is_copy_state_lhs,
 							   const EpsilonFilterMode epsilon_filter_mode = EpsilonFilterMode::LhsMayMoveAlone,
-							   std::queue<std::pair<State, State>>* waiting_worklist = nullptr) {
+							   WaitingQueue* waiting_worklist = nullptr) {
 		const auto& copy_sync_props = is_copy_state_lhs ? lhs_sync_props : rhs_sync_props;
 		const auto& stationar_sync_props = is_copy_state_lhs ? rhs_sync_props : lhs_sync_props;
 		const Operand& copy_nft = copy_sync_props.nft;
@@ -2077,6 +2088,10 @@ std::optional<Nft> compose_fast_with(
 		}
 	};
 
+	// Waiting simulations do not nest. Retain FIFO storage across rounds instead of allocating a deque
+	// per call (Holik, VeriFIT/ai-slop-hub, projects/mata/openfst-vs-mata-transducers/report.md, item 2).
+	WaitingQueue waiting;
+
 	/**
 	 * @brief Models the "waiting" in one of the NFTs when it cannot synchronize
 	 * with the other NFT doe to a lacking EPSILON on the synchronization level.
@@ -2160,11 +2175,7 @@ std::optional<Nft> compose_fast_with(
 			return;
 		}
 
-		// Initialization of the local worklist.
-		// I chose to use a queue instead of a stack to help the branch predictor
-		// with conditions inside the loop. With the queue, the algorithm hits the
-		// same branch more often, because all states being explored advance "together".
-		std::queue<std::pair<State, State>> worklist;
+		waiting.clear();
 		State first_composition_state = composition_root_state;
 		if (is_lhs_waiting && waiting_trans_before_sync > 0) {
 			// Since LHS is waiting and LHS transitions have to be put before
@@ -2173,12 +2184,9 @@ std::optional<Nft> compose_fast_with(
 			first_composition_state =
 				create_epsilon_transition_with_common_path(composition_root_state, waiting_trans_before_sync);
 		}
-		worklist.emplace(first_composition_state, running_root_state);
-
-		// The main loop of the waiting simulation.
-		while (!worklist.empty()) {
-			auto [composition_state, running_state] = worklist.front();
-			worklist.pop();
+		waiting.emplace_back(first_composition_state, running_root_state);
+		for (size_t head{0}; head < waiting.size(); ++head) {
+			const auto [composition_state, running_state] = waiting[head];
 			const Level running_state_level = running_levels[running_state];
 			// If the synchronization level is on 0. Than we can be careful to not use it
 			// again when encountering next zero-level states in the running NFT.
@@ -2230,7 +2238,7 @@ std::optional<Nft> compose_fast_with(
 						// This synchronization level is being projected out (it will vanish).
 						// There are no EPSILON transitions to add before or after the synchronization level.
 						// However, we are sure, that there will be a least one "running" transition after this.
-						worklist.emplace(composition_state, running_epsilon_target);
+						waiting.emplace_back(composition_state, running_epsilon_target);
 					} else if (is_last_running_transition) {
 						// We are connecting to the zero-level state, therefore we have to
 						// create a new composition state that will be put into the main worklist
@@ -2250,7 +2258,7 @@ std::optional<Nft> compose_fast_with(
 						MATA_ASSERT(synchronized_source_level + 1 < result.levels.num_of_levels);
 						const State new_composition_state{intern_waiting_state(
 							waiting_root_state, running_epsilon_target, synchronized_source_level + 1, is_lhs_waiting,
-							epsilon_filter_mode, worklist
+							epsilon_filter_mode, waiting
 						)};
 						// A cached waiting state can be smaller than a target added before it.
 						epsilon_symbol_post.insert(new_composition_state);
@@ -2289,8 +2297,7 @@ std::optional<Nft> compose_fast_with(
 				// the LHS or RHS after it, because such cases will be handled
 				// inside the copy_transition function.
 				copy_transition(
-					composition_state, running_state, waiting_root_state, !is_lhs_waiting, epsilon_filter_mode,
-					&worklist
+					composition_state, running_state, waiting_root_state, !is_lhs_waiting, epsilon_filter_mode, &waiting
 				);
 			}
 		}

@@ -428,7 +428,7 @@ template <bool UseFilter, typename Operand> class FastComposer {
 		const State stationary_state,
 		const bool copy_is_lhs,
 		const EpsilonFilterMode mode = EpsilonFilterMode::LhsMayMoveAlone,
-		std::queue<std::pair<State, State>>* const waiting_worklist = nullptr
+		std::vector<std::pair<State, State>>* const waiting_worklist = nullptr
 	) {
 		const auto& copy_props{copy_is_lhs ? lhs_sync_props_ : rhs_sync_props_};
 		const auto& stationary_props{copy_is_lhs ? rhs_sync_props_ : lhs_sync_props_};
@@ -485,7 +485,7 @@ template <bool UseFilter, typename Operand> class FastComposer {
 						new_state = result_.add_state_with_level(new_level);
 						posts_.emplace_back();
 						waiting_states_.emplace(target, new_state);
-						waiting_worklist->emplace(new_state, target);
+						waiting_worklist->emplace_back(new_state, target);
 					}
 					add_transition(source, entry.interval(), new_state);
 				} else {
@@ -526,16 +526,15 @@ template <bool UseFilter, typename Operand> class FastComposer {
 			}
 			return;
 		}
-		std::queue<std::pair<State, State>> waiting{};
+		waiting_.clear();
 		State first{root};
 		if (lhs_waiting && waiting_props.num_of_levels_before_sync > 0) {
 			create_epsilon_path(root, waiting_props.num_of_levels_before_sync);
 			first = last_epsilon_path_end_;
 		}
-		waiting.emplace(first, running_root);
-		while (!waiting.empty()) {
-			auto [source, running_state]{waiting.front()};
-			waiting.pop();
+		waiting_.emplace_back(first, running_root);
+		for (size_t head{0}; head < waiting_.size(); ++head) {
+			auto [source, running_state]{waiting_[head]};
 			const Level running_level{running.levels[running_state]};
 			const bool first_transition{running_state == running_root && source == first};
 			const bool at_sync{running_level == sync_level && (running_level != 0 || first_transition)};
@@ -552,7 +551,7 @@ template <bool UseFilter, typename Operand> class FastComposer {
 						continue;
 					}
 					if (num_epsilons == 0 && !last) {
-						waiting.emplace(source, target);
+						waiting_.emplace_back(source, target);
 					} else if (last) {
 						add_transition(
 							source, Interval{EPSILON}, create_state(waiting_root, target, 0, lhs_waiting, mode)
@@ -565,7 +564,7 @@ template <bool UseFilter, typename Operand> class FastComposer {
 							next = result_.add_state_with_level(result_.levels[source] + 1);
 							posts_.emplace_back();
 							waiting_states_.emplace(target, next);
-							waiting.emplace(next, target);
+							waiting_.emplace_back(next, target);
 						}
 						add_transition(source, Interval{EPSILON}, next);
 					}
@@ -573,7 +572,7 @@ template <bool UseFilter, typename Operand> class FastComposer {
 			} else if (running_level == 0 && !first_transition) {
 				create_epsilon_to(source, create_state(running_state, waiting_root, 0, true, mode));
 			} else {
-				copy_transition(source, running_state, waiting_root, !lhs_waiting, mode, &waiting);
+				copy_transition(source, running_state, waiting_root, !lhs_waiting, mode, &waiting_);
 			}
 		}
 	}
@@ -687,6 +686,8 @@ template <bool UseFilter, typename Operand> class FastComposer {
 	TwoDimensionalMap<State, false> storage_;
 	std::optional<TwoDimensionalMap<State, false>> rhs_moved_alone_storage_{};
 	std::queue<CompositionKey<UseFilter>> worklist_{};
+	// Same reusable FIFO and OpenFst SequenceComposeFilter order as in nft/composition.cc.
+	std::vector<std::pair<State, State>> waiting_{};
 	std::unordered_map<State, State> waiting_states_{};
 	std::vector<std::vector<std::pair<Interval, State>>> posts_{};
 	State last_epsilon_path_end_{Limits::max_state};
