@@ -10,6 +10,7 @@
 #include <limits>
 #include <list>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <optional>
 #include <queue>
@@ -1794,15 +1795,19 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 		// The rows of the states in the word w of the row index_of(a) of a_targets start at
 		//  first_row[index_of(a) * num_of_words + w], in the order of the states.
 		std::vector<size_t> first_row(a_targets.size());
+		// Only set bits are queried. Cache their ranks once instead of counting lower bits on every refinement.
+		const auto ranks{std::make_unique_for_overwrite<std::uint8_t[]>(a_targets.size() * 64)};
 		for (size_t word{0}, row{0}; word < a_targets.size(); ++word) {
 			first_row[word] = row;
-			row += static_cast<size_t>(std::popcount(a_targets[word]));
+			for (std::uint64_t bits{a_targets[word]}; bits != 0; bits &= bits - 1) {
+				ranks[word * 64 + static_cast<size_t>(std::countr_zero(bits))] =
+					static_cast<std::uint8_t>(row++ - first_row[word]);
+			}
 		}
 		refine(
 			[&](const size_t symbol_row, const size_t word, const size_t bit) {
 				const size_t symbol_word{(symbol_row * num_of_words) + word};
-				return first_row[symbol_word] +
-					   static_cast<size_t>(std::popcount(a_targets[symbol_word] & ((std::uint64_t{1} << bit) - 1)));
+				return first_row[symbol_word] + ranks[symbol_word * 64 + bit];
 			},
 			num_of_target_rows
 		);
