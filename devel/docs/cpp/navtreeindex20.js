@@ -1,5 +1,9 @@
 var NAVTREEINDEX20 =
 {
+"contributing.html#for-maintainers":[4,7],
+"contributing.html#getting-help":[4,1],
+"contributing.html#getting-started":[4,0],
+"contributing.html#naming-conventions":[4,5,1],
 "contributing.html#new-features":[4,3],
 "contributing.html#pull-request-process":[4,4],
 "contributing.html#referencing-issues":[4,4,1],
@@ -245,9 +249,5 @@ var NAVTREEINDEX20 =
 "namespacemata_1_1applications_1_1strings_1_1replace.html#a6e9683d160611e5f0755d1a40c2e3625":[12,0,0,0,0,1,14],
 "namespacemata_1_1applications_1_1strings_1_1replace.html#a9d5c316bac7b5bcb5a0246906f885629":[12,0,0,0,0,1,6],
 "namespacemata_1_1applications_1_1strings_1_1replace.html#aa8265132a415d574386c82e1518cf631":[12,0,0,0,0,1,7],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#ab868286e853313f300cbc4acfea55249":[12,0,0,0,0,1,19],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#ac46c2a8ea8961ee4dfe214162a34f261":[12,0,0,0,0,1,8],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#aca4abc4fb3ea7e410a8ac6559f3481a9":[12,0,0,0,0,1,18],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#adf2a435b61b0648eca48e1002c0e92c9":[12,0,0,0,0,1,17],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#ae8caee512cb5f36c4cba1024dd07c576":[12,0,0,0,0,1,11]
+"namespacemata_1_1applications_1_1strings_1_1replace.html#ab868286e853313f300cbc4acfea55249":[12,0,0,0,0,1,19]
 };

@@ -1,5 +1,9 @@
 var NAVTREEINDEX28 =
 {
+"structmata_1_1utils_1_1DeltaAllocator.html#a8624c357688503acdbfedcc034242127":[12,0,0,9,0,5],
+"structmata_1_1utils_1_1DeltaAllocator.html#a8624c357688503acdbfedcc034242127":[14,0,0,9,0,5],
+"structmata_1_1utils_1_1DeltaAllocator.html#a9b7a1c333993934b1fe72db38976c222":[12,0,0,9,0,6],
+"structmata_1_1utils_1_1DeltaAllocator.html#a9b7a1c333993934b1fe72db38976c222":[14,0,0,9,0,6],
 "structmata_1_1utils_1_1DeltaAllocator.html#aad124ae267f126634fce16b2a59d46c1":[12,0,0,9,0,2],
 "structmata_1_1utils_1_1DeltaAllocator.html#aad124ae267f126634fce16b2a59d46c1":[14,0,0,9,0,2],
 "structmata_1_1utils_1_1DeltaAllocator.html#ab1454a689447ec7fd5d51e29f7758f9d":[12,0,0,9,0,3],

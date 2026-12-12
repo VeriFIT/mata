@@ -1,5 +1,9 @@
 var NAVTREEINDEX19 =
 {
+"classmata_1_1utils_1_1SparseSet.html#ab5bb74df22db54e10f74adcf30377644":[14,0,0,9,5,2],
+"classmata_1_1utils_1_1SparseSet.html#ac048f549259de32da2acd742cce52d5c":[12,0,0,9,5,30],
+"classmata_1_1utils_1_1SparseSet.html#ac048f549259de32da2acd742cce52d5c":[14,0,0,9,5,30],
+"classmata_1_1utils_1_1SparseSet.html#ac1396d49d9ff9458d3eade1936677219":[12,0,0,9,5,22],
 "classmata_1_1utils_1_1SparseSet.html#ac1396d49d9ff9458d3eade1936677219":[14,0,0,9,5,22],
 "classmata_1_1utils_1_1SparseSet.html#ac1bcdf61aba8e4c15f0ed055ef86e503":[12,0,0,9,5,16],
 "classmata_1_1utils_1_1SparseSet.html#ac1bcdf61aba8e4c15f0ed055ef86e503":[14,0,0,9,5,16],
@@ -245,9 +249,5 @@ var NAVTREEINDEX19 =
 "contributing.html#code-formatting":[4,5,0],
 "contributing.html#code-quality":[4,5,3],
 "contributing.html#commit-messages":[4,4,0],
-"contributing.html#development-tips":[4,6],
-"contributing.html#for-maintainers":[4,7],
-"contributing.html#getting-help":[4,1],
-"contributing.html#getting-started":[4,0],
-"contributing.html#naming-conventions":[4,5,1]
+"contributing.html#development-tips":[4,6]
 };

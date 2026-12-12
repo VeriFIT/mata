@@ -211,6 +211,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a3f67a0e0fa4b7d045c66c0a0ddf77cf4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove inaccessible (unreachable) and not co-accessible (non-terminating) states in-place.  <br /></td></tr>
 <tr class="memitem:a790c3de0029148c1b805de2bc776bc0d" id="r_a790c3de0029148c1b805de2bc776bc0d"><td class="memItemLeft"><a class="el" href="#a7ca33d231df2f5655475b40592bf22df">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#a790c3de0029148c1b805de2bc776bc0d">trim</a> (<a class="el" href="classmata_1_1AutomatonBase.html#a7fe48f2f7fb05de852190003ac808e80">StateRenaming</a> *state_renaming=nullptr) &amp;&amp;</td></tr>
 <tr class="memdesc:a790c3de0029148c1b805de2bc776bc0d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Trim an rvalue transducer in place and return the trimmed transducer by value.  <br /></td></tr>
+<tr class="memitem:addc3dd10e13e39275960560bedc6cb20" id="r_addc3dd10e13e39275960560bedc6cb20"><td class="memItemLeft"><a class="el" href="#a7ca33d231df2f5655475b40592bf22df">Nft</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#addc3dd10e13e39275960560bedc6cb20">trim_reachable</a> (<a class="el" href="classmata_1_1AutomatonBase.html#a7fe48f2f7fb05de852190003ac808e80">StateRenaming</a> *state_renaming=nullptr) &amp;</td></tr>
+<tr class="memdesc:addc3dd10e13e39275960560bedc6cb20"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="#a3f67a0e0fa4b7d045c66c0a0ddf77cf4" title="Remove inaccessible (unreachable) and not co-accessible (non-terminating) states in-place.">trim()</a></code> of a transducer whose every state is reachable: removes the states that are not co-accessible.  <br /></td></tr>
 <tr class="memitem:a8271b8e003d1377b210b0758b52c12af" id="r_a8271b8e003d1377b210b0758b52c12af"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8271b8e003d1377b210b0758b52c12af">remove_epsilon</a> (<a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nft.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>)</td></tr>
 <tr class="memdesc:a8271b8e003d1377b210b0758b52c12af"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove simple epsilon transitions from the automaton.  <br /></td></tr>
 <tr class="memitem:aa81fbc3184af90494c2e21a3ff04e1f1" id="r_aa81fbc3184af90494c2e21a3ff04e1f1"><td class="memItemLeft"><a class="el" href="#a7ca33d231df2f5655475b40592bf22df">Nft</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aa81fbc3184af90494c2e21a3ff04e1f1">concatenate</a> (const <a class="el" href="#a7ca33d231df2f5655475b40592bf22df">Nft</a> &amp;aut) &amp;</td></tr>
@@ -409,6 +411,8 @@ Private Types</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pri-methods" class="groupheader"><a id="pri-methods" name="pri-methods"></a>
 Private Member Functions</h2></td></tr>
+<tr class="memitem:a787337148997178c15a747f838edd7e8" id="r_a787337148997178c15a747f838edd7e8"><td class="memItemLeft"><a class="el" href="#a7ca33d231df2f5655475b40592bf22df">Nft</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a787337148997178c15a747f838edd7e8">remove_useless_states</a> (const <a class="el" href="classmata_1_1BoolVector.html">BoolVector</a> &amp;useful_states, <a class="el" href="classmata_1_1AutomatonBase.html#a7fe48f2f7fb05de852190003ac808e80">StateRenaming</a> *state_renaming)</td></tr>
+<tr class="memdesc:a787337148997178c15a747f838edd7e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The common part of the trims: removes the states that are not in <code class="param">useful_states</code>, with their levels.  <br /></td></tr>
 <tr class="memitem:a06f6e9c2d94dd559fc36341afc1fc071" id="r_a06f6e9c2d94dd559fc36341afc1fc071"><td class="memItemLeft"><a class="el" href="classmata_1_1AutomatonBase.html#a7259f54a817161d1c9fcca4d8e85be79">StateBoolArray</a>&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1AutomatonBase.html#a06f6e9c2d94dd559fc36341afc1fc071">reachable_states_</a> (const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;initial_states, const std::optional&lt; const <a class="el" href="classmata_1_1AutomatonBase.html#a7259f54a817161d1c9fcca4d8e85be79">StateBoolArray</a> &gt; &amp;states_to_consider=std::nullopt) const</td></tr>
 <tr class="memdesc:a06f6e9c2d94dd559fc36341afc1fc071"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute reachability of states considering only specified states.  <br /></td></tr>
 <tr class="memitem:a11d1999f7b9425ac188905000068bf20" id="r_a11d1999f7b9425ac188905000068bf20"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1AutomatonBase.html#a11d1999f7b9425ac188905000068bf20">find_accepting_path_</a> (std::vector&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;path) const</td></tr>
@@ -459,7 +463,7 @@ Private Member Functions</h2></td></tr>
 
 <p>Through the module seam, like every shared type. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00126">126</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00128">128</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -475,7 +479,7 @@ Private Member Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00128">128</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00130">130</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -541,7 +545,7 @@ Private Member Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00129">129</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00131">131</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -639,7 +643,7 @@ Private Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00147">147</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00149">149</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="classmata_1_1Delta.html#af7d85ae67543da751a5b3d5f8a183aae">Delta::Delta()</a>.</p>
 
@@ -699,7 +703,7 @@ Private Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00167">167</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00169">169</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -822,11 +826,11 @@ Private Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00323">323</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00325">325</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="nft_8hh_source.html#l00323">Nft()</a>.</p>
+<p class="reference">References <a class="el" href="nft_8hh_source.html#l00325">Nft()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00323">Nft()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00325">Nft()</a>.</p>
 
 </div>
 </div>
@@ -874,11 +878,11 @@ Private Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00338">338</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00340">340</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="nft_8hh_source.html#l00338">Nft()</a>.</p>
+<p class="reference">References <a class="el" href="nft_8hh_source.html#l00340">Nft()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00338">Nft()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00340">Nft()</a>.</p>
 
 </div>
 </div>
@@ -920,11 +924,11 @@ Private Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00352">352</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00354">354</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="nft_8hh_source.html#l00352">Nft()</a>.</p>
+<p class="reference">References <a class="el" href="nft_8hh_source.html#l00354">Nft()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00352">Nft()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00354">Nft()</a>.</p>
 
 </div>
 </div>
@@ -966,11 +970,11 @@ Private Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00368">368</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00370">370</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="nft_8hh_source.html#l00368">Nft()</a>.</p>
+<p class="reference">References <a class="el" href="nft_8hh_source.html#l00370">Nft()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00368">Nft()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00370">Nft()</a>.</p>
 
 </div>
 </div>
@@ -1343,7 +1347,7 @@ Private Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00484">484</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00486">486</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1498,7 +1502,7 @@ Private Member Functions</h2></td></tr>
 <p>In-place concatenation. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after concatenation. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00791">concatenate()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00802">concatenate()</a>.</p>
 
 </div>
 </div>
@@ -1528,7 +1532,7 @@ Private Member Functions</h2></td></tr>
 <p>In-place concatenation on an rvalue, returning the concatenated transducer by value. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after concatenation, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00791">791</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00802">802</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#aa81fbc3184af90494c2e21a3ff04e1f1">concatenate()</a>.</p>
 
@@ -1580,7 +1584,7 @@ Private Member Functions</h2></td></tr>
 <p>In-place concatenation on an rvalue, consuming <code class="param">aut</code> and returning the result by value. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after concatenation, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00808">808</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00819">819</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1761,7 +1765,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>NFT over the structure of <code class="param">aut</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00271">271</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00273">273</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1803,7 +1807,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>NFT over the structure of <code class="param">aut</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00239">239</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00241">241</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1851,7 +1855,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>NFT over the structure of <code class="param">aut</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00286">286</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00288">288</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1893,7 +1897,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>NFT over the structure of <code class="param">aut</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00254">254</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00256">256</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2531,7 +2535,7 @@ Private Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00698">698</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00700">700</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2607,7 +2611,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the passed <code class="param">symbol</code> is epsilon, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00715">715</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00717">717</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2761,7 +2765,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section warning"><dt>Warning</dt><dd>If <code class="param">has_epsilon_cycles</code> is unknown, it is recommended leave it set to <code>true</code>. if it is set to <code>false</code> and the automaton does have an epsilon cycle, the query will loop forever.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>true</code> if <code class="param">word</code> is in the language of the automaton, <code>false</code> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01362">1362</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01373">1373</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2855,7 +2859,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section warning"><dt>Warning</dt><dd>If <code class="param">has_epsilon_cycles</code> is unknown, it is recommended leave it set to <code>true</code>. if it is set to <code>false</code> and the automaton does have an epsilon cycle, the query will loop forever.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>true</code> if the prefix of <code class="param">run</code> is in the language of the automaton, <code>false</code> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01387">1387</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01398">1398</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2903,7 +2907,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section warning"><dt>Warning</dt><dd>If <code class="param">has_epsilon_cycles</code> is unknown, it is recommended leave it set to <code>true</code>. if it is set to <code>false</code> and the automaton does have an epsilon cycle, the query will loop forever.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>true</code> if the prefix of <code class="param">word</code> is in the language of the automaton, <code>false</code> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01409">1409</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01420">1420</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2952,7 +2956,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section warning"><dt>Warning</dt><dd>If <code class="param">has_epsilon_cycles</code> is unknown, it is recommended leave it set to <code>true</code>. if it is set to <code>false</code> and the automaton does have an epsilon cycle, the query will loop forever.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>true</code> if the prefix of <code class="param">word</code> is in the language of the automaton, <code>false</code> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01465">1465</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01476">1476</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3059,7 +3063,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the relation is empty, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00669">669</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00671">671</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3090,7 +3094,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <dl class="deprecated"><dt><b><a class="el" href="deprecated.html#_deprecated000008">Deprecated</a></b></dt><dd>Kept for source compatibility; the emptiness check no longer uses Tarjan's SCC discovery. Call <code><a class="el" href="#afbf14c77ba56ae2ee696d17a5f2510bc" title="Check whether the relation of the NFT is empty.">is_lang_empty()</a></code> instead. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>Relation empty &lt;-&gt; True </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00678">678</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00680">680</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3534,7 +3538,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given set of states over the given words. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01294">1294</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01305">1305</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3595,7 +3599,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given set of states over the given words. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01228">1228</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01239">1239</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3638,7 +3642,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given state over the given symbol. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00306">306</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00308">308</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3687,7 +3691,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given state over the given symbol. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01077">1077</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01088">1088</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3730,7 +3734,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 
 <p>Get the set of states reachable from the given state over the given symbol, reusing the buffers of <code class="param">workspace</code> across calls. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01084">1084</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01095">1095</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3791,7 +3795,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of zero-level states reachable from the given state over the given symbol on the given level. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01130">1130</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01141">1141</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -3977,7 +3981,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given set of states over the given words. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01195">1195</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01206">1206</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4460,7 +4464,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of all reachable zero-level states after reading <code class="param">word</code> to the end on every level. Note: This returns all reachable states, not just final states. Use <a class="el" href="#a72b1144c2461e7759d9578a2e4e108ae" title="Check whether a run (or its prefix with match_prefix set) is in the language of an automaton.">is_in_lang()</a> if you need to check language membership, or intersect the result with final states manually if needed. Note: The returned set is empty if the word cannot be read to the end. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01515">1515</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01526">1526</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4512,6 +4516,37 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 
 <p>Remove simple epsilon transitions from the automaton. </p>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="namespacemata_1_1nft.html#a78c6446331a7ba2ade97480ac089ff30" title="Remove simple epsilon transitions.">mata::nft::remove_epsilon()</a> </dd></dl>
+
+</div>
+</div>
+<a id="a787337148997178c15a747f838edd7e8" name="a787337148997178c15a747f838edd7e8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a787337148997178c15a747f838edd7e8">&#9670;&#160;</a></span>remove_useless_states()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a7ca33d231df2f5655475b40592bf22df">Nft</a> &amp; remove_useless_states </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1BoolVector.html">BoolVector</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>useful_states</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classmata_1_1AutomatonBase.html#a7fe48f2f7fb05de852190003ac808e80">StateRenaming</a> *</td>          <td class="paramname"><span class="paramname"><em>state_renaming</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The common part of the trims: removes the states that are not in <code class="param">useful_states</code>, with their levels. </p>
 
 </div>
 </div>
@@ -4619,7 +4654,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <dl class="section note"><dt>Note</dt><dd>Prefer <code><a class="el" href="#aa24be6d09e6cb77b02c20acfd42a90ae" title="Move NFT as NFA.">to_nfa_move()</a></code> when <code>this</code> is no longer needed. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>A newly created NFA with copied members from NFT. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01656">1656</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01667">1667</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4650,7 +4685,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <p>The NFT can no longer be used. Transitions are not updated to only have one level. </p><dl class="section warning"><dt>Warning</dt><dd>Lossy: levels are dropped, so the result reads an NFT transition sequence as a flat word on a single tape. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>A newly created NFA with moved members from NFT. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01666">1666</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l01677">1677</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4819,7 +4854,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after trimming, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00770">770</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00772">772</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -4863,6 +4898,33 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 
 </div>
 </div>
+<a id="addc3dd10e13e39275960560bedc6cb20" name="addc3dd10e13e39275960560bedc6cb20"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#addc3dd10e13e39275960560bedc6cb20">&#9670;&#160;</a></span>trim_reachable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a7ca33d231df2f5655475b40592bf22df">Nft</a> &amp; trim_reachable </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classmata_1_1AutomatonBase.html#a7fe48f2f7fb05de852190003ac808e80">StateRenaming</a> *</td>          <td class="paramname"><span class="paramname"><em>state_renaming</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span></td><td>)</td>
+          <td> &amp;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><code><a class="el" href="#a3f67a0e0fa4b7d045c66c0a0ddf77cf4" title="Remove inaccessible (unreachable) and not co-accessible (non-terminating) states in-place.">trim()</a></code> of a transducer whose every state is reachable: removes the states that are not co-accessible. </p>
+<dl class="section pre"><dt>Precondition</dt><dd>Every state is reachable from an initial state. </dd></dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">state_renaming</td><td>Mapping of trimmed states to new states. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><code>this</code> after trimming. </dd></dl>
+
+</div>
+</div>
 <a id="ae433e426c3a699e63d3b9497128370b9" name="ae433e426c3a699e63d3b9497128370b9"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae433e426c3a699e63d3b9497128370b9">&#9670;&#160;</a></span>unify_final() <span class="overload">[1/2]</span></h2>
 
@@ -4887,7 +4949,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after unification. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00655">unify_final()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00657">unify_final()</a>.</p>
 
 </div>
 </div>
@@ -4923,7 +4985,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after unification, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00655">655</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00657">657</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#ae433e426c3a699e63d3b9497128370b9">unify_final()</a>.</p>
 
@@ -4953,7 +5015,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after unification. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00635">unify_initial()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_8hh_source.html#l00637">unify_initial()</a>.</p>
 
 </div>
 </div>
@@ -4989,7 +5051,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after unification, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00635">635</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00637">637</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#a88e15f03e7a553650787afbdb1658b76">unify_initial()</a>.</p>
 
@@ -5020,7 +5082,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after uniting with <code class="param">nft</code>. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nft_2plumbing_8hh_source.html#l00077">mata::nft::plumbing::union_nondet()</a>, <a class="el" href="nft_2plumbing_8hh_source.html#l00086">mata::nft::plumbing::union_nondet()</a>, and <a class="el" href="nft_8hh_source.html#l00826">unite_nondet_with()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_2plumbing_8hh_source.html#l00077">mata::nft::plumbing::union_nondet()</a>, <a class="el" href="nft_2plumbing_8hh_source.html#l00086">mata::nft::plumbing::union_nondet()</a>, and <a class="el" href="nft_8hh_source.html#l00837">unite_nondet_with()</a>.</p>
 
 </div>
 </div>
@@ -5050,7 +5112,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 <p>In-place nondeterministic union on an rvalue, returning the result by value. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after uniting with <code class="param">nft</code>, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00826">826</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00837">837</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#a62b0da6d426830b76f34e1072cf63953">unite_nondet_with()</a>.</p>
 
@@ -5109,7 +5171,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 <p>In-place nondeterministic union on an rvalue, consuming <code class="param">nft</code> and returning the result by value. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after uniting with <code class="param">nft</code>, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00846">846</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00857">857</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -5329,7 +5391,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00203">203</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00205">205</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -5375,7 +5437,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00216">216</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00218">218</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -5421,7 +5483,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00178">178</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00180">180</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -5467,7 +5529,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00190">190</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00192">192</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -5487,7 +5549,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 <p>Per-level alphabets. </p>
 <p>NFT operations always go through this member. NFTs have no single flat alphabet: each level has its own. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00145">145</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00147">147</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -5585,7 +5647,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#a3f67a0e0f
 <p>For state <span class="tt">q</span>, <span class="tt"><a class="el" href="#aa8f4240006c7a60846d0eb7573539f71" title="Vector of levels giving each state a level in range from 0 to levels.num_of_levels - 1.">levels</a>[q]</span> gives the state <span class="tt">q</span> a level.</p>
 <p>Also holds the number of levels in the NFT in <code>levels.num_of_levels</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00138">138</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l00140">140</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>

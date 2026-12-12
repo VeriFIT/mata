@@ -1,5 +1,9 @@
 var NAVTREEINDEX24 =
 {
+"namespacemembers_h.html":[12,1,0,7],
+"namespacemembers_i.html":[12,1,0,8],
+"namespacemembers_j.html":[12,1,0,9],
+"namespacemembers_k.html":[12,1,0,10],
 "namespacemembers_l.html":[12,1,0,11],
 "namespacemembers_m.html":[12,1,0,12],
 "namespacemembers_n.html":[12,1,0,13],
@@ -245,9 +249,5 @@ var NAVTREEINDEX24 =
 "structmata_1_1ClosedSet.html#ad623fa69af93ba88c0340d495180cd70":[12,0,0,39,22],
 "structmata_1_1ClosedSet.html#ad623fa69af93ba88c0340d495180cd70":[14,0,0,39,22],
 "structmata_1_1ClosedSet.html#adf2ce2c1e6bf4fa71466ba4563b15453":[12,0,0,39,29],
-"structmata_1_1ClosedSet.html#adf2ce2c1e6bf4fa71466ba4563b15453":[14,0,0,39,29],
-"structmata_1_1ClosedSet.html#af50ad7a751542ac64b6be1555c251104":[12,0,0,39,16],
-"structmata_1_1ClosedSet.html#af50ad7a751542ac64b6be1555c251104":[14,0,0,39,16],
-"structmata_1_1FormulaGraphEntry.html":[12,0,0,21],
-"structmata_1_1FormulaGraphEntry.html":[14,0,0,21]
+"structmata_1_1ClosedSet.html#adf2ce2c1e6bf4fa71466ba4563b15453":[14,0,0,39,29]
 };
