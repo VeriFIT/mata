@@ -108,21 +108,10 @@ template <typename Operand> bool has_fast_epsilon_move(const Operand& aut, const
 	return std::ranges::any_of(*epsilon, [&](const State target) { return aut.levels[target] == 0; });
 }
 
-template <typename Operand> bool has_only_silent_lhs_only_moves(const Operand& aut, const State state) {
-	for (const Entry& entry : aut.delta[state]) {
-		if (!entry.interval().is_epsilon()) { return false; }
-		if (aut.levels.num_of_levels != 1 &&
-			std::ranges::any_of(entry.targets, [&](const State target) { return aut.levels[target] != 0; })) {
-			return false;
-		}
-	}
-	return true;
-}
-
-template <typename Operand> bool can_move_alone_silently(const Operand& rhs) {
+template <typename Operand> bool can_move_alone(const Operand& rhs) {
 	if (rhs.levels.num_of_levels == 1) { return true; }
 	for (State state{0}; state < rhs.num_of_states(); ++state) {
-		if (rhs.levels[state] == 0 && has_fast_epsilon_move(rhs, state)) { return true; }
+		if (rhs.delta[state].find(EPSILON) != nullptr) { return true; }
 	}
 	return false;
 }
@@ -253,7 +242,7 @@ template <bool UseFilter, typename Operand> class FastComposer {
 		  result_{
 			  NftIntv::with_levels(lhs.levels.num_of_levels + rhs.levels.num_of_levels - (project_out_levels ? 2 : 1))
 		  },
-		  storage_{make_storage(lhs.num_of_states(), rhs.num_of_states())} {}
+		  storage_{lhs.num_of_states(), rhs.num_of_states()} {}
 
 	NftIntv run() {
 		posts_.resize(result_.num_of_states());
@@ -274,18 +263,17 @@ template <bool UseFilter, typename Operand> class FastComposer {
 	void set_normalization(const CompositionNormalization normalization) { normalization_ = normalization; }
 
   private:
-	using Storage = std::array<TwoDimensionalMap<State, false>, UseFilter ? NUMBER_OF_EPSILON_FILTER_MODES : 1>;
-	static Storage make_storage(const size_t lhs_states, const size_t rhs_states) {
-		return [&]<size_t... I>(std::index_sequence<I...>) {
-			return Storage{((void) I, TwoDimensionalMap<State, false>{lhs_states, rhs_states})...};
-		}(std::make_index_sequence<UseFilter ? NUMBER_OF_EPSILON_FILTER_MODES : 1>{});
-	}
+	/// The RhsMovedAlone map is allocated on its first use, as in the NFT fast composer.
 	TwoDimensionalMap<State, false>& storage_for(const EpsilonFilterMode mode) {
 		if constexpr (UseFilter) {
-			return storage_[static_cast<size_t>(mode)];
-		} else {
-			return storage_[0];
+			if (mode == EpsilonFilterMode::RhsMovedAlone) {
+				if (!rhs_moved_alone_storage_.has_value()) {
+					rhs_moved_alone_storage_.emplace(lhs_.num_of_states(), rhs_.num_of_states());
+				}
+				return *rhs_moved_alone_storage_;
+			}
 		}
+		return storage_;
 	}
 	void add_transition(const State source, const Interval label, const State target) {
 		if (target >= posts_.size()) { posts_.resize(target + 1); }
@@ -646,32 +634,23 @@ template <bool UseFilter, typename Operand> class FastComposer {
 				exist_synchronization(lhs_sync, rhs_sync) &&
 				lhs_sync_props_.may_share_a_symbol(lhs_state, rhs_sync_props_, rhs_state)
 			};
-			const bool rhs_silent{
-				UseFilter && ((wait_lhs && rhs_.levels.num_of_levels == 1) || has_fast_epsilon_move(rhs_, rhs_state))
-			};
-			const bool lhs_silent{
-				rhs_silent && (has_fast_epsilon_move(lhs_, lhs_state) || (wait_rhs && lhs_.levels.num_of_levels == 1))
-			};
+			const bool rhs_moves_alone{UseFilter && (wait_lhs || has_fast_epsilon_move(rhs_, rhs_state))};
+			const bool lhs_moves_alone{rhs_moves_alone && (wait_rhs || has_fast_epsilon_move(lhs_, lhs_state))};
 			const bool lhs_stuck{
-				rhs_silent && !lhs_.final.contains(lhs_state) && has_only_silent_lhs_only_moves(lhs_, lhs_state)
+				rhs_moves_alone && !lhs_.final.contains(lhs_state) &&
+				!exist_intersection(lhs_sync, SynchronizationType::OnlyOnSymbol)
 			};
-			process_fast_epsilon(source, lhs_state, rhs_state, mode, lhs_silent, lhs_stuck);
+			process_fast_epsilon(source, lhs_state, rhs_state, mode, lhs_moves_alone, lhs_stuck);
 			if (wait_lhs) {
-				const auto next{epsilon_filter_step(
-					mode,
-					rhs_.levels.num_of_levels == 1 ? EpsilonFilterAction::SilentRhsOnlyMove
-												   : EpsilonFilterAction::NonSilentRhsOnlyMove,
-					lhs_silent, lhs_stuck
-				)};
+				const auto next{
+					epsilon_filter_step(mode, EpsilonFilterAction::SilentRhsOnlyMove, lhs_moves_alone, lhs_stuck)
+				};
 				if (next) { model_waiting(source, lhs_state, rhs_state, true, *next); }
 			}
 			if (wait_rhs) {
-				const auto next{epsilon_filter_step(
-					mode,
-					lhs_.levels.num_of_levels == 1 ? EpsilonFilterAction::SilentLhsOnlyMove
-												   : EpsilonFilterAction::NonSilentLhsOnlyMove,
-					lhs_silent, lhs_stuck
-				)};
+				const auto next{
+					epsilon_filter_step(mode, EpsilonFilterAction::SilentLhsOnlyMove, lhs_moves_alone, lhs_stuck)
+				};
 				if (next) { model_waiting(source, rhs_state, lhs_state, false, *next); }
 			}
 			if (!can_sync) { return; }
@@ -705,7 +684,8 @@ template <bool UseFilter, typename Operand> class FastComposer {
 	const bool normalize_generated_;
 	CompositionNormalization normalization_{CompositionNormalization::None};
 	NftIntv result_;
-	Storage storage_;
+	TwoDimensionalMap<State, false> storage_;
+	std::optional<TwoDimensionalMap<State, false>> rhs_moved_alone_storage_{};
 	std::queue<CompositionKey<UseFilter>> worklist_{};
 	std::unordered_map<State, State> waiting_states_{};
 	std::vector<std::vector<std::pair<Interval, State>>> posts_{};
@@ -725,7 +705,7 @@ NftIntv compose_fast_at_once(
 		normalization == CompositionNormalization::GeneratedOnly || normalization == CompositionNormalization::Full
 	};
 	NftIntv result;
-	if (can_move_alone_silently(rhs)) {
+	if (can_move_alone(rhs) && can_move_alone(lhs)) {
 		FastComposer<true, Operand> composer{
 			lhs, rhs, lhs_sync_level, rhs_sync_level, project_out, normalize_generated
 		};

@@ -2456,22 +2456,15 @@ TEST_CASE("nft::composition(..., Level, Level, ...) - epsilon on both sides") {
 			CHECK(result_full.num_of_states() <= expected_full.num_of_states());
 			CHECK(result_full.levels.num_of_levels == expected_full.levels.num_of_levels);
 			CHECK(result_full.delta.num_of_transitions() <= expected_full.delta.num_of_transitions());
-			result_full.trim();
-			result_full.remove_epsilon();
-			expected_full.trim();
-			expected_full.remove_epsilon();
-			CHECK(are_equivalent(result_full, expected_full));
+			// The fast composition reorders independent waiting rounds, so EPSILON may be placed differently.
+			CHECK(same_tape_relation(result_full, expected_full));
 
 			Nft result_proj = compose(lhs, rhs, 0, 1, true, JumpMode::NoJump);
 			CHECK(result_proj.final.size() == expected_proj.final.size());
 			CHECK(result_proj.num_of_states() <= expected_proj.num_of_states());
 			CHECK(result_proj.levels.num_of_levels == expected_proj.levels.num_of_levels);
 			CHECK(result_proj.delta.num_of_transitions() <= expected_proj.delta.num_of_transitions());
-			result_proj.trim();
-			result_proj.remove_epsilon();
-			expected_proj.trim();
-			expected_proj.remove_epsilon();
-			CHECK(are_equivalent(result_proj, expected_proj));
+			CHECK(same_tape_relation(result_proj, expected_proj));
 		}
 		SECTION("RHS | LHS") {
 			Nft expected_full(28, {0}, {5, 10}, Levels({0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3,
@@ -2513,22 +2506,14 @@ TEST_CASE("nft::composition(..., Level, Level, ...) - epsilon on both sides") {
 			CHECK(result_full.num_of_states() <= expected_full.num_of_states());
 			CHECK(result_full.levels.num_of_levels == expected_full.levels.num_of_levels);
 			CHECK(result_full.delta.num_of_transitions() <= expected_full.delta.num_of_transitions());
-			result_full.trim();
-			result_full.remove_epsilon();
-			expected_full.trim();
-			expected_full.remove_epsilon();
-			CHECK(are_equivalent(result_full, expected_full));
+			CHECK(same_tape_relation(result_full, expected_full));
 
 			Nft result_proj = compose(rhs, lhs, 1, 0, true, JumpMode::NoJump);
 			CHECK(result_proj.final.size() == expected_proj.final.size());
 			CHECK(result_proj.num_of_states() <= expected_proj.num_of_states());
 			CHECK(result_proj.levels.num_of_levels == expected_proj.levels.num_of_levels);
 			CHECK(result_proj.delta.num_of_transitions() <= expected_proj.delta.num_of_transitions());
-			result_proj.trim();
-			result_proj.remove_epsilon();
-			expected_proj.trim();
-			expected_proj.remove_epsilon();
-			CHECK(are_equivalent(result_proj, expected_proj));
+			CHECK(same_tape_relation(result_proj, expected_proj));
 		}
 	}
 
@@ -4040,6 +4025,31 @@ TEST_CASE("mata::nft::compose_fast_no_jump() EPSILON-composition filter (issue #
 		reference.delta.add(4, a, 5);
 		reference.delta.add(5, b, 6);
 		check_shape(lhs, rhs, 0, 0, false, reference, 17, 16);
+	}
+	SECTION("F: 2-level o 2-level, independent waiting rounds keep one interleaving") {
+		// The LHS may delete a, the RHS may insert b, independently. Without filtering waiting rounds, (0, 0)
+		// reaches (1, 1) both LHS-first and RHS-first, and the result keeps both routes.
+		Nft lhs{Nft::with_levels({2, {0, 1, 0, 1, 0}}, 5, {0}, {4})};
+		lhs.delta.add(0, a, 1);
+		lhs.delta.add(1, EPSILON, 2);
+		lhs.delta.add(2, x, 3);
+		lhs.delta.add(3, x, 4);
+		Nft rhs{Nft::with_levels({2, {0, 1, 0, 1, 0}}, 5, {0}, {4})};
+		rhs.delta.add(0, EPSILON, 1);
+		rhs.delta.add(1, b, 2);
+		rhs.delta.add(2, x, 3);
+		rhs.delta.add(3, x, 4);
+		Nft reference{Nft::with_levels({2, {0, 1, 0, 1, 0, 1, 0}}, 7, {0}, {6})};
+		reference.delta.add(0, a, 1);
+		reference.delta.add(1, EPSILON, 2);
+		reference.delta.add(2, EPSILON, 3);
+		reference.delta.add(3, b, 4);
+		reference.delta.add(4, x, 5);
+		reference.delta.add(5, x, 6);
+		const Nft result{algorithms::compose_fast_no_jump(lhs, rhs, 1, 0, true)};
+		CHECK(same_tape_relation(result, reference));
+		CHECK(result.num_of_states() == 7);
+		CHECK(result.delta.num_of_transitions() == 6);
 	}
 }
 
