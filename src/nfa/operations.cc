@@ -1636,6 +1636,16 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 	//  transition over every symbol p has one over: the first refinement would remove the others anyway, at the cost
 	//  of matching every target against all states.
 	std::vector<std::uint64_t> simulators(num_of_states * num_of_words, 0);
+	// A zero version marks a reflexive-only row: it never changes again.
+	std::vector<std::uint32_t> simulators_version(num_of_states, 1);
+	const auto has_other_simulator = [](const std::span<const std::uint64_t> row, const State p) {
+		const size_t self_word{p / 64};
+		const std::uint64_t self_bit{std::uint64_t{1} << (p % 64)};
+		for (size_t w{0}; w < row.size(); ++w) {
+			if (row[w] != (w == self_word ? self_bit : 0)) { return true; }
+		}
+		return false;
+	};
 	std::vector<size_t> level_rows;
 	std::vector<std::uint64_t> level_states;
 	if (!levels.empty()) {
@@ -1647,12 +1657,14 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 		level_states.resize(indices.size() * num_of_words, 0);
 		for (State q{0}; q < num_of_states; ++q) { set_bit(row_of(level_states, level_rows[q]), q); }
 	}
+	const std::uint64_t tail_mask{~std::uint64_t{0} >> ((64 - num_of_states % 64) % 64)};
 	for (State p{0}; p < num_of_states; ++p) {
 		const auto row{row_of(simulators, p)};
 		if (aut.final[p]) {
 			std::ranges::copy(final_states, row.begin());
 		} else {
-			for (State q{0}; q < num_of_states; ++q) { set_bit(row, q); }
+			std::ranges::fill(row, ~std::uint64_t{0});
+			row.back() = tail_mask;
 		}
 		if (!level_rows.empty()) {
 			const auto same_level{row_of(std::as_const(level_states), level_rows[p])};
@@ -1662,6 +1674,7 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 			const auto with_this_symbol{row_of(std::as_const(with_symbol), symbol_index)};
 			for (size_t word{0}; word < num_of_words; ++word) { row[word] &= with_this_symbol[word]; }
 		}
+		if (!has_other_simulator(row, p)) { simulators_version[p] = 0; }
 	}
 
 	// Rows of a-predecessors for every symbol and state are indexed directly, but a large alphabet makes them huge.
@@ -1713,11 +1726,11 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 		//  had the version in matching_version: states sharing an a-successor reuse it until t loses a simulator.
 		std::vector<std::uint64_t> matching_rows(num_of_rows * num_of_words);
 		std::vector<std::uint32_t> matching_version(num_of_rows, 0);
-		std::vector<std::uint32_t> simulators_version(num_of_states, 1);
 		while (!to_check.empty()) {
 			const State p{to_check.back()};
 			to_check.pop_back();
 			is_to_check[p] = false;
+			if (simulators_version[p] == 0) { continue; }
 			const auto p_row{row_of(simulators, p)};
 			std::ranges::copy(p_row, row.begin());
 			auto symbol_index{symbol_indices[p].begin()};
@@ -1727,9 +1740,10 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 				const auto a_targets_row{row_of(std::as_const(a_targets), symbol_row)};
 				for (const State target : symbol_post.targets) {
 					const size_t target_index{a_predecessors_row_index(symbol_row, target / 64, target % 64)};
-					const auto matching{row_of(matching_rows, target_index)};
-					if (matching_version[target_index] != simulators_version[target]) {
-						matching_version[target_index] = simulators_version[target];
+					const std::uint32_t target_version{simulators_version[target]};
+					const auto matching{row_of(target_version == 0 ? a_predecessors : matching_rows, target_index)};
+					if (target_version != 0 && matching_version[target_index] != target_version) {
+						matching_version[target_index] = target_version;
 						const auto target_row{row_of(std::as_const(simulators), target)};
 						std::ranges::fill(matching, 0);
 						for (size_t word{0}; word < num_of_words; ++word) {
@@ -1754,9 +1768,9 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 			}
 			if (!std::ranges::equal(row, p_row)) {
 				std::ranges::copy(row, p_row.begin());
-				++simulators_version[p];
+				simulators_version[p] = has_other_simulator(row, p) ? simulators_version[p] + 1 : 0;
 				for (const State predecessor : predecessors[p]) {
-					if (!is_to_check[predecessor]) {
+					if (simulators_version[predecessor] != 0 && !is_to_check[predecessor]) {
 						is_to_check[predecessor] = true;
 						to_check.push_back(predecessor);
 					}
