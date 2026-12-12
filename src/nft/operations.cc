@@ -544,11 +544,21 @@ Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 	std::vector<EpsilonRun> epsilon_runs{{0, 0}}; // Node 0 marks the end of epsilon-run reconstruction.
 	std::vector<size_t> safe_epsilon_runs;
 
-	// for each level 0 state q, eps_delta[q] represents all states to which
-	// we can get to by some safe epsilon run
-	std::vector<StateSet> eps_delta(num_of_states);
-	// its inverse
-	std::vector<StateSet> eps_delta_inverse(num_of_states);
+	// Keep StateSet storage proportional to the states with safe runs; the indices retain constant-time state lookup.
+	constexpr State no_index{std::numeric_limits<State>::max()};
+	std::vector<StateSet> eps_delta;
+	std::vector<State> eps_delta_index(num_of_states, no_index);
+	std::vector<StateSet> eps_delta_inverse;
+	std::vector<State> eps_delta_inverse_index(num_of_states, no_index);
+	auto entry_for = [&](const State state, auto& entries, auto& indices) -> StateSet& {
+		State& index{indices[state]};
+		if (index == no_index) {
+			MATA_ASSERT(entries.size() < no_index);
+			index = static_cast<State>(entries.size());
+			entries.emplace_back();
+		}
+		return entries[index];
+	};
 
 	for (State state = 0; state != num_of_states; ++state) {
 		if (aut.levels[state] == DEFAULT_LEVEL) {
@@ -580,8 +590,8 @@ Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 								// we finish with generating this safe epsilon run and push it to safe_epsilon_runs
 								// directly
 								safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
-								eps_delta[state].insert(target);
-								eps_delta_inverse[target].insert(state);
+								entry_for(state, eps_delta, eps_delta_index).insert(target);
+								entry_for(target, eps_delta_inverse, eps_delta_inverse_index).insert(state);
 							} else if (aut.levels[target] == cur_level + 1 && in_degree[target] == 1) {
 								// A jump is not a link of a safe all-levels epsilon run.
 								epsilon_runs.push_back({safe_epsilon_run_index, target});
@@ -602,23 +612,19 @@ Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 	// by using simplified Floyd-Warshall algorithm, see
 	// https://stackoverflow.com/a/76173280
 	for (State state{0}; state < num_of_states; ++state) {
+		if (eps_delta_index[state] == no_index || eps_delta_inverse_index[state] == no_index) { continue; }
 		// for every pair of transitions
 		//       before_state -epsilon-> state -epsilon-> after_state
 		// we add transition
 		//       before_state -epsilon-> after_state
-		const StateSet& after_states = eps_delta[state];
-		const StateSet& before_states = eps_delta_inverse[state];
-
-		if (after_states.empty() || before_states.empty()) {
-			// there is no such pair of transitions
-			continue;
-		}
+		StateSet& after_states{eps_delta[eps_delta_index[state]]};
+		const StateSet& before_states{eps_delta_inverse[eps_delta_inverse_index[state]]};
 
 		for (const State before_state : before_states) {
-			if (before_state != state) { eps_delta[before_state].insert(after_states); }
+			if (before_state != state) { eps_delta[eps_delta_index[before_state]].insert(after_states); }
 		}
 		for (const State after_state : after_states) {
-			if (after_state != state) { eps_delta_inverse[after_state].insert(before_states); }
+			if (after_state != state) { eps_delta_inverse[eps_delta_inverse_index[after_state]].insert(before_states); }
 		}
 	}
 
@@ -649,7 +655,8 @@ Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 
 	// we add new transitions using epsilon closure
 	for (State state{0}; state < num_of_states; ++state) {
-		for (const State eps_cl_state : eps_delta[state]) { // For every state in its epsilon closure.
+		if (eps_delta_index[state] == no_index) { continue; }
+		for (const State eps_cl_state : eps_delta[eps_delta_index[state]]) { // For every state in its epsilon closure.
 			if (eps_cl_state != state) { // transitions from state are already in result
 				if (result.final[eps_cl_state]) { result.final.insert(state); }
 				// we only need to add the first transition to level 1 state
