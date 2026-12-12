@@ -1,5 +1,9 @@
 var NAVTREEINDEX20 =
 {
+"contributing.html#code-formatting":[4,5,0],
+"contributing.html#code-quality":[4,5,3],
+"contributing.html#commit-messages":[4,4,0],
+"contributing.html#development-tips":[4,6],
 "contributing.html#for-maintainers":[4,7],
 "contributing.html#getting-help":[4,1],
 "contributing.html#getting-started":[4,0],
@@ -158,8 +162,8 @@ var NAVTREEINDEX20 =
 "index.html#versioning":[0,5],
 "inter-aut_8hh.html":[15,0,1,0,6,0],
 "inter-aut_8hh_source.html":[15,0,1,0,6,0],
-"jump-subsets_8hh.html":[15,0,2,2,0],
-"jump-subsets_8hh_source.html":[15,0,2,2,0],
+"jump-subsets_8hh.html":[15,0,2,2,1],
+"jump-subsets_8hh_source.html":[15,0,2,2,1],
 "lazy-generator_8hh.html":[15,0,1,0,8,7],
 "lazy-generator_8hh_source.html":[15,0,1,0,8,7],
 "mata-writer_8hh.html":[15,0,2,6],
@@ -245,9 +249,5 @@ var NAVTREEINDEX20 =
 "namespacemata_1_1applications_1_1strings_1_1replace.html#a1740f28d8f65a7d766316465726b889d":[12,0,0,0,0,1,9],
 "namespacemata_1_1applications_1_1strings_1_1replace.html#a38c841f3d43d219e7c990fc240ab5aca":[12,0,0,0,0,1,3],
 "namespacemata_1_1applications_1_1strings_1_1replace.html#a51e8888b07ec7a41635667e76ba169e0":[12,0,0,0,0,1,4],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#a6dd8c5add446d9cfb7db454f7478e41f":[12,0,0,0,0,1,2],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#a6e9683d160611e5f0755d1a40c2e3625":[12,0,0,0,0,1,14],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#a9d5c316bac7b5bcb5a0246906f885629":[12,0,0,0,0,1,6],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#aa8265132a415d574386c82e1518cf631":[12,0,0,0,0,1,7],
-"namespacemata_1_1applications_1_1strings_1_1replace.html#ab868286e853313f300cbc4acfea55249":[12,0,0,0,0,1,19]
+"namespacemata_1_1applications_1_1strings_1_1replace.html#a6dd8c5add446d9cfb7db454f7478e41f":[12,0,0,0,0,1,2]
 };

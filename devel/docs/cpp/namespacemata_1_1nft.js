@@ -38,6 +38,9 @@ var namespacemata_1_1nft =
       [ "union_nondet", "namespacemata_1_1nft_1_1plumbing.html#a7a679be545310001327725fe428984c6", null ],
       [ "union_nondet", "namespacemata_1_1nft_1_1plumbing.html#acd5a48afc3a1dbfa4eabbb25934f55c7", null ]
     ] ],
+    [ "detail", "namespacemata_1_1nft_1_1detail.html", [
+      [ "compose_pair", "namespacemata_1_1nft_1_1detail.html#a7a975b8a867165dba9ccea20d630290c", null ]
+    ] ],
     [ "internal", "namespacemata_1_1nft_1_1internal.html", "namespacemata_1_1nft_1_1internal" ],
     [ "Nft", "classmata_1_1nft_1_1Nft.html", "classmata_1_1nft_1_1Nft" ],
     [ "BoolPack", "structmata_1_1nft_1_1BoolPack.html", null ],
@@ -80,6 +83,7 @@ var namespacemata_1_1nft =
       [ "AppendDontCares", "namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bac2b1d7441dc8f360d080f0acce6df131", null ],
       [ "NoJump", "namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829bafd576995aea5af8c5fa9e675ac8f1c7b", null ]
     ] ],
+    [ "apply_chain", "namespacemata_1_1nft.html#a07486ff089f26293fa98905125b08929", null ],
     [ "are_equivalent", "namespacemata_1_1nft.html#a19ef07338e112c344aca0d2a0d875fb8", null ],
     [ "are_equivalent", "namespacemata_1_1nft.html#a89357287842bb9cc2b8f984ba15cbeed", null ],
     [ "complement", "namespacemata_1_1nft.html#adfade6ee63df8b81d2cd39aeedbabc49", null ],
@@ -87,6 +91,7 @@ var namespacemata_1_1nft =
     [ "compose", "namespacemata_1_1nft.html#a3904daff320db130af5ac8104ce11399", null ],
     [ "compose", "namespacemata_1_1nft.html#a11d8a2cf754f373b1c5d49e97a0491bf", null ],
     [ "compose_alphabets", "namespacemata_1_1nft.html#ad3d6e5a520da0f00a578d61cf2d1dc9c", null ],
+    [ "compose_chain", "namespacemata_1_1nft.html#ac338aab678e6e144ef45237c2dfa27cf", null ],
     [ "concatenate", "namespacemata_1_1nft.html#a3d7c7a5c838c26e7b2423e87c10d83a5", null ],
     [ "concatenate", "namespacemata_1_1nft.html#ab8a378cdfdbad06bd529f92d861e2ac4", null ],
     [ "concatenate", "namespacemata_1_1nft.html#a5c4178afaa5db4de1ebde8c61cf4a485", null ],

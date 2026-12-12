@@ -1,5 +1,9 @@
 var NAVTREEINDEX19 =
 {
+"classmata_1_1utils_1_1SparseSet.html#ab3ca1eaf5408c0467c82f456fe0bb5ab":[14,0,0,9,5,17],
+"classmata_1_1utils_1_1SparseSet.html#ab54f6bc11189d1128fb621b508323baa":[12,0,0,9,5,10],
+"classmata_1_1utils_1_1SparseSet.html#ab54f6bc11189d1128fb621b508323baa":[14,0,0,9,5,10],
+"classmata_1_1utils_1_1SparseSet.html#ab5bb74df22db54e10f74adcf30377644":[12,0,0,9,5,2],
 "classmata_1_1utils_1_1SparseSet.html#ab5bb74df22db54e10f74adcf30377644":[14,0,0,9,5,2],
 "classmata_1_1utils_1_1SparseSet.html#ac048f549259de32da2acd742cce52d5c":[12,0,0,9,5,30],
 "classmata_1_1utils_1_1SparseSet.html#ac048f549259de32da2acd742cce52d5c":[14,0,0,9,5,30],
@@ -218,7 +222,7 @@ var NAVTREEINDEX19 =
 "conceptmata_1_1Printable.html":[13,0,4],
 "conceptmata_1_1SuccessorCursorLike.html":[12,0,0,44],
 "conceptmata_1_1SuccessorCursorLike.html":[13,0,6],
-"conceptmata_1_1nft_1_1StatesContainerIterable.html":[12,0,0,5,7],
+"conceptmata_1_1nft_1_1StatesContainerIterable.html":[12,0,0,5,8],
 "conceptmata_1_1nft_1_1StatesContainerIterable.html":[13,0,1,0],
 "conceptmata_1_1posts_1_1Hashable.html":[12,0,0,1,27],
 "conceptmata_1_1posts_1_1Hashable.html":[13,0,0,7],
@@ -245,9 +249,5 @@ var NAVTREEINDEX19 =
 "concepts_8hh_source.html":[15,0,1,0,1,1],
 "contributing.html":[4],
 "contributing.html#bug-fixes":[4,2],
-"contributing.html#code-and-design-style":[4,5],
-"contributing.html#code-formatting":[4,5,0],
-"contributing.html#code-quality":[4,5,3],
-"contributing.html#commit-messages":[4,4,0],
-"contributing.html#development-tips":[4,6]
+"contributing.html#code-and-design-style":[4,5]
 };

@@ -102,6 +102,7 @@ Namespaces</h2></td></tr>
 <tr class="memdesc:namespacemata_1_1nft_1_1builder"><td class="mdescLeft">&#160;</td><td class="mdescRight">Namespace providing options to build NFAs. <br /></td></tr>
 <tr class="memitem:plumbing" id="r_plumbing"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1nft_1_1plumbing.html">plumbing</a></td></tr>
 <tr class="memdesc:namespacemata_1_1nft_1_1plumbing"><td class="mdescLeft">&#160;</td><td class="mdescRight">Simplified NFA API, used in binding to call NFA algorithms. <br /></td></tr>
+<tr class="memitem:detail" id="r_detail"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1nft_1_1detail.html">detail</a></td></tr>
 <tr class="memitem:internal" id="r_internal"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1nft_1_1internal.html">internal</a></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
@@ -181,6 +182,10 @@ Enumerations</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:ac338aab678e6e144ef45237c2dfa27cf" id="r_ac338aab678e6e144ef45237c2dfa27cf"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf">compose_chain</a> (std::span&lt; const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &gt; chain)</td></tr>
+<tr class="memdesc:ac338aab678e6e144ef45237c2dfa27cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compose tape 1 of each NFT in <code class="param">chain</code> with tape 0 of its successor.  <br /></td></tr>
+<tr class="memitem:a07486ff089f26293fa98905125b08929" id="r_a07486ff089f26293fa98905125b08929"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#a07486ff089f26293fa98905125b08929">apply_chain</a> (std::span&lt; const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &gt; chain, const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &amp;input)</td></tr>
+<tr class="memdesc:a07486ff089f26293fa98905125b08929"><td class="mdescLeft">&#160;</td><td class="mdescRight">Return the trimmed one-tape NFT of outputs of <code class="param">chain</code> on <code class="param">input</code>.  <br /></td></tr>
 <tr class="memitem:a217f285accdf8a8d3d8cfe361e052286" id="r_a217f285accdf8a8d3d8cfe361e052286"><td class="memTemplParams" colspan="2">template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...&gt;&gt; </td></tr>
 <tr class="memitem:a217f285accdf8a8d3d8cfe361e052286 template"><td class="memItemLeft"><a class="el" href="classmata_1_1OnTheFlyAlphabet.html">OnTheFlyAlphabet</a>&#160;</td><td class="memItemRight"><a class="el" href="#a217f285accdf8a8d3d8cfe361e052286">create_alphabet</a> (const Nfts &amp;... nfts)</td></tr>
 <tr class="memdesc:a217f285accdf8a8d3d8cfe361e052286"><td class="mdescLeft">&#160;</td><td class="mdescRight">Create alphabet from variadic number of NFTs given as arguments.  <br /></td></tr>
@@ -708,6 +713,36 @@ template&lt;typename... Ts&gt; </div>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a07486ff089f26293fa98905125b08929" name="a07486ff089f26293fa98905125b08929"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a07486ff089f26293fa98905125b08929">&#9670;&#160;</a></span>apply_chain()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> apply_chain </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>chain</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>input</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Return the trimmed one-tape NFT of outputs of <code class="param">chain</code> on <code class="param">input</code>. </p>
+<p>Applies the operands to the word one by one, keeping only the trimmed image after each, so no step explores transitions the word cannot reach and no relation is built. <code>EPSILON</code> in the word denotes the empty word.</p>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>Under the same conditions as <code><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf" title="Compose tape 1 of each NFT in chain with tape 0 of its successor.">compose_chain()</a></code>, or if <code class="param">input</code> contains <code>DONT_CARE</code>. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a19ef07338e112c344aca0d2a0d875fb8" name="a19ef07338e112c344aca0d2a0d875fb8"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a19ef07338e112c344aca0d2a0d875fb8">&#9670;&#160;</a></span>are_equivalent() <span class="overload">[1/2]</span></h2>
 
@@ -1143,6 +1178,32 @@ template&lt;typename... Ts&gt; </div>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
     <tr><td class="paramname">std::invalid_argument</td><td>On the same invalid requests as <code><a class="el" href="#a11d8a2cf754f373b1c5d49e97a0491bf" title="Composes two NFTs.">compose()</a></code>, and when the kept synchronization levels do not share an alphabet instance. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="ac338aab678e6e144ef45237c2dfa27cf" name="ac338aab678e6e144ef45237c2dfa27cf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac338aab678e6e144ef45237c2dfa27cf">&#9670;&#160;</a></span>compose_chain()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> compose_chain </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>chain</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Compose tape 1 of each NFT in <code class="param">chain</code> with tape 0 of its successor. </p>
+<p>The result is a trimmed two-tape NFT over the first input and last output. Internal tapes match by symbol value and are projected out. The chain is folded from the left, trimming after every step, and every step pairs whole transducer transitions, so no intermediate result keeps the synchronized tape. Only the tape relation is specified, not the placement of <code>EPSILON</code> in its interleaving.</p>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>If <code class="param">chain</code> is empty or any operand is not a well-formed two-tape NFT, contains <code>DONT_CARE</code>, or skips a tape (including on <code>EPSILON</code>). Single-tape <code>EPSILON</code> steps are allowed on either tape. </td></tr>
   </table>
   </dd>
 </dl>

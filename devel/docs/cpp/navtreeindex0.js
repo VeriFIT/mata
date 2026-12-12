@@ -54,6 +54,10 @@ var NAVTREEINDEX0 =
 "branches.html#masterhttpsgithubcomverifitmatatreemaster":[9,0,0],
 "branches.html#simulation-reduction-rules-samo538bakhttpsgithubcomverifitmatatreesimulation-reduction-rules-samo538bak":[9,1,1],
 "branches.html#simulation-samo538bakhttpsgithubcomverifitmatatreesimulation-samo538bak":[9,1,0],
+"chain-internal_8hh.html":[15,0,2,2,0],
+"chain-internal_8hh_source.html":[15,0,2,2,0],
+"chain_8hh.html":[15,0,1,0,4,2],
+"chain_8hh_source.html":[15,0,1,0,4,2],
 "classCursorOperand.html":[14,0,4],
 "classCursorOperand.html#a19e93f74e3776742317a3a799a05432c":[14,0,4,2],
 "classCursorOperand.html#a2841f17a2648086147c814102f6e9a0a":[14,0,4,5],
@@ -245,9 +249,5 @@ var NAVTREEINDEX0 =
 "classmata_1_1AutomatonBase.html#a0a941784e0c545323fea23a4226ee4ef":[14,0,0,16,30],
 "classmata_1_1AutomatonBase.html#a11be6ed933cc85c9ee105935dcac721f":[12,0,0,16,19],
 "classmata_1_1AutomatonBase.html#a11be6ed933cc85c9ee105935dcac721f":[14,0,0,16,19],
-"classmata_1_1AutomatonBase.html#a11d1999f7b9425ac188905000068bf20":[12,0,0,16,16],
-"classmata_1_1AutomatonBase.html#a11d1999f7b9425ac188905000068bf20":[14,0,0,16,16],
-"classmata_1_1AutomatonBase.html#a14a414cd85842a0f3e9f41635ff476aa":[12,0,0,16,6],
-"classmata_1_1AutomatonBase.html#a14a414cd85842a0f3e9f41635ff476aa":[14,0,0,16,6],
-"classmata_1_1AutomatonBase.html#a192cdd5b7a9fb0726e4880a940c7b10d":[12,0,0,16,20]
+"classmata_1_1AutomatonBase.html#a11d1999f7b9425ac188905000068bf20":[12,0,0,16,16]
 };

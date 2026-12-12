@@ -1,5 +1,13 @@
 var NAVTREEINDEX25 =
 {
+"structmata_1_1ClosedSet.html#ac756e6c61d908a68e2c06c8252e6f7f7":[12,0,0,39,2],
+"structmata_1_1ClosedSet.html#ac756e6c61d908a68e2c06c8252e6f7f7":[14,0,0,39,2],
+"structmata_1_1ClosedSet.html#acd4ee01241a220cc0444154336159b9f":[12,0,0,39,30],
+"structmata_1_1ClosedSet.html#acd4ee01241a220cc0444154336159b9f":[14,0,0,39,30],
+"structmata_1_1ClosedSet.html#ad623fa69af93ba88c0340d495180cd70":[12,0,0,39,22],
+"structmata_1_1ClosedSet.html#ad623fa69af93ba88c0340d495180cd70":[14,0,0,39,22],
+"structmata_1_1ClosedSet.html#adf2ce2c1e6bf4fa71466ba4563b15453":[12,0,0,39,29],
+"structmata_1_1ClosedSet.html#adf2ce2c1e6bf4fa71466ba4563b15453":[14,0,0,39,29],
 "structmata_1_1ClosedSet.html#af50ad7a751542ac64b6be1555c251104":[12,0,0,39,16],
 "structmata_1_1ClosedSet.html#af50ad7a751542ac64b6be1555c251104":[14,0,0,39,16],
 "structmata_1_1FormulaGraphEntry.html":[12,0,0,21],
@@ -241,13 +249,5 @@ var NAVTREEINDEX25 =
 "structmata_1_1internal_1_1TarjanCallbacks.html#a6491719c7e168b4fb78a508a55e40ac0":[12,0,0,2,0,1],
 "structmata_1_1internal_1_1TarjanCallbacks.html#a6491719c7e168b4fb78a508a55e40ac0":[14,0,0,2,0,1],
 "structmata_1_1internal_1_1TarjanCallbacks.html#aa7ea3806589f60151885e607b24cb0f6":[12,0,0,2,0,0],
-"structmata_1_1internal_1_1TarjanCallbacks.html#aa7ea3806589f60151885e607b24cb0f6":[14,0,0,2,0,0],
-"structmata_1_1internal_1_1TarjanCallbacks.html#ad1f7634337885591c9de5bc1fbca44bb":[12,0,0,2,0,3],
-"structmata_1_1internal_1_1TarjanCallbacks.html#ad1f7634337885591c9de5bc1fbca44bb":[14,0,0,2,0,3],
-"structmata_1_1internal_1_1TarjanNodeData.html":[12,0,0,2,1],
-"structmata_1_1internal_1_1TarjanNodeData.html":[14,0,0,2,1],
-"structmata_1_1internal_1_1TarjanNodeData.html#a08d24527f2d6baff325cbebe6e3208df":[12,0,0,2,1,2],
-"structmata_1_1internal_1_1TarjanNodeData.html#a08d24527f2d6baff325cbebe6e3208df":[14,0,0,2,1,2],
-"structmata_1_1internal_1_1TarjanNodeData.html#a48e76bb0cab4d3635a0e80c15c495588":[12,0,0,2,1,9],
-"structmata_1_1internal_1_1TarjanNodeData.html#a48e76bb0cab4d3635a0e80c15c495588":[14,0,0,2,1,9]
+"structmata_1_1internal_1_1TarjanCallbacks.html#aa7ea3806589f60151885e607b24cb0f6":[14,0,0,2,0,0]
 };
