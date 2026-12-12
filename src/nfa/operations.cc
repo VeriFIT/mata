@@ -967,8 +967,7 @@ Nfa mata::nfa::somewhat_simple_revert(const Nfa& aut) { return revert(aut); }
 
 bool mata::nfa::Nfa::is_deterministic() const {
 	if (initial.size() != 1) { return false; }
-	if (delta.empty()) { return true; }
-
+	// No delta.empty() short cut: a stored zero-target symbol post counts no transition, yet is not deterministic.
 	const size_t aut_size{num_of_states()};
 	for (State i = 0; i < aut_size; ++i) {
 		for (const auto& symbol_post : delta[i]) {

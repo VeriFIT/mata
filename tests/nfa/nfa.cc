@@ -8514,3 +8514,17 @@ TEST_CASE("mata::nfa::lang_difference() on random DFAs agrees with the generic s
 		}
 	}
 }
+
+TEST_CASE("mata::nfa::lang_difference() with a zero-target symbol post and no transitions") {
+	Nfa included{};
+	included.initial.insert(0);
+	included.final.insert(1);
+	included.delta.add(0, 'a', 1);
+	Nfa excluded{};
+	excluded.initial.insert(0);
+	// Stored, but no transition: the excluded side has no successor over 'a'.
+	excluded.delta.mutable_state_post(0).push_back(SymbolPost{'a'});
+	CHECK(!excluded.is_deterministic());
+	const Nfa result{lang_difference(included, excluded)};
+	CHECK(result.is_in_lang(mata::Run{{'a'}}));
+}
