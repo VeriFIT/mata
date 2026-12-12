@@ -293,7 +293,7 @@ TEST_CASE("mata::nft differential: remove_epsilon() keeps the relation", "[diffe
 	for (unsigned seed{0}; seed < 1'000; ++seed) {
 		std::mt19937 rng{seed};
 		const size_t num_of_symbols{1 + seed % 2};
-		const size_t num_of_levels{2 + seed % 2};
+		const size_t num_of_levels{1 + seed % 3};
 		const size_t num_of_states_per_level{2 + seed % 2};
 		// random_nft() gives the inner states transitions over every symbol, which no ε-run passes. Here
 		//  every transition is EPSILON with probability 1/2, so states reached only by ε from several

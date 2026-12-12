@@ -3870,6 +3870,25 @@ TEST_CASE("mata::nft::remove_epsilon()") {
 		REQUIRE(aut.delta.contains(5, 'a', 9));
 	}
 
+	SECTION("one tape: a custom epsilon cycle shares exits and finality without dropping trailing states") {
+		Nft aut{Nft::with_levels(1, 6, {0}, {2})};
+		aut.delta.add(0, 'e', 1);
+		aut.delta.add(1, 'e', 0);
+		aut.delta.add(1, 'e', 2);
+		aut.delta.add(0, 'a', 3);
+		aut.delta.add(2, EPSILON, 4);
+
+		Nft expected{Nft::with_levels(1, 6, {0}, {0, 1, 2})};
+		expected.delta.add(0, 'a', 3);
+		expected.delta.add(1, 'a', 3);
+		for (State state{0}; state < 3; ++state) { expected.delta.add(state, EPSILON, 4); }
+
+		CHECK(remove_epsilon(aut, 'e').is_identical(expected));
+		aut.remove_epsilon('e');
+		CHECK(aut.is_identical(expected));
+		CHECK(aut.num_of_states() == 6);
+	}
+
 	SECTION("3 tapes") {
 		Nft aut{4, {0}, {2}};
 		aut.levels.num_of_levels = 3;

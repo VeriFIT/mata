@@ -16,6 +16,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "../nfa/epsilon-internal.hh"
 #include "../simulation-bit-row.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nft/algorithms.hh"
@@ -520,6 +521,13 @@ bool mata::nft::has_epsilon_cycle(const Nft& nft) {
 
 Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 	const size_t num_of_states{aut.num_of_states()};
+	if (aut.levels.num_of_levels == 1) {
+		// Every epsilon edge is a complete run. Merge posts by SCC instead of materializing all reachable pairs.
+		aut.delta.allocate(num_of_states);
+		nfa::internal::remove_epsilon_preserving_states(aut.delta, aut.final, epsilon);
+		return std::move(aut);
+	}
+
 	// How many transitions lead to each state. This used to be read off a reverted copy of the automaton, whose state
 	// post holds one entry per incoming symbol: a state with several epsilon predecessors looked like it had a single
 	// one, so its only outgoing epsilon transition was deleted from under the other predecessors.

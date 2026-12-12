@@ -23,6 +23,7 @@
 #include <span>
 
 #include "../simulation-bit-row.hh"
+#include "epsilon-internal.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/delta.hh"
 #include "mata/nfa/nfa.hh"
@@ -911,8 +912,9 @@ void drop_unused_trailing_posts(Delta& delta) {
 
 } // namespace
 
-// In-place version
-void mata::nfa::Nfa::remove_epsilon(const Symbol epsilon) {
+void mata::nfa::internal::remove_epsilon_preserving_states(
+	Delta& delta, SparseSet<State>& final, const Symbol epsilon
+) {
 	// As in the copying version, the symbol posts that have no target are dropped.
 	const size_t num_of_states = delta.num_of_states();
 	for (State state = 0; state < num_of_states; ++state) {
@@ -922,6 +924,10 @@ void mata::nfa::Nfa::remove_epsilon(const Symbol epsilon) {
 	}
 
 	write_epsilon_closures(delta, delta, final, epsilon);
+}
+
+void mata::nfa::Nfa::remove_epsilon(const Symbol epsilon) {
+	internal::remove_epsilon_preserving_states(delta, final, epsilon);
 	drop_unused_trailing_posts(delta);
 }
 
