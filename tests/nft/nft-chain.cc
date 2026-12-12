@@ -125,6 +125,43 @@ TEST_CASE("Mata::nft::compose_chain and apply_chain require a match at every sha
 	CHECK(image.get_useful_states().count() == image.num_of_states());
 }
 
+TEST_CASE("Mata::nft::apply_chain keeps the word instead of composing its language") {
+	std::array chain{Nft::with_levels(2, 1, {0}, {0}), Nft::with_levels(2, 1, {0}, {0})};
+	chain[0].insert_word(0, {'a', 'b'}, 0);
+	chain[0].insert_word(0, {'c', 'd'}, 0);
+	chain[1].insert_word(0, {'b', 'x'}, 0);
+	chain[1].insert_word(0, {'b', 'y'}, 0);
+	chain[1].insert_word(0, {'d', 'z'}, 0);
+	const Nft image{apply_chain(chain, {'c'})};
+	CHECK(image.is_in_lang_by_levels({{'z'}}));
+	CHECK_FALSE(image.is_in_lang_by_levels({{'x'}}));
+	CHECK_FALSE(image.is_in_lang_by_levels({{'y'}}));
+	CHECK(image.get_useful_states().count() == image.num_of_states());
+}
+
+TEST_CASE("Mata::nft::apply_chain accepts epsilon word elements and final epsilon moves") {
+	std::array chain{Nft::with_levels(2, 1, {0}, {0}), Nft::with_levels(2, 1, {0}, {0})};
+	chain[0].insert_word(0, {'a', EPSILON}, 0);
+	chain[1].insert_word(0, {EPSILON, 'x'}, 0);
+	const Nft image{apply_chain(chain, {EPSILON, 'a', EPSILON, EPSILON})};
+	CHECK(image.is_in_lang_by_levels({{'x'}}));
+	CHECK(image.is_in_lang_by_levels({{'x', 'x'}}));
+	CHECK_FALSE(image.is_in_lang_by_levels({{'y'}}));
+}
+
+TEST_CASE("Mata::nft::compose_chain retains a move after a final epsilon cycle") {
+	std::array chain{Nft::with_levels(2, 1, {0}, {0}), Nft::with_levels(2, 1, {0}, {0})};
+	chain[0].insert_word(0, {EPSILON, 'b'}, 0);
+	chain[1].insert_word(0, {'b', 'x'}, 0);
+	chain[1].insert_word(0, {EPSILON, 'y'}, 0);
+	const Nft composed{compose_chain(chain)};
+	const Nft eager{compose(chain[0], chain[1], 1, 0, true, JumpMode::NoJump)};
+	for (const Word output : {Word{'x'}, Word{'y'}, Word{'x', 'y'}, Word{'y', 'x'}, Word{'y', 'y', 'x'}}) {
+		CAPTURE(output);
+		CHECK(composed.is_in_lang_by_levels({{}, output}) == eager.is_in_lang_by_levels({{}, output}));
+	}
+}
+
 TEST_CASE("Mata::nft::compose_chain and apply_chain reject an empty chain") {
 	CHECK_THROWS_AS(compose_chain({}), std::invalid_argument);
 	CHECK_THROWS_AS(apply_chain({}, {}), std::invalid_argument);
