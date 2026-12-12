@@ -193,6 +193,11 @@ template <typename D> class DeltaBuilder;
 template <typename P, typename TT = DefaultTransitionTraits<P>>
 class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
   public:
+	/// @brief Whether every entry of every state post has exactly one target: the delta-level part of
+	///  determinism. Cached between mutations, keyed by the mutation epoch. @c mata::Nfa and @c mata::Nft add
+	///  their initial-state checks on top.
+	bool has_unique_targets() const
+		requires(arity_of<typename P::Nested> == 0);
 	/// @name Post protocol
 	///@{
 	using PostType = P; ///< The post reached from one source state.
@@ -232,10 +237,14 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	inline static const PostType empty_state_post;
 
 	DeltaBase() : state_posts_{} {}
-	DeltaBase(const DeltaBase& other) : state_posts_{other.state_posts_} { copy_count_from(other); }
+	DeltaBase(const DeltaBase& other) : state_posts_{other.state_posts_} {
+		copy_count_from(other);
+		copy_epoch_from(other);
+	}
 	/// Leaves @p other empty, so that its count stays true to it.
 	DeltaBase(DeltaBase&& other) noexcept : state_posts_{std::move(other.state_posts_)} {
 		copy_count_from(other);
+		copy_epoch_from(other);
 		other.clear();
 	}
 	explicit DeltaBase(const size_t n) : state_posts_{} { allocate(n); }
@@ -246,7 +255,9 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		std::vector<PostType> state_posts{other.state_posts_};
 		state_posts_ = std::move(state_posts);
 		copy_count_from(other);
+		copy_epoch_from(other);
 		cached_used_keys_.reset();
+		cached_deterministic_targets_.reset();
 		return *this;
 	}
 	/// Leaves @p other empty, so that its count stays true to it.
@@ -254,7 +265,9 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		if (this == &other) { return *this; }
 		state_posts_ = std::move(other.state_posts_);
 		copy_count_from(other);
+		copy_epoch_from(other);
 		cached_used_keys_.reset();
+		cached_deterministic_targets_.reset();
 		other.clear();
 		return *this;
 	}
@@ -326,6 +339,8 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		cached_used_keys_.reset();
 		cached_transition_count_.store(0, std::memory_order_relaxed);
 		count_dirty_.store(false, std::memory_order_relaxed);
+		cached_deterministic_targets_.reset();
+		mutation_epoch_.fetch_add(1, std::memory_order_relaxed);
 	}
 
 	/**
@@ -711,6 +726,9 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	void mark_count_dirty() {
 		cached_used_keys_.reset();
 		count_dirty_.store(true, std::memory_order_relaxed);
+		// A mutation that is not exactly countable, such as an edit through mutable_state_post(), still
+		// invalidates every epoch-keyed derived cache.
+		mutation_epoch_.fetch_add(1, std::memory_order_relaxed);
 	}
 
 	/**
@@ -720,6 +738,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	 */
 	void note_added(const size_t added) {
 		cached_used_keys_.reset();
+		mutation_epoch_.fetch_add(1, std::memory_order_relaxed);
 		if (!count_dirty_.load(std::memory_order_relaxed)) {
 			cached_transition_count_.store(
 				cached_transition_count_.load(std::memory_order_relaxed) + added, std::memory_order_relaxed
@@ -734,6 +753,7 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	 */
 	void note_removed(const size_t removed) {
 		cached_used_keys_.reset();
+		mutation_epoch_.fetch_add(1, std::memory_order_relaxed);
 		if (!count_dirty_.load(std::memory_order_relaxed)) {
 			const size_t count{cached_transition_count_.load(std::memory_order_relaxed)};
 			MATA_ASSERT(removed <= count);
@@ -765,6 +785,20 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 		count_dirty_.store(dirty, std::memory_order_relaxed);
 	}
 
+	/// Monotonic epoch of the relation's content: bumped by every checked mutation, by @c clear(), and
+	///  pessimistically by @c mutable_state_post(). Epoch-keyed derived caches rely on it.
+	mutable std::atomic<uint64_t> mutation_epoch_{0};
+
+	/// @brief The current mutation epoch, for epoch-keyed derived caches outside the relation.
+	uint64_t mutation_epoch() const { return mutation_epoch_.load(std::memory_order_relaxed); }
+
+	/// @brief Copy the mutation epoch from @p other.
+	void copy_epoch_from(const DeltaBase& other) {
+		mutation_epoch_.store(other.mutation_epoch_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+	}
+
+	mutable std::shared_mutex determinism_mutex_{};
+	mutable std::optional<std::pair<uint64_t, bool>> cached_deterministic_targets_{};
 	mutable std::shared_mutex used_keys_mutex_{};
 	mutable std::optional<utils::OrdVector<typename P::Key>> cached_used_keys_{};
 	std::vector<PostType> state_posts_;
@@ -859,6 +893,8 @@ template <typename D> class DeltaBuilder {
 		base.state_posts_ = std::move(state_posts_);
 		// Every stored target was counted, so the relation starts with an exact count.
 		base.set_count(num_of_transitions_);
+		// The install bypasses the mutation funnel, so advance the epoch for any pre-existing derived caches.
+		base.mutation_epoch_.fetch_add(1, std::memory_order_relaxed);
 		// A moved-from vector is only valid, not empty, so it is cleared before the next build.
 		state_posts_.clear();
 		num_of_transitions_ = 0;
@@ -934,6 +970,7 @@ using posts::defragment;
 
 } // namespace mata.
 
+#include "mata/core/delta-caches.tpp"
 #include "mata/core/delta-keys.tpp"
 #include "mata/core/delta.tpp"
 

@@ -1689,3 +1689,135 @@ TEST_CASE("mata::nfa::Delta iterator copies give independent dereference results
 	static_assert(std::same_as<std::iterator_traits<StatePost::Moves::const_iterator>::reference, Move>);
 	static_assert(std::same_as<std::iterator_traits<Delta::Transitions::const_iterator>::reference, Transition>);
 }
+
+TEST_CASE("mata::nfa::Delta::has_unique_targets() caches between mutations") {
+	Delta delta{};
+	CHECK(delta.has_unique_targets());
+	delta.add(0, 'a', 1);
+	CHECK(delta.has_unique_targets());
+	delta.add(0, 'b', 1);
+	CHECK(delta.has_unique_targets());
+
+	SECTION("a second target under one symbol makes it false") {
+		delta.add(0, 'a', 2);
+		CHECK(!delta.has_unique_targets());
+	}
+	SECTION("an empty-target entry makes it false") {
+		delta.mutable_state_post(1).insert(SymbolPost('c', StateSet{}));
+		CHECK(!delta.has_unique_targets());
+	}
+	SECTION("a rejected duplicate add keeps the cached value valid") {
+		(void) delta.has_unique_targets();
+		delta.add(0, 'a', 1); // Duplicate: no change, so the cache stays valid.
+		CHECK(delta.has_unique_targets());
+	}
+	SECTION("remove flips the value back") {
+		delta.add(0, 'a', 2);
+		CHECK(!delta.has_unique_targets());
+		delta.remove(0, 'a', 2);
+		CHECK(delta.has_unique_targets());
+	}
+	SECTION("a raw edit through mutable_state_post() invalidates the cache") {
+		(void) delta.has_unique_targets();
+		// 'b' is a new symbol at state 1: inserting under an existing key would be a no-op.
+		delta.mutable_state_post(1).insert(SymbolPost('b', StateSet{0, 2}));
+		CHECK(!delta.has_unique_targets());
+	}
+	SECTION("clear() resets the cache") {
+		(void) delta.has_unique_targets();
+		delta.clear();
+		CHECK(delta.has_unique_targets());
+	}
+	SECTION("a builder-installed delta queries fine") {
+		mata::nfa::DeltaBuilder builder{};
+		builder.begin_state(0);
+		builder.begin_key('a');
+		builder.push_sorted_target(1);
+		builder.finish_key();
+		builder.finish_state();
+		Delta built{builder.finish()};
+		CHECK(built.has_unique_targets());
+		built.add(0, 'a', 2);
+		CHECK(!built.has_unique_targets());
+	}
+}
+
+TEST_CASE("mata::nfa::Delta::has_unique_targets() agrees with a fresh recomputation through mutations") {
+	Delta delta{};
+	std::mt19937 rng{42};
+	const auto recompute{[&] {
+		for (const auto& state_post : delta) {
+			for (const auto& entry : state_post) {
+				if (entry.targets.size() != 1) { return false; }
+			}
+		}
+		return true;
+	}};
+	for (size_t step{0}; step < 200; ++step) {
+		switch (rng() % 4) {
+			case 0: {
+				const State source{static_cast<State>(rng() % 5)};
+				const Symbol symbol{'a' + static_cast<Symbol>(rng() % 3)};
+				const State target{static_cast<State>(rng() % 5)};
+				delta.add(source, symbol, target);
+				break;
+			}
+			case 1: {
+				const State source{static_cast<State>(rng() % 5)};
+				const Symbol symbol{'a' + static_cast<Symbol>(rng() % 3)};
+				const State target{static_cast<State>(rng() % 5)};
+				delta.remove(source, symbol, target);
+				break;
+			}
+			case 2:
+				if (rng() % 2 == 0) { delta.clear(); }
+				break;
+			default: {
+				// Possibly a duplicate add: changes nothing when the transition exists.
+				delta.add(0, 'a', 1);
+				break;
+			}
+		}
+		REQUIRE(delta.has_unique_targets() == recompute());
+	}
+}
+
+TEST_CASE("mata::nfa::Delta::has_unique_targets() supports concurrent const queries") {
+	Delta delta{};
+	delta.add(0, 'a', 1);
+	delta.add(1, 'b', 2);
+	(void) delta.has_unique_targets();
+	std::atomic<size_t> wrong{0};
+	const auto reader{[&] {
+		for (size_t iteration{0}; iteration < 10'000; ++iteration) {
+			if (!delta.has_unique_targets()) { ++wrong; }
+		}
+	}};
+	std::thread first{reader};
+	std::thread second{reader};
+	first.join();
+	second.join();
+	CHECK(wrong == 0);
+}
+
+TEST_CASE("mata::nfa::Nfa::is_deterministic() uses the cached delta scan") {
+	Nfa aut{};
+	aut.initial.insert(0);
+	aut.final.insert(1);
+	aut.delta.add(0, 'a', 1);
+	CHECK(aut.is_deterministic());
+	aut.delta.add(0, 'a', 2);
+	CHECK(!aut.is_deterministic());
+	aut.delta.remove(0, 'a', 2);
+	CHECK(aut.is_deterministic());
+
+	SECTION("no initial state is never deterministic, however empty the delta") {
+		Nfa empty_initial{aut};
+		empty_initial.initial.clear();
+		CHECK(!empty_initial.is_deterministic());
+	}
+	SECTION("two initial states are never deterministic") {
+		aut.initial.insert(1);
+		CHECK(!aut.is_deterministic());
+	}
+}
