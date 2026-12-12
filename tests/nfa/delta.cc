@@ -1723,6 +1723,21 @@ TEST_CASE("mata::nfa::Delta::has_unique_targets() caches between mutations") {
 		delta.mutable_state_post(1).insert(SymbolPost('b', StateSet{0, 2}));
 		CHECK(!delta.has_unique_targets());
 	}
+	SECTION("a query inside the mutable_state_post() editing window is not cached") {
+		StatePost& state_post{delta.mutable_state_post(0)};
+		CHECK(delta.has_unique_targets());
+		// 'c' is a new symbol at state 0: inserting under an existing key would be a no-op.
+		state_post.insert(SymbolPost('c', StateSet{0, 1}));
+		CHECK(!delta.has_unique_targets());
+	}
+	SECTION("append() with a dirty count invalidates the used symbols") {
+		(void) delta.mutable_state_post(0);
+		CHECK(delta.get_used_symbols() == mata::utils::OrdVector<Symbol>{'a', 'b'});
+		StatePost appended{};
+		appended.insert(SymbolPost('z', StateSet{0}));
+		delta.append({appended});
+		CHECK(delta.get_used_symbols() == mata::utils::OrdVector<Symbol>{'a', 'b', 'z'});
+	}
 	SECTION("clear() resets the cache") {
 		(void) delta.has_unique_targets();
 		delta.clear();
@@ -1740,6 +1755,17 @@ TEST_CASE("mata::nfa::Delta::has_unique_targets() caches between mutations") {
 		built.add(0, 'a', 2);
 		CHECK(!built.has_unique_targets());
 	}
+}
+
+TEST_CASE("mata::posts::DeltaBase::remove() of an empty entry invalidates has_unique_targets()") {
+	// The generic relation, whose remove() erases an emptied entry; mata::Delta overrides remove().
+	mata::posts::DeltaBase<StatePost, mata::TransitionTraits> delta{};
+	delta.add(0, 'a', 1);
+	delta.mutable_state_post(1).insert(SymbolPost('c', StateSet{}));
+	(void) delta.num_of_transitions(); // Ends the editing window of the reference.
+	CHECK(!delta.has_unique_targets());
+	delta.remove(1, 'c', 0);
+	CHECK(delta.has_unique_targets());
 }
 
 TEST_CASE("mata::nfa::Delta::has_unique_targets() agrees with a fresh recomputation through mutations") {

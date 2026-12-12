@@ -11,7 +11,10 @@ template <typename P, typename TT>
 bool DeltaBase<P, TT>::has_unique_targets() const
 	requires(arity_of<typename P::Nested> == 0)
 {
-	{
+	// A dirty count means a mutable_state_post() reference may still be edited without bumping the epoch, so the
+	//  cache is neither read nor published until the next count query ends that window.
+	const bool count_dirty{count_dirty_.load(std::memory_order_relaxed)};
+	if (!count_dirty) {
 		std::shared_lock lock{determinism_mutex_};
 		if (cached_deterministic_targets_.has_value() &&
 			cached_deterministic_targets_->first == mutation_epoch_.load(std::memory_order_relaxed)) {
@@ -28,6 +31,7 @@ bool DeltaBase<P, TT>::has_unique_targets() const
 		}
 		if (!unique) { break; }
 	}
+	if (count_dirty) { return unique; }
 	std::unique_lock lock{determinism_mutex_};
 	cached_deterministic_targets_.emplace(mutation_epoch_.load(std::memory_order_relaxed), unique);
 	return unique;

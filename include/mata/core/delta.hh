@@ -439,8 +439,9 @@ class DeltaBase : public KeyedAccess<DeltaBase<P, TT>, P> {
 	void append(const std::vector<PostType>& post_vector) {
 		for (const PostType& pst : post_vector) {
 			this->state_posts_.push_back(pst);
-			// Counted only once appended: a throwing push_back must not leave its transitions counted.
-			if (!count_dirty_.load(std::memory_order_relaxed)) { note_added(count_targets(pst)); }
+			// Counted only once appended: a throwing push_back must not leave its transitions counted. Notified
+			//  even with a dirty count: the count is then skipped, but the derived caches must still be invalidated.
+			note_added(count_dirty_.load(std::memory_order_relaxed) ? 0 : count_targets(pst));
 		}
 	}
 
