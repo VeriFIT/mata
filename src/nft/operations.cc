@@ -2177,17 +2177,6 @@ namespace {
 /// Distance of a state from which no final state is reachable.
 constexpr size_t NO_FINAL_REACHABLE{std::numeric_limits<size_t>::max()};
 
-/// The number of symbols a transition from a state on @p level_source to a state on @p level_target spells: its
-///  own symbol and one filler symbol per level it jumps over.
-size_t get_num_of_symbols_spelled(const Levels& levels, const Level level_source, const Level level_target) {
-	size_t num_of_symbols{1};
-	for (Level level{levels.next_level_after(level_source)}; level != level_target;
-		 level = levels.next_level_after(level)) {
-		++num_of_symbols;
-	}
-	return num_of_symbols;
-}
-
 /// How far every state is from acceptance, which lets the word search skip branches that cannot be accepted.
 struct FinalDistances {
 	/// The length of a shortest word leading from each state to a final state, or @c NO_FINAL_REACHABLE.
@@ -2198,17 +2187,7 @@ struct FinalDistances {
 
 FinalDistances get_final_distances(const Nft& nft) {
 	const size_t num_of_states{nft.num_of_states()};
-	// Predecessors with the number of symbols spelled by the transition from them.
-	std::vector<std::vector<std::pair<State, size_t>>> predecessors(num_of_states);
-	for (State source{0}; source < num_of_states; ++source) {
-		for (const SymbolPost& symbol_post : nft.delta[source]) {
-			for (const State target : symbol_post.targets) {
-				predecessors[target].emplace_back(
-					source, get_num_of_symbols_spelled(nft.levels, nft.levels[source], nft.levels[target])
-				);
-			}
-		}
-	}
+	const auto predecessors{mata::internal::build_predecessor_index(nft.delta, num_of_states)};
 
 	FinalDistances result{
 		.distances = std::vector<size_t>(num_of_states, NO_FINAL_REACHABLE),
@@ -2224,9 +2203,13 @@ FinalDistances get_final_distances(const Nft& nft) {
 		const auto [distance, state]{queue.top()};
 		queue.pop();
 		if (distance > result.distances[state]) { continue; }
-		for (const auto& [predecessor, num_of_symbols] : predecessors[state]) {
+		for (const State predecessor : predecessors.predecessors(state)) {
 			// Every state reaching a final state is settled once, so this marks every extendable state.
 			result.extendable[predecessor] = true;
+			// A jump spells the positive cyclic distance between its levels, including a full round for 0 -> 0.
+			const Level from{nft.levels[predecessor]};
+			const Level to{nft.levels[state]};
+			const size_t num_of_symbols{to > from ? to - from : nft.levels.num_of_levels - from + to};
 			if (distance + num_of_symbols < result.distances[predecessor]) {
 				result.distances[predecessor] = distance + num_of_symbols;
 				queue.emplace(distance + num_of_symbols, predecessor);
