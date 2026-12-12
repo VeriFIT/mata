@@ -62,7 +62,10 @@ EpsilonComponents find_epsilon_components(const Delta& delta, const Symbol epsil
 	constexpr uint32_t unvisited{std::numeric_limits<uint32_t>::max()};
 	const size_t num_of_states{delta.num_of_states()};
 	std::vector<const Targets*> epsilon_targets(num_of_states, nullptr);
-	for (State state{0}; state < num_of_states; ++state) { epsilon_targets[state] = delta[state].find(epsilon); }
+	for (State state{0}; state < num_of_states; ++state) {
+		const Targets* const targets{delta[state].find(epsilon)};
+		if (targets != nullptr && !targets->empty()) { epsilon_targets[state] = targets; }
+	}
 
 	EpsilonComponents components;
 	components.component_of.assign(num_of_states, NO_COMPONENT);
