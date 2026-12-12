@@ -2169,12 +2169,7 @@ struct FinalDistances {
 
 FinalDistances get_final_distances(const mata::nfa::Nfa& nfa) {
 	const size_t num_of_states{nfa.num_of_states()};
-	std::vector<std::vector<mata::nfa::State>> predecessors(num_of_states);
-	for (mata::nfa::State source{0}; source < num_of_states; ++source) {
-		for (const mata::nfa::SymbolPost& symbol_post : nfa.delta[source]) {
-			for (const mata::nfa::State target : symbol_post.targets) { predecessors[target].push_back(source); }
-		}
-	}
+	const auto predecessors{mata::internal::build_predecessor_index(nfa.delta, num_of_states)};
 
 	FinalDistances result{
 		.distances = std::vector<size_t>(num_of_states, NO_FINAL_REACHABLE),
@@ -2188,7 +2183,7 @@ FinalDistances get_final_distances(const mata::nfa::Nfa& nfa) {
 	while (!queue.empty()) {
 		const mata::nfa::State state{queue.front()};
 		queue.pop_front();
-		for (const mata::nfa::State predecessor : predecessors[state]) {
+		for (const mata::nfa::State predecessor : predecessors.predecessors(state)) {
 			// Every state reaching a final state is dequeued once, so this marks every extendable state.
 			result.extendable[predecessor] = true;
 			if (result.distances[predecessor] != NO_FINAL_REACHABLE) { continue; }
