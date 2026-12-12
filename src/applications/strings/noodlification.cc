@@ -194,12 +194,25 @@ template <class Emit>
 void share_per_initial_state(
 	const Nfa& segment,
 	const std::optional<std::reference_wrapper<const mata::utils::SparseSet<State>>> final_states,
+	const bool include_empty,
 	Emit emit
 ) {
 	mata::nfa::StateRenaming to_useful;
 	const Nfa useful{trim(segment, &to_useful, std::nullopt, final_states)};
 	mata::nfa::StateRenaming to_reduced;
 	const auto reduced{std::make_shared<const Nfa>(mata::nfa::algorithms::reduce_simulation(useful, to_reduced))};
+	// Trim already identified the connected states. Intersect on the smaller side unless missing pairs are needed.
+	if (!include_empty && to_useful.size() < segment.initial.size()) {
+		for (const auto& [state, renamed] : to_useful) {
+			if (segment.initial.contains(state)) {
+				emit(
+					state,
+					std::optional{seg_nfa::NoodleSegment{.automaton = reduced, .initial = to_reduced.at(renamed)}}
+				);
+			}
+		}
+		return;
+	}
 	for (const State init_state : segment.initial) {
 		if (const auto useful_init{to_useful.find(init_state)}; useful_init != to_useful.end()) {
 			emit(
@@ -243,7 +256,7 @@ void seg_nfa::segs_one_initial_final(
 			}
 		} else if (iter + 1 == segments.end()) { // last segment will always have all final states in noodles
 			share_per_initial_state(
-				*iter, std::nullopt, [&](const State init_state, std::optional<NoodleSegment>&& seg) {
+				*iter, std::nullopt, include_empty, [&](const State init_state, std::optional<NoodleSegment>&& seg) {
 					insert(init_state, unused_state, std::move(seg));
 				}
 			);
@@ -251,7 +264,8 @@ void seg_nfa::segs_one_initial_final(
 			for (const State final_state : iter->final) {
 				const utils::SparseSet<State> final_states{final_state};
 				share_per_initial_state(
-					*iter, final_states, [&](const State init_state, std::optional<NoodleSegment>&& seg) {
+					*iter, final_states, include_empty,
+					[&](const State init_state, std::optional<NoodleSegment>&& seg) {
 						insert(init_state, final_state, std::move(seg));
 					}
 				);
@@ -646,15 +660,15 @@ class NoodleEnumerator {
 		}
 		std::optional<std::reference_wrapper<const mata::utils::SparseSet<State>>> part_finals{};
 		if (seg_id + 1 < segments_.size()) { part_finals = final_states; }
-		part.state_of_initial.reserve(segment.initial.size());
-		share_per_initial_state(segment, part_finals, [&](State, std::optional<seg_nfa::NoodleSegment>&& seg) {
-			if (seg) {
+		// The renaming may emit connected initials out of order. Missing slots represent empty pairs.
+		part.state_of_initial.assign(segment.initial.size(), Limits::max_state);
+		share_per_initial_state(
+			segment, part_finals, false, [&](State init, std::optional<seg_nfa::NoodleSegment>&& seg) {
+				if (!seg) { return; }
 				part.automaton = std::move(seg->automaton);
-				part.state_of_initial.push_back(seg->initial);
-			} else {
-				part.state_of_initial.push_back(Limits::max_state);
+				part.state_of_initial[initial_position_[init]] = seg->initial;
 			}
-		});
+		);
 		return part;
 	}
 
