@@ -2251,7 +2251,8 @@ class WordSearch {
 		  final_distances_{final_distances},
 		  max_length_{max_length},
 		  jump_mode_{jump_mode},
-		  length_bound_{length_bound} {
+		  length_bound_{length_bound},
+		  targets_by_level_(nft.levels.num_of_levels) {
 		std::vector<State> initial_states;
 		for (const State state : nft.initial) {
 			if (is_live(state, 0)) { initial_states.push_back(state); }
@@ -2340,9 +2341,11 @@ class WordSearch {
 			for (const State state : states) {
 				const Level level_next{nft_.levels.next_level_after(nft_.levels[state])};
 				for (const SymbolPost& symbol_post : nft_.delta[state]) {
-					const std::vector<StateSet> map_level_targets{nft_.levels.map_levels_to(symbol_post.targets)};
-					for (size_t target_level{0}; target_level < map_level_targets.size(); ++target_level) {
-						const StateSet& targets_for_level{map_level_targets[target_level]};
+					for (const State target : symbol_post.targets) {
+						targets_by_level_[nft_.levels[target]].push_back(target);
+					}
+					for (size_t target_level{0}; target_level < targets_by_level_.size(); ++target_level) {
+						std::vector<State>& targets_for_level{targets_by_level_[target_level]};
 						if (targets_for_level.empty()) { continue; }
 
 						suffix_.clear();
@@ -2367,6 +2370,7 @@ class WordSearch {
 							if (targets == nullptr) { targets = &pending[suffix_][num_of_transitions + 1]; }
 							targets->push_back(target);
 						}
+						targets_for_level.clear();
 					}
 				}
 			}
@@ -2383,6 +2387,8 @@ class WordSearch {
 	/// Scratch space for the symbols appended by one transition.
 	Word suffix_{};
 	std::vector<Frame> frames_{};
+	/// Scratch buckets of the targets of one symbol post by their level, kept empty between uses.
+	std::vector<std::vector<State>> targets_by_level_;
 	bool cut_off_{false};
 };
 } // namespace
