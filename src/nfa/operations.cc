@@ -1569,8 +1569,8 @@ namespace {
 
 /// Above this size, limit bit-row simulation to sparse inputs to bound its quadratic cost.
 constexpr size_t BIT_ROW_SIMULATION_MAX_STATES{256};
-constexpr size_t BIT_ROW_SIMULATION_MAX_SPARSE_STATES{2'048};
-/// See BIT_ROW_SIMULATION_MAX_SPARSE_STATES.
+/// Bound sparse simulation to 2 MiB of simulator rows instead of excluding large, low-degree automata by state count.
+constexpr size_t BIT_ROW_SIMULATION_MAX_SPARSE_WORDS{size_t{1} << 18};
 constexpr size_t BIT_ROW_SIMULATION_SPARSE_DEGREE{4};
 /// bit_row_fw_direct_simulation() keeps a row of a-predecessors for every symbol and state when the rows take at most
 ///  this many words, or are at most BIT_ROW_SIMULATION_DENSE_ROWS_PER_TARGET times as many as the a-targets.
@@ -1819,8 +1819,9 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 /// Is bit_row_fw_direct_simulation() expected to be faster than the simulation engine on @p aut?
 bool computes_bit_row_simulation(const Automaton& aut) {
 	const size_t num_of_states{aut.num_of_states()};
+	const size_t words_per_row{(num_of_states + 63) / 64};
 	return num_of_states <= BIT_ROW_SIMULATION_MAX_STATES ||
-		   (num_of_states <= BIT_ROW_SIMULATION_MAX_SPARSE_STATES &&
+		   (num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_SPARSE_WORDS &&
 			aut.delta.num_of_transitions() <= BIT_ROW_SIMULATION_SPARSE_DEGREE * num_of_states);
 }
 
