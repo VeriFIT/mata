@@ -557,22 +557,15 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 		if (levels_to_project.contains(old_level)) { ++level_subtraction; }
 	}
 
-	// Closures expand only projected states and retain their whole interval labels on retained jumps.
+	// Each reachable source is planned once, so reuse one closure buffer instead of keeping a per-state cache.
 	const size_t num_of_states_in_delta{aut.delta.num_of_states()};
 	constexpr size_t NO_INDEX{std::numeric_limits<size_t>::max()};
-	std::vector<size_t> closure_begin(num_of_states_in_delta, NO_INDEX);
-	std::vector<size_t> closure_end(num_of_states_in_delta, NO_INDEX);
 	std::vector<State> closure_states{};
 	std::vector<size_t> visited_in(num_of_states_in_delta, 0);
 	std::vector<State> closure_stack{};
 	size_t closure_mark{0};
-	auto ensure_closure = [&](const State source) -> std::span<const State> {
-		if (closure_begin[source] != NO_INDEX) {
-			return std::span<const State>{
-				closure_states.data() + closure_begin[source], closure_end[source] - closure_begin[source]
-			};
-		}
-		closure_begin[source] = closure_states.size();
+	auto get_projected_closure = [&](const State source) -> std::span<const State> {
+		closure_states.clear();
 		const size_t mark{++closure_mark};
 		visited_in[source] = mark;
 		closure_states.push_back(source);
@@ -592,10 +585,7 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 				}
 			}
 		}
-		closure_end[source] = closure_states.size();
-		return std::span<const State>{
-			closure_states.data() + closure_begin[source], closure_end[source] - closure_begin[source]
-		};
+		return closure_states;
 	};
 
 	const size_t num_of_old_states{aut.num_of_states()};
@@ -638,7 +628,7 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 		}
 
 		const std::span<const State> closure_of_source{
-			is_projected_out(source) ? ensure_closure(source) : std::span<const State>{&source, 1}
+			is_projected_out(source) ? get_projected_closure(source) : std::span<const State>{&source, 1}
 		};
 		if (projected_moves_are_discarded && is_projected_out(source)) {
 			State retained_state{};
