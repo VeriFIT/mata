@@ -166,7 +166,11 @@ TEST_CASE("Mata::nft::compose_chain and apply_chain reject a missing alphabet sl
 	std::array chain{Nft::with_levels(2, 1, {0}, {0}), Nft::with_levels(2, 1, {0}, {0})};
 	chain[0].insert_word(0, {'a', 'b'}, 0);
 	chain[1].insert_word(0, {'b', 'c'}, 0);
-	SECTION("Empty Global storage") { chain[1].alphabets = std::make_shared<mata::AlphabetLevels>(); }
+	SECTION("Empty Global storage") {
+		chain[1].alphabets = std::make_shared<mata::AlphabetLevels>();
+		chain[1].alphabets->set_global_mode();
+	}
+	SECTION("Empty MultiLevel storage") { chain[1].alphabets = std::make_shared<mata::AlphabetLevels>(); }
 	SECTION("Short MultiLevel storage") {
 		chain[1].alphabets = std::make_shared<mata::AlphabetLevels>(
 			mata::AlphabetLevels::multi_level_mode({std::make_shared<mata::EnumAlphabet>()})
