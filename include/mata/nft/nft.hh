@@ -121,6 +121,8 @@ namespace mata::nft {
 class Nft : public Automaton {
   private:
 	using super = Automaton;
+	/// The common part of the trims: removes the states that are not in @p useful_states, with their levels.
+	Nft& remove_useless_states(const BoolVector& useful_states, StateRenaming* state_renaming);
 
   public:
 	using Run = nft::Run; ///< Through the module seam, like every shared type.
@@ -771,6 +773,15 @@ class Nft : public Automaton {
 		trim(state_renaming);
 		return std::move(*this);
 	}
+
+	/**
+	 * @brief @c trim() of a transducer whose every state is reachable: removes the states that are not co-accessible.
+	 *
+	 * @pre Every state is reachable from an initial state.
+	 * @param[out] state_renaming Mapping of trimmed states to new states.
+	 * @return @c this after trimming.
+	 */
+	Nft& trim_reachable(StateRenaming* state_renaming = nullptr) &;
 
 	/**
 	 * Remove simple epsilon transitions from the automaton.

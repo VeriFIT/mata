@@ -1049,7 +1049,7 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 		nft.alphabets
 	)};
 	// The construction keeps the output-reachable states, of which the trim still drops the non-co-reachable ones.
-	result.trim();
+	result.trim_reachable();
 
 	result.levels.num_of_levels = static_cast<Level>(result.levels.num_of_levels - levels_to_project.size());
 
