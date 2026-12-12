@@ -109,6 +109,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a04f62701790bad38cba7ee8da26c7083"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepend to <code class="param">cex</code> the symbols and the smaller states of the search steps that lead from an initial node to <code class="param">node_idx</code>.  <br /></td></tr>
 <tr class="memitem:abda20f0a9265e57fc99eac374ad1daef" id="r_abda20f0a9265e57fc99eac374ad1daef"><td class="memItemLeft"><a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abda20f0a9265e57fc99eac374ad1daef">connect_concatenation</a> (<a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;delta, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;lhs_final, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;rhs_initial, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;rhs_final, const <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> offset, const size_t num_of_states)</td></tr>
 <tr class="memdesc:abda20f0a9265e57fc99eac374ad1daef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connect the operands of an in-place concatenation whose rhs delta is already appended at <code class="param">offset</code>.  <br /></td></tr>
+<tr class="memitem:ad168e5f493e883f7822672f4ee83dae7" id="r_ad168e5f493e883f7822672f4ee83dae7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad168e5f493e883f7822672f4ee83dae7">remove_epsilon_preserving_states</a> (<a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;delta, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;final, <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon)</td></tr>
+<tr class="memdesc:ad168e5f493e883f7822672f4ee83dae7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Eliminate epsilon in place without dropping trailing states, as required by one-level NFTs.  <br /></td></tr>
 <tr class="memitem:abbe1a0fda96302fb2f50b2df59289c55" id="r_abbe1a0fda96302fb2f50b2df59289c55"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#abbe1a0fda96302fb2f50b2df59289c55">product</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;lhs, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;rhs, const std::function&lt; bool(<a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>)&gt; &amp;final_condition, std::optional&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; first_epsilon, std::unordered_map&lt; std::pair&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt;, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, <a class="el" href="structmata_1_1utils_1_1PairHash.html">mata::utils::PairHash</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &gt; *product_map)</td></tr>
 <tr class="memdesc:abbe1a0fda96302fb2f50b2df59289c55"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute a product, synchronizing every symbol when <code class="param">first_epsilon</code> is <code>std::nullopt</code>.  <br /></td></tr>
 </table>
@@ -213,6 +215,34 @@ Functions</h2></td></tr>
 
 <p>Compute a product, synchronizing every symbol when <code class="param">first_epsilon</code> is <code>std::nullopt</code>. </p>
 <p>Otherwise, symbols at or above <code class="param">first_epsilon</code> move one side only, as in the public product. </p>
+
+</div>
+</div>
+<a id="ad168e5f493e883f7822672f4ee83dae7" name="ad168e5f493e883f7822672f4ee83dae7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad168e5f493e883f7822672f4ee83dae7">&#9670;&#160;</a></span>remove_epsilon_preserving_states()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void remove_epsilon_preserving_states </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>delta</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>final</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a></td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Eliminate epsilon in place without dropping trailing states, as required by one-level NFTs. </p>
 
 </div>
 </div>

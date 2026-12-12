@@ -1,5 +1,8 @@
 var NAVTREEINDEX24 =
 {
+"namespacemata_1_1utils.html#a181e2adeb601262a78eac3b5f641a2e5":[12,0,0,9,34],
+"namespacemata_1_1utils.html#a1a90507eae5abc5df9d3e55e9ad0c2dd":[12,0,0,9,43],
+"namespacemata_1_1utils.html#a29c30ac0c23bed30caed9bb552d04a9c":[12,0,0,9,58],
 "namespacemata_1_1utils.html#a2e6d9791cf8deca8dfc2a00ede0acff5":[12,0,0,9,46],
 "namespacemata_1_1utils.html#a45bacd213d85651e04c4b970a4843fa1":[12,0,0,9,22],
 "namespacemata_1_1utils.html#a58eb77964ae4bd1fe0b2db91f815a836":[12,0,0,9,24],
@@ -159,8 +162,8 @@ var NAVTREEINDEX24 =
 "post-workspace_8hh_source.html":[15,0,1,0,1,6],
 "post_8hh.html":[15,0,1,0,1,7],
 "post_8hh_source.html":[15,0,1,0,1,7],
-"product-internal_8hh.html":[15,0,2,0,2],
-"product-internal_8hh_source.html":[15,0,2,0,2],
+"product-internal_8hh.html":[15,0,2,0,3],
+"product-internal_8hh_source.html":[15,0,2,0,3],
 "product_8hh.html":[15,0,2,4,0],
 "product_8hh_source.html":[15,0,2,4,0],
 "re2parser_8hh.html":[15,0,1,0,6,3],
@@ -246,8 +249,5 @@ var NAVTREEINDEX24 =
 "structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#a6d566b5a7ff82a5a9f209cfa3bfd9133":[14,0,0,16,0,3],
 "structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#af84330fce4afa9362318bb12ccbbbb7a":[12,0,0,16,0,0],
 "structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#af84330fce4afa9362318bb12ccbbbb7a":[14,0,0,16,0,0],
-"structmata_1_1ClosedSet.html":[12,0,0,39],
-"structmata_1_1ClosedSet.html":[14,0,0,39],
-"structmata_1_1ClosedSet.html#a0a2e274bda82815a7698bc0f5c2d4dd9":[12,0,0,39,28],
-"structmata_1_1ClosedSet.html#a0a2e274bda82815a7698bc0f5c2d4dd9":[14,0,0,39,28]
+"structmata_1_1ClosedSet.html":[12,0,0,39]
 };
