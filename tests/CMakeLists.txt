@@ -14,6 +14,7 @@ foreach (
 		  core/cursor
 		  core/delta
 		  core/tarjan
+		  core/graph-index
 		  core/automaton
 		  relation
 		  synchronized-symbol-post-iterator
