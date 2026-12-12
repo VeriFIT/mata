@@ -156,10 +156,24 @@ TEST_CASE("Mata::nft::compose_chain retains a move after a final epsilon cycle")
 	chain[1].insert_word(0, {EPSILON, 'y'}, 0);
 	const Nft composed{compose_chain(chain)};
 	const Nft eager{compose(chain[0], chain[1], 1, 0, true, JumpMode::NoJump)};
-	for (const Word output : {Word{'x'}, Word{'y'}, Word{'x', 'y'}, Word{'y', 'x'}, Word{'y', 'y', 'x'}}) {
+	for (const Word& output : {Word{'x'}, Word{'y'}, Word{'x', 'y'}, Word{'y', 'x'}, Word{'y', 'y', 'x'}}) {
 		CAPTURE(output);
 		CHECK(composed.is_in_lang_by_levels({{}, output}) == eager.is_in_lang_by_levels({{}, output}));
 	}
+}
+
+TEST_CASE("Mata::nft::compose_chain and apply_chain reject a missing alphabet slot") {
+	std::array chain{Nft::with_levels(2, 1, {0}, {0}), Nft::with_levels(2, 1, {0}, {0})};
+	chain[0].insert_word(0, {'a', 'b'}, 0);
+	chain[1].insert_word(0, {'b', 'c'}, 0);
+	SECTION("Empty Global storage") { chain[1].alphabets = std::make_shared<mata::AlphabetLevels>(); }
+	SECTION("Short MultiLevel storage") {
+		chain[1].alphabets = std::make_shared<mata::AlphabetLevels>(
+			mata::AlphabetLevels::multi_level_mode({std::make_shared<mata::EnumAlphabet>()})
+		);
+	}
+	CHECK_THROWS_AS(compose_chain(chain), std::invalid_argument);
+	CHECK_THROWS_AS(apply_chain(chain, {'a'}), std::invalid_argument);
 }
 
 TEST_CASE("Mata::nft::compose_chain and apply_chain reject an empty chain") {

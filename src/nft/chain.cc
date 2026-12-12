@@ -23,6 +23,14 @@ void validate_chain(const std::span<const Nft> chain) {
 	for (const Nft& nft : chain) {
 		if (nft.levels.num_of_levels != 2) { throw std::invalid_argument("NFT chain: expected two tapes"); }
 		internal::validate_nft_levels(nft, "NFT chain");
+		// Missing slots are rejected up front, like compose_alphabets(), rather than surfacing as std::out_of_range
+		// from the result-alphabet lookup after the product is built.
+		if (nft.alphabets) {
+			const AlphabetLevels& alphabets{*nft.alphabets};
+			if (alphabets.size() < (alphabets.mode() == AlphabetLevels::Mode::Global ? 1U : 2U)) {
+				throw std::invalid_argument("NFT chain: an alphabet is missing for a tape");
+			}
+		}
 		if (internal::unwinding_changes(nft, {})) {
 			throw std::invalid_argument("NFT chain: jumps and DONT_CARE are not supported");
 		}
