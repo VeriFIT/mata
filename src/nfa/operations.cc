@@ -1687,31 +1687,31 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 	//  a_targets; it is a template parameter, so the dense rows do not pay for the sparse ones in the innermost loop.
 	const auto refine = [&](const auto a_predecessors_row_index, const size_t num_of_rows) {
 		std::vector<std::uint64_t> a_predecessors(num_of_rows * num_of_words, 0);
-		// The a-predecessors of a row are also listed, at a_predecessor_list[a_predecessor_begin[row] ..
-		//  a_predecessor_begin[row + 1]): fewer of them than words are set one by one instead of or-ing the row.
-		std::vector<size_t> a_predecessor_begin(num_of_rows + 1, 0);
-		std::vector<State> a_predecessor_list;
-		const auto for_each_transition = [&](const auto& visit) {
-			for (State q{0}; q < num_of_states; ++q) {
-				auto symbol_index{symbol_indices[q].begin()};
-				for (const SymbolPost& symbol_post : aut.delta[q]) {
-					if (symbol_post.empty()) { continue; }
-					const size_t symbol_row{*symbol_index++};
-					for (const State target : symbol_post.targets) {
-						visit(q, a_predecessors_row_index(symbol_row, target / 64, target % 64));
-					}
+		for (State q{0}; q < num_of_states; ++q) {
+			auto symbol_index{symbol_indices[q].begin()};
+			for (const SymbolPost& symbol_post : aut.delta[q]) {
+				if (symbol_post.empty()) { continue; }
+				const size_t symbol_row{*symbol_index++};
+				for (const State target : symbol_post.targets) {
+					const size_t index{a_predecessors_row_index(symbol_row, target / 64, target % 64)};
+					set_bit(row_of(a_predecessors, index), q);
 				}
 			}
-		};
-		for_each_transition([&](const State q, const size_t index) {
-			set_bit(row_of(a_predecessors, index), q);
-			++a_predecessor_begin[index + 1];
-		});
-		std::partial_sum(a_predecessor_begin.begin(), a_predecessor_begin.end(), a_predecessor_begin.begin());
-		a_predecessor_list.resize(a_predecessor_begin.back());
-		{
-			std::vector<size_t> next(a_predecessor_begin.begin(), a_predecessor_begin.end() - 1);
-			for_each_transition([&](const State q, const size_t index) { a_predecessor_list[next[index]++] = q; });
+		}
+		// Index nonzero words of sparse predecessor rows. A full row uses the contiguous OR instead.
+		std::vector<size_t> predecessor_word_begin(num_of_rows + 1, 0);
+		std::vector<State> predecessor_words;
+		if (num_of_words > 1) {
+			predecessor_words.reserve(num_of_target_rows);
+			for (size_t index{0}; index < num_of_rows; ++index) {
+				const size_t begin{predecessor_words.size()};
+				const auto predecessors_row{row_of(std::as_const(a_predecessors), index)};
+				for (size_t w{0}; w < num_of_words; ++w) {
+					if (predecessors_row[w] != 0) { predecessor_words.push_back(static_cast<State>(w)); }
+				}
+				if (predecessor_words.size() - begin == num_of_words) { predecessor_words.resize(begin); }
+				predecessor_word_begin[index + 1] = predecessor_words.size();
+			}
 		}
 
 		// Only the row of a state whose successor lost a simulator can lose a simulator, so only those are rechecked.
@@ -1753,12 +1753,16 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 								const size_t index{a_predecessors_row_index(
 									symbol_row, word, static_cast<size_t>(std::countr_zero(bits))
 								)};
-								if (const size_t begin{a_predecessor_begin[index]}, end{a_predecessor_begin[index + 1]};
-									end - begin < num_of_words) {
-									for (size_t i{begin}; i < end; ++i) { set_bit(matching, a_predecessor_list[i]); }
+								const auto a_predecessors_row{row_of(std::as_const(a_predecessors), index)};
+								if (const size_t begin{predecessor_word_begin[index]},
+									end{predecessor_word_begin[index + 1]};
+									begin != end) {
+									for (size_t i{begin}; i < end; ++i) {
+										const State w{predecessor_words[i]};
+										matching[w] |= a_predecessors_row[w];
+									}
 									continue;
 								}
-								const auto a_predecessors_row{row_of(std::as_const(a_predecessors), index)};
 								for (size_t w{0}; w < num_of_words; ++w) { matching[w] |= a_predecessors_row[w]; }
 							}
 						}
