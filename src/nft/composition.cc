@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <format>
 #include <functional>
@@ -123,6 +124,18 @@ enum class EpsilonFilterAction : uint8_t {
 	NonSilentRhsOnlyMove, ///< A waiting round of a multi-level RHS.
 };
 
+/// PROTOTYPE (proto/nft-compose-eps-filter): whether the fast composition also reorders the non-silent one-sided moves
+///  (waiting rounds of multi-level operands), as OpenFst's sequence filter does. Those moves commute on the relation
+///  (an LHS-only move emits EPSILON on every RHS tape and vice versa), but not on the interleaved word, so the result
+///  keeps the relation and drops interleaved words. Off by default; MATA_NFT_EPS_FILTER=nonsilent turns it on.
+inline bool reorder_non_silent_moves() {
+	static const bool value{[] {
+		const char* const env{std::getenv("MATA_NFT_EPS_FILTER")};
+		return env != nullptr && std::string_view{env} == "nonsilent";
+	}()};
+	return value;
+}
+
 /**
  * @brief Compute the next filter mode for a one-sided move, or refuse the move.
  *
@@ -134,14 +147,20 @@ enum class EpsilonFilterAction : uint8_t {
  * @param lhs_gets_stuck_without_moving Whether every move of the LHS state is a silent LHS-only
  *                                      move and the LHS state is not final, so that the LHS could
  *                                      never move again once the filter refuses its silent moves.
+ * @param reorder_non_silent PROTOTYPE: treat non-silent one-sided moves as silent ones, i.e., reorder them too.
  * @return The filter mode of the target configuration, or std::nullopt if the move is refused.
  */
 inline std::optional<EpsilonFilterMode> epsilon_filter_step(
 	const EpsilonFilterMode mode,
-	const EpsilonFilterAction action,
+	EpsilonFilterAction action,
 	const bool lhs_has_a_silent_lhs_only_move,
-	const bool lhs_gets_stuck_without_moving
+	const bool lhs_gets_stuck_without_moving,
+	const bool reorder_non_silent = false
 ) {
+	if (reorder_non_silent) {
+		if (action == EpsilonFilterAction::NonSilentLhsOnlyMove) { action = EpsilonFilterAction::SilentLhsOnlyMove; }
+		if (action == EpsilonFilterAction::NonSilentRhsOnlyMove) { action = EpsilonFilterAction::SilentRhsOnlyMove; }
+	}
 	if (action == EpsilonFilterAction::NonSilentLhsOnlyMove || action == EpsilonFilterAction::NonSilentRhsOnlyMove) {
 		// A move emitting real symbols is not reordered; it starts a fresh interleaving.
 		return EpsilonFilterMode::LhsMayMoveAlone;
@@ -200,6 +219,18 @@ template <typename Operand> bool can_move_alone_silently(const Operand& rhs) {
 	const size_t num_of_states{rhs.num_of_states()};
 	for (State state{0}; state < num_of_states; ++state) {
 		if (rhs.levels[state] == 0 && has_fast_epsilon_move(rhs, state)) { return true; }
+	}
+	return false;
+}
+
+/// PROTOTYPE: whether @p rhs can make any RHS-only move, silent or not: an EPSILON read on its synchronization level.
+template <typename Operand> bool can_move_alone(const Operand& rhs, const Level rhs_sync_level) {
+	if (can_move_alone_silently(rhs)) { return true; }
+	const size_t num_of_states{rhs.num_of_states()};
+	for (State state{0}; state < num_of_states; ++state) {
+		if (rhs.levels[state] == rhs_sync_level && rhs.delta[state].find(EPSILON) != rhs.delta[state].end()) {
+			return true;
+		}
 	}
 	return false;
 }
@@ -2450,14 +2481,18 @@ std::optional<Nft> compose_fast_with(
 				// (and the state is not final); in that case a silent move of the RHS would lead nowhere.
 				// The filter reads both only for a silent RHS-only move, so they are not computed for the pairs
 				// where the RHS cannot move alone silently, nor at all without the filter.
+				const bool reorder_non_silent{UseFilter && reorder_non_silent_moves()};
 				const bool rhs_may_move_alone_silently{
-					UseFilter && ((perform_wait_on_lhs && rhs_sync_props.nft.levels.num_of_levels == 1) ||
-								  has_fast_epsilon_move(rhs_sync_props.nft, rhs_state))
+					UseFilter &&
+					((perform_wait_on_lhs && (reorder_non_silent || rhs_sync_props.nft.levels.num_of_levels == 1)) ||
+					 has_fast_epsilon_move(rhs_sync_props.nft, rhs_state))
 				};
+				// PROTOTYPE: with reordering, a waiting round of a multi-level LHS counts as an LHS-only move too.
+				//  lhs_gets_stuck_without_moving stays conservative (it ignores waiting rounds), which only prunes less.
 				const bool lhs_has_a_silent_lhs_only_move =
 					rhs_may_move_alone_silently &&
 					(has_fast_epsilon_move(lhs_sync_props.nft, lhs_state) ||
-					 (perform_wait_on_rhs && lhs_sync_props.nft.levels.num_of_levels == 1));
+					 (perform_wait_on_rhs && (reorder_non_silent || lhs_sync_props.nft.levels.num_of_levels == 1)));
 				const bool lhs_gets_stuck_without_moving = rhs_may_move_alone_silently &&
 														   !lhs.final.contains(lhs_state) &&
 														   has_only_silent_lhs_only_moves(lhs, lhs_state);
@@ -2475,7 +2510,7 @@ std::optional<Nft> compose_fast_with(
 						epsilon_filter_mode,
 						is_a_silent_move ? EpsilonFilterAction::SilentRhsOnlyMove
 										 : EpsilonFilterAction::NonSilentRhsOnlyMove,
-						lhs_has_a_silent_lhs_only_move, lhs_gets_stuck_without_moving
+						lhs_has_a_silent_lhs_only_move, lhs_gets_stuck_without_moving, reorder_non_silent
 					);
 					if (next_mode) { model_waiting(composition_state, lhs_state, rhs_state, true, *next_mode); }
 				}
@@ -2486,7 +2521,7 @@ std::optional<Nft> compose_fast_with(
 						epsilon_filter_mode,
 						is_a_silent_move ? EpsilonFilterAction::SilentLhsOnlyMove
 										 : EpsilonFilterAction::NonSilentLhsOnlyMove,
-						lhs_has_a_silent_lhs_only_move, lhs_gets_stuck_without_moving
+						lhs_has_a_silent_lhs_only_move, lhs_gets_stuck_without_moving, reorder_non_silent
 					);
 					if (next_mode) { model_waiting(composition_state, rhs_state, lhs_state, false, *next_mode); }
 				}
@@ -2576,7 +2611,7 @@ std::optional<Nft> compose_fast_choosing_filter(
 	const bool normalize_generated,
 	Schedule&& schedule
 ) {
-	return can_move_alone_silently(rhs)
+	return (can_move_alone_silently(rhs) || (reorder_non_silent_moves() && can_move_alone(rhs, rhs_sync_level)))
 			   ? compose_fast_with<true>(
 					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, schedule
 				 )
