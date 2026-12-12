@@ -40,7 +40,7 @@ var searchData=
   ['states_37',['states',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#ac7216fa189ae5d2baffde41f39235357',1,'mata::nft::internal::PostQuery']]],
   ['states_5fnames_38',['states_names',['../classmata_1_1IntermediateAut.html#a18d0c01ddb3f682e8dec7711e5a80b1d',1,'mata::IntermediateAut']]],
   ['stop_39',['stop',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#ae05720587e57df1a84030b5200a61fc9',1,'mata::nft::internal::PostQuery']]],
-  ['storage_5f_40',['storage_',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a1aaf192027acf281933c714c085e6849',1,'mata::utils::TwoDimensionalMap::storage_'],['../classFastComposer.html#a1aaf192027acf281933c714c085e6849',1,'FastComposer::storage_']]],
+  ['storage_5f_40',['storage_',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a1aaf192027acf281933c714c085e6849',1,'mata::utils::TwoDimensionalMap::storage_'],['../classFastComposer.html#a11991167aeff5d4135bd64cce32c0417',1,'FastComposer::storage_']]],
   ['store_5fmutex_5f_41',['store_mutex_',['../classmata_1_1NameStore.html#abf1198e2d94ec66aa6b81594913a7959',1,'mata::NameStore']]],
   ['stride_5fsums_5f_42',['stride_sums_',['../classmata_1_1nft_1_1internal_1_1RankedPositions.html#aee4ed77925beabd3699af1c36233c407',1,'mata::nft::internal::RankedPositions']]],
   ['subtree_5fsize_43',['subtree_size',['../structmata_1_1FormulaGraphEntry.html#a6832fe6050027018c5aa5e3455ae76af',1,'mata::FormulaGraphEntry']]],

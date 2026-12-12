@@ -1,6 +1,5 @@
 var NAVTREEINDEX3 =
 {
-"classmata_1_1FormulaGraphChildren.html#a053d3386f599cd978e3c1c99778bfb78":[14,0,0,23,1],
 "classmata_1_1FormulaGraphChildren.html#a0575304533f69e942cd0790089a6162a":[12,0,0,23,5],
 "classmata_1_1FormulaGraphChildren.html#a0575304533f69e942cd0790089a6162a":[14,0,0,23,5],
 "classmata_1_1FormulaGraphChildren.html#a08afcc70184eb165ae2253aba44017c2":[12,0,0,23,4],
@@ -249,5 +248,6 @@ var NAVTREEINDEX3 =
 "classmata_1_1IntermediateAut.html#a85a0b8fb7c2f551d8fd2085f3c193f3f":[14,0,0,25,22],
 "classmata_1_1IntermediateAut.html#a947f303f804df11697feb65142f92531":[12,0,0,25,1],
 "classmata_1_1IntermediateAut.html#a947f303f804df11697feb65142f92531":[14,0,0,25,1],
-"classmata_1_1IntermediateAut.html#a947f303f804df11697feb65142f92531a2fde395696d0116fe70d707744935e46":[12,0,0,25,1,1]
+"classmata_1_1IntermediateAut.html#a947f303f804df11697feb65142f92531a2fde395696d0116fe70d707744935e46":[12,0,0,25,1,1],
+"classmata_1_1IntermediateAut.html#a947f303f804df11697feb65142f92531a2fde395696d0116fe70d707744935e46":[14,0,0,25,1,1]
 };

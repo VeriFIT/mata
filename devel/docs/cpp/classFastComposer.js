@@ -1,6 +1,5 @@
 var classFastComposer =
 [
-    [ "Storage", "classFastComposer.html#a5507de274135ad4782c49d61ed56c292", null ],
     [ "FastComposer", "classFastComposer.html#a7c6d2ee7426d820bf758ccb9aefff13f", null ],
     [ "add_transition", "classFastComposer.html#a9b6d9498b89ee4eec00c24fe9d75635c", null ],
     [ "combine_targets", "classFastComposer.html#a7d21f4ee11dc991d9ccd744a0166a36a", null ],
@@ -10,7 +9,6 @@ var classFastComposer =
     [ "create_state", "classFastComposer.html#a1ef87f72718b66be9a2412ded6f74f6e", null ],
     [ "expand", "classFastComposer.html#afc3eadb9c4b46b455a24661eecac28bf", null ],
     [ "finalize_posts", "classFastComposer.html#a26945cc5d56aa06880d2c313ea22bbc0", null ],
-    [ "make_storage", "classFastComposer.html#a092c8607cfefad0d12d6c35331f18c57", null ],
     [ "model_waiting", "classFastComposer.html#ad1895d78b7bbc95bb9f9a48f06bfc4ef", null ],
     [ "process_fast_epsilon", "classFastComposer.html#ac7ade07f8cfae6872c468d526ac30374", null ],
     [ "run", "classFastComposer.html#ad0da1a254b9ada64640b402ca1e320de", null ],
@@ -26,8 +24,9 @@ var classFastComposer =
     [ "project_out_", "classFastComposer.html#a295b10d62b189ffcbbdef1ce3354a0b8", null ],
     [ "result_", "classFastComposer.html#ad228f18f4c538f0718780b50b1485677", null ],
     [ "rhs_", "classFastComposer.html#a1dc687a91c81919050ea8ae8a6b50382", null ],
+    [ "rhs_moved_alone_storage_", "classFastComposer.html#a63454e3ac284a477c89ddd4a59c75eb5", null ],
     [ "rhs_sync_props_", "classFastComposer.html#a808249ac6260ed67348860c8e773fb8f", null ],
-    [ "storage_", "classFastComposer.html#a1aaf192027acf281933c714c085e6849", null ],
+    [ "storage_", "classFastComposer.html#a11991167aeff5d4135bd64cce32c0417", null ],
     [ "waiting_states_", "classFastComposer.html#a4c0dee8c465ebd66280d9c3a89e13700", null ],
     [ "worklist_", "classFastComposer.html#a0d0e25ef9834fe3af54e6ae99688dee3", null ]
 ];

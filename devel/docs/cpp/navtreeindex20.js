@@ -1,7 +1,5 @@
 var NAVTREEINDEX20 =
 {
-"dir_3f0570e3ab35ad216a24d91c850d4a65.html":[15,0,2,3],
-"dir_49e56c817e5e54854c35e136979f97ca.html":[15,0,0],
 "dir_68267d1309a1af8e8297ef4c3efbcdba.html":[15,0,2],
 "dir_921bb909a87c813beeba92d62ab17d28.html":[15,0,2,0],
 "dir_95463c04e3adfb707c42bb2c16f73025.html":[15,0,1,0,1],
@@ -249,5 +247,7 @@ var NAVTREEINDEX20 =
 "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#abd6cda9dd44bc1a32b778536fcc83b2d":[12,0,0,0,0,0,13],
 "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#acfff4e3bd5a08c2836f3908be0c5c2b4":[12,0,0,0,0,0,12],
 "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#ada5fb04eff152cc9e0fe58df044a8e3d":[12,0,0,0,0,0,15],
-"namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60":[12,0,0,0,0,0,14]
+"namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60":[12,0,0,0,0,0,14],
+"namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aff7505a18ab635bf1861a49388ed9fe6":[12,0,0,0,0,0,23],
+"namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html":[12,0,0,0,0,2]
 };

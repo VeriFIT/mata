@@ -1,6 +1,5 @@
 var NAVTREEINDEX1 =
 {
-"classmata_1_1AutomatonBase.html#a192cdd5b7a9fb0726e4880a940c7b10d":[14,0,0,16,20],
 "classmata_1_1AutomatonBase.html#a24380a09bc8571212f0437beba4470e2":[12,0,0,16,32],
 "classmata_1_1AutomatonBase.html#a24380a09bc8571212f0437beba4470e2":[14,0,0,16,32],
 "classmata_1_1AutomatonBase.html#a3081a0a932963e92b5e408663ea3980d":[12,0,0,16,21],
@@ -249,5 +248,6 @@ var NAVTREEINDEX1 =
 "classmata_1_1Delta.html#a5f4e5af65bea19c5a55cd5f9f4140b2b":[14,0,0,33,22],
 "classmata_1_1Delta.html#a6146a4898679984240257a6b1f4e22a1":[12,0,0,33,59],
 "classmata_1_1Delta.html#a6146a4898679984240257a6b1f4e22a1":[14,0,0,33,59],
-"classmata_1_1Delta.html#a644718bb2fb240de962dc3c9a1fdf0dc":[12,0,0,33,48]
+"classmata_1_1Delta.html#a644718bb2fb240de962dc3c9a1fdf0dc":[12,0,0,33,48],
+"classmata_1_1Delta.html#a644718bb2fb240de962dc3c9a1fdf0dc":[14,0,0,33,48]
 };

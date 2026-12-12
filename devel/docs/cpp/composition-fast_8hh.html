@@ -111,18 +111,16 @@ Functions</h2></td></tr>
 <tr class="memitem:a7279bb1150d814a53a3095aef869d32b" id="r_a7279bb1150d814a53a3095aef869d32b"><td class="memItemLeft">const Entry *&#160;</td><td class="memItemRight"><a class="el" href="#a7279bb1150d814a53a3095aef869d32b">special_entry</a> (const IntervalPost &amp;post, const Symbol symbol)</td></tr>
 <tr class="memitem:a487775137fcb2927ec8fba37afc8e9f2" id="r_a487775137fcb2927ec8fba37afc8e9f2"><td class="memTemplParams" colspan="2">template&lt;typename Operand&gt; </td></tr>
 <tr class="memitem:a487775137fcb2927ec8fba37afc8e9f2 template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a487775137fcb2927ec8fba37afc8e9f2">has_fast_epsilon_move</a> (const Operand &amp;aut, const State state)</td></tr>
-<tr class="memitem:af2f382babe28a1279281b5ade8abc1d5" id="r_af2f382babe28a1279281b5ade8abc1d5"><td class="memTemplParams" colspan="2">template&lt;typename Operand&gt; </td></tr>
-<tr class="memitem:af2f382babe28a1279281b5ade8abc1d5 template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#af2f382babe28a1279281b5ade8abc1d5">has_only_silent_lhs_only_moves</a> (const Operand &amp;aut, const State state)</td></tr>
-<tr class="memitem:acca075c714e9bc4239762c690bb8c05a" id="r_acca075c714e9bc4239762c690bb8c05a"><td class="memTemplParams" colspan="2">template&lt;typename Operand&gt; </td></tr>
-<tr class="memitem:acca075c714e9bc4239762c690bb8c05a template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#acca075c714e9bc4239762c690bb8c05a">can_move_alone_silently</a> (const Operand &amp;rhs)</td></tr>
+<tr class="memitem:a79e3170b2f58647385d447e6d2219eda" id="r_a79e3170b2f58647385d447e6d2219eda"><td class="memTemplParams" colspan="2">template&lt;typename Operand&gt; </td></tr>
+<tr class="memitem:a79e3170b2f58647385d447e6d2219eda template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a79e3170b2f58647385d447e6d2219eda">can_move_alone</a> (const Operand &amp;rhs)</td></tr>
 <tr class="memitem:a542af1dc737b02ecd70fcd830369ad8f" id="r_a542af1dc737b02ecd70fcd830369ad8f"><td class="memTemplParams" colspan="2">template&lt;typename Operand&gt; </td></tr>
 <tr class="memitem:a542af1dc737b02ecd70fcd830369ad8f template"><td class="memItemLeft">NftIntv&#160;</td><td class="memItemRight"><a class="el" href="#a542af1dc737b02ecd70fcd830369ad8f">compose_fast_at_once</a> (const Operand &amp;lhs, const Operand &amp;rhs, const Level lhs_sync_level, const Level rhs_sync_level, const bool project_out, const CompositionNormalization normalization)</td></tr>
 <tr class="memitem:ac15a151be3edad7a4726d788da849b7b" id="r_ac15a151be3edad7a4726d788da849b7b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac15a151be3edad7a4726d788da849b7b">check_no_jump_shape</a> (const std::string_view caller, const std::string_view side, const NftIntv &amp;aut)</td></tr>
 <tr class="memitem:abbdcf5a34229483cd98dfe4494c56367" id="r_abbdcf5a34229483cd98dfe4494c56367"><td class="memItemLeft">NftIntv&#160;</td><td class="memItemRight"><a class="el" href="#abbdcf5a34229483cd98dfe4494c56367">compose_fast_checked</a> (const std::string_view caller, const NftIntv &amp;lhs, const NftIntv &amp;rhs, const Level lhs_sync_level, const Level rhs_sync_level, const bool project_out, const JumpMode jump_mode, const CompositionNormalization normalization)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
-<a id="acca075c714e9bc4239762c690bb8c05a" name="acca075c714e9bc4239762c690bb8c05a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#acca075c714e9bc4239762c690bb8c05a">&#9670;&#160;</a></span>can_move_alone_silently()</h2>
+<a id="a79e3170b2f58647385d447e6d2219eda" name="a79e3170b2f58647385d447e6d2219eda"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a79e3170b2f58647385d447e6d2219eda">&#9670;&#160;</a></span>can_move_alone()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -130,7 +128,7 @@ Functions</h2></td></tr>
 template&lt;typename Operand&gt; </div>
       <table class="memname">
         <tr>
-          <td class="memname">bool can_move_alone_silently </td>
+          <td class="memname">bool can_move_alone </td>
           <td>(</td>
           <td class="paramtype">const Operand &amp;</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span></td><td>)</td>
           <td></td>
@@ -138,7 +136,7 @@ template&lt;typename Operand&gt; </div>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00122">122</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00111">111</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -166,7 +164,7 @@ template&lt;typename Operand&gt; </div>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00744">744</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00724">724</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -211,7 +209,7 @@ template&lt;typename Operand&gt; </div>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00716">716</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00696">696</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -264,7 +262,7 @@ template&lt;typename Operand&gt; </div>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00757">757</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00737">737</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>
@@ -290,31 +288,6 @@ template&lt;typename Operand&gt; </div>
 </div><div class="memdoc">
 
 <p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00104">104</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
-
-</div>
-</div>
-<a id="af2f382babe28a1279281b5ade8abc1d5" name="af2f382babe28a1279281b5ade8abc1d5"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af2f382babe28a1279281b5ade8abc1d5">&#9670;&#160;</a></span>has_only_silent_lhs_only_moves()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Operand&gt; </div>
-      <table class="memname">
-        <tr>
-          <td class="memname">bool has_only_silent_lhs_only_moves </td>
-          <td>(</td>
-          <td class="paramtype">const Operand &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const State</td>          <td class="paramname"><span class="paramname"><em>state</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p class="definition">Definition at line <a class="el" href="composition-fast_8hh_source.html#l00111">111</a> of file <a class="el" href="composition-fast_8hh_source.html">composition-fast.hh</a>.</p>
 
 </div>
 </div>

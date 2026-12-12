@@ -1,7 +1,5 @@
 var NAVTREEINDEX24 =
 {
-"nfa_2concatenation-internal_8hh_source.html":[15,0,2,0,1],
-"nfa_2delta_8hh.html":[15,0,1,0,2,2],
 "nfa_2delta_8hh_source.html":[15,0,1,0,2,2],
 "nfa_2plumbing_8hh.html":[15,0,1,0,2,4],
 "nfa_2plumbing_8hh_source.html":[15,0,1,0,2,4],
@@ -249,5 +247,7 @@ var NAVTREEINDEX24 =
 "structmata_1_1Mintermization_1_1Checkpoint.html#a06897abede1747027c9a1730774100d3":[14,0,0,26,1,0],
 "structmata_1_1Mintermization_1_1Checkpoint.html#aed96f9550d7ece1d4eea9477955085ad":[12,0,0,26,1,1],
 "structmata_1_1Mintermization_1_1Checkpoint.html#aed96f9550d7ece1d4eea9477955085ad":[14,0,0,26,1,1],
-"structmata_1_1Mintermization_1_1MintermPartition.html":[12,0,0,26,0]
+"structmata_1_1Mintermization_1_1MintermPartition.html":[12,0,0,26,0],
+"structmata_1_1Mintermization_1_1MintermPartition.html":[14,0,0,26,0],
+"structmata_1_1Mintermization_1_1MintermPartition.html#a42fde0663083abf7242cbfa1367abc24":[12,0,0,26,0,0]
 };

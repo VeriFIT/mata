@@ -7,7 +7,7 @@ var searchData=
   ['callgraph_4',['Callgraph',['../benchmarking.html#callgraph',1,'']]],
   ['can_5ffollow_5',['can_follow',['../classmata_1_1nft_1_1Levels.html#a4257481f133a9f5a2df41ba1936a17b5',1,'mata::nft::Levels']]],
   ['can_5ffollow_5ffor_5fstates_6',['can_follow_for_states',['../classmata_1_1nft_1_1Levels.html#a157a79db3673e41c0af5d71f3d27619c',1,'mata::nft::Levels']]],
-  ['can_5fmove_5falone_5fsilently_7',['can_move_alone_silently',['../composition-fast_8hh.html#acca075c714e9bc4239762c690bb8c05a',1,'composition-fast.hh']]],
+  ['can_5fmove_5falone_7',['can_move_alone',['../composition-fast_8hh.html#a79e3170b2f58647385d447e6d2219eda',1,'composition-fast.hh']]],
   ['capacity_8',['capacity',['../structmata_1_1NameStore_1_1Chunk.html#aafe54ce62c738da00a7d092254ba3d88',1,'mata::NameStore::Chunk::capacity'],['../classmata_1_1utils_1_1SmallOrdVector.html#ae3adf2a15f25070d980012ce40c5de5f',1,'mata::utils::SmallOrdVector::capacity()'],['../structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseRow.html#a260442ef344f843c480ff1f6aefd6db3',1,'mata::utils::TwoDimensionalMap::SparseRow::capacity()']]],
   ['cardinality_9',['cardinality',['../structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1Bucket.html#af372b4e6995f66136163861f005f10ae',1,'mata::nfa::internal::ProcessedAntichain::Bucket']]],
   ['carry_10',['carry',['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html#a70ce95b73e9d4dda3465ad03bd43f34c',1,'mata::posts::SuccessorCursor::const_iterator']]],

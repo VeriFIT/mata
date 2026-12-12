@@ -1,7 +1,5 @@
 var NAVTREEINDEX27 =
 {
-"structmata_1_1parser_1_1ParsedSection.html#ac513293f16eaed5762f28c88cb50fedf":[14,0,0,7,1,0],
-"structmata_1_1parser_1_1Re2Options.html":[12,0,0,7,2],
 "structmata_1_1parser_1_1Re2Options.html":[14,0,0,7,2],
 "structmata_1_1parser_1_1Re2Options.html#a1eae28f7e72485f5b4d4588a53e1a07c":[12,0,0,7,2,5],
 "structmata_1_1parser_1_1Re2Options.html#a1eae28f7e72485f5b4d4588a53e1a07c":[14,0,0,7,2,5],
@@ -249,5 +247,7 @@ var NAVTREEINDEX27 =
 "structmata_1_1utils_1_1StringHash.html#a2fbeedf2fc9bbbe1f7c1df62798a28e8":[14,0,0,9,13,0],
 "structmata_1_1utils_1_1StringHash.html#ac6c9d550b08625dbe581bb5c671cc22f":[12,0,0,9,13,1],
 "structmata_1_1utils_1_1StringHash.html#ac6c9d550b08625dbe581bb5c671cc22f":[14,0,0,9,13,1],
-"structmata_1_1utils_1_1TuplePrinter.html":[12,0,0,9,14]
+"structmata_1_1utils_1_1TuplePrinter.html":[12,0,0,9,14],
+"structmata_1_1utils_1_1TuplePrinter.html":[14,0,0,9,14],
+"structmata_1_1utils_1_1TuplePrinter.html#a3316febe84493648cabcb6b512659a70":[12,0,0,9,14,0]
 };

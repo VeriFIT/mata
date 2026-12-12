@@ -1,7 +1,5 @@
 var NAVTREEINDEX23 =
 {
-"namespacemata_1_1nftintv.html#af30872836e2fd852ac9a201f469ecf1d":[12,0,0,6,14],
-"namespacemata_1_1nftintv.html#afbd279b1265b3abb671eedb0f4a53c5a":[12,0,0,6,38],
 "namespacemata_1_1nftintv.html#afc1829c034c0eebc68c0117d7ed73bbc":[12,0,0,6,54],
 "namespacemata_1_1nftintv.html#afdf43c73ef1a41781f6454aaa6e1878e":[12,0,0,6,23],
 "namespacemata_1_1nftintv_1_1algorithms.html":[12,0,0,6,0],
@@ -249,5 +247,7 @@ var NAVTREEINDEX23 =
 "nfa_2algorithms_8hh_source.html":[15,0,1,0,2,0],
 "nfa_2builder_8hh.html":[15,0,1,0,2,1],
 "nfa_2builder_8hh_source.html":[15,0,1,0,2,1],
-"nfa_2concatenation-internal_8hh.html":[15,0,2,0,1]
+"nfa_2concatenation-internal_8hh.html":[15,0,2,0,1],
+"nfa_2concatenation-internal_8hh_source.html":[15,0,2,0,1],
+"nfa_2delta_8hh.html":[15,0,1,0,2,2]
 };

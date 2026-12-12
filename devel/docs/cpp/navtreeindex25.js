@@ -1,7 +1,5 @@
 var NAVTREEINDEX25 =
 {
-"structmata_1_1Mintermization_1_1MintermPartition.html":[14,0,0,26,0],
-"structmata_1_1Mintermization_1_1MintermPartition.html#a42fde0663083abf7242cbfa1367abc24":[12,0,0,26,0,0],
 "structmata_1_1Mintermization_1_1MintermPartition.html#a42fde0663083abf7242cbfa1367abc24":[14,0,0,26,0,0],
 "structmata_1_1Mintermization_1_1MintermPartition.html#a8f7a335236cbc06c7f26f8e0a2ae07e4":[12,0,0,26,0,1],
 "structmata_1_1Mintermization_1_1MintermPartition.html#a8f7a335236cbc06c7f26f8e0a2ae07e4":[14,0,0,26,0,1],
@@ -249,5 +247,7 @@ var NAVTREEINDEX25 =
 "structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html#a14d0dd5e4970532365974894c154790d":[14,0,0,3,0,0,1],
 "structmata_1_1nfa_1_1bool__pack.html":[12,0,0,3,5],
 "structmata_1_1nfa_1_1bool__pack.html":[14,0,0,3,4],
-"structmata_1_1nfa_1_1internal_1_1Node.html":[12,0,0,3,3,0]
+"structmata_1_1nfa_1_1internal_1_1Node.html":[12,0,0,3,3,0],
+"structmata_1_1nfa_1_1internal_1_1Node.html":[14,0,0,3,2,0],
+"structmata_1_1nfa_1_1internal_1_1Node.html#a1a9f9f770bfc29a5d674e6ecae6c940c":[12,0,0,3,3,0,0]
 };
