@@ -506,7 +506,9 @@ NftIntv invert_levels(const NftIntv& aut, const JumpMode jump_mode) {
 NftIntv remove_epsilon(const NftIntv& aut, const Symbol epsilon) {
 	const Interval epsilon_class{epsilon};
 	const AlphabetPartition partition{{aut}, {&epsilon_class, 1}, JumpClasses::Labels};
-	return partition.from_nft(nft::remove_epsilon(partition.to_nft(aut), partition.number(epsilon)));
+	nft::Nft partitioned{partition.to_nft(aut)};
+	partitioned.remove_epsilon(partition.number(epsilon));
+	return partition.from_nft(partitioned);
 }
 
 NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to_project, const JumpMode jump_mode) {

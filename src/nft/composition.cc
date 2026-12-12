@@ -1129,7 +1129,7 @@ class GeneratedStatesNormalizer {
 void normalize_fully(Nft& result, const JumpMode jump_mode) {
 	std::shared_ptr<AlphabetLevels> alphabets{result.alphabets};
 	// `remove_epsilon()` takes every transition for one level long.
-	if (jump_mode == JumpMode::NoJump) { result = remove_epsilon(result); }
+	if (jump_mode == JumpMode::NoJump) { result.remove_epsilon(); }
 	result.trim();
 	result = reduce(result);
 	result.alphabets = std::move(alphabets);
