@@ -236,12 +236,12 @@ var NAVTREEINDEX =
 "dir_3f0570e3ab35ad216a24d91c850d4a65.html",
 "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aff7505a18ab635bf1861a49388ed9fe6",
 "namespacemata_1_1nfaintv_1_1algorithms.html#aa82c1585452f6308d365ce1eaf8972f1",
-"namespacemata_1_1nftintv.html#afbd279b1265b3abb671eedb0f4a53c5a",
-"nfa_2delta_8hh.html",
-"structmata_1_1Mintermization_1_1MintermPartition.html#a42fde0663083abf7242cbfa1367abc24",
-"structmata_1_1nfa_1_1internal_1_1Node.html#a1a9f9f770bfc29a5d674e6ecae6c940c",
-"structmata_1_1parser_1_1Re2Options.html",
-"structmata_1_1utils_1_1TuplePrinter.html#a3316febe84493648cabcb6b512659a70"
+"namespacemata_1_1nftintv.html#af30872836e2fd852ac9a201f469ecf1d",
+"nfa_2concatenation-internal_8hh_source.html",
+"structmata_1_1Mintermization_1_1MintermPartition.html",
+"structmata_1_1nfa_1_1internal_1_1Node.html",
+"structmata_1_1parser_1_1ParsedSection.html#ac513293f16eaed5762f28c88cb50fedf",
+"structmata_1_1utils_1_1TuplePrinter.html"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

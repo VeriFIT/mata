@@ -119,6 +119,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a3c3938a2ded7be6e479ba2fd9b205531"><td class="mdescLeft">&#160;</td><td class="mdescRight">The letters of <code class="param">symbols:</code> a DONT_CARE next to other symbols stands for any of them and is no letter of its own, so it is dropped; alone, it is the only letter.  <br /></td></tr>
 <tr class="memitem:a4678c9930162638dd64f21047798fbb6" id="r_a4678c9930162638dd64f21047798fbb6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4678c9930162638dd64f21047798fbb6">append_shifted_levels</a> (<a class="el" href="classmata_1_1nft_1_1Levels.html">Levels</a> &amp;levels, size_t num_of_states, const <a class="el" href="classmata_1_1nft_1_1Levels.html">Levels</a> &amp;appended, size_t appended_num_of_states)</td></tr>
 <tr class="memdesc:a4678c9930162638dd64f21047798fbb6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Lay the levels of <code class="param">appended_num_of_states</code> states, taken from <code class="param">appended</code>, after the levels of the first <code class="param">num_of_states</code> states in <code class="param">levels</code>, as the states of an operand shifted by <code class="param">num_of_states</code>.  <br /></td></tr>
+<tr class="memitem:ad00c6a11f94d16018a0114ee6f0b8c30" id="r_ad00c6a11f94d16018a0114ee6f0b8c30"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#ad00c6a11f94d16018a0114ee6f0b8c30">remove_epsilon_consuming</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;&amp;aut, <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon)</td></tr>
+<tr class="memdesc:ad00c6a11f94d16018a0114ee6f0b8c30"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove simple epsilon transitions from owned storage, leaving <code class="param">aut</code> valid but unspecified.  <br /></td></tr>
 <tr class="memitem:af29f7e9468c689b293c04ee899ae7743" id="r_af29f7e9468c689b293c04ee899ae7743"><td class="memTemplParams" colspan="2">template&lt;class Aut, class Positions, class Moves&gt; </td></tr>
 <tr class="memitem:af29f7e9468c689b293c04ee899ae7743 template"><td class="memItemLeft"><a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#af29f7e9468c689b293c04ee899ae7743">search_by_words</a> (const Aut &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, const <a class="el" href="structmata_1_1nft_1_1internal_1_1PostQuery.html">PostQuery</a> &amp;query, Positions &amp;positions, bool &amp;stopped, const Moves &amp;moves)</td></tr>
 <tr class="memdesc:af29f7e9468c689b293c04ee899ae7743"><td class="mdescLeft">&#160;</td><td class="mdescRight">The search of the multiword post over configurations (positions id, state), with <code class="param">positions</code> for the reading-head positions.  <br /></td></tr>
@@ -253,6 +255,29 @@ template&lt;class Aut, class Moves&gt; </div>
 <p class="definition">Definition at line <a class="el" href="post-by-words_8hh_source.html#l00454">454</a> of file <a class="el" href="post-by-words_8hh_source.html">post-by-words.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="post-by-words_8hh_source.html#l00033">PostStop::at_final</a>, and <a class="el" href="post-by-words_8hh_source.html#l00050">PostQuery::end_reachable</a>.</p>
+
+</div>
+</div>
+<a id="ad00c6a11f94d16018a0114ee6f0b8c30" name="ad00c6a11f94d16018a0114ee6f0b8c30"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad00c6a11f94d16018a0114ee6f0b8c30">&#9670;&#160;</a></span>remove_epsilon_consuming()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> remove_epsilon_consuming </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a></td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Remove simple epsilon transitions from owned storage, leaving <code class="param">aut</code> valid but unspecified. </p>
 
 </div>
 </div>
