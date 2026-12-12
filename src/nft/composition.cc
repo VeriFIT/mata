@@ -1465,19 +1465,17 @@ std::optional<Nft> compose_fast_with(
 			generated.link(symbol_post.targets);
 		}
 		auto& mutable_state_post = result.delta.mutable_state_post(source);
+		// Copying a post and synchronizing in symbol order emit increasing symbols: append without a search.
+		if (mutable_state_post.empty() || mutable_state_post.back().symbol < symbol_post.symbol) {
+			mutable_state_post.push_back(std::move(symbol_post));
+			return;
+		}
 		if (const auto symbol_post_it = mutable_state_post.find(symbol_post.symbol);
 			symbol_post_it != mutable_state_post.end()) {
 			// The symbol post already exists, just add the targets.
 			symbol_post_it->targets.insert(symbol_post.targets);
 			return;
 		}
-		// The symbol post does not exist.
-		if (mutable_state_post.empty() || mutable_state_post.back().symbol < symbol_post.symbol) {
-			// It is the greatest symbol, just add it to the end.
-			mutable_state_post.push_back(std::move(symbol_post));
-			return;
-		}
-		// Use insert method to insert at the correct position.
 		mutable_state_post.insert(std::move(symbol_post));
 	};
 
