@@ -1,0 +1,146 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <memory>
+#include <stdexcept>
+
+#include "mata/alphabet.hh"
+#include "mata/nft/chain.hh"
+#include "mata/nft/nft.hh"
+
+using namespace mata::nft;
+using mata::Word;
+
+TEST_CASE("Mata::nft::compose_chain and apply_chain agree with eager composition on bounded tuples") {
+	std::array chain{
+		Nft::with_levels(2, 1, {0}, {0}), Nft::with_levels(2, 1, {0}, {0}), Nft::with_levels(2, 1, {0}, {0})
+	};
+	chain[0].insert_word(0, {0, 'a'}, 0);
+	chain[0].insert_word(0, {0, 'b'}, 0);
+	chain[0].insert_word(0, {1, EPSILON}, 0);
+	chain[0].insert_word(0, {EPSILON, 'c'}, 0);
+	chain[1].insert_word(0, {'a', 'x'}, 0);
+	chain[1].insert_word(0, {'b', 'y'}, 0);
+	chain[1].insert_word(0, {'c', EPSILON}, 0); // Invisible cycle after projection.
+	chain[1].insert_word(0, {EPSILON, 'z'}, 0);
+	chain[2].insert_word(0, {'x', 0}, 0);
+	chain[2].insert_word(0, {'y', 1}, 0);
+	chain[2].insert_word(0, {'z', 1}, 0);
+
+	const Nft eager{compose(compose(chain[0], chain[1]), chain[2])};
+	const Nft composed{compose_chain(chain)};
+	REQUIRE(composed.levels.num_of_levels == 2);
+	const std::array words{Word{}, Word{0}, Word{1}, Word{0, 0}, Word{0, 1}, Word{1, 0}, Word{1, 1}};
+	for (const Word& input : words) {
+		CAPTURE(input);
+		const Nft image{apply_chain(chain, input)};
+		const Nft eager_image{eager.apply(input)};
+		REQUIRE(image.levels.num_of_levels == 1);
+		for (const Word& output : words) {
+			CAPTURE(output);
+			const bool accepted{eager.is_in_lang_by_levels({input, output})};
+			CHECK(composed.is_in_lang_by_levels({input, output}) == accepted);
+			CHECK(image.is_in_lang_by_levels({output}) == eager_image.is_in_lang_by_levels({output}));
+		}
+	}
+}
+
+TEST_CASE("Mata::nft::compose_chain preserves tape order across independent epsilon moves") {
+	std::array chain{
+		Nft::with_levels(2, 2, {0}, {1}), Nft::with_levels(2, 2, {0}, {1}), Nft::with_levels(2, 2, {0}, {1})
+	};
+	chain[0].insert_word(0, {'a', EPSILON, 'b', 'x', EPSILON, 'y', 'c', EPSILON}, 1);
+	chain[1].insert_word(0, {EPSILON, 'p', 'x', 'q', 'y', EPSILON, EPSILON, 'r'}, 1);
+	chain[2].insert_word(0, {'p', 'u', EPSILON, 'v', 'q', EPSILON, 'r', 'w', EPSILON, 'z'}, 1);
+
+	const Word input{'a', 'b', 'c'};
+	const Word output{'u', 'v', 'w', 'z'};
+	const Nft composed{compose_chain(chain)};
+	CHECK(composed.is_in_lang_by_levels({input, output}));
+	CHECK_FALSE(composed.is_in_lang_by_levels({input, {'v', 'u', 'w', 'z'}}));
+	const Nft image{apply_chain(chain, input)};
+	CHECK(image.is_in_lang_by_levels({output}));
+	CHECK_FALSE(image.is_in_lang_by_levels({{'u', 'v', 'w'}}));
+	CHECK(apply_chain(chain, {'a', 'b'}).is_lang_empty());
+	CHECK(apply_chain(chain, {'a', 'b', 'c', 'd'}).is_lang_empty());
+}
+
+TEST_CASE("Mata::nft::compose_chain and apply_chain trim singleton chains without losing alternatives") {
+	std::array chain{Nft::with_levels(2, 5, {0, 1}, {2, 3})};
+	chain[0].insert_word(0, {EPSILON, 'x'}, 2);
+	chain[0].insert_word(1, {EPSILON, 'y'}, 3);
+	chain[0].insert_word(1, {EPSILON, 'z'}, 4);
+
+	const Nft composed{compose_chain(chain)};
+	CHECK(composed.get_useful_states().count() == composed.num_of_states());
+	CHECK(composed.is_in_lang_by_levels({{}, {'x'}}));
+	CHECK(composed.is_in_lang_by_levels({{}, {'y'}}));
+	const Nft image{apply_chain(chain, {})};
+	CHECK(image.get_useful_states().count() == image.num_of_states());
+	CHECK(image.is_in_lang_by_levels({{'x'}}));
+	CHECK(image.is_in_lang_by_levels({{'y'}}));
+	CHECK_FALSE(image.is_in_lang_by_levels({{'z'}}));
+	CHECK(apply_chain(chain, {'a'}).is_lang_empty());
+}
+
+TEST_CASE("Mata::nft::compose_chain and apply_chain retain the external alphabets") {
+	const auto input{std::make_shared<mata::EnumAlphabet>()};
+	const auto middle{std::make_shared<mata::EnumAlphabet>()};
+	const auto output{std::make_shared<mata::EnumAlphabet>()};
+	input->add_new_symbol('a');
+	middle->add_new_symbol('b');
+	output->add_new_symbol('c');
+	std::array chain{Nft::with_levels(2, 2, {0}, {1}), Nft::with_levels(2, 2, {0}, {1})};
+	chain[0].alphabets =
+		std::make_shared<mata::AlphabetLevels>(mata::AlphabetLevels::multi_level_mode({input, middle}));
+	chain[1].alphabets =
+		std::make_shared<mata::AlphabetLevels>(mata::AlphabetLevels::multi_level_mode({middle, output}));
+	chain[0].insert_word(0, {'a', 'b'}, 1);
+	chain[1].insert_word(0, {'b', 'c'}, 1);
+
+	const Nft composed{compose_chain(chain)};
+	REQUIRE(composed.alphabets);
+	CHECK(composed.alphabets->for_level(0) == input);
+	CHECK(composed.alphabets->for_level(1) == output);
+	const Nft image{apply_chain(chain, {'a'})};
+	REQUIRE(image.alphabets);
+	CHECK(image.alphabets->for_level(0) == output);
+}
+
+TEST_CASE("Mata::nft::compose_chain and apply_chain require a match at every shared tape") {
+	std::array chain{
+		Nft::with_levels(2, 2, {0}, {1}), Nft::with_levels(2, 2, {0}, {1}), Nft::with_levels(2, 2, {0}, {1})
+	};
+	chain[0].insert_word(0, {'a', 'b'}, 1);
+	chain[1].insert_word(0, {'b', 'c'}, 1);
+	chain[2].insert_word(0, {'b', 'd'}, 1);
+
+	const Nft composed{compose_chain(chain)};
+	CHECK(composed.levels.num_of_levels == 2);
+	CHECK(composed.is_lang_empty());
+	CHECK(composed.get_useful_states().count() == composed.num_of_states());
+	const Nft image{apply_chain(chain, {'a'})};
+	CHECK(image.levels.num_of_levels == 1);
+	CHECK(image.is_lang_empty());
+	CHECK(image.get_useful_states().count() == image.num_of_states());
+}
+
+TEST_CASE("Mata::nft::compose_chain and apply_chain reject an empty chain") {
+	CHECK_THROWS_AS(compose_chain({}), std::invalid_argument);
+	CHECK_THROWS_AS(apply_chain({}, {}), std::invalid_argument);
+}
+
+TEST_CASE("Mata::nft::compose_chain and apply_chain reject invalid operands") {
+	std::array chain{Nft::with_levels(2, 1, {0}, {0}), Nft::with_levels(2, 2, {0}, {1})};
+	Nft& invalid{chain[1]};
+	SECTION("One tape") { invalid = Nft::with_levels(1); }
+	SECTION("Three tapes") { invalid = Nft::with_levels(3); }
+	SECTION("Ordinary jump") { invalid.delta.add(0, 'a', 1); }
+	SECTION("Epsilon jump") { invalid.delta.add(0, EPSILON, 1); }
+	SECTION("Input wildcard") { invalid.insert_word(0, {DONT_CARE, 'a'}, 1); }
+	SECTION("Output wildcard") { invalid.insert_word(0, {'a', DONT_CARE}, 1); }
+	SECTION("Initial state above level zero") { invalid.levels[0] = 1; }
+	SECTION("Final state above level zero") { invalid.levels[1] = 1; }
+	CHECK_THROWS_AS(compose_chain(chain), std::invalid_argument);
+	CHECK_THROWS_AS(apply_chain(chain, {}), std::invalid_argument);
+}
