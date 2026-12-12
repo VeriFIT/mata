@@ -4746,6 +4746,31 @@ TEST_CASE("mata::nft::Nft::get_words()") {
 	}
 }
 
+TEST_CASE("mata::nft::Nft::get_words_lazy() orders full and split jumps by spelled length") {
+	Nft nft{5, {0}, {3}, {4, {0, 2, 0, 0, 0}}};
+	nft.delta.add(0, 'b', 3);
+	nft.delta.add(0, 'c', 1);
+	nft.delta.add(1, EPSILON, 3);
+	nft.delta.add(0, 'a', 2);
+	nft.delta.add(2, 'd', 3);
+	nft.delta.add(0, 'x', 4);
+	nft.delta.add(4, 'x', 4);
+
+	for (const JumpMode mode : {JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
+		const auto fill = [mode](Symbol symbol) { return mode == JumpMode::RepeatSymbol ? symbol : DONT_CARE; };
+		const std::vector<Word> expected{
+			{'b', fill('b'), fill('b'), fill('b')},
+			{'c', fill('c'), EPSILON, EPSILON},
+			{'a', fill('a'), fill('a'), fill('a'), 'd', fill('d'), fill('d'), fill('d')}
+		};
+		std::vector<Word> lazy;
+		for (Word&& word : nft.get_words_lazy(2, mode)) { lazy.push_back(std::move(word)); }
+		CHECK(lazy == expected);
+		CHECK(nft.get_words(2, mode) == std::set<Word>{expected.begin(), expected.end()});
+		CHECK(nft.get_words(1, mode) == std::set<Word>{expected.front()});
+	}
+}
+
 TEST_CASE("mata::nft::Nft::get_words_lazy() - infinite language stays lazy") {
 	// A single self-loop accepts an infinite language (all-zero words of every length). get_words() would never
 	//  return on this automaton with its default (unbounded) max_length; get_words_lazy() must still let the caller
