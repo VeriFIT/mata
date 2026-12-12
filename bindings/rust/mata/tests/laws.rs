@@ -255,6 +255,7 @@ proptest! {
 
 		let reductions = [
 			Reduction::Simulation,
+			Reduction::BackwardSimulation,
 			Reduction::Residual { construction: ResidualConstruction::After, direction: Direction::Forward },
 			Reduction::Residual { construction: ResidualConstruction::After, direction: Direction::Backward },
 			Reduction::Residual { construction: ResidualConstruction::During, direction: Direction::Forward },

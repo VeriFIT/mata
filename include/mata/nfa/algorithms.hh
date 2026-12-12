@@ -391,12 +391,16 @@ Nfa concatenate_eps(
 );
 
 /**
- * @brief Reduce NFA using (forward) simulation.
+ * @brief Reduce NFA using simulation.
  *
  * @param[in] aut NFA to reduce
  * @param[out] state_renaming Map mapping original states to the reduced states.
+ * @param[in] direction @c ReductionDirection::Forward quotients by forward simulation;
+ *  @c ReductionDirection::Backward quotients by backward simulation, by reverting, reducing, and reverting back.
  */
-Nfa reduce_simulation(const Nfa& aut, StateRenaming& state_renaming);
+Nfa reduce_simulation(
+	const Nfa& aut, StateRenaming& state_renaming, ReductionDirection direction = ReductionDirection::Forward
+);
 
 /**
  * @brief Quotient an NFA, or a successor-closed part of it, by its forward simulation.

@@ -50,6 +50,8 @@ pub enum Reduction {
 	/// Merge states related by forward simulation.
 	#[default]
 	Simulation,
+	/// Merge states related by backward simulation, reducing the reversed automaton by forward simulation.
+	BackwardSimulation,
 	/// Build the residual automaton (the canonical RFSA).
 	Residual {
 		/// When the residual states are computed.

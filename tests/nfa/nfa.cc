@@ -5622,6 +5622,79 @@ TEST_CASE("mata::nfa::reduce_residual_state_renaming_error_and_ub_fix()") {
 	}
 }
 
+TEST_CASE("mata::nfa::reduce() with ReductionAlgorithm") {
+	Nfa aut{6, {0}, {4, 5}};
+	aut.delta.add(0, 'a', 1);
+	aut.delta.add(0, 'a', 2);
+	aut.delta.add(1, 'b', 3);
+	aut.delta.add(2, 'b', 3);
+	aut.delta.add(2, 'c', 0);
+	aut.delta.add(3, 'a', 4);
+	aut.delta.add(3, 'a', 5);
+	aut.delta.add(4, 'b', 4);
+	aut.delta.add(5, 'b', 5);
+
+	SECTION("simulation") {
+		StateRenaming renaming;
+		StateRenaming expected_renaming;
+		const Nfa reduced{reduce(aut, &renaming, ReductionAlgorithm::Simulation)};
+		CHECK(reduced.is_identical(reduce(aut, &expected_renaming, {{"algorithm", "simulation"}})));
+		CHECK(renaming == expected_renaming);
+		CHECK(reduced.num_of_states() < aut.num_of_states());
+		CHECK(are_equivalent(reduced, aut));
+	}
+
+	SECTION("backward simulation") {
+		// Forward simulation of the reversal merges states 4 and 5, which forward simulation of `aut` keeps apart.
+		StateRenaming renaming;
+		const Nfa reduced{reduce(aut, &renaming, ReductionAlgorithm::Simulation, ReductionDirection::Backward)};
+		const Nfa expected{revert(reduce(revert(aut), nullptr, {{"algorithm", "simulation"}}))};
+		CHECK(reduced.is_identical(expected));
+		CHECK(are_equivalent(reduced, aut));
+		CHECK(renaming.size() == aut.num_of_states());
+		for (const auto& [original, reduced_state] : renaming) {
+			REQUIRE(original < aut.num_of_states());
+			CHECK(reduced_state < reduced.num_of_states());
+		}
+		CHECK(reduced.is_identical(reduce(aut, nullptr, {{"algorithm", "simulation"}, {"direction", "backward"}})));
+		StateRenaming plumbing_renaming;
+		Nfa plumbing_reduced;
+		plumbing::reduce(
+			&plumbing_reduced, aut, &plumbing_renaming, ReductionAlgorithm::Simulation, ReductionDirection::Backward
+		);
+		CHECK(plumbing_reduced.is_identical(reduced));
+		CHECK(plumbing_renaming == renaming);
+	}
+
+	SECTION("unknown simulation direction") {
+		CHECK_THROWS_WITH(
+			reduce(aut, nullptr, {{"algorithm", "simulation"}, {"direction", "sideways"}}),
+			Catch::Matchers::ContainsSubstring("received an unknown value of the \"direction\" key")
+		);
+	}
+
+	SECTION("residual") {
+		for (const auto& [algorithm, type] :
+			 {std::pair{ReductionAlgorithm::ResidualAfter, "after"},
+			  std::pair{ReductionAlgorithm::ResidualWith, "with"}}) {
+			for (const auto& [direction, direction_name] :
+				 {std::pair{ReductionDirection::Forward, "forward"},
+				  std::pair{ReductionDirection::Backward, "backward"}}) {
+				const Nfa reduced{reduce(aut, nullptr, algorithm, direction)};
+				CHECK(reduced.is_identical(
+					reduce(aut, nullptr, {{"algorithm", "residual"}, {"type", type}, {"direction", direction_name}})
+				));
+				CHECK(are_equivalent(reduced, aut));
+				StateRenaming renaming;
+				CHECK_THROWS_WITH(
+					reduce(aut, &renaming, algorithm, direction),
+					Catch::Matchers::ContainsSubstring("does not support state_renaming")
+				);
+			}
+		}
+	}
+}
+
 TEST_CASE("mata::nfa::union_norename()") {
 	Run one{{1}, {}};
 	Run zero{{0}, {}};

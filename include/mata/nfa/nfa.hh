@@ -1570,10 +1570,10 @@ Nfa as_dfa(Nfa&& aut);
  *  "residual"; for "residual", state_renaming must be nullptr. Call reduce() without requesting a state_renaming,
  *  or use algorithm="simulation" instead.
  * @param[in] params Optional parameters to control the reduction algorithm:
- * - "algorithm": "simulation", "residual", "sat", "qbf",
- *      and options to parametrize residual reduction, not utilized in simulation
+ * - "algorithm": "simulation", "residual", "sat", "qbf".
  * - "type": "after", "with",
- * - "direction": "forward", "backward".
+ * - "direction": "forward", "backward" (default "forward"): the simulation of simulation reduction, or the direction
+ *    of the residual construction.
  *   "sat" and "qbf" compute an automaton with the minimum number of states using an external SAT or QBF solver; see
  *    @c algorithms::reduce_sat() and @c algorithms::reduce_qbf(). They are experimental and practical only for small
  *    automata. Their options are:
@@ -1589,6 +1589,40 @@ Nfa reduce(
 	const Nfa& aut,
 	StateRenaming* state_renaming = nullptr,
 	const ParameterMap& params = {{"algorithm", "simulation"}, {"type", "after"}, {"direction", "forward"}}
+);
+
+/// Algorithm of @c reduce(const Nfa&, StateRenaming*, ReductionAlgorithm, ReductionDirection).
+enum class ReductionAlgorithm : std::uint8_t {
+	Simulation, ///< Quotient by simulation equivalence, see @c algorithms::reduce_simulation().
+	ResidualAfter, ///< Residual construction removing the covering states after the last determinization.
+	ResidualWith, ///< Residual construction removing the covering states during the last determinization.
+};
+
+/// Direction of @c reduce(const Nfa&, StateRenaming*, ReductionAlgorithm, ReductionDirection).
+enum class ReductionDirection : std::uint8_t {
+	Forward, ///< Forward simulation, or forward canonical residual automaton.
+	Backward, ///< Backward simulation, or backward canonical residual automaton.
+};
+
+/**
+ * @brief Reduce the size of the automaton by @p algorithm.
+ *
+ * The same reductions as the "simulation" and "residual" algorithms of
+ *  @c reduce(const Nfa&, StateRenaming*, const ParameterMap&), selected without string parameters.
+ *
+ * @param[in] aut Automaton to reduce.
+ * @param[out] state_renaming Mapping of original states to reduced states; must be nullptr for the residual
+ *  algorithms.
+ * @param[in] algorithm Reduction algorithm.
+ * @param[in] direction Direction of the simulation or of the residual construction.
+ * @throw std::runtime_error if @p algorithm is a residual one and @p state_renaming is not nullptr.
+ * @return Reduced automaton.
+ */
+Nfa reduce(
+	const Nfa& aut,
+	StateRenaming* state_renaming,
+	ReductionAlgorithm algorithm,
+	ReductionDirection direction = ReductionDirection::Forward
 );
 
 /**

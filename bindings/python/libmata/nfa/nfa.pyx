@@ -1950,8 +1950,10 @@ def reduce(Nfa aut, params = None):
           - "with": (Only for "algorithm": "residual") Residual construction during the last determinization.
         - "direction":
 
-          - "forward": (Only for "algorithm": "residual") Forward residual construction.
-          - "backward": (Only for "algorithm": "residual") Backward residual construction.
+          - "forward": (Only for "algorithm": "simulation" or "residual", default) Forward simulation or residual
+            construction.
+          - "backward": (Only for "algorithm": "simulation" or "residual") Backward simulation or residual
+            construction.
 
         Experimental, for small automata: "algorithm": "sat" or "qbf" computes an automaton with the minimum number of
         states using an external SAT or QBF solver, optionally with:

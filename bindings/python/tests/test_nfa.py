@@ -1479,6 +1479,12 @@ def test_reduce():
     assert not result.has_transition(state_map[3], ord("b"), state_map[4])
     assert result.has_transition(state_map[2], ord("a"), state_map[2])
 
+    backward = mata_nfa.reduce(nfa, params={"algorithm": "simulation", "direction": "backward"})
+    assert mata_nfa.equivalence_check(backward, nfa)
+    assert backward.num_of_states() <= nfa.num_of_states()
+    forward = mata_nfa.reduce(nfa, params={"algorithm": "simulation"})
+    assert mata_nfa.equivalence_check(forward, nfa)
+
 
 def test_reduce_errors():
     """Errors of the reduction raise exceptions."""
@@ -1498,6 +1504,8 @@ def test_reduce_errors():
         assert not isinstance(error.value, mata_nfa.ExternalSolverNotFound)
     with pytest.raises(RuntimeError, match="does not support state_renaming"):
         mata_nfa.reduce_with_state_map(nfa, {"algorithm": "residual", "type": "after", "direction": "forward"})
+    with pytest.raises(RuntimeError, match="unknown value of the .direction. key"):
+        mata_nfa.reduce(nfa, {"algorithm": "simulation", "direction": "sideways"})
 
     # A solver that cannot be found is reported by its own exception, a RuntimeError for callers not knowing it.
     assert issubclass(mata_nfa.ExternalSolverNotFound, RuntimeError)

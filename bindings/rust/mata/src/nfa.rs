@@ -746,6 +746,9 @@ impl Nfa {
 	/// [`Nfa::reduce`] with an explicit reduction.
 	#[must_use = "returns a new automaton and leaves `self` unchanged"]
 	pub fn reduce_with(&self, reduction: Reduction) -> Nfa {
+		if let Reduction::BackwardSimulation = reduction {
+			return self.reverse().reduce_with(Reduction::Simulation).reverse();
+		}
 		let (algorithm, construction, direction) = match reduction {
 			Reduction::Simulation => (
 				ffi::Reduction::Simulation,
@@ -756,6 +759,7 @@ impl Nfa {
 				construction,
 				direction,
 			} => (ffi::Reduction::Residual, construction, direction),
+			Reduction::BackwardSimulation => unreachable!("handled above"),
 		};
 		new_nfa(ffi::reduce(
 			self.raw(),
