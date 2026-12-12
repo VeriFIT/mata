@@ -1048,8 +1048,13 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 		std::move(result_levels), delta_builder.finish(), std::move(result_initial), std::move(result_final),
 		nft.alphabets
 	)};
-	// The construction keeps the output-reachable states, of which the trim still drops the non-co-reachable ones.
-	result.trim_reachable();
+	// The construction keeps only the states that are reachable in the output and useful in the input, which are
+	//  useful in the output too: a path of the input to a final state is kept in the output, through the retained
+	//  states that the projected ones are merged into or copied from.
+	MATA_ASSERT(
+		std::ranges::all_of(result.get_useful_states(), [](const auto useful) { return useful != 0; }),
+		"project_out(): every state of the result must be useful"
+	);
 
 	result.levels.num_of_levels = static_cast<Level>(result.levels.num_of_levels - levels_to_project.size());
 
