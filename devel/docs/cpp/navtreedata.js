@@ -235,13 +235,13 @@ var NAVTREEINDEX =
 "classmata_1_1utils_1_1SparseSet.html#a2aa75c5707ae501c7d52cbd06721fce8",
 "composition-fast_8hh.html#a542af1dc737b02ecd70fcd830369ad8f",
 "namespacemata.html#a8303ec143c29a00d6c75060ade2c6843",
-"namespacemata_1_1nfa_1_1plumbing.html#a24de7082d55f60046be31d13469cdae4",
-"namespacemata_1_1nft_1_1builder.html#a64a7882ea0df8ca3791cd41525e63ecc",
-"namespacemata_1_1utils.html#a181e2adeb601262a78eac3b5f641a2e5",
-"structmata_1_1ClosedSet.html",
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a5b1b2ba1bc1949cb6a13a2ecd263ee94",
-"structmata_1_1nft_1_1internal_1_1PostStop.html#a773a198779654a1bb1261b2b17d432c4",
-"structmata_1_1ta_1_1Transition.html#ae722fb4bfc667dd16bb96f2c29a3aa70"
+"namespacemata_1_1nfa_1_1internal.html#a04f62701790bad38cba7ee8da26c7083",
+"namespacemata_1_1nft_1_1algorithms.html#abdbc499a4878f718a2ff89fc27e3e114",
+"namespacemata_1_1ta_1_1transducer__builder.html#afd0f4987879478ee2e62e9677ca8401b",
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#a17f0dc0ed8d7acc57230af27ced1c63b",
+"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#aac83a4c2da46afd4932602be91f84961",
+"structmata_1_1nft_1_1internal_1_1PostQuery.html#ac5f8d452e9b0935625720ef4e47fb7ba",
+"structmata_1_1ta_1_1Transition.html#a9feeafc42ddaafb0c3a9296e9f7f3fda"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

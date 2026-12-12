@@ -1,5 +1,14 @@
 var NAVTREEINDEX25 =
 {
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#a17f0dc0ed8d7acc57230af27ced1c63b":[12,0,0,16,0,2],
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#a17f0dc0ed8d7acc57230af27ced1c63b":[14,0,0,16,0,2],
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#a673cef11b8c259bb16cc5d29be5f4ffc":[12,0,0,16,0,1],
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#a673cef11b8c259bb16cc5d29be5f4ffc":[14,0,0,16,0,1],
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#a6d566b5a7ff82a5a9f209cfa3bfd9133":[12,0,0,16,0,3],
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#a6d566b5a7ff82a5a9f209cfa3bfd9133":[14,0,0,16,0,3],
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#af84330fce4afa9362318bb12ccbbbb7a":[12,0,0,16,0,0],
+"structmata_1_1AutomatonBase_1_1TarjanDiscoverCallback.html#af84330fce4afa9362318bb12ccbbbb7a":[14,0,0,16,0,0],
+"structmata_1_1ClosedSet.html":[12,0,0,39],
 "structmata_1_1ClosedSet.html":[14,0,0,39],
 "structmata_1_1ClosedSet.html#a0a2e274bda82815a7698bc0f5c2d4dd9":[12,0,0,39,28],
 "structmata_1_1ClosedSet.html#a0a2e274bda82815a7698bc0f5c2d4dd9":[14,0,0,39,28],
@@ -240,14 +249,5 @@ var NAVTREEINDEX25 =
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html":[12,0,0,0,0,0,0,0],
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html":[14,0,0,0,0,0,0,0],
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#a547a0224e84924283393082b9317cc02":[12,0,0,0,0,0,0,0,1],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#a547a0224e84924283393082b9317cc02":[14,0,0,0,0,0,0,0,1],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#aac83a4c2da46afd4932602be91f84961":[12,0,0,0,0,0,0,0,0],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#aac83a4c2da46afd4932602be91f84961":[14,0,0,0,0,0,0,0,0],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#aca05b1afbbe1c83cf087b49df03c441a":[12,0,0,0,0,0,0,0,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#aca05b1afbbe1c83cf087b49df03c441a":[14,0,0,0,0,0,0,0,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html":[12,0,0,0,0,0,0,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html":[14,0,0,0,0,0,0,2],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a547a0224e84924283393082b9317cc02":[12,0,0,0,0,0,0,2,0],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a547a0224e84924283393082b9317cc02":[14,0,0,0,0,0,0,2,0],
-"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1StateDepthTuple.html#a5b1b2ba1bc1949cb6a13a2ecd263ee94":[12,0,0,0,0,0,0,2,1]
+"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1EpsilonTransitionSpan.html#a547a0224e84924283393082b9317cc02":[14,0,0,0,0,0,0,0,1]
 };

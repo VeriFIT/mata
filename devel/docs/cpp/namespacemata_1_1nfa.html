@@ -142,6 +142,22 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
+<tr class="memitem:aa15a9ecd5bbd8bf7f89dbca1d8dfe87a" id="r_aa15a9ecd5bbd8bf7f89dbca1d8dfe87a"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a">ReductionAlgorithm</a> : std::uint8_t { <br />
+&#160;&#160;<a class="el" href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa4f502b57d2835715eaa382c7d4c32e94">Simulation</a>
+, <br />
+&#160;&#160;<a class="el" href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa9996dbd878c34fa22d85155a91b60634">ResidualAfter</a>
+, <br />
+&#160;&#160;<a class="el" href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aafbba8afc6bd2e909612e076f0c4945c6">ResidualWith</a>
+<br />
+ }</td></tr>
+<tr class="memdesc:aa15a9ecd5bbd8bf7f89dbca1d8dfe87a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Algorithm of <code><a class="el" href="#a7be0accab61bb95207c223c5d0d79370" title="Reduce the size of the automaton by algorithm.">reduce(const Nfa&amp;, StateRenaming*, ReductionAlgorithm, ReductionDirection)</a></code>.  <a href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a">More...</a><br /></td></tr>
+<tr class="memitem:a04e250214e606d6b4294a3ec265b6c8a" id="r_a04e250214e606d6b4294a3ec265b6c8a"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a04e250214e606d6b4294a3ec265b6c8a">ReductionDirection</a> : std::uint8_t { <br />
+&#160;&#160;<a class="el" href="#a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481">Forward</a>
+, <br />
+&#160;&#160;<a class="el" href="#a04e250214e606d6b4294a3ec265b6c8aab3263eb38f8903efc271cc7a760da510">Backward</a>
+<br />
+ }</td></tr>
+<tr class="memdesc:a04e250214e606d6b4294a3ec265b6c8a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Direction of <code><a class="el" href="#a7be0accab61bb95207c223c5d0d79370" title="Reduce the size of the automaton by algorithm.">reduce(const Nfa&amp;, StateRenaming*, ReductionAlgorithm, ReductionDirection)</a></code>.  <a href="#a04e250214e606d6b4294a3ec265b6c8a">More...</a><br /></td></tr>
 <tr class="memitem:a268e761f716fb349dea64ecaa01da552" id="r_a268e761f716fb349dea64ecaa01da552"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a268e761f716fb349dea64ecaa01da552">RegexPrintMode</a> : std::uint8_t { <br />
 &#160;&#160;<a class="el" href="#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828">Fast</a>
 , <br />
@@ -219,6 +235,8 @@ Functions</h2></td></tr>
 <tr class="memitem:af3f9d8010b586084f92774aa54369738" id="r_af3f9d8010b586084f92774aa54369738"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#af3f9d8010b586084f92774aa54369738">as_dfa</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;&amp;aut)</td></tr>
 <tr class="memitem:a9c5f8f2e9759e148b0efffa135e15dae" id="r_a9c5f8f2e9759e148b0efffa135e15dae"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9c5f8f2e9759e148b0efffa135e15dae">reduce</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, <a class="el" href="#a3882cd05e9224d76c083d1e62ccd8a61">StateRenaming</a> *state_renaming=nullptr, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;simulation&quot;}, {&quot;type&quot;, &quot;after&quot;}, {&quot;direction&quot;, &quot;forward&quot;}})</td></tr>
 <tr class="memdesc:a9c5f8f2e9759e148b0efffa135e15dae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reduce the size of the automaton.  <br /></td></tr>
+<tr class="memitem:a7be0accab61bb95207c223c5d0d79370" id="r_a7be0accab61bb95207c223c5d0d79370"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7be0accab61bb95207c223c5d0d79370">reduce</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, <a class="el" href="#a3882cd05e9224d76c083d1e62ccd8a61">StateRenaming</a> *state_renaming, <a class="el" href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a">ReductionAlgorithm</a> algorithm, <a class="el" href="#a04e250214e606d6b4294a3ec265b6c8a">ReductionDirection</a> direction=<a class="el" href="#a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481">ReductionDirection::Forward</a>)</td></tr>
+<tr class="memdesc:a7be0accab61bb95207c223c5d0d79370"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reduce the size of the automaton by <code class="param">algorithm</code>.  <br /></td></tr>
 <tr class="memitem:ac000949d29ea22977cf1442a7f5b43d2" id="r_ac000949d29ea22977cf1442a7f5b43d2"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ac000949d29ea22977cf1442a7f5b43d2">is_included</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;smaller, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;bigger, <a class="el" href="#adbb5ffbc5045dad53d2ff66aabdaafce">Run</a> *cex, const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *alphabet=nullptr, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;antichains&quot;}})</td></tr>
 <tr class="memdesc:ac000949d29ea22977cf1442a7f5b43d2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks inclusion of languages of two NFAs: <code class="param">smaller</code> and <code class="param">bigger</code> (smaller &lt;= bigger).  <br /></td></tr>
 <tr class="memitem:a828fae99cd59e7fe8a77127bc35c8254" id="r_a828fae99cd59e7fe8a77127bc35c8254"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a828fae99cd59e7fe8a77127bc35c8254">is_included</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;smaller, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;bigger, const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *const alphabet=nullptr, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;antichains&quot;}})</td></tr>
@@ -613,6 +631,72 @@ template&lt;typename... Ts&gt; </div>
 </div>
 </div>
 <a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
+<a id="aa15a9ecd5bbd8bf7f89dbca1d8dfe87a" name="aa15a9ecd5bbd8bf7f89dbca1d8dfe87a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a">&#9670;&#160;</a></span>ReductionAlgorithm</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a">ReductionAlgorithm</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Algorithm of <code><a class="el" href="#a7be0accab61bb95207c223c5d0d79370" title="Reduce the size of the automaton by algorithm.">reduce(const Nfa&amp;, StateRenaming*, ReductionAlgorithm, ReductionDirection)</a></code>. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa4f502b57d2835715eaa382c7d4c32e94" name="aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa4f502b57d2835715eaa382c7d4c32e94"></a>Simulation&#160;</td><td class="fielddoc"><p>Quotient by simulation equivalence, see <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a9e4420354f2f86e86277dc13f5720d70" title="Reduce NFA using simulation.">algorithms::reduce_simulation()</a></code>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa9996dbd878c34fa22d85155a91b60634" name="aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa9996dbd878c34fa22d85155a91b60634"></a>ResidualAfter&#160;</td><td class="fielddoc"><p>Residual construction removing the covering states after the last determinization. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="aa15a9ecd5bbd8bf7f89dbca1d8dfe87aafbba8afc6bd2e909612e076f0c4945c6" name="aa15a9ecd5bbd8bf7f89dbca1d8dfe87aafbba8afc6bd2e909612e076f0c4945c6"></a>ResidualWith&#160;</td><td class="fielddoc"><p>Residual construction removing the covering states during the last determinization. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01595">1595</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+
+</div>
+</div>
+<a id="a04e250214e606d6b4294a3ec265b6c8a" name="a04e250214e606d6b4294a3ec265b6c8a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a04e250214e606d6b4294a3ec265b6c8a">&#9670;&#160;</a></span>ReductionDirection</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a04e250214e606d6b4294a3ec265b6c8a">ReductionDirection</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Direction of <code><a class="el" href="#a7be0accab61bb95207c223c5d0d79370" title="Reduce the size of the automaton by algorithm.">reduce(const Nfa&amp;, StateRenaming*, ReductionAlgorithm, ReductionDirection)</a></code>. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481" name="a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481"></a>Forward&#160;</td><td class="fielddoc"><p>Forward simulation, or forward canonical residual automaton. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a04e250214e606d6b4294a3ec265b6c8aab3263eb38f8903efc271cc7a760da510" name="a04e250214e606d6b4294a3ec265b6c8aab3263eb38f8903efc271cc7a760da510"></a>Backward&#160;</td><td class="fielddoc"><p>Backward simulation, or backward canonical residual automaton. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01602">1602</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+
+</div>
+</div>
 <a id="a268e761f716fb349dea64ecaa01da552" name="a268e761f716fb349dea64ecaa01da552"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a268e761f716fb349dea64ecaa01da552">&#9670;&#160;</a></span>RegexPrintMode</h2>
 
@@ -1801,7 +1885,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">smaller</code> is included in <code class="param">bigger</code>, false otherwise.</dd></dl>
 <p>Epsilon transitions are removed from copies of the operands that have them, and <code>EPSILON</code> in <code class="param">alphabet</code> is ignored. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01632">1632</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01666">1666</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2151,8 +2235,58 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 
 </div>
 </div>
+<a id="a7be0accab61bb95207c223c5d0d79370" name="a7be0accab61bb95207c223c5d0d79370"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7be0accab61bb95207c223c5d0d79370">&#9670;&#160;</a></span>reduce() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> reduce </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a3882cd05e9224d76c083d1e62ccd8a61">StateRenaming</a> *</td>          <td class="paramname"><span class="paramname"><em>state_renaming</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a">ReductionAlgorithm</a></td>          <td class="paramname"><span class="paramname"><em>algorithm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a04e250214e606d6b4294a3ec265b6c8a">ReductionDirection</a></td>          <td class="paramname"><span class="paramname"><em>direction</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="#a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481">ReductionDirection::Forward</a></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Reduce the size of the automaton by <code class="param">algorithm</code>. </p>
+<p>The same reductions as the "simulation" and "residual" algorithms of <code><a class="el" href="#a9c5f8f2e9759e148b0efffa135e15dae" title="Reduce the size of the automaton.">reduce(const Nfa&amp;, StateRenaming*, const ParameterMap&amp;)</a></code>, selected without string parameters.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="#afb751881e44c1b7816ff936d490f3e71" title="The base every NFA derives from.">Automaton</a> to reduce. </td></tr>
+    <tr><td class="paramdir">[out]</td><td class="paramname">state_renaming</td><td>Mapping of original states to reduced states; must be nullptr for the residual algorithms. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">algorithm</td><td>Reduction algorithm. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">direction</td><td>Direction of the simulation or of the residual construction. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::runtime_error</td><td>if <code class="param">algorithm</code> is a residual one and <code class="param">state_renaming</code> is not nullptr. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Reduced automaton. </dd></dl>
+
+</div>
+</div>
 <a id="a9c5f8f2e9759e148b0efffa135e15dae" name="a9c5f8f2e9759e148b0efffa135e15dae"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9c5f8f2e9759e148b0efffa135e15dae">&#9670;&#160;</a></span>reduce()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a9c5f8f2e9759e148b0efffa135e15dae">&#9670;&#160;</a></span>reduce() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -2181,9 +2315,9 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
     <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="#afb751881e44c1b7816ff936d490f3e71" title="The base every NFA derives from.">Automaton</a> to reduce. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">state_renaming</td><td>Mapping of original states to reduced states. Left empty by "sat", "qbf", and "residual"; for "residual", state_renaming must be nullptr. Call <a class="el" href="#a9c5f8f2e9759e148b0efffa135e15dae" title="Reduce the size of the automaton.">reduce()</a> without requesting a state_renaming, or use algorithm="simulation" instead. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the reduction algorithm:<ul>
-<li>"algorithm": "simulation", "residual", "sat", "qbf", and options to parametrize residual reduction, not utilized in simulation</li>
+<li>"algorithm": "simulation", "residual", "sat", "qbf".</li>
 <li>"type": "after", "with",</li>
-<li>"direction": "forward", "backward". "sat" and "qbf" compute an automaton with the minimum number of states using an external SAT or QBF solver; see <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a9549f1bc3d9b7dedd91f362a361e2656" title="Reduce NFA to an automaton with the minimum number of states using an external SAT solver.">algorithms::reduce_sat()</a></code> and <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a3382185ffaafefb93606c99eb5ca5223" title="Reduce NFA to an NFA with the minimum number of states using an external QBF solver.">algorithms::reduce_qbf()</a></code>. They are experimental and practical only for small automata. Their options are:</li>
+<li>"direction": "forward", "backward" (default "forward"): the simulation of simulation reduction, or the direction of the residual construction. "sat" and "qbf" compute an automaton with the minimum number of states using an external SAT or QBF solver; see <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a9549f1bc3d9b7dedd91f362a361e2656" title="Reduce NFA to an automaton with the minimum number of states using an external SAT solver.">algorithms::reduce_sat()</a></code> and <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a3382185ffaafefb93606c99eb5ca5223" title="Reduce NFA to an NFA with the minimum number of states using an external QBF solver.">algorithms::reduce_qbf()</a></code>. They are experimental and practical only for small automata. Their options are:</li>
 <li>"type": "nfa" (default), "dfa" (only for "sat"): the kind of the resulting automaton,</li>
 <li>"solver": the command running the solver (default: found automatically).</li>
 <li>"epsilon": "letter" (default) treats EPSILON as an ordinary transition symbol, as in simulation and residual reduction. "empty" runs <a class="el" href="#a425b35ef4ca53224ecb4c2839b9a8ecf" title="Removing epsilon transitions.">remove_epsilon()</a> on the input before minimizing with SAT/QBF. This affects only "sat" and "qbf". </li>
@@ -2242,7 +2376,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 
 <p>Reverting the automaton by a counting sort (see <code><a class="el" href="classmata_1_1Delta.html#aaabe753ed5b1a6d04ba7331f4c55bcb8" title="The reverted relation over (at least) num_of_states states.">Delta::reverted()</a></code>). </p>
 
-<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00078">mata::nfa::plumbing::revert()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00088">mata::nfa::plumbing::revert()</a>.</p>
 
 </div>
 </div>
@@ -2504,7 +2638,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 <p>Compute non-deterministic union. </p>
 <p>Does not add epsilon transitions, just unites initial and final states. </p><dl class="section return"><dt>Returns</dt><dd>Non-deterministic union of <code class="param">lhs</code> and <code class="param">rhs</code>. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00094">mata::nfa::plumbing::union_nondet()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00104">mata::nfa::plumbing::union_nondet()</a>.</p>
 
 </div>
 </div>

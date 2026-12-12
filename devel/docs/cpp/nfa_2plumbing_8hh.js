@@ -11,6 +11,7 @@ var nfa_2plumbing_8hh =
     [ "mata::nfa::plumbing::get_words_lazy_ptr", "namespacemata_1_1nfa_1_1plumbing.html#a24de7082d55f60046be31d13469cdae4", null ],
     [ "mata::nfa::plumbing::intersection", "namespacemata_1_1nfa_1_1plumbing.html#ae2861b749b581475f747a9f3d23a1525", null ],
     [ "mata::nfa::plumbing::minimize", "namespacemata_1_1nfa_1_1plumbing.html#ad198318d4ff55446640e989bc1ebae7a", null ],
+    [ "mata::nfa::plumbing::reduce", "namespacemata_1_1nfa_1_1plumbing.html#a60258b09751320e871e66aaa621ed0b8", null ],
     [ "mata::nfa::plumbing::reduce", "namespacemata_1_1nfa_1_1plumbing.html#aca70f6cc9b0bb017649e96133163fbbf", null ],
     [ "mata::nfa::plumbing::reduce_residual_after", "namespacemata_1_1nfa_1_1plumbing.html#a4f2b43073c6729786d9ad5e7b0c92adf", null ],
     [ "mata::nfa::plumbing::reduce_residual_with", "namespacemata_1_1nfa_1_1plumbing.html#abc1bc560caf40da85de1afe8b3d035e0", null ],

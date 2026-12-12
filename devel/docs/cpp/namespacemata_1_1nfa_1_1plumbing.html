@@ -105,6 +105,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a1bdf744c99dddc119eb6e72a19caa970" id="r_a1bdf744c99dddc119eb6e72a19caa970"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1bdf744c99dddc119eb6e72a19caa970">determinize</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *result, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, std::unordered_map&lt; <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map=nullptr, const <a class="el" href="namespacemata_1_1nfa.html#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;four_russians&quot;}})</td></tr>
 <tr class="memitem:a0e09a8012f490188d11fe125543bb7ca" id="r_a0e09a8012f490188d11fe125543bb7ca"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0e09a8012f490188d11fe125543bb7ca">determinize_four_russians</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *result, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const <a class="el" href="structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html">algorithms::FourRussiansOptions</a> &amp;options={}, std::unordered_map&lt; <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map=nullptr)</td></tr>
 <tr class="memitem:aca70f6cc9b0bb017649e96133163fbbf" id="r_aca70f6cc9b0bb017649e96133163fbbf"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aca70f6cc9b0bb017649e96133163fbbf">reduce</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *result, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, <a class="el" href="namespacemata_1_1nfa.html#a3882cd05e9224d76c083d1e62ccd8a61">StateRenaming</a> *state_renaming=nullptr, const <a class="el" href="namespacemata_1_1nfa.html#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;simulation&quot;}})</td></tr>
+<tr class="memitem:a60258b09751320e871e66aaa621ed0b8" id="r_a60258b09751320e871e66aaa621ed0b8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a60258b09751320e871e66aaa621ed0b8">reduce</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *result, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, <a class="el" href="namespacemata_1_1nfa.html#a3882cd05e9224d76c083d1e62ccd8a61">StateRenaming</a> *state_renaming, const <a class="el" href="namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a">ReductionAlgorithm</a> algorithm, const <a class="el" href="namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8a">ReductionDirection</a> direction=<a class="el" href="namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481">ReductionDirection::Forward</a>)</td></tr>
 <tr class="memitem:a280a12bfb2515a65712562261c730607" id="r_a280a12bfb2515a65712562261c730607"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a280a12bfb2515a65712562261c730607">revert</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *result, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut)</td></tr>
 <tr class="memitem:a95bc94a064605b9bbe33f89f80fcf3d1" id="r_a95bc94a064605b9bbe33f89f80fcf3d1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a95bc94a064605b9bbe33f89f80fcf3d1">remove_epsilon</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *result, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nfa.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>)</td></tr>
 <tr class="memitem:a1d4879183af775a2217ff38ccf83ba83" id="r_a1d4879183af775a2217ff38ccf83ba83"><td class="memTemplParams" colspan="2">template&lt;class ParsedObject&gt; </td></tr>
@@ -226,7 +227,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00151">151</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00161">161</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -277,7 +278,7 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00167">167</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00177">177</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -328,7 +329,7 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00182">182</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00192">192</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -365,7 +366,7 @@ template&lt;class ParsedObject&gt; </div>
 
 <p>Loads an automaton from Parsed object. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00086">86</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00096">96</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -527,7 +528,7 @@ template&lt;class ParsedObject&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A heap-allocated generator; the caller takes ownership and must delete it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00235">235</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00245">245</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -588,7 +589,7 @@ template&lt;class ParsedObject&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>NFA as a product of NFAs <code class="param">lhs</code> and <code class="param">rhs</code> with ε-transitions preserved. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00136">136</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00146">146</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -628,8 +629,54 @@ template&lt;class ParsedObject&gt; </div>
 
 </div>
 </div>
+<a id="a60258b09751320e871e66aaa621ed0b8" name="a60258b09751320e871e66aaa621ed0b8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a60258b09751320e871e66aaa621ed0b8">&#9670;&#160;</a></span>reduce() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void reduce </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *</td>          <td class="paramname"><span class="paramname"><em>result</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="namespacemata_1_1nfa.html#a3882cd05e9224d76c083d1e62ccd8a61">StateRenaming</a> *</td>          <td class="paramname"><span class="paramname"><em>state_renaming</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a">ReductionAlgorithm</a></td>          <td class="paramname"><span class="paramname"><em>algorithm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8a">ReductionDirection</a></td>          <td class="paramname"><span class="paramname"><em>direction</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481">ReductionDirection::Forward</a></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00078">78</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+
+</div>
+</div>
 <a id="aca70f6cc9b0bb017649e96133163fbbf" name="aca70f6cc9b0bb017649e96133163fbbf"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aca70f6cc9b0bb017649e96133163fbbf">&#9670;&#160;</a></span>reduce()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aca70f6cc9b0bb017649e96133163fbbf">&#9670;&#160;</a></span>reduce() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -700,7 +747,7 @@ template&lt;class ParsedObject&gt; </div>
 <p>The residual construction of the residual automaton and the removal of the covering states is done after the final determinization.</p>
 <p>Similar performance to <span class="tt"><a class="el" href="#abc1bc560caf40da85de1afe8b3d035e0" title="Reduce NFA using residual construction.">reduce_residual_with()</a></span>. The output is almost the same except the transitions: transitions may slightly differ, but the number of states is the same for both algorithm types. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00218">218</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00228">228</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="classmata_1_1nfa_1_1Nfa.html#a30c9e4c7f261d2b8afa1650d84329633">Nfa::operator=()</a>, and <a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a1e399dd04a892660bc4a0c528bbb62d8">mata::nfa::algorithms::reduce_residual_after()</a>.</p>
 
@@ -737,7 +784,7 @@ template&lt;class ParsedObject&gt; </div>
 <p>The residual construction of the residual automaton and the removal of the covering states is done during the last determinization.</p>
 <p>Similar performance to <span class="tt"><a class="el" href="#a4f2b43073c6729786d9ad5e7b0c92adf" title="Reduce NFA using residual construction.">reduce_residual_after()</a></span>. The output is almost the same except the transitions: transitions may slightly differ, but the number of states is the same for both algorithm types. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00205">205</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00215">215</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="classmata_1_1nfa_1_1Nfa.html#a30c9e4c7f261d2b8afa1650d84329633">Nfa::operator=()</a>, and <a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a3c35109d318e1e2194102a746faa4d5b">mata::nfa::algorithms::reduce_residual_with()</a>.</p>
 
@@ -775,7 +822,7 @@ template&lt;class ParsedObject&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00080">80</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00090">90</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -806,7 +853,7 @@ template&lt;class ParsedObject&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00078">78</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00088">88</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="classmata_1_1nfa_1_1Nfa.html#a30c9e4c7f261d2b8afa1650d84329633">Nfa::operator=()</a>, and <a class="el" href="namespacemata_1_1nfa.html#af8069e56b9491f47fadca10629e631e6">mata::nfa::revert()</a>.</p>
 
@@ -844,7 +891,7 @@ template&lt;class ParsedObject&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00094">94</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00104">104</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="classmata_1_1nfa_1_1Nfa.html#a30c9e4c7f261d2b8afa1650d84329633">Nfa::operator=()</a>, <a class="el" href="namespacemata_1_1nfa.html#a869c4c062db9173a28bb7278290f29e5">mata::nfa::union_nondet()</a>, and <a class="el" href="classmata_1_1nfa_1_1Nfa.html#af4a786bbc45905bfe76e45b999787300">Nfa::unite_nondet_with()</a>.</p>
 
@@ -882,7 +929,7 @@ template&lt;class ParsedObject&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00103">103</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00113">113</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="classmata_1_1nfa_1_1Nfa.html#af4a786bbc45905bfe76e45b999787300">Nfa::unite_nondet_with()</a>.</p>
 
@@ -920,7 +967,7 @@ template&lt;class ParsedObject&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00112">112</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_2plumbing_8hh_source.html#l00122">122</a> of file <a class="el" href="nfa_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>

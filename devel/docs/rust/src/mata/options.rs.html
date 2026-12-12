@@ -50,133 +50,135 @@
 <a href=#50 id=50 data-nosnippet>50</a>	<span class="doccomment">/// Merge states related by forward simulation.
 <a href=#51 id=51 data-nosnippet>51</a>	</span><span class="attr">#[default]
 <a href=#52 id=52 data-nosnippet>52</a>	</span>Simulation,
-<a href=#53 id=53 data-nosnippet>53</a>	<span class="doccomment">/// Build the residual automaton (the canonical RFSA).
-<a href=#54 id=54 data-nosnippet>54</a>	</span>Residual {
-<a href=#55 id=55 data-nosnippet>55</a>		<span class="doccomment">/// When the residual states are computed.
-<a href=#56 id=56 data-nosnippet>56</a>		</span>construction: ResidualConstruction,
-<a href=#57 id=57 data-nosnippet>57</a>		<span class="doccomment">/// Forward or backward residuals.
-<a href=#58 id=58 data-nosnippet>58</a>		</span>direction: Direction,
-<a href=#59 id=59 data-nosnippet>59</a>	},
-<a href=#60 id=60 data-nosnippet>60</a>}
-<a href=#61 id=61 data-nosnippet>61</a>
-<a href=#62 id=62 data-nosnippet>62</a><span class="doccomment">/// When a residual reduction computes the residual states.
-<a href=#63 id=63 data-nosnippet>63</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-<a href=#64 id=64 data-nosnippet>64</a>#[non_exhaustive]
-<a href=#65 id=65 data-nosnippet>65</a></span><span class="kw">pub enum </span>ResidualConstruction {
-<a href=#66 id=66 data-nosnippet>66</a>	<span class="doccomment">/// After a full determinization (Mata's `"after"`).
-<a href=#67 id=67 data-nosnippet>67</a>	</span><span class="attr">#[default]
-<a href=#68 id=68 data-nosnippet>68</a>	</span>After,
-<a href=#69 id=69 data-nosnippet>69</a>	<span class="doccomment">/// During the determinization (Mata's `"with"`).
-<a href=#70 id=70 data-nosnippet>70</a>	</span>During,
-<a href=#71 id=71 data-nosnippet>71</a>}
-<a href=#72 id=72 data-nosnippet>72</a>
-<a href=#73 id=73 data-nosnippet>73</a><span class="doccomment">/// Direction of a residual reduction.
-<a href=#74 id=74 data-nosnippet>74</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-<a href=#75 id=75 data-nosnippet>75</a></span><span class="kw">pub enum </span>Direction {
-<a href=#76 id=76 data-nosnippet>76</a>	<span class="doccomment">/// Residuals of the automaton.
-<a href=#77 id=77 data-nosnippet>77</a>	</span><span class="attr">#[default]
-<a href=#78 id=78 data-nosnippet>78</a>	</span>Forward,
-<a href=#79 id=79 data-nosnippet>79</a>	<span class="doccomment">/// Residuals of the reversed automaton.
-<a href=#80 id=80 data-nosnippet>80</a>	</span>Backward,
-<a href=#81 id=81 data-nosnippet>81</a>}
-<a href=#82 id=82 data-nosnippet>82</a>
-<a href=#83 id=83 data-nosnippet>83</a><span class="doccomment">/// Algorithm of the universality, inclusion and equivalence checks.
-<a href=#84 id=84 data-nosnippet>84</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-<a href=#85 id=85 data-nosnippet>85</a>#[non_exhaustive]
-<a href=#86 id=86 data-nosnippet>86</a></span><span class="kw">pub enum </span>CheckAlgorithm {
-<a href=#87 id=87 data-nosnippet>87</a>	<span class="doccomment">/// Complement one side and search the product for an accepted word.
-<a href=#88 id=88 data-nosnippet>88</a>	</span>Naive,
-<a href=#89 id=89 data-nosnippet>89</a>	<span class="doccomment">/// Search the subset construction lazily, pruned by antichains. Usually much faster.
-<a href=#90 id=90 data-nosnippet>90</a>	</span><span class="attr">#[default]
-<a href=#91 id=91 data-nosnippet>91</a>	</span>Antichains,
-<a href=#92 id=92 data-nosnippet>92</a>}
-<a href=#93 id=93 data-nosnippet>93</a>
-<a href=#94 id=94 data-nosnippet>94</a><span class="doccomment">/// What [`Nfa::regex`](crate::Nfa::regex) and [`Nfa::smtlib_regex`](crate::Nfa::smtlib_regex) optimize for.
-<a href=#95 id=95 data-nosnippet>95</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-<a href=#96 id=96 data-nosnippet>96</a>#[non_exhaustive]
-<a href=#97 id=97 data-nosnippet>97</a></span><span class="kw">pub enum </span>RegexPrintMode {
-<a href=#98 id=98 data-nosnippet>98</a>	<span class="doccomment">/// Conversion speed: a regex for a program to read.
-<a href=#99 id=99 data-nosnippet>99</a>	</span><span class="attr">#[default]
-<a href=#100 id=100 data-nosnippet>100</a>	</span>Fast,
-<a href=#101 id=101 data-nosnippet>101</a>	<span class="doccomment">/// Searches for a shorter RE2 regex, taking longer. Its RE2 output is never longer than `Fast`;
-<a href=#102 id=102 data-nosnippet>102</a>	/// SMT-LIB output is not compared by length.
-<a href=#103 id=103 data-nosnippet>103</a>	</span>Readable,
-<a href=#104 id=104 data-nosnippet>104</a>}
-<a href=#105 id=105 data-nosnippet>105</a>
-<a href=#106 id=106 data-nosnippet>106</a><span class="kw">impl </span>From&lt;Determinization&gt; <span class="kw">for </span>ffi::Determinization {
-<a href=#107 id=107 data-nosnippet>107</a>	<span class="kw">fn </span>from(algorithm: Determinization) -&gt; ffi::Determinization {
-<a href=#108 id=108 data-nosnippet>108</a>		<span class="kw">match </span>algorithm {
-<a href=#109 id=109 data-nosnippet>109</a>			Determinization::FourRussians =&gt; ffi::Determinization::FourRussians,
-<a href=#110 id=110 data-nosnippet>110</a>			Determinization::Classical =&gt; ffi::Determinization::Classical,
-<a href=#111 id=111 data-nosnippet>111</a>		}
-<a href=#112 id=112 data-nosnippet>112</a>	}
-<a href=#113 id=113 data-nosnippet>113</a>}
-<a href=#114 id=114 data-nosnippet>114</a>
-<a href=#115 id=115 data-nosnippet>115</a><span class="kw">impl </span>From&lt;Minimization&gt; <span class="kw">for </span>ffi::Minimization {
-<a href=#116 id=116 data-nosnippet>116</a>	<span class="kw">fn </span>from(algorithm: Minimization) -&gt; ffi::Minimization {
-<a href=#117 id=117 data-nosnippet>117</a>		<span class="kw">match </span>algorithm {
-<a href=#118 id=118 data-nosnippet>118</a>			Minimization::Brzozowski =&gt; ffi::Minimization::Brzozowski,
-<a href=#119 id=119 data-nosnippet>119</a>			Minimization::Hopcroft =&gt; ffi::Minimization::Hopcroft,
-<a href=#120 id=120 data-nosnippet>120</a>			Minimization::HopcroftNondet =&gt; ffi::Minimization::HopcroftNondet,
-<a href=#121 id=121 data-nosnippet>121</a>		}
-<a href=#122 id=122 data-nosnippet>122</a>	}
-<a href=#123 id=123 data-nosnippet>123</a>}
-<a href=#124 id=124 data-nosnippet>124</a>
-<a href=#125 id=125 data-nosnippet>125</a><span class="kw">impl </span>From&lt;Complementation&gt; <span class="kw">for </span>ffi::Complementation {
-<a href=#126 id=126 data-nosnippet>126</a>	<span class="kw">fn </span>from(algorithm: Complementation) -&gt; ffi::Complementation {
-<a href=#127 id=127 data-nosnippet>127</a>		<span class="kw">match </span>algorithm {
-<a href=#128 id=128 data-nosnippet>128</a>			Complementation::Classical =&gt; ffi::Complementation::Classical,
-<a href=#129 id=129 data-nosnippet>129</a>			Complementation::Brzozowski =&gt; ffi::Complementation::Brzozowski,
-<a href=#130 id=130 data-nosnippet>130</a>		}
-<a href=#131 id=131 data-nosnippet>131</a>	}
-<a href=#132 id=132 data-nosnippet>132</a>}
-<a href=#133 id=133 data-nosnippet>133</a>
-<a href=#134 id=134 data-nosnippet>134</a><span class="kw">impl </span>From&lt;ResidualConstruction&gt; <span class="kw">for </span>ffi::ResidualConstruction {
-<a href=#135 id=135 data-nosnippet>135</a>	<span class="kw">fn </span>from(construction: ResidualConstruction) -&gt; ffi::ResidualConstruction {
-<a href=#136 id=136 data-nosnippet>136</a>		<span class="kw">match </span>construction {
-<a href=#137 id=137 data-nosnippet>137</a>			ResidualConstruction::After =&gt; ffi::ResidualConstruction::After,
-<a href=#138 id=138 data-nosnippet>138</a>			ResidualConstruction::During =&gt; ffi::ResidualConstruction::With,
-<a href=#139 id=139 data-nosnippet>139</a>		}
-<a href=#140 id=140 data-nosnippet>140</a>	}
-<a href=#141 id=141 data-nosnippet>141</a>}
-<a href=#142 id=142 data-nosnippet>142</a>
-<a href=#143 id=143 data-nosnippet>143</a><span class="kw">impl </span>From&lt;Direction&gt; <span class="kw">for </span>ffi::Direction {
-<a href=#144 id=144 data-nosnippet>144</a>	<span class="kw">fn </span>from(direction: Direction) -&gt; ffi::Direction {
-<a href=#145 id=145 data-nosnippet>145</a>		<span class="kw">match </span>direction {
-<a href=#146 id=146 data-nosnippet>146</a>			Direction::Forward =&gt; ffi::Direction::Forward,
-<a href=#147 id=147 data-nosnippet>147</a>			Direction::Backward =&gt; ffi::Direction::Backward,
-<a href=#148 id=148 data-nosnippet>148</a>		}
-<a href=#149 id=149 data-nosnippet>149</a>	}
-<a href=#150 id=150 data-nosnippet>150</a>}
-<a href=#151 id=151 data-nosnippet>151</a>
-<a href=#152 id=152 data-nosnippet>152</a><span class="kw">impl </span>From&lt;CheckAlgorithm&gt; <span class="kw">for </span>ffi::CheckAlgorithm {
-<a href=#153 id=153 data-nosnippet>153</a>	<span class="kw">fn </span>from(algorithm: CheckAlgorithm) -&gt; ffi::CheckAlgorithm {
-<a href=#154 id=154 data-nosnippet>154</a>		<span class="kw">match </span>algorithm {
-<a href=#155 id=155 data-nosnippet>155</a>			CheckAlgorithm::Naive =&gt; ffi::CheckAlgorithm::Naive,
-<a href=#156 id=156 data-nosnippet>156</a>			CheckAlgorithm::Antichains =&gt; ffi::CheckAlgorithm::Antichains,
-<a href=#157 id=157 data-nosnippet>157</a>		}
-<a href=#158 id=158 data-nosnippet>158</a>	}
-<a href=#159 id=159 data-nosnippet>159</a>}
-<a href=#160 id=160 data-nosnippet>160</a>
-<a href=#161 id=161 data-nosnippet>161</a><span class="kw">impl </span>From&lt;RegexPrintMode&gt; <span class="kw">for </span>ffi::RegexPrintMode {
-<a href=#162 id=162 data-nosnippet>162</a>	<span class="kw">fn </span>from(mode: RegexPrintMode) -&gt; ffi::RegexPrintMode {
-<a href=#163 id=163 data-nosnippet>163</a>		<span class="kw">match </span>mode {
-<a href=#164 id=164 data-nosnippet>164</a>			RegexPrintMode::Fast =&gt; ffi::RegexPrintMode::Fast,
-<a href=#165 id=165 data-nosnippet>165</a>			RegexPrintMode::Readable =&gt; ffi::RegexPrintMode::Readable,
-<a href=#166 id=166 data-nosnippet>166</a>		}
-<a href=#167 id=167 data-nosnippet>167</a>	}
-<a href=#168 id=168 data-nosnippet>168</a>}
-<a href=#169 id=169 data-nosnippet>169</a>
-<a href=#170 id=170 data-nosnippet>170</a><span class="doccomment">/// When [`Nfa::product`](crate::Nfa::product) makes a pair of states final (Mata's
-<a href=#171 id=171 data-nosnippet>171</a>/// `ProductFinalStateCondition`).
-<a href=#172 id=172 data-nosnippet>172</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-<a href=#173 id=173 data-nosnippet>173</a></span><span class="kw">pub enum </span>ProductFinalCondition {
-<a href=#174 id=174 data-nosnippet>174</a>	<span class="doccomment">/// Both states are final: the intersection.
-<a href=#175 id=175 data-nosnippet>175</a>	</span><span class="attr">#[default]
-<a href=#176 id=176 data-nosnippet>176</a>	</span>And,
-<a href=#177 id=177 data-nosnippet>177</a>	<span class="doccomment">/// Either state is final. The product is guaranteed to be the union when both automata have an
-<a href=#178 id=178 data-nosnippet>178</a>	/// initial state and are complete over the symbols either uses, and may lose words otherwise; see
-<a href=#179 id=179 data-nosnippet>179</a>	/// [`Nfa::product`](crate::Nfa::product).
-<a href=#180 id=180 data-nosnippet>180</a>	</span>Or,
-<a href=#181 id=181 data-nosnippet>181</a>}
+<a href=#53 id=53 data-nosnippet>53</a>	<span class="doccomment">/// Merge states related by backward simulation, reducing the reversed automaton by forward simulation.
+<a href=#54 id=54 data-nosnippet>54</a>	</span>BackwardSimulation,
+<a href=#55 id=55 data-nosnippet>55</a>	<span class="doccomment">/// Build the residual automaton (the canonical RFSA).
+<a href=#56 id=56 data-nosnippet>56</a>	</span>Residual {
+<a href=#57 id=57 data-nosnippet>57</a>		<span class="doccomment">/// When the residual states are computed.
+<a href=#58 id=58 data-nosnippet>58</a>		</span>construction: ResidualConstruction,
+<a href=#59 id=59 data-nosnippet>59</a>		<span class="doccomment">/// Forward or backward residuals.
+<a href=#60 id=60 data-nosnippet>60</a>		</span>direction: Direction,
+<a href=#61 id=61 data-nosnippet>61</a>	},
+<a href=#62 id=62 data-nosnippet>62</a>}
+<a href=#63 id=63 data-nosnippet>63</a>
+<a href=#64 id=64 data-nosnippet>64</a><span class="doccomment">/// When a residual reduction computes the residual states.
+<a href=#65 id=65 data-nosnippet>65</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+<a href=#66 id=66 data-nosnippet>66</a>#[non_exhaustive]
+<a href=#67 id=67 data-nosnippet>67</a></span><span class="kw">pub enum </span>ResidualConstruction {
+<a href=#68 id=68 data-nosnippet>68</a>	<span class="doccomment">/// After a full determinization (Mata's `"after"`).
+<a href=#69 id=69 data-nosnippet>69</a>	</span><span class="attr">#[default]
+<a href=#70 id=70 data-nosnippet>70</a>	</span>After,
+<a href=#71 id=71 data-nosnippet>71</a>	<span class="doccomment">/// During the determinization (Mata's `"with"`).
+<a href=#72 id=72 data-nosnippet>72</a>	</span>During,
+<a href=#73 id=73 data-nosnippet>73</a>}
+<a href=#74 id=74 data-nosnippet>74</a>
+<a href=#75 id=75 data-nosnippet>75</a><span class="doccomment">/// Direction of a residual reduction.
+<a href=#76 id=76 data-nosnippet>76</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+<a href=#77 id=77 data-nosnippet>77</a></span><span class="kw">pub enum </span>Direction {
+<a href=#78 id=78 data-nosnippet>78</a>	<span class="doccomment">/// Residuals of the automaton.
+<a href=#79 id=79 data-nosnippet>79</a>	</span><span class="attr">#[default]
+<a href=#80 id=80 data-nosnippet>80</a>	</span>Forward,
+<a href=#81 id=81 data-nosnippet>81</a>	<span class="doccomment">/// Residuals of the reversed automaton.
+<a href=#82 id=82 data-nosnippet>82</a>	</span>Backward,
+<a href=#83 id=83 data-nosnippet>83</a>}
+<a href=#84 id=84 data-nosnippet>84</a>
+<a href=#85 id=85 data-nosnippet>85</a><span class="doccomment">/// Algorithm of the universality, inclusion and equivalence checks.
+<a href=#86 id=86 data-nosnippet>86</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+<a href=#87 id=87 data-nosnippet>87</a>#[non_exhaustive]
+<a href=#88 id=88 data-nosnippet>88</a></span><span class="kw">pub enum </span>CheckAlgorithm {
+<a href=#89 id=89 data-nosnippet>89</a>	<span class="doccomment">/// Complement one side and search the product for an accepted word.
+<a href=#90 id=90 data-nosnippet>90</a>	</span>Naive,
+<a href=#91 id=91 data-nosnippet>91</a>	<span class="doccomment">/// Search the subset construction lazily, pruned by antichains. Usually much faster.
+<a href=#92 id=92 data-nosnippet>92</a>	</span><span class="attr">#[default]
+<a href=#93 id=93 data-nosnippet>93</a>	</span>Antichains,
+<a href=#94 id=94 data-nosnippet>94</a>}
+<a href=#95 id=95 data-nosnippet>95</a>
+<a href=#96 id=96 data-nosnippet>96</a><span class="doccomment">/// What [`Nfa::regex`](crate::Nfa::regex) and [`Nfa::smtlib_regex`](crate::Nfa::smtlib_regex) optimize for.
+<a href=#97 id=97 data-nosnippet>97</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+<a href=#98 id=98 data-nosnippet>98</a>#[non_exhaustive]
+<a href=#99 id=99 data-nosnippet>99</a></span><span class="kw">pub enum </span>RegexPrintMode {
+<a href=#100 id=100 data-nosnippet>100</a>	<span class="doccomment">/// Conversion speed: a regex for a program to read.
+<a href=#101 id=101 data-nosnippet>101</a>	</span><span class="attr">#[default]
+<a href=#102 id=102 data-nosnippet>102</a>	</span>Fast,
+<a href=#103 id=103 data-nosnippet>103</a>	<span class="doccomment">/// Searches for a shorter RE2 regex, taking longer. Its RE2 output is never longer than `Fast`;
+<a href=#104 id=104 data-nosnippet>104</a>	/// SMT-LIB output is not compared by length.
+<a href=#105 id=105 data-nosnippet>105</a>	</span>Readable,
+<a href=#106 id=106 data-nosnippet>106</a>}
+<a href=#107 id=107 data-nosnippet>107</a>
+<a href=#108 id=108 data-nosnippet>108</a><span class="kw">impl </span>From&lt;Determinization&gt; <span class="kw">for </span>ffi::Determinization {
+<a href=#109 id=109 data-nosnippet>109</a>	<span class="kw">fn </span>from(algorithm: Determinization) -&gt; ffi::Determinization {
+<a href=#110 id=110 data-nosnippet>110</a>		<span class="kw">match </span>algorithm {
+<a href=#111 id=111 data-nosnippet>111</a>			Determinization::FourRussians =&gt; ffi::Determinization::FourRussians,
+<a href=#112 id=112 data-nosnippet>112</a>			Determinization::Classical =&gt; ffi::Determinization::Classical,
+<a href=#113 id=113 data-nosnippet>113</a>		}
+<a href=#114 id=114 data-nosnippet>114</a>	}
+<a href=#115 id=115 data-nosnippet>115</a>}
+<a href=#116 id=116 data-nosnippet>116</a>
+<a href=#117 id=117 data-nosnippet>117</a><span class="kw">impl </span>From&lt;Minimization&gt; <span class="kw">for </span>ffi::Minimization {
+<a href=#118 id=118 data-nosnippet>118</a>	<span class="kw">fn </span>from(algorithm: Minimization) -&gt; ffi::Minimization {
+<a href=#119 id=119 data-nosnippet>119</a>		<span class="kw">match </span>algorithm {
+<a href=#120 id=120 data-nosnippet>120</a>			Minimization::Brzozowski =&gt; ffi::Minimization::Brzozowski,
+<a href=#121 id=121 data-nosnippet>121</a>			Minimization::Hopcroft =&gt; ffi::Minimization::Hopcroft,
+<a href=#122 id=122 data-nosnippet>122</a>			Minimization::HopcroftNondet =&gt; ffi::Minimization::HopcroftNondet,
+<a href=#123 id=123 data-nosnippet>123</a>		}
+<a href=#124 id=124 data-nosnippet>124</a>	}
+<a href=#125 id=125 data-nosnippet>125</a>}
+<a href=#126 id=126 data-nosnippet>126</a>
+<a href=#127 id=127 data-nosnippet>127</a><span class="kw">impl </span>From&lt;Complementation&gt; <span class="kw">for </span>ffi::Complementation {
+<a href=#128 id=128 data-nosnippet>128</a>	<span class="kw">fn </span>from(algorithm: Complementation) -&gt; ffi::Complementation {
+<a href=#129 id=129 data-nosnippet>129</a>		<span class="kw">match </span>algorithm {
+<a href=#130 id=130 data-nosnippet>130</a>			Complementation::Classical =&gt; ffi::Complementation::Classical,
+<a href=#131 id=131 data-nosnippet>131</a>			Complementation::Brzozowski =&gt; ffi::Complementation::Brzozowski,
+<a href=#132 id=132 data-nosnippet>132</a>		}
+<a href=#133 id=133 data-nosnippet>133</a>	}
+<a href=#134 id=134 data-nosnippet>134</a>}
+<a href=#135 id=135 data-nosnippet>135</a>
+<a href=#136 id=136 data-nosnippet>136</a><span class="kw">impl </span>From&lt;ResidualConstruction&gt; <span class="kw">for </span>ffi::ResidualConstruction {
+<a href=#137 id=137 data-nosnippet>137</a>	<span class="kw">fn </span>from(construction: ResidualConstruction) -&gt; ffi::ResidualConstruction {
+<a href=#138 id=138 data-nosnippet>138</a>		<span class="kw">match </span>construction {
+<a href=#139 id=139 data-nosnippet>139</a>			ResidualConstruction::After =&gt; ffi::ResidualConstruction::After,
+<a href=#140 id=140 data-nosnippet>140</a>			ResidualConstruction::During =&gt; ffi::ResidualConstruction::With,
+<a href=#141 id=141 data-nosnippet>141</a>		}
+<a href=#142 id=142 data-nosnippet>142</a>	}
+<a href=#143 id=143 data-nosnippet>143</a>}
+<a href=#144 id=144 data-nosnippet>144</a>
+<a href=#145 id=145 data-nosnippet>145</a><span class="kw">impl </span>From&lt;Direction&gt; <span class="kw">for </span>ffi::Direction {
+<a href=#146 id=146 data-nosnippet>146</a>	<span class="kw">fn </span>from(direction: Direction) -&gt; ffi::Direction {
+<a href=#147 id=147 data-nosnippet>147</a>		<span class="kw">match </span>direction {
+<a href=#148 id=148 data-nosnippet>148</a>			Direction::Forward =&gt; ffi::Direction::Forward,
+<a href=#149 id=149 data-nosnippet>149</a>			Direction::Backward =&gt; ffi::Direction::Backward,
+<a href=#150 id=150 data-nosnippet>150</a>		}
+<a href=#151 id=151 data-nosnippet>151</a>	}
+<a href=#152 id=152 data-nosnippet>152</a>}
+<a href=#153 id=153 data-nosnippet>153</a>
+<a href=#154 id=154 data-nosnippet>154</a><span class="kw">impl </span>From&lt;CheckAlgorithm&gt; <span class="kw">for </span>ffi::CheckAlgorithm {
+<a href=#155 id=155 data-nosnippet>155</a>	<span class="kw">fn </span>from(algorithm: CheckAlgorithm) -&gt; ffi::CheckAlgorithm {
+<a href=#156 id=156 data-nosnippet>156</a>		<span class="kw">match </span>algorithm {
+<a href=#157 id=157 data-nosnippet>157</a>			CheckAlgorithm::Naive =&gt; ffi::CheckAlgorithm::Naive,
+<a href=#158 id=158 data-nosnippet>158</a>			CheckAlgorithm::Antichains =&gt; ffi::CheckAlgorithm::Antichains,
+<a href=#159 id=159 data-nosnippet>159</a>		}
+<a href=#160 id=160 data-nosnippet>160</a>	}
+<a href=#161 id=161 data-nosnippet>161</a>}
+<a href=#162 id=162 data-nosnippet>162</a>
+<a href=#163 id=163 data-nosnippet>163</a><span class="kw">impl </span>From&lt;RegexPrintMode&gt; <span class="kw">for </span>ffi::RegexPrintMode {
+<a href=#164 id=164 data-nosnippet>164</a>	<span class="kw">fn </span>from(mode: RegexPrintMode) -&gt; ffi::RegexPrintMode {
+<a href=#165 id=165 data-nosnippet>165</a>		<span class="kw">match </span>mode {
+<a href=#166 id=166 data-nosnippet>166</a>			RegexPrintMode::Fast =&gt; ffi::RegexPrintMode::Fast,
+<a href=#167 id=167 data-nosnippet>167</a>			RegexPrintMode::Readable =&gt; ffi::RegexPrintMode::Readable,
+<a href=#168 id=168 data-nosnippet>168</a>		}
+<a href=#169 id=169 data-nosnippet>169</a>	}
+<a href=#170 id=170 data-nosnippet>170</a>}
+<a href=#171 id=171 data-nosnippet>171</a>
+<a href=#172 id=172 data-nosnippet>172</a><span class="doccomment">/// When [`Nfa::product`](crate::Nfa::product) makes a pair of states final (Mata's
+<a href=#173 id=173 data-nosnippet>173</a>/// `ProductFinalStateCondition`).
+<a href=#174 id=174 data-nosnippet>174</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+<a href=#175 id=175 data-nosnippet>175</a></span><span class="kw">pub enum </span>ProductFinalCondition {
+<a href=#176 id=176 data-nosnippet>176</a>	<span class="doccomment">/// Both states are final: the intersection.
+<a href=#177 id=177 data-nosnippet>177</a>	</span><span class="attr">#[default]
+<a href=#178 id=178 data-nosnippet>178</a>	</span>And,
+<a href=#179 id=179 data-nosnippet>179</a>	<span class="doccomment">/// Either state is final. The product is guaranteed to be the union when both automata have an
+<a href=#180 id=180 data-nosnippet>180</a>	/// initial state and are complete over the symbols either uses, and may lose words otherwise; see
+<a href=#181 id=181 data-nosnippet>181</a>	/// [`Nfa::product`](crate::Nfa::product).
+<a href=#182 id=182 data-nosnippet>182</a>	</span>Or,
+<a href=#183 id=183 data-nosnippet>183</a>}
 </code></pre></div></section></main></body></html>

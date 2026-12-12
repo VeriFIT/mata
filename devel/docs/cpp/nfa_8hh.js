@@ -4,6 +4,15 @@ var nfa_8hh =
     [ "bool_pack&lt;... &gt;", "structmata_1_1nfa_1_1bool__pack.html", null ],
     [ "mata::nfa::AreAllOfType", "namespacemata_1_1nfa.html#ae7130fbccb26977fbf21972aefaeb049", null ],
     [ "mata::nfa::conjunction", "namespacemata_1_1nfa.html#a1e474f6192d4e3af820826d340f5f702", null ],
+    [ "mata::nfa::ReductionAlgorithm", "namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a", [
+      [ "mata::nfa::ReductionAlgorithm::Simulation", "namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa4f502b57d2835715eaa382c7d4c32e94", null ],
+      [ "mata::nfa::ReductionAlgorithm::ResidualAfter", "namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa9996dbd878c34fa22d85155a91b60634", null ],
+      [ "mata::nfa::ReductionAlgorithm::ResidualWith", "namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aafbba8afc6bd2e909612e076f0c4945c6", null ]
+    ] ],
+    [ "mata::nfa::ReductionDirection", "namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8a", [
+      [ "mata::nfa::ReductionDirection::Forward", "namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481", null ],
+      [ "mata::nfa::ReductionDirection::Backward", "namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8aab3263eb38f8903efc271cc7a760da510", null ]
+    ] ],
     [ "mata::nfa::are_equivalent", "namespacemata_1_1nfa.html#ae6aab8dd3ecd35e7926222e5af9c77c3", null ],
     [ "mata::nfa::are_equivalent", "namespacemata_1_1nfa.html#a103b1581de778c0af42b9874d887a33e", null ],
     [ "mata::nfa::as_dfa", "namespacemata_1_1nfa.html#a1180375ecdf645bf842da4bc80f727d9", null ],
@@ -40,6 +49,7 @@ var nfa_8hh =
     [ "mata::nfa::minimize", "namespacemata_1_1nfa.html#a57b322f08ef627f113a89f8aac5771d1", null ],
     [ "mata::nfa::operator<<", "namespacemata_1_1nfa.html#a8eb2052a4bbb9e5b8a91ad52c50f3d20", null ],
     [ "mata::nfa::product", "namespacemata_1_1nfa.html#a539b5bde579ce888fbf53a5457c70f87", null ],
+    [ "mata::nfa::reduce", "namespacemata_1_1nfa.html#a7be0accab61bb95207c223c5d0d79370", null ],
     [ "mata::nfa::reduce", "namespacemata_1_1nfa.html#a9c5f8f2e9759e148b0efffa135e15dae", null ],
     [ "mata::nfa::remove_epsilon", "namespacemata_1_1nfa.html#a425b35ef4ca53224ecb4c2839b9a8ecf", null ],
     [ "mata::nfa::revert", "namespacemata_1_1nfa.html#af8069e56b9491f47fadca10629e631e6", null ],

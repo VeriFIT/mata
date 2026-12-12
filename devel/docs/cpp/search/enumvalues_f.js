@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['simulation_0',['Simulation',['../namespacemata_1_1nfa_1_1algorithms.html#adcb1146524a3f9f4a614e30b3f484ec1a4f502b57d2835715eaa382c7d4c32e94',1,'mata::nfa::algorithms']]],
+  ['simulation_0',['Simulation',['../namespacemata_1_1nfa_1_1algorithms.html#adcb1146524a3f9f4a614e30b3f484ec1a4f502b57d2835715eaa382c7d4c32e94',1,'mata::nfa::algorithms::Simulation'],['../namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa4f502b57d2835715eaa382c7d4c32e94',1,'mata::nfa::Simulation']]],
   ['single_1',['Single',['../namespacemata_1_1applications_1_1strings_1_1replace.html#a04dc63bb1d5d5df4d6f49cab4640e650a66ba162102bbf6ae31b522aec561735e',1,'mata::applications::strings::replace']]],
   ['singletons_2',['Singletons',['../namespacemata_1_1nftintv.html#a1ab1c22c92a1ba45e793315a730389e8ad9904b0b15ce79cc0fa93c77fd8bc20a',1,'mata::nftintv']]],
   ['smallestfirst_3',['SmallestFirst',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1NoodleOrder.html#a1e60ceaf9ed82cdc2c07f5ac1b439457a5c88ad10e94a5a904e2509ea9330ed49',1,'mata::applications::strings::seg_nfa::NoodleOrder']]],

@@ -37,5 +37,5 @@ var nfa_2algorithms_8hh =
     [ "mata::nfa::algorithms::reduce_residual_after", "namespacemata_1_1nfa_1_1algorithms.html#a1e399dd04a892660bc4a0c528bbb62d8", null ],
     [ "mata::nfa::algorithms::reduce_residual_with", "namespacemata_1_1nfa_1_1algorithms.html#a3c35109d318e1e2194102a746faa4d5b", null ],
     [ "mata::nfa::algorithms::reduce_sat", "namespacemata_1_1nfa_1_1algorithms.html#a9549f1bc3d9b7dedd91f362a361e2656", null ],
-    [ "mata::nfa::algorithms::reduce_simulation", "namespacemata_1_1nfa_1_1algorithms.html#a0da9133dbcdb03dd64a7e0d9079639b4", null ]
+    [ "mata::nfa::algorithms::reduce_simulation", "namespacemata_1_1nfa_1_1algorithms.html#a9e4420354f2f86e86277dc13f5720d70", null ]
 ];

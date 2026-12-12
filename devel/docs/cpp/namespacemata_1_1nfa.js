@@ -14,6 +14,7 @@ var namespacemata_1_1nfa =
       [ "get_words_lazy_ptr", "namespacemata_1_1nfa_1_1plumbing.html#a24de7082d55f60046be31d13469cdae4", null ],
       [ "intersection", "namespacemata_1_1nfa_1_1plumbing.html#ae2861b749b581475f747a9f3d23a1525", null ],
       [ "minimize", "namespacemata_1_1nfa_1_1plumbing.html#ad198318d4ff55446640e989bc1ebae7a", null ],
+      [ "reduce", "namespacemata_1_1nfa_1_1plumbing.html#a60258b09751320e871e66aaa621ed0b8", null ],
       [ "reduce", "namespacemata_1_1nfa_1_1plumbing.html#aca70f6cc9b0bb017649e96133163fbbf", null ],
       [ "reduce_residual_after", "namespacemata_1_1nfa_1_1plumbing.html#a4f2b43073c6729786d9ad5e7b0c92adf", null ],
       [ "reduce_residual_with", "namespacemata_1_1nfa_1_1plumbing.html#abc1bc560caf40da85de1afe8b3d035e0", null ],
@@ -47,6 +48,15 @@ var namespacemata_1_1nfa =
     [ "SymbolPost", "namespacemata_1_1nfa.html#ae5f047e69e953c3ab2c86d4898791f1e", null ],
     [ "SynchronizedExistentialSymbolPostIterator", "namespacemata_1_1nfa.html#a872aa4bbf4ec5f433d3c1bcde7cf15dc", null ],
     [ "Transition", "namespacemata_1_1nfa.html#a6e7cd4f4e799e133120a74395518a48f", null ],
+    [ "ReductionAlgorithm", "namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a", [
+      [ "Simulation", "namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa4f502b57d2835715eaa382c7d4c32e94", null ],
+      [ "ResidualAfter", "namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa9996dbd878c34fa22d85155a91b60634", null ],
+      [ "ResidualWith", "namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aafbba8afc6bd2e909612e076f0c4945c6", null ]
+    ] ],
+    [ "ReductionDirection", "namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8a", [
+      [ "Forward", "namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8aa67d2f6740a8eaebf4d5c6f79be8da481", null ],
+      [ "Backward", "namespacemata_1_1nfa.html#a04e250214e606d6b4294a3ec265b6c8aab3263eb38f8903efc271cc7a760da510", null ]
+    ] ],
     [ "RegexPrintMode", "namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552", [
       [ "Fast", "namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552ae16b5b7f26f54214445cbe38d72c2828", null ],
       [ "Readable", "namespacemata_1_1nfa.html#a268e761f716fb349dea64ecaa01da552a4b8123df4e2b3456270c11394adf7607", null ]
@@ -92,6 +102,7 @@ var namespacemata_1_1nfa =
     [ "num_of_states_for", "namespacemata_1_1nfa.html#acc3d6b36fdcf1b397fc0d8cb56908a22", null ],
     [ "operator<<", "namespacemata_1_1nfa.html#a8eb2052a4bbb9e5b8a91ad52c50f3d20", null ],
     [ "product", "namespacemata_1_1nfa.html#a539b5bde579ce888fbf53a5457c70f87", null ],
+    [ "reduce", "namespacemata_1_1nfa.html#a7be0accab61bb95207c223c5d0d79370", null ],
     [ "reduce", "namespacemata_1_1nfa.html#a9c5f8f2e9759e148b0efffa135e15dae", null ],
     [ "remove_epsilon", "namespacemata_1_1nfa.html#a425b35ef4ca53224ecb4c2839b9a8ecf", null ],
     [ "revert", "namespacemata_1_1nfa.html#af8069e56b9491f47fadca10629e631e6", null ],

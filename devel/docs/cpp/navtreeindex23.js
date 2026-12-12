@@ -1,5 +1,14 @@
 var NAVTREEINDEX23 =
 {
+"namespacemata_1_1nft_1_1algorithms.html#abdbc499a4878f718a2ff89fc27e3e114":[12,0,0,5,0,14],
+"namespacemata_1_1nft_1_1algorithms.html#ae9dbcdd3ecdffed832c088ffdeea6caf":[12,0,0,5,0,13],
+"namespacemata_1_1nft_1_1algorithms.html#afaf6b1233f439f50e5632e11e16211be":[12,0,0,5,0,1],
+"namespacemata_1_1nft_1_1builder.html":[12,0,0,5,1],
+"namespacemata_1_1nft_1_1builder.html#a1e35adf36fc6af218b093e06360cb61a":[12,0,0,5,1,6],
+"namespacemata_1_1nft_1_1builder.html#a2514c847eed96825a9936b511b5c6bab":[12,0,0,5,1,10],
+"namespacemata_1_1nft_1_1builder.html#a274e9b8dc2e40574a948d951c5f5585d":[12,0,0,5,1,12],
+"namespacemata_1_1nft_1_1builder.html#a43a26c25272a12777df47f9233554941":[12,0,0,5,1,8],
+"namespacemata_1_1nft_1_1builder.html#a4cfa930b91eaef2f227a7c8561a1e524":[12,0,0,5,1,15],
 "namespacemata_1_1nft_1_1builder.html#a64a7882ea0df8ca3791cd41525e63ecc":[12,0,0,5,1,0],
 "namespacemata_1_1nft_1_1builder.html#a6994053e7c229b2c52cc1836b6bf566d":[12,0,0,5,1,13],
 "namespacemata_1_1nft_1_1builder.html#a6b564f6f5fd42242334250ccf694586a":[12,0,0,5,1,1],
@@ -240,14 +249,5 @@ var NAVTREEINDEX23 =
 "namespacemata_1_1ta_1_1transducer__builder.html#a64a7882ea0df8ca3791cd41525e63ecc":[12,0,0,8,1,0],
 "namespacemata_1_1ta_1_1transducer__builder.html#ae794d5ccf75f4548bdc656db96b653c5":[12,0,0,8,1,4],
 "namespacemata_1_1ta_1_1transducer__builder.html#ae8d71f31353a616ba360a3549a22124c":[12,0,0,8,1,5],
-"namespacemata_1_1ta_1_1transducer__builder.html#af07a566ce54b348fb71529a6778fbe6e":[12,0,0,8,1,3],
-"namespacemata_1_1ta_1_1transducer__builder.html#afd0f4987879478ee2e62e9677ca8401b":[12,0,0,8,1,1],
-"namespacemata_1_1utils.html":[12,0,0,9],
-"namespacemata_1_1utils.html#a00641139d5c1f3df2fc6a7fc13d3bb7a":[12,0,0,9,48],
-"namespacemata_1_1utils.html#a056fec8f85fa4872b81860935e07a74e":[12,0,0,9,26],
-"namespacemata_1_1utils.html#a08d74c5776a43bf672a7ea2dfb925540":[12,0,0,9,27],
-"namespacemata_1_1utils.html#a0c3e1ffc6ee06d9be6d4481f71bfd8b6":[12,0,0,9,47],
-"namespacemata_1_1utils.html#a0dec78037804f1befd9b8ca4dfc60b1a":[12,0,0,9,31],
-"namespacemata_1_1utils.html#a1160c8c2b28fd681409df315cb3af78e":[12,0,0,9,37],
-"namespacemata_1_1utils.html#a11b6716b7688ed2d47cb22f9332caf28":[12,0,0,9,25]
+"namespacemata_1_1ta_1_1transducer__builder.html#af07a566ce54b348fb71529a6778fbe6e":[12,0,0,8,1,3]
 };
