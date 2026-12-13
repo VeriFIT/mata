@@ -4,8 +4,9 @@ use std::borrow::Cow;
 use std::convert;
 use std::hash::{BuildHasher, Hasher};
 use std::iter;
-use std::ops::ControlFlow;
+use std::ops::{ControlFlow, Range};
 use std::rc::Rc;
+use std::slice;
 use std::time::Instant;
 
 use hashbrown::HashTable;
@@ -596,9 +597,15 @@ struct ByKey {
 	keys: Vec<u64>,
 	starts: Vec<u32>,
 	moves: Vec<u32>,
-	/// The moves that read the wildcard on a key tape.
+	/// The moves that read the wildcard on a key tape, or sets of more than [`MAX_TUPLES`] letter tuples.
 	any: Vec<u32>,
 	len: usize,
+	/// The keys of a lookup with sets.
+	lookup: Vec<u64>,
+	/// The lookup that last visited each move, as a move with sets is in several buckets; empty until a lookup
+	/// with sets.
+	stamps: Vec<u32>,
+	stamp: u32,
 }
 
 impl ByKey {
@@ -606,13 +613,17 @@ impl ByKey {
 		let mut keyed: Vec<(u64, u32)> = Vec::with_capacity(post.len());
 		let mut any = Vec::new();
 		for (index, (tuple, _)) in (0_u32..).zip(post.iter()) {
-			match key(tapes.iter().map(|&tape| tuple[tape].symbol())) {
-				Some(key) => keyed.push((key, index)),
-				None => any.push(index),
+			if let Some(key) = key(tuple, tapes) {
+				keyed.push((key, index));
+			} else if !tuple_keys(tuple, tapes, &mut |key| keyed.push((key, index))) {
+				any.push(index);
 			}
 		}
 
+		// Two letter tuples of a move may share a key.
 		keyed.sort_unstable();
+		keyed.dedup();
+
 		let mut keys = Vec::new();
 		let mut starts = Vec::new();
 		for (at, &(key, _)) in (0_u32..).zip(&keyed) {
@@ -630,43 +641,133 @@ impl ByKey {
 			moves: keyed.into_iter().map(|(_, index)| index).collect(),
 			any,
 			len: post.len(),
+			lookup: Vec::new(),
+			stamps: Vec::new(),
+			stamp: 0,
 		}
 	}
 
-	fn candidates(&self, letters: impl Iterator<Item = Symbol>, mut visit: impl FnMut(usize)) {
-		let Some(key) = key(letters) else {
-			(0..self.len).for_each(visit);
-
-			return;
-		};
-
-		if let Ok(at) = self.keys.binary_search(&key) {
-			let range = self.starts[at] as usize..self.starts[at + 1] as usize;
-			for &index in &self.moves[range] {
-				visit(index as usize);
+	/// Visits the moves that may merge with the labels of `tuple` on `tapes`, each once.
+	fn candidates(&mut self, tuple: &[TapeLabel], tapes: &[usize], mut visit: impl FnMut(usize)) {
+		if let Some(key) = key(tuple, tapes) {
+			for at in self.bucket(key) {
+				visit(self.moves[at] as usize);
 			}
+		} else if !self.visit_tuples(tuple, tapes, &mut visit) {
+			(0..self.len).for_each(visit);
+			return;
 		}
 
 		for &index in &self.any {
 			visit(index as usize);
 		}
 	}
-}
 
-/// `letters` hashed into one number, `None` if one is the wildcard; different
-/// letters may still collide.
-fn key(letters: impl Iterator<Item = Symbol>) -> Option<u64> {
-	let mut hasher = FxHasher::default();
-
-	for letter in letters {
-		if letter == Symbol::ANY {
-			return None;
+	/// Visits the moves of the bucket of each letter tuple of `tuple` on `tapes`, each once, unless there are too
+	/// many tuples or a label is the wildcard; whether it did.
+	fn visit_tuples(
+		&mut self,
+		tuple: &[TapeLabel],
+		tapes: &[usize],
+		visit: &mut impl FnMut(usize),
+	) -> bool {
+		self.lookup.clear();
+		if !tuple_keys(tuple, tapes, &mut |key| self.lookup.push(key)) {
+			return false;
 		}
 
-		hasher.write_u32(letter.value());
+		if self.stamps.is_empty() {
+			self.stamps.resize(self.len, 0);
+		}
+
+		// One lookup per left move, so the stamp never wraps.
+		self.stamp += 1;
+
+		for &key in &self.lookup {
+			for at in self.bucket(key) {
+				let index = self.moves[at] as usize;
+				if self.stamps[index] != self.stamp {
+					self.stamps[index] = self.stamp;
+					visit(index);
+				}
+			}
+		}
+
+		true
+	}
+
+	/// The positions in `moves` of the moves of `key`.
+	fn bucket(&self, key: u64) -> Range<usize> {
+		match self.keys.binary_search(&key) {
+			Ok(at) => self.starts[at] as usize..self.starts[at + 1] as usize,
+			Err(_) => 0..0,
+		}
+	}
+}
+
+/// The most letter tuples that a move with sets is indexed under, or whose buckets a lookup with sets visits; a
+/// move with more is a candidate of every lookup, and a lookup with more visits every move.
+const MAX_TUPLES: usize = 64;
+
+/// The letters of `tuple` on `tapes` hashed into one number, `None` if one is the wildcard or a set; different
+/// letters may still collide.
+fn key(tuple: &[TapeLabel], tapes: &[usize]) -> Option<u64> {
+	let mut hasher = FxHasher::default();
+
+	for &tape in tapes {
+		match &tuple[tape] {
+			TapeLabel::Simple(symbol) if *symbol != Symbol::ANY => hasher.write_u32(symbol.value()),
+			_ => return None,
+		}
 	}
 
 	Some(hasher.finish())
+}
+
+/// Calls `visit` with the [`key`] of each letter tuple that `tuple` reads on `tapes`, one symbol of each set, unless
+/// a label is the wildcard or there are more than [`MAX_TUPLES`]; whether it did.
+fn tuple_keys(tuple: &[TapeLabel], tapes: &[usize], visit: &mut impl FnMut(u64)) -> bool {
+	let mut count = 1;
+
+	for &tape in tapes {
+		count *= match &tuple[tape] {
+			TapeLabel::Simple(Symbol::ANY) => return false,
+			TapeLabel::Simple(_) => 1,
+			TapeLabel::Set(symbols) => symbols.len(),
+		};
+
+		if count > MAX_TUPLES {
+			return false;
+		}
+	}
+
+	hash_tuples(tuple, tapes, &FxHasher::default(), visit);
+
+	true
+}
+
+/// Calls `visit` with the hash of each letter tuple of `tuple` on `tapes`, continuing `hasher`.
+fn hash_tuples(
+	tuple: &[TapeLabel],
+	tapes: &[usize],
+	hasher: &FxHasher,
+	visit: &mut impl FnMut(u64),
+) {
+	let Some((&tape, rest)) = tapes.split_first() else {
+		visit(hasher.finish());
+		return;
+	};
+
+	let symbols = match &tuple[tape] {
+		TapeLabel::Simple(symbol) => slice::from_ref(symbol),
+		TapeLabel::Set(symbols) => symbols,
+	};
+
+	for symbol in symbols {
+		let mut hasher = hasher.clone();
+		hasher.write_u32(symbol.value());
+		hash_tuples(tuple, rest, &hasher, visit);
+	}
 }
 
 #[derive(Clone, Copy)]
@@ -735,7 +836,7 @@ enum Candidates {
 }
 
 impl Candidates {
-	/// The candidates of `right` on `tapes`, indexed by key if `indexed` and wholly simple.
+	/// The candidates of `right` on `tapes`, indexed by key if `indexed`.
 	fn new(right: &Post, tapes: &[usize], indexed: bool) -> Candidates {
 		if indexed {
 			Candidates::ByKey(ByKey::new(right, tapes))
@@ -744,10 +845,11 @@ impl Candidates {
 		}
 	}
 
-	/// Visits the moves that may merge with `letters`, and maybe others; the caller merges them.
-	fn visit(&mut self, letters: impl Iterator<Item = Symbol>, visit: impl FnMut(usize)) {
+	/// Visits the moves that may merge with the labels of `tuple` on `tapes`, and maybe others; the caller merges
+	/// them.
+	fn visit(&mut self, tuple: &[TapeLabel], tapes: &[usize], visit: impl FnMut(usize)) {
 		match self {
-			Candidates::ByKey(by_key) => by_key.candidates(letters, visit),
+			Candidates::ByKey(by_key) => by_key.candidates(tuple, tapes, visit),
 			Candidates::All(len) => (0..*len).for_each(visit),
 		}
 	}
@@ -1021,8 +1123,7 @@ impl Engine<'_> {
 
 		let plan = &self.plans[node];
 		let simple = left.wholly_simple() && right.wholly_simple();
-		let indexed =
-			simple && !plan.keys.is_empty() && left.len() > 1 && right.len() > INDEX_THRESHOLD;
+		let indexed = !plan.keys.is_empty() && left.len() > 1 && right.len() > INDEX_THRESHOLD;
 
 		if simple
 			&& let Product::Sync(spec) = product
@@ -1201,8 +1302,7 @@ impl Engine<'_> {
 				break;
 			}
 
-			let letters = plan.keys.iter().map(|pair| left_tuple[pair.lhs].symbol());
-			candidates.visit(letters, |index| {
+			candidates.visit(left_tuple, &plan.left_tapes, |index| {
 				if !product.merge(left_tuple, right.tuple(index), &mut self.join_buffers.tuple) {
 					return;
 				}
@@ -1442,5 +1542,78 @@ impl Engine<'_> {
 		let state = self.stores[node].intern_set(&successors);
 
 		Target { state, accepting }
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use rand::rngs::StdRng;
+	use rand::{RngExt, SeedableRng};
+
+	use super::{ByKey, Post, TapeLabel, Target};
+	use crate::Symbol;
+	use crate::ids::{Id, StateId};
+
+	fn random_label(rng: &mut StdRng, symbols: u32) -> TapeLabel {
+		match rng.random_range(0..8) {
+			0 => TapeLabel::Simple(Symbol::ANY),
+			1 => TapeLabel::Simple(Symbol::EPSILON),
+			2 | 3 => TapeLabel::Simple(Symbol::new(rng.random_range(0..symbols))),
+			_ => {
+				let set = (0..symbols)
+					.filter(|_| rng.random_bool(0.5))
+					.map(Symbol::new);
+
+				TapeLabel::set(set.collect()).unwrap_or(TapeLabel::Simple(Symbol::new(0)))
+			}
+		}
+	}
+
+	#[test]
+	fn index_candidates() {
+		let mut rng = StdRng::seed_from_u64(7);
+
+		for _ in 0..2000 {
+			let arity = rng.random_range(1..=3);
+			let symbols = rng.random_range(2..=7);
+			let tapes: Vec<usize> = (0..arity).filter(|_| rng.random_bool(0.7)).collect();
+			let mut right = Post::new(arity);
+
+			for state in 0..rng.random_range(1..40) {
+				let tuple: Vec<TapeLabel> = (0..arity)
+					.map(|_| random_label(&mut rng, symbols))
+					.collect();
+
+				let target = Target {
+					state: StateId::new(state),
+					accepting: false,
+				};
+				right.push_labels(&tuple, target);
+			}
+
+			let mut index = ByKey::new(&right, &tapes);
+			let left_tapes: Vec<usize> = (0..tapes.len()).collect();
+
+			for _ in 0..20 {
+				let left: Vec<TapeLabel> = tapes
+					.iter()
+					.map(|_| random_label(&mut rng, symbols))
+					.collect();
+
+				let mut visits = vec![0; right.len()];
+				index.candidates(&left, &left_tapes, |at| visits[at] += 1);
+
+				for (at, &count) in visits.iter().enumerate() {
+					let tuple = right.tuple(at);
+					let compatible = tapes
+						.iter()
+						.zip(&left)
+						.all(|(&tape, label)| label.intersects(&tuple[tape]));
+
+					assert!(count <= 1, "move {at} visited {count} times");
+					assert!(!compatible || count == 1, "move {at} not visited");
+				}
+			}
+		}
 	}
 }
