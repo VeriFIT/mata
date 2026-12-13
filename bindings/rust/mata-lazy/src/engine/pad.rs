@@ -33,7 +33,7 @@ fn reads(tuple: &[TapeLabel], step: &[Symbol]) -> bool {
 		.zip(step)
 		.all(|(read, &padded)| match (read, padded) {
 			(TapeLabel::Simple(Symbol::EPSILON), Symbol::ANY)
-			| (TapeLabel::Set(_), Symbol::EPSILON) => false,
+			| (TapeLabel::Simple(Symbol::ANY) | TapeLabel::Set(_), Symbol::EPSILON) => false,
 			(_, Symbol::ANY) => true,
 			(TapeLabel::Simple(read), padded) => *read == padded || *read == Symbol::ANY,
 			(TapeLabel::Set(symbols), padded) => symbols.binary_search(&padded).is_ok(),

@@ -246,6 +246,43 @@ fn a_closed_projection_holds_the_words_too_short_for_the_dropped_tape() {
 	}
 }
 
+/// A wildcard reads no padding, whether a move keeps it as `ANY` or, in an intersection with a complement, as
+/// the set of the alphabet.
+#[test]
+fn any_reads_no_padding() {
+	let any = Moves {
+		arity: 1,
+		initial: vec![0],
+		finals: vec![false, true],
+		edges: vec![(0, vec![Symbol::ANY], 1)],
+	};
+	let nothing = Moves {
+		arity: 1,
+		initial: vec![0],
+		finals: vec![false],
+		edges: Vec::new(),
+	};
+	let mut formula = Formula::new();
+	let leaf = formula.leaf(&any).expect("a leaf");
+	let empty = formula.leaf(&nothing).expect("a leaf");
+	let everything = formula.complement(empty).expect("a term");
+	let sets = formula.intersection(leaf, everything).expect("one tape");
+
+	for term in [leaf, sets] {
+		let closed = formula
+			.pad_closure(term, Pad::Step([Symbol::EPSILON].into()))
+			.expect("one tape");
+
+		for word in words(1, 2) {
+			assert_eq!(
+				holds(&mut formula, closed, 1, &word),
+				word.len() == 1,
+				"{word:?}"
+			);
+		}
+	}
+}
+
 #[test]
 fn a_step_of_the_wrong_width_is_rejected() {
 	let mut formula = Formula::new();
