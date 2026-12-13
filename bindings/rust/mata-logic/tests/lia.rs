@@ -628,7 +628,10 @@ fn captured_term() -> Result<(), Error> {
 	let both = lia.and([next, even])?;
 	let found = model(lia.check(both, &Options::new())?);
 	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
-	assert!(x_value == y_value + 1 && x_value % 6 == 2, "{found}");
+	assert!(
+		x_value == y_value + 1 && x_value.rem_euclid(6) == 2,
+		"{found}"
+	);
 
 	let odd = lia.congruent(x, 1, 2)?;
 	let pinned = lia.and([both, odd])?;
