@@ -12,7 +12,7 @@ use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHasher};
 
 use super::budget::Limit;
-use super::cube::{self, BinaryTapes, Cube, Side, low_bits};
+use super::cube::{self, BinaryTapes, Cube, Side, bits, low_bits};
 use super::dead_end::DeadEndTargets;
 use super::exec::Op;
 use super::join::{GroupJoin, LetterIndex};
@@ -1241,6 +1241,7 @@ impl Engine<'_> {
 			.iter()
 			.map(|&member| self.post(child, member))
 			.collect::<Result<Vec<Rc<Post>>, Limit>>()?;
+
 		if let Some(post) = self.cube_complement(node, child, &posts)? {
 			return Ok(post);
 		}
@@ -1384,40 +1385,26 @@ impl Engine<'_> {
 			.iter()
 			.fold(0, |fixed, active_cube| fixed | active_cube.cube.fixed());
 
-		let split = fixed & !region.fixed();
-
-		if split != 0 {
-			let bit = split & split.wrapping_neg();
-			let parts = [
-				Cube {
-					zeros: region.zeros | bit,
-					..region
-				},
-				Cube {
-					ones: region.ones | bit,
-					..region
-				},
-			];
-
-			for part in parts {
-				let next: Vec<ActiveCube> = active
-					.iter()
-					.filter(|active_cube| active_cube.cube.intersects(part))
-					.copied()
-					.collect();
-
-				deep(|| self.complement_cubes(node, part, &next, start, moves))?;
-				if self.budget.passed() {
-					break;
-				}
-			}
+		let Some(bit) = bits(fixed & !region.fixed()).next() else {
+			let targets = active.iter().map(|active_cube| active_cube.target);
+			let target = self.complement_target(node, targets);
+			moves.push((region, target));
 
 			return Ok(());
-		}
+		};
 
-		let target =
-			self.complement_target(node, active.iter().map(|active_cube| active_cube.target));
-		moves.push((region, target));
+		for part in region.halves(bit) {
+			let next: Vec<ActiveCube> = active
+				.iter()
+				.filter(|active_cube| active_cube.cube.intersects(part))
+				.copied()
+				.collect();
+
+			deep(|| self.complement_cubes(node, part, &next, start, moves))?;
+			if self.budget.passed() {
+				break;
+			}
+		}
 
 		Ok(())
 	}

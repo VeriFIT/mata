@@ -9,7 +9,8 @@
 //! those tapes, the join sorts both operands and pairs equal letters. Otherwise it splits both operands on the tape
 //! that the most cubes fix, into the cubes that read the first symbol, the second or either, and joins the parts
 //! that may intersect, until few pairs are left to try one by one. A complement splits its region likewise, a tape
-//! at a time, into the parts that no cube of its members splits.
+//! at a time, into the parts that no cube of its members splits, and so does a subset construction below the root,
+//! on the tape that the most cubes fix first.
 
 use std::cmp::{Ordering, Reverse};
 use std::ops::ControlFlow;
@@ -34,7 +35,7 @@ pub(super) fn low_bits(count: usize) -> u64 {
 }
 
 /// The set bits of `mask`, lowest first.
-fn bits(mut mask: u64) -> impl Iterator<Item = u64> {
+pub(super) fn bits(mut mask: u64) -> impl Iterator<Item = u64> {
 	std::iter::from_fn(move || {
 		let bit = mask & mask.wrapping_neg();
 		mask ^= bit;
@@ -77,6 +78,20 @@ impl Cube {
 	/// Whether the cubes share a letter.
 	pub(super) fn intersects(self, other: Cube) -> bool {
 		(self.zeros & other.ones) | (self.ones & other.zeros) == 0
+	}
+
+	/// The parts of the cube that read the first and the second symbol of the tape of `bit`, which it does not fix.
+	pub(super) fn halves(self, bit: u64) -> [Cube; 2] {
+		let zero = Cube {
+			zeros: self.zeros | bit,
+			..self
+		};
+		let one = Cube {
+			ones: self.ones | bit,
+			..self
+		};
+
+		[zero, one]
 	}
 
 	/// The letters of both cubes, which must intersect.

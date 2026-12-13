@@ -8,12 +8,14 @@
 //! in a formula. Below the root, a region that no move covers reaches no set.
 
 use std::borrow::Cow;
+use std::cmp::Reverse;
 use std::rc::Rc;
 
 use bit_set::BitSet;
 use rustc_hash::FxHashMap;
 
 use super::budget::Limit;
+use super::cube::{Cube, bits};
 use super::exec::Op;
 use super::post::{Post, TapeLabel, Target};
 use super::store::Tagged;
@@ -26,6 +28,14 @@ use crate::ids::{ExecId, StateId};
 struct BranchMove<'a> {
 	branch: u32,
 	tuple: &'a [TapeLabel],
+	target: Target,
+}
+
+/// A move of a member of a binary set as a cube, with the member's branch.
+#[derive(Clone, Copy)]
+struct BranchCube {
+	branch: u32,
+	cube: Cube,
 	target: Target,
 }
 
@@ -47,6 +57,10 @@ impl Engine<'_> {
 				))
 			})
 			.collect::<Result<Vec<(u32, Rc<Post>)>, Limit>>()?;
+
+		if let Some(post) = self.cube_subset(node, branches, &posts)? {
+			return Ok(post);
+		}
 
 		let labelled: Vec<(u32, Cow<'_, Post>)> = posts
 			.iter()
@@ -159,6 +173,107 @@ impl Engine<'_> {
 				.collect();
 			region[tape] = label;
 			deep(|| self.subset_region(node, region, &next, tape + 1, start, post))?;
+			if self.budget.passed() {
+				break;
+			}
+		}
+
+		Ok(())
+	}
+
+	/// The subset post by splitting cubes, where the node is binary and below the root, and the moves of its members are
+	/// cubes. The root of `acceptance_combinations` reports the words that reach no member, which this skips.
+	fn cube_subset(
+		&mut self,
+		node: ExecId,
+		branches: &[ExecId],
+		posts: &[(u32, Rc<Post>)],
+	) -> Result<Option<Post>, Limit> {
+		let Some(binary) = &self.binary[node] else {
+			return Ok(None);
+		};
+
+		if node == self.exec.root {
+			return Ok(None);
+		}
+
+		let mut active = Vec::new();
+
+		for (branch, post) in posts {
+			let Some(cubes) = self.binary[branches[*branch as usize]]
+				.as_ref()
+				.and_then(|tapes| post.encoded(tapes))
+			else {
+				return Ok(None);
+			};
+
+			let moves = cubes.iter().zip(post.targets());
+			active.extend(moves.map(|(&cube, target)| BranchCube {
+				branch: *branch,
+				cube,
+				target,
+			}));
+		}
+
+		let binary = binary.clone();
+		let start = self.stores[node].len();
+		let mut moves = Vec::new();
+		self.subset_cubes(node, Cube::default(), &active, start, &mut moves)?;
+		self.budget.add(self.stores[node].len() - start);
+
+		let mut post = Post::from_cubes(binary, moves);
+		post.coalesce();
+
+		Ok(Some(post))
+	}
+
+	/// Splits `region` on the tape that the most active moves fix and it does not, and adds a move per part that no
+	/// active move splits.
+	fn subset_cubes(
+		&mut self,
+		node: ExecId,
+		region: Cube,
+		active: &[BranchCube],
+		start: usize,
+		moves: &mut Vec<(Cube, Target)>,
+	) -> Result<(), Limit> {
+		self.budget.step(self.stores[node].len() - start);
+		// The empty set accepts nothing.
+		if self.budget.passed() || active.is_empty() {
+			return Ok(());
+		}
+
+		let fixed = active
+			.iter()
+			.fold(0, |fixed, branch_cube| fixed | branch_cube.cube.fixed());
+
+		let fixing = |bit: u64| {
+			active
+				.iter()
+				.filter(|branch_cube| branch_cube.cube.fixed() & bit != 0)
+				.count()
+		};
+		let Some(bit) = bits(fixed & !region.fixed()).min_by_key(|&bit| Reverse(fixing(bit)))
+		else {
+			let members = active
+				.iter()
+				.map(|branch_cube| (branch_cube.branch, branch_cube.target))
+				.collect();
+
+			let target = self.subset_target(node, members);
+			moves.push((region, target));
+
+			return Ok(());
+		};
+
+		for part in region.halves(bit) {
+			let next: Vec<BranchCube> = active
+				.iter()
+				.filter(|branch_cube| branch_cube.cube.intersects(part))
+				.copied()
+				.collect();
+
+			deep(|| self.subset_cubes(node, part, &next, start, moves))?;
 			if self.budget.passed() {
 				break;
 			}
