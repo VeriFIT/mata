@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::convert;
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::iter;
+use std::mem;
 use std::ops::{ControlFlow, Range};
 use std::rc::Rc;
 use std::slice;
@@ -18,6 +19,7 @@ use super::dead_end::DeadEndTargets;
 use super::exec::Op;
 use super::join::{GroupJoin, LetterIndex};
 use super::store::{Pair, Store, Tagged};
+use super::subset::BranchCube;
 use super::{Engine, deep};
 use crate::formula::SyncSpec;
 use crate::ids::{ExecId, Id, StateId};
@@ -235,7 +237,7 @@ struct ActiveMove<'a> {
 }
 
 /// One child move as a cube, in the region of a binary complement being partitioned.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct ActiveCube {
 	cube: Cube,
 	target: Target,
@@ -1057,6 +1059,9 @@ pub(crate) struct JoinBuffers {
 	cube_moves: Vec<(Cube, Target)>,
 	/// The cubes of one target while they merge.
 	pub(super) cube_group: Vec<Cube>,
+	/// The active moves of a binary complement or subset construction, a range per region being split.
+	active_cubes: Vec<ActiveCube>,
+	pub(super) branch_cubes: Vec<BranchCube>,
 	merge: MergeBuffers,
 }
 
@@ -1663,21 +1668,34 @@ impl Engine<'_> {
 			return Ok(None);
 		};
 
-		let mut active = Vec::new();
+		// Taken out while the region splits, as the split borrows the engine.
+		let mut stack = mem::take(&mut self.join_buffers.active_cubes);
+		stack.clear();
 
 		for post in posts {
 			let Some(cubes) = post.encoded(child_tapes) else {
+				self.join_buffers.active_cubes = stack;
 				return Ok(None);
 			};
 
 			let moves = cubes.iter().zip(post.targets());
-			active.extend(moves.map(|(&cube, target)| ActiveCube { cube, target }));
+			stack.extend(moves.map(|(&cube, target)| ActiveCube { cube, target }));
 		}
 
 		let binary = binary.clone();
 		let start = self.stores[node].len();
 		let mut moves = Vec::new();
-		self.complement_cubes(node, Cube::default(), &active, start, &mut moves)?;
+		let members = 0..stack.len();
+		let split = self.complement_cubes(
+			node,
+			Cube::default(),
+			members,
+			&mut stack,
+			start,
+			&mut moves,
+		);
+		self.join_buffers.active_cubes = stack;
+		split?;
 		self.budget.add(self.stores[node].len() - start);
 
 		let post = Post::coalesced(binary, &mut moves, &mut self.join_buffers.cube_group);
@@ -1686,12 +1704,14 @@ impl Engine<'_> {
 	}
 
 	/// Splits `region` on the first tape that an active move fixes and it does not, as the label regions split their
-	/// tapes in order, and adds a move per part that no active move splits.
+	/// tapes in order, and adds a move per part that no active move splits. The active moves are `stack[active]`,
+	/// and each part pushes its own above them.
 	fn complement_cubes(
 		&mut self,
 		node: ExecId,
 		region: Cube,
-		active: &[ActiveCube],
+		active: Range<usize>,
+		stack: &mut Vec<ActiveCube>,
 		start: usize,
 		moves: &mut Vec<(Cube, Target)>,
 	) -> Result<(), Limit> {
@@ -1700,12 +1720,13 @@ impl Engine<'_> {
 			return Ok(());
 		}
 
-		let fixed = active
+		let cubes = &stack[active.clone()];
+		let fixed = cubes
 			.iter()
 			.fold(0, |fixed, active_cube| fixed | active_cube.cube.fixed());
 
 		let Some(bit) = bits(fixed & !region.fixed()).next() else {
-			let targets = active.iter().map(|active_cube| active_cube.target);
+			let targets = cubes.iter().map(|active_cube| active_cube.target);
 			let target = self.complement_target(node, targets);
 			moves.push((region, target));
 
@@ -1713,13 +1734,16 @@ impl Engine<'_> {
 		};
 
 		for part in region.halves(bit) {
-			let next: Vec<ActiveCube> = active
-				.iter()
-				.filter(|active_cube| active_cube.cube.intersects(part))
-				.copied()
-				.collect();
+			let next = stack.len();
 
-			deep(|| self.complement_cubes(node, part, &next, start, moves))?;
+			for index in active.clone() {
+				if stack[index].cube.intersects(part) {
+					stack.push(stack[index]);
+				}
+			}
+
+			deep(|| self.complement_cubes(node, part, next..stack.len(), stack, start, moves))?;
+			stack.truncate(next);
 			if self.budget.passed() {
 				break;
 			}

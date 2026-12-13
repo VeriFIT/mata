@@ -9,6 +9,8 @@
 
 use std::borrow::Cow;
 use std::cmp::Reverse;
+use std::mem;
+use std::ops::Range;
 use std::rc::Rc;
 
 use bit_set::BitSet;
@@ -32,8 +34,8 @@ struct BranchMove<'a> {
 }
 
 /// A move of a member of a binary set as a cube, with the member's branch.
-#[derive(Clone, Copy)]
-struct BranchCube {
+#[derive(Clone, Copy, Debug)]
+pub(super) struct BranchCube {
 	branch: u32,
 	cube: Cube,
 	target: Target,
@@ -197,18 +199,21 @@ impl Engine<'_> {
 			return Ok(None);
 		}
 
-		let mut active = Vec::new();
+		// Taken out while the region splits, as the split borrows the engine.
+		let mut stack = mem::take(&mut self.join_buffers.branch_cubes);
+		stack.clear();
 
 		for (branch, post) in posts {
 			let Some(cubes) = self.binary[branches[*branch as usize]]
 				.as_ref()
 				.and_then(|tapes| post.encoded(tapes))
 			else {
+				self.join_buffers.branch_cubes = stack;
 				return Ok(None);
 			};
 
 			let moves = cubes.iter().zip(post.targets());
-			active.extend(moves.map(|(&cube, target)| BranchCube {
+			stack.extend(moves.map(|(&cube, target)| BranchCube {
 				branch: *branch,
 				cube,
 				target,
@@ -218,7 +223,17 @@ impl Engine<'_> {
 		let binary = binary.clone();
 		let start = self.stores[node].len();
 		let mut moves = Vec::new();
-		self.subset_cubes(node, Cube::default(), &active, start, &mut moves)?;
+		let members = 0..stack.len();
+		let split = self.subset_cubes(
+			node,
+			Cube::default(),
+			members,
+			&mut stack,
+			start,
+			&mut moves,
+		);
+		self.join_buffers.branch_cubes = stack;
+		split?;
 		self.budget.add(self.stores[node].len() - start);
 
 		let post = Post::coalesced(binary, &mut moves, &mut self.join_buffers.cube_group);
@@ -227,12 +242,13 @@ impl Engine<'_> {
 	}
 
 	/// Splits `region` on the tape that the most active moves fix and it does not, and adds a move per part that no
-	/// active move splits.
+	/// active move splits. The active moves are `stack[active]`, and each part pushes its own above them.
 	fn subset_cubes(
 		&mut self,
 		node: ExecId,
 		region: Cube,
-		active: &[BranchCube],
+		active: Range<usize>,
+		stack: &mut Vec<BranchCube>,
 		start: usize,
 		moves: &mut Vec<(Cube, Target)>,
 	) -> Result<(), Limit> {
@@ -242,19 +258,20 @@ impl Engine<'_> {
 			return Ok(());
 		}
 
-		let fixed = active
+		let cubes = &stack[active.clone()];
+		let fixed = cubes
 			.iter()
 			.fold(0, |fixed, branch_cube| fixed | branch_cube.cube.fixed());
 
 		let fixing = |bit: u64| {
-			active
+			cubes
 				.iter()
 				.filter(|branch_cube| branch_cube.cube.fixed() & bit != 0)
 				.count()
 		};
 		let Some(bit) = bits(fixed & !region.fixed()).min_by_key(|&bit| Reverse(fixing(bit)))
 		else {
-			let members = active
+			let members = cubes
 				.iter()
 				.map(|branch_cube| (branch_cube.branch, branch_cube.target))
 				.collect();
@@ -266,13 +283,16 @@ impl Engine<'_> {
 		};
 
 		for part in region.halves(bit) {
-			let next: Vec<BranchCube> = active
-				.iter()
-				.filter(|branch_cube| branch_cube.cube.intersects(part))
-				.copied()
-				.collect();
+			let next = stack.len();
 
-			deep(|| self.subset_cubes(node, part, &next, start, moves))?;
+			for index in active.clone() {
+				if stack[index].cube.intersects(part) {
+					stack.push(stack[index]);
+				}
+			}
+
+			deep(|| self.subset_cubes(node, part, next..stack.len(), stack, start, moves))?;
+			stack.truncate(next);
 			if self.budget.passed() {
 				break;
 			}
