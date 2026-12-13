@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::convert;
-use std::hash::{BuildHasher, Hasher};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::iter;
 use std::ops::{ControlFlow, Range};
 use std::rc::Rc;
@@ -491,6 +491,122 @@ impl Post {
 		})
 	}
 
+	/// Merges the moves to one target that read the same labels on all tapes but one into one move that reads the
+	/// union of their labels there, a tape at a time until no moves merge. Padding merges only with padding, and a
+	/// union of the whole `universe` of a tape is the wildcard.
+	pub(super) fn coalesce_labels<'u>(
+		&mut self,
+		universe: impl Fn(usize) -> &'u [Symbol],
+		buffers: &mut MergeBuffers,
+	) {
+		if !self.is_target_shared(&mut buffers.targets) {
+			return;
+		}
+
+		loop {
+			let mut merged = false;
+			for tape in 0..self.arity {
+				merged |= self.coalesce_tape(tape, universe(tape), buffers);
+			}
+
+			// A single tape merges completely in one pass.
+			if !merged || self.arity == 1 {
+				return;
+			}
+		}
+	}
+
+	/// Whether two moves go to the same target, which a merge needs; `targets` is a buffer.
+	fn is_target_shared(&self, targets: &mut Vec<u32>) -> bool {
+		if self.len() < 2 {
+			return false;
+		}
+
+		targets.clear();
+		targets.extend_from_slice(&self.targets);
+		targets.sort_unstable();
+
+		targets.windows(2).any(|pair| pair[0] == pair[1])
+	}
+
+	/// Merges the moves that differ only on `tape`, whose concrete symbols are `universe`; whether any did.
+	fn coalesce_tape(
+		&mut self,
+		tape: usize,
+		universe: &[Symbol],
+		buffers: &mut MergeBuffers,
+	) -> bool {
+		let padding = TapeLabel::Simple(Symbol::EPSILON);
+		let hash_of = |index: usize| {
+			let tuple = self.tuple(index);
+			let mut hasher = FxHasher::default();
+			hasher.write_u32(self.targets[index]);
+			tuple[..tape].hash(&mut hasher);
+			tuple[tape + 1..].hash(&mut hasher);
+			(tuple[tape] == padding).hash(&mut hasher);
+
+			hasher.finish()
+		};
+		let mergeable = |first: usize, index: usize| {
+			let lhs = self.tuple(first);
+			let rhs = self.tuple(index);
+
+			self.targets[first] == self.targets[index]
+				&& lhs[..tape] == rhs[..tape]
+				&& lhs[tape + 1..] == rhs[tape + 1..]
+				&& (lhs[tape] == padding) == (rhs[tape] == padding)
+		};
+
+		buffers.table.clear();
+		buffers.merges.clear();
+
+		for index in 0..self.len() {
+			let hash = hash_of(index);
+			let found = buffers.table.find(hash, |&merge| {
+				mergeable(buffers.merges[merge as usize].first, index)
+			});
+
+			if let Some(&merge) = found {
+				let merge = &mut buffers.merges[merge as usize];
+				merge.add(&self.tuple(merge.first)[tape], &self.tuple(index)[tape]);
+
+				continue;
+			}
+
+			buffers
+				.table
+				.insert_unique(hash, index_u32(buffers.merges.len()), |&merge| {
+					hash_of(buffers.merges[merge as usize].first)
+				});
+
+			buffers.merges.push(Merge {
+				first: index,
+				union: Union::One,
+			});
+		}
+
+		if buffers.merges.len() == self.len() {
+			return false;
+		}
+
+		let mut post = Post::with_capacity(self.arity, buffers.merges.len());
+		let mut tuple = Vec::with_capacity(self.arity);
+
+		for merge in buffers.merges.drain(..) {
+			tuple.clear();
+			tuple.extend_from_slice(self.tuple(merge.first));
+			if let Some(label) = merge.union.label(universe) {
+				tuple[tape] = label;
+			}
+
+			post.push_labels(&tuple, self.target(merge.first));
+		}
+
+		*self = post;
+
+		true
+	}
+
 	/// Sorts the moves by exact structural label and target, without repeats.
 	pub(super) fn dedup(&mut self) {
 		let order = if self.wholly_simple() {
@@ -542,6 +658,77 @@ impl Post {
 			arity: tapes.len(),
 			letters: Letters::Cubes(cubes, tapes),
 			targets,
+		}
+	}
+}
+
+/// Buffers of label merges, kept between posts.
+#[derive(Debug, Default)]
+pub(super) struct MergeBuffers {
+	targets: Vec<u32>,
+	table: HashTable<u32>,
+	merges: Vec<Merge>,
+}
+
+/// Moves that merge on a tape.
+#[derive(Debug)]
+struct Merge {
+	/// The first of the moves, whose labels the merged move keeps on the other tapes.
+	first: usize,
+	union: Union,
+}
+
+impl Merge {
+	fn add(&mut self, first: &TapeLabel, label: &TapeLabel) {
+		if matches!(self.union, Union::One) {
+			if label == first {
+				return;
+			}
+
+			self.union = Union::Symbols(Vec::new());
+			self.union.extend(first);
+		}
+
+		self.union.extend(label);
+	}
+}
+
+/// The union of the labels of merging moves on a tape.
+#[derive(Debug)]
+enum Union {
+	/// The label of the first move, while every other move repeats it.
+	One,
+	Symbols(Vec<Symbol>),
+	Wildcard,
+}
+
+impl Union {
+	fn extend(&mut self, label: &TapeLabel) {
+		let Union::Symbols(symbols) = self else {
+			return;
+		};
+
+		match label {
+			TapeLabel::Simple(Symbol::ANY) => *self = Union::Wildcard,
+			TapeLabel::Simple(symbol) => symbols.push(*symbol),
+			TapeLabel::Set(set) => symbols.extend_from_slice(set),
+		}
+	}
+
+	/// The merged label over a tape with the concrete symbols `universe`, `None` for the first move's.
+	fn label(self, universe: &[Symbol]) -> Option<TapeLabel> {
+		match self {
+			Union::One => None,
+			Union::Wildcard => Some(TapeLabel::Simple(Symbol::ANY)),
+			Union::Symbols(mut symbols) => {
+				symbols.sort_unstable();
+				symbols.dedup();
+				if symbols == universe {
+					return Some(TapeLabel::Simple(Symbol::ANY));
+				}
+
+				TapeLabel::set(symbols)
+			}
 		}
 	}
 }
@@ -858,7 +1045,7 @@ impl Candidates {
 /// Joins with an index only when trying every pair would cost more than building it.
 const INDEX_THRESHOLD: usize = 8;
 
-/// Buffers of the joins and of cube posts, kept between posts.
+/// Buffers of the joins, of cube posts and of label merges, kept between posts.
 #[derive(Debug, Default)]
 pub(crate) struct JoinBuffers {
 	tuple: Vec<TapeLabel>,
@@ -870,6 +1057,7 @@ pub(crate) struct JoinBuffers {
 	cube_moves: Vec<(Cube, Target)>,
 	/// The cubes of one target while they merge.
 	pub(super) cube_group: Vec<Cube>,
+	merge: MergeBuffers,
 }
 
 impl Engine<'_> {
@@ -962,8 +1150,21 @@ impl Engine<'_> {
 		}
 	}
 
+	/// Merges the label moves of `post` of `node`, unless the query passed a limit, as the post is then partial
+	/// and dropped.
+	fn merge_labels(&mut self, node: ExecId, post: &mut Post) {
+		if self.budget.passed() {
+			return;
+		}
+
+		post.coalesce_labels(
+			|tape| self.alphabets.universe(node, tape),
+			&mut self.join_buffers.merge,
+		);
+	}
+
 	/// The leaf's moves, except those that read the wildcard on a tape with an empty universe.
-	fn leaf_post(&self, node: ExecId, leaf: &Leaf, state: StateId) -> Post {
+	fn leaf_post(&mut self, node: ExecId, leaf: &Leaf, state: StateId) -> Post {
 		if !leaf.has_padding
 			&& let Some(tapes) = &self.binary[node]
 		{
@@ -993,6 +1194,8 @@ impl Engine<'_> {
 
 			post.push(tuple, Target::of_leaf(leaf, target));
 		}
+
+		self.merge_labels(node, &mut post);
 
 		post
 	}
@@ -1092,6 +1295,7 @@ impl Engine<'_> {
 		}
 
 		post.dedup();
+		self.merge_labels(node, &mut post);
 
 		Ok(post)
 	}
@@ -1127,8 +1331,9 @@ impl Engine<'_> {
 
 		if simple
 			&& let Product::Sync(spec) = product
-			&& let Some(post) = self.group_join(node, lhs, &left, &right, spec, indexed)
+			&& let Some(mut post) = self.group_join(node, lhs, &left, &right, spec, indexed)
 		{
+			self.merge_labels(node, &mut post);
 			return Ok(post);
 		}
 
@@ -1136,7 +1341,10 @@ impl Engine<'_> {
 			return Ok(post);
 		}
 
-		Ok(self.pair_join(node, &left, &right, product, indexed))
+		let mut post = self.pair_join(node, &left, &right, product, indexed);
+		self.merge_labels(node, &mut post);
+
+		Ok(post)
 	}
 
 	/// The post by the cube join, where the product and its operands are binary and their moves are cubes.
@@ -1376,6 +1584,7 @@ impl Engine<'_> {
 		let start = self.stores[node].len();
 		self.complement_region(node, &mut region, &active, start, &mut post, 0)?;
 		self.budget.add(self.stores[node].len() - start);
+		self.merge_labels(node, &mut post);
 
 		Ok(post)
 	}
@@ -1547,10 +1756,12 @@ impl Engine<'_> {
 
 #[cfg(test)]
 mod tests {
+	use std::collections::BTreeSet;
+
 	use rand::rngs::StdRng;
 	use rand::{RngExt, SeedableRng};
 
-	use super::{ByKey, Post, TapeLabel, Target};
+	use super::{ByKey, MergeBuffers, Post, TapeLabel, Target};
 	use crate::Symbol;
 	use crate::ids::{Id, StateId};
 
@@ -1612,6 +1823,90 @@ mod tests {
 
 					assert!(count <= 1, "move {at} visited {count} times");
 					assert!(!compatible || count == 1, "move {at} not visited");
+				}
+			}
+		}
+	}
+
+	/// Each letter tuple of each move with its target, the wildcard read as every symbol of `universe`.
+	fn letters(post: &Post, universe: &[Symbol]) -> BTreeSet<(u32, Vec<Symbol>)> {
+		let mut letters = BTreeSet::new();
+
+		for (index, (tuple, _)) in post.iter().enumerate() {
+			let mut words = vec![Vec::new()];
+
+			for label in tuple {
+				let symbols = match label {
+					TapeLabel::Simple(Symbol::ANY) => universe.to_vec(),
+					TapeLabel::Simple(symbol) => vec![*symbol],
+					TapeLabel::Set(set) => set.to_vec(),
+				};
+
+				words = words
+					.iter()
+					.flat_map(|word| {
+						symbols
+							.iter()
+							.map(|&symbol| [&word[..], &[symbol]].concat())
+					})
+					.collect();
+			}
+
+			letters.extend(words.into_iter().map(|word| (post.targets[index], word)));
+		}
+
+		letters
+	}
+
+	#[test]
+	fn label_coalescing() {
+		let mut rng = StdRng::seed_from_u64(11);
+
+		for _ in 0..2000 {
+			let arity = rng.random_range(1..=3);
+			let symbols = rng.random_range(2..=5);
+			let universe: Vec<Symbol> = (0..symbols).map(Symbol::new).collect();
+			let mut post = Post::new(arity);
+
+			for _ in 0..rng.random_range(0..30) {
+				let tuple: Vec<TapeLabel> = (0..arity)
+					.map(|_| random_label(&mut rng, symbols))
+					.collect();
+
+				let target = Target {
+					state: StateId::new(rng.random_range(0..4)),
+					accepting: rng.random_bool(0.5),
+				};
+				post.push_labels(&tuple, target);
+			}
+
+			let expected = letters(&post, &universe);
+			post.coalesce_labels(|_| &universe, &mut MergeBuffers::default());
+			assert_eq!(letters(&post, &universe), expected);
+
+			let labels = post.iter().flat_map(|(tuple, _)| tuple.iter());
+			let sets = labels.filter_map(|label| match label {
+				TapeLabel::Set(set) => Some(set.iter()),
+				TapeLabel::Simple(_) => None,
+			});
+			assert!(sets.flatten().all(|symbol| symbol.is_concrete()));
+
+			let padding = TapeLabel::Simple(Symbol::EPSILON);
+
+			for first in 0..post.len() {
+				for second in first + 1..post.len() {
+					let lhs = post.tuple(first);
+					let rhs = post.tuple(second);
+					let differ: Vec<usize> =
+						(0..arity).filter(|&tape| lhs[tape] != rhs[tape]).collect();
+
+					let mergeable = match *differ {
+						[] => true,
+						[tape] => (lhs[tape] == padding) == (rhs[tape] == padding),
+						_ => false,
+					};
+
+					assert!(post.targets[first] != post.targets[second] || !mergeable);
 				}
 			}
 		}
