@@ -650,7 +650,7 @@ impl Post {
 		group: &mut Vec<Cube>,
 	) -> Post {
 		let packed = |target: Target| target.state.pack(target.accepting);
-		moves.sort_unstable_by_key(|&(cube, target)| (packed(target), cube));
+		moves.sort_unstable_by_key(cube_move_key);
 
 		let mut cubes = Vec::with_capacity(moves.len());
 		let mut targets = Vec::with_capacity(moves.len());
@@ -670,6 +670,21 @@ impl Post {
 		}
 	}
 }
+
+/// The order of the moves of a cube post, by target and then by cube.
+fn cube_move_key(&(cube, target): &(Cube, Target)) -> (u32, Cube) {
+	(target.state.pack(target.accepting), cube)
+}
+
+/// Sorts cube moves by [`cube_move_key`], without repeats.
+fn dedup_cube_moves(moves: &mut Vec<(Cube, Target)>) {
+	moves.sort_unstable_by_key(cube_move_key);
+	moves.dedup_by_key(|item| cube_move_key(item));
+}
+
+/// From this many buffered moves, a cube join that drops tapes removes the repeated ones, and again each time the
+/// buffer doubles, so it does not grow with the pairs that give the same move.
+const COMPACT_MOVES: usize = 1 << 16;
 
 /// Buffers of label merges, kept between posts.
 #[derive(Debug, Default)]
@@ -1416,6 +1431,7 @@ impl Engine<'_> {
 		let store = &mut self.stores[node];
 		let start = store.len();
 		let keys = low_bits(plan.keys.len());
+		let mut compact_at = COMPACT_MOVES;
 		self.join_buffers.cube_moves.clear();
 
 		let flow = cube::join(
@@ -1444,6 +1460,10 @@ impl Engine<'_> {
 				let cube = lhs.out.intersection(rhs.out);
 				let target = Target { state, accepting };
 				self.join_buffers.cube_moves.push((cube, target));
+				if plan.dedup && self.join_buffers.cube_moves.len() >= compact_at {
+					dedup_cube_moves(&mut self.join_buffers.cube_moves);
+					compact_at = COMPACT_MOVES.max(2 * self.join_buffers.cube_moves.len());
+				}
 
 				ControlFlow::Continue(())
 			},
