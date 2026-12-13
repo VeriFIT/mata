@@ -1,7 +1,9 @@
 //! The successors of every node, built from those of its children.
 
 use std::borrow::Cow;
+use std::convert;
 use std::hash::{BuildHasher, Hasher};
+use std::ops::ControlFlow;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -9,7 +11,7 @@ use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHasher};
 
 use super::budget::Limit;
-use super::cube::{BinaryTapes, Cube};
+use super::cube::{self, BinaryTapes, Cube, Side, low_bits};
 use super::dead_end::DeadEndTargets;
 use super::exec::Op;
 use super::join::{GroupJoin, LetterIndex};
@@ -288,6 +290,18 @@ impl Post {
 				.iter()
 				.all(|label| matches!(label, TapeLabel::Simple(_))),
 			Letters::Cubes(..) => true,
+		}
+	}
+
+	/// The cube of each move over `tapes`, if every move has one.
+	pub(super) fn encoded(&self, tapes: &BinaryTapes) -> Option<Cow<'_, [Cube]>> {
+		match &self.letters {
+			Letters::Labels(labels) => labels
+				.chunks_exact(self.arity)
+				.map(|tuple| tapes.encode_labels(tuple))
+				.collect::<Option<Vec<Cube>>>()
+				.map(Cow::Owned),
+			Letters::Cubes(cubes, _) => Some(Cow::Borrowed(cubes)),
 		}
 	}
 
@@ -987,7 +1001,119 @@ impl Engine<'_> {
 			return Ok(post);
 		}
 
+		if let Some(post) = self.cube_join(node, lhs, rhs, &left, &right, product)? {
+			return Ok(post);
+		}
+
 		Ok(self.pair_join(node, &left, &right, product, indexed))
+	}
+
+	/// The post by the cube join, where the product and its operands are binary and their moves are cubes.
+	fn cube_join(
+		&mut self,
+		node: ExecId,
+		lhs: ExecId,
+		rhs: ExecId,
+		left: &Post,
+		right: &Post,
+		product: Product<'_>,
+	) -> Result<Option<Post>, Limit> {
+		let (Some(binary), Some(left_tapes), Some(right_tapes)) =
+			(&self.binary[node], &self.binary[lhs], &self.binary[rhs])
+		else {
+			return Ok(None);
+		};
+
+		let (Some(left_cubes), Some(right_cubes)) =
+			(left.encoded(left_tapes), right.encoded(right_tapes))
+		else {
+			return Ok(None);
+		};
+
+		let binary = binary.clone();
+
+		let plan = &self.plans[node];
+
+		let (mut left_sides, mut right_sides) = match product {
+			Product::Intersection => (
+				Side::of(&left_cubes, convert::identity, convert::identity),
+				Side::of(&right_cubes, convert::identity, convert::identity),
+			),
+			Product::Sync(spec) => {
+				let mut left_out = Vec::new();
+				let mut right_out = Vec::new();
+
+				for (to, tape) in spec.layout.iter().enumerate() {
+					match tape.source {
+						Tape::Lhs(i) => {
+							left_out.push((to, i));
+							right_out.extend(tape.peer.map(|j| (to, j)));
+						}
+						Tape::Rhs(j) => {
+							right_out.push((to, j));
+							left_out.extend(tape.peer.map(|i| (to, i)));
+						}
+					}
+				}
+
+				let left_keys: Vec<usize> = plan.keys.iter().map(|pair| pair.lhs).collect();
+				let left_sides = Side::of(
+					&left_cubes,
+					|cube| cube.project(&left_keys),
+					|cube| cube.gather(left_out.iter().copied()),
+				);
+				let right_sides = Side::of(
+					&right_cubes,
+					|cube| cube.project(&plan.right_tapes),
+					|cube| cube.gather(right_out.iter().copied()),
+				);
+
+				(left_sides, right_sides)
+			}
+			Product::Diagonal => return Ok(None),
+		};
+
+		let dead_ends = self.join_buffers.dead_ends.marked();
+		let store = &mut self.stores[node];
+		let start = store.len();
+		let mut moves = Vec::new();
+		let keys = low_bits(plan.keys.len());
+		let flow = cube::join(&mut left_sides, &mut right_sides, keys, &mut |lhs, rhs| {
+			self.budget.step(store.len() - start);
+			if let Err(limit) = self.budget.check() {
+				return ControlFlow::Break(limit);
+			}
+
+			let left_target = left.target(lhs.index as usize);
+			let right_target = right.target(rhs.index as usize);
+			let accepting = left_target.accepting && right_target.accepting;
+			if dead_ends.is_some_and(|dead_ends| {
+				dead_ends.is_dead(lhs.index as usize, rhs.index as usize, accepting)
+			}) {
+				return ControlFlow::Continue(());
+			}
+
+			let state = store.intern_pair(Pair {
+				lhs: left_target.state,
+				rhs: right_target.state,
+			});
+			moves.push((lhs.out.intersection(rhs.out), Target { state, accepting }));
+
+			ControlFlow::Continue(())
+		});
+
+		if let ControlFlow::Break(limit) = flow {
+			return Err(limit);
+		}
+
+		self.budget.add(store.len() - start);
+
+		let mut post = Post::from_cubes(binary, moves);
+		if plan.dedup {
+			post.dedup();
+		}
+
+		Ok(Some(post))
 	}
 
 	/// The post by the group join, where the plan allows it and it looks cheaper than the pair join.

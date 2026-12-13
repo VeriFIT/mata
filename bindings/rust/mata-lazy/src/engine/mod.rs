@@ -31,7 +31,8 @@
 //! right moves that agree on the synchronized tapes. Complement posts partition the tape alphabets into
 //! symbolic Cartesian regions, whose concrete products need not be enumerated. A sync product that drops its
 //! only synchronized pair, as in a composition or an image, joins groups of wholly-simple moves instead
-//! (`join`). Every path gives the same posts and the same macrostate numbers.
+//! (`join`), which gives the same posts and the same macrostate numbers. Otherwise a product of binary nodes joins
+//! the cubes of its operands (`cube`).
 //!
 //! A product skips a pair that does not accept and has a state without moves, as known from the leaves below
 //! (`dead_end`), since such a pair is dead.
