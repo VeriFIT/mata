@@ -13,7 +13,7 @@ use std::time::Instant;
 use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHasher};
 
-use super::budget::Limit;
+use super::budget::{Budget, Limit};
 use super::cube::{self, BinaryTapes, Cube, Side, bits, low_bits};
 use super::dead_end::DeadEndTargets;
 use super::exec::Op;
@@ -495,11 +495,13 @@ impl Post {
 
 	/// Merges the moves to one target that read the same labels on all tapes but one into one move that reads the
 	/// union of their labels there, a tape at a time until no moves merge. Padding merges only with padding, and a
-	/// union of the whole `universe` of a tape is the wildcard.
+	/// union of the whole `universe` of a tape is the wildcard. Each pass over a tape is a step of `budget`, and a
+	/// passed limit stops the merging, which every post may skip.
 	pub(super) fn coalesce_labels<'u>(
 		&mut self,
 		universe: impl Fn(usize) -> &'u [Symbol],
 		buffers: &mut MergeBuffers,
+		budget: &mut Budget,
 	) {
 		if !self.is_target_shared(&mut buffers.targets) {
 			return;
@@ -508,6 +510,11 @@ impl Post {
 		loop {
 			let mut merged = false;
 			for tape in 0..self.arity {
+				budget.step(0);
+				if budget.passed() {
+					return;
+				}
+
 				merged |= self.coalesce_tape(tape, universe(tape), buffers);
 			}
 
@@ -1165,6 +1172,7 @@ impl Engine<'_> {
 		post.coalesce_labels(
 			|tape| self.alphabets.universe(node, tape),
 			&mut self.join_buffers.merge,
+			&mut self.budget,
 		);
 	}
 
@@ -1785,9 +1793,9 @@ mod tests {
 	use rand::rngs::StdRng;
 	use rand::{RngExt, SeedableRng};
 
-	use super::{ByKey, MergeBuffers, Post, TapeLabel, Target};
-	use crate::Symbol;
+	use super::{Budget, ByKey, MergeBuffers, Post, TapeLabel, Target};
 	use crate::ids::{Id, StateId};
+	use crate::{Options, Symbol};
 
 	fn random_label(rng: &mut StdRng, symbols: u32) -> TapeLabel {
 		match rng.random_range(0..8) {
@@ -1905,7 +1913,8 @@ mod tests {
 			}
 
 			let expected = letters(&post, &universe);
-			post.coalesce_labels(|_| &universe, &mut MergeBuffers::default());
+			let mut budget = Budget::new(&Options::new(), None);
+			post.coalesce_labels(|_| &universe, &mut MergeBuffers::default(), &mut budget);
 			assert_eq!(letters(&post, &universe), expected);
 
 			let labels = post.iter().flat_map(|(tuple, _)| tuple.iter());
