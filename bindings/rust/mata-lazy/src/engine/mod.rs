@@ -637,7 +637,9 @@ impl<'f> Engine<'f> {
 
 			let source = StateId::new(next);
 			let post = self.post(node, ids[next])?;
-			for (labels, target) in post.iter() {
+			let mut moves = post.moves();
+
+			while let Some((labels, target)) = moves.next_move() {
 				let state = intern(&mut ids, &mut raw, target);
 				for_each_concrete(&universes, labels, |tuple| {
 					self.budget.step(0);
@@ -767,7 +769,9 @@ impl<'f> Engine<'f> {
 
 			let post = self.post(root, state)?;
 			self.stats.explored += 1;
-			for (labels, target) in post.iter() {
+			let mut moves = post.moves();
+
+			while let Some((labels, target)) = moves.next_move() {
 				if target.accepting {
 					search.resolve(labels);
 					let witness =

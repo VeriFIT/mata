@@ -264,16 +264,16 @@ impl Post {
 			.all(|label| matches!(label, TapeLabel::Simple(_)))
 	}
 
-	/// The same moves, each target accepting as `accepting` decides, or the limit that it passed.
-	pub(super) fn reflagged(
+	/// The same moves, each to the target that `retarget` gives, or the limit that it passed.
+	pub(super) fn retargeted(
 		&self,
-		mut accepting: impl FnMut(Target) -> Result<bool, Limit>,
+		mut retarget: impl FnMut(Target) -> Result<Target, Limit>,
 	) -> Result<Post, Limit> {
-		let targets = (0..self.len())
-			.map(|index| {
-				let target = self.target(index);
-
-				Ok(target.state.pack(accepting(target)?))
+		let targets = self
+			.targets()
+			.map(|target| {
+				let target = retarget(target)?;
+				Ok(target.state.pack(target.accepting))
 			})
 			.collect::<Result<Vec<u32>, Limit>>()?;
 
@@ -361,8 +361,28 @@ impl Post {
 		&self.labels[index * self.arity..(index + 1) * self.arity]
 	}
 
-	pub(crate) fn iter(&self) -> impl Iterator<Item = (&[TapeLabel], Target)> {
+	pub(super) fn targets(&self) -> impl Iterator<Item = Target> {
+		(0..self.len()).map(|index| self.target(index))
+	}
+
+	pub(super) fn iter(&self) -> impl Iterator<Item = (&[TapeLabel], Target)> {
 		(0..self.len()).map(|index| (self.tuple(index), self.target(index)))
+	}
+
+	/// The moves one at a time, for callers that need no two of them at once.
+	pub(super) fn moves(&self) -> Moves<'_> {
+		Moves {
+			post: self,
+			index: 0,
+		}
+	}
+
+	/// The symbol sets that the labels share.
+	pub(super) fn sets(&self) -> impl Iterator<Item = &Rc<[Symbol]>> {
+		self.labels.iter().filter_map(|label| match label {
+			TapeLabel::Set(symbols) => Some(symbols),
+			TapeLabel::Simple(_) => None,
+		})
 	}
 
 	/// Sorts the moves by exact structural label and target, without repeats.
@@ -389,6 +409,25 @@ impl Post {
 		}
 
 		*self = unique;
+	}
+}
+
+/// A walk over the moves of a post, each as its labels and target.
+pub(super) struct Moves<'p> {
+	post: &'p Post,
+	index: usize,
+}
+
+impl Moves<'_> {
+	pub(super) fn next_move(&mut self) -> Option<(&[TapeLabel], Target)> {
+		let index = self.index;
+		if index == self.post.len() {
+			return None;
+		}
+
+		self.index += 1;
+
+		Some((self.post.tuple(index), self.post.target(index)))
 	}
 }
 
@@ -698,11 +737,7 @@ impl Engine<'_> {
 		let Tagged { branch, state } = self.stores[node].tagged(state);
 		let child = self.post(branches[branch as usize], state)?;
 		let start = self.stores[node].len();
-		let mut post = Post::with_capacity(self.exec.nodes[node].arity, child.len());
-		for (tuple, target) in child.iter() {
-			post.push_labels(tuple, self.tagged_target(node, branch, target));
-		}
-
+		let post = child.retargeted(|target| Ok(self.tagged_target(node, branch, target)))?;
 		self.budget.add(self.stores[node].len() - start);
 
 		Ok(post)
@@ -727,7 +762,9 @@ impl Engine<'_> {
 		let child_post = self.post(child, state)?;
 		let universe = self.alphabets.universe(node, 0);
 		let mut post = Post::with_capacity(2, child_post.len());
-		for (tuple, target) in child_post.iter() {
+		let mut moves = child_post.moves();
+
+		while let Some((tuple, target)) = moves.next_move() {
 			match &tuple[0] {
 				TapeLabel::Simple(Symbol::ANY) => {
 					for &symbol in universe.iter() {
@@ -757,7 +794,9 @@ impl Engine<'_> {
 		let child_post = self.post(child, state)?;
 		let mut post = Post::with_capacity(arity, child_post.len());
 		let mut projected = Vec::with_capacity(arity);
-		for (tuple, target) in child_post.iter() {
+		let mut moves = child_post.moves();
+
+		while let Some((tuple, target)) = moves.next_move() {
 			projected.clear();
 			projected.extend(tapes.iter().map(|&tape| tuple[tape].clone()));
 			post.push_labels(&projected, target);

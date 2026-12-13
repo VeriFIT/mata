@@ -8,7 +8,7 @@ use std::rc::{Rc, Weak};
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::post::{Post, TapeLabel};
+use super::post::Post;
 use crate::Symbol;
 use crate::ids::StateId;
 
@@ -101,37 +101,33 @@ impl CacheBudget {
 	}
 
 	fn charge(&mut self, post: &Rc<Post>) {
-		for (labels, _) in post.iter() {
-			for label in labels {
-				let TapeLabel::Set(symbols) = label else {
-					continue;
-				};
-				if symbols.is_empty() || self.alphabet_arrays.contains(&array_id(symbols)) {
-					continue;
-				}
-
-				let id = array_id(symbols);
-				if self
-					.shared_arrays
-					.get(&id)
-					.is_some_and(|array| array.reference.strong_count() != 0)
-				{
-					continue;
-				}
-
-				let bytes = array_bytes(symbols.len());
-				let previous = self.shared_arrays.insert(
-					id,
-					SymbolArray {
-						reference: Rc::downgrade(symbols),
-						bytes,
-					},
-				);
-				if let Some(previous) = previous {
-					self.symbol_bytes -= previous.bytes;
-				}
-				self.symbol_bytes += bytes;
+		for symbols in post.sets() {
+			if symbols.is_empty() || self.alphabet_arrays.contains(&array_id(symbols)) {
+				continue;
 			}
+
+			let id = array_id(symbols);
+			if self
+				.shared_arrays
+				.get(&id)
+				.is_some_and(|array| array.reference.strong_count() != 0)
+			{
+				continue;
+			}
+
+			let bytes = array_bytes(symbols.len());
+			let previous = self.shared_arrays.insert(
+				id,
+				SymbolArray {
+					reference: Rc::downgrade(symbols),
+					bytes,
+				},
+			);
+			if let Some(previous) = previous {
+				self.symbol_bytes -= previous.bytes;
+			}
+
+			self.symbol_bytes += bytes;
 		}
 	}
 
@@ -190,12 +186,8 @@ impl CacheBudget {
 
 	/// Call before dropping an evicted post; the caller then drops it and calls [`reclaim`](Self::reclaim).
 	pub(super) fn retire(&mut self, post: &Post) {
-		for (labels, _) in post.iter() {
-			for label in labels {
-				if let TapeLabel::Set(symbols) = label {
-					self.retired_arrays.insert(array_id(symbols));
-				}
-			}
+		for symbols in post.sets() {
+			self.retired_arrays.insert(array_id(symbols));
 		}
 	}
 
