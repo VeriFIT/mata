@@ -751,6 +751,8 @@ pub(crate) struct Leaf {
 	pub(crate) tape_has_any: Vec<bool>,
 	/// Whether a move reads padding on some tape.
 	pub(crate) has_padding: bool,
+	/// Whether some state has no moves.
+	pub(crate) has_dead_end: bool,
 	simulation: OnceLock<Simulation>,
 	/// The fewest moves from each state to a final state, computed on first use.
 	distances: OnceLock<Box<[u32]>>,
@@ -927,6 +929,7 @@ impl Leaf {
 			.map(|tape| column(&letters, arity, tape).any(|letter| letter == Symbol::ANY))
 			.collect();
 		let has_padding = letters.contains(&Symbol::EPSILON);
+		let has_dead_end = offsets.windows(2).any(|range| range[0] == range[1]);
 
 		Leaf {
 			arity,
@@ -938,6 +941,7 @@ impl Leaf {
 			tape_symbols,
 			tape_has_any,
 			has_padding,
+			has_dead_end,
 			simulation: OnceLock::new(),
 			distances: OnceLock::new(),
 			computing: Mutex::new(()),

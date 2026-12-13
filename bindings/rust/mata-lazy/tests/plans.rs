@@ -821,6 +821,84 @@ fn node_statistics_count_the_macrostates_and_posts_of_each_term() -> Result<(), 
 	Ok(())
 }
 
+/// The words `steps` of one tape, each a prefix of the next, the final ones marked.
+fn chain(steps: &[Symbol], finals: &[bool]) -> Tuples {
+	let moves = (0..)
+		.zip(steps)
+		.map(|(state, &symbol)| (state, vec![symbol], state + 1))
+		.collect();
+
+	Tuples {
+		arity: 1,
+		initial: vec![0],
+		finals: finals.to_vec(),
+		moves,
+	}
+}
+
+#[test]
+fn dead_pairs() -> Result<(), Error> {
+	let [zero, one] = SYMBOLS;
+	let mut formula = Formula::new();
+	let short = formula.leaf(&chain(&[zero], &[false, true]))?;
+	let pairs = formula.leaf(&Tuples::one_step([zero, zero]))?;
+	let projected = formula.project(pairs, &[0])?;
+	let long = formula.leaf(&chain(&[zero, one], &[false, false, true]))?;
+
+	for dead_end in [short, projected] {
+		let product = formula.intersection(dead_end, long)?;
+
+		for order in [Order::AsWritten, Order::Swapped] {
+			let plan = Plan::new().annotate(product, Annotation::default().order(order));
+			let outcome = formula.check(product, &Options::new().plan(plan))?;
+
+			assert!(outcome.is_empty());
+			// After 0, `dead_end` accepts without moves and `long` does not accept.
+			assert_eq!(outcome.stats.macrostates, 1, "{order:?}");
+		}
+	}
+
+	Ok(())
+}
+
+#[test]
+fn dead_end_pairs() -> Result<(), Error> {
+	let [zero, one] = SYMBOLS;
+	let mut formula = Formula::new();
+	let short = formula.leaf(&chain(&[zero], &[false, true]))?;
+	let longer = formula.leaf(&chain(&[zero, one], &[false, true, true]))?;
+	let long = formula.leaf(&chain(&[zero, one], &[false, false, true]))?;
+	let written = Annotation::default().order(Order::AsWritten);
+	let macrostates = |outcome: &Outcome, term| {
+		outcome
+			.stats
+			.nodes
+			.iter()
+			.find(|node| node.term == term)
+			.map(|node| node.macrostates)
+	};
+
+	for (first, second) in [(short, longer), (longer, short)] {
+		let inner = formula.intersection(first, second)?;
+		let outer = formula.intersection(inner, long)?;
+		let plan = Plan::new()
+			.annotate(inner, written)
+			.annotate(outer, written);
+
+		let lazy = formula.check(outer, &Options::new().plan(plan.clone()))?;
+		let explicit = formula.check(outer, &Options::new().plan(plan).explicit(inner))?;
+
+		assert!(lazy.is_empty());
+		assert!(explicit.is_empty());
+		// The pair of `inner` after 0 accepts but has no moves, as `short` has none.
+		assert_eq!(macrostates(&lazy, inner), Some(2));
+		assert_eq!(macrostates(&lazy, outer), Some(1));
+		assert_eq!(macrostates(&explicit, outer), Some(1));
+	}
+
+	Ok(())
+}
+
 /// The pairs over {0, 1} that differ in at most one position.
 fn flip_at_most_one() -> Tuples {
 	let mut moves = Vec::new();

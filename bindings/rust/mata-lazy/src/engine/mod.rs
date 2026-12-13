@@ -33,6 +33,9 @@
 //! only synchronized pair, as in a composition or an image, joins groups of wholly-simple moves instead
 //! (`join`). Every path gives the same posts and the same macrostate numbers.
 //!
+//! A product skips a pair that does not accept and has a state without moves, as known from the leaves below
+//! (`dead_end`), since such a pair is dead.
+//!
 //! # The fewest steps
 //!
 //! For the fewest steps the search is A*, the last found first among ties. The bound below, taken at least 1, is
@@ -76,6 +79,7 @@ mod budget;
 mod cache;
 mod closure;
 mod combinations;
+mod dead_end;
 mod exec;
 mod initial;
 mod join;
@@ -101,6 +105,7 @@ use self::alphabet::Alphabets;
 use self::budget::{Budget, Limit};
 use self::cache::CacheBudget;
 pub(crate) use self::combinations::CombinationSearch;
+use self::dead_end::DeadEnds;
 use self::exec::{Exec, LeafRef, Op};
 use self::initial::{INITIAL_BATCH, batches};
 use self::join::{JoinPlan, Scratch};
@@ -291,6 +296,8 @@ pub(crate) struct Engine<'f> {
 	live: TiVec<ExecId, FxHashMap<StateId, bool>>,
 	/// What each product's join may skip.
 	plans: TiVec<ExecId, JoinPlan>,
+	/// Which macrostates are dead ends, without moves.
+	dead_ends: DeadEnds,
 	join_scratch: Scratch,
 	join_buffers: JoinBuffers,
 	subsumption: Subsumption,
@@ -376,6 +383,7 @@ impl<'f> Engine<'f> {
 		}
 
 		let plans = join::plans(&exec);
+		let dead_ends = DeadEnds::new(&exec);
 		let cache_budget = options
 			.cache_budget
 			.map(|limit| CacheBudget::new(limit, num_nodes, alphabets.universe_arrays()));
@@ -396,6 +404,7 @@ impl<'f> Engine<'f> {
 			accepting_initials: vec![None; num_nodes].into(),
 			live: vec![FxHashMap::default(); num_nodes].into(),
 			plans,
+			dead_ends,
 			join_scratch: Scratch::default(),
 			join_buffers: JoinBuffers::default(),
 			subsumption: Subsumption::new(options.subsumption, num_nodes, budget.until()),
@@ -417,6 +426,9 @@ impl<'f> Engine<'f> {
 		engine
 			.materialize_explicit()
 			.map_err(|limit| engine.limit_error(limit))?;
+
+		// The explicit nodes are leaves now, which may have dead ends, so the marks start over.
+		engine.dead_ends = DeadEnds::new(&engine.exec);
 
 		Ok(engine)
 	}
