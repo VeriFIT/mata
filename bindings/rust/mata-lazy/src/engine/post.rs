@@ -516,31 +516,31 @@ impl Post {
 		*self = unique;
 	}
 
-	/// Sorts the moves of a cube post by target and merges the cubes of each target, which drops repeats.
-	pub(super) fn coalesce(&mut self) {
-		let Letters::Cubes(cubes, tapes) = &mut self.letters else {
-			unreachable!("only cube posts coalesce")
-		};
+	/// The post of a binary node with `moves` sorted by target, where the cubes of each target merge, which drops
+	/// repeats. `group` holds the cubes of one target while they merge.
+	pub(super) fn coalesced(
+		tapes: BinaryTapes,
+		moves: &mut [(Cube, Target)],
+		group: &mut Vec<Cube>,
+	) -> Post {
+		let packed = |target: Target| target.state.pack(target.accepting);
+		moves.sort_unstable_by_key(|&(cube, target)| (packed(target), cube));
 
-		let mut moves: Vec<(u32, Cube)> = self
-			.targets
-			.iter()
-			.copied()
-			.zip(cubes.iter().copied())
-			.collect();
+		let mut cubes = Vec::with_capacity(moves.len());
+		let mut targets = Vec::with_capacity(moves.len());
 
-		moves.sort_unstable();
-		cubes.clear();
-		self.targets.clear();
-
-		let mut group = Vec::new();
-
-		for run in moves.chunk_by(|lhs, rhs| lhs.0 == rhs.0) {
+		for run in moves.chunk_by(|lhs, rhs| packed(lhs.1) == packed(rhs.1)) {
 			group.clear();
-			group.extend(run.iter().map(|&(_, cube)| cube));
-			cube::coalesce(&mut group, tapes.len());
-			self.targets.extend(iter::repeat_n(run[0].0, group.len()));
-			cubes.extend_from_slice(&group);
+			group.extend(run.iter().map(|&(cube, _)| cube));
+			cube::coalesce(group, tapes.len());
+			targets.extend(iter::repeat_n(packed(run[0].1), group.len()));
+			cubes.extend_from_slice(group);
+		}
+
+		Post {
+			arity: tapes.len(),
+			letters: Letters::Cubes(cubes, tapes),
+			targets,
 		}
 	}
 }
@@ -756,11 +756,18 @@ impl Candidates {
 /// Joins with an index only when trying every pair would cost more than building it.
 const INDEX_THRESHOLD: usize = 8;
 
-/// Buffers of the pair join, kept between posts.
+/// Buffers of the joins and of cube posts, kept between posts.
 #[derive(Debug, Default)]
 pub(crate) struct JoinBuffers {
 	tuple: Vec<TapeLabel>,
 	dead_ends: DeadEndTargets,
+	/// The moves of the operands of a cube join.
+	left_sides: Vec<Side>,
+	right_sides: Vec<Side>,
+	/// The moves of a cube post before they merge.
+	cube_moves: Vec<(Cube, Target)>,
+	/// The cubes of one target while they merge.
+	pub(super) cube_group: Vec<Cube>,
 }
 
 impl Engine<'_> {
@@ -960,8 +967,14 @@ impl Engine<'_> {
 				.zip(child_post.targets())
 				.map(|(cube, target)| (cube.project(tapes), target));
 
-			let mut post = Post::from_cubes(binary.clone(), moves);
-			post.coalesce();
+			self.join_buffers.cube_moves.clear();
+			self.join_buffers.cube_moves.extend(moves);
+
+			let post = Post::coalesced(
+				binary.clone(),
+				&mut self.join_buffers.cube_moves,
+				&mut self.join_buffers.cube_group,
+			);
 
 			return Ok(post);
 		}
@@ -1050,74 +1063,69 @@ impl Engine<'_> {
 		let binary = binary.clone();
 
 		let plan = &self.plans[node];
+		self.join_buffers.left_sides.clear();
+		self.join_buffers.right_sides.clear();
 
-		let (mut left_sides, mut right_sides) = match product {
-			Product::Intersection => (
-				Side::of(&left_cubes, convert::identity, convert::identity),
-				Side::of(&right_cubes, convert::identity, convert::identity),
-			),
-			Product::Sync(spec) => {
-				let mut left_out = Vec::new();
-				let mut right_out = Vec::new();
-
-				for (to, tape) in spec.layout.iter().enumerate() {
-					match tape.source {
-						Tape::Lhs(i) => {
-							left_out.push((to, i));
-							right_out.extend(tape.peer.map(|j| (to, j)));
-						}
-						Tape::Rhs(j) => {
-							right_out.push((to, j));
-							left_out.extend(tape.peer.map(|i| (to, i)));
-						}
-					}
-				}
-
-				let left_keys: Vec<usize> = plan.keys.iter().map(|pair| pair.lhs).collect();
+		match product {
+			Product::Intersection => {
+				let left_sides = Side::of(&left_cubes, convert::identity, convert::identity);
+				let right_sides = Side::of(&right_cubes, convert::identity, convert::identity);
+				self.join_buffers.left_sides.extend(left_sides);
+				self.join_buffers.right_sides.extend(right_sides);
+			}
+			Product::Sync(_) => {
 				let left_sides = Side::of(
 					&left_cubes,
-					|cube| cube.project(&left_keys),
-					|cube| cube.gather(left_out.iter().copied()),
+					|cube| cube.project(&plan.left_tapes),
+					|cube| cube.gather(plan.left_layout.iter().copied()),
 				);
 				let right_sides = Side::of(
 					&right_cubes,
 					|cube| cube.project(&plan.right_tapes),
-					|cube| cube.gather(right_out.iter().copied()),
+					|cube| cube.gather(plan.right_layout.iter().copied()),
 				);
-
-				(left_sides, right_sides)
+				self.join_buffers.left_sides.extend(left_sides);
+				self.join_buffers.right_sides.extend(right_sides);
 			}
 			Product::Diagonal => return Ok(None),
-		};
+		}
 
 		let dead_ends = self.join_buffers.dead_ends.marked();
 		let store = &mut self.stores[node];
 		let start = store.len();
-		let mut moves = Vec::new();
 		let keys = low_bits(plan.keys.len());
-		let flow = cube::join(&mut left_sides, &mut right_sides, keys, &mut |lhs, rhs| {
-			self.budget.step(store.len() - start);
-			if let Err(limit) = self.budget.check() {
-				return ControlFlow::Break(limit);
-			}
+		self.join_buffers.cube_moves.clear();
 
-			let left_target = left.target(lhs.index as usize);
-			let right_target = right.target(rhs.index as usize);
-			let accepting = left_target.accepting && right_target.accepting;
-			if dead_ends.is_some_and(|dead_ends| {
-				dead_ends.is_dead(lhs.index as usize, rhs.index as usize, accepting)
-			}) {
-				return ControlFlow::Continue(());
-			}
+		let flow = cube::join(
+			&mut self.join_buffers.left_sides,
+			&mut self.join_buffers.right_sides,
+			keys,
+			&mut |lhs, rhs| {
+				self.budget.step(store.len() - start);
+				if let Err(limit) = self.budget.check() {
+					return ControlFlow::Break(limit);
+				}
 
-			let state = store.intern_pair(Pair {
-				lhs: left_target.state,
-				rhs: right_target.state,
-			});
-			moves.push((lhs.out.intersection(rhs.out), Target { state, accepting }));
+				let left_target = left.target(lhs.index as usize);
+				let right_target = right.target(rhs.index as usize);
+				let accepting = left_target.accepting && right_target.accepting;
+				if dead_ends.is_some_and(|dead_ends| {
+					dead_ends.is_dead(lhs.index as usize, rhs.index as usize, accepting)
+				}) {
+					return ControlFlow::Continue(());
+				}
 
-			ControlFlow::Continue(())
-		});
+				let state = store.intern_pair(Pair {
+					lhs: left_target.state,
+					rhs: right_target.state,
+				});
+				let cube = lhs.out.intersection(rhs.out);
+				let target = Target { state, accepting };
+				self.join_buffers.cube_moves.push((cube, target));
+
+				ControlFlow::Continue(())
+			},
+		);
 
 		if let ControlFlow::Break(limit) = flow {
 			return Err(limit);
@@ -1125,8 +1133,11 @@ impl Engine<'_> {
 
 		self.budget.add(store.len() - start);
 
-		let mut post = Post::from_cubes(binary, moves);
-		post.coalesce();
+		let post = Post::coalesced(
+			binary,
+			&mut self.join_buffers.cube_moves,
+			&mut self.join_buffers.cube_group,
+		);
 
 		Ok(Some(post))
 	}
@@ -1360,8 +1371,7 @@ impl Engine<'_> {
 		self.complement_cubes(node, Cube::default(), &active, start, &mut moves)?;
 		self.budget.add(self.stores[node].len() - start);
 
-		let mut post = Post::from_cubes(binary, moves);
-		post.coalesce();
+		let post = Post::coalesced(binary, &mut moves, &mut self.join_buffers.cube_group);
 
 		Ok(Some(post))
 	}

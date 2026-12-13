@@ -221,8 +221,7 @@ impl Engine<'_> {
 		self.subset_cubes(node, Cube::default(), &active, start, &mut moves)?;
 		self.budget.add(self.stores[node].len() - start);
 
-		let mut post = Post::from_cubes(binary, moves);
-		post.coalesce();
+		let post = Post::coalesced(binary, &mut moves, &mut self.join_buffers.cube_group);
 
 		Ok(Some(post))
 	}

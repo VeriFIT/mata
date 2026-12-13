@@ -232,16 +232,12 @@ impl Side {
 		cubes: &[Cube],
 		key: impl Fn(Cube) -> Cube,
 		out: impl Fn(Cube) -> Cube,
-	) -> Vec<Side> {
-		cubes
-			.iter()
-			.enumerate()
-			.map(|(index, &cube)| Side {
-				key: key(cube),
-				out: out(cube),
-				index: index_u32(index),
-			})
-			.collect()
+	) -> impl Iterator<Item = Side> {
+		cubes.iter().enumerate().map(move |(index, &cube)| Side {
+			key: key(cube),
+			out: out(cube),
+			index: index_u32(index),
+		})
 	}
 }
 

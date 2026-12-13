@@ -54,16 +54,47 @@ pub(crate) struct JoinPlan {
 	pub(crate) group: Option<GroupPlan>,
 	/// The tapes of the operands whose letters must merge.
 	pub(crate) keys: Box<[TapePair]>,
+	/// The left tapes of `keys`.
+	pub(crate) left_tapes: Box<[usize]>,
 	/// The right tapes of `keys`, to index the right operand by.
 	pub(crate) right_tapes: Box<[usize]>,
+	/// Each tape of a sync product with the tape of the left operand that it reads, if one does.
+	pub(crate) left_layout: Box<[(usize, usize)]>,
+	/// The same with the right operand.
+	pub(crate) right_layout: Box<[(usize, usize)]>,
 }
 
 impl JoinPlan {
 	fn new(keys: Box<[TapePair]>) -> JoinPlan {
 		JoinPlan {
+			left_tapes: keys.iter().map(|pair| pair.lhs).collect(),
 			right_tapes: keys.iter().map(|pair| pair.rhs).collect(),
 			keys,
 			..JoinPlan::default()
+		}
+	}
+
+	fn sync(spec: &SyncSpec) -> JoinPlan {
+		let mut left_layout = Vec::new();
+		let mut right_layout = Vec::new();
+
+		for (to, tape) in spec.layout.iter().enumerate() {
+			match tape.source {
+				Tape::Lhs(i) => {
+					left_layout.push((to, i));
+					right_layout.extend(tape.peer.map(|j| (to, j)));
+				}
+				Tape::Rhs(j) => {
+					right_layout.push((to, j));
+					left_layout.extend(tape.peer.map(|i| (to, i)));
+				}
+			}
+		}
+
+		JoinPlan {
+			left_layout: left_layout.into(),
+			right_layout: right_layout.into(),
+			..JoinPlan::new(spec.pairs.clone())
 		}
 	}
 }
@@ -117,7 +148,7 @@ pub(crate) fn plans(exec: &Exec<'_>) -> TiVec<ExecId, JoinPlan> {
 				JoinPlan {
 					dedup,
 					group,
-					..JoinPlan::new(spec.pairs.clone())
+					..JoinPlan::sync(spec)
 				}
 			}
 			Op::Intersection(..) => JoinPlan::new(
