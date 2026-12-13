@@ -868,6 +868,50 @@ TEST_CASE("mata::nftintv native projection matches widening for every proper lev
 	CHECK(same_structure(project_to(empty, Level{2}), nft::project_to(empty.to_nft(), Level{2})));
 }
 
+TEST_CASE("mata::nftintv::project_out() keeps the domain of a symbol-to-symbol map linear") {
+	// 0 -s-> s -s-> 0 for every symbol s: each projected state leads back to the state it came from, whose moves it
+	//  would otherwise copy, giving the domain n states of n moves each.
+	constexpr State num_of_symbols{64};
+	NftIntv input{NftIntv::with_levels(2, num_of_symbols + 1, {0}, {0})};
+	input.levels[0] = 0;
+	for (State symbol{1}; symbol <= num_of_symbols; ++symbol) {
+		input.levels[symbol] = 1;
+		input.add_transition(0, symbol, symbol);
+		input.add_transition(symbol, symbol, 0);
+	}
+	const Nft widened{input.to_nft()};
+	for (const JumpMode jump_mode : {JumpMode::AppendDontCares, JumpMode::RepeatSymbol}) {
+		CAPTURE(jump_mode);
+		const NftIntv actual{project_to(input, 0, jump_mode)};
+		CHECK(same_structure(actual, nft::project_to(widened, 0, jump_mode)));
+		CHECK(actual.num_of_states() == 1);
+		CHECK(actual.delta.num_of_transitions() == 1);
+	}
+}
+
+TEST_CASE("mata::nftintv::project_out() merges, copies and keeps projected states as nft::project_out() does") {
+	// 1, 2 and 7 lead back to 0, which the initial state reaches too: merged into 0. 3 is the only way to 4: kept as
+	//  a copy of 4. 5 leads to the final 6, which has no moves: copied.
+	NftIntv input{NftIntv::with_levels(Levels{2, {0, 1, 1, 1, 0, 1, 0, 1}}, 8, {0}, {0, 6})};
+	input.add_transition(0, 'a', 1);
+	input.add_transition(1, 'a', 0);
+	input.add_transition(0, 'b', 2);
+	input.add_transition(2, {'b', 'c'}, 0);
+	input.add_transition(0, 'c', 3);
+	input.add_transition(3, 'c', 4);
+	input.add_transition(4, 'd', 5);
+	input.add_transition(5, 'd', 6);
+	input.add_transition(4, 'e', 7);
+	input.add_transition(7, 'e', 0);
+	const Nft widened{input.to_nft()};
+	for (const JumpMode jump_mode : {JumpMode::AppendDontCares, JumpMode::RepeatSymbol}) {
+		CAPTURE(jump_mode);
+		const NftIntv actual{project_out(input, Level{1}, jump_mode)};
+		CHECK(same_structure(actual, nft::project_out(widened, Level{1}, jump_mode)));
+		CHECK(nft::are_equivalent(actual.to_nft(), nft::project_out(widened, Level{1}, jump_mode), jump_mode));
+	}
+}
+
 TEST_CASE("mata::nftintv native insertion matches widening and shares interval paths") {
 	NftIntv aut{NftIntv::with_levels(Levels{3, {0, 1, 2, 1, 0}}, 5, {0}, {4})};
 	aut.add_transition(0, {'a', 'd'}, 1);
