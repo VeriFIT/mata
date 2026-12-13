@@ -10,6 +10,7 @@ use rustc_hash::{FxHashMap, FxHasher};
 use typed_index_collections::TiVec;
 
 use super::budget::Budget;
+use super::dead_end::DeadEndTargets;
 use super::exec::{Exec, Op};
 use super::post::{Post, Target, index_u32};
 use super::store::{Pair, Store};
@@ -652,6 +653,8 @@ pub(crate) struct GroupJoin<'a> {
 	pub(crate) index: &'a LetterIndex,
 	/// Whether the pair join would index the right moves, which sets the order it visits them in.
 	pub(crate) indexed: bool,
+	/// The dead-end targets if there are any, so that it drops the dead pairs that the pair join drops.
+	pub(crate) dead_ends: Option<&'a DeadEndTargets>,
 }
 
 impl GroupJoin<'_> {
@@ -827,6 +830,14 @@ impl GroupJoin<'_> {
 			}));
 
 			let (left_target, right_target) = (left.target(left_move), right.target(right_move));
+			let accepting = left_target.accepting && right_target.accepting;
+			if self
+				.dead_ends
+				.is_some_and(|dead_ends| dead_ends.is_dead(left_move, right_move, accepting))
+			{
+				continue;
+			}
+
 			let pair = Pair {
 				lhs: left_target.state,
 				rhs: right_target.state,
@@ -843,7 +854,6 @@ impl GroupJoin<'_> {
 				store.intern_pair(pair)
 			};
 
-			let accepting = left_target.accepting && right_target.accepting;
 			post.push(&tuple, Target { state, accepting });
 		}
 

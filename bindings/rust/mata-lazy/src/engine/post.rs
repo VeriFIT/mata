@@ -8,6 +8,7 @@ use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHasher};
 
 use super::budget::Limit;
+use super::dead_end::DeadEndTargets;
 use super::exec::Op;
 use super::join::{GroupJoin, LetterIndex};
 use super::store::{Pair, Store, Tagged};
@@ -574,6 +575,7 @@ const INDEX_THRESHOLD: usize = 8;
 #[derive(Debug, Default)]
 pub(crate) struct JoinBuffers {
 	tuple: Vec<TapeLabel>,
+	dead_ends: DeadEndTargets,
 }
 
 impl Engine<'_> {
@@ -776,6 +778,21 @@ impl Engine<'_> {
 	) -> Result<Post, Limit> {
 		let pair = self.stores[node].pair(state);
 		let (left, right) = (self.post(lhs, pair.lhs)?, self.post(rhs, pair.rhs)?);
+		self.dead_ends.mark_targets(
+			&self.exec,
+			&self.stores,
+			lhs,
+			&left,
+			&mut self.join_buffers.dead_ends.left,
+		);
+		self.dead_ends.mark_targets(
+			&self.exec,
+			&self.stores,
+			rhs,
+			&right,
+			&mut self.join_buffers.dead_ends.right,
+		);
+
 		let plan = &self.plans[node];
 		let simple = left.wholly_simple() && right.wholly_simple();
 		let indexed =
@@ -813,6 +830,7 @@ impl Engine<'_> {
 			plan,
 			index,
 			indexed,
+			dead_ends: self.join_buffers.dead_ends.marked(),
 		};
 
 		join.run(
@@ -839,8 +857,9 @@ impl Engine<'_> {
 		let mut candidates = Candidates::new(right, &plan.right_tapes, indexed);
 		let store = &mut self.stores[node];
 		let start = store.len();
+		let dead_ends = self.join_buffers.dead_ends.marked();
 
-		for (left_tuple, left_target) in left.iter() {
+		for (left_move, (left_tuple, left_target)) in left.iter().enumerate() {
 			self.budget.step(store.len() - start);
 			if self.budget.passed() {
 				break;
@@ -853,11 +872,16 @@ impl Engine<'_> {
 				}
 
 				let right_target = right.target(index);
+				let accepting = left_target.accepting && right_target.accepting;
+				if dead_ends.is_some_and(|dead_ends| dead_ends.is_dead(left_move, index, accepting))
+				{
+					return;
+				}
+
 				let pair = Pair {
 					lhs: left_target.state,
 					rhs: right_target.state,
 				};
-				let accepting = left_target.accepting && right_target.accepting;
 				if let Some(seen) = &mut seen {
 					post.push_new(seen, store, &self.join_buffers.tuple, pair, accepting);
 				} else {
