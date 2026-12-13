@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::convert;
 use std::hash::{BuildHasher, Hasher};
+use std::iter;
 use std::ops::ControlFlow;
 use std::rc::Rc;
 use std::time::Instant;
@@ -489,49 +490,58 @@ impl Post {
 		})
 	}
 
-	/// Sorts the moves by exact structural label or cube and target, without repeats.
+	/// Sorts the moves by exact structural label and target, without repeats.
 	pub(super) fn dedup(&mut self) {
-		let order = match &self.letters {
-			Letters::Cubes(cubes, _) => {
-				sorted_unique(self.len(), |index| (cubes[index], self.state(index)))
-			}
-			Letters::Labels(labels) if self.wholly_simple() => {
-				// Simple labels sort as their symbols, which compare as numbers.
-				let symbols: Vec<Symbol> = labels.iter().map(TapeLabel::symbol).collect();
+		let order = if self.wholly_simple() {
+			// Simple labels sort as their symbols, which compare as numbers.
+			let symbols: Vec<Symbol> = self.labels().iter().map(TapeLabel::symbol).collect();
 
-				sorted_unique(self.len(), |index| {
-					let tuple = &symbols[index * self.arity..(index + 1) * self.arity];
-					(tuple, self.state(index))
-				})
-			}
-			Letters::Labels(_) => {
-				sorted_unique(self.len(), |index| (self.tuple(index), self.state(index)))
-			}
+			sorted_unique(self.len(), |index| {
+				let tuple = &symbols[index * self.arity..(index + 1) * self.arity];
+				(tuple, self.state(index))
+			})
+		} else {
+			sorted_unique(self.len(), |index| (self.tuple(index), self.state(index)))
 		};
 
 		if order.iter().copied().eq(0..self.len()) {
 			return;
 		}
 
-		let unique = match &self.letters {
-			Letters::Cubes(cubes, tapes) => {
-				let moves = order
-					.into_iter()
-					.map(|index| (cubes[index], self.target(index)));
-
-				Post::from_cubes(tapes.clone(), moves)
-			}
-			Letters::Labels(_) => {
-				let mut unique = Post::with_capacity(self.arity, order.len());
-				for index in order {
-					unique.push_labels(self.tuple(index), self.target(index));
-				}
-
-				unique
-			}
-		};
+		let mut unique = Post::with_capacity(self.arity, order.len());
+		for index in order {
+			unique.push_labels(self.tuple(index), self.target(index));
+		}
 
 		*self = unique;
+	}
+
+	/// Sorts the moves of a cube post by target and merges the cubes of each target, which drops repeats.
+	pub(super) fn coalesce(&mut self) {
+		let Letters::Cubes(cubes, tapes) = &mut self.letters else {
+			unreachable!("only cube posts coalesce")
+		};
+
+		let mut moves: Vec<(u32, Cube)> = self
+			.targets
+			.iter()
+			.copied()
+			.zip(cubes.iter().copied())
+			.collect();
+
+		moves.sort_unstable();
+		cubes.clear();
+		self.targets.clear();
+
+		let mut group = Vec::new();
+
+		for run in moves.chunk_by(|lhs, rhs| lhs.0 == rhs.0) {
+			group.clear();
+			group.extend(run.iter().map(|&(_, cube)| cube));
+			cube::coalesce(&mut group, tapes.len());
+			self.targets.extend(iter::repeat_n(run[0].0, group.len()));
+			cubes.extend_from_slice(&group);
+		}
 	}
 }
 
@@ -951,7 +961,7 @@ impl Engine<'_> {
 				.map(|(cube, target)| (cube.project(tapes), target));
 
 			let mut post = Post::from_cubes(binary.clone(), moves);
-			post.dedup();
+			post.coalesce();
 
 			return Ok(post);
 		}
@@ -1116,9 +1126,7 @@ impl Engine<'_> {
 		self.budget.add(store.len() - start);
 
 		let mut post = Post::from_cubes(binary, moves);
-		if plan.dedup {
-			post.dedup();
-		}
+		post.coalesce();
 
 		Ok(Some(post))
 	}
@@ -1351,7 +1359,10 @@ impl Engine<'_> {
 		self.complement_cubes(node, Cube::default(), &active, start, &mut moves)?;
 		self.budget.add(self.stores[node].len() - start);
 
-		Ok(Some(Post::from_cubes(binary, moves)))
+		let mut post = Post::from_cubes(binary, moves);
+		post.coalesce();
+
+		Ok(Some(post))
 	}
 
 	/// Splits `region` on the first tape that an active move fixes and it does not, as the label regions split their

@@ -24,6 +24,9 @@ const MAX_TAPES: usize = u64::BITS as usize;
 /// Up to this many pairs of moves, a join tries every pair.
 const NESTED_PAIRS: usize = 64;
 
+/// The most rounds over the tapes that merging the cubes of a target takes.
+const COALESCE_ROUNDS: usize = 2;
+
 /// A mask of the lowest `count` bits.
 pub(super) fn low_bits(count: usize) -> u64 {
 	let count = u32::try_from(count).expect("at most 64 bits");
@@ -162,6 +165,39 @@ impl BinaryTapes {
 	/// The labels of `cube`, simple on every tape.
 	pub(super) fn labels(&self, cube: Cube) -> impl Iterator<Item = TapeLabel> {
 		(0..self.len()).map(move |tape| TapeLabel::Simple(self.symbol(cube, tape)))
+	}
+}
+
+/// Merges the cubes of one target, a tape at a time and the last tape first, for up to two rounds over the tapes. Two
+/// cubes equal on the other tapes become one that reads either symbol of the tape, as it reads the letters of both.
+pub(super) fn coalesce(cubes: &mut Vec<Cube>, tapes: usize) {
+	for _ in 0..COALESCE_ROUNDS {
+		let before = cubes.len();
+
+		for tape in (0..tapes).rev() {
+			let bit = 1 << tape;
+			let rest = |cube: Cube| Cube {
+				zeros: cube.zeros & !bit,
+				ones: cube.ones & !bit,
+			};
+			cubes.sort_unstable_by_key(|&cube| rest(cube));
+			// The kept cube of a run grows to read either symbol once another cube of the run differs on the tape.
+			cubes.dedup_by(|cube, kept| {
+				if rest(*cube) != rest(*kept) {
+					return false;
+				}
+
+				if cube != kept {
+					*kept = rest(*kept);
+				}
+
+				true
+			});
+		}
+
+		if cubes.len() == before {
+			return;
+		}
 	}
 }
 
@@ -338,12 +374,13 @@ fn nested_join<B>(
 
 #[cfg(test)]
 mod tests {
+	use std::collections::BTreeSet;
 	use std::ops::ControlFlow;
 
 	use rand::rngs::StdRng;
 	use rand::{RngExt, SeedableRng};
 
-	use super::{Cube, Side, join, low_bits};
+	use super::{Cube, Side, coalesce, join, low_bits};
 
 	fn random_side(rng: &mut StdRng, keys: usize, wildcard: f64, index: u32) -> Side {
 		let mut key = Cube::default();
@@ -411,6 +448,50 @@ mod tests {
 			found.sort_unstable();
 
 			assert_eq!(flow, ControlFlow::Continue(()));
+			assert_eq!(found, expected, "case {case}");
+		}
+	}
+
+	/// The letters of `cube` over `tapes` tapes, bit `t` set where tape `t` reads its second symbol.
+	fn letters(cube: Cube, tapes: usize) -> impl Iterator<Item = u64> {
+		(0..1_u64 << tapes).filter(move |&letter| {
+			(0..tapes).all(|tape| match letter >> tape & 1 {
+				0 => cube.ones >> tape & 1 == 0,
+				_ => cube.zeros >> tape & 1 == 0,
+			})
+		})
+	}
+
+	#[test]
+	fn coalesce_letters() {
+		let zero = Cube { zeros: 1, ones: 0 };
+		let one = Cube { zeros: 0, ones: 1 };
+		let mut cubes = vec![zero, one, zero];
+		coalesce(&mut cubes, 1);
+		assert_eq!(cubes, [Cube::default()]);
+
+		let mut rng = StdRng::seed_from_u64(11);
+
+		for case in 0..400 {
+			let tapes = rng.random_range(1..=5);
+			let mut cubes: Vec<Cube> = (0..rng.random_range(0..12))
+				.map(|_| random_side(&mut rng, tapes, 0.3, 0).key)
+				.collect();
+
+			let expected: BTreeSet<u64> = cubes
+				.iter()
+				.flat_map(|&cube| letters(cube, tapes))
+				.collect();
+
+			let count = cubes.len();
+
+			coalesce(&mut cubes, tapes);
+			let found: BTreeSet<u64> = cubes
+				.iter()
+				.flat_map(|&cube| letters(cube, tapes))
+				.collect();
+
+			assert!(cubes.len() <= count);
 			assert_eq!(found, expected, "case {case}");
 		}
 	}
