@@ -68,7 +68,8 @@
 //! # Memory and limits
 //!
 //! Most of the memory is cached posts. A post stores symbolic tape labels flat and each target as a `u32` with
-//! the accepting flag in the top bit. Under a cache budget the query drops posts by GreedyDual-Size with
+//! the accepting flag in the top bit. A post of a binary node, whose tapes each read two symbols, stores a cube of
+//! two bit masks per move instead (`cube`). Under a cache budget the query drops posts by GreedyDual-Size with
 //! frequency (`cache`) and computes them again when needed.
 //! `budget` counts macrostates and steps against the query's limits.
 //!
@@ -79,6 +80,7 @@ mod budget;
 mod cache;
 mod closure;
 mod combinations;
+mod cube;
 mod dead_end;
 mod exec;
 mod initial;
@@ -105,6 +107,7 @@ use self::alphabet::Alphabets;
 use self::budget::{Budget, Limit};
 use self::cache::CacheBudget;
 pub(crate) use self::combinations::CombinationSearch;
+use self::cube::BinaryTapes;
 use self::dead_end::DeadEnds;
 use self::exec::{Exec, LeafRef, Op};
 use self::initial::{INITIAL_BATCH, batches};
@@ -294,6 +297,8 @@ pub(crate) struct Engine<'f> {
 	accepting_initials: TiVec<ExecId, Option<bool>>,
 	/// Per prefix closure, whether the macrostates of its child it asked about reach an accepting one.
 	live: TiVec<ExecId, FxHashMap<StateId, bool>>,
+	/// The symbols of the tapes of each binary node.
+	binary: TiVec<ExecId, Option<BinaryTapes>>,
 	/// What each product's join may skip.
 	plans: TiVec<ExecId, JoinPlan>,
 	/// Which macrostates are dead ends, without moves.
@@ -382,6 +387,14 @@ impl<'f> Engine<'f> {
 			}
 		}
 
+		let binary = exec
+			.nodes
+			.iter_enumerated()
+			.map(|(id, node)| {
+				BinaryTapes::new((0..node.arity).map(|tape| alphabets.universe(id, tape)))
+			})
+			.collect();
+
 		let plans = join::plans(&exec);
 		let dead_ends = DeadEnds::new(&exec);
 		let cache_budget = options
@@ -403,6 +416,7 @@ impl<'f> Engine<'f> {
 			union_starts: vec![None; num_nodes].into(),
 			accepting_initials: vec![None; num_nodes].into(),
 			live: vec![FxHashMap::default(); num_nodes].into(),
+			binary,
 			plans,
 			dead_ends,
 			join_scratch: Scratch::default(),

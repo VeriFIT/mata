@@ -7,6 +7,7 @@
 //! The root of `acceptance_combinations` is a subset construction, and so is a union of live-deterministic branches
 //! in a formula. Below the root, a region that no move covers reaches no set.
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use bit_set::BitSet;
@@ -46,7 +47,13 @@ impl Engine<'_> {
 				))
 			})
 			.collect::<Result<Vec<(u32, Rc<Post>)>, Limit>>()?;
-		let moves = posts.iter().flat_map(|(branch, post)| {
+
+		let labelled: Vec<(u32, Cow<'_, Post>)> = posts
+			.iter()
+			.map(|(branch, post)| (*branch, post.labelled()))
+			.collect();
+
+		let moves = labelled.iter().flat_map(|(branch, post)| {
 			post.iter()
 				.map(move |(tuple, target)| (*branch, tuple, target))
 		});

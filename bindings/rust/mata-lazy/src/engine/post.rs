@@ -1,5 +1,6 @@
 //! The successors of every node, built from those of its children.
 
+use std::borrow::Cow;
 use std::hash::{BuildHasher, Hasher};
 use std::rc::Rc;
 use std::time::Instant;
@@ -8,6 +9,7 @@ use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHasher};
 
 use super::budget::Limit;
+use super::cube::{BinaryTapes, Cube};
 use super::dead_end::DeadEndTargets;
 use super::exec::Op;
 use super::join::{GroupJoin, LetterIndex};
@@ -228,29 +230,51 @@ struct ActiveMove<'a> {
 	target: Target,
 }
 
+/// The letters of the moves of a post.
+#[derive(Clone, Debug)]
+enum Letters {
+	/// `arity` labels per move.
+	Labels(Vec<TapeLabel>),
+	/// A cube per move, of a binary node.
+	Cubes(Vec<Cube>, BinaryTapes),
+}
+
 /// The moves from one macrostate, with symbolic Cartesian labels of `arity` tape labels each.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Post {
 	arity: usize,
-	labels: Vec<TapeLabel>,
+	letters: Letters,
 	/// A target's state and whether it accepts, packed by [`pack`](StateId::pack).
 	targets: Vec<u32>,
 }
 
 impl Post {
 	pub(super) fn new(arity: usize) -> Post {
-		Post {
-			arity,
-			labels: Vec::new(),
-			targets: Vec::new(),
-		}
+		Post::with_capacity(arity, 0)
 	}
 
 	pub(super) fn with_capacity(arity: usize, moves: usize) -> Post {
 		Post {
 			arity,
-			labels: Vec::with_capacity(moves * arity),
+			letters: Letters::Labels(Vec::with_capacity(moves * arity)),
 			targets: Vec::with_capacity(moves),
+		}
+	}
+
+	/// The post of a binary node with `moves`.
+	pub(super) fn from_cubes(
+		tapes: BinaryTapes,
+		moves: impl IntoIterator<Item = (Cube, Target)>,
+	) -> Post {
+		let (cubes, targets) = moves
+			.into_iter()
+			.map(|(cube, target)| (cube, target.state.pack(target.accepting)))
+			.unzip();
+
+		Post {
+			arity: tapes.len(),
+			letters: Letters::Cubes(cubes, tapes),
+			targets,
 		}
 	}
 
@@ -259,9 +283,42 @@ impl Post {
 	}
 
 	pub(super) fn wholly_simple(&self) -> bool {
-		self.labels
-			.iter()
-			.all(|label| matches!(label, TapeLabel::Simple(_)))
+		match &self.letters {
+			Letters::Labels(labels) => labels
+				.iter()
+				.all(|label| matches!(label, TapeLabel::Simple(_))),
+			Letters::Cubes(..) => true,
+		}
+	}
+
+	/// The labels of a post that stores labels, as every post built by pushing moves does.
+	fn labels(&self) -> &[TapeLabel] {
+		match &self.letters {
+			Letters::Labels(labels) => labels,
+			Letters::Cubes(..) => unreachable!("a cube post is read through its moves"),
+		}
+	}
+
+	fn labels_mut(&mut self) -> &mut Vec<TapeLabel> {
+		match &mut self.letters {
+			Letters::Labels(labels) => labels,
+			Letters::Cubes(..) => unreachable!("moves are pushed to label posts only"),
+		}
+	}
+
+	/// The same post with its cubes as labels.
+	pub(super) fn labelled(&self) -> Cow<'_, Post> {
+		let Letters::Cubes(cubes, tapes) = &self.letters else {
+			return Cow::Borrowed(self);
+		};
+
+		let labels = cubes.iter().flat_map(|&cube| tapes.labels(cube)).collect();
+
+		Cow::Owned(Post {
+			arity: self.arity,
+			letters: Letters::Labels(labels),
+			targets: self.targets.clone(),
+		})
 	}
 
 	/// The same moves, each to the target that `retarget` gives, or the limit that it passed.
@@ -279,40 +336,50 @@ impl Post {
 
 		Ok(Post {
 			arity: self.arity,
-			labels: self.labels.clone(),
+			letters: self.letters.clone(),
 			targets,
 		})
 	}
 
 	/// Distinct split symbol arrays are charged once by the cache budget.
 	pub(super) fn bytes(&self) -> usize {
-		size_of::<Post>()
-			+ self.labels.capacity() * size_of::<TapeLabel>()
-			+ self.targets.capacity() * size_of::<u32>()
+		let letters = match &self.letters {
+			Letters::Labels(labels) => labels.capacity() * size_of::<TapeLabel>(),
+			Letters::Cubes(cubes, _) => cubes.capacity() * size_of::<Cube>(),
+		};
+
+		size_of::<Post>() + letters + self.targets.capacity() * size_of::<u32>()
 	}
 
 	fn shrink_to_fit(&mut self) {
-		self.labels.shrink_to_fit();
+		match &mut self.letters {
+			Letters::Labels(labels) => labels.shrink_to_fit(),
+			Letters::Cubes(cubes, _) => cubes.shrink_to_fit(),
+		}
+
 		self.targets.shrink_to_fit();
 	}
 
 	pub(super) fn push(&mut self, tuple: &[Symbol], target: Target) {
 		debug_assert_eq!(tuple.len(), self.arity);
-		self.labels
+		self.labels_mut()
 			.extend(tuple.iter().copied().map(TapeLabel::Simple));
+
 		self.targets.push(target.state.pack(target.accepting));
 	}
 
 	pub(super) fn push_labels(&mut self, tuple: &[TapeLabel], target: Target) {
 		debug_assert_eq!(tuple.len(), self.arity);
-		self.labels.extend_from_slice(tuple);
+		self.labels_mut().extend_from_slice(tuple);
 		self.targets.push(target.state.pack(target.accepting));
 	}
 
 	/// Pushes a complement region, its one-symbol parts as simple labels.
 	fn push_region(&mut self, region: &[TapeLabel], target: Target) {
 		debug_assert_eq!(region.len(), self.arity);
-		self.labels.extend(region.iter().map(TapeLabel::simplified));
+		self.labels_mut()
+			.extend(region.iter().map(TapeLabel::simplified));
+
 		self.targets.push(target.state.pack(target.accepting));
 	}
 
@@ -354,11 +421,14 @@ impl Post {
 	}
 
 	pub(super) fn symbol(&self, index: usize, tape: usize) -> Symbol {
-		self.tuple(index)[tape].symbol()
+		match &self.letters {
+			Letters::Labels(labels) => labels[index * self.arity + tape].symbol(),
+			Letters::Cubes(cubes, tapes) => tapes.symbol(cubes[index], tape),
+		}
 	}
 
 	pub(super) fn tuple(&self, index: usize) -> &[TapeLabel] {
-		&self.labels[index * self.arity..(index + 1) * self.arity]
+		&self.labels()[index * self.arity..(index + 1) * self.arity]
 	}
 
 	pub(super) fn targets(&self) -> impl Iterator<Item = Target> {
@@ -374,12 +444,18 @@ impl Post {
 		Moves {
 			post: self,
 			index: 0,
+			decoded: Vec::new(),
 		}
 	}
 
 	/// The symbol sets that the labels share.
 	pub(super) fn sets(&self) -> impl Iterator<Item = &Rc<[Symbol]>> {
-		self.labels.iter().filter_map(|label| match label {
+		let labels: &[TapeLabel] = match &self.letters {
+			Letters::Labels(labels) => labels,
+			Letters::Cubes(..) => &[],
+		};
+
+		labels.iter().filter_map(|label| match label {
 			TapeLabel::Set(symbols) => Some(symbols),
 			TapeLabel::Simple(_) => None,
 		})
@@ -389,7 +465,7 @@ impl Post {
 	pub(super) fn dedup(&mut self) {
 		let order = if self.wholly_simple() {
 			// Simple labels sort as their symbols, which compare as numbers.
-			let symbols: Vec<Symbol> = self.labels.iter().map(TapeLabel::symbol).collect();
+			let symbols: Vec<Symbol> = self.labels().iter().map(TapeLabel::symbol).collect();
 
 			sorted_unique(self.len(), |index| {
 				let tuple = &symbols[index * self.arity..(index + 1) * self.arity];
@@ -416,18 +492,31 @@ impl Post {
 pub(super) struct Moves<'p> {
 	post: &'p Post,
 	index: usize,
+	/// The labels of the last cube.
+	decoded: Vec<TapeLabel>,
 }
 
 impl Moves<'_> {
 	pub(super) fn next_move(&mut self) -> Option<(&[TapeLabel], Target)> {
+		let post = self.post;
 		let index = self.index;
-		if index == self.post.len() {
+		if index == post.len() {
 			return None;
 		}
 
 		self.index += 1;
 
-		Some((self.post.tuple(index), self.post.target(index)))
+		let labels = match &post.letters {
+			Letters::Labels(labels) => &labels[index * post.arity..(index + 1) * post.arity],
+			Letters::Cubes(cubes, tapes) => {
+				self.decoded.clear();
+				self.decoded.extend(tapes.labels(cubes[index]));
+
+				&self.decoded
+			}
+		};
+
+		Some((labels, post.target(index)))
 	}
 }
 
@@ -709,6 +798,20 @@ impl Engine<'_> {
 
 	/// The leaf's moves, except those that read the wildcard on a tape with an empty universe.
 	fn leaf_post(&self, node: ExecId, leaf: &Leaf, state: StateId) -> Post {
+		if !leaf.has_padding
+			&& let Some(tapes) = &self.binary[node]
+		{
+			let moves = leaf.moves(state).map(|(tuple, target)| {
+				let cube = tapes
+					.encode(tuple)
+					.expect("a leaf reads only the symbols of its tapes' alphabets");
+
+				(cube, Target::of_leaf(leaf, target))
+			});
+
+			return Post::from_cubes(tapes.clone(), moves);
+		}
+
 		let arity = self.exec.nodes[node].arity;
 		let dead: Vec<usize> = (0..arity)
 			.filter(|&tape| {
@@ -888,12 +991,14 @@ impl Engine<'_> {
 		product: Product<'_>,
 		indexed: bool,
 	) -> Post {
+		let left = left.labelled();
+		let right = right.labelled();
 		let plan = &self.plans[node];
 		// Sized for one move per left move, as a join that drops tapes has at least as many.
 		let capacity = left.len().min(SEEN_CAPACITY);
 		let mut seen = plan.dedup.then(|| HashTable::with_capacity(capacity));
 		let mut post = Post::with_capacity(self.exec.nodes[node].arity, capacity);
-		let mut candidates = Candidates::new(right, &plan.right_tapes, indexed);
+		let mut candidates = Candidates::new(&right, &plan.right_tapes, indexed);
 		let store = &mut self.stores[node];
 		let start = store.len();
 		let dead_ends = self.join_buffers.dead_ends.marked();
@@ -955,8 +1060,9 @@ impl Engine<'_> {
 			.iter()
 			.map(|&member| self.post(child, member))
 			.collect::<Result<Vec<Rc<Post>>, Limit>>()?;
+		let labelled: Vec<Cow<'_, Post>> = posts.iter().map(|post| post.labelled()).collect();
 		let mut region: Vec<TapeLabel> = universes.into_iter().map(TapeLabel::Set).collect();
-		let active: Vec<ActiveMove> = posts
+		let active: Vec<ActiveMove> = labelled
 			.iter()
 			.flat_map(|post| post.iter())
 			.filter(|(tuple, _)| !tuple.contains(&TapeLabel::Simple(Symbol::EPSILON)))
