@@ -291,6 +291,13 @@ impl Post {
 		}
 	}
 
+	pub(super) fn cubes(&self) -> Option<&[Cube]> {
+		match &self.letters {
+			Letters::Labels(_) => None,
+			Letters::Cubes(cubes, _) => Some(cubes),
+		}
+	}
+
 	/// The labels of a post that stores labels, as every post built by pushing moves does.
 	fn labels(&self) -> &[TapeLabel] {
 		match &self.letters {
@@ -461,28 +468,47 @@ impl Post {
 		})
 	}
 
-	/// Sorts the moves by exact structural label and target, without repeats.
+	/// Sorts the moves by exact structural label or cube and target, without repeats.
 	pub(super) fn dedup(&mut self) {
-		let order = if self.wholly_simple() {
-			// Simple labels sort as their symbols, which compare as numbers.
-			let symbols: Vec<Symbol> = self.labels().iter().map(TapeLabel::symbol).collect();
+		let order = match &self.letters {
+			Letters::Cubes(cubes, _) => {
+				sorted_unique(self.len(), |index| (cubes[index], self.state(index)))
+			}
+			Letters::Labels(labels) if self.wholly_simple() => {
+				// Simple labels sort as their symbols, which compare as numbers.
+				let symbols: Vec<Symbol> = labels.iter().map(TapeLabel::symbol).collect();
 
-			sorted_unique(self.len(), |index| {
-				let tuple = &symbols[index * self.arity..(index + 1) * self.arity];
-				(tuple, self.state(index))
-			})
-		} else {
-			sorted_unique(self.len(), |index| (self.tuple(index), self.state(index)))
+				sorted_unique(self.len(), |index| {
+					let tuple = &symbols[index * self.arity..(index + 1) * self.arity];
+					(tuple, self.state(index))
+				})
+			}
+			Letters::Labels(_) => {
+				sorted_unique(self.len(), |index| (self.tuple(index), self.state(index)))
+			}
 		};
 
 		if order.iter().copied().eq(0..self.len()) {
 			return;
 		}
 
-		let mut unique = Post::with_capacity(self.arity, order.len());
-		for index in order {
-			unique.push_labels(self.tuple(index), self.target(index));
-		}
+		let unique = match &self.letters {
+			Letters::Cubes(cubes, tapes) => {
+				let moves = order
+					.into_iter()
+					.map(|index| (cubes[index], self.target(index)));
+
+				Post::from_cubes(tapes.clone(), moves)
+			}
+			Letters::Labels(_) => {
+				let mut unique = Post::with_capacity(self.arity, order.len());
+				for index in order {
+					unique.push_labels(self.tuple(index), self.target(index));
+				}
+
+				unique
+			}
+		};
 
 		*self = unique;
 	}
@@ -895,6 +921,20 @@ impl Engine<'_> {
 	) -> Result<Post, Limit> {
 		let arity = self.exec.nodes[node].arity;
 		let child_post = self.post(child, state)?;
+		if let Some(cubes) = child_post.cubes()
+			&& let Some(binary) = &self.binary[node]
+		{
+			let moves = cubes
+				.iter()
+				.zip(child_post.targets())
+				.map(|(cube, target)| (cube.project(tapes), target));
+
+			let mut post = Post::from_cubes(binary.clone(), moves);
+			post.dedup();
+
+			return Ok(post);
+		}
+
 		let mut post = Post::with_capacity(arity, child_post.len());
 		let mut projected = Vec::with_capacity(arity);
 		let mut moves = child_post.moves();

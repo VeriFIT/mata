@@ -21,6 +21,19 @@ pub(crate) struct Cube {
 	pub(super) ones: u64,
 }
 
+impl Cube {
+	/// The cube on `tapes`, whose tape `t` is tape `tapes[t]` of this cube.
+	pub(super) fn project(self, tapes: &[usize]) -> Cube {
+		let mut cube = Cube::default();
+		for (to, &from) in tapes.iter().enumerate() {
+			cube.zeros |= (self.zeros >> from & 1) << to;
+			cube.ones |= (self.ones >> from & 1) << to;
+		}
+
+		cube
+	}
+}
+
 /// The two symbols of each tape of a binary node, ascending.
 #[derive(Clone, Debug)]
 pub(crate) struct BinaryTapes(Rc<[[Symbol; 2]]>);
