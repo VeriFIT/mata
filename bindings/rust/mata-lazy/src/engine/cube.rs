@@ -8,7 +8,8 @@
 //! A product joins two cubes whose letters on the synchronized tapes intersect. Where no cube reads either symbol on
 //! those tapes, the join sorts both operands and pairs equal letters. Otherwise it splits both operands on the tape
 //! that the most cubes fix, into the cubes that read the first symbol, the second or either, and joins the parts
-//! that may intersect, until few pairs are left to try one by one.
+//! that may intersect, until few pairs are left to try one by one. A complement splits its region likewise, a tape
+//! at a time, into the parts that no cube of its members splits.
 
 use std::cmp::{Ordering, Reverse};
 use std::ops::ControlFlow;
@@ -66,12 +67,12 @@ impl Cube {
 	}
 
 	/// The tapes that the cube fixes to a symbol.
-	fn fixed(self) -> u64 {
+	pub(super) fn fixed(self) -> u64 {
 		self.zeros | self.ones
 	}
 
 	/// Whether the cubes share a letter.
-	fn intersects(self, other: Cube) -> bool {
+	pub(super) fn intersects(self, other: Cube) -> bool {
 		(self.zeros & other.ones) | (self.ones & other.zeros) == 0
 	}
 

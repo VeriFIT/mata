@@ -232,6 +232,13 @@ struct ActiveMove<'a> {
 	target: Target,
 }
 
+/// One child move as a cube, in the region of a binary complement being partitioned.
+#[derive(Clone, Copy)]
+struct ActiveCube {
+	cube: Cube,
+	target: Target,
+}
+
 /// The letters of the moves of a post.
 #[derive(Clone, Debug)]
 enum Letters {
@@ -1226,6 +1233,10 @@ impl Engine<'_> {
 			.iter()
 			.map(|&member| self.post(child, member))
 			.collect::<Result<Vec<Rc<Post>>, Limit>>()?;
+		if let Some(post) = self.cube_complement(node, child, &posts)? {
+			return Ok(post);
+		}
+
 		let labelled: Vec<Cow<'_, Post>> = posts.iter().map(|post| post.labelled()).collect();
 		let mut region: Vec<TapeLabel> = universes.into_iter().map(TapeLabel::Set).collect();
 		let active: Vec<ActiveMove> = labelled
@@ -1263,9 +1274,6 @@ impl Engine<'_> {
 		if self.budget.passed() {
 			return Ok(());
 		}
-		let Op::Complement(child) = self.exec.nodes[node].op else {
-			unreachable!("only complements partition concrete regions")
-		};
 
 		// Earlier tapes are already disjoint minterms of every active move, so they cannot split again.
 		if !active.is_empty() {
@@ -1308,17 +1316,123 @@ impl Engine<'_> {
 			}
 		}
 
-		let mut successors = Vec::with_capacity(active.len());
-		let mut accepting = true;
-		for active_move in active {
-			successors.push(active_move.target.state);
-			accepting &= !active_move.target.accepting;
-		}
-		self.subsumption
-			.minimize(&self.exec, &self.stores, child, &mut successors);
-		let state = self.stores[node].intern_set(&successors);
-		post.push_region(region, Target { state, accepting });
+		let target =
+			self.complement_target(node, active.iter().map(|active_move| active_move.target));
+		post.push_region(region, target);
 
 		Ok(())
+	}
+
+	/// The complement post by splitting cubes, where the complement is binary and the moves of its members are cubes.
+	fn cube_complement(
+		&mut self,
+		node: ExecId,
+		child: ExecId,
+		posts: &[Rc<Post>],
+	) -> Result<Option<Post>, Limit> {
+		let (Some(binary), Some(child_tapes)) = (&self.binary[node], &self.binary[child]) else {
+			return Ok(None);
+		};
+
+		let mut active = Vec::new();
+
+		for post in posts {
+			let Some(cubes) = post.encoded(child_tapes) else {
+				return Ok(None);
+			};
+
+			let moves = cubes.iter().zip(post.targets());
+			active.extend(moves.map(|(&cube, target)| ActiveCube { cube, target }));
+		}
+
+		let binary = binary.clone();
+		let start = self.stores[node].len();
+		let mut moves = Vec::new();
+		self.complement_cubes(node, Cube::default(), &active, start, &mut moves)?;
+		self.budget.add(self.stores[node].len() - start);
+
+		Ok(Some(Post::from_cubes(binary, moves)))
+	}
+
+	/// Splits `region` on the first tape that an active move fixes and it does not, as the label regions split their
+	/// tapes in order, and adds a move per part that no active move splits.
+	fn complement_cubes(
+		&mut self,
+		node: ExecId,
+		region: Cube,
+		active: &[ActiveCube],
+		start: usize,
+		moves: &mut Vec<(Cube, Target)>,
+	) -> Result<(), Limit> {
+		self.budget.step(self.stores[node].len() - start);
+		if self.budget.passed() {
+			return Ok(());
+		}
+
+		let fixed = active
+			.iter()
+			.fold(0, |fixed, active_cube| fixed | active_cube.cube.fixed());
+
+		let split = fixed & !region.fixed();
+
+		if split != 0 {
+			let bit = split & split.wrapping_neg();
+			let parts = [
+				Cube {
+					zeros: region.zeros | bit,
+					..region
+				},
+				Cube {
+					ones: region.ones | bit,
+					..region
+				},
+			];
+
+			for part in parts {
+				let next: Vec<ActiveCube> = active
+					.iter()
+					.filter(|active_cube| active_cube.cube.intersects(part))
+					.copied()
+					.collect();
+
+				deep(|| self.complement_cubes(node, part, &next, start, moves))?;
+				if self.budget.passed() {
+					break;
+				}
+			}
+
+			return Ok(());
+		}
+
+		let target =
+			self.complement_target(node, active.iter().map(|active_cube| active_cube.target));
+		moves.push((region, target));
+
+		Ok(())
+	}
+
+	/// The minimized set of the targets of the moves in a complement region, accepting if none of them accepts.
+	fn complement_target(
+		&mut self,
+		node: ExecId,
+		targets: impl ExactSizeIterator<Item = Target>,
+	) -> Target {
+		let Op::Complement(child) = self.exec.nodes[node].op else {
+			unreachable!("only complements partition concrete regions")
+		};
+
+		let mut successors = Vec::with_capacity(targets.len());
+		let mut accepting = true;
+		for target in targets {
+			successors.push(target.state);
+			accepting &= !target.accepting;
+		}
+
+		self.subsumption
+			.minimize(&self.exec, &self.stores, child, &mut successors);
+
+		let state = self.stores[node].intern_set(&successors);
+
+		Target { state, accepting }
 	}
 }
