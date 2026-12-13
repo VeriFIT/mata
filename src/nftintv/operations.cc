@@ -590,6 +590,12 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 
 	const size_t num_of_old_states{aut.num_of_states()};
 	std::vector<State> copied_from(num_of_old_states, Limits::max_state);
+	// A projected state merged into the one retained state of its closure, which has the same moves and finality.
+	std::vector<State> merged_into(num_of_old_states, Limits::max_state);
+	bool any_merged{false};
+	// Once a state is merged: how many states are merged into each state, and the states reached only by merges.
+	std::vector<size_t> num_of_merged_into{};
+	BoolVector reached_only_by_merges{};
 	std::vector<size_t> moves_begin(num_of_old_states, NO_INDEX);
 	std::vector<size_t> moves_end(num_of_old_states, NO_INDEX);
 	std::vector<internal::LabelledTarget> stored_moves{};
@@ -597,9 +603,13 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 	BoolVector reachable(num_of_old_states, false);
 	std::vector<State> worklist{};
 	auto mark_reachable = [&](const State state) {
-		if (state < num_of_old_states && is_original_useful(state) && !reachable[state]) {
-			reachable[state] = true;
-			worklist.push_back(state);
+		if (state < num_of_old_states && is_original_useful(state)) {
+			if (!reachable[state]) {
+				reachable[state] = true;
+				worklist.push_back(state);
+			} else if (any_merged) {
+				reached_only_by_merges[state] = false;
+			}
 		}
 	};
 	for (const State initial : aut.initial) { mark_reachable(initial); }
@@ -642,6 +652,23 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 			if (retained_states == 1) {
 				for (const State closure_state : closure_of_source) {
 					if (aut.final[closure_state] && can_be_final(source)) { source_final[source] = true; }
+				}
+				// As in nft::project_out(): merging instead of copying keeps the output linear, where a state with
+				//  n moves to projected states that all lead back to it would get n copies of its n moves.
+				if (source_final[source] == aut.final[retained_state] && !aut.delta[retained_state].empty()) {
+					if (!any_merged) {
+						any_merged = true;
+						num_of_merged_into.assign(num_of_old_states, 0);
+						reached_only_by_merges = BoolVector(num_of_old_states, false);
+					}
+					merged_into[source] = retained_state;
+					++num_of_merged_into[retained_state];
+					if (!reachable[retained_state]) {
+						reachable[retained_state] = true;
+						reached_only_by_merges[retained_state] = true;
+						worklist.push_back(retained_state);
+					}
+					continue;
 				}
 				copied_from[source] = retained_state;
 				for (const auto& entry : aut.delta[retained_state]) {
@@ -688,16 +715,45 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 		}
 	}
 
+	if (any_merged) {
+		// A state merged into a state that nothing else reaches or merges into is a copy of it: merging it would
+		//  save no state and no move.
+		any_merged = false;
+		for (State state{0}; state < num_of_old_states; ++state) {
+			const State retained_state{merged_into[state]};
+			if (retained_state == Limits::max_state) { continue; }
+			if (num_of_merged_into[retained_state] == 1 && reached_only_by_merges[retained_state]) {
+				merged_into[state] = Limits::max_state;
+				copied_from[state] = retained_state;
+				reachable[retained_state] = false;
+			} else {
+				reachable[state] = false;
+				any_merged = true;
+			}
+		}
+	}
+
 	std::vector<State> old_to_new(num_of_old_states, Limits::max_state);
 	size_t num_of_new_states{0};
 	for (State state{0}; state < num_of_old_states; ++state) {
 		if (reachable[state]) { old_to_new[state] = static_cast<State>(num_of_new_states++); }
 	}
+	// A merged state is numbered as the state it is merged into, so every move to it moves there instead.
+	if (any_merged) {
+		for (State state{0}; state < num_of_old_states; ++state) {
+			if (merged_into[state] != Limits::max_state) { old_to_new[state] = old_to_new[merged_into[state]]; }
+		}
+	}
 	Levels result_levels{aut.levels.num_of_levels, num_of_new_states};
 	utils::SparseSet<State> result_initial{};
 	utils::SparseSet<State> result_final{};
 	for (State state{0}; state < num_of_old_states; ++state) {
-		if (!reachable[state]) { continue; }
+		if (!reachable[state]) {
+			if (merged_into[state] != Limits::max_state && aut.initial.contains(state)) {
+				result_initial.insert(old_to_new[state]);
+			}
+			continue;
+		}
 		const State new_state{old_to_new[state]};
 		result_levels[new_state] = new_levels[aut.levels[state]];
 		if (aut.initial.contains(state)) { result_initial.insert(new_state); }
@@ -712,10 +768,17 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 	for (State source{0}; source < num_of_old_states; ++source) {
 		if (!reachable[source]) { continue; }
 		const State new_source{old_to_new[source]};
-		if (copied_from[source] != Limits::max_state) {
+		const State copied{copied_from[source]};
+		// Targets renumbered onto merged states may repeat or reorder, so such a post is built from its moves.
+		if (copied != Limits::max_state &&
+			(!any_merged || std::ranges::none_of(aut.delta[copied], [&](const auto& entry) {
+				return std::ranges::any_of(entry.targets, [&](const State target) {
+					return merged_into[target] != Limits::max_state;
+				});
+			}))) {
 			IntervalPost& post{result.delta.mutable_post(new_source)};
 			Targets targets{};
-			for (const auto& entry : aut.delta[copied_from[source]]) {
+			for (const auto& entry : aut.delta[copied]) {
 				targets.clear();
 				for (const State target : entry.targets) {
 					if (old_to_new[target] != Limits::max_state) { targets.push_back(old_to_new[target]); }
@@ -725,6 +788,18 @@ NftIntv project_out(const NftIntv& aut, const utils::OrdVector<Level>& levels_to
 			continue;
 		}
 		output_moves.clear();
+		if (copied != Limits::max_state) {
+			for (const auto& entry : aut.delta[copied]) {
+				for (const State target : entry.targets) {
+					const State new_target{old_to_new[target]};
+					if (new_target != Limits::max_state) {
+						output_moves.push_back({entry.interval().lo, entry.interval().hi, new_target});
+					}
+				}
+			}
+			result.delta.mutable_post(new_source) = internal::post_of(output_moves, buffers);
+			continue;
+		}
 		for (size_t move_index{moves_begin[source]}; move_index < moves_end[source]; ++move_index) {
 			const auto& move{stored_moves[move_index]};
 			const State new_target{old_to_new[move.target]};
