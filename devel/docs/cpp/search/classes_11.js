@@ -21,7 +21,7 @@ var searchData=
   ['successorcursor_3c_20p_2c_201_20_3e_18',['SuccessorCursor&lt; P, 1 &gt;',['../classmata_1_1posts_1_1SuccessorCursor_3_01P_00_011_01_4.html',1,'mata::posts']]],
   ['successorcursor_3c_20posttype_20_3e_19',['SuccessorCursor&lt; PostType &gt;',['../classmata_1_1posts_1_1SuccessorCursor.html',1,'mata::posts']]],
   ['successorcursor_3c_20statepost_20_3e_20',['SuccessorCursor&lt; StatePost &gt;',['../classmata_1_1posts_1_1SuccessorCursor.html',1,'mata::posts']]],
-  ['symbolnames_21',['SymbolNames',['../structmata_1_1OnTheFlyAlphabet_1_1SymbolNames.html',1,'mata::OnTheFlyAlphabet']]],
+  ['symbolnames_21',['SymbolNames',['../structmata_1_1OnTheFlyAlphabet_1_1SymbolNames.html',1,'OnTheFlyAlphabet::SymbolNames'],['../classmata_1_1ta_1_1detail_1_1SymbolNames.html',1,'SymbolNames']]],
   ['symbolpost_22',['SymbolPost',['../classmata_1_1SymbolPost.html',1,'mata']]],
   ['symboltransitiontraits_23',['SymbolTransitionTraits',['../structmata_1_1posts_1_1SymbolTransitionTraits.html',1,'mata::posts']]],
   ['synchronizationproperties_24',['SynchronizationProperties',['../classSynchronizationProperties.html',1,'']]],
