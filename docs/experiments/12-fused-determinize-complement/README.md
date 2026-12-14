@@ -8,6 +8,8 @@ related: ["#802", "#726"]
 tags: [nfa, complement, determinization, four-russians]
 ---
 
+# EXP-12: Fused NFA complement through a hand-rolled classical determinization
+
 ## Question
 
 Can a fused subset construction (`determinize_complement()`, finality inverted at macrostate creation and missing
@@ -16,19 +18,28 @@ symbols routed to one accepting sink) replace the `determinize().trim().compleme
 
 ## What was tried
 
-[`candidate.patch`](candidate.patch) adds `determinize_complement()` to `src/nfa/complement.cc` and calls it from
-`complement_classical()` for nondeterministic input. The construction replicates the merge-loop idiom of
-`get_word_from_complement()`: `SynchronizedExistentialSymbolPostIterator` over the macrostate's posts merged with the
-sorted `symbols`, `std::unordered_map<StateSet, State>` for discovered subsets, finality assigned at discovery
-(accepting iff the subset contains no original final state), and one lazily created accepting sink for symbols of
-`symbols` without a transition. Symbols outside `symbols` are dropped, matching `determinize()` restricted to
-`symbols`.
+[`candidate.patch`](candidate.patch) (`git format-patch` against the recorded base) adds `determinize_complement()`
+to `src/nfa/complement.cc` and calls it from `complement_classical()` for nondeterministic input. The construction
+replicates the merge-loop idiom of `get_word_from_complement()`: `SynchronizedExistentialSymbolPostIterator` over the
+macrostate's posts merged with the sorted `symbols`, `std::unordered_map<StateSet, State>` for discovered subsets,
+finality assigned at discovery (accepting iff the subset contains no original final state), and one lazily created
+accepting sink for symbols of `symbols` without a transition. Symbols outside `symbols` are dropped, matching
+`determinize()` restricted to `symbols`. A final pass then reproduces the sizes of the trimmed pipeline: it computes
+co-accessibility of the non-final macrostates, collapses the dead macrostates into the sink and renumbers the rest
+in one pass (the `"collapse"` behaviour of #802 item 3, always on).
 
-The patch was originally intended to also carry the dead-region collapse policy and the rvalue DFA overload of
-#802 item 2; those were left out to isolate the fusion itself. The correctness of the fused construction was verified
-before reverting: the full Release test suite passed (700/702, 2 skipped, 6,181,234 assertions, ~133 s), including
-the filtered `mata::nfa::complement*` (127 assertions) and `mata::nfa differential*` (1,429,234 assertions) cases.
-The revert decision is purely about performance.
+Left out of #802 to isolate the fusion itself: the selectable `"keep"`/`"collapse"` policy through the
+`ParameterMap` (item 3) and sharing the merge loop with `get_word_from_complement()` (item 2). The rvalue DFA
+overload of item 1 was already on the base. The correctness of the fused construction was verified before
+reverting: the full Release test suite passed (700/702, 2 skipped, 6,181,234 assertions, ~133 s), including the
+filtered `mata::nfa::complement*` (127 assertions) and `mata::nfa differential*` (1,429,234 assertions) cases. The
+revert decision is purely about performance.
+
+The patch is the measured candidate, recovered from the jj operation log: its `src/nfa/complement.cc` (blob
+`2abba9f51a39`) is the snapshot of the candidate checkout taken after the last edit, and the file stayed unchanged
+until the revert, through the library build, the test run and the A/B. It builds at the recorded base with
+`just cpp build-lib release`. The first version of this record archived an earlier draft from the same checkout,
+which did not compile.
 
 ## Method
 
