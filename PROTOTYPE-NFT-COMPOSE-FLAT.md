@@ -10,6 +10,11 @@ target) in CSR form, one offset table and three parallel arrays, with conversion
 it with the sequence ε-filter; and `identity()`, `project_output()` and `apply()` for the image of an NFA. The tests
 are in `tests/nft/nft-flat.cc`.
 
+For a like-for-like comparison with `nfa::intersection`, `compose()` takes `ComposeOptions{.trim = false}` (the result
+then holds every reachable product state, as mata's intersection does), returns an empty result at once when an
+operand has no initial or final state (as `nfa::intersection` does), and does no work proportional to the operands
+before exploring. `identity()` marks its arcs `ArcOrder::Both`, so composing identities sorts nothing.
+
 Nothing else in mata calls this code: `nft::compose()` and `Nft::apply()` are unchanged. The experiment measures how
 fast composition and application can be when the operands and the result are flat, against OpenFST, mata, and mata
 with the ε-filter prototype.
@@ -27,4 +32,5 @@ export MATA_SRC=<path to this checkout>
 ./reproduce.sh build
 ./reproduce.sh bench    # transducer timings -> work/run/flat_summary.txt
 ./reproduce.sh nfa      # NFA intersection timings -> work/run/nfa_flat_summary.txt
+./reproduce.sh apples   # like-for-like NFA intersection -> work/run/nfa_apples_summary.txt
 ```
