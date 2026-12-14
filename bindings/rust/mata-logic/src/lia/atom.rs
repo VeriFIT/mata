@@ -58,7 +58,7 @@ pub(crate) const MAX_ATOM_VARS: usize = 16;
 const MIN_WINDOW_WEIGHT: u128 = 1024;
 
 /// How an atom compares the sum of `a_i * x_i` with its constant.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Relation {
 	Eq,
 	Ne,
@@ -68,7 +68,7 @@ pub(crate) enum Relation {
 }
 
 /// A modulus of a congruence, at least 2.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Modulus(i128);
 
 impl Modulus {

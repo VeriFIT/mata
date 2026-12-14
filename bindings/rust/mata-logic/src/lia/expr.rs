@@ -815,7 +815,7 @@ impl Nodes {
 	}
 
 	/// The node equal to `node`, if there is one.
-	fn find(&self, node: &Node) -> Option<NodeId> {
+	pub(crate) fn find(&self, node: &Node) -> Option<NodeId> {
 		let hash = FxBuildHasher.hash_one(node);
 
 		self.interned

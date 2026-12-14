@@ -2231,6 +2231,129 @@ fn implied_blocks() -> Result<(), Error> {
 	Ok(())
 }
 
+/// `exists x_1 .. x_n. forall f. x_1 > f or .. or x_n > f or (x_1 != f and ..
+/// and x_n != f)`, false at the largest `x_i`.
+fn above_or_apart(lia: &mut Lia, n: usize) -> Result<Expr, Error> {
+	let xs: Vec<IntVar> = (0..n).map(|index| lia.int(format!("x{index}"))).collect();
+	let f = lia.int("f");
+
+	let mut parts = xs
+		.iter()
+		.map(|&x| lia.compare(x, Cmp::Gt, f))
+		.collect::<Result<Vec<Expr>, Error>>()?;
+
+	let apart = xs
+		.iter()
+		.map(|&x| lia.compare(x, Cmp::Ne, f))
+		.collect::<Result<Vec<Expr>, Error>>()?;
+
+	parts.push(lia.and(apart)?);
+	let claim = lia.or(parts)?;
+	let every = lia.forall([f], claim)?;
+
+	lia.exists(xs, every)
+}
+
+#[test]
+fn interchangeable() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let none = above_or_apart(&mut lia, 8)?;
+	assert_eq!(
+		lia.check(none, &Options::new().max_states(1000))?,
+		Answer::Unsat
+	);
+
+	let xs: Vec<IntVar> = (0..4).map(|index| lia.int(format!("y{index}"))).collect();
+	let sum = xs.iter().fold(IntTerm::from(0), |sum, &x| sum + x);
+
+	let mut conjuncts = vec![lia.compare(sum, Cmp::Eq, 10)?];
+
+	for (index, &x) in xs.iter().enumerate() {
+		conjuncts.push(lia.compare(x, Cmp::Ge, 1)?);
+		for &other in &xs[index + 1..] {
+			conjuncts.push(lia.compare(x, Cmp::Ne, other)?);
+		}
+	}
+
+	let distinct = lia.and(conjuncts)?;
+	let found = model(lia.check(distinct, &Options::new())?);
+	let mut values: Vec<i128> = xs
+		.iter()
+		.map(|&x| found.get(x).expect("a free variable"))
+		.collect();
+
+	values.sort_unstable();
+	assert_eq!(values, [1, 2, 3, 4], "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn same_shapes() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let y = lia.int("y");
+	let x_low = lia.compare(x, Cmp::Ge, 1)?;
+	let y_high = lia.compare(y, Cmp::Le, 1)?;
+	let x_apart = lia.compare(x, Cmp::Ne, 1)?;
+	let y_apart = lia.compare(y, Cmp::Ne, 1)?;
+	let all = lia.and([x_low, y_high, x_apart, y_apart])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(x_value >= 2 && y_value <= 0, "{found}");
+
+	let above = lia.compare(x, Cmp::Gt, y)?;
+	let below = lia.compare(y, Cmp::Gt, x)?;
+	for side in [above, below] {
+		assert!(matches!(lia.check(side, &Options::new())?, Answer::Sat(_)));
+	}
+
+	Ok(())
+}
+
+/// `z <= 0 and x + y = 0 and (x >= 1 or y >= 1) and (x >= 1 or z >= 5)`, so
+/// `x >= 1 > y`.
+#[test]
+fn early_parent() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let y = lia.int("y");
+	let z = lia.int("z");
+	let x_low = lia.compare(x, Cmp::Ge, 1)?;
+	let y_low = lia.compare(y, Cmp::Ge, 1)?;
+	let z_low = lia.compare(z, Cmp::Ge, 5)?;
+	let z_high = lia.compare(z, Cmp::Le, 0)?;
+	let opposite = lia.compare(x + y, Cmp::Eq, 0)?;
+	let either = lia.or([x_low, y_low])?;
+	let other = lia.or([x_low, z_low])?;
+	let all = lia.and([z_high, opposite, either, other])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(x_value >= 1 && y_value == -x_value, "{found}");
+
+	Ok(())
+}
+
+/// `x + y = 0 and forall x. x != y or x + y >= 2`, so `y >= 1`, with `x` both
+/// free and bound.
+#[test]
+fn swapped_binders() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let y = lia.int("y");
+	let x = lia.int("x");
+	let opposite = lia.compare(x + y, Cmp::Eq, 0)?;
+	let apart = lia.compare(x, Cmp::Ne, y)?;
+	let large = lia.compare(x + y, Cmp::Ge, 2)?;
+	let either = lia.or([apart, large])?;
+	let every = lia.forall([x], either)?;
+	let both = lia.and([opposite, every])?;
+	let found = model(lia.check(both, &Options::new())?);
+	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(y_value >= 1 && x_value == -y_value, "{found}");
+
+	Ok(())
+}
+
 #[test]
 fn random_implied_conjuncts() -> Result<(), Error> {
 	let kinds = Kinds {
@@ -2495,9 +2618,15 @@ impl Tree {
 	/// `rename(v)`. Coefficients of variables renamed to the same one add up.
 	fn renamed(&self, rename: &impl Fn(usize) -> usize) -> Tree {
 		let moved = |coefficients: &[i128]| {
-			let mut moved = vec![0; VARS];
+			let mut moved = vec![0; coefficients.len()];
+
 			for (var, &a) in coefficients.iter().enumerate() {
-				moved[rename(var)] += a;
+				let target = rename(var);
+				if target >= moved.len() {
+					moved.resize(target + 1, 0);
+				}
+
+				moved[target] += a;
 			}
 
 			moved
@@ -3708,6 +3837,54 @@ fn random_series_blocks() -> Result<(), Error> {
 #[ignore = "needs z3 on PATH"]
 fn random_series_blocks_against_z3() -> Result<(), Error> {
 	against_z3(23, series_block)
+}
+
+/// A random formula joined by `and` or `or` with its copies under the
+/// permutations of x0 and x1, or of x0, x1 and x2, which are then
+/// interchangeable.
+fn symmetric(rng: &mut StdRng) -> Tree {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+		bools: true,
+	};
+	let tree = Tree::random(rng, 2, START, kinds);
+
+	let permutations: &[[usize; FREE]] = if rng.random_bool(0.5) {
+		&[[0, 1, 2], [1, 0, 2]]
+	} else {
+		&[
+			[0, 1, 2],
+			[1, 0, 2],
+			[0, 2, 1],
+			[2, 1, 0],
+			[1, 2, 0],
+			[2, 0, 1],
+		]
+	};
+
+	let copies = permutations
+		.iter()
+		.map(|permutation| tree.renamed(&|var| permutation.get(var).copied().unwrap_or(var)))
+		.collect();
+
+	if rng.random_bool(0.5) {
+		Tree::And(copies)
+	} else {
+		Tree::Or(copies)
+	}
+}
+
+#[test]
+fn random_symmetric() -> Result<(), Error> {
+	against_enumeration(24, 60, symmetric)
+}
+
+/// Random formulas whose free Ints are interchangeable against z3 on `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_symmetric_against_z3() -> Result<(), Error> {
+	against_z3(25, symmetric)
 }
 
 /// Random formulas with Bool variables and unbounded quantifiers against z3 on

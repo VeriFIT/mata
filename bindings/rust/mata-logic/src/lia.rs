@@ -80,6 +80,7 @@
 //! ```text
 //! check(phi):
 //!   place the definitions of the divisions; open the top existentials
+//!   add x_1 <= ... <= x_k for each class of interchangeable top Ints
 //!   search(top conjuncts)
 //!
 //! search(C):                        splits on a list, not on the call stack
@@ -148,6 +149,7 @@ mod expr;
 mod linear;
 mod simplex;
 mod simplify;
+mod symmetry;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -814,6 +816,7 @@ impl Lia {
 		// call stack.
 		let mut path: Vec<Split> = Vec::new();
 		let mut query = conjuncts.to_vec();
+		query.extend(symmetry::chains(&mut self.nodes, conjuncts, vars));
 
 		let (mut values, recipes) = loop {
 			let Simplified { conjuncts, recipes } = simplify::top(&mut self.nodes, &query, vars);
