@@ -733,7 +733,12 @@ impl Lia {
 
 	/// `node` with the definitions of its divisions placed, if not too deep then.
 	fn placed(&mut self, node: NodeId) -> Result<NodeId, Error> {
+		let node = self
+			.divisions
+			.multiples(&mut self.logic, &mut self.nodes, node)?;
+
 		let node = self.divisions.place(&mut self.nodes, node);
+
 		self.shallow(node)
 	}
 

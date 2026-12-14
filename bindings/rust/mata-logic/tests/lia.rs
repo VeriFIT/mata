@@ -469,6 +469,57 @@ fn divisions() -> Result<(), Error> {
 }
 
 #[test]
+fn divisor_multiples() -> Result<(), Error> {
+	for divisor in [-4_i128, 2, 8] {
+		for factor in [1_i128, -3] {
+			let mut lia = Lia::new();
+			let x = lia.int("x");
+			let multiple = factor * divisor.abs();
+
+			for value in -9_i128..=9 {
+				let dividend = 2 * value + 1;
+				let expected = multiple * dividend.div_euclid(divisor);
+				let pinned = lia.compare(x, Cmp::Eq, value)?;
+				let quotient = lia.div_euclid(2 * x + 1, divisor)?;
+				let term = multiple * quotient.clone();
+				let equal = lia.compare(term.clone(), Cmp::Eq, expected)?;
+				let below = lia.compare(term.clone(), Cmp::Le, expected)?;
+				let right = lia.and([pinned, equal, below])?;
+				let differs = lia.compare(term, Cmp::Ne, expected)?;
+				let wrong = lia.and([pinned, differs])?;
+				assert!(matches!(lia.check(right, &Options::new())?, Answer::Sat(_)));
+				assert_eq!(
+					lia.check(wrong, &Options::new())?,
+					Answer::Unsat,
+					"{multiple} * ({dividend} div {divisor})"
+				);
+
+				let plain = lia.compare(quotient, Cmp::Ne, dividend.div_euclid(divisor))?;
+				let plain = lia.and([pinned, plain])?;
+				assert_eq!(lia.check(plain, &Options::new())?, Answer::Unsat);
+			}
+		}
+	}
+
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let quotient = lia.div_euclid(x, 8)?;
+	let remainder = lia.rem_euclid(x, 8)?;
+	let multiple = lia.compare(8 * quotient, Cmp::Eq, 16)?;
+	let rest = lia.compare(remainder, Cmp::Eq, 3)?;
+	let both = lia.and([multiple, rest])?;
+	assert_eq!(model(lia.check(both, &Options::new())?).get(x), Some(19));
+
+	let word = 1_i128 << 32;
+	let quotient = lia.div_euclid(x, word)?;
+	let remainder = lia.rem_euclid(x, word)?;
+	let split = lia.compare(word * quotient, Cmp::Eq, x - remainder)?;
+	assert_eq!(lia.counterexample(split, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
 fn divisions_under_quantifiers() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");

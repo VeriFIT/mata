@@ -13,16 +13,22 @@
 //!
 //! - If `n` divides every coefficient of `t`, the term is exact and no variable
 //!   is made.
-//! - `r = c` or `r != c` with only `r` made is placed as `t = c (mod n)` or its
+//! - A definition leaves out a quotient that the formula does not read.
+//! - `r = c` or `r != c` with `q` not read is placed as `t = c (mod n)` or its
 //!   negation, false or true for `c` outside `0..n`.
+//!
+//! Before that, [`multiples`](Divisions::multiples) rewrites `c*q` as
+//! `c/n * (t - r)` when `n` is a power of two that divides the coefficient of
+//! every read of `q`. The congruence of `r` has about `log n` states, and the
+//! bounds of `q` it replaces have carries up to `n`.
 
 use std::collections::BTreeSet;
 
 use itertools::Itertools;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
-use super::atom::{Modulus, Relation};
+use super::atom::{Atom, Modulus, Relation};
 use super::expr::{Node, NodeId, Nodes, Quantifier};
 use super::linear::Linear;
 use crate::{Error, Logic, Var};
@@ -67,6 +73,18 @@ impl Parts {
 		}
 	}
 
+	/// The parts without the quotient if `read` does not hold it. The remainder
+	/// alone has a definition whenever both parts have one.
+	fn read(self, read: &FxHashSet<Var>) -> Parts {
+		match self {
+			Parts::Both {
+				remainder,
+				quotient,
+			} if !read.contains(&quotient) => Parts::Remainder(remainder),
+			parts => parts,
+		}
+	}
+
 	/// The parts with `var` for the part that is missing.
 	fn completed(self, var: Var) -> Parts {
 		match self {
@@ -101,6 +119,15 @@ struct Division {
 	/// The absolute value of the divisor, at least 2.
 	size: i128,
 	parts: Parts,
+}
+
+impl Division {
+	/// Whether [`multiples`](Divisions::multiples) may replace the quotient. Its
+	/// bounds have carries up to `n`, and for `n` a power of two the congruence
+	/// of the remainder has about `log n` states.
+	fn replaceable(&self) -> bool {
+		self.size.cast_unsigned().is_power_of_two() && self.parts.get(Part::Quotient).is_some()
+	}
 }
 
 /// The divisions of a solver.
@@ -173,6 +200,7 @@ impl Divisions {
 			return root;
 		}
 
+		let read = self.read(nodes, root);
 		let mut placed: FxHashMap<NodeId, Placed> = FxHashMap::default();
 
 		for id in nodes.post_order(root) {
@@ -185,7 +213,7 @@ impl Divisions {
 
 			let node = match &nodes[id] {
 				Node::Atom(_) => {
-					let node = self.direct(nodes, id).unwrap_or(id);
+					let node = self.direct(nodes, id, &read).unwrap_or(id);
 					if let Node::Atom(atom) = &nodes[node] {
 						reads.extend(self.read_by(atom.vars()));
 					}
@@ -200,7 +228,7 @@ impl Divisions {
 					let vars = vars.to_vec();
 					let bound = self.bind(&vars, &mut reads);
 
-					self.quantifier(nodes, quantifier, vars, rewritten[0], &bound)
+					self.quantifier(nodes, quantifier, vars, rewritten[0], &bound, &read)
 				}
 				_ if rewritten == children => id,
 				_ => nodes.with_children(id, &rewritten),
@@ -211,11 +239,148 @@ impl Divisions {
 
 		let top = &placed[&root];
 
-		self.quantifier(nodes, Quantifier::Exists, Vec::new(), top.node, &top.reads)
+		self.quantifier(
+			nodes,
+			Quantifier::Exists,
+			Vec::new(),
+			top.node,
+			&top.reads,
+			&read,
+		)
 	}
 
-	/// Atom `id` as a congruence if it compares a lone remainder with a constant.
-	fn direct(&self, nodes: &mut Nodes, id: NodeId) -> Option<NodeId> {
+	/// `root` with `c*q` as `c/n * (t - r)` for each quotient `q = t div n` that
+	/// it reads only so, with `n` a power of two and `r = t mod n`. An atom that
+	/// would overflow keeps `q`.
+	pub(crate) fn multiples(
+		&mut self,
+		logic: &mut Logic,
+		nodes: &mut Nodes,
+		root: NodeId,
+	) -> Result<NodeId, Error> {
+		if !self.entries.iter().any(Division::replaceable) {
+			return Ok(root);
+		}
+
+		let order = nodes.post_order(root);
+		let quotients = self.only_multiples(nodes, &order);
+
+		if quotients.is_empty() {
+			return Ok(root);
+		}
+
+		// Each quotient as `(t - r) / n`.
+		let mut replaced: FxHashMap<Var, (Linear, i128)> = FxHashMap::default();
+
+		for (var, id) in quotients {
+			let dividend = self.entries[id].dividend.clone();
+			let size = self.entries[id].size;
+			let remainder = self.term(logic, nodes, dividend.clone(), size, Part::Remainder)?;
+			let difference = remainder
+				.checked_mul(-1)
+				.and_then(|minus| dividend.checked_add(&minus))
+				.expect("the dividend does not read its remainder");
+
+			replaced.insert(var, (difference, size));
+		}
+
+		let mut rewritten: FxHashMap<NodeId, NodeId> = FxHashMap::default();
+
+		for id in order {
+			let children: Vec<NodeId> = nodes
+				.children(id)
+				.iter()
+				.map(|child| rewritten[child])
+				.collect();
+
+			let node = match &nodes[id] {
+				Node::Atom(atom) => {
+					let relation = atom.relation();
+					let linear = atom
+						.terms()
+						.filter(|(var, _)| replaced.contains_key(var))
+						.try_fold(atom.linear(), |mut linear, (var, coefficient)| {
+							let (difference, size) = &replaced[&var];
+							linear.terms.remove(&var);
+
+							linear.checked_add(&difference.clone().checked_mul(coefficient / size)?)
+						});
+
+					linear
+						.and_then(|linear| nodes.atom(&linear, relation))
+						.unwrap_or(id)
+				}
+				_ if children == nodes.children(id) => id,
+				_ => nodes.with_children(id, &children),
+			};
+
+			rewritten.insert(id, node);
+		}
+
+		Ok(rewritten[&root])
+	}
+
+	/// The [replaceable](Division::replaceable) quotients that the atoms of
+	/// `order` read only in multiples of the divisor, and no dividend reads.
+	fn only_multiples(&self, nodes: &Nodes, order: &[NodeId]) -> Vec<(Var, DivisionId)> {
+		let atoms: Vec<&Atom> = order
+			.iter()
+			.filter_map(|&id| match &nodes[id] {
+				Node::Atom(atom) => Some(atom),
+				_ => None,
+			})
+			.collect();
+
+		let read: BTreeSet<Var> = atoms.iter().flat_map(|atom| atom.vars()).collect();
+
+		read.into_iter()
+			.filter_map(|var| Some((var, *self.by_var.get(&var)?)))
+			.filter(|&(var, id)| {
+				let division = &self.entries[id];
+
+				division.replaceable()
+					&& division.parts.get(Part::Quotient) == Some(var)
+					&& atoms
+						.iter()
+						.all(|atom| atom.coefficient(var) % division.size == 0)
+					&& self
+						.entries
+						.iter()
+						.all(|other| !other.dividend.terms.contains_key(&var))
+			})
+			.collect()
+	}
+
+	/// The variables that the atoms under `root` read, also through the
+	/// dividends of divisions.
+	fn read(&self, nodes: &Nodes, root: NodeId) -> FxHashSet<Var> {
+		let mut read = FxHashSet::default();
+		let mut todo: Vec<Var> = nodes
+			.post_order(root)
+			.into_iter()
+			.filter_map(|id| match &nodes[id] {
+				Node::Atom(atom) => Some(atom.vars().collect::<Vec<_>>()),
+				_ => None,
+			})
+			.flatten()
+			.collect();
+
+		while let Some(var) = todo.pop() {
+			if !read.insert(var) {
+				continue;
+			}
+
+			if let Some(&id) = self.by_var.get(&var) {
+				todo.extend(self.entries[id].dividend.terms.keys().copied());
+			}
+		}
+
+		read
+	}
+
+	/// Atom `id` as a congruence if it compares a lone remainder with a constant
+	/// and `read` does not hold the quotient.
+	fn direct(&self, nodes: &mut Nodes, id: NodeId, read: &FxHashSet<Var>) -> Option<NodeId> {
 		let Node::Atom(atom) = &nodes[id] else {
 			return None;
 		};
@@ -232,7 +397,7 @@ impl Divisions {
 
 		let value = atom.constant();
 		let division = &self.entries[*self.by_var.get(&var)?];
-		let Parts::Remainder(_) = division.parts else {
+		let Parts::Remainder(_) = division.parts.read(read) else {
 			return None;
 		};
 
@@ -305,15 +470,24 @@ impl Divisions {
 		mut vars: Vec<Var>,
 		body: NodeId,
 		bound: &BTreeSet<DivisionId>,
+		read: &FxHashSet<Var>,
 	) -> NodeId {
-		let definitions: Vec<NodeId> = bound.iter().map(|&id| self.definition(nodes, id)).collect();
+		let definitions: Vec<NodeId> = bound
+			.iter()
+			.map(|&id| self.definition(nodes, id, read))
+			.collect();
+
 		let definition = nodes.and(definitions);
 		let body = match quantifier {
 			Quantifier::Exists => nodes.and([definition, body]),
 			Quantifier::Forall => nodes.implies(definition, body),
 		};
 
-		vars.extend(bound.iter().flat_map(|&id| self.entries[id].parts.vars()));
+		vars.extend(
+			bound
+				.iter()
+				.flat_map(|&id| self.entries[id].parts.read(read).vars()),
+		);
 		vars.sort_unstable();
 
 		nodes.quantifier(quantifier, vars.into(), body)
@@ -366,10 +540,11 @@ impl Divisions {
 		Ok(var)
 	}
 
-	fn definition(&self, nodes: &mut Nodes, id: DivisionId) -> NodeId {
+	fn definition(&self, nodes: &mut Nodes, id: DivisionId, read: &FxHashSet<Var>) -> NodeId {
 		let division = &self.entries[id];
+		let parts = division.parts.read(read);
 
-		definition(nodes, &division.dividend, division.size, division.parts)
+		definition(nodes, &division.dividend, division.size, parts)
 			.expect("checked when its variable was made")
 	}
 }
