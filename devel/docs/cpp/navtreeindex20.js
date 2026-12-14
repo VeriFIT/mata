@@ -1,5 +1,13 @@
 var NAVTREEINDEX20 =
 {
+"cli.html#why-rust":[7,7],
+"closed-set_8hh.html":[15,0,1,0,8,3],
+"closed-set_8hh_source.html":[15,0,1,0,8,3],
+"compiler_8hh.html":[15,0,1,0,8,4],
+"compiler_8hh.html#aecec2963eb7e65e342f9d3734c4a97f6":[15,0,1,0,8,4,0],
+"compiler_8hh_source.html":[15,0,1,0,8,4],
+"composition-fast_8hh.html":[15,0,2,3,0],
+"composition-fast_8hh.html#a487775137fcb2927ec8fba37afc8e9f2":[15,0,2,3,0,11],
 "composition-fast_8hh.html#a542af1dc737b02ecd70fcd830369ad8f":[15,0,2,3,0,9],
 "composition-fast_8hh.html#a7279bb1150d814a53a3095aef869d32b":[15,0,2,3,0,12],
 "composition-fast_8hh.html#a79e3170b2f58647385d447e6d2219eda":[15,0,2,3,0,7],
@@ -241,13 +249,5 @@ var NAVTREEINDEX20 =
 "namespacemata.html#a3a9fe3faca78c5595e268f9d636001ad":[12,0,0,46],
 "namespacemata.html#a447b9ce8ae792f9d33ded5b9bce3d201":[12,0,0,49],
 "namespacemata.html#a45e155d603801cfac80a28df4a181ed1":[12,0,0,77],
-"namespacemata.html#a480439b247abde10cc6ff7082f67a792":[12,0,0,47],
-"namespacemata.html#a4da1dc4063c3a7abe947f2b86920b4cc":[12,0,0,68],
-"namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4":[12,0,0,56],
-"namespacemata.html#a51e6ae3f0697762cc093eba1e6b73983":[12,0,0,62],
-"namespacemata.html#a5bda81a831f5c251887389b284acf64e":[12,0,0,52],
-"namespacemata.html#a7ab819e148ca173289b95c321befc27e":[12,0,0,81],
-"namespacemata.html#a7bc29ef86c92eec2d3d6cc26dd6b19f5":[12,0,0,48],
-"namespacemata.html#a7fe48f2f7fb05de852190003ac808e80":[12,0,0,53],
-"namespacemata.html#a80df479a6368a9ae1edd6b64fd62a70a":[12,0,0,54]
+"namespacemata.html#a480439b247abde10cc6ff7082f67a792":[12,0,0,47]
 };

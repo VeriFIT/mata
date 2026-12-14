@@ -1,5 +1,13 @@
 var NAVTREEINDEX14 =
 {
+"classmata_1_1posts_1_1DeltaBase.html#a98378bd065be1a522064ef752077e9ae":[14,0,0,1,7,84],
+"classmata_1_1posts_1_1DeltaBase.html#a9a034b7de9f0d0d1be1f1d205f6d7355":[12,0,0,1,7,43],
+"classmata_1_1posts_1_1DeltaBase.html#a9a034b7de9f0d0d1be1f1d205f6d7355":[14,0,0,1,7,43],
+"classmata_1_1posts_1_1DeltaBase.html#aa85bc3d666c86b2dd6d245f4d8e2d72f":[12,0,0,1,7,50],
+"classmata_1_1posts_1_1DeltaBase.html#aa85bc3d666c86b2dd6d245f4d8e2d72f":[14,0,0,1,7,50],
+"classmata_1_1posts_1_1DeltaBase.html#aa92ec859226ccec935c761a1065dfae7":[12,0,0,1,7,34],
+"classmata_1_1posts_1_1DeltaBase.html#aa92ec859226ccec935c761a1065dfae7":[14,0,0,1,7,34],
+"classmata_1_1posts_1_1DeltaBase.html#aaa24e13cfd85c7efcb3b37f8718d162d":[12,0,0,1,7,60],
 "classmata_1_1posts_1_1DeltaBase.html#aaa24e13cfd85c7efcb3b37f8718d162d":[14,0,0,1,7,60],
 "classmata_1_1posts_1_1DeltaBase.html#aaa6c80b49ed3dc6b57b414e80d5c3f0a":[12,0,0,1,7,92],
 "classmata_1_1posts_1_1DeltaBase.html#aaa6c80b49ed3dc6b57b414e80d5c3f0a":[14,0,0,1,7,92],
@@ -241,13 +249,5 @@ var NAVTREEINDEX14 =
 "classmata_1_1posts_1_1Post.html#a04940c16b5845c6ef8a7a35d2b211da6":[14,0,0,1,11,87],
 "classmata_1_1posts_1_1Post.html#a058bda4957df6a97b1ea6c9fd783f672":[12,0,0,1,11,88],
 "classmata_1_1posts_1_1Post.html#a058bda4957df6a97b1ea6c9fd783f672":[14,0,0,1,11,88],
-"classmata_1_1posts_1_1Post.html#a0602a8434bb0da58c2fadd232d1b4cb0":[12,0,0,1,11,37],
-"classmata_1_1posts_1_1Post.html#a0602a8434bb0da58c2fadd232d1b4cb0":[14,0,0,1,11,37],
-"classmata_1_1posts_1_1Post.html#a09bc94f737ff9d577bf33031fa9e7d30":[12,0,0,1,11,82],
-"classmata_1_1posts_1_1Post.html#a09bc94f737ff9d577bf33031fa9e7d30":[14,0,0,1,11,82],
-"classmata_1_1posts_1_1Post.html#a141abb735cd4a5a9c55326b30bf419ca":[12,0,0,1,11,48],
-"classmata_1_1posts_1_1Post.html#a141abb735cd4a5a9c55326b30bf419ca":[14,0,0,1,11,48],
-"classmata_1_1posts_1_1Post.html#a1501dcf5960c9ec6b95fb00d4a46b095":[12,0,0,1,11,43],
-"classmata_1_1posts_1_1Post.html#a1501dcf5960c9ec6b95fb00d4a46b095":[14,0,0,1,11,43],
-"classmata_1_1posts_1_1Post.html#a15d8348248795b4d2148859119f8849a":[12,0,0,1,11,104]
+"classmata_1_1posts_1_1Post.html#a0602a8434bb0da58c2fadd232d1b4cb0":[12,0,0,1,11,37]
 };

@@ -1,5 +1,13 @@
 var NAVTREEINDEX22 =
 {
+"namespacemata_1_1nfa_1_1builder.html#a798a77240309d58f3f51f970f0d18d11":[12,0,0,3,1,4],
+"namespacemata_1_1nfa_1_1builder.html#a7c5dd8240fb96e74a4f576b0665f6afa":[12,0,0,3,1,6],
+"namespacemata_1_1nfa_1_1builder.html#a9387fd9908830e8907480fc8862c258d":[12,0,0,3,1,9],
+"namespacemata_1_1nfa_1_1builder.html#a9bce30d811ba5da85186220df394c8f9":[12,0,0,3,1,8],
+"namespacemata_1_1nfa_1_1builder.html#abd0d6b550be77467afcf87ea971e883e":[12,0,0,3,1,11],
+"namespacemata_1_1nfa_1_1builder.html#acf4a06049eb72fa92ba5019dbf981739":[12,0,0,3,1,15],
+"namespacemata_1_1nfa_1_1builder.html#aff2a65d46e7ea415b184ce938903e10d":[12,0,0,3,1,14],
+"namespacemata_1_1nfa_1_1internal.html":[12,0,0,3,3],
 "namespacemata_1_1nfa_1_1internal.html#a04f62701790bad38cba7ee8da26c7083":[12,0,0,3,3,6],
 "namespacemata_1_1nfa_1_1internal.html#abbe1a0fda96302fb2f50b2df59289c55":[12,0,0,3,3,4],
 "namespacemata_1_1nfa_1_1internal.html#abda20f0a9265e57fc99eac374ad1daef":[12,0,0,3,3,3],
@@ -241,13 +249,5 @@ var NAVTREEINDEX22 =
 "namespacemata_1_1nft_1_1algorithms.html#a250051d3fa19df611c9ae64297c46664":[12,0,0,5,0,7],
 "namespacemata_1_1nft_1_1algorithms.html#a2da1a15739d5454e590c41bfb9560015":[12,0,0,5,0,2],
 "namespacemata_1_1nft_1_1algorithms.html#a32d064886e377a191b4b1b7845fba52e":[12,0,0,5,0,16],
-"namespacemata_1_1nft_1_1algorithms.html#a34943c219e78c992d959bce4ed9dd778":[12,0,0,5,0,17],
-"namespacemata_1_1nft_1_1algorithms.html#a3e2ac599e61d5f746ef7ac9e8de8d88d":[12,0,0,5,0,12],
-"namespacemata_1_1nft_1_1algorithms.html#a65db82aae9c3e3e8a817adbdd7d3f575":[12,0,0,5,0,11],
-"namespacemata_1_1nft_1_1algorithms.html#a66c4f8dc2ef63d77a52b5571baf0e1e1":[12,0,0,5,0,9],
-"namespacemata_1_1nft_1_1algorithms.html#a6b2910a6dd0041ab511194e86be10eff":[12,0,0,5,0,4],
-"namespacemata_1_1nft_1_1algorithms.html#a7f294d4a88d112d63bfe7e22982fe9f7":[12,0,0,5,0,18],
-"namespacemata_1_1nft_1_1algorithms.html#a881b578ab871593b4423ed3d3f357f7c":[12,0,0,5,0,6],
-"namespacemata_1_1nft_1_1algorithms.html#a923f3001d3b8d598994c2f8f699fbe0c":[12,0,0,5,0,3],
-"namespacemata_1_1nft_1_1algorithms.html#a9dc93c9740f6a54762b92139e336a8de":[12,0,0,5,0,5]
+"namespacemata_1_1nft_1_1algorithms.html#a34943c219e78c992d959bce4ed9dd778":[12,0,0,5,0,17]
 };

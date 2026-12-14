@@ -1,5 +1,13 @@
 var NAVTREEINDEX19 =
 {
+"classmata_1_1utils_1_1SparseSet.html#a0f9317f3dc2daa366c77e7637a93b62c":[14,0,0,9,5,32],
+"classmata_1_1utils_1_1SparseSet.html#a2404e65d8a987af8b00f47b92d1c2d1a":[12,0,0,9,5,23],
+"classmata_1_1utils_1_1SparseSet.html#a2404e65d8a987af8b00f47b92d1c2d1a":[14,0,0,9,5,23],
+"classmata_1_1utils_1_1SparseSet.html#a259cb5a711406a8c3e5d937eb9350cca":[12,0,0,9,5,39],
+"classmata_1_1utils_1_1SparseSet.html#a259cb5a711406a8c3e5d937eb9350cca":[14,0,0,9,5,39],
+"classmata_1_1utils_1_1SparseSet.html#a29305669b60ca1680752e2fc3592ba99":[12,0,0,9,5,12],
+"classmata_1_1utils_1_1SparseSet.html#a29305669b60ca1680752e2fc3592ba99":[14,0,0,9,5,12],
+"classmata_1_1utils_1_1SparseSet.html#a2aa75c5707ae501c7d52cbd06721fce8":[12,0,0,9,5,46],
 "classmata_1_1utils_1_1SparseSet.html#a2aa75c5707ae501c7d52cbd06721fce8":[14,0,0,9,5,46],
 "classmata_1_1utils_1_1SparseSet.html#a307087891277d2f80a349900e44de9b7":[12,0,0,9,5,4],
 "classmata_1_1utils_1_1SparseSet.html#a307087891277d2f80a349900e44de9b7":[14,0,0,9,5,4],
@@ -241,13 +249,5 @@ var NAVTREEINDEX19 =
 "cli.html#output-conventions":[7,4],
 "cli.html#regex-conventions":[7,3,0],
 "cli.html#scripts":[7,1],
-"cli.html#versions":[7,6],
-"cli.html#why-rust":[7,7],
-"closed-set_8hh.html":[15,0,1,0,8,3],
-"closed-set_8hh_source.html":[15,0,1,0,8,3],
-"compiler_8hh.html":[15,0,1,0,8,4],
-"compiler_8hh.html#aecec2963eb7e65e342f9d3734c4a97f6":[15,0,1,0,8,4,0],
-"compiler_8hh_source.html":[15,0,1,0,8,4],
-"composition-fast_8hh.html":[15,0,2,3,0],
-"composition-fast_8hh.html#a487775137fcb2927ec8fba37afc8e9f2":[15,0,2,3,0,11]
+"cli.html#versions":[7,6]
 };

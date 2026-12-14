@@ -1,5 +1,13 @@
 var NAVTREEINDEX23 =
 {
+"namespacemata_1_1nft_1_1algorithms.html#a3e2ac599e61d5f746ef7ac9e8de8d88d":[12,0,0,5,0,12],
+"namespacemata_1_1nft_1_1algorithms.html#a65db82aae9c3e3e8a817adbdd7d3f575":[12,0,0,5,0,11],
+"namespacemata_1_1nft_1_1algorithms.html#a66c4f8dc2ef63d77a52b5571baf0e1e1":[12,0,0,5,0,9],
+"namespacemata_1_1nft_1_1algorithms.html#a6b2910a6dd0041ab511194e86be10eff":[12,0,0,5,0,4],
+"namespacemata_1_1nft_1_1algorithms.html#a7f294d4a88d112d63bfe7e22982fe9f7":[12,0,0,5,0,18],
+"namespacemata_1_1nft_1_1algorithms.html#a881b578ab871593b4423ed3d3f357f7c":[12,0,0,5,0,6],
+"namespacemata_1_1nft_1_1algorithms.html#a923f3001d3b8d598994c2f8f699fbe0c":[12,0,0,5,0,3],
+"namespacemata_1_1nft_1_1algorithms.html#a9dc93c9740f6a54762b92139e336a8de":[12,0,0,5,0,5],
 "namespacemata_1_1nft_1_1algorithms.html#abdbc499a4878f718a2ff89fc27e3e114":[12,0,0,5,0,14],
 "namespacemata_1_1nft_1_1algorithms.html#ae9dbcdd3ecdffed832c088ffdeea6caf":[12,0,0,5,0,13],
 "namespacemata_1_1nft_1_1algorithms.html#afaf6b1233f439f50e5632e11e16211be":[12,0,0,5,0,1],
@@ -241,13 +249,5 @@ var NAVTREEINDEX23 =
 "namespacemata_1_1ta_1_1builder.html#a64a7882ea0df8ca3791cd41525e63ecc":[12,0,0,8,0,0],
 "namespacemata_1_1ta_1_1builder.html#ae2581dcf0e33824de6c2cdb2680befaf":[12,0,0,8,0,2],
 "namespacemata_1_1ta_1_1builder.html#aeb7a524cac5859992753627e256aeba4":[12,0,0,8,0,3],
-"namespacemata_1_1ta_1_1detail.html":[12,0,0,8,2],
-"namespacemata_1_1ta_1_1detail.html#a6e91392443767ebbb19fc485afc3964c":[12,0,0,8,2,9],
-"namespacemata_1_1ta_1_1detail.html#a9c79e8206f1c9ce83b1f41db02d5cf27":[12,0,0,8,2,8],
-"namespacemata_1_1ta_1_1transducer__builder.html":[12,0,0,8,1],
-"namespacemata_1_1ta_1_1transducer__builder.html#a1ed930d6ae548874c1018ad8cccdf757":[12,0,0,8,1,2],
-"namespacemata_1_1ta_1_1transducer__builder.html#a64a7882ea0df8ca3791cd41525e63ecc":[12,0,0,8,1,0],
-"namespacemata_1_1ta_1_1transducer__builder.html#ae794d5ccf75f4548bdc656db96b653c5":[12,0,0,8,1,4],
-"namespacemata_1_1ta_1_1transducer__builder.html#ae8d71f31353a616ba360a3549a22124c":[12,0,0,8,1,5],
-"namespacemata_1_1ta_1_1transducer__builder.html#af07a566ce54b348fb71529a6778fbe6e":[12,0,0,8,1,3]
+"namespacemata_1_1ta_1_1detail.html":[12,0,0,8,2]
 };

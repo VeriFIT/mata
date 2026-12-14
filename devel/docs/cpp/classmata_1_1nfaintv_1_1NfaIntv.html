@@ -158,8 +158,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a1fa2d6ff627f22cbf5586617ad74939e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The states reachable from <code class="param">source_states</code> over transitions containing any of <code class="param">epsilons</code>.     <br /></td></tr>
 <tr class="memitem:afefc03487e0c6e5ed842f50ef56815dd" id="r_afefc03487e0c6e5ed842f50ef56815dd"><td class="memItemLeft"><a class="el" href="#ac552f265b7aa6a35c79e05966bf76e5b">Run</a>&#160;</td><td class="memItemRight"><a class="el" href="#afefc03487e0c6e5ed842f50ef56815dd">get_shortest_accepting_run_from_state</a> (<a class="el" href="classmata_1_1AutomatonBase.html#aac1a8dda33e5e55a260db157886d0c3f">State</a> state, const std::vector&lt; <a class="el" href="classmata_1_1AutomatonBase.html#aac1a8dda33e5e55a260db157886d0c3f">State</a> &gt; &amp;<a class="el" href="classmata_1_1AutomatonBase.html#a4d562115feb24aede81bbe933fd180df">distances_to_final</a>) const</td></tr>
 <tr class="memdesc:afefc03487e0c6e5ed842f50ef56815dd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Some shortest accepting run from <code class="param">state</code>, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#afefc03487e0c6e5ed842f50ef56815dd" title="Get some shortest accepting run from state state.">mata::nfa::Nfa::get_shortest_accepting_run_from_state()</a></code>.  <br /></td></tr>
-<tr class="memitem:a8271b8e003d1377b210b0758b52c12af" id="r_a8271b8e003d1377b210b0758b52c12af"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8271b8e003d1377b210b0758b52c12af">remove_epsilon</a> (<a class="el" href="namespacemata_1_1nfaintv.html#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nfaintv.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>)</td></tr>
-<tr class="memdesc:a8271b8e003d1377b210b0758b52c12af"><td class="mdescLeft">&#160;</td><td class="mdescRight">Removes the transitions over <code class="param">epsilon</code>, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a8271b8e003d1377b210b0758b52c12af" title="Remove epsilon transitions from the automaton.">mata::nfa::Nfa::remove_epsilon()</a></code>.  <br /></td></tr>
+<tr class="memitem:a7026754e3608ad7c7d50544fbfc8a284" id="r_a7026754e3608ad7c7d50544fbfc8a284"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a7026754e3608ad7c7d50544fbfc8a284">remove_epsilon</a> (<a class="el" href="namespacemata_1_1nfaintv.html#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nfaintv.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>) &amp;</td></tr>
+<tr class="memdesc:a7026754e3608ad7c7d50544fbfc8a284"><td class="mdescLeft">&#160;</td><td class="mdescRight">Removes the transitions over <code class="param">epsilon</code>, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a6e0026e930423b9f97cc9c4dfb2f34f5" title="Remove epsilon transitions from the automaton, in place.">mata::nfa::Nfa::remove_epsilon()</a></code>, and returns <code>this</code>.  <br /></td></tr>
+<tr class="memitem:ac1895fa7e39351043af0733de3895138" id="r_ac1895fa7e39351043af0733de3895138"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#ac1895fa7e39351043af0733de3895138">remove_epsilon</a> (<a class="el" href="namespacemata_1_1nfaintv.html#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nfaintv.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>) &amp;&amp;</td></tr>
+<tr class="memdesc:ac1895fa7e39351043af0733de3895138"><td class="mdescLeft">&#160;</td><td class="mdescRight">Removes the transitions over <code class="param">epsilon</code>, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a6e0026e930423b9f97cc9c4dfb2f34f5" title="Remove epsilon transitions from the automaton, in place.">mata::nfa::Nfa::remove_epsilon()</a></code>, and returns <code>this</code>.     <br /></td></tr>
 <tr class="memitem:afc75d80eeb356e131db59cc014e727ab" id="r_afc75d80eeb356e131db59cc014e727ab"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#afc75d80eeb356e131db59cc014e727ab">concatenate</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;aut) &amp;</td></tr>
 <tr class="memdesc:afc75d80eeb356e131db59cc014e727ab"><td class="mdescLeft">&#160;</td><td class="mdescRight">In-place concatenation with <code class="param">aut</code>.  <br /></td></tr>
 <tr class="memitem:a08085c49e666219c58149cd53d3036a2" id="r_a08085c49e666219c58149cd53d3036a2"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#a08085c49e666219c58149cd53d3036a2">concatenate</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;aut) &amp;&amp;</td></tr>
@@ -721,7 +723,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section pre"><dt>Precondition</dt><dd>The automaton is deterministic.    </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00315">315</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00320">320</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 </div>
 </div>
@@ -742,7 +744,7 @@ Private Member Functions</h2></td></tr>
 
 <p>In-place concatenation with <code class="param">aut</code>. </p>
 
-<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00123">concatenate()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00128">concatenate()</a>.</p>
 
 </div>
 </div>
@@ -771,7 +773,7 @@ Private Member Functions</h2></td></tr>
 
 <p>In-place concatenation with <code class="param">aut</code>.    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00123">123</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00128">128</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#afc75d80eeb356e131db59cc014e727ab">concatenate()</a>.</p>
 
@@ -821,7 +823,7 @@ Private Member Functions</h2></td></tr>
 
 <p>In-place concatenation with <code class="param">aut</code>, which is left empty.    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00130">130</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00135">135</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 </div>
 </div>
@@ -1544,7 +1546,7 @@ Private Member Functions</h2></td></tr>
 
 <p>Is the word of <code class="param">run</code> (or, with <code class="param">match_prefix</code>, a prefix of it) accepted? </p>
 
-<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00248">is_in_lang()</a>, and <a class="el" href="nfaintv_8hh_source.html#l00262">is_in_lang_prefix()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00253">is_in_lang()</a>, and <a class="el" href="nfaintv_8hh_source.html#l00267">is_in_lang_prefix()</a>.</p>
 
 </div>
 </div>
@@ -1582,7 +1584,7 @@ Private Member Functions</h2></td></tr>
 
 <p>Is the word of <code class="param">run</code> (or, with <code class="param">match_prefix</code>, a prefix of it) accepted?    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00248">248</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00253">253</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#ab5e3e1794ae760fe801178b6910b36dc">is_in_lang()</a>.</p>
 
@@ -1617,11 +1619,11 @@ Private Member Functions</h2></td></tr>
 
 <p>Is a prefix of the word of <code class="param">run</code> accepted? </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00262">262</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00267">267</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#ab5e3e1794ae760fe801178b6910b36dc">is_in_lang()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00266">is_in_lang_prefix()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00271">is_in_lang_prefix()</a>.</p>
 
 </div>
 </div>
@@ -1654,9 +1656,9 @@ Private Member Functions</h2></td></tr>
 
 <p>Is a prefix of the word of <code class="param">run</code> accepted?    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00266">266</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00271">271</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="nfaintv_8hh_source.html#l00262">is_in_lang_prefix()</a>.</p>
+<p class="reference">References <a class="el" href="nfaintv_8hh_source.html#l00267">is_in_lang_prefix()</a>.</p>
 
 </div>
 </div>
@@ -1755,7 +1757,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 
 <p>Is the language empty? A counter-example <code class="param">cex</code> reads the lowest symbol of each interval on its path. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00209">209</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00214">214</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 </div>
 </div>
@@ -2010,7 +2012,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 
 <p>The states reachable from <code class="param">states</code> over <code class="param">symbol</code>, with the epsilon closures of <code class="param">epsilon_closure_opt</code>.    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00202">202</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00207">207</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 </div>
 </div>
@@ -2391,7 +2393,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 
 <p>The states reached by reading the word of <code class="param">run</code>; empty when the word cannot be read.    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00254">254</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00259">259</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 </div>
 </div>
@@ -2439,26 +2441,59 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 
 <p>The state a deterministic automaton reaches by reading the word of <code class="param">run</code>, if it can be read.    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00260">260</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00265">265</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 </div>
 </div>
-<a id="a8271b8e003d1377b210b0758b52c12af" name="a8271b8e003d1377b210b0758b52c12af"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8271b8e003d1377b210b0758b52c12af">&#9670;&#160;</a></span>remove_epsilon()</h2>
+<a id="a7026754e3608ad7c7d50544fbfc8a284" name="a7026754e3608ad7c7d50544fbfc8a284"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7026754e3608ad7c7d50544fbfc8a284">&#9670;&#160;</a></span>remove_epsilon() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">void remove_epsilon </td>
+          <td class="memname"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp; remove_epsilon </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="namespacemata_1_1nfaintv.html#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a></td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="namespacemata_1_1nfaintv.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a></span></td><td>)</td>
-          <td></td>
+          <td> &amp;</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Removes the transitions over <code class="param">epsilon</code>, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a8271b8e003d1377b210b0758b52c12af" title="Remove epsilon transitions from the automaton.">mata::nfa::Nfa::remove_epsilon()</a></code>. </p>
+<p>Removes the transitions over <code class="param">epsilon</code>, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a6e0026e930423b9f97cc9c4dfb2f34f5" title="Remove epsilon transitions from the automaton, in place.">mata::nfa::Nfa::remove_epsilon()</a></code>, and returns <code>this</code>. </p>
+
+<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00120">remove_epsilon()</a>.</p>
+
+</div>
+</div>
+<a id="ac1895fa7e39351043af0733de3895138" name="ac1895fa7e39351043af0733de3895138"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac1895fa7e39351043af0733de3895138">&#9670;&#160;</a></span>remove_epsilon() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> remove_epsilon </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespacemata_1_1nfaintv.html#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a></td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="namespacemata_1_1nfaintv.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a></span></td><td>)</td>
+          <td> &amp;&amp;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Removes the transitions over <code class="param">epsilon</code>, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a6e0026e930423b9f97cc9c4dfb2f34f5" title="Remove epsilon transitions from the automaton, in place.">mata::nfa::Nfa::remove_epsilon()</a></code>, and returns <code>this</code>.    </p>
+
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00120">120</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="#a7026754e3608ad7c7d50544fbfc8a284">remove_epsilon()</a>.</p>
 
 </div>
 </div>
@@ -2782,7 +2817,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="classmata_1
 
 <p>In-place nondeterministic union with <code class="param">nfa</code>, without epsilon transitions: the states of <code class="param">nfa</code> are appended. </p>
 
-<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00138">unite_nondet_with()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfaintv_8hh_source.html#l00143">unite_nondet_with()</a>.</p>
 
 </div>
 </div>
@@ -2811,7 +2846,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="classmata_1
 
 <p>In-place nondeterministic union with <code class="param">nfa</code>, without epsilon transitions: the states of <code class="param">nfa</code> are appended.    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00138">138</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00143">143</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#ae0690c097111de998da7a6e6a3c707d5">unite_nondet_with()</a>.</p>
 
@@ -2861,7 +2896,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="classmata_1
 
 <p>In-place nondeterministic union with <code class="param">nfa</code>, which is left empty.    </p>
 
-<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00145">145</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfaintv_8hh_source.html#l00150">150</a> of file <a class="el" href="nfaintv_8hh_source.html">nfaintv.hh</a>.</p>
 
 </div>
 </div>

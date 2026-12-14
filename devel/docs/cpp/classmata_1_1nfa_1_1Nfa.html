@@ -172,8 +172,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a1fa2d6ff627f22cbf5586617ad74939e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The same as the overload without a workspace, reusing <code class="param">workspace</code> buffers across calls.  <br /></td></tr>
 <tr class="memitem:afefc03487e0c6e5ed842f50ef56815dd" id="r_afefc03487e0c6e5ed842f50ef56815dd"><td class="memItemLeft"><a class="el" href="#afbcdf1e3c3f31021362c6e1c237b10de">Run</a>&#160;</td><td class="memItemRight"><a class="el" href="#afefc03487e0c6e5ed842f50ef56815dd">get_shortest_accepting_run_from_state</a> (<a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> state, const std::vector&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;<a class="el" href="classmata_1_1AutomatonBase.html#a4d562115feb24aede81bbe933fd180df">distances_to_final</a>) const</td></tr>
 <tr class="memdesc:afefc03487e0c6e5ed842f50ef56815dd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get some shortest accepting run from state <code class="param">state</code>.  <br /></td></tr>
-<tr class="memitem:a8271b8e003d1377b210b0758b52c12af" id="r_a8271b8e003d1377b210b0758b52c12af"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8271b8e003d1377b210b0758b52c12af">remove_epsilon</a> (<a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nfa.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>)</td></tr>
-<tr class="memdesc:a8271b8e003d1377b210b0758b52c12af"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove epsilon transitions from the automaton.  <br /></td></tr>
+<tr class="memitem:a6e0026e930423b9f97cc9c4dfb2f34f5" id="r_a6e0026e930423b9f97cc9c4dfb2f34f5"><td class="memItemLeft"><a class="el" href="#a2425cc3ec526f0fee333240c49b76fca">Nfa</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a6e0026e930423b9f97cc9c4dfb2f34f5">remove_epsilon</a> (<a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nfa.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>) &amp;</td></tr>
+<tr class="memdesc:a6e0026e930423b9f97cc9c4dfb2f34f5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove epsilon transitions from the automaton, in place.  <br /></td></tr>
+<tr class="memitem:a7944a9e0227959cbc8a9fbeee6ad3b24" id="r_a7944a9e0227959cbc8a9fbeee6ad3b24"><td class="memItemLeft"><a class="el" href="#a2425cc3ec526f0fee333240c49b76fca">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7944a9e0227959cbc8a9fbeee6ad3b24">remove_epsilon</a> (<a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nfa.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>) &amp;&amp;</td></tr>
+<tr class="memdesc:a7944a9e0227959cbc8a9fbeee6ad3b24"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove epsilon transitions from an rvalue automaton in place and return it by value.  <br /></td></tr>
 <tr class="memitem:ac3df08c9e20ee882592ec22269a17048" id="r_ac3df08c9e20ee882592ec22269a17048"><td class="memItemLeft"><a class="el" href="#a2425cc3ec526f0fee333240c49b76fca">Nfa</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ac3df08c9e20ee882592ec22269a17048">concatenate</a> (const <a class="el" href="#a2425cc3ec526f0fee333240c49b76fca">Nfa</a> &amp;aut) &amp;</td></tr>
 <tr class="memdesc:ac3df08c9e20ee882592ec22269a17048"><td class="mdescLeft">&#160;</td><td class="mdescRight">In-place concatenation.  <br /></td></tr>
 <tr class="memitem:ab69f2c7110b8a2da8dfce962c66e5d4a" id="r_ab69f2c7110b8a2da8dfce962c66e5d4a"><td class="memItemLeft"><a class="el" href="#a2425cc3ec526f0fee333240c49b76fca">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab69f2c7110b8a2da8dfce962c66e5d4a">concatenate</a> (const <a class="el" href="#a2425cc3ec526f0fee333240c49b76fca">Nfa</a> &amp;aut) &amp;&amp;</td></tr>
@@ -920,7 +922,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>DFA complemented in-place, as a value. </dd></dl>
 <dl class="section pre"><dt>Precondition</dt><dd><code>this</code> is a deterministic automaton. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01040">1040</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01052">1052</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -942,7 +944,7 @@ Private Member Functions</h2></td></tr>
 <p>In-place concatenation. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after concatenation. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nfa_8hh_source.html#l00379">concatenate()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfa_8hh_source.html#l00391">concatenate()</a>.</p>
 
 </div>
 </div>
@@ -972,7 +974,7 @@ Private Member Functions</h2></td></tr>
 <p>In-place concatenation on an rvalue, returning the concatenated automaton by value. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after concatenation, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00379">379</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00391">391</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#ac3df08c9e20ee882592ec22269a17048">concatenate()</a>.</p>
 
@@ -1024,7 +1026,7 @@ Private Member Functions</h2></td></tr>
 <p>In-place concatenation on an rvalue, consuming <code class="param">aut</code> and returning the result by value. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after concatenation, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00396">396</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00408">408</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1715,7 +1717,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the passed <code class="param">symbol</code> is epsilon, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00448">448</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00460">460</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1886,7 +1888,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the word (or its prefix) is in the language of the automaton, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00823">823</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00835">835</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1927,7 +1929,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the prefix of the run is in the language of the automaton, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00885">885</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00897">897</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1968,7 +1970,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the prefix of the word is in the language of the automaton, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00897">897</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00909">909</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2075,7 +2077,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the language is empty, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00686">686</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00698">698</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2106,7 +2108,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 <dl class="deprecated"><dt><b><a class="el" href="deprecated.html#_deprecated000004">Deprecated</a></b></dt><dd>Kept for source compatibility; the emptiness check no longer uses Tarjan's SCC discovery. Call <code><a class="el" href="#afbf14c77ba56ae2ee696d17a5f2510bc" title="Check whether the language of NFA is empty.">is_lang_empty()</a></code> instead. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>Language empty &lt;-&gt; True </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00695">695</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00707">707</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2493,7 +2495,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given state over the given symbol. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00673">673</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00685">685</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2540,7 +2542,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of states reachable from the given state over the given symbol. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00660">660</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00672">672</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -3111,7 +3113,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of all reachable states after reading the word. Note: This returns all reachable states, not just final states. Use <a class="el" href="#ab5e3e1794ae760fe801178b6910b36dc" title="Check whether a run over the word (or its prefix) is in the language of an automaton.">is_in_lang()</a> if you need to check language membership, or intersect the result with final states manually if needed. Note: The returned set is empty if the word cannot be read. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00851">851</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00863">863</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -3175,26 +3177,57 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The reachable state after reading the word or std::nullopt if the word cannot be read. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00875">875</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00887">887</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
-<a id="a8271b8e003d1377b210b0758b52c12af" name="a8271b8e003d1377b210b0758b52c12af"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8271b8e003d1377b210b0758b52c12af">&#9670;&#160;</a></span>remove_epsilon()</h2>
+<a id="a6e0026e930423b9f97cc9c4dfb2f34f5" name="a6e0026e930423b9f97cc9c4dfb2f34f5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6e0026e930423b9f97cc9c4dfb2f34f5">&#9670;&#160;</a></span>remove_epsilon() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">void remove_epsilon </td>
+          <td class="memname"><a class="el" href="#a2425cc3ec526f0fee333240c49b76fca">Nfa</a> &amp; remove_epsilon </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a></td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="namespacemata_1_1nfa.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a></span></td><td>)</td>
-          <td></td>
+          <td> &amp;</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Remove epsilon transitions from the automaton. </p>
+<p>Remove epsilon transitions from the automaton, in place. </p>
+<dl class="section return"><dt>Returns</dt><dd><code>this</code> without the epsilon transitions. </dd></dl>
+
+</div>
+</div>
+<a id="a7944a9e0227959cbc8a9fbeee6ad3b24" name="a7944a9e0227959cbc8a9fbeee6ad3b24"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7944a9e0227959cbc8a9fbeee6ad3b24">&#9670;&#160;</a></span>remove_epsilon() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a2425cc3ec526f0fee333240c49b76fca">Nfa</a> remove_epsilon </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a></td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="namespacemata_1_1nfa.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a></span></td><td>)</td>
+          <td> &amp;&amp;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Remove epsilon transitions from an rvalue automaton in place and return it by value. </p>
+<p>Unlike the lvalue overload, the result is moved out of <code>this</code>, so <span class="tt"><a class="el" href="classmata_1_1nfa_1_1Nfa.html" title="A class representing an NFA.">Nfa</a> t{f().<a class="el" href="#a6e0026e930423b9f97cc9c4dfb2f34f5" title="Remove epsilon transitions from the automaton, in place.">remove_epsilon()</a>}</span> or <span class="tt">return f().<a class="el" href="#a6e0026e930423b9f97cc9c4dfb2f34f5" title="Remove epsilon transitions from the automaton, in place.">remove_epsilon()</a></span> does not copy the automaton. </p><dl class="section return"><dt>Returns</dt><dd><code>this</code> without the epsilon transitions, as a value. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00377">377</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -3634,7 +3667,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#acfb388b2f
 <p>In-place nondeterministic union of <code>this</code> with <code class="param">nfa</code>. </p>
 <p>Does not add epsilon transitions, just unites initial and final states. </p><dl class="section return"><dt>Returns</dt><dd><code>this</code> after uniting with <code class="param">nfa</code>. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00104">mata::nfa::plumbing::union_nondet()</a>, <a class="el" href="nfa_2plumbing_8hh_source.html#l00113">mata::nfa::plumbing::union_nondet()</a>, and <a class="el" href="nfa_8hh_source.html#l00412">unite_nondet_with()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00104">mata::nfa::plumbing::union_nondet()</a>, <a class="el" href="nfa_2plumbing_8hh_source.html#l00113">mata::nfa::plumbing::union_nondet()</a>, and <a class="el" href="nfa_8hh_source.html#l00424">unite_nondet_with()</a>.</p>
 
 </div>
 </div>
@@ -3664,7 +3697,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#acfb388b2f
 <p>In-place nondeterministic union on an rvalue, returning the result by value. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after uniting with <code class="param">nfa</code>, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00412">412</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00424">424</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="#af4a786bbc45905bfe76e45b999787300">unite_nondet_with()</a>.</p>
 
@@ -3716,7 +3749,7 @@ Reached only through a leaf's own one-line <code><a class="el" href="#acfb388b2f
 <p>In-place nondeterministic union on an rvalue, consuming <code class="param">nfa</code> and returning the result by value. </p>
 <dl class="section return"><dt>Returns</dt><dd><code>this</code> after uniting with <code class="param">nfa</code>, as a value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00431">431</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00443">443</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>

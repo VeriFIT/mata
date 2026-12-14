@@ -144,7 +144,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ab3d2024ef4f34a890835dd2ccec0eace" id="r_ab3d2024ef4f34a890835dd2ccec0eace"><td class="memItemLeft"><a class="el" href="#af7d85ae67543da751a5b3d5f8a183aae">Delta</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab3d2024ef4f34a890835dd2ccec0eace">defragmented</a> (const <a class="el" href="classmata_1_1BoolVector.html">BoolVector</a> &amp;is_staying, const std::vector&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;renaming) const</td></tr>
 <tr class="memdesc:ab3d2024ef4f34a890835dd2ccec0eace"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keeps the staying states, renamed by the ascending <code class="param">renaming</code>; transitions to leaving states are dropped.     <br /></td></tr>
 <tr class="memitem:a68ebe43a9a0e806137c78a45eb7a5e57" id="r_a68ebe43a9a0e806137c78a45eb7a5e57"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a68ebe43a9a0e806137c78a45eb7a5e57">shrink_to_used</a> ()</td></tr>
-<tr class="memdesc:a68ebe43a9a0e806137c78a45eb7a5e57"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the trailing posts after the last state with a transition or an incoming one, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a8271b8e003d1377b210b0758b52c12af" title="Remove epsilon transitions from the automaton.">mata::nfa::Nfa::remove_epsilon()</a></code> does.  <br /></td></tr>
+<tr class="memdesc:a68ebe43a9a0e806137c78a45eb7a5e57"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the trailing posts after the last state with a transition or an incoming one, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a6e0026e930423b9f97cc9c4dfb2f34f5" title="Remove epsilon transitions from the automaton, in place.">mata::nfa::Nfa::remove_epsilon()</a></code> does.  <br /></td></tr>
 <tr class="memitem:a504790c1a469eb80110969cb16109eb5" id="r_a504790c1a469eb80110969cb16109eb5"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a504790c1a469eb80110969cb16109eb5">operator==</a> (const <a class="el" href="#af7d85ae67543da751a5b3d5f8a183aae">Delta</a> &amp;other) const</td></tr>
 <tr class="memdesc:a504790c1a469eb80110969cb16109eb5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Equal iff every state maps every symbol to the same targets; trailing empty posts do not matter.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -741,7 +741,7 @@ template&lt;typename F&gt; </div>
       </table>
 </div><div class="memdoc">
 
-<p>Drops the trailing posts after the last state with a transition or an incoming one, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a8271b8e003d1377b210b0758b52c12af" title="Remove epsilon transitions from the automaton.">mata::nfa::Nfa::remove_epsilon()</a></code> does. </p>
+<p>Drops the trailing posts after the last state with a transition or an incoming one, as <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a6e0026e930423b9f97cc9c4dfb2f34f5" title="Remove epsilon transitions from the automaton, in place.">mata::nfa::Nfa::remove_epsilon()</a></code> does. </p>
 
 </div>
 </div>
