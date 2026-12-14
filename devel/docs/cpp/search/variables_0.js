@@ -7,7 +7,7 @@ var searchData=
   ['added_5fsymbols_5f_4',['added_symbols_',['../classmata_1_1Mintermization.html#a4a02fef0c128df5c4062fdff548e16db',1,'mata::Mintermization']]],
   ['all_5',['all',['../structmata_1_1nft_1_1internal_1_1MoveFilter.html#a079dcbdd2091a68f31680127732bba45',1,'mata::nft::internal::MoveFilter']]],
   ['alphabet_6',['alphabet',['../classmata_1_1nfa_1_1Nfa.html#a3e8ecc77189ef96b6ff70738d0108e7c',1,'mata::nfa::Nfa']]],
-  ['alphabet_5f_7',['alphabet_',['../classmata_1_1ta_1_1Delta.html#a2eb91b87f925f91bb4415a393eaabbec',1,'mata::ta::Delta']]],
+  ['alphabet_5f_7',['alphabet_',['../classmata_1_1ta_1_1Delta.html#a2eb91b87f925f91bb4415a393eaabbec',1,'mata::ta::Delta::alphabet_'],['../classmata_1_1ta_1_1detail_1_1SymbolNames.html#acdfbc12a68e463c21514aa050399bce8',1,'mata::ta::detail::SymbolNames::alphabet_']]],
   ['alphabet_5finstance_5f_8',['alphabet_instance_',['../classmata_1_1IntAlphabet.html#a6c5e345492e32c28f2cf8e3504ec1090',1,'mata::IntAlphabet']]],
   ['alphabet_5ftype_9',['alphabet_type',['../classmata_1_1IntermediateAut.html#a94fdaa32b3e62fa8c45f962666e95e9b',1,'mata::IntermediateAut']]],
   ['alphabets_10',['alphabets',['../classmata_1_1nft_1_1Nft.html#af7bc003d906b66c5324df28241c76963',1,'mata::nft::Nft']]],

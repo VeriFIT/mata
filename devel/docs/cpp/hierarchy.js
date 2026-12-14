@@ -164,6 +164,7 @@ var hierarchy =
     [ "RulePair", "structmata_1_1ta_1_1detail_1_1RulePair.html", null ],
     [ "RulePairHash", "structmata_1_1ta_1_1detail_1_1RulePairHash.html", null ],
     [ "RulePosition", "structmata_1_1ta_1_1detail_1_1RulePosition.html", null ],
+    [ "SymbolNames", "classmata_1_1ta_1_1detail_1_1SymbolNames.html", null ],
     [ "RankedAlphabet", "classmata_1_1ta_1_1RankedAlphabet.html", null ],
     [ "Ta", "classmata_1_1ta_1_1Ta.html", null ],
     [ "TransducerDelta", "classmata_1_1ta_1_1TransducerDelta.html", null ],

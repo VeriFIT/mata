@@ -14,6 +14,8 @@ var classmata_1_1ta_1_1Ta =
     [ "is_deterministic", "classmata_1_1ta_1_1Ta.html#a348b02bf70019c0ef2251f63c47f65da", null ],
     [ "is_lang_empty", "classmata_1_1ta_1_1Ta.html#afbbe0924a9c2e792fe85e47339bdf798", null ],
     [ "num_of_states", "classmata_1_1ta_1_1Ta.html#a517ccaad5cfcaece95baead025656370", null ],
+    [ "print_to_mata", "classmata_1_1ta_1_1Ta.html#ab6211ca16bb96a37d12d36a9b3fcb923", null ],
+    [ "print_to_mata", "classmata_1_1ta_1_1Ta.html#a61b7ff1708df2e1aa811fa95650bf9e9", null ],
     [ "trim", "classmata_1_1ta_1_1Ta.html#a1f90859d263c6b4ce49e019ee5bee6cb", null ],
     [ "trim", "classmata_1_1ta_1_1Ta.html#aa73946c77d73adc22e9784f266d19ea5", null ],
     [ "validate", "classmata_1_1ta_1_1Ta.html#ab3a68a01a1c7c22bfbd9f3f6d20e7d5a", null ],
