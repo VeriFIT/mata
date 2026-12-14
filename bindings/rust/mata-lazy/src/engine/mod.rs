@@ -818,14 +818,15 @@ impl<'f> Engine<'f> {
 			Work::Best(levels) => {
 				let level = match self.max_length {
 					// `expand` cuts it without its lower bound.
-					Some(max_length) if depth >= max_length => max_length + 1,
+					Some(max_length) if depth >= max_length => max_length.saturating_add(1),
 					max_length => {
 						// Only macrostates that do not accept are expanded, so at least one step is left.
 						let root = self.exec.root;
 						let level = depth + self.lower_bound(root, state).max(1) as usize;
 
 						// No macrostate past the bound gives a witness, so one level holds them all.
-						max_length.map_or(level, |max_length| level.min(max_length + 1))
+						max_length
+							.map_or(level, |max_length| level.min(max_length.saturating_add(1)))
 					}
 				};
 
