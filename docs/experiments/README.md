@@ -23,6 +23,7 @@ Before starting a performance or design change, check here whether it has been t
 | [EXP-10][exp-10]                        | Linear search in small sorted vectors               | rejected |
 | [EXP-11][exp-11]                        | Fuse ordered interval-post construction checks      | rejected |
 | [EXP-13][exp-13]                        | Counting-sort reverted edges by symbol              | rejected |
+| [EXP-14][exp-14]                        | Fast post-synchronization keying                    | rejected |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -34,6 +35,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-10]: 10-linear-small-search/README.md
 [exp-11]: 11-interval-post-ordered-build/README.md
 [exp-13]: 13-revert-counting-sort/README.md
+[exp-14]: 14-fast-compose-post-sync-key/README.md
 
 ## Adding a record
 

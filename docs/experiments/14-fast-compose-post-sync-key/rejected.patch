@@ -1,0 +1,279 @@
+From 19615991f0342154bd173ca1ad815a5270aedc9e Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Sun, 8 Nov 2026 01:46:08 +0100
+Subject: [PATCH] nft: +perf Key the fast composition by the pairs after the
+ synchronization
+
+---
+ src/nft/composition.cc        |  62 ++++++++++++------
+ tests/nft/nft-composition.cc  |  30 +++++++++
+ tests/nft/nft-differential.cc | 117 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 191 insertions(+), 18 deletions(-)
+
+diff --git a/src/nft/composition.cc b/src/nft/composition.cc
+index 20de85573..60dc88d4d 100644
+--- a/src/nft/composition.cc
++++ b/src/nft/composition.cc
+@@ -1398,6 +1398,31 @@ std::optional<Nft> compose_fast_with(
+ 	// Initialize the synchronization properties for both NFTs.
+ 	const SynchronizationProperties lhs_sync_props(lhs, lhs_sync_level);
+ 	const SynchronizationProperties rhs_sync_props(rhs, rhs_sync_level);
++	// With the synchronization levels projected out, the result state between the last transition copied before the
++	//  synchronization and the first one after it is keyed by the pair of states on their synchronization levels, which
++	//  synchronize() then reads one transition past, or by a pair of states after the synchronization, which
++	//  copy_transition() reaches by synchronizing as it copies. The pairs before can be many more: an identity on the
++	//  LHS has a state on its synchronization level per symbol, so there is a pair per symbol and RHS state, each with
++	//  a copy of the transitions after the synchronization, against one pair per RHS state after it. Key by the pairs
++	//  after the synchronization when the operands have fewer states on the levels after it than on the synchronization
++	//  levels; the products bound the number of pairs.
++	const bool key_after_synchronization{project_out_sync_levels && [&] {
++		const auto num_of_states_on_level{[](const Operand& nft, const size_t level) {
++			size_t num_of_states{0};
++			for (State state{0}; state < nft.num_of_states(); ++state) {
++				if (nft.levels[state] == level) { ++num_of_states; }
++			}
++			return num_of_states;
++		}};
++		const size_t num_of_pairs_before{
++			num_of_states_on_level(lhs, lhs_sync_level) * num_of_states_on_level(rhs, rhs_sync_level)
++		};
++		const size_t num_of_pairs_after{
++			num_of_states_on_level(lhs, (lhs_sync_level + 1) % lhs.levels.num_of_levels) *
++			num_of_states_on_level(rhs, (rhs_sync_level + 1) % rhs.levels.num_of_levels)
++		};
++		return num_of_pairs_after < num_of_pairs_before;
++	}()};
+ 
+ 	Nft result{};
+ 	result.levels.num_of_levels = result_num_of_levels;
+@@ -1859,17 +1884,18 @@ std::optional<Nft> compose_fast_with(
+ 		const Level stationar_state_level = stationar_sync_props.nft.levels[stationar_state];
+ 		const Level copy_sync_level = copy_sync_props.sync_level;
+ 
+-		// It may happen that
+-		// 1) we want to project out synchronization levels,
+-		// 2) there are no transitions after the synchronization level in both NFTs, and
+-		// 3) targets of the copy_state are at the synchronization level.
+-		// In this case, we are going to need to perform synchronization here and use
+-		// the copied transitions to connect directly to the next zero-level states.
++		// The copied transition goes to the synchronization level of the copied side while the stationary side waits
++		//  on its own, and the synchronization level is projected out. Then the synchronization is done here, and the
++		//  copied transition connects directly to the pairs after it: when there are no transitions after the
++		//  synchronization level in both NFTs (the pairs are the next zero-level states), and otherwise when the result
++		//  is keyed after the synchronization (see @c key_after_synchronization). Not in the waiting simulation, which
++		//  synchronizes on EPSILON only, but in its first case.
+ 		const bool handle_synchronization_in_place =
+-			project_out_sync_levels && stationar_sync_props.num_of_levels_after_sync == 0 &&
+-			copy_sync_props.num_of_levels_after_sync == 0 &&
+-			(!is_copy_state_lhs || stationar_sync_props.num_of_levels_before_sync == 0) &&
+-			(waiting_worklist != nullptr || stationar_state_level == stationar_sync_props.sync_level);
++			project_out_sync_levels && (!is_copy_state_lhs || stationar_sync_props.num_of_levels_before_sync == 0) &&
++			((stationar_sync_props.num_of_levels_after_sync == 0 && copy_sync_props.num_of_levels_after_sync == 0 &&
++			  (waiting_worklist != nullptr || stationar_state_level == stationar_sync_props.sync_level)) ||
++			 (key_after_synchronization && waiting_worklist == nullptr && copy_state_level < copy_sync_level &&
++			  stationar_state_level == stationar_sync_props.sync_level));
+ 
+ 		const StatePost& copy_state_post{copy_nft.delta[copy_state]};
+ 		// The copied moves mostly all land in the post of composition_state: reserve it once instead of growing it
+@@ -1918,10 +1944,10 @@ std::optional<Nft> compose_fast_with(
+ 				MATA_ASSERT(trans_len > 0);
+ 
+ 				if (handle_synchronization_in_place && target_level == copy_sync_level) {
+-					// The target is at the synchronization level that will be projected out.
+-					// We know that there are no transitions after the synchronization level
+-					// in any of the NFTs. Therefore, we must perform the synchronization here
+-					// and connect this transition directly to the next zero-level state.
++					// The target is at the synchronization level that is projected out. In the waiting
++					//  simulation only the EPSILON leaves it, and it leads to the next zero-level state; otherwise
++					//  the synchronization connects this transition directly to the pairs after it (see
++					//  handle_synchronization_in_place).
+ 					if (waiting_worklist != nullptr) {
+ 						// We have been called from the waiting simulation.
+ 						// We are waiting in the stationary state.
+@@ -1941,10 +1967,10 @@ std::optional<Nft> compose_fast_with(
+ 					} else {
+ 						// We encountered a standard synchronization and need to synchronize the LHS and RHS.
+ 						// Call the synchronization function with the reconnection parameters set.
+-						// This point can be reached only if there is not transition in the LHS and we are
+-						// copying transitions from the RHS, or if the synchronization in the RHS occurs
+-						// on the 0-level, and we are copying transitions from the LHS.
+-						MATA_ASSERT(!is_copy_state_lhs || rhs_sync_level == 0);
++						// Copying the LHS up to its synchronization level while the stationary RHS still has
++						//  transitions before its own would invert the round order of the two operands, so
++						//  handle_synchronization_in_place requires the RHS to be at its synchronization level then.
++						MATA_ASSERT(!is_copy_state_lhs || stationar_state_level == rhs_sync_level);
+ 						if (!is_copy_state_lhs) {
+ 							synchronize(composition_state, stationar_state, copy_target, true, copy_symbol_post.symbol);
+ 						} else {
+diff --git a/tests/nft/nft-composition.cc b/tests/nft/nft-composition.cc
+index c6a2ba56a..c2dbeaeb2 100644
+--- a/tests/nft/nft-composition.cc
++++ b/tests/nft/nft-composition.cc
+@@ -3874,6 +3874,36 @@ TEST_CASE("mata::nft::algorithms::compose_fast() reads jump transitions") {
+ 		CHECK(are_equivalent(composed, lhs, JumpMode::RepeatSymbol));
+ 	}
+ 
++	SECTION("an identity on either side keeps the size of the other operand") {
++		// T tracks [A, B] with four states on each level: every symbol leads from each zero-level state to a level-1
++		//  state and back.
++		Nft transducer{Nft::with_levels({2, {0, 0, 0, 0, 1, 1, 1, 1}}, 8, {0}, {0, 2})};
++		for (State state{0}; state < 4; ++state) {
++			for (size_t index{0}; index < symbols.size(); ++index) {
++				transducer.delta.add(state, symbols[index], static_cast<State>(4 + (state + index) % 4));
++				transducer.delta.add(
++					static_cast<State>(4 + state), symbols[index], static_cast<State>((state * index + 1) % 4)
++				);
++			}
++		}
++		Nft identity_jumps{Nft::with_levels({2, {0}}, 1, {0}, {0})};
++		for (const mata::Symbol symbol : symbols) { identity_jumps.delta.add(0, symbol, 0); }
++		Nft identity_explicit{Nft::with_levels({2, {0}}, 1, {0}, {0})};
++		identity_explicit.insert_identity(0, symbols, JumpMode::NoJump);
++		// The state between the identity and T on the projected synchronization level is a state of T: a pair of an
++		//  identity state on the synchronization level, one per symbol, and a state of T would make it one per symbol
++		//  and state of T.
++		for (const Nft& composed : {
++				 algorithms::compose_fast(identity_jumps, transducer, 1, 0, true, JumpMode::RepeatSymbol),
++				 algorithms::compose_fast(transducer, identity_jumps, 1, 0, true, JumpMode::RepeatSymbol),
++				 algorithms::compose_fast_no_jump(identity_explicit, transducer, 1, 0, true),
++				 algorithms::compose_fast_no_jump(transducer, identity_explicit, 1, 0, true),
++			 }) {
++			CHECK(are_equivalent(composed, transducer));
++			CHECK(composed.num_of_states() <= transducer.num_of_states());
++		}
++	}
++
+ 	SECTION("a transition back to an earlier level is rejected") {
+ 		Nft backwards{Nft::with_levels({2, {0, 1, 1}}, 3, {0}, {0})};
+ 		backwards.delta.add(0, a, 1);
+diff --git a/tests/nft/nft-differential.cc b/tests/nft/nft-differential.cc
+index f8a8bd401..96ba47b0d 100644
+--- a/tests/nft/nft-differential.cc
++++ b/tests/nft/nft-differential.cc
+@@ -824,6 +824,123 @@ TEST_CASE("mata::nft differential: the fast composition reads jump transitions",
+ 	CHECK(num_of_differing_dont_care_on_sync > 0);
+ }
+ 
++namespace {
++/// @p nft with @p num_of_clones more states on @p level, each a copy of a random state there with its incoming and
++///  outgoing transitions, so the relation is the same.
++Nft with_clones(std::mt19937& rng, const Nft& nft, const Level level, const size_t num_of_clones) {
++	std::vector<State> on_level{};
++	for (State state{0}; state < nft.num_of_states(); ++state) {
++		if (nft.levels[state] == level) { on_level.push_back(state); }
++	}
++	const std::vector<Transition> transitions{nft.delta.transitions().begin(), nft.delta.transitions().end()};
++	Nft cloned{nft};
++	for (size_t clone_index{0}; clone_index < num_of_clones; ++clone_index) {
++		const State original{on_level[draw(rng, on_level.size())]};
++		const State clone{cloned.add_state_with_level(level)};
++		for (const Transition& transition : transitions) {
++			if (transition.source == original) { cloned.delta.add(clone, transition.symbol, transition.target); }
++			if (transition.target == original) { cloned.delta.add(transition.source, transition.symbol, clone); }
++		}
++		if (nft.initial.contains(original)) { cloned.initial.insert(clone); }
++		if (nft.final.contains(original)) { cloned.final.insert(clone); }
++	}
++	return cloned;
++}
++} // namespace
++
++// With the synchronization levels projected out, the fast composition keys the result state around the synchronization
++//  by the pair of states on the synchronization levels or by a pair after them, whichever the numbers of states on
++//  those levels bound lower. Operands made heavy on either side by states cloned there compose to the same relation,
++//  EPSILON placement included, in every jump mode. Where the general composition reads the operands alike and there is
++//  no EPSILON, the relation is the general one, and compose() takes exactly the fast result.
++TEST_CASE("mata::nft differential: the fast composition keys the synchronization either way", "[differential]") {
++	size_t num_of_nonempty{0};
++	size_t num_of_nonempty_with_jumps{0};
++	size_t num_of_nonempty_with_epsilon{0};
++	size_t num_of_nonempty_alike{0};
++	for (const JumpMode jump_mode : {JumpMode::NoJump, JumpMode::RepeatSymbol, JumpMode::AppendDontCares}) {
++		for (unsigned seed{0}; seed < 300; ++seed) {
++			std::mt19937 rng{seed};
++			const size_t num_of_symbols{1 + seed % 2};
++			const size_t lhs_num_of_levels{1 + draw(rng, 4)};
++			const size_t rhs_num_of_levels{1 + draw(rng, 4)};
++			if (lhs_num_of_levels + rhs_num_of_levels == 2) { continue; }
++			const bool with_epsilon{seed % 3 == 1};
++			const bool with_dont_care{seed % 4 == 2};
++			const bool with_jumps{jump_mode != JumpMode::NoJump};
++			const Nft lhs{random_nft(
++				rng, 1 + draw(rng, 2), num_of_symbols, lhs_num_of_levels, with_dont_care, with_epsilon, with_jumps
++			)};
++			const Nft rhs{random_nft(
++				rng, 1 + draw(rng, 2), num_of_symbols, rhs_num_of_levels, with_dont_care, with_epsilon, with_jumps
++			)};
++			const auto lhs_sync_level{static_cast<Level>(draw(rng, lhs_num_of_levels))};
++			const auto rhs_sync_level{static_cast<Level>(draw(rng, rhs_num_of_levels))};
++			const auto lhs_level_after{static_cast<Level>((lhs_sync_level + 1) % lhs_num_of_levels)};
++			const auto rhs_level_after{static_cast<Level>((rhs_sync_level + 1) % rhs_num_of_levels)};
++			const size_t num_of_clones{lhs.num_of_states() + rhs.num_of_states()};
++			INFO(describe(seed, lhs) + "\n---\n" + describe(seed, rhs));
++			INFO("sync " << lhs_sync_level << " / " << rhs_sync_level << " jump mode " << static_cast<int>(jump_mode));
++			const auto compose_fast{[&](const Nft& lhs_operand, const Nft& rhs_operand) {
++				if (jump_mode == JumpMode::NoJump) {
++					return algorithms::compose_fast_no_jump(
++						lhs_operand, rhs_operand, lhs_sync_level, rhs_sync_level, true
++					);
++				}
++				return algorithms::compose_fast(
++					lhs_operand, rhs_operand, lhs_sync_level, rhs_sync_level, true, jump_mode
++				);
++			}};
++			const Nft plain{compose_fast(lhs, rhs)};
++			const Nft lhs_heavy_on_sync{with_clones(rng, lhs, lhs_sync_level, num_of_clones)};
++			const Nft rhs_heavy_on_sync{with_clones(rng, rhs, rhs_sync_level, num_of_clones)};
++			const Nft lhs_heavy_after_sync{with_clones(rng, lhs, lhs_level_after, num_of_clones)};
++			const Nft rhs_heavy_after_sync{with_clones(rng, rhs, rhs_level_after, num_of_clones)};
++			const Nft heavy_on_sync{compose_fast(lhs_heavy_on_sync, rhs_heavy_on_sync)};
++			const Nft heavy_after_sync{compose_fast(lhs_heavy_after_sync, rhs_heavy_after_sync)};
++			CHECK(are_equivalent(heavy_on_sync, plain));
++			CHECK(are_equivalent(heavy_after_sync, plain));
++			// What the general composition reads otherwise, as in the test of the jump transitions above.
++			const bool has_epsilon{has_epsilon_transition(lhs) || has_epsilon_transition(rhs)};
++			const bool reads_dont_care_on_sync{
++				has_dont_care_transition(lhs) || has_dont_care_transition(rhs) ||
++				(jump_mode == JumpMode::AppendDontCares &&
++				 (jumps_over(lhs, lhs_sync_level) || jumps_over(rhs, rhs_sync_level)))
++			};
++			const bool chooses_jump_again{
++				jump_mode == JumpMode::RepeatSymbol && ((lhs_num_of_levels == 1 && rhs.contains_jump_transitions()) ||
++														(rhs_num_of_levels == 1 && lhs.contains_jump_transitions()))
++			};
++			const bool alike{!has_epsilon && !reads_dont_care_on_sync && !chooses_jump_again};
++			if (alike) {
++				const Nft general{
++					algorithms::compose_general(lhs, rhs, {lhs_sync_level}, {rhs_sync_level}, true, jump_mode)
++				};
++				CHECK(are_equivalent(heavy_on_sync, general, jump_mode));
++				CHECK(are_equivalent(heavy_after_sync, general, jump_mode));
++				if (jump_mode != JumpMode::NoJump) {
++					CHECK(compose(lhs_heavy_on_sync, rhs_heavy_on_sync, lhs_sync_level, rhs_sync_level, true, jump_mode)
++							  .is_identical(heavy_on_sync));
++					CHECK(compose(
++							  lhs_heavy_after_sync, rhs_heavy_after_sync, lhs_sync_level, rhs_sync_level, true,
++							  jump_mode
++					)
++							  .is_identical(heavy_after_sync));
++				}
++			}
++			if (plain.is_lang_empty()) { continue; }
++			++num_of_nonempty;
++			if (lhs.contains_jump_transitions() || rhs.contains_jump_transitions()) { ++num_of_nonempty_with_jumps; }
++			if (has_epsilon) { ++num_of_nonempty_with_epsilon; }
++			if (alike) { ++num_of_nonempty_alike; }
++		}
++	}
++	CHECK(num_of_nonempty > 0);
++	CHECK(num_of_nonempty_with_jumps > 0);
++	CHECK(num_of_nonempty_with_epsilon > 0);
++	CHECK(num_of_nonempty_alike > 0);
++}
++
+ TEST_CASE("mata::nft differential: composing with an empty operand keeps the level count", "[differential]") {
+ 	for (unsigned seed{0}; seed < 20; ++seed) {
+ 		std::mt19937 rng{seed};
+-- 
+2.56.1
+
