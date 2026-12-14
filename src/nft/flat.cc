@@ -110,16 +110,11 @@ size_t gallop(const std::vector<Symbol>& symbols, size_t first, const size_t las
 	);
 }
 
-/// For every state, the first arc position whose symbol on @p tape is EPSILON (EPSILON sorts last).
-std::vector<std::uint32_t> epsilon_starts(const FlatNft& aut, const std::vector<Symbol>& tape) {
-	const size_t n{aut.num_of_states()};
-	std::vector<std::uint32_t> starts(n);
-	for (size_t s{0}; s < n; ++s) {
-		std::uint32_t pos{aut.offsets[s + 1]};
-		while (pos > aut.offsets[s] && tape[pos - 1] == EPSILON) { --pos; }
-		starts[s] = pos;
-	}
-	return starts;
+/// The first arc position of state @p s whose symbol on @p tape is EPSILON (EPSILON sorts last), or its end.
+size_t epsilon_start(const FlatNft& aut, const std::vector<Symbol>& tape, const State s) {
+	size_t pos{aut.offsets[s + 1]};
+	while (pos > aut.offsets[s] && tape[pos - 1] == EPSILON) { --pos; }
+	return pos;
 }
 
 thread_local ComposeStats stats{};
@@ -188,10 +183,8 @@ std::optional<FlatNft> FlatNft::from_nft(const Nft& nft) {
 }
 
 void FlatNft::sort_arcs(const ArcOrder new_order) {
-	if (new_order == order || new_order == ArcOrder::None) {
-		order = new_order == ArcOrder::None ? order : new_order;
-		return;
-	}
+	// Arcs of an identity (ArcOrder::Both) are already ordered by every tape.
+	if (new_order == order || new_order == ArcOrder::None || order == ArcOrder::Both) { return; }
 	std::vector<Arc> buffer;
 	const std::vector<Symbol>& key{new_order == ArcOrder::ByInput ? input : output};
 	for (size_t s{0}; s < num_of_states(); ++s) {
@@ -299,28 +292,26 @@ Nft FlatNft::to_nft() const {
 	return Nft{builder.finish(), std::move(initial_states), std::move(final_states), Levels{2, std::move(levels)}};
 }
 
-FlatNft compose(const FlatNft& lhs_in, const FlatNft& rhs_in) {
+FlatNft compose(const FlatNft& lhs_in, const FlatNft& rhs_in, const ComposeOptions options) {
 	// The LHS synchronizes on its output, the RHS on its input: each sorted so by that tape.
 	std::optional<FlatNft> lhs_sorted;
 	std::optional<FlatNft> rhs_sorted;
-	if (lhs_in.order != ArcOrder::ByOutput) {
+	if (lhs_in.order != ArcOrder::ByOutput && lhs_in.order != ArcOrder::Both) {
 		lhs_sorted = lhs_in;
 		lhs_sorted->sort_arcs(ArcOrder::ByOutput);
 	}
-	if (rhs_in.order != ArcOrder::ByInput) {
+	if (rhs_in.order != ArcOrder::ByInput && rhs_in.order != ArcOrder::Both) {
 		rhs_sorted = rhs_in;
 		rhs_sorted->sort_arcs(ArcOrder::ByInput);
 	}
 	const FlatNft& lhs{lhs_sorted ? *lhs_sorted : lhs_in};
 	const FlatNft& rhs{rhs_sorted ? *rhs_sorted : rhs_in};
-	const std::vector<std::uint32_t> lhs_epsilon{epsilon_starts(lhs, lhs.output)};
-	const std::vector<std::uint32_t> rhs_epsilon{epsilon_starts(rhs, rhs.input)};
 
 	FlatNft result;
 	std::vector<State> pair_lhs;
 	std::vector<State> pair_rhs;
 	std::vector<std::uint8_t> pair_filter;
-	StateTable table{lhs.num_of_states() + rhs.num_of_states()};
+	StateTable table{1024}; // Grows with the product, not with the operands.
 	const auto state_of{[&](const State l, const State r, const std::uint8_t filter) {
 		const auto [state, inserted]{
 			table.find_or_insert(StateTable::key(l, r, filter), static_cast<State>(pair_lhs.size()))
@@ -346,10 +337,10 @@ FlatNft compose(const FlatNft& lhs_in, const FlatNft& rhs_in) {
 		const State r{pair_rhs[current]};
 		const std::uint8_t filter{pair_filter[current]};
 		const size_t lhs_first{lhs.offsets[l]};
-		const size_t lhs_eps{lhs_epsilon[l]};
+		const size_t lhs_eps{epsilon_start(lhs, lhs.output, l)};
 		const size_t lhs_last{lhs.offsets[l + 1]};
 		const size_t rhs_first{rhs.offsets[r]};
-		const size_t rhs_eps{rhs_epsilon[r]};
+		const size_t rhs_eps{epsilon_start(rhs, rhs.input, r)};
 		const size_t rhs_last{rhs.offsets[r + 1]};
 
 		// Synchronized moves: merge the non-EPSILON ranges, galloping over the longer gaps.
@@ -401,6 +392,16 @@ FlatNft compose(const FlatNft& lhs_in, const FlatNft& rhs_in) {
 	const size_t n{pair_lhs.size()};
 	result.final.assign(n, 0);
 	for (size_t s{0}; s < n; ++s) { result.final[s] = lhs.final[pair_lhs[s]] && rhs.final[pair_rhs[s]] ? 1 : 0; }
+	// The product of two identities is an identity, and its arcs come out ordered: synchronized moves by ascending
+	//  symbol, then the EPSILON moves.
+	const ArcOrder result_order{
+		lhs_in.order == ArcOrder::Both && rhs_in.order == ArcOrder::Both ? ArcOrder::Both : ArcOrder::None
+	};
+	if (!options.trim) {
+		result.order = result_order;
+		stats.pairs_kept = n;
+		return result;
+	}
 	std::vector<std::uint32_t> reverse_offsets(n + 1, 0);
 	for (const State t : result.target) { ++reverse_offsets[t + 1]; }
 	std::partial_sum(reverse_offsets.begin(), reverse_offsets.end(), reverse_offsets.begin());
@@ -457,14 +458,14 @@ FlatNft compose(const FlatNft& lhs_in, const FlatNft& rhs_in) {
 	}
 	std::ranges::sort(trimmed.initial);
 	trimmed.initial.erase(std::unique(trimmed.initial.begin(), trimmed.initial.end()), trimmed.initial.end());
-	trimmed.order = ArcOrder::None;
+	trimmed.order = result_order; // Trimming keeps the order of the remaining arcs.
 	stats.pairs_kept = kept;
 	return trimmed;
 }
 
-FlatNft compose(const std::vector<FlatNft>& sequence) {
+FlatNft compose(const std::vector<FlatNft>& sequence, const ComposeOptions options) {
 	FlatNft result{sequence.at(0)};
-	for (size_t k{1}; k < sequence.size(); ++k) { result = compose(result, sequence[k]); }
+	for (size_t k{1}; k < sequence.size(); ++k) { result = compose(result, sequence[k], options); }
 	return result;
 }
 
@@ -486,7 +487,7 @@ FlatNft identity(const nfa::Nfa& nfa) {
 	}
 	for (const State s : nfa.initial) { flat.initial.push_back(s); }
 	std::ranges::sort(flat.initial);
-	flat.order = ArcOrder::ByOutput; // Symbol posts are sorted by symbol, and input == output.
+	flat.order = ArcOrder::Both; // Symbol posts are sorted by symbol, and input == output.
 	return flat;
 }
 

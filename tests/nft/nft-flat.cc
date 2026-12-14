@@ -160,3 +160,43 @@ TEST_CASE("mata::nft::flat::FlatNft::from_nft refuses what it cannot represent")
 	jump.initial.insert(0);
 	CHECK_FALSE(flat::FlatNft::from_nft(jump).has_value());
 }
+
+namespace {
+mata::nfa::Nfa random_nfa(std::mt19937& rng, const size_t num_of_states, const size_t num_of_transitions) {
+	std::uniform_int_distribution<size_t> state(0, num_of_states - 1);
+	std::uniform_int_distribution<mata::Symbol> symbol(0, 2);
+	mata::nfa::Nfa nfa{num_of_states};
+	for (size_t k{0}; k < num_of_transitions; ++k) { nfa.delta.add(state(rng), symbol(rng), state(rng)); }
+	nfa.initial.insert(0);
+	nfa.final.insert(state(rng));
+	if (rng() % 2) { nfa.final.insert(state(rng)); }
+	return nfa;
+}
+} // namespace
+
+TEST_CASE("mata::nft::flat::compose of identities intersects the NFAs, trimmed or not") {
+	for (unsigned seed{0}; seed < 300; ++seed) {
+		std::mt19937 rng{seed};
+		std::vector<mata::nfa::Nfa> nfas;
+		for (size_t k{0}; k < 2 + seed % 3; ++k) { nfas.push_back(random_nfa(rng, 2 + rng() % 6, 4 + rng() % 14)); }
+		mata::nfa::Nfa expected{nfas[0]};
+		for (size_t k{1}; k < nfas.size(); ++k) { expected = mata::nfa::intersection(expected, nfas[k]); }
+		std::vector<flat::FlatNft> identities;
+		for (const auto& nfa : nfas) {
+			identities.push_back(flat::identity(nfa));
+			CHECK(identities.back().order == flat::ArcOrder::Both);
+		}
+		for (const bool trim : {true, false}) {
+			INFO("seed " << seed << ", trim " << trim);
+			const flat::FlatNft product{flat::compose(identities, flat::ComposeOptions{.trim = trim})};
+			CHECK(product.order == flat::ArcOrder::Both);
+			for (size_t s{0}; s < product.num_of_states(); ++s) {
+				for (size_t a{product.offsets[s] + 1}; a < product.offsets[s + 1]; ++a) {
+					CHECK(product.input[a - 1] <= product.input[a]);
+				}
+			}
+			CHECK(mata::nfa::are_equivalent(flat::project_output(product), expected));
+			if (!trim) { CHECK(product.num_of_states() >= flat::compose(identities).num_of_states()); }
+		}
+	}
+}

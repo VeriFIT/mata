@@ -31,6 +31,7 @@ enum class ArcOrder : std::uint8_t {
 	None, ///< In no particular order.
 	ByInput, ///< By (input, output, target).
 	ByOutput, ///< By (output, input, target).
+	Both, ///< Input and output are equal on every arc (an identity), so the arcs are ordered by either tape.
 };
 
 /**
@@ -82,16 +83,24 @@ struct ComposeStats {
 };
 ComposeStats& last_compose_stats();
 
+/// Options of @c compose().
+struct ComposeOptions {
+	/// Remove the states that cannot reach a final state. Without it, the result holds every product state reachable
+	///  from the initial ones (all of them are reachable by construction).
+	bool trim{true};
+};
+
 /**
  * @brief Compose @p lhs with @p rhs: the output tape of @p lhs synchronizes with the input tape of @p rhs, the result
- *  relates the inputs of @p lhs with the outputs of @p rhs. Trimmed.
+ *  relates the inputs of @p lhs with the outputs of @p rhs. Trimmed unless @p options say otherwise.
  *
- * Sorts copies of the operands if they are not in the needed order (@p lhs by output, @p rhs by input).
+ * Sorts copies of the operands if they are not in the needed order (@p lhs by output, @p rhs by input). Apart from
+ *  that, the work is proportional to the part of the operands that the product reaches.
  */
-FlatNft compose(const FlatNft& lhs, const FlatNft& rhs);
+FlatNft compose(const FlatNft& lhs, const FlatNft& rhs, ComposeOptions options = {});
 
 /// @c compose() of a sequence, left to right.
-FlatNft compose(const std::vector<FlatNft>& sequence);
+FlatNft compose(const std::vector<FlatNft>& sequence, ComposeOptions options = {});
 
 /**
  * @brief Convenience: @c FlatNft::from_nft() of both operands, @c compose(), @c FlatNft::to_nft().
