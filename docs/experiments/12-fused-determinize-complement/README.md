@@ -110,12 +110,14 @@ pipeline being replaced does **not** run the classical per-symbol loop at all: t
 (`tools/probe_stages7.cc`, 3 runs) — matching the fused path. That is, the candidate did not speed up the classical
 construction; it reimplemented the classical construction to replace a pipeline that actually runs Four Russians.
 
-Four Russians wins through sharing, not through a better inner loop. `FourRussiansDeterminizer` caches the posts of
-64-bit block patterns in `EntryTable`/`PatternMemo` and unions successors from cached entries. On the hot instance
-the 6,606 discovered macrostates touch 185,151 block patterns but only 1,125 distinct ones — a reuse ratio of ~164×
-(`tools/probe_stages17.cc`). Replacing the subset table's hashing with the Four Russians chunk-bitmap scheme alone
-(`tools/probe_stages15.cc`) still measures 0.092 s vs 0.013 s, so neither the entry sharing nor the bitmap hashing
-alone explains the 9× gap; the win is the sharing plus the hashing together.
+Four Russians wins through sharing, not through a better inner loop. `FourRussiansDeterminizer` cuts each macrostate
+into block patterns (aligned slices of its 64-bit words), caches the posts of each pattern in `EntryTable` and
+`PatternMemo`, and unions successors from the cached entries. On the hot instance the 6,607 discovered macrostates
+touch 185,152 block patterns but only 1,464 distinct ones — a reuse ratio of ~126× (`tools/probe_stages17.cc`, with
+8-state blocks over the input state numbering; the determinizer picks its own block size and renumbers states, so
+this approximates its sharing). Replacing the subset table's hashing with the Four Russians chunk-bitmap scheme
+alone (`tools/probe_stages15.cc`) still measures 0.092 s vs 0.013 s, so the bitmap hashing alone does not explain
+the 9× gap; the win is the sharing plus the hashing together.
 
 Micro-fix candidates probed and rejected: (a) `find` + `emplace` vs `try_emplace` — no difference
 (`tools/probe_stages13.cc`, 0.137 vs 0.137–0.141 s); (b) hashing each subset once — `hash_range` over all 116,979

@@ -8,8 +8,8 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <set>
 #include <unordered_map>
-#include <unordered_set>
 using namespace mata::nfa;
 using mata::Symbol;
 
@@ -22,12 +22,13 @@ int main(int argc, char** argv) {
 	Nfa aut{std::move(reader.build(&alphabet).back())};
 	mata::utils::OrdVector<Symbol> symbols{aut.delta.get_used_symbols()};
 
-	// Build all 6607 macrostates.
+	// Build all 6607 macrostates, the initial one included.
 	std::vector<StateSet> macrostates{};
 	{
 		std::unordered_map<StateSet, State> subset_map{};
 		std::vector<std::pair<State, const StateSet*>> worklist{};
 		const auto initial_it{subset_map.emplace(StateSet{aut.initial}, 0).first};
+		macrostates.push_back(initial_it->first);
 		worklist.emplace_back(0, &initial_it->first);
 		SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
 		while (!worklist.empty()) {
@@ -50,8 +51,10 @@ int main(int argc, char** argv) {
 	std::cout << "macrostates " << macrostates.size() << std::endl;
 
 	// Count block patterns of size 8 over 434 states (7 words) across all macrostates.
-	const unsigned block_size{8};
-	std::unordered_set<uint64_t> patterns{};
+	constexpr unsigned block_size{8};
+	constexpr uint64_t block_mask{(uint64_t{1} << block_size) - 1};
+	// A pattern is its bits and its word, like the Chunk key of PatternMemo in src/nfa/determinize.cc.
+	std::set<std::pair<uint64_t, size_t>> patterns{};
 	size_t total_blocks{0};
 	for (const auto& ms : macrostates) {
 		std::vector<bool> bits(aut.num_of_states(), false);
@@ -65,10 +68,9 @@ int main(int argc, char** argv) {
 			if (word == 0) { continue; }
 			for (uint64_t bits2 = word; bits2 != 0;) {
 				const unsigned block_start = static_cast<unsigned>(std::countr_zero(bits2)) & ~(block_size - 1);
-				const uint64_t pattern_bits =
-					bits2 & ((block_size == 64 ? ~uint64_t{0} : (uint64_t{1} << block_size) - 1) << block_start);
+				const uint64_t pattern_bits = bits2 & (block_mask << block_start);
 				bits2 ^= pattern_bits;
-				patterns.insert((pattern_bits << 16) ^ w);
+				patterns.emplace(pattern_bits, w);
 				++total_blocks;
 			}
 		}
