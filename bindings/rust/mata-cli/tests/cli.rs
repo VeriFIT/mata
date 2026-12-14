@@ -4432,6 +4432,14 @@ fn the_regular_model_checking_examples_reach_their_verdicts() {
 		"safe, predicate refinements 2\n",
 		"contained predicates still refine to a safe backward all-state invariant"
 	);
+	let invariant = format!("{}/inductive-invariant.matasc", rmc_examples());
+	let output = mata(["script", "run", invariant.as_str()]);
+	assert_eq!(status(&output), 0, "{}", stderr(&output));
+	assert_eq!(stdout(&output), "no reachable 0: true\n");
+}
+
+#[test]
+fn whole_language_refinement_escalates_to_state_granularity() {
 	// Whole-language refinement switches to state granularity when a counterexample adds no predicate language.
 	for (system, direction, model, expected) in [
 		(
@@ -4465,10 +4473,6 @@ fn the_regular_model_checking_examples_reach_their_verdicts() {
 			"{system} {direction}"
 		);
 	}
-	let invariant = format!("{}/inductive-invariant.matasc", rmc_examples());
-	let output = mata(["script", "run", invariant.as_str()]);
-	assert_eq!(status(&output), 0, "{}", stderr(&output));
-	assert_eq!(stdout(&output), "no reachable 0: true\n");
 }
 
 #[test]
