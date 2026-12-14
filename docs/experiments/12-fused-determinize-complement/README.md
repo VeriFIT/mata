@@ -44,25 +44,26 @@ which did not compile.
 ## Method
 
 Per-instance interleaved A/B, 4 rounds, one process per invocation, pinned CPU (`taskset --cpu-list 2`), 30 s timeout.
-Both arms run the same `tools/probe_one.cc` probe linked against two `libmata.a` builds of the same tree: the
-candidate build with `candidate.patch` applied and the base build of the recorded base commit. Each round measures
-`candidate`, `parent`, and a duplicate-parent control arm (`parent-control`, same binary as `parent`) to separate
-noise from signal. The corpus is automata-lib-bench's `single-automata.input` list (66 `@NFA-bits` files) plus two
-synthetic shapes (`60:200:5` and `5000:40000:10` states:transitions:symbols). Instances timing out on both arms are
-excluded as DNF-both.
+Both arms run the same `tools/probe_one.cc` probe linked against two `libmata.a` builds of the recorded base: the
+candidate build with `candidate.patch` applied and the plain base build. Each round measures `candidate`, `parent`,
+and a duplicate-parent control arm (`parent-control`, same binary as `parent`) to separate noise from signal. The
+corpus is the 66-file list `tests-integration/inputs/single-automata.input.in` (the `@NFA-bits` automata of the
+integration tests) plus two random NFAs from `tools/probe_synthetic.cc` (`60:200:5` and `5000:40000:10`
+states:transitions:symbols, seed 42). Instances timing out on both arms are excluded as DNF-both.
 
-The results table regenerates from the raw TSV with:
+The raw rows of the measured run are in [`tools/ab2-results.tsv`](tools/ab2-results.tsv); the tables below
+regenerate from them, aggregates included:
 
 ```sh
-python3 tools/analyze_ab2.py results.tsv
+python3 tools/analyze_ab2.py tools/ab2-results.tsv
 ```
 
 ## Results
 
-Medians over 4 rounds. The duplicate-parent control stays within ±3% of `parent` on every comparable instance
-(maximum observed control/parent ratio 1.008 and minimum 0.484 on the sub-microsecond instances where both arms are
-at timer resolution; on the instances that matter, i.e. above 1 ms, the control sits at 0.94–1.03), so the candidate
-ratios below are signal, not noise.
+Medians over 4 rounds. On the 9 comparable instances above 1 ms on the parent, the duplicate-parent control sits at
+0.94–1.01 of `parent`, so the candidate ratios there are signal, not noise. On the instances of 8–80 µs, timer
+resolution and process start-up noise spread the control over 0.40–1.22; their candidate ratios are not meaningful
+one by one.
 
 Overall over the 62 instances that finished on both arms:
 
@@ -76,7 +77,7 @@ Overall over the 62 instances that finished on both arms:
 | instances faster than parent | 8 of 62          |
 
 The slowest instances dominate: the six instances above 8 ms on the parent are all 7.5–8.9× slower and account for
-97% of the total parent time.
+88% of the total parent time and 97% of the total candidate time.
 
 | instance                                     | candidate |   parent | ratio |
 | -------------------------------------------- | --------: | -------: | ----: |
@@ -134,22 +135,24 @@ hand-rolled classical loop.
 
 ## Reproducing
 
-Both binaries were built from the same checkout: the base as-is, the candidate with `candidate.patch` applied. The
-build is the repository's Release library build:
+The two `libmata.a` builds come from two checkouts of the recorded base, one with `candidate.patch` applied
+(`git am candidate.patch`). Each is the repository's Release library build:
 
 ```sh
-nix develop --command just cpp build-lib release   # ~5 min from scratch, ~30 s incremental
+nix develop --command just cpp build-lib release   # ~2 min from scratch with 6 jobs, ~10 s incremental
 ```
 
 The probes link statically without mimalloc (glibc malloc stays in place):
 
 ```sh
 cd "$MATA"   # the checkout with the patch applied
-nix develop --command g++ -O3 -DNDEBUG -std=gnu++23 -Iinclude -Ibuild/release/g++/include \
-    -I3rdparty/simlib/include \
-    docs/experiments/12-fused-determinize-complement/tools/probe_one.cc \
-    build/release/g++/src/libmata.a -o /tmp/probe_one_candidate
-# same command in the unpatched checkout for /tmp/probe_one_parent
+for probe in probe_one probe_synthetic; do
+    nix develop --command g++ -O3 -DNDEBUG -std=gnu++23 -Iinclude -Ibuild/release/g++/include \
+        -I3rdparty/simlib/include \
+        "docs/experiments/12-fused-determinize-complement/tools/$probe.cc" \
+        build/release/g++/src/libmata.a -o "/tmp/${probe}_candidate"
+done
+# the same loop in the unpatched checkout for /tmp/probe_one_parent and /tmp/probe_synthetic_parent
 ```
 
 The full A/B (62 timed instances × 4 rounds, ~35 min) runs with:
@@ -157,19 +160,18 @@ The full A/B (62 timed instances × 4 rounds, ~35 min) runs with:
 ```sh
 cd "$MATA"
 MATA_DIR="$PWD" PROBE_CAND=/tmp/probe_one_candidate PROBE_PARENT=/tmp/probe_one_parent \
-    PROBE_SYN_CAND=/tmp/probe_syn_candidate PROBE_SYN_PARENT=/tmp/probe_syn_parent \
+    PROBE_SYN_CAND=/tmp/probe_synthetic_candidate PROBE_SYN_PARENT=/tmp/probe_synthetic_parent \
     ROUNDS=4 TIMEOUT=30 \
     docs/experiments/12-fused-determinize-complement/tools/nfa-complement-ab2.sh > results.tsv
 python3 docs/experiments/12-fused-determinize-complement/tools/analyze_ab2.py results.tsv > report.txt
 ```
 
-The synthetic-shape probes are small variants of `tools/probe_one.cc` that generate the shape instead of parsing a
-file; regenerate them from the probe source if needed (the corpus rows alone reproduce the conclusion).
+The runner records a timeout as `DNF` and a failed probe (non-zero exit or no `ok <seconds>` line) as `FAIL`; the
+analyzer drops both from the medians. The recorded run had 816 rows (62 comparable instances × 3 arms × 4 rounds =
+744 timing rows + 72 `DNF` rows across 6 DNF instances, no failures).
 
-Single smoke case recorded output (probe_one on `b-armc-incl-hard/aut1`, base build): `ok 0.01448 434 0`
-(0.01448 s, 434 states, nondeterministic input); the candidate build prints `ok 0.12824 434 0`. The TSV of the
-recorded run had 816 lines (62 comparable instances × 3 arms × 4 rounds = 744 timing lines + 72 DNF lines across 6
-DNF instances).
-
-The full A/B was run once on the recorded base and candidate and was not rerun after the revert; the cheap smoke
-commands above were re-run and reproduce the numbers quoted above.
+The full A/B was run once on the recorded base and candidate and was not rerun; all timings above come from that
+run. The archived probes were rebuilt against both libraries on 2026-12-14 on a shared, loaded machine (load average
+~21 on 32 cores): `probe_one` on `b-armc-incl-hard/aut1` printed `ok 0.040–0.044 434 0` for the base and
+`ok 0.297–0.333 434 0` for the candidate (3 runs each, 6.9–7.5× vs the recorded 8.86×), and `probe_stages17.cc`
+printed the counts quoted above.

@@ -64,7 +64,8 @@ int main(int argc, char** argv) {
 		auto t0{std::chrono::steady_clock::now()};
 		for (const auto& k : unique) { sink += mata::utils::hash_range(k.begin(), k.end()); }
 		auto t1{std::chrono::steady_clock::now()};
-		std::cout << "hash_range over unique: " << std::chrono::duration<double>(t1 - t0).count() << " s" << std::endl;
+		std::cout << "hash_range over unique: " << std::chrono::duration<double>(t1 - t0).count() << " s (sink " << sink
+				  << ")" << std::endl;
 	}
 	return 0;
 }

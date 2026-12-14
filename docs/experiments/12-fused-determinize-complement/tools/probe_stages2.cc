@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
 
 	SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
 	StatePost macrostate_post{};
-	double t_subsets = 0.0, t_unify = 0.0, t_posts = 0.0, t_hash = 0.0;
+	double t_unify = 0.0, t_posts = 0.0, t_hash = 0.0;
 	size_t num_unify = 0, num_hash = 0;
 	while (!worklist.empty()) {
 		const State macrostate{worklist.back().first};

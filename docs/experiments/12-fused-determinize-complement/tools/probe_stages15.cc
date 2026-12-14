@@ -89,21 +89,20 @@ int main(int argc, char** argv) {
 		std::vector<uint64_t> scratch(num_words, 0);
 		std::vector<uint64_t> scratch2{};
 		size_t union_cost{0};
-		std::vector<std::pair<uint32_t, const std::vector<uint64_t>*>> worklist{};
+		// Ids, not pointers: 'store_' reallocates as it grows.
+		std::vector<uint32_t> worklist{};
 		// initial
 		scratch.assign(num_words, 0);
 		for (State q : aut.initial) { scratch[state_bit[q].second] |= state_bit[q].first; }
 		const auto [initial_id, ins]{table.find_or_insert(table.key_of(scratch))};
-		worklist.emplace_back(initial_id, table.store_.data() + initial_id);
-		// NOTE: store_ grows; pointer taken AFTER find_or_insert from store_ directly, valid until rehash pushes.
-		// (Real code would need care; this probe only measures union+hash cost.)
+		worklist.push_back(initial_id);
 		SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
 		while (!worklist.empty()) {
-			const auto [id, words_ptr]{worklist.back()};
+			const uint32_t id{worklist.back()};
 			worklist.pop_back();
 			// materialize macrostate as set of states for the sync iterator
 			StateSet states{};
-			const auto& ws{*words_ptr};
+			const auto& ws{table.store_[id]}; // Read before 'find_or_insert()' below grows 'store_'.
 			for (size_t w{0}; w < ws.size(); ++w) {
 				for (uint64_t bits{ws[w]}; bits != 0; bits &= bits - 1) {
 					states.push_back(static_cast<State>(w * 64 + std::countr_zero(bits)));
@@ -121,7 +120,7 @@ int main(int argc, char** argv) {
 				scratch.assign(num_words, 0);
 				for (State q : orig_targets) { scratch[state_bit[q].second] |= state_bit[q].first; }
 				const auto [tid, tins]{table.find_or_insert(table.key_of(scratch))};
-				if (tins) { worklist.emplace_back(tid, table.store_.data() + tid); }
+				if (tins) { worklist.push_back(tid); }
 				++union_cost;
 			}
 		}
