@@ -94,19 +94,19 @@
           (list "spurious" candidate)
           (recur (pre before) (list:nth history 1)))))))
 
-(define (predicate-collapse (predicates Nfa) (uni Nfa) (refinements Int) (round Int))
+(define (predicate-collapse (predicates Nfa) (granularity String) (uni Nfa) (refinements Int) (round Int))
   (measure (round-label refinements round "collapse")
     (lambda ()
       (nfa:collapse-by-predicates
         (if (if reduce-before-collapse (not (< (nfa:number-of-states uni) reduction-min-states)) false)
           (measure (round-label refinements round "reduction") (lambda () (nfa:reduce uni)))
           uni)
-        (list predicates) :granularity predicate-granularity))))
+        (list predicates) :granularity granularity))))
 
 ; The second result component is the predicate to install after a spurious counterexample.
-(define (predicate-fixpoint (predicates Nfa) (refinements Int))
+(define (predicate-fixpoint (predicates Nfa) (granularity String) (refinements Int))
   (loop ((reached (measure (round-label refinements 0 "initial-collapse")
-           (lambda () (nfa:collapse-by-predicates initial (list predicates) :granularity predicate-granularity))))
+           (lambda () (nfa:collapse-by-predicates initial (list predicates) :granularity granularity))))
          (history (list))
          (round 0))
     (let ((candidate (measure (round-label refinements round "predicate-bad")
@@ -118,7 +118,7 @@
             (list (concat "unsafe, steps: " (to-string round)) predicates)
             (list "spurious" (list:nth result 1))))
         (let ((next-post (measured-post refinements round reached)))
-          (let ((next (predicate-collapse predicates (nfa:union-nondeterministic reached next-post) refinements round)))
+          (let ((next (predicate-collapse predicates granularity (nfa:union-nondeterministic reached next-post) refinements round)))
             (if (measure (round-label refinements round "inclusion") (lambda () (nfa:included? next reached)))
               (list "safe" predicates)
               (recur next (list next-post history) (+ round 1)))))))))
@@ -136,23 +136,23 @@
         (recur (list:nth remaining 1))))))
 
 (define (predicate-cegar (seed Nfa))
-  (loop ((predicates seed) (refinements 0) (previous-candidates (list)))
-    (let ((result (predicate-fixpoint predicates refinements)))
+  (loop ((predicates seed) (granularity predicate-granularity) (refinements 0) (previous-candidates (list)))
+    (let ((result (predicate-fixpoint predicates granularity refinements)))
       (if (= (list:nth result 0) "spurious")
         (let ((candidate-predicates (nfa:union-nondeterministic predicates (list:nth result 1))))
           (let ((refined (if (if (= predicate-seed "adaptive") (= refinements 0) false)
             (nfa:union-nondeterministic candidate-predicates (action-predicates))
             candidate-predicates)))
-          ; Whole-language predicates cycle when their union stops growing. Contained predicates can still add state
-          ; residuals, so stop those only when a no-growth refinement repeats an earlier counterexample language.
-          (if (measure (round-label refinements 0 "refinement-inclusion")
-              (lambda ()
-                (let ((no-growth (nfa:included? refined predicates)))
-                  (if (= predicate-granularity "states")
-                    (if no-growth (refinement-repeated? (list:nth result 1) previous-candidates) false)
-                    no-growth))))
-            "unknown, abstraction cycling"
-            (recur refined (+ refinements 1) (list (list:nth result 1) previous-candidates)))))
+          (let ((no-growth (measure (round-label refinements 0 "refinement-inclusion")
+                  (lambda () (nfa:included? refined predicates))))
+                (history (list (list:nth result 1) previous-candidates)))
+            ; A contained counterexample cannot refine whole predicate languages, but its state residuals can: switch
+            ; to state granularity. There, stop only when a no-growth refinement repeats an earlier counterexample.
+            (if (= granularity "states")
+              (if (if no-growth (refinement-repeated? (list:nth result 1) previous-candidates) false)
+                "unknown, abstraction cycling"
+                (recur refined granularity (+ refinements 1) history))
+              (recur refined (if no-growth "states" granularity) (+ refinements 1) history)))))
         (concat (list:nth result 0) ", predicate refinements " (to-string refinements))))))
 
 (define (initial-predicates)

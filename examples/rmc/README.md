@@ -6,10 +6,11 @@ length-preserving two-level transducer. By default, the script over-approximates
 `nfa:collapse-by-length`, checks them against the bad configurations lazily, decides with a backward search whether a
 bad configuration it meets is really reachable, and refines a spurious one by a larger length. With
 `--param 'abstraction=predicates'`, it instead uses `nfa:collapse-by-predicates`, retains the intersections found by
-backward counterexample analysis as new predicates. Whole-language refinement stops with
-`unknown, abstraction cycling` if it adds no new predicate language. State-granularity refinement also accepts contained
-predicates because their residuals can add new fingerprints, but stops if a no-growth refinement repeats an earlier
-counterexample language. By default (`predicate-seed=adaptive`), the initial predicate is the bad-language automaton;
+backward counterexample analysis as new predicates. State-granularity refinement also accepts contained predicates
+because their residuals can add new fingerprints, and stops with `unknown, abstraction cycling` if a no-growth
+refinement repeats an earlier counterexample language. Whole-language refinement switches to state granularity when a
+counterexample adds no new predicate language.
+By default (`predicate-seed=adaptive`), the initial predicate is the bad-language automaton;
 all its states contribute fingerprints, and the first spurious counterexample adds the transducer's domain and range.
 Change `predicate-seed` to `none` to start without predicates, `actions` to use the transducer domain and range, or
 `bad-actions` to use all of them. `predicate-granularity=languages` compares only whole predicate languages instead of
@@ -123,8 +124,10 @@ the ones above; override them with `--mata` and `--directory`, and set the count
 60-second timeout by default; change it with `--timeout N`. Malformed, incomplete, mismatched, and timed-out runs are
 reported as failures. Composed simulation runs before collapse on
 automata with at least 16 states by default; append `off` to the native command or pass `--reduction-min-states off` to
-disable it, `0` to force it, or another size to change the threshold. The threshold preserves all verdicts and was
-selected from per-model phase timings, not a blanket reduction on every intermediate automaton.
+disable it, `0` to force it, or another size to change the threshold. The threshold preserves all verdicts. No
+intermediate automaton of the shipped models reaches 16 states (percolate peaks at 13), so the default runs no reduction
+on them; forcing it with `0` only adds its cost there. On generated wide arity-4 token models, forcing it shortened
+collapse.
 
 ## An inductive invariant
 

@@ -4439,6 +4439,43 @@ fn the_regular_model_checking_examples_reach_their_verdicts() {
 }
 
 #[test]
+fn whole_language_refinement_escalates_to_state_granularity() {
+	// Whole-language refinement switches to state granularity when a counterexample adds no predicate language.
+	for (system, direction, model, expected) in [
+		(
+			"burns-broken",
+			"backward",
+			BURNS_PARAMETERS,
+			"unsafe, steps: 10, predicate refinements 2",
+		),
+		(
+			"rtl",
+			"forward",
+			RTL_PARAMETERS,
+			"safe, predicate refinements 2",
+		),
+	] {
+		let direction_parameter = format!("verification-direction={direction}");
+		assert_eq!(
+			run_armc(
+				system,
+				&[
+					"--param",
+					"abstraction=predicates",
+					"--param",
+					"predicate-granularity=languages",
+					"--param",
+					&direction_parameter,
+				],
+				model,
+			),
+			format!("{expected}\n"),
+			"{system} {direction}"
+		);
+	}
+}
+
+#[test]
 fn the_rtl_safety_property_rejects_an_r_then_h_configuration() {
 	// `srh` is in the source bad language, so an initial configuration containing it is an immediate error.
 	let initial = "initial-regex=si*|srh";
