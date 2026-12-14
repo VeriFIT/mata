@@ -247,6 +247,8 @@ impl Ws1s {
 	/// # Errors
 	///
 	/// [`Lazy`](Error::Lazy): a limit of `options`, or `prop` belongs to another logic.
+	/// [`LengthLimit`](Error::LengthLimit): the search stopped at the length limit of
+	/// `options` without a model.
 	pub fn model(&mut self, prop: &Prop, options: &Options) -> Result<Option<Assignment>, Error> {
 		let mut guarded = prop.clone();
 		for &var in prop.vars() {

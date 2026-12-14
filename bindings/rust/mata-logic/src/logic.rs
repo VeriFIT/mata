@@ -366,12 +366,20 @@ impl Logic {
 	/// # Errors
 	///
 	/// [`Lazy`](Error::Lazy): a limit of `options`, or `prop` belongs to another logic.
+	/// [`LengthLimit`](Error::LengthLimit): the search stopped at the length limit of
+	/// `options` without a model.
 	pub fn model(&self, prop: &Prop, options: &Options) -> Result<Option<Model>, Error> {
 		let outcome = self.formula.check(prop.term, options)?;
 
-		Ok(outcome
+		if outcome.bounded {
+			return Err(Error::LengthLimit);
+		}
+
+		let model = outcome
 			.witness
-			.map(|witness| Model::new(prop.vars.clone(), &witness)))
+			.map(|witness| Model::new(prop.vars.clone(), &witness));
+
+		Ok(model)
 	}
 
 	/// An assignment that falsifies `prop`, or `None` if it is valid.

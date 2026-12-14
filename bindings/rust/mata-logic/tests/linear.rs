@@ -410,6 +410,28 @@ fn a_model_decodes_to_the_solution() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn length_limit() -> Result<(), Error> {
+	for padding in [Padding::Zero, Padding::Sign] {
+		let mut logic = Logic::new(padding);
+		let x = logic.var("x");
+		let one = linear(&mut logic, &[(1, x)], Relation::Equal, 1)?;
+		let hundred = linear(&mut logic, &[(1, x)], Relation::Equal, 100)?;
+		let not_hundred = logic.not(&hundred)?;
+
+		let short = Options::new().max_length(4);
+		assert!(logic.model(&one, &short)?.is_some());
+		assert_eq!(logic.model(&hundred, &short), Err(Error::LengthLimit));
+		assert_eq!(
+			logic.counterexample(&not_hundred, &short),
+			Err(Error::LengthLimit)
+		);
+		assert!(logic.model(&hundred, &Options::new())?.is_some());
+	}
+
+	Ok(())
+}
+
 /// Atoms take their variables in any order; constants combine with everything.
 #[test]
 fn atoms_take_variables_in_any_order_and_constants_combine() -> Result<(), Error> {

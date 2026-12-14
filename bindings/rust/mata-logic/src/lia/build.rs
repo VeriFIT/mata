@@ -261,8 +261,7 @@ impl Builder<'_> {
 	}
 }
 
-/// A model of `prop` under `options`, or `None` if it has none. A search stopped
-/// by the length limit is [`LengthLimit`](Error::LengthLimit).
+/// A model of `prop` under `options`, as [`model`](Logic::model) finds it.
 pub(crate) fn model(logic: &Logic, prop: &Prop, options: &Options) -> Result<Option<Model>, Error> {
 	let view = logic.formula().view(prop.term())?;
 	// The fewest steps for the fewest bits, and no antichain, whose comparisons
@@ -273,17 +272,7 @@ pub(crate) fn model(logic: &Logic, prop: &Prop, options: &Options) -> Result<Opt
 		.antichain(false)
 		.plan(plan(&view));
 
-	let outcome = logic.formula().check(prop.term(), &options)?;
-
-	if outcome.bounded {
-		return Err(Error::LengthLimit);
-	}
-
-	let model = outcome
-		.witness
-		.map(|witness| Model::new(prop.vars().into(), &witness));
-
-	Ok(model)
+	logic.model(prop, &options)
 }
 
 /// The [heuristic](Heuristic) plan, with each quantifier block that a complement
