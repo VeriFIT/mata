@@ -114,21 +114,22 @@ impl<'f> CombinationSearch<'f> {
 		self.engine.stopped()?;
 		self.engine.stats.explored += 1;
 		let post = self.engine.post(self.engine.exec.root, macrostate)?;
-		let mut moves: Vec<(Box<[Symbol]>, StateId)> = post
-			.iter()
-			.map(|(region, target)| {
-				let tuple = region
-					.iter()
-					.map(|label| {
-						label
-							.least(None, |symbol| self.order.key(symbol))
-							.expect("a region is a set or padding on every tape")
-					})
-					.collect();
+		let mut moves: Vec<(Box<[Symbol]>, StateId)> = Vec::with_capacity(post.len());
+		let mut regions = post.moves();
 
-				(tuple, target.state)
-			})
-			.collect();
+		while let Some((region, target)) = regions.next_move() {
+			let tuple = region
+				.iter()
+				.map(|label| {
+					label
+						.least(None, |symbol| self.order.key(symbol))
+						.expect("a region is a set or padding on every tape")
+				})
+				.collect();
+
+			moves.push((tuple, target.state));
+		}
+
 		moves.sort_by(|(lhs, _), (rhs, _)| self.order.compare(lhs, rhs));
 
 		for (tuple, target) in moves {

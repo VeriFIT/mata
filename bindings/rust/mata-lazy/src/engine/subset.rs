@@ -7,12 +7,17 @@
 //! The root of `acceptance_combinations` is a subset construction, and so is a union of live-deterministic branches
 //! in a formula. Below the root, a region that no move covers reaches no set.
 
+use std::borrow::Cow;
+use std::cmp::Reverse;
+use std::mem;
+use std::ops::Range;
 use std::rc::Rc;
 
 use bit_set::BitSet;
 use rustc_hash::FxHashMap;
 
 use super::budget::Limit;
+use super::cube::{Cube, bits};
 use super::exec::Op;
 use super::post::{Post, TapeLabel, Target};
 use super::store::Tagged;
@@ -25,6 +30,14 @@ use crate::ids::{ExecId, StateId};
 struct BranchMove<'a> {
 	branch: u32,
 	tuple: &'a [TapeLabel],
+	target: Target,
+}
+
+/// A move of a member of a binary set as a cube, with the member's branch.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct BranchCube {
+	branch: u32,
+	cube: Cube,
 	target: Target,
 }
 
@@ -46,7 +59,17 @@ impl Engine<'_> {
 				))
 			})
 			.collect::<Result<Vec<(u32, Rc<Post>)>, Limit>>()?;
-		let moves = posts.iter().flat_map(|(branch, post)| {
+
+		if let Some(post) = self.cube_subset(node, branches, &posts)? {
+			return Ok(post);
+		}
+
+		let labelled: Vec<(u32, Cow<'_, Post>)> = posts
+			.iter()
+			.map(|(branch, post)| (*branch, post.labelled()))
+			.collect();
+
+		let moves = labelled.iter().flat_map(|(branch, post)| {
 			post.iter()
 				.map(move |(tuple, target)| (*branch, tuple, target))
 		});
@@ -152,6 +175,124 @@ impl Engine<'_> {
 				.collect();
 			region[tape] = label;
 			deep(|| self.subset_region(node, region, &next, tape + 1, start, post))?;
+			if self.budget.passed() {
+				break;
+			}
+		}
+
+		Ok(())
+	}
+
+	/// The subset post by splitting cubes, where the node is binary and below the root, and the moves of its members are
+	/// cubes. The root of `acceptance_combinations` reports the words that reach no member, which this skips.
+	fn cube_subset(
+		&mut self,
+		node: ExecId,
+		branches: &[ExecId],
+		posts: &[(u32, Rc<Post>)],
+	) -> Result<Option<Post>, Limit> {
+		let Some(binary) = &self.binary[node] else {
+			return Ok(None);
+		};
+
+		if node == self.exec.root {
+			return Ok(None);
+		}
+
+		// Taken out while the region splits, as the split borrows the engine.
+		let mut stack = mem::take(&mut self.join_buffers.branch_cubes);
+		stack.clear();
+
+		for (branch, post) in posts {
+			let Some(cubes) = self.binary[branches[*branch as usize]]
+				.as_ref()
+				.and_then(|tapes| post.encoded(tapes))
+			else {
+				self.join_buffers.branch_cubes = stack;
+				return Ok(None);
+			};
+
+			let moves = cubes.iter().zip(post.targets());
+			stack.extend(moves.map(|(&cube, target)| BranchCube {
+				branch: *branch,
+				cube,
+				target,
+			}));
+		}
+
+		let binary = binary.clone();
+		let start = self.stores[node].len();
+		let mut moves = Vec::new();
+		let members = 0..stack.len();
+		let split = self.subset_cubes(
+			node,
+			Cube::default(),
+			members,
+			&mut stack,
+			start,
+			&mut moves,
+		);
+		self.join_buffers.branch_cubes = stack;
+		split?;
+		self.budget.add(self.stores[node].len() - start);
+
+		let post = Post::coalesced(binary, &mut moves, &mut self.join_buffers.cube_group);
+
+		Ok(Some(post))
+	}
+
+	/// Splits `region` on the tape that the most active moves fix and it does not, and adds a move per part that no
+	/// active move splits. The active moves are `stack[active]`, and each part pushes its own above them.
+	fn subset_cubes(
+		&mut self,
+		node: ExecId,
+		region: Cube,
+		active: Range<usize>,
+		stack: &mut Vec<BranchCube>,
+		start: usize,
+		moves: &mut Vec<(Cube, Target)>,
+	) -> Result<(), Limit> {
+		self.budget.step(self.stores[node].len() - start);
+		// The empty set accepts nothing.
+		if self.budget.passed() || active.is_empty() {
+			return Ok(());
+		}
+
+		let cubes = &stack[active.clone()];
+		let fixed = cubes
+			.iter()
+			.fold(0, |fixed, branch_cube| fixed | branch_cube.cube.fixed());
+
+		let fixing = |bit: u64| {
+			cubes
+				.iter()
+				.filter(|branch_cube| branch_cube.cube.fixed() & bit != 0)
+				.count()
+		};
+		let Some(bit) = bits(fixed & !region.fixed()).min_by_key(|&bit| Reverse(fixing(bit)))
+		else {
+			let members = cubes
+				.iter()
+				.map(|branch_cube| (branch_cube.branch, branch_cube.target))
+				.collect();
+
+			let target = self.subset_target(node, members);
+			moves.push((region, target));
+
+			return Ok(());
+		};
+
+		for part in region.halves(bit) {
+			let next = stack.len();
+
+			for index in active.clone() {
+				if stack[index].cube.intersects(part) {
+					stack.push(stack[index]);
+				}
+			}
+
+			deep(|| self.subset_cubes(node, part, next..stack.len(), stack, start, moves))?;
+			stack.truncate(next);
 			if self.budget.passed() {
 				break;
 			}

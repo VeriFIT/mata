@@ -21,7 +21,14 @@ impl Engine<'_> {
 	) -> Result<Post, Limit> {
 		let post = self.post(child, state)?;
 
-		post.reflagged(|target| self.is_live(node, child, target))
+		post.retargeted(|target| {
+			let accepting = self.is_live(node, child, target)?;
+
+			Ok(Target {
+				accepting,
+				..target
+			})
+		})
 	}
 
 	/// Whether `target`, a macrostate of `child` below the prefix closure `node`, accepts or reaches a macrostate

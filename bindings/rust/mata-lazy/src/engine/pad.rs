@@ -75,7 +75,10 @@ impl Engine<'_> {
 		seen.insert(state);
 		let mut stack = vec![state];
 		while let Some(from) = stack.pop() {
-			for (tuple, target) in self.post(child, from)?.iter() {
+			let post = self.post(child, from)?;
+			let mut moves = post.moves();
+
+			while let Some((tuple, target)) = moves.next_move() {
 				if !reads(tuple, &step) {
 					continue;
 				}
@@ -145,19 +148,21 @@ impl Engine<'_> {
 		let child_post = self.post(child, state)?;
 		let arity = self.exec.nodes[node].arity;
 		let start = self.stores[node].len();
-		let mut post = Post::with_capacity(arity, child_post.len());
-		match pad {
+
+		let post = match pad {
 			Pad::Step(_) => {
-				for (tuple, target) in child_post.iter() {
-					post.push_labels(tuple, self.pad_target(node, child, pad, branch, target)?);
-				}
+				child_post.retargeted(|target| self.pad_target(node, child, pad, branch, target))?
 			}
 			Pad::Last => {
+				let mut post = Post::with_capacity(arity, child_post.len());
 				// Last-step reachability branches on exact steps, so symbolic dimensions expand incrementally.
 				let universes: Vec<_> = (0..arity)
 					.map(|tape| self.alphabets.universe(node, tape).clone())
 					.collect();
-				for (tuple, target) in child_post.iter() {
+
+				let mut moves = child_post.moves();
+
+				while let Some((tuple, target)) = moves.next_move() {
 					for_each_concrete(&universes, tuple, |step| {
 						self.budget.step(self.stores[node].len() - start);
 						self.stopped()?;
@@ -174,8 +179,10 @@ impl Engine<'_> {
 				}
 
 				post.dedup();
+
+				post
 			}
-		}
+		};
 
 		self.budget.add(self.stores[node].len() - start);
 

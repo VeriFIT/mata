@@ -112,21 +112,25 @@ impl<'f> Engine<'f> {
 
 					let post = self.post(root, state)?;
 					self.stats.explored += 1;
-					moves.extend(post.iter().map(|(labels, target)| {
-						Move {
-							tuple: labels
-								.iter()
-								.zip(&wildcards)
-								.map(|(label, &wildcard)| {
-									label
-										.least(wildcard, |symbol| order.key(symbol))
-										.unwrap_or(Symbol::ANY)
-								})
-								.collect(),
+					let mut post_moves = post.moves();
+
+					while let Some((labels, target)) = post_moves.next_move() {
+						let tuple = labels
+							.iter()
+							.zip(&wildcards)
+							.map(|(label, &wildcard)| {
+								label
+									.least(wildcard, |symbol| order.key(symbol))
+									.unwrap_or(Symbol::ANY)
+							})
+							.collect();
+
+						moves.push(Move {
+							tuple,
 							parent: state,
 							target,
-						}
-					}));
+						});
+					}
 				}
 
 				moves.sort_by(|lhs, rhs| order.compare(&lhs.tuple, &rhs.tuple));
