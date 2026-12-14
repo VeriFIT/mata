@@ -200,3 +200,27 @@ TEST_CASE("mata::nft::flat::compose of identities intersects the NFAs, trimmed o
 		}
 	}
 }
+
+TEST_CASE("mata::nft::flat::compose trims chains of arcs back to earlier states") {
+	// State 0 reaches 1..k on symbols 1..k (so they are numbered in that order), each i > 1 goes back to i - 1, only
+	//  state 1 is final, and 0 also reaches a dead state. Marking the useful states then needs a sweep per state of
+	//  the chain, more than the sweeps compose() makes before it falls back to a backward search.
+	for (const size_t k : {2, 5, 12, 40}) {
+		INFO("k " << k);
+		mata::nfa::Nfa nfa{k + 2};
+		for (size_t i{1}; i <= k; ++i) { nfa.delta.add(0, static_cast<mata::Symbol>(i), i); }
+		for (size_t i{2}; i <= k; ++i) { nfa.delta.add(i, 0, i - 1); }
+		nfa.delta.add(0, static_cast<mata::Symbol>(k + 1), k + 1);
+		nfa.delta.add(k + 1, 0, k + 1);
+		nfa.initial.insert(0);
+		nfa.final.insert(1);
+		const flat::FlatNft id{flat::identity(nfa)};
+		const flat::FlatNft trimmed{flat::compose(id, id)};
+		CHECK(trimmed.num_of_states() == k + 1);
+		CHECK(trimmed.num_of_arcs() == 2 * k - 1);
+		CHECK(trimmed.initial.size() == 1);
+		CHECK(mata::nfa::are_equivalent(flat::project_output(trimmed), nfa));
+		const flat::FlatNft full{flat::compose(id, id, flat::ComposeOptions{.trim = false})};
+		CHECK(full.num_of_states() == k + 2);
+	}
+}
