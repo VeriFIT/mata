@@ -96,8 +96,6 @@ $(function(){initNavTree('namespacemata_1_1ta_1_1detail.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
-<tr class="memitem:SymbolNames" id="r_SymbolNames"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1ta_1_1detail_1_1SymbolNames.html">SymbolNames</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prints symbols by their quoted alphabet names, translating each symbol once, or as numbers without an alphabet.  <a href="classmata_1_1ta_1_1detail_1_1SymbolNames.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ProductRule" id="r_ProductRule"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1ta_1_1detail_1_1ProductRule.html">ProductRule</a></td></tr>
 <tr class="memitem:ProductState" id="r_ProductState"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1ta_1_1detail_1_1ProductState.html">ProductState</a></td></tr>
 <tr class="memitem:ProductStateHash" id="r_ProductStateHash"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1ta_1_1detail_1_1ProductStateHash.html">ProductStateHash</a></td></tr>
@@ -109,12 +107,6 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a481b9dc4d3ae3d75e16f44a87ca94661" id="r_a481b9dc4d3ae3d75e16f44a87ca94661"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a481b9dc4d3ae3d75e16f44a87ca94661">write_final</a> (<a class="el" href="classmata_1_1parser_1_1MataWriter.html">parser::MataWriter</a> &amp;writer, const <a class="el" href="namespacemata_1_1ta.html#ae220f765dbf6b25f180c93a70e2254ab">StateSet</a> &amp;final)</td></tr>
-<tr class="memitem:a064aff3f345be0939df7f48ea5bc51c6" id="r_a064aff3f345be0939df7f48ea5bc51c6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a064aff3f345be0939df7f48ea5bc51c6">write_lhs</a> (<a class="el" href="classmata_1_1parser_1_1MataWriter.html">parser::MataWriter</a> &amp;writer, <a class="el" href="classmata_1_1ta_1_1detail_1_1SymbolNames.html">SymbolNames</a> &amp;names, const <a class="el" href="namespacemata_1_1ta.html#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a> symbol, const std::span&lt; const <a class="el" href="namespacemata_1_1ta.html#abc4ffeac9a73ea9a3d839946d331f452">State</a> &gt; children)</td></tr>
-<tr class="memdesc:a064aff3f345be0939df7f48ea5bc51c6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes <code>symbol</code> or <code>symbol</code> (qc1,qc2,...). The space keeps a quoted symbol a token of its own.  <br /></td></tr>
-<tr class="memitem:a7d288319b3b0cf6bea5ece35d5758334" id="r_a7d288319b3b0cf6bea5ece35d5758334"><td class="memTemplParams" colspan="2">template&lt;typename TargetMap&gt; </td></tr>
-<tr class="memitem:a7d288319b3b0cf6bea5ece35d5758334 template"><td class="memItemLeft">std::vector&lt; <a class="el" href="namespacemata_1_1ta.html#abc4ffeac9a73ea9a3d839946d331f452">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7d288319b3b0cf6bea5ece35d5758334">sorted_targets</a> (const TargetMap &amp;transitions)</td></tr>
-<tr class="memdesc:a7d288319b3b0cf6bea5ece35d5758334"><td class="mdescLeft">&#160;</td><td class="mdescRight">The targets of a target-indexed rule map in increasing order, so that the output is deterministic.  <br /></td></tr>
 <tr class="memitem:a6e91392443767ebbb19fc485afc3964c" id="r_a6e91392443767ebbb19fc485afc3964c"><td class="memItemLeft">std::vector&lt; <a class="el" href="structmata_1_1ta_1_1detail_1_1ProductRule.html">ProductRule</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6e91392443767ebbb19fc485afc3964c">product_rules</a> (const <a class="el" href="classmata_1_1ta_1_1Ta.html">Ta</a> &amp;aut)</td></tr>
 <tr class="memitem:a9c79e8206f1c9ce83b1f41db02d5cf27" id="r_a9c79e8206f1c9ce83b1f41db02d5cf27"><td class="memTemplParams" colspan="2">template&lt;typename OnPair, typename OnRule&gt; </td></tr>
 <tr class="memitem:a9c79e8206f1c9ce83b1f41db02d5cf27 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9c79e8206f1c9ce83b1f41db02d5cf27">bottom_up_product</a> (const std::vector&lt; <a class="el" href="structmata_1_1ta_1_1detail_1_1ProductRule.html">ProductRule</a> &gt; &amp;left_rules, const std::vector&lt; <a class="el" href="structmata_1_1ta_1_1detail_1_1ProductRule.html">ProductRule</a> &gt; &amp;right_rules, OnPair &amp;&amp;on_pair, OnRule &amp;&amp;on_rule)</td></tr>
@@ -184,103 +176,6 @@ template&lt;typename OnPair, typename OnRule&gt; </div>
 </div><div class="memdoc">
 
 <p class="definition">Definition at line <a class="el" href="product_8hh_source.html#l00026">26</a> of file <a class="el" href="product_8hh_source.html">product.hh</a>.</p>
-
-</div>
-</div>
-<a id="a7d288319b3b0cf6bea5ece35d5758334" name="a7d288319b3b0cf6bea5ece35d5758334"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7d288319b3b0cf6bea5ece35d5758334">&#9670;&#160;</a></span>sorted_targets()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename TargetMap&gt; </div>
-      <table class="memname">
-        <tr>
-          <td class="memname">std::vector&lt; <a class="el" href="namespacemata_1_1ta.html#abc4ffeac9a73ea9a3d839946d331f452">State</a> &gt; sorted_targets </td>
-          <td>(</td>
-          <td class="paramtype">const TargetMap &amp;</td>          <td class="paramname"><span class="paramname"><em>transitions</em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>The targets of a target-indexed rule map in increasing order, so that the output is deterministic. </p>
-
-<p class="definition">Definition at line <a class="el" href="printer_8hh_source.html#l00074">74</a> of file <a class="el" href="printer_8hh_source.html">printer.hh</a>.</p>
-
-</div>
-</div>
-<a id="a481b9dc4d3ae3d75e16f44a87ca94661" name="a481b9dc4d3ae3d75e16f44a87ca94661"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a481b9dc4d3ae3d75e16f44a87ca94661">&#9670;&#160;</a></span>write_final()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">void write_final </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="classmata_1_1parser_1_1MataWriter.html">parser::MataWriter</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>writer</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const <a class="el" href="namespacemata_1_1ta.html#ae220f765dbf6b25f180c93a70e2254ab">StateSet</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>final</em></span>&#160;)</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p class="definition">Definition at line <a class="el" href="printer_8hh_source.html#l00053">53</a> of file <a class="el" href="printer_8hh_source.html">printer.hh</a>.</p>
-
-</div>
-</div>
-<a id="a064aff3f345be0939df7f48ea5bc51c6" name="a064aff3f345be0939df7f48ea5bc51c6"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a064aff3f345be0939df7f48ea5bc51c6">&#9670;&#160;</a></span>write_lhs()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">void write_lhs </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="classmata_1_1parser_1_1MataWriter.html">parser::MataWriter</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>writer</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype"><a class="el" href="classmata_1_1ta_1_1detail_1_1SymbolNames.html">SymbolNames</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>names</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const <a class="el" href="namespacemata_1_1ta.html#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a></td>          <td class="paramname"><span class="paramname"><em>symbol</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const std::span&lt; const <a class="el" href="namespacemata_1_1ta.html#abc4ffeac9a73ea9a3d839946d331f452">State</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>children</em></span>&#160;)</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Writes <code>symbol</code> or <code>symbol</code> (qc1,qc2,...). The space keeps a quoted symbol a token of its own. </p>
-
-<p class="definition">Definition at line <a class="el" href="printer_8hh_source.html#l00060">60</a> of file <a class="el" href="printer_8hh_source.html">printer.hh</a>.</p>
 
 </div>
 </div>

@@ -130,7 +130,6 @@ var annotated_dup =
       ] ],
       [ "ta", "namespacemata_1_1ta.html", [
         [ "detail", "namespacemata_1_1ta_1_1detail.html", [
-          [ "SymbolNames", "classmata_1_1ta_1_1detail_1_1SymbolNames.html", "classmata_1_1ta_1_1detail_1_1SymbolNames" ],
           [ "ProductRule", "structmata_1_1ta_1_1detail_1_1ProductRule.html", "structmata_1_1ta_1_1detail_1_1ProductRule" ],
           [ "ProductState", "structmata_1_1ta_1_1detail_1_1ProductState.html", "structmata_1_1ta_1_1detail_1_1ProductState" ],
           [ "ProductStateHash", "structmata_1_1ta_1_1detail_1_1ProductStateHash.html", "structmata_1_1ta_1_1detail_1_1ProductStateHash" ],

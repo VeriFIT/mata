@@ -22,6 +22,5 @@ var searchData=
   ['_7epostmoves_19',['~PostMoves',['../classmata_1_1posts_1_1PostMoves.html#a64c9093212f4e6561451e00b28c080c0',1,'mata::posts::PostMoves']]],
   ['_7esmallordvector_20',['~SmallOrdVector',['../classmata_1_1utils_1_1SmallOrdVector.html#a2eb2a7106ca50dc24370254ab80b764a',1,'mata::utils::SmallOrdVector']]],
   ['_7esortedsymbols_21',['~SortedSymbols',['../structmata_1_1OnTheFlyAlphabet_1_1SortedSymbols.html#a12f2b588dbd5fed4370b0f48feb712a7',1,'mata::OnTheFlyAlphabet::SortedSymbols']]],
-  ['_7esparseset_22',['~SparseSet',['../classmata_1_1utils_1_1SparseSet.html#ab54f6bc11189d1128fb621b508323baa',1,'mata::utils::SparseSet']]],
-  ['_7esymbolnames_23',['~SymbolNames',['../classmata_1_1ta_1_1detail_1_1SymbolNames.html#a74f8de06f2a21b7c6f8ea78b4bb3f442',1,'mata::ta::detail::SymbolNames']]]
+  ['_7esparseset_22',['~SparseSet',['../classmata_1_1utils_1_1SparseSet.html#ab54f6bc11189d1128fb621b508323baa',1,'mata::utils::SparseSet']]]
 ];

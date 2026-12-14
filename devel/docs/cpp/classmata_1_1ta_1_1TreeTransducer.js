@@ -11,8 +11,6 @@ var classmata_1_1ta_1_1TreeTransducer =
     [ "apply", "classmata_1_1ta_1_1TreeTransducer.html#a10d414e3ededc94fd234727b42c4fb51", null ],
     [ "invert", "classmata_1_1ta_1_1TreeTransducer.html#a4c1a2b92cb6f8bc10fa3d027e7d726d6", null ],
     [ "num_of_states", "classmata_1_1ta_1_1TreeTransducer.html#a517ccaad5cfcaece95baead025656370", null ],
-    [ "print_to_mata", "classmata_1_1ta_1_1TreeTransducer.html#ab6211ca16bb96a37d12d36a9b3fcb923", null ],
-    [ "print_to_mata", "classmata_1_1ta_1_1TreeTransducer.html#a61b7ff1708df2e1aa811fa95650bf9e9", null ],
     [ "validate", "classmata_1_1ta_1_1TreeTransducer.html#ab3a68a01a1c7c22bfbd9f3f6d20e7d5a", null ],
     [ "delta", "classmata_1_1ta_1_1TreeTransducer.html#abd16a346bda79c1ae8bf7b8b2b559779", null ],
     [ "final", "classmata_1_1ta_1_1TreeTransducer.html#a86d056d2ed8987165dfa8d97c4df664a", null ],
