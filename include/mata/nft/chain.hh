@@ -45,6 +45,18 @@ enum class ChainMinimization {
 Nft compose_chain(std::span<const Nft> chain, ChainMinimization minimization);
 
 /**
+ * @brief Whether the composition of @p chain is empty, decided by an on-the-fly search that stops at the first
+ *  accepting tuple, without building the intermediate relations.
+ *
+ * A move starts with a pair arc of one operand; each non-EPSILON output is read by a pair arc of the next operand.
+ *  A tuple whose components are all final is accepting. The operands are trimmed first. A budgeted search falls back
+ *  to the eager composition, so every chain is answered.
+ *
+ * @throws std::invalid_argument Under the same conditions as @c compose_chain(std::span<const Nft>).
+ */
+bool is_compose_chain_lang_empty(std::span<const Nft> chain);
+
+/**
  * @brief Return the trimmed one-tape NFT of outputs of @p chain on @p input.
  *
  * Applies the operands to the word one by one, keeping only the trimmed image after each, so no step explores

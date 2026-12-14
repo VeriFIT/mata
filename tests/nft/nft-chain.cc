@@ -292,6 +292,57 @@ TEST_CASE("Mata::nft::compose_chain gives the same relation under every minimiza
 	}
 }
 
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty agrees with composition on random chains") {
+	size_t num_nonempty{0};
+	size_t num_empty{0};
+	for (unsigned seed{0}; seed < 150; ++seed) {
+		std::mt19937 rng{seed};
+		std::vector<Nft> chain{};
+		for (size_t index{0}, length{1 + seed % 4}; index < length; ++index) {
+			chain.push_back(random_operand(rng, 1 + draw(rng, 3)));
+		}
+		CAPTURE(seed);
+		const bool empty{is_compose_chain_lang_empty(chain)};
+		CHECK(empty == compose_chain(chain).is_lang_empty());
+		(empty ? ++num_empty : ++num_nonempty);
+	}
+	CHECK(num_empty > 20);
+	CHECK(num_nonempty > 20);
+}
+
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty handles epsilon tapes and singleton chains") {
+	Nft first{Nft::with_levels(2, 2, {0}, {1})};
+	Nft second{Nft::with_levels(2, 2, {0}, {1})};
+	first.insert_word(0, {EPSILON, 'a'}, 1);
+	second.insert_word(0, {'a', 'x'}, 1);
+	second.insert_word(0, {EPSILON, 'y'}, 1);
+	const std::vector<Nft> chain{first, second};
+	CHECK_FALSE(is_compose_chain_lang_empty(chain));
+	const std::vector<Nft> singleton{first};
+	const Nft singleton_result{compose_chain(singleton)};
+	CHECK(singleton_result.is_in_lang_by_levels({{}, {'a'}}));
+	CHECK_FALSE(is_compose_chain_lang_empty(singleton));
+	CHECK_FALSE(is_compose_chain_lang_empty(std::array{Nft::with_levels(2, 1, {0}, {0})}));
+	CHECK(is_compose_chain_lang_empty(std::array{Nft::with_levels(2, 1, {0}, {})}));
+	CHECK_THROWS_AS(is_compose_chain_lang_empty({}), std::invalid_argument);
+	CHECK_THROWS_AS(is_compose_chain_lang_empty(std::array{Nft::with_levels(1)}), std::invalid_argument);
+}
+
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty explores all initial tuples") {
+	Nft first{Nft::with_levels(2, 3, {0, 1}, {2})};
+	Nft second{Nft::with_levels(2, 2, {0, 1}, {0, 1})};
+	first.insert_word(0, {'a', 'b'}, 2);
+	first.insert_word(1, {'c', 'd'}, 2);
+	second.insert_word(0, {'a', 'x'}, 0);
+	second.insert_word(1, {'d', 'y'}, 1);
+	const std::array chain{first, second};
+	CHECK_FALSE(is_compose_chain_lang_empty(chain));
+	first.delta.clear();
+	second.delta.clear();
+	const std::array empty_chain{first, second};
+	CHECK(is_compose_chain_lang_empty(empty_chain));
+}
+
 TEST_CASE("Mata::nft::compose_chain gives up minimizing operands whose determinization blows up") {
 	constexpr size_t n{18};
 	const std::array chain{nth_from_end_identity(n), nth_from_end_identity(n), nth_from_end_identity(n)};
