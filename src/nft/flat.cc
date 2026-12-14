@@ -293,6 +293,15 @@ Nft FlatNft::to_nft() const {
 }
 
 FlatNft compose(const FlatNft& lhs_in, const FlatNft& rhs_in, const ComposeOptions options) {
+	// Without an initial or a final state on either side the result is empty: return it without exploring, as
+	//  nfa::intersection does.
+	const auto has_final = [](const FlatNft& aut) { return std::ranges::find(aut.final, 1) != aut.final.end(); };
+	if (lhs_in.initial.empty() || rhs_in.initial.empty() || !has_final(lhs_in) || !has_final(rhs_in)) {
+		FlatNft empty;
+		const bool identities{lhs_in.order == ArcOrder::Both && rhs_in.order == ArcOrder::Both};
+		empty.order = identities ? ArcOrder::Both : ArcOrder::None;
+		return empty;
+	}
 	// The LHS synchronizes on its output, the RHS on its input: each sorted so by that tape.
 	std::optional<FlatNft> lhs_sorted;
 	std::optional<FlatNft> rhs_sorted;
