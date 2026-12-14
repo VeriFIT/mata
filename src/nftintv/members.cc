@@ -890,7 +890,7 @@ StateSet NftIntv::mk_epsilon_closure(
 	return epsilon_closure(delta, source_states, epsilons, workspace);
 }
 
-void NftIntv::remove_epsilon(const Symbol epsilon) {
+NftIntv& NftIntv::remove_epsilon(const Symbol epsilon) & {
 	// The NFT algorithm: only safe level-0-to-level-0 epsilon runs are removed, then every level-0 state takes the
 	//  level-1 transitions of its epsilon closure. It keeps every state and its number, as nft::Nft does.
 	const size_t num_of_states{this->num_of_states()};
@@ -993,6 +993,7 @@ void NftIntv::remove_epsilon(const Symbol epsilon) {
 			}
 		}
 	}
+	return *this;
 }
 
 NftIntv& NftIntv::concatenate(const NftIntv& aut) & {

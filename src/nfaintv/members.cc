@@ -467,13 +467,13 @@ Run NfaIntv::get_shortest_accepting_run_from_state(State state, const std::vecto
 	return result;
 }
 
-void NfaIntv::remove_epsilon(const Symbol epsilon) {
+NfaIntv& NfaIntv::remove_epsilon(const Symbol epsilon) & {
 	// As mata::nfa::Nfa::remove_epsilon(): all states of an epsilon component have the same closure, whose post unites
 	//  the posts of its members and the closure posts of the components it reaches, which are written before it.
 	const EpsilonComponents components{find_epsilon_components(delta, epsilon)};
 	if (components.size() == 0) {
 		delta.shrink_to_used();
-		return;
+		return *this;
 	}
 	BoolVector is_final(components.size(), false);
 	std::vector<uint32_t> merged_into(delta.num_of_states(), NO_COMPONENT);
@@ -516,6 +516,7 @@ void NfaIntv::remove_epsilon(const Symbol epsilon) {
 		}
 	}
 	delta.shrink_to_used();
+	return *this;
 }
 
 NfaIntv& NfaIntv::concatenate(const NfaIntv& aut) & {

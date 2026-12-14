@@ -580,7 +580,7 @@ class Nfa:
         :param Symbol symbol: source symbol
         :return: set of reachable states
         """
-    def remove_epsilon_inplace(self, epsilon: Symbol = ...) -> None:
+    def remove_epsilon_inplace(self, epsilon: Symbol = ...) -> Self:
         """Removes transitions which contain epsilon symbol.
 
         TODO: Possibly there may be issue with setting the size of the automaton beforehand?

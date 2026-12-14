@@ -784,11 +784,18 @@ class Nft : public Automaton {
 	Nft& trim_reachable(StateRenaming* state_renaming = nullptr) &;
 
 	/**
-	 * Remove simple epsilon transitions from the automaton.
-	 *
-	 * @sa mata::nft::remove_epsilon()
+	 * @brief Remove simple epsilon transitions from the automaton, in place.
+	 * @return @c this without the simple epsilon transitions.
 	 */
-	void remove_epsilon(Symbol epsilon = EPSILON);
+	Nft& remove_epsilon(Symbol epsilon = EPSILON) &;
+	/**
+	 * @brief Remove simple epsilon transitions from an rvalue automaton in place and return it by value.
+	 * @return @c this without the simple epsilon transitions, as a value.
+	 */
+	Nft remove_epsilon(Symbol epsilon = EPSILON) && {
+		remove_epsilon(epsilon);
+		return std::move(*this);
+	}
 
 	/**
 	 * @brief In-place concatenation.

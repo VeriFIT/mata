@@ -647,9 +647,13 @@ cdef class Nft:
         return self, {k: v for k, v in state_map}
 
     def remove_epsilon_inplace(self, Symbol epsilon = EPSILON):
-        """Remove simple epsilon transitions in place."""
+        """Remove simple epsilon transitions in place.
+
+        :return: self, to allow chaining.
+        """
         self._version.value += 1
         self.thisptr.get().remove_epsilon(epsilon)
+        return self
 
     def concatenate(self, Nft other) -> Nft:
         """Concatenate `self` with `other` in-place.

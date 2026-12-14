@@ -363,9 +363,21 @@ class Nfa : public Automaton {
 	Run get_shortest_accepting_run_from_state(State state, const std::vector<State>& distances_to_final) const;
 
 	/**
-	 * Remove epsilon transitions from the automaton.
+	 * @brief Remove epsilon transitions from the automaton, in place.
+	 * @return @c this without the epsilon transitions.
 	 */
-	void remove_epsilon(Symbol epsilon = EPSILON);
+	Nfa& remove_epsilon(Symbol epsilon = EPSILON) &;
+	/**
+	 * @brief Remove epsilon transitions from an rvalue automaton in place and return it by value.
+	 *
+	 * Unlike the lvalue overload, the result is moved out of @c this, so `Nfa t{f().remove_epsilon()}` or
+	 *  `return f().remove_epsilon()` does not copy the automaton.
+	 * @return @c this without the epsilon transitions, as a value.
+	 */
+	Nfa remove_epsilon(Symbol epsilon = EPSILON) && {
+		remove_epsilon(epsilon);
+		return std::move(*this);
+	}
 
 	/**
 	 * @brief In-place concatenation.

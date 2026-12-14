@@ -126,7 +126,7 @@ cdef extern from "mata/nft/nft.hh" namespace "mata::nft":
         size_t num_of_states()
         bool is_state(State)
         CNft& trim(StateRenaming*)
-        void remove_epsilon(Symbol) except +
+        CNft& remove_epsilon(Symbol) except +
         bool is_identical(CNft&)
 
         CNft& concatenate(CNft&) except +

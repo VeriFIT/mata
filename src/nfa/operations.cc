@@ -927,9 +927,10 @@ void mata::nfa::internal::remove_epsilon_preserving_states(
 	write_epsilon_closures(delta, delta, final, epsilon);
 }
 
-void mata::nfa::Nfa::remove_epsilon(const Symbol epsilon) {
+Nfa& mata::nfa::Nfa::remove_epsilon(const Symbol epsilon) & {
 	internal::remove_epsilon_preserving_states(delta, final, epsilon);
 	drop_unused_trailing_posts(delta);
+	return *this;
 }
 
 // Copying version
