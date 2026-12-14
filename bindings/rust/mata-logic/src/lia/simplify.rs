@@ -24,9 +24,10 @@
 //! - Intervals, in [`intervals`], with implication, in [`imply`].
 //! - LP bounds, in [`lp`].
 //!
-//! Then the Ints of an inner block go by test points if all of them do, in
+//! An inner block first loses the disjuncts that all its conjuncts share, in
+//! [`factor`]. Then its Ints go by test points if all of them do, in
 //! [`points`], and the block is miniscoped, in [`scope`]. The top block gets
-//! neither, as its variables are opened.
+//! none of these, as its variables are opened.
 //!
 //! A block equal to an earlier one up to renaming its variables in order gets
 //! the earlier result, so equal blocks are rewritten once and a block and the
@@ -36,6 +37,7 @@
 //! its value from the others. The recipes run last first.
 
 mod bounds;
+mod factor;
 mod imply;
 mod intervals;
 mod limit;
@@ -415,9 +417,13 @@ impl<'a> Simplifier<'a> {
 		})
 	}
 
-	/// `block` under `quantifier` after the rules, test points and miniscoping,
-	/// or `None` if none changed it.
+	/// `block` under `quantifier` after factoring, the rules, test points and
+	/// miniscoping, or `None` if none changed it.
 	fn block(&mut self, quantifier: Quantifier, block: &mut Block) -> Option<NodeId> {
+		if let Some(factored) = self.factor(quantifier, block) {
+			return Some(factored);
+		}
+
 		let mut fired = self.rules(block, &mut Vec::new(), false);
 		if self.points(block) {
 			fired = true;

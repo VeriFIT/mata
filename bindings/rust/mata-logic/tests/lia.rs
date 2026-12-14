@@ -1242,6 +1242,86 @@ fn miniscoping() -> Result<(), Error> {
 	Ok(())
 }
 
+/// `forall i. OR_j (x_1 < ... < x_n and k in gap j and i != j)` over the n + 1
+/// gaps between the sorted x, open or closed at both ends.
+fn sorted_search(lia: &mut Lia, xs: &[IntVar], k: IntVar, closed: bool) -> Result<Expr, Error> {
+	let i = lia.int("i");
+
+	let [below, above] = if closed {
+		[Cmp::Ge, Cmp::Le]
+	} else {
+		[Cmp::Gt, Cmp::Lt]
+	};
+
+	let sorted = xs
+		.windows(2)
+		.map(|pair| lia.compare(pair[0], Cmp::Lt, pair[1]))
+		.collect::<Result<Vec<Expr>, Error>>()?;
+
+	let mut branches = Vec::new();
+
+	for gap in 0..=xs.len() {
+		let mut parts = sorted.clone();
+		if let Some(&low) = gap.checked_sub(1).and_then(|index| xs.get(index)) {
+			parts.push(lia.compare(k, below, low)?);
+		}
+
+		if let Some(&high) = xs.get(gap) {
+			parts.push(lia.compare(k, above, high)?);
+		}
+
+		let index = i128::try_from(gap).expect("a small gap");
+		parts.push(lia.compare(i, Cmp::Ne, index)?);
+		branches.push(lia.and(parts)?);
+	}
+
+	let any = lia.or(branches)?;
+
+	lia.forall([i], any)
+}
+
+#[test]
+fn common_disjuncts() -> Result<(), Error> {
+	// The order of the x leaves the block before test points copy it into
+	// each instance, which keeps the query within this limit.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let xs: Vec<IntVar> = (0..10).map(|index| lia.int(format!("x{index}"))).collect();
+	let k = lia.int("k");
+
+	// Open gaps exclude each other, so some i is the gap of k.
+	let open = sorted_search(&mut lia, &xs, k, false)?;
+	assert_eq!(lia.check(open, &options)?, Answer::Unsat);
+
+	// Closed gaps meet at each x, where k lies in two of them.
+	let closed = sorted_search(&mut lia, &xs, k, true)?;
+	let found = model(lia.check(closed, &Options::new())?);
+	let values: Vec<i128> = xs
+		.iter()
+		.map(|&var| found.get(var).expect("a free variable"))
+		.collect();
+
+	let k_value = found.get(k).expect("a free variable");
+	assert!(values.is_sorted() && values.contains(&k_value), "{found}");
+
+	// `exists y. (x >= 5 or y = 2x) and (x >= 5 or y = 2x + 1)` is `x >= 5`.
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let large = lia.compare(x, Cmp::Ge, 5)?;
+	let even = lia.compare(y, Cmp::Eq, 2 * x)?;
+	let odd = lia.compare(y, Cmp::Eq, 2 * x + 1)?;
+	let first = lia.or([large, even])?;
+	let second = lia.or([large, odd])?;
+	let both = lia.and([first, second])?;
+	let some = lia.exists([y], both)?;
+	let equivalence = lia.iff(some, large)?;
+	assert_eq!(
+		lia.counterexample(equivalence, &Options::new())?,
+		Answer::Unsat
+	);
+
+	Ok(())
+}
+
 #[test]
 fn large_moduli() -> Result<(), Error> {
 	// A congruence modulo 299993 over unbounded terms keeps more residues than
@@ -3231,6 +3311,79 @@ fn random_point_blocks() -> Result<(), Error> {
 #[ignore = "needs z3 on PATH"]
 fn random_point_blocks_against_z3() -> Result<(), Error> {
 	against_z3(17, point_block)
+}
+
+/// A universal block over x3 on a disjunction of 2 to 4 conjunctions, or an
+/// existential block over x3 on a conjunction of as many disjunctions, maybe
+/// negated, with a random formula over the free variables. Every operand has the
+/// same 1 or 2 comparisons, of x3 a third of the time, and its own comparisons of
+/// the free variables and of x3. The coefficient of x3 is up to 2 either way.
+fn factor_block(rng: &mut StdRng) -> Tree {
+	let kinds = Kinds {
+		quantifiers: false,
+		divisions: false,
+		bools: false,
+	};
+
+	let compare = |rng: &mut StdRng, bound: i128| {
+		let mut coefficients: Vec<i128> = (0..FREE).map(|_| rng.random_range(-2..=2)).collect();
+		coefficients.push(bound);
+
+		Tree::Compare(
+			coefficients,
+			*CMPS.choose(rng).expect("comparisons"),
+			rng.random_range(-4..=4),
+		)
+	};
+
+	let bound = |rng: &mut StdRng| *[-2, -1, 1, 2].choose(rng).expect("coefficients");
+
+	let shared: Vec<Tree> = (0..rng.random_range(1..=2))
+		.map(|_| {
+			let coefficient = if rng.random_bool(1.0 / 3.0) {
+				bound(rng)
+			} else {
+				0
+			};
+
+			compare(rng, coefficient)
+		})
+		.collect();
+
+	let operands: Vec<Vec<Tree>> = (0..rng.random_range(2..=4))
+		.map(|_| {
+			let mut parts = shared.clone();
+			parts.push(compare(rng, 0));
+			let coefficient = bound(rng);
+			parts.push(compare(rng, coefficient));
+
+			parts
+		})
+		.collect();
+
+	let block = if rng.random_bool(0.5) {
+		let body = Tree::Or(operands.into_iter().map(Tree::And).collect());
+		Tree::Forall(FREE, Box::new(body))
+	} else {
+		let body = Tree::And(operands.into_iter().map(Tree::Or).collect());
+		Tree::Exists(FREE, Box::new(body))
+	};
+
+	let block = if rng.random_bool(0.5) {
+		Tree::Not(Box::new(block))
+	} else {
+		block
+	};
+
+	Tree::And(vec![Tree::random(rng, 1, START, kinds), block])
+}
+
+/// Random blocks with disjuncts shared by all their conjuncts against z3 on
+/// `PATH`.
+#[test]
+#[ignore = "needs z3 on PATH"]
+fn random_factor_blocks_against_z3() -> Result<(), Error> {
+	against_z3(25, factor_block)
 }
 
 /// A random formula over the free variables and a disjunction of 2 or 3 blocks
