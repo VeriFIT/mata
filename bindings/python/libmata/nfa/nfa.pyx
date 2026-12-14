@@ -1409,9 +1409,11 @@ cdef class Nfa:
         TODO: Possibly there may be issue with setting the size of the automaton beforehand?
 
         :param Symbol epsilon: Symbol representing the epsilon symbol.
+        :return: self, to allow chaining.
         """
         self._version.value += 1
         self.thisptr.get().remove_epsilon(epsilon)
+        return self
 
     def epsilon_symbol_posts(self, State state, Symbol epsilon = CEPSILON) -> SymbolPost | None:
         """Get epsilon transitions for a state.

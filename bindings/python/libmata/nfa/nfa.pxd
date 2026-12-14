@@ -204,7 +204,7 @@ cdef extern from "mata/nfa/nfa.hh" namespace "mata::nfa":
         CBoolVector get_useful_states()
         StateSet get_reachable_states()
         StateSet get_terminating_states()
-        void remove_epsilon(Symbol) except +
+        CNfa& remove_epsilon(Symbol) except +
         void clear()
         size_t num_of_states()
         bool is_lang_empty(CRun*)

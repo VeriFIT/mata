@@ -221,7 +221,7 @@ class Nft:
         """Remove inaccessible and not co-accessible states."""
     def trim_with_state_map(self) -> tuple[Self, dict[State, State]]:
         """Remove inaccessible and not co-accessible states."""
-    def remove_epsilon_inplace(self, epsilon: Symbol = ...) -> None:
+    def remove_epsilon_inplace(self, epsilon: Symbol = ...) -> Self:
         """Remove simple epsilon transitions in place."""
     def concatenate(self, other: Self) -> Self:
         """Concatenate `self` with `other` in-place."""

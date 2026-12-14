@@ -114,8 +114,13 @@ class NfaIntv : public AutomatonBase<Delta> {
 	 */
 	Run get_shortest_accepting_run_from_state(State state, const std::vector<State>& distances_to_final) const;
 
-	/// Removes the transitions over @p epsilon, as @c mata::nfa::Nfa::remove_epsilon().
-	void remove_epsilon(Symbol epsilon = EPSILON);
+	/// Removes the transitions over @p epsilon, as @c mata::nfa::Nfa::remove_epsilon(), and returns @c this.
+	NfaIntv& remove_epsilon(Symbol epsilon = EPSILON) &;
+	/// @copydoc remove_epsilon(Symbol) &
+	NfaIntv remove_epsilon(Symbol epsilon = EPSILON) && {
+		remove_epsilon(epsilon);
+		return std::move(*this);
+	}
 
 	/// In-place concatenation with @p aut.
 	NfaIntv& concatenate(const NfaIntv& aut) &;

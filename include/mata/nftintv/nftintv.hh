@@ -227,8 +227,14 @@ class NftIntv : public AutomatonBase<nfaintv::Delta> {
 		const StateSet& source_states, const std::vector<Symbol>& epsilons, PostWorkspace& workspace
 	) const;
 
-	/// Removes safe epsilon runs by the native interval-post analog of @c nft::Nft::remove_epsilon().
-	void remove_epsilon(Symbol epsilon = EPSILON);
+	/// Removes safe epsilon runs by the native interval-post analog of @c nft::Nft::remove_epsilon(), returning @c
+	/// this.
+	NftIntv& remove_epsilon(Symbol epsilon = EPSILON) &;
+	/// @copydoc remove_epsilon(Symbol) &
+	NftIntv remove_epsilon(Symbol epsilon = EPSILON) && {
+		remove_epsilon(epsilon);
+		return std::move(*this);
+	}
 
 	/// Concatenates interval posts directly. Both operands must have the same number of levels.
 	NftIntv& concatenate(const NftIntv& aut) &;
