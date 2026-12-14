@@ -1462,6 +1462,32 @@ TEST_CASE("mata::nft differential: wind_jumps() keeps the relation and undoes un
 	CHECK(num_with_jumps > 100);
 }
 
+TEST_CASE("mata::nft differential: minimize() keeps the relation and is minimal", "[differential],[minimize]") {
+	size_t num_with_jumps{0};
+	size_t num_smaller{0};
+	for (unsigned seed{0}; seed < 300; ++seed) {
+		std::mt19937 rng{seed};
+		const size_t num_of_levels{1 + seed % 3};
+		const size_t num_of_symbols{1 + seed % 2};
+		const Nft nft{
+			random_nft(rng, 1 + seed % 3, num_of_symbols, num_of_levels, false, seed % 2 == 0, seed % 3 != 0)
+		};
+		INFO(describe(seed, nft));
+		if (nft.contains_jump_transitions()) { ++num_with_jumps; }
+		const Nft minimized{minimize(nft)};
+		CHECK(are_equivalent(minimized, nft));
+		CHECK(bounded_tuples(minimized, num_of_symbols, 3) == bounded_tuples(nft, num_of_symbols, 3));
+		CHECK(minimized.is_deterministic());
+		CHECK_FALSE(minimized.contains_jump_transitions());
+		// A minimal automaton is its own minimization.
+		CHECK(minimize(minimized).num_of_states() == minimized.num_of_states());
+		Nft trimmed{nft};
+		if (minimized.num_of_states() < trimmed.trim().num_of_states()) { ++num_smaller; }
+	}
+	CHECK(num_with_jumps > 50);
+	CHECK(num_smaller > 10);
+}
+
 // A hidden sweep over more seeds; the default run stays fast.
 TEST_CASE("mata::nft differential: lazy jump exploration in a larger sweep", "[.differential-sweep]") {
 	LazyInclusionStats stats{};

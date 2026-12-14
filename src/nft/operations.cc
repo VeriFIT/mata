@@ -1903,31 +1903,44 @@ Nft mata::nft::algorithms::minimize_brzozowski(const Nft& aut) {
 	return determinize(revert(determinize(revert(aut))));
 }
 
-#ifdef MATA_NFT_NOT_IMPLEMENTED
-Nft mata::nft::minimize(const Nft& aut, const ParameterMap& params) {
-	Nft result;
-	// setting the default algorithm
-	decltype(algorithms::minimize_brzozowski)* algo = algorithms::minimize_brzozowski;
-	if (!haskey(params, "algorithm")) {
-		throw std::runtime_error(
-			std::string{__func__} +
-			" requires setting the \"algorithm\" key in the \"params\" argument; "
-			"received: " +
-			mata::utils::to_string(params)
-		);
+Nft mata::nft::internal::from_flat_by_distance(nfa::Nfa&& flat, const size_t num_of_levels) {
+	// Every path from an initial state of a trimmed flattened NFT to a state has the same length modulo the number of
+	//  levels: extended to an accepted word, which spans whole rounds, it would otherwise give two lengths that differ.
+	const auto unset{static_cast<Level>(num_of_levels)};
+	std::vector<Level> levels(flat.num_of_states(), unset);
+	std::vector<State> worklist{};
+	for (const State state : flat.initial) {
+		levels[state] = 0;
+		worklist.push_back(state);
 	}
-
-	const std::string& str_algo = params.at("algorithm");
-	if ("brzozowski" == str_algo) { /* default */
-	} else {
-		throw std::runtime_error(
-			std::string{__func__} + " received an unknown value of the \"algorithm\" key: " + str_algo
-		);
+	while (!worklist.empty()) {
+		const State source{worklist.back()};
+		worklist.pop_back();
+		const auto next{static_cast<Level>((levels[source] + 1) % num_of_levels)};
+		for (const SymbolPost& symbol_post : flat.delta[source]) {
+			for (const State target : symbol_post.targets) {
+				if (levels[target] == unset) {
+					levels[target] = next;
+					worklist.push_back(target);
+				}
+				MATA_ASSERT(
+					levels[target] == next, "state {} is reached on levels {} and {}", target, levels[target], next
+				);
+			}
+		}
 	}
-
-	return algo(aut);
+	return Nft::from_nfa(std::move(flat), Levels{num_of_levels, std::move(levels)});
 }
-#endif
+
+Nft mata::nft::minimize(const Nft& aut, const JumpMode jump_mode, const ParameterMap& params) {
+	// Trimmed first: the "hopcroft" algorithm requires it, and the levels by distance are only consistent on a trimmed
+	//  automaton.
+	Nft result{internal::from_flat_by_distance(
+		nfa::minimize(aut.to_nfa_update_copy({DONT_CARE}, jump_mode).trim(), params), aut.levels.num_of_levels
+	)};
+	result.alphabets = aut.alphabets;
+	return result;
+}
 
 OrdVector<Symbol> mata::nft::get_symbols_to_work_with(
 	const Nft& nft, const Alphabet* const shared_alphabet, const std::optional<Level> level
