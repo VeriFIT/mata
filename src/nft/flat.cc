@@ -44,24 +44,29 @@ class StateTable {
 
 	/// The state stored for @p k, or @p fresh after storing it, and whether it was stored now.
 	std::pair<State, bool> find_or_insert(const std::uint64_t k, const State fresh) {
-		if (2 * (size_ + 1) > keys_.size()) { grow(); }
+		if (2 * (size_ + 1) > slots_.size()) { grow(); }
 		size_t slot{hash(k)};
 		while (true) {
-			if (keys_[slot] == EMPTY) {
-				keys_[slot] = k;
-				values_[slot] = fresh;
+			Slot& entry{slots_[slot]};
+			if (entry.key == EMPTY) {
+				entry.key = k;
+				entry.value = fresh;
 				++size_;
 				return {fresh, true};
 			}
-			if (keys_[slot] == k) { return {values_[slot], false}; }
+			if (entry.key == k) { return {entry.value, false}; }
 			slot = (slot + 1) & mask_;
 		}
 	}
 
   private:
 	static constexpr std::uint64_t EMPTY{std::numeric_limits<std::uint64_t>::max()};
-	std::vector<std::uint64_t> keys_{};
-	std::vector<State> values_{};
+	/// Key and value side by side, so that a probe touches one cache line.
+	struct Slot {
+		std::uint64_t key;
+		State value;
+	};
+	std::vector<Slot> slots_{};
 	std::uint64_t mask_{0};
 	int shift_{0};
 	size_t size_{0};
@@ -71,22 +76,19 @@ class StateTable {
 	}
 
 	void resize(const size_t capacity) {
-		keys_.assign(capacity, EMPTY);
-		values_.assign(capacity, NO_STATE);
+		slots_.assign(capacity, Slot{EMPTY, NO_STATE});
 		mask_ = capacity - 1;
 		shift_ = 64 - std::countr_zero(capacity);
 	}
 
 	void grow() {
-		std::vector<std::uint64_t> old_keys{std::move(keys_)};
-		std::vector<State> old_values{std::move(values_)};
-		resize(old_keys.size() * 2);
-		for (size_t i{0}; i < old_keys.size(); ++i) {
-			if (old_keys[i] == EMPTY) { continue; }
-			size_t slot{hash(old_keys[i])};
-			while (keys_[slot] != EMPTY) { slot = (slot + 1) & mask_; }
-			keys_[slot] = old_keys[i];
-			values_[slot] = old_values[i];
+		std::vector<Slot> old{std::move(slots_)};
+		resize(old.size() * 2);
+		for (const Slot& entry : old) {
+			if (entry.key == EMPTY) { continue; }
+			size_t slot{hash(entry.key)};
+			while (slots_[slot].key != EMPTY) { slot = (slot + 1) & mask_; }
+			slots_[slot] = entry;
 		}
 	}
 };
