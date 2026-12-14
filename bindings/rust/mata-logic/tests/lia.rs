@@ -5,11 +5,10 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 use itertools::{iproduct, izip};
-use mata_lazy::Options;
-use mata_logic::Error;
 use mata_logic::lia::{
 	Answer, Assignment, BoolVar, Cmp, Expr, IntTerm, IntVar, Lia, Reason, Value, Variable,
 };
+use mata_logic::{Error, Options};
 use num_integer::gcd;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;

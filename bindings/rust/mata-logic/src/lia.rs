@@ -3,7 +3,7 @@
 //! padding.
 //!
 //! ```
-//! use mata_lazy::Options;
+//! use mata_logic::Options;
 //! use mata_logic::lia::{Answer, Cmp, Lia};
 //!
 //! let mut lia = Lia::new();
@@ -43,7 +43,7 @@
 //!   tree.
 //!
 //! ```
-//! use mata_lazy::Options;
+//! use mata_logic::Options;
 //! use mata_logic::lia::{Answer, Cmp, Lia};
 //!
 //! // (forall b. ite(b, x >= 0, x <= 0)) and (zero <=> x = 0)
@@ -122,11 +122,12 @@
 //! - The instance of `c` at `m` is `c` with the variables of each universal
 //!   block that `c` is false through at a counterexample (a query of its own).
 //!   It is quantifier-free, implied by `c`, and false at `m`.
-//! - A query searches a [shortest](Options::shortest) witness, so the fewest
-//!   bits, with no [antichain](Options::antichain) and its own
-//!   [plan](Options::plan), the [heuristic](mata_lazy::Heuristic) one with each
-//!   block under a complement built explicitly within a budget of states. A
-//!   block that binds every free variable of its body is a query of its own.
+//! - A query searches a [shortest](mata_lazy::Options::shortest) witness, so
+//!   the fewest bits, with no [antichain](mata_lazy::Options::antichain) and its
+//!   own [plan](mata_lazy::Options::plan), the
+//!   [heuristic](mata_lazy::Heuristic) one with each block under a complement
+//!   built explicitly within a budget of states. A block that binds every free
+//!   variable of its body is a query of its own.
 //!
 //! # Encoding
 //!
@@ -157,7 +158,6 @@ use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use itertools::Itertools;
-use mata_lazy::Options;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 pub use self::linear::{IntTerm, IntVar};
@@ -167,7 +167,7 @@ use self::build::{Builder, Props, Top};
 use self::define::{Divisions, Part};
 use self::expr::{Node, NodeId, Nodes, Quantifier};
 use self::simplify::Simplified;
-use crate::{Error, Logic, MAX_DEPTH, Padding, Prop, Var};
+use crate::{Error, Logic, MAX_DEPTH, Options, Padding, Prop, Var};
 
 /// How [`compare`](Lia::compare) relates two terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -482,7 +482,7 @@ impl Lia {
 	/// [`rem_euclid`](i128::rem_euclid) and the `mod` of SMT-LIB.
 	///
 	/// ```
-	/// use mata_lazy::Options;
+	/// use mata_logic::Options;
 	/// use mata_logic::lia::{Answer, Cmp, Lia};
 	///
 	/// let mut lia = Lia::new();

@@ -14,11 +14,13 @@ mod error;
 pub mod lia;
 mod logic;
 mod model;
+mod options;
 pub mod ws1s;
 
 pub use error::Error;
 pub use logic::{Logic, ONE, Padding, Prop, Var, ZERO};
 pub use model::Model;
+pub use options::Options;
 
 /// The deepest nesting of connectives and quantifiers in a formula of a front-end. The engine recurses once per
 /// level of a term, and a WebAssembly stack cannot grow.

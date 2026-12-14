@@ -605,25 +605,59 @@ fn query_options(engine: &mut Engine, term: Term) -> Result<Query, Error> {
 
 /// The options of a query: its limits and the symbols it adds to the alphabet of the checked term.
 pub(crate) fn options(engine: &mut Engine) -> Result<Options, Error> {
+	let settings = Settings::new(engine)?;
 	let mut options = Options::new();
-	if let Some(limit) = optional::<i64>(engine, "time-limit") {
-		let milliseconds = u64::try_from(limit)
-			.map_err(|_| Error::plain(format!(":time-limit must not be negative, not {limit}")))?;
-		options = options.time_limit(Duration::from_millis(milliseconds));
+	if let Some(limit) = settings.time_limit {
+		options = options.time_limit(limit);
 	}
-	if let Some(limit) = optional::<i64>(engine, "max-states") {
-		options = options.max_states(count(limit, ":max-states")?);
+	if let Some(limit) = settings.max_states {
+		options = options.max_states(limit);
 	}
-	if let Some(limit) = optional::<i64>(engine, "max-length") {
-		options = options.max_length(count(limit, ":max-length")?);
+	if let Some(limit) = settings.max_length {
+		options = options.max_length(limit);
 	}
-	if let Some(shortest) = optional::<bool>(engine, "shortest") {
+	if let Some(shortest) = settings.shortest {
 		options = options.shortest(shortest);
 	}
 	if let Some(symbols) = alphabet(engine)? {
 		options = options.alphabet(symbols);
 	}
 	Ok(options)
+}
+
+/// The settings of a query that the logic front ends take as well.
+pub(crate) struct Settings {
+	pub(crate) time_limit: Option<Duration>,
+	pub(crate) max_states: Option<usize>,
+	pub(crate) max_length: Option<usize>,
+	pub(crate) shortest: Option<bool>,
+}
+
+impl Settings {
+	pub(crate) fn new(engine: &Engine) -> Result<Settings, Error> {
+		let time_limit = optional::<i64>(engine, "time-limit")
+			.map(|limit| {
+				u64::try_from(limit)
+					.map(Duration::from_millis)
+					.map_err(|_| {
+						Error::plain(format!(":time-limit must not be negative, not {limit}"))
+					})
+			})
+			.transpose()?;
+		let max_states = optional::<i64>(engine, "max-states")
+			.map(|limit| count(limit, ":max-states"))
+			.transpose()?;
+		let max_length = optional::<i64>(engine, "max-length")
+			.map(|limit| count(limit, ":max-length"))
+			.transpose()?;
+		let shortest = optional::<bool>(engine, "shortest");
+		Ok(Settings {
+			time_limit,
+			max_states,
+			max_length,
+			shortest,
+		})
+	}
 }
 
 /// The symbols of `:alphabet`, names separated by spaces, translated through the script alphabet.

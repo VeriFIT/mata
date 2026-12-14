@@ -2,11 +2,11 @@
 
 use std::fmt;
 
-use mata_lazy::{Automaton, Formula, Options, Pad, Symbol, Tape, Term};
+use mata_lazy::{Automaton, Formula, Pad, Symbol, Tape, Term};
 use rustc_hash::FxHashMap;
 
 use crate::closure::{Constant, Encodings};
-use crate::{Error, Model};
+use crate::{Error, Model, Options};
 
 /// The bit 0, as the symbol of a tape.
 pub const ZERO: Symbol = Symbol::new(0);
@@ -79,7 +79,8 @@ impl Prop {
 ///
 /// ```
 /// use mata_logic::{Logic, Padding, ZERO, ONE};
-/// use mata_lazy::{Automaton, Options, Symbol};
+/// use mata_lazy::{Automaton, Symbol};
+/// use mata_logic::Options;
 ///
 /// /// `x = y` over natural numbers: both tapes read the same bits.
 /// struct Equal;
@@ -133,7 +134,7 @@ impl Logic {
 	}
 
 	/// The formula that holds the terms of the props, for queries with options such as
-	/// [`Options::explicit`].
+	/// [`explicit`](mata_lazy::Options::explicit).
 	#[must_use]
 	pub fn formula(&self) -> &Formula {
 		&self.formula
@@ -369,6 +370,15 @@ impl Logic {
 	/// [`LengthLimit`](Error::LengthLimit): the search stopped at the length limit of
 	/// `options` without a model.
 	pub fn model(&self, prop: &Prop, options: &Options) -> Result<Option<Model>, Error> {
+		self.search(prop, options.lazy())
+	}
+
+	/// As [`model`](Logic::model), under options of the engine.
+	pub(crate) fn search(
+		&self,
+		prop: &Prop,
+		options: &mata_lazy::Options,
+	) -> Result<Option<Model>, Error> {
 		let outcome = self.formula.check(prop.term, options)?;
 
 		if outcome.bounded {

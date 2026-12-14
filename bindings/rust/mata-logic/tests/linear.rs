@@ -1,7 +1,7 @@
 //! Linear constraints over natural numbers and integers, against their values.
 
-use mata_lazy::{Automaton, Options, Symbol};
-use mata_logic::{Error, Logic, Model, ONE, Padding, Prop, Var, ZERO};
+use mata_lazy::{Automaton, Symbol};
+use mata_logic::{Error, Logic, Model, ONE, Options, Padding, Prop, Var, ZERO};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 

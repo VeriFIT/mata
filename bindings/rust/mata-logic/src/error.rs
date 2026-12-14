@@ -58,7 +58,7 @@ pub enum Error {
 		/// The most variables an atom may have.
 		max: usize,
 	},
-	/// A search that stopped at the [length limit](mata_lazy::Options::max_length) of its options without a
+	/// A search that stopped at the [length limit](crate::Options::max_length) of its options without a
 	/// model, so a longer model may exist.
 	#[error("the search stopped at the length limit without a model")]
 	LengthLimit,

@@ -7,13 +7,13 @@
 //!   under the options of the query.
 
 use itertools::Itertools;
-use mata_lazy::{Annotation, Heuristic, NodeKind, Options, Plan, PlanView, Policy};
+use mata_lazy::{Annotation, Heuristic, NodeKind, Plan, PlanView, Policy};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::atom::{Atom, MAX_ATOM_VARS, Modulus, Normal, Relation};
 use super::expr::{Node, NodeId, Nodes, Quantifier};
 use super::linear::Linear;
-use crate::{Error, Logic, Model, Prop, Var};
+use crate::{Error, Logic, Model, Options, Prop, Var};
 
 /// The most states of a complemented quantifier block that a query builds
 /// explicitly. A larger block stays lazy.
@@ -267,12 +267,13 @@ pub(crate) fn model(logic: &Logic, prop: &Prop, options: &Options) -> Result<Opt
 	// The fewest steps for the fewest bits, and no antichain, whose comparisons
 	// cost more than they save on products of atoms.
 	let options = options
+		.lazy()
 		.clone()
 		.shortest(true)
 		.antichain(false)
 		.plan(plan(&view));
 
-	logic.model(prop, &options)
+	logic.search(prop, &options)
 }
 
 /// The [heuristic](Heuristic) plan, with each quantifier block that a complement

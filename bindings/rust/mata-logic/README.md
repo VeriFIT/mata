@@ -22,7 +22,7 @@ The module `ws1s` parses and decides formulas of WS1S, the weak monadic second-o
 subset of MONA's syntax:
 
 ```rust
-use mata_lazy::Options;
+use mata_logic::Options;
 use mata_logic::ws1s::Ws1s;
 
 fn main() -> Result<(), mata_logic::Error> {
@@ -54,7 +54,7 @@ fn main() -> Result<(), mata_logic::Error> {
 The module `lia` builds and decides formulas of linear integer arithmetic (Presburger arithmetic):
 
 ```rust
-use mata_lazy::Options;
+use mata_logic::Options;
 use mata_logic::lia::{Answer, Cmp, Lia};
 
 fn main() -> Result<(), mata_logic::Error> {

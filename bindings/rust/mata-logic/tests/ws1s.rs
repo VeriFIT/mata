@@ -2,9 +2,9 @@
 
 use std::fmt::Write as _;
 
-use mata_lazy::{Automaton, Options, Symbol};
+use mata_lazy::{Automaton, Symbol};
 use mata_logic::ws1s::{Assignment, Value, Ws1s};
-use mata_logic::{Error, ONE, Prop, ZERO};
+use mata_logic::{Error, ONE, Options, Prop, ZERO};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 

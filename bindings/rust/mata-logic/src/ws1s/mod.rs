@@ -2,7 +2,7 @@
 //! positions, parsed from a MONA-like syntax and decided by a [`Logic`] with [`Padding::Zero`].
 //!
 //! ```
-//! use mata_lazy::Options;
+//! use mata_logic::Options;
 //! use mata_logic::ws1s::{Value, Ws1s};
 //!
 //! let mut ws1s = Ws1s::new();
@@ -60,12 +60,11 @@ mod parse;
 
 use std::fmt;
 
-use mata_lazy::Options;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use self::atom::{Atom, Leaf};
 use self::parse::{Instr, Name, Parsed, is_first_order};
-use crate::{Error, Logic, Model, Padding, Prop, Var};
+use crate::{Error, Logic, Model, Options, Padding, Prop, Var};
 
 /// The value of a variable in an [`Assignment`].
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
