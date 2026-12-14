@@ -647,7 +647,7 @@ fn bounded_searches_answer_for_the_words_within_the_bound() -> Result<(), Error>
 			let mut formula = Formula::new();
 			let (term, eager) = generate(&mut formula, &mut rng, 3, leaves)?;
 			let shortest = eager.shortest();
-			for max_length in 0..=5 {
+			for max_length in (0..=5).chain([usize::MAX]) {
 				for fewest_steps in [false, true] {
 					for options in configurations() {
 						let options = options.max_length(max_length).shortest(fewest_steps);
