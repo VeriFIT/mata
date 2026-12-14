@@ -55,6 +55,7 @@ The raw rows of the measured run are in [`tools/ab2-results.tsv`](tools/ab2-resu
 regenerate from them, aggregates included:
 
 ```sh
+cd docs/experiments/12-fused-determinize-complement
 python3 tools/analyze_ab2.py tools/ab2-results.tsv
 ```
 
@@ -138,7 +139,9 @@ hand-rolled classical loop.
 ## Reproducing
 
 The two `libmata.a` builds come from two checkouts of the recorded base, one with `candidate.patch` applied
-(`git am candidate.patch`). Each is the repository's Release library build:
+(`git am candidate.patch`). The base contains neither this record nor its tools, so point `EXP` at the record in
+a checkout that has it (e.g. current `devel`) and take every archived file from there. Each base checkout is the
+repository's Release library build:
 
 ```sh
 nix develop --command just cpp build-lib release   # ~2 min from scratch with 6 jobs, ~10 s incremental
@@ -147,14 +150,15 @@ nix develop --command just cpp build-lib release   # ~2 min from scratch with 6 
 The probes link statically without mimalloc (glibc malloc stays in place):
 
 ```sh
-cd "$MATA"   # the checkout with the patch applied
+EXP=/path/to/devel/docs/experiments/12-fused-determinize-complement   # this record, outside both base checkouts
+cd "$MATA"   # the base checkout with the patch applied
 for probe in probe_one probe_synthetic; do
     nix develop --command g++ -O3 -DNDEBUG -std=gnu++23 -Iinclude -Ibuild/release/g++/include \
         -I3rdparty/simlib/include \
-        "docs/experiments/12-fused-determinize-complement/tools/$probe.cc" \
+        "$EXP/tools/$probe.cc" \
         build/release/g++/src/libmata.a -o "/tmp/${probe}_candidate"
 done
-# the same loop in the unpatched checkout for /tmp/probe_one_parent and /tmp/probe_synthetic_parent
+# the same loop in the unpatched base checkout for /tmp/probe_one_parent and /tmp/probe_synthetic_parent
 ```
 
 The full A/B (62 timed instances × 4 rounds, ~35 min) runs with:
@@ -164,8 +168,8 @@ cd "$MATA"
 MATA_DIR="$PWD" PROBE_CAND=/tmp/probe_one_candidate PROBE_PARENT=/tmp/probe_one_parent \
     PROBE_SYN_CAND=/tmp/probe_synthetic_candidate PROBE_SYN_PARENT=/tmp/probe_synthetic_parent \
     ROUNDS=4 TIMEOUT=30 \
-    docs/experiments/12-fused-determinize-complement/tools/nfa-complement-ab2.sh > results.tsv
-python3 docs/experiments/12-fused-determinize-complement/tools/analyze_ab2.py results.tsv > report.txt
+    "$EXP/tools/nfa-complement-ab2.sh" > results.tsv
+python3 "$EXP/tools/analyze_ab2.py" results.tsv > report.txt
 ```
 
 The runner records a timeout as `DNF` and a failed probe (non-zero exit or no `ok <seconds>` line) as `FAIL`; the

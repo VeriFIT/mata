@@ -25,6 +25,7 @@ int main(int argc, char** argv) {
 		std::unordered_map<StateSet, State> subset_map{};
 		std::vector<std::pair<State, const StateSet*>> worklist{};
 		const auto initial_it{subset_map.emplace(StateSet{aut.initial}, 0).first};
+		unique.push_back(initial_it->first);
 		worklist.emplace_back(0, &initial_it->first);
 		SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
 		while (!worklist.empty()) {
