@@ -256,14 +256,30 @@ TEST_CASE("Mata::nft::compose_chain and apply_chain reject invalid operands") {
 	Nft& invalid{chain[1]};
 	SECTION("One tape") { invalid = Nft::with_levels(1); }
 	SECTION("Three tapes") { invalid = Nft::with_levels(3); }
-	SECTION("Ordinary jump") { invalid.delta.add(0, 'a', 1); }
-	SECTION("Epsilon jump") { invalid.delta.add(0, EPSILON, 1); }
 	SECTION("Input wildcard") { invalid.insert_word(0, {DONT_CARE, 'a'}, 1); }
 	SECTION("Output wildcard") { invalid.insert_word(0, {'a', DONT_CARE}, 1); }
 	SECTION("Initial state above level zero") { invalid.levels[0] = 1; }
 	SECTION("Final state above level zero") { invalid.levels[1] = 1; }
 	CHECK_THROWS_AS(compose_chain(chain), std::invalid_argument);
 	CHECK_THROWS_AS(apply_chain(chain, {}), std::invalid_argument);
+}
+
+TEST_CASE("Mata::nft::compose_chain, is_compose_chain_lang_empty and apply_chain read jumps as repeated symbols") {
+	std::array chain{Nft::with_levels(2, 2, {0}, {1}), Nft::with_levels(2, 2, {0}, {1})};
+	chain[0].delta.add(0, 'a', 1);
+	chain[1].delta.add(0, EPSILON, 0);
+	chain[1].insert_word(0, {'a', 'b'}, 1);
+	const Nft composed{compose_chain(chain)};
+	const Nft eager{compose(chain[0], chain[1], 1, 0, true, JumpMode::RepeatSymbol)};
+	CHECK(are_equivalent(composed, eager));
+	CHECK(composed.is_in_lang_by_levels({{'a'}, {'b'}}));
+	CHECK(!is_compose_chain_lang_empty(chain));
+	CHECK(compose_chain(chain, ChainMinimization::Auto).is_in_lang_by_levels({{'a'}, {'b'}}));
+	CHECK(apply_chain(chain, {'a'}).is_in_lang({'b'}));
+	chain[1] = Nft::with_levels(2, 2, {0}, {1});
+	chain[1].delta.add(0, 'b', 1);
+	CHECK(is_compose_chain_lang_empty(chain));
+	CHECK(compose_chain(chain).is_lang_empty());
 }
 
 TEST_CASE("Mata::nft::compose_chain gives the same relation under every minimization") {
