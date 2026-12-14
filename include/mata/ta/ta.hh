@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <ostream>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -160,6 +161,15 @@ class Ta {
 		trim(state_renaming);
 		return std::move(*this);
 	}
+
+	/**
+	 * Prints the automaton in the @c @TA-explicit format that @c builder::parse_from_mata() reads, naming state @c s
+	 * as @c q<s>. Without @p alphabet, symbols are printed as numbers; read them back with an @c IntAlphabet. States
+	 * that occur in no rule and are not final are not printed.
+	 */
+	std::string print_to_mata(const Alphabet* alphabet = nullptr) const;
+	/// Writes @c print_to_mata(alphabet) to @p output and flushes it.
+	void print_to_mata(std::ostream& output, const Alphabet* alphabet = nullptr) const;
 
   private:
 	size_t num_of_states_{0};

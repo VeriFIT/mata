@@ -4,6 +4,8 @@
 
 #include "mata/ta/ta.hh"
 
+#include "printer.hh"
+
 #include <algorithm>
 #include <deque>
 #include <functional>
@@ -437,6 +439,34 @@ Ta& Ta::trim(StateRenaming* state_renaming) & {
 	}
 	*this = std::move(trimmed);
 	return *this;
+}
+
+namespace {
+void write_mata(const Ta& aut, const Alphabet* alphabet, parser::MataWriter& writer) {
+	writer << '@' << TYPE_TA << '\n';
+	if (alphabet != nullptr) { writer << "%Alphabet-auto\n"; }
+	detail::write_final(writer, aut.final);
+	detail::SymbolNames names{alphabet};
+	for (const State target : detail::sorted_targets(aut.delta.transitions())) {
+		for (const Transition& transition : aut.delta[target]) {
+			detail::write_lhs(writer, names, transition.symbol, transition.children);
+			writer << " -> q" << transition.target;
+			writer.end_line();
+		}
+	}
+}
+} // namespace
+
+std::string Ta::print_to_mata(const Alphabet* alphabet) const {
+	parser::MataWriter writer;
+	write_mata(*this, alphabet, writer);
+	return writer.take();
+}
+
+void Ta::print_to_mata(std::ostream& output, const Alphabet* alphabet) const {
+	parser::MataWriter writer{output};
+	write_mata(*this, alphabet, writer);
+	writer.flush();
 }
 
 } // namespace mata::ta

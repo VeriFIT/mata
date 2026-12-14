@@ -165,3 +165,51 @@ node(idle,marked) -> marked
 	CHECK(deterministic.accepts(node(Tree{token}, Tree{nil})));
 	CHECK_FALSE(deterministic.accepts(node(Tree{token}, Tree{token})));
 }
+
+TEST_CASE("mata::ta::Ta::print_to_mata reads back to the same automaton") {
+	const std::string input{R"mata(@TA-explicit
+%Alphabet-auto
+%Final marked
+nil -> idle
+token -> marked
+node(idle,idle) -> idle
+node(marked,idle) -> marked
+node(idle,marked) -> marked
+"a,b" -> idle
+"x->y" (idle) -> idle
+"p:q" -> other
+)mata"};
+	OnTheFlyAlphabet alphabet{};
+	const Ta aut{builder::parse_from_mata(input, &alphabet)};
+	const std::string printed{aut.print_to_mata(&alphabet)};
+	// The printer names state s as qs; prefilling those names makes the reader keep the numbering.
+	builder::NameStateMap names{};
+	for (State state{0}; state < aut.num_of_states(); ++state) { names.emplace("q" + std::to_string(state), state); }
+	OnTheFlyAlphabet reread_alphabet{};
+	builder::NameStateMap reread_names{names};
+	const Ta reread{builder::parse_from_mata(printed, &reread_alphabet, &reread_names)};
+	CHECK(reread.print_to_mata(&reread_alphabet) == printed);
+	CHECK(reread.delta.size() == aut.delta.size());
+	CHECK(reread.final.size() == aut.final.size());
+
+	const auto tree{[&](OnTheFlyAlphabet& names) {
+		const Symbol node{names.translate_symb("node")};
+		return Tree{
+			node,
+			{Tree{names.translate_symb("x->y"), {Tree{names.translate_symb("a,b")}}},
+			 Tree{names.translate_symb("token")}}
+		};
+	}};
+	CHECK(aut.accepts(tree(alphabet)));
+	CHECK(reread.accepts(tree(reread_alphabet)));
+
+	// Without an alphabet, symbols are numbers, which an IntAlphabet reads back unchanged.
+	IntAlphabet numbers{};
+	builder::NameStateMap numeric_names{names};
+	const Ta numeric{builder::parse_from_mata(aut.print_to_mata(), &numbers, &numeric_names)};
+	CHECK(numeric.print_to_mata() == aut.print_to_mata());
+	CHECK(numeric.accepts(tree(alphabet)));
+	std::ostringstream stream{};
+	aut.print_to_mata(stream, &alphabet);
+	CHECK(stream.str() == printed);
+}

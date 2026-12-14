@@ -113,6 +113,15 @@ class TreeTransducer {
 	/// Computes the output language of @p input and trims nonproductive and non-coaccessible product states.
 	Ta apply(const Ta& input) const;
 
+	/**
+	 * Prints the transducer in the @c @TT-explicit format that @c transducer_builder::parse_from_mata() reads, naming
+	 * state @c s as @c q<s>. Without @p alphabet, symbols are printed as numbers; read them back with an
+	 * @c IntAlphabet. States that occur in no rule and are not final are not printed.
+	 */
+	std::string print_to_mata(const Alphabet* alphabet = nullptr) const;
+	/// Writes @c print_to_mata(alphabet) to @p output and flushes it.
+	void print_to_mata(std::ostream& output, const Alphabet* alphabet = nullptr) const;
+
   private:
 	size_t num_of_states_{0};
 };
