@@ -806,6 +806,45 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 	for (const State initial_state : nft.initial) { mark_reachable(initial_state); }
 
 	const bool projected_moves_are_discarded{seq_start_idx == 1};
+	// Sorts and deduplicates the moves planned for src_state from moves_start on, and marks their targets reachable.
+	auto finish_planned_moves = [&](const State src_state, const size_t moves_start) {
+		const auto moves_start_it{stored_moves.begin() + static_cast<std::ptrdiff_t>(moves_start)};
+		std::ranges::sort(moves_start_it, stored_moves.end());
+		const auto [duplicates_begin, duplicates_end]{std::ranges::unique(moves_start_it, stored_moves.end())};
+		stored_moves.erase(duplicates_begin, duplicates_end);
+		moves_begin[src_state] = moves_start;
+		moves_end[src_state] = stored_moves.size();
+		for (size_t move_idx{moves_start}; move_idx < stored_moves.size(); ++move_idx) {
+			mark_reachable(stored_moves[move_idx].second);
+		}
+	};
+	// Projecting the input of a two-level NFT: q -a-> r -b-> p becomes q -b-> p. Gather these arcs directly instead
+	//  of computing the closure of q and then visiting r separately. Gathers nothing and returns false on a jump.
+	bool direct_two_level_range{nft.levels.num_of_levels == 2 && is_level_projected[0]};
+	auto gather_two_level_range_moves = [&](const State src_state) -> bool {
+		const size_t moves_start{stored_moves.size()};
+		const size_t mark{++closure_mark};
+		for (const SymbolPost& first_move : nft.delta[src_state]) {
+			for (const State middle : first_move.targets) {
+				if (visited_in[middle] == mark || !is_original_useful(middle)) { continue; }
+				visited_in[middle] = mark;
+				if (nft.levels[middle] != 1) {
+					stored_moves.resize(moves_start);
+					return false;
+				}
+				for (const SymbolPost& second_move : nft.delta[middle]) {
+					for (const State target : second_move.targets) {
+						if (nft.levels[target] != 0) {
+							stored_moves.resize(moves_start);
+							return false;
+						}
+						stored_moves.emplace_back(second_move.symbol, target);
+					}
+				}
+			}
+		}
+		return true;
+	};
 	for (size_t worklist_idx{0}; worklist_idx < worklist.size(); ++worklist_idx) {
 		const State src_state{worklist[worklist_idx]};
 		source_final[src_state] = nft.final[src_state];
@@ -814,6 +853,16 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 			moves_begin[src_state] = stored_moves.size();
 			moves_end[src_state] = stored_moves.size();
 			continue;
+		}
+
+		if (direct_two_level_range && is_projected_out(src_state)) {
+			const size_t moves_start{stored_moves.size()};
+			if (gather_two_level_range_moves(src_state)) {
+				finish_planned_moves(src_state, moves_start);
+				continue;
+			}
+			// The first jump switches this and the remaining sources back to the general closure.
+			direct_two_level_range = false;
 		}
 
 		const Level src_level{nft.levels[src_state]};
@@ -900,15 +949,7 @@ Nft mata::nft::project_out(const Nft& nft, const utils::OrdVector<Level>& levels
 				}
 			}
 		}
-		const auto moves_start_it{stored_moves.begin() + static_cast<std::ptrdiff_t>(moves_start)};
-		std::ranges::sort(moves_start_it, stored_moves.end());
-		const auto [duplicates_begin, duplicates_end]{std::ranges::unique(moves_start_it, stored_moves.end())};
-		stored_moves.erase(duplicates_begin, duplicates_end);
-		moves_begin[src_state] = moves_start;
-		moves_end[src_state] = stored_moves.size();
-		for (size_t move_idx{moves_start}; move_idx < stored_moves.size(); ++move_idx) {
-			mark_reachable(stored_moves[move_idx].second);
-		}
+		finish_planned_moves(src_state, moves_start);
 	}
 
 	if (any_merged) {
