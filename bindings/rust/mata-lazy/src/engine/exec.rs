@@ -592,6 +592,16 @@ struct Cost {
 	log_states: f64,
 }
 
+impl Cost {
+	/// The cost of a product of `self` and `other`.
+	fn product(self, other: Cost) -> Cost {
+		Cost {
+			depth: self.depth.max(other.depth) + 1,
+			log_states: self.log_states + other.log_states,
+		}
+	}
+}
+
 impl Ord for Cost {
 	fn cmp(&self, other: &Cost) -> Ordering {
 		self.log_states
@@ -700,12 +710,7 @@ impl<'f> Emitter<'f> {
 	}
 
 	fn product_cost(&self, a: ExecId, b: ExecId) -> Cost {
-		let (a, b) = (self.costs[a], self.costs[b]);
-
-		Cost {
-			depth: a.depth.max(b.depth) + 1,
-			log_states: a.log_states + b.log_states,
-		}
+		self.costs[a].product(self.costs[b])
 	}
 
 	fn leaf(&mut self, index: LeafId, leaf: &'f Leaf) -> ExecId {
@@ -921,60 +926,36 @@ impl<'f> Emitter<'f> {
 	/// Composes the relations in `leaves`, from left to right, minimizing the sum of estimated macrostate bounds of
 	/// every composition below the root. This is optimal under [`Cost`], not necessarily for actual lazy exploration.
 	fn compose_chain(&mut self, leaves: &[ExecId], spec: &Arc<SyncSpec>) -> ExecId {
-		#[derive(Clone, Copy)]
-		struct Choice {
-			work: f64,
-			depth: u32,
-			split: usize,
-		}
-
 		debug_assert!(leaves.len() >= 3);
-		let mut trees: Vec<Vec<ExecId>> = (0..leaves.len())
-			.map(|index| vec![leaves[index]; leaves.len()])
+		let costs: Vec<Cost> = leaves.iter().map(|&leaf| self.costs[leaf]).collect();
+		let best = associate_chain(&costs);
+
+		// Only the compositions of the cheapest tree are built, each after its parts.
+		let last = leaves.len() - 1;
+		let mut parts = vec![(0, last)];
+		let mut next = 0;
+
+		while let Some(&(start, end)) = parts.get(next) {
+			let split = best[start][end].split;
+			parts.extend(
+				[(start, split - 1), (split, end)]
+					.into_iter()
+					.filter(|(start, end)| start < end),
+			);
+			next += 1;
+		}
+
+		let mut trees: Vec<Vec<ExecId>> = leaves
+			.iter()
+			.map(|&leaf| vec![leaf; leaves.len()])
 			.collect();
-		let mut best = vec![
-			vec![
-				Choice {
-					work: f64::INFINITY,
-					depth: 0,
-					split: 0,
-				};
-				leaves.len()
-			];
-			leaves.len()
-		];
-		for (index, &leaf) in leaves.iter().enumerate() {
-			best[index][index].depth = self.costs[leaf].depth;
+
+		for &(start, end) in parts.iter().rev() {
+			let split = best[start][end].split;
+			trees[start][end] = self.sync(trees[start][split - 1], trees[split][end], spec);
 		}
 
-		// `work[t]` is log2(sum of internal-node bounds in t); it omits only t's own root. A leaf has none.
-		for len in 2..=leaves.len() {
-			for start in 0..=leaves.len() - len {
-				let end = start + len - 1;
-				for split in start + 1..=end {
-					let (left, right) = (best[start][split - 1], best[split][end]);
-					let candidate = Choice {
-						work: log2_sum([left.work, right.work].into_iter()),
-						depth: left.depth.max(right.depth) + 1,
-						split,
-					};
-					let current = best[start][end];
-					if current.split == 0
-						|| (
-							candidate.work.total_cmp(&current.work),
-							candidate.depth.cmp(&current.depth),
-						) < (Ordering::Equal, Ordering::Equal)
-					{
-						best[start][end] = candidate;
-					}
-				}
-
-				let split = best[start][end].split;
-				trees[start][end] = self.sync(trees[start][split - 1], trees[split][end], spec);
-			}
-		}
-
-		trees[0][leaves.len() - 1]
+		trees[0][last]
 	}
 
 	/// The natural join of `operands`, whose nodes are `built`, joined pairwise. Each step joins the two parts that
@@ -1091,6 +1072,70 @@ impl<'f> Emitter<'f> {
 
 		self.emit(Key::Explicit(child, origin), op, arity, cost)
 	}
+}
+
+/// One way to compose the relations `start..=end` of a chain, `start..split` then `split..=end`.
+#[derive(Clone, Copy)]
+struct Choice {
+	/// log2 of the sum of the bounds of the compositions below its own, none for a single relation.
+	work: f64,
+	cost: Cost,
+	/// 0 for a single relation.
+	split: usize,
+}
+
+/// For every interval `start..=end` of a chain of relations that cost `costs`, the way to compose it with the least
+/// work and then the least depth, at `[start][end]`.
+fn associate_chain(costs: &[Cost]) -> Vec<Vec<Choice>> {
+	let mut best: Vec<Vec<Choice>> = costs
+		.iter()
+		.map(|&cost| {
+			let single = Choice {
+				work: f64::NEG_INFINITY,
+				cost,
+				split: 0,
+			};
+
+			vec![single; costs.len()]
+		})
+		.collect();
+
+	// The bound of a composition, which the work of one above it counts.
+	let bound = |choice: Choice| {
+		if choice.split == 0 {
+			f64::NEG_INFINITY
+		} else {
+			choice.cost.log_states
+		}
+	};
+
+	for len in 2..=costs.len() {
+		for start in 0..=costs.len() - len {
+			let end = start + len - 1;
+
+			for split in start + 1..=end {
+				let left = best[start][split - 1];
+				let right = best[split][end];
+				let candidate = Choice {
+					work: log2_sum([left.work, right.work, bound(left), bound(right)].into_iter()),
+					cost: left.cost.product(right.cost),
+					split,
+				};
+				let current = best[start][end];
+				if split == start + 1
+					|| candidate
+						.work
+						.total_cmp(&current.work)
+						.then(candidate.cost.depth.cmp(&current.cost.depth))
+						.is_lt()
+				{
+					best[start][end] = candidate;
+				}
+			}
+		}
+	}
+
+	best
 }
 
 /// `log2(Σ 2^x)` over `logs`, taken relative to the largest so that it does not overflow.
@@ -1280,7 +1325,10 @@ pub(crate) fn reachable(nodes: &TiVec<ExecId, ExecNode<'_>>, from: ExecId) -> Ti
 
 #[cfg(test)]
 mod tests {
-	use super::{Exec, Op, build};
+	use rand::rngs::StdRng;
+	use rand::{RngExt, SeedableRng};
+
+	use super::{Choice, Cost, Exec, Op, associate_chain, build};
 	use crate::ids::{ExecId, NodeId};
 	use crate::plan::Annotations;
 	use crate::{Annotation, Automaton, Formula, Options, Order, Plan, Symbol, Tape, Term};
@@ -1584,14 +1632,99 @@ mod tests {
 
 	#[test]
 	fn composition_association_keeps_the_cheapest_inner_product() {
-		let (formula, root, _) = composition(&[256, 16, 1]);
-		let root = formula.node(root).expect("a composition term");
-		let exec = build(&formula, root, &Annotations::default());
-		let Op::Sync(left, right, _) = &exec.nodes[exec.root].op else {
-			panic!("a composition root")
+		for (sizes, inner_right) in [([256, 16, 1], true), ([1, 16, 256], false)] {
+			let (formula, root, _) = composition(&sizes);
+			let root = formula.node(root).expect("a composition term");
+			let exec = build(&formula, root, &Annotations::default());
+			let Op::Sync(left, right, _) = &exec.nodes[exec.root].op else {
+				panic!("a composition root")
+			};
+
+			let inner = if inner_right { right } else { left };
+			let outer = if inner_right { left } else { right };
+			assert!(matches!(exec.nodes[*outer].op, Op::Leaf(_)), "{sizes:?}");
+			assert!(matches!(exec.nodes[*inner].op, Op::Sync(..)), "{sizes:?}");
+		}
+	}
+
+	/// The sum of the sizes below the root, for every way to compose a chain of relations of `sizes` states.
+	fn associations(sizes: &[u32]) -> Vec<u128> {
+		if sizes.len() == 1 {
+			return vec![0];
+		}
+
+		let bound = |part: &[u32]| {
+			if part.len() > 1 {
+				part.iter().copied().map(u128::from).product()
+			} else {
+				0
+			}
 		};
-		assert!(matches!(exec.nodes[*left].op, Op::Leaf(_)));
-		assert!(matches!(exec.nodes[*right].op, Op::Sync(..)));
+		let mut sums = Vec::new();
+
+		for split in 1..sizes.len() {
+			let (left, right) = sizes.split_at(split);
+
+			for below_left in associations(left) {
+				for below_right in associations(right) {
+					sums.push(below_left + below_right + bound(left) + bound(right));
+				}
+			}
+		}
+
+		sums
+	}
+
+	/// The sum of the sizes below the root of the composition that `best` chooses for `sizes`.
+	fn chosen(best: &[Vec<Choice>], sizes: &[u32]) -> u128 {
+		let bound = |start: usize, end: usize| {
+			sizes[start..=end]
+				.iter()
+				.copied()
+				.map(u128::from)
+				.product::<u128>()
+		};
+		let mut sum = 0;
+		let mut parts = vec![(0, sizes.len() - 1)];
+
+		while let Some((start, end)) = parts.pop() {
+			let split = best[start][end].split;
+
+			for (start, end) in [(start, split - 1), (split, end)] {
+				if start < end {
+					sum += bound(start, end);
+					parts.push((start, end));
+				}
+			}
+		}
+
+		sum
+	}
+
+	#[test]
+	fn cheapest_chain() {
+		let mut rng = StdRng::seed_from_u64(0);
+
+		for _ in 0..500 {
+			let sizes: Vec<u32> = (0..rng.random_range(3..=8))
+				.map(|_| rng.random_range(1..=16))
+				.collect();
+
+			let costs: Vec<Cost> = sizes
+				.iter()
+				.map(|&size| Cost {
+					depth: 0,
+					log_states: f64::from(size).log2(),
+				})
+				.collect();
+
+			let cheapest = associations(&sizes).into_iter().min();
+			assert_eq!(
+				Some(chosen(&associate_chain(&costs), &sizes)),
+				cheapest,
+				"{sizes:?}"
+			);
+		}
 	}
 
 	#[test]
