@@ -2625,6 +2625,104 @@ TEST_CASE("mata::nfa::complement() - DFA fast path and foreign symbols") { // {{
 		CHECK_FALSE(cmpl.is_in_lang(Word{b}));
 	}
 
+	SECTION("nondeterministic automaton with a dead region") {
+		// The word "ab" over two nondeterministic a-branches, with a dead sink behind "b" that the determinize, trim
+		//  and complement pipeline collapses into the fresh accepting sink.
+		aut = Nfa(5);
+		aut.initial = {0};
+		aut.final = {2};
+		aut.delta.add(0, a, 1);
+		aut.delta.add(0, a, 4);
+		aut.delta.add(0, b, 3);
+		aut.delta.add(1, b, 2);
+		aut.delta.add(4, b, 2);
+		aut.delta.add(3, a, 3);
+		aut.delta.add(3, b, 3);
+		REQUIRE(!aut.is_deterministic());
+
+		cmpl = complement(aut, alph, {{"algorithm", "classical"}});
+		CHECK(cmpl.is_deterministic());
+		CHECK(cmpl.is_complete(symbols));
+		CHECK(are_equivalent(cmpl, reference_complement(aut, symbols), &alph));
+		CHECK(cmpl.num_of_states() == 4);
+		CHECK(cmpl.delta.num_of_transitions() == 8);
+		CHECK(cmpl.is_in_lang(Word{}));
+		CHECK(cmpl.is_in_lang(Word{a}));
+		CHECK(cmpl.is_in_lang(Word{b}));
+		CHECK_FALSE(cmpl.is_in_lang(Word{a, b}));
+		CHECK(cmpl.is_in_lang(Word{a, b, b}));
+	}
+
+	SECTION("nondeterministic automaton with epsilon transitions") {
+		// EPSILON is a foreign symbol: the macrostates never contain a state reached only over epsilon, like a
+		//  determinization restricted to {a, b} would behave.
+		aut = Nfa(3);
+		aut.initial = {0};
+		aut.final = {2};
+		aut.delta.add(0, EPSILON, 2);
+		aut.delta.add(0, a, 1);
+		aut.delta.add(0, a, 2);
+		aut.delta.add(1, b, 2);
+		REQUIRE(!aut.is_deterministic());
+
+		cmpl = complement(aut, alph, {{"algorithm", "classical"}});
+		CHECK(cmpl.is_deterministic());
+		CHECK(cmpl.is_complete(symbols));
+		CHECK(are_equivalent(cmpl, reference_complement(aut, symbols), &alph));
+		CHECK(cmpl.is_in_lang(Word{})); // Without reading a symbol, the final state 2 is reached only over epsilon.
+		CHECK(cmpl.is_in_lang(Word{b}));
+		CHECK_FALSE(cmpl.is_in_lang(Word{a}));
+		CHECK_FALSE(cmpl.is_in_lang(Word{a, b}));
+	}
+
+	SECTION("nondeterministic automaton whose language is universal") {
+		// Every macrostate contains an original final state, so the complement is empty.
+		aut = Nfa(2);
+		aut.initial = {0, 1};
+		aut.final = {0, 1};
+		aut.delta.add(0, a, 0);
+		aut.delta.add(0, b, 0);
+		aut.delta.add(1, a, 0);
+		aut.delta.add(1, a, 1);
+		REQUIRE(!aut.is_deterministic());
+
+		cmpl = complement(aut, alph, {{"algorithm", "classical"}});
+		CHECK(cmpl.is_deterministic());
+		CHECK(cmpl.is_lang_empty());
+	}
+
+	SECTION("nondeterministic automaton with no initial state") {
+		aut = Nfa(2);
+		aut.initial = {};
+		aut.final = {1};
+		aut.delta.add(0, a, 1);
+
+		cmpl = complement(aut, alph, {{"algorithm", "classical"}});
+		CHECK(cmpl.is_deterministic());
+		CHECK(are_equivalent(cmpl, builder::create_sigma_star_nfa(alph_ptr), &alph));
+	}
+
+	SECTION("nondeterministic automaton with a sparse alphabet") {
+		// Alphabet with gaps; the complement must be complete over {0, 5, 100}.
+		const OrdVector<Symbol> sparse_symbols{0, 5, 100};
+		aut = Nfa(3);
+		aut.initial = {0, 1};
+		aut.final = {2};
+		aut.delta.add(0, 0, 2);
+		aut.delta.add(1, 5, 2);
+		REQUIRE(!aut.is_deterministic());
+
+		cmpl = complement(aut, sparse_symbols, {{"algorithm", "classical"}});
+		CHECK(cmpl.is_deterministic());
+		CHECK(cmpl.is_complete(sparse_symbols));
+		CHECK(are_equivalent(cmpl, reference_complement(aut, sparse_symbols)));
+		CHECK(cmpl.is_in_lang(Word{}));
+		CHECK(cmpl.is_in_lang(Word{100}));
+		CHECK_FALSE(cmpl.is_in_lang(Word{0}));
+		CHECK_FALSE(cmpl.is_in_lang(Word{5}));
+		CHECK(cmpl.is_in_lang(Word{0, 0}));
+	}
+
 	SECTION("nondeterministic automaton with foreign symbols") {
 		// Determinization has to ignore 'z' instead of building the macrostates behind it.
 		constexpr Symbol z{25};
