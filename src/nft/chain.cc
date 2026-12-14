@@ -3,7 +3,9 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <unordered_map>
@@ -11,6 +13,7 @@
 #include <vector>
 
 #include "chain-internal.hh"
+#include "mata/nfa/algorithms.hh"
 #include "mata/nft/chain.hh"
 #include "mata/utils/utils.hh"
 #include "nft-internal.hh"
@@ -179,6 +182,57 @@ bool has_alphabets(const std::span<const Nft> chain) {
 const utils::OrdVector<Level> lhs_sync{1};
 const utils::OrdVector<Level> rhs_sync{0};
 
+/// The minimal automaton of @p nft if its subset construction stays within @p budget macrostates.
+/// foma 80b8d657, constructions.c (fsm_compose()) minimizes both operands by fsm_minimize(); this is its bounded form.
+std::optional<Nft> minimize_within(const Nft& nft, const size_t budget) {
+	// Operands of a chain have no jumps or DONT_CARE, so the flat automaton reads the relation as it is.
+	nfa::Nfa flat{nft.to_nfa_copy()};
+	flat.trim();
+	if (flat.num_of_states() == 0) { return std::nullopt; }
+	if (!flat.is_deterministic()) {
+		size_t discovered{0};
+		flat = nfa::determinize(flat, nullptr, [&](const nfa::Nfa&, State, const StateSet&) {
+			return ++discovered <= budget;
+		});
+		if (discovered > budget) { return std::nullopt; }
+		flat.trim();
+	}
+	Nft result{internal::from_flat_by_distance(nfa::algorithms::minimize_hopcroft(flat), 2)};
+	result.alphabets = nft.alphabets;
+	return result;
+}
+
+/// Which operands and intermediates to minimize, decided from their sizes. Once a minimization is useful, larger
+/// intermediates get a try; after a failure, retry only when the intermediate quadrupled. These caps bound unsuccessful
+/// attempts; the keep threshold avoids replacing a large operand when that only makes the composition larger.
+class Shrinker {
+	static constexpr size_t operand_cap{10'000};
+	static constexpr size_t small_cap{10'000};
+	static constexpr size_t large_cap{100'000};
+	bool retry_{false};
+	size_t failed_size_{0};
+
+  public:
+	std::optional<Nft> shrink(const Nft& nft, const ChainMinimization mode, const bool operand) {
+		switch (mode) {
+			case ChainMinimization::None:
+				return std::nullopt;
+			case ChainMinimization::Always:
+				return minimize(nft);
+			case ChainMinimization::Auto:
+				break;
+		}
+		const size_t size{nft.num_of_states()};
+		if (operand ? size > operand_cap : size > (retry_ ? large_cap : small_cap)) { return std::nullopt; }
+		if (!operand && size < 4 * failed_size_) { return std::nullopt; }
+		std::optional<Nft> minimized{minimize_within(nft, 4 * size)};
+		if (minimized && minimized->num_of_states() < size) { retry_ = true; }
+		if (minimized && 4 * minimized->num_of_states() < 3 * size) { return minimized; }
+		if (!operand) { failed_size_ = size; }
+		return std::nullopt;
+	}
+};
+
 } // namespace
 
 Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
@@ -187,11 +241,21 @@ Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
 	return std::move(result).trim();
 }
 
-Nft compose_chain(const std::span<const Nft> chain) {
+Nft compose_chain(const std::span<const Nft> chain) { return compose_chain(chain, ChainMinimization::None); }
+
+Nft compose_chain(const std::span<const Nft> chain, const ChainMinimization minimization) {
 	validate_chain(chain);
 	if (chain.size() == 1) { return Nft{chain.front()}.trim(); }
-	Nft result{detail::compose_pair(chain[0], chain[1])};
-	for (const Nft& nft : chain.subspan(2)) { result = detail::compose_pair(result, nft); }
+	Shrinker shrinker;
+	std::array<std::optional<Nft>, 2> shrunk{
+		shrinker.shrink(chain[0], minimization, true), shrinker.shrink(chain[1], minimization, true)
+	};
+	Nft result{detail::compose_pair(shrunk[0] ? *shrunk[0] : chain[0], shrunk[1] ? *shrunk[1] : chain[1])};
+	for (const Nft& nft : chain.subspan(2)) {
+		if (std::optional<Nft> smaller{shrinker.shrink(result, minimization, false)}) { result = std::move(*smaller); }
+		const std::optional<Nft> operand{shrinker.shrink(nft, minimization, true)};
+		result = detail::compose_pair(result, operand ? *operand : nft);
+	}
 	return result;
 }
 

@@ -24,6 +24,26 @@ namespace mata::nft {
  */
 Nft compose_chain(std::span<const Nft> chain);
 
+/// How @c compose_chain() treats the operands and the intermediate results before composing them.
+enum class ChainMinimization {
+	None, ///< Compose them as they are.
+	/// Replace one by its minimal automaton when that is smaller and its subset construction stays small; give up
+	///  early on one whose subset construction grows, so the overhead stays bounded.
+	Auto,
+	Always, ///< Replace each by its minimal automaton, which can blow up exponentially.
+};
+
+/**
+ * @brief Compose the chain as @c compose_chain(std::span<const Nft>), minimizing the operands and the intermediate
+ *  results (not the final result) as @p minimization says.
+ *
+ * A deterministic minimal operand keeps the composition from multiplying equivalent branches, which can make a long
+ *  chain orders of magnitude faster.
+ *
+ * @throws std::invalid_argument Under the same conditions as @c compose_chain(std::span<const Nft>).
+ */
+Nft compose_chain(std::span<const Nft> chain, ChainMinimization minimization);
+
 /**
  * @brief Return the trimmed one-tape NFT of outputs of @p chain on @p input.
  *
