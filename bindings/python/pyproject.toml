@@ -34,6 +34,7 @@ packages = ["libmata", "libmata.nfa", "libmata.nft"]
 [dependency-groups]
 dev = [
   "furo>=2025.12.19",
+  "build>=1.2",
   "cmake>=3.23",
   "coverage>=6.4.1",
   "cython>=3.0,<4",

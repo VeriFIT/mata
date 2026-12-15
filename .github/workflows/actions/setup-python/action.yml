@@ -42,8 +42,8 @@ runs:
         if [ "${{ inputs.init }}" = full ]; then
           make -C bindings/python init
         else
-          # An sdist build needs no compiled binding: only the backend tools.
-          python3 -m pip install "Cython>=3.0,<4" setuptools wheel
+          # An sdist build needs no compiled binding: only the backend tools and `build`, which `make pypi-release` runs.
+          python3 -m pip install "Cython>=3.0,<4" setuptools wheel "build>=1.2"
         fi
     # Building the binding compiles Mata, so a job that builds the binding later itself takes only the build and test
     #  tools (the shared dev group): the runtime dependency list is empty.
