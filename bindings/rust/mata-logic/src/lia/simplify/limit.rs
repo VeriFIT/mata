@@ -16,10 +16,10 @@
 //!   every x, and `C(lim)` implies `C(x)` for every x far enough out, so
 //!   `exists x. C and R` is `C(lim) and R`.
 //!
-//! The recipe of x tries 1, 2, 4 and so on toward the infinity until the
-//! conjuncts that read x hold. It evaluates them, so on the top block the rule
-//! skips a variable that a quantified conjunct reads. A variable that only
-//! atoms read is left to Fourier-Motzkin.
+//! The recipe of x tries 1, 2, 4 and so on, and last the end of i128, toward
+//! the infinity until the conjuncts that read x hold. It evaluates them, so on
+//! the top block the rule skips a variable that a quantified conjunct reads. A
+//! variable that only atoms read is left to Fourier-Motzkin.
 
 use std::collections::BTreeSet;
 
@@ -55,8 +55,9 @@ pub(crate) struct Limit {
 }
 
 impl Limit {
-	/// The first of 1, 2, 4, ..., 2^125 toward the infinity that makes the
-	/// conjuncts hold with `values` for the other variables, or `None`.
+	/// The first of 1, 2, 4, ..., 2^126 and the end of i128 toward the infinity
+	/// that makes the conjuncts hold with `values` for the other variables, or
+	/// `None`.
 	pub(super) fn value(&self, nodes: &Nodes, values: &FxHashMap<Var, i128>) -> Option<i128> {
 		let holds = |candidate: i128| {
 			let value = |var: Var| {
@@ -72,8 +73,14 @@ impl Limit {
 				.all(|&id| nodes.eval(id, value, &FxHashSet::default()) == Some(true))
 		};
 
-		(0..126)
+		let end = match self.toward {
+			Infinity::Plus => i128::MAX,
+			Infinity::Minus => i128::MIN,
+		};
+
+		(0..127)
 			.map(|bits| self.toward.sign() * (1 << bits))
+			.chain([end])
 			.find(|&candidate| holds(candidate))
 	}
 }

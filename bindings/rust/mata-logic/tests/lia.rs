@@ -1292,6 +1292,28 @@ fn limit_inner_binders() -> Result<(), Error> {
 }
 
 #[test]
+fn limit_extremes() -> Result<(), Error> {
+	// x goes to minus infinity, where `x <= -(2^126 - 1)` first holds at `-2^126`
+	// among the powers of two.
+	let mut lia = Lia::new();
+	let [x, z] = ["x", "z"].map(|name| lia.int(name));
+	let bound = 1 - (1_i128 << 126);
+	let low = lia.compare(x, Cmp::Le, bound)?;
+	let shifted = lia.compare(x - z, Cmp::Le, bound)?;
+	let either = lia.or([low, shifted])?;
+	let found = model(lia.check(either, &Options::new())?);
+	let [x, z] = [x, z].map(|var| found.get(var).expect("a free variable"));
+	assert!(
+		x <= bound
+			|| x.checked_sub(z)
+				.is_some_and(|difference| difference <= bound),
+		"{found}"
+	);
+
+	Ok(())
+}
+
+#[test]
 fn test_points() -> Result<(), Error> {
 	// Each block goes by test points, so the atoms with the coefficient 2^16 are
 	// never built and this limit suffices.
