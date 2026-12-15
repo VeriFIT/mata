@@ -36,6 +36,9 @@
 //!   choices of g stays.
 //! - The level stops one past the bits of the largest finite end, from where
 //!   the shifted intervals stay the same.
+//! - Bits. Where both ends of an interval shifted right by k agree, every
+//!   value in it has the same bit k, and `Windowed(k, q)` reads only that bit
+//!   on its tape.
 
 use std::cmp::Reverse;
 
@@ -580,10 +583,31 @@ impl Automaton for Atom {
 				// coefficient change per column.
 				let mut column = vec![ZERO; self.terms.len()];
 				let mut sum = 0;
+				// The tapes whose bit the window leaves open. The others keep the
+				// bit that every value of their interval has here.
+				let mut free = Vec::with_capacity(self.terms.len());
 
-				for index in 0..1_usize << self.terms.len() {
+				if let State::Windowed { level, .. } = state {
+					let window = self.window.as_deref().expect("a windowed atom");
+
+					for (tape, interval) in window.iter().enumerate() {
+						match (interval.low, interval.high) {
+							(Some(low), Some(high)) if low >> level == high >> level => {
+								if (low >> level) & 1 == 1 {
+									column[tape] = ONE;
+									sum += self.terms[tape].coefficient;
+								}
+							}
+							_ => free.push(tape),
+						}
+					}
+				} else {
+					free.extend(0..self.terms.len());
+				}
+
+				for index in 0..1_usize << free.len() {
 					if index > 0 {
-						let tape = index.trailing_zeros() as usize;
+						let tape = free[index.trailing_zeros() as usize];
 						let a = self.terms[tape].coefficient;
 
 						if column[tape] == ZERO {
