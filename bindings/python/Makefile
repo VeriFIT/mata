@@ -13,7 +13,10 @@ build-dist:
 	python3 -P -m build --sdist
 
 # Builds with the tools `make init` installed, like `setup.py install` did, instead of an isolated environment.
+#  `make test` runs from this directory, where the source `libmata/` shadows the installed package, so the
+#  extensions are also built in place.
 install:
+	python3 setup.py build_ext -fi
 	pip3 install --no-build-isolation --force-reinstall .
 
 test:
