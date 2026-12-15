@@ -282,6 +282,25 @@ TEST_CASE("Mata::nft::compose_chain, is_compose_chain_lang_empty and apply_chain
 	CHECK(compose_chain(chain).is_lang_empty());
 }
 
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty bounds a move that branches in every operand") {
+	// Every operand reads 'a' to a final state x or to a state y, from which only a symbol of its own leads on, which
+	//  its successor never reads. The pairwise fold drops every y at once; the search tries y first in every operand,
+	//  so one move of the first operand branches into 2^33 tuples before the accepting one of all x.
+	std::vector<Nft> chain{};
+	for (mata::Symbol index{0}; index < 33; ++index) {
+		Nft& nft{chain.emplace_back(Nft::with_levels(2, 1, {0}, {}))};
+		const State y{nft.add_state_with_level(0)};
+		const State x{nft.add_state_with_level(0)};
+		const State end{nft.add_state_with_level(0)};
+		nft.final.insert(x);
+		nft.final.insert(end);
+		nft.insert_word(0, {'a', 'a'}, y);
+		nft.insert_word(0, {'a', 'a'}, x);
+		nft.insert_word(y, {1'000 + index, 1'000 + index}, end);
+	}
+	CHECK(!is_compose_chain_lang_empty(chain));
+}
+
 TEST_CASE("Mata::nft::compose_chain gives the same relation under every minimization") {
 	const std::vector<Word> words{short_words()};
 	for (unsigned seed{0}; seed < 60; ++seed) {
