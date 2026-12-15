@@ -512,16 +512,18 @@ impl Nodes {
 		done[&root]
 	}
 
-	/// `root` with the free variables that `values` gives a value replaced by it,
-	/// or `None` if an atom overflows. A Bool value is 1 for true, 0 for false.
+	/// `root` with each of `free`, its free variables, that `values` gives a
+	/// value replaced by it, or `None` if an atom overflows. A Bool value is 1
+	/// for true, 0 for false.
 	pub(crate) fn instantiate(
 		&mut self,
 		root: NodeId,
+		free: &BTreeSet<Var>,
 		values: &impl Fn(Var) -> Option<i128>,
 	) -> Option<NodeId> {
-		let free = self.free_vars_of(root);
+		debug_assert_eq!(*free, self.free_vars_of(root));
 
-		free.into_iter().try_fold(root, |node, var| {
+		free.iter().try_fold(root, |node, &var| {
 			let Some(value) = values(var) else {
 				return Some(node);
 			};

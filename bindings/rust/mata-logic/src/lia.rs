@@ -1268,8 +1268,9 @@ impl Lia {
 				// A counterexample of the universal block is a witness of its
 				// negated body, with the free variables fixed.
 				let matrix = self.nodes.equal_to(body, positive);
+				let free = self.nodes.free_vars_of(matrix);
 				let outside = |var: Var| fixed.get(&var).copied().filter(|_| !vars.contains(&var));
-				let Some(closed) = self.nodes.instantiate(matrix, &outside) else {
+				let Some(closed) = self.nodes.instantiate(matrix, &free, &outside) else {
 					return self.decide(node, fixed, options);
 				};
 
@@ -1280,7 +1281,7 @@ impl Lia {
 					return Ok(Verdict::Holds);
 				};
 
-				let instance = self.nodes.instantiate(matrix, &|var| {
+				let instance = self.nodes.instantiate(matrix, &free, &|var| {
 					vars.contains(&var)
 						.then(|| found.get(&var).copied().unwrap_or(0))
 				});
@@ -1323,7 +1324,8 @@ impl Lia {
 		}
 
 		// An atom that overflows counts as false, so that `id` joins the query.
-		let Some(closed) = self.nodes.instantiate(id, &value) else {
+		let free = self.nodes.free_vars_of(id);
+		let Some(closed) = self.nodes.instantiate(id, &free, &value) else {
 			return Ok(false);
 		};
 
