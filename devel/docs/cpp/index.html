@@ -195,7 +195,7 @@ Building from sources (Python)</h2>
 <div class="line"> </div>
 <div class="line">sudo apt -qq update</div>
 <div class="line">sudo apt -qq install -y graphviz graphviz-dev</div>
-</div><!-- fragment --><p><span class="tt">make init</span> installs the bindings with the <span class="tt">dev</span>, <span class="tt">pandas</span> and <span class="tt">plotting</span> extras: Cython, setuptools and CMake for the in-place build, pytest, and the packages the tests import. <span class="tt">pip install libmata</span> alone installs no runtime dependencies; building it from the sdist when no wheel fits still pulls its build dependencies into an isolated environment.</p>
+</div><!-- fragment --><p><span class="tt">make init</span> installs the <span class="tt">dev</span> dependency group (Cython, setuptools and CMake for the in-place build, pytest, and the packages the tests import) and the bindings with the <span class="tt">pandas</span> and <span class="tt">plotting</span> extras. <span class="tt">pip install libmata</span> alone installs no runtime dependencies; building it from the sdist when no wheel fits still pulls its build dependencies into an isolated environment.</p>
 <p>Now, you can install the library.</p>
 <div class="fragment"><div class="line">make -C bindings/python install</div>
 </div><!-- fragment --><p>Finally, you can verify the binding woks as expected by running the test suite:</p>
