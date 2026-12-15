@@ -90,15 +90,12 @@ impl Simplifier<'_> {
 			.map(|&id| Signed { id, positive: true })
 			.collect();
 
-		let both = |id| [true, false].map(|positive| Signed { id, positive });
-
 		while let Some(signed) = stack.pop() {
 			if !seen.insert(signed) {
 				continue;
 			}
 
 			match &self.nodes[signed.id] {
-				Node::Const(_) | Node::Bool(_) => {}
 				Node::Atom(atom) => {
 					for (var, coefficient) in atom.terms() {
 						if !block.vars.contains(&var) {
@@ -125,19 +122,8 @@ impl Simplifier<'_> {
 						}
 					}
 				}
-				&Node::Not(inner) => stack.push(Signed {
-					id: inner,
-					positive: !signed.positive,
-				}),
-				Node::And(operands) | Node::Or(operands) => {
-					stack.extend(operands.iter().map(|&id| Signed { id, ..signed }));
-				}
-				&Node::Iff([lhs, rhs]) => stack.extend(both(lhs).into_iter().chain(both(rhs))),
-				&Node::Ite([condition, then, otherwise]) => {
-					let branches = [then, otherwise].map(|id| Signed { id, ..signed });
-					stack.extend(both(condition).into_iter().chain(branches));
-				}
 				&Node::Quant { body, .. } => stack.push(Signed { id: body, ..signed }),
+				_ => self.push_operands(signed, &mut stack),
 			}
 		}
 

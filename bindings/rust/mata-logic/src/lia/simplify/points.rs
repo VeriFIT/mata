@@ -144,16 +144,7 @@ impl Simplifier<'_> {
 					}
 					(Relation::Cong(_) | Relation::Incong(_), _) => return None,
 				},
-				&Node::Not(inner) => stack.push(Signed {
-					id: inner,
-					positive: !signed.positive,
-				}),
-				Node::And(operands) | Node::Or(operands) => {
-					stack.extend(operands.iter().map(|&id| Signed {
-						id,
-						positive: signed.positive,
-					}));
-				}
+				Node::Not(_) | Node::And(_) | Node::Or(_) => self.push_operands(signed, &mut stack),
 				_ => return None,
 			}
 		}

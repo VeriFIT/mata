@@ -704,20 +704,7 @@ impl Simplifier<'_> {
 		let mut added = Vec::new();
 
 		for &var in &block.vars {
-			let mut occurrences = Occurrences {
-				period: 1,
-				cut: None,
-				up: false,
-				down: false,
-				other: false,
-			};
-			let mut seen = FxHashSet::default();
-
-			for &id in &block.conjuncts {
-				let signed = Signed { id, positive: true };
-				self.occurrences(signed, var, &mut occurrences, &mut seen);
-			}
-
+			let occurrences = self.occurrences(&block.conjuncts, var);
 			let Some(cut) = occurrences.cut else {
 				continue;
 			};
@@ -760,58 +747,43 @@ impl Simplifier<'_> {
 		true
 	}
 
-	/// Records how `var` occurs in `signed`.
-	fn occurrences(
-		&self,
-		signed: Signed,
-		var: Var,
-		occurrences: &mut Occurrences,
-		seen: &mut FxHashSet<Signed>,
-	) {
-		if occurrences.other || !seen.insert(signed) {
-			return;
-		}
+	/// How `var` occurs in `conjuncts`.
+	fn occurrences(&self, conjuncts: &[NodeId], var: Var) -> Occurrences {
+		let mut occurrences = Occurrences {
+			period: 1,
+			cut: None,
+			up: false,
+			down: false,
+			other: false,
+		};
+		let mut seen = FxHashSet::default();
+		let mut stack: Vec<Signed> = conjuncts
+			.iter()
+			.map(|&id| Signed { id, positive: true })
+			.collect();
 
-		let both = |id| [true, false].map(|positive| Signed { id, positive });
+		while let Some(signed) = stack.pop() {
+			if occurrences.other {
+				break;
+			}
 
-		match &self.nodes[signed.id] {
-			Node::Const(_) | Node::Bool(_) => {}
-			Node::Atom(atom) => occurrences.atom(atom, var, signed.positive),
-			&Node::Not(inner) => {
-				let inner = Signed {
-					id: inner,
-					positive: !signed.positive,
-				};
-				self.occurrences(inner, var, occurrences, seen);
+			if !seen.insert(signed) {
+				continue;
 			}
-			Node::And(operands) | Node::Or(operands) => {
-				for &id in operands {
-					let operand = Signed { id, ..signed };
-					self.occurrences(operand, var, occurrences, seen);
-				}
-			}
-			&Node::Iff([lhs, rhs]) => {
-				for side in both(lhs).into_iter().chain(both(rhs)) {
-					self.occurrences(side, var, occurrences, seen);
-				}
-			}
-			&Node::Ite([condition, then, otherwise]) => {
-				let branches = [then, otherwise].map(|id| Signed { id, ..signed });
-				for part in both(condition).into_iter().chain(branches) {
-					self.occurrences(part, var, occurrences, seen);
-				}
-			}
-			Node::Quant { vars, body, .. } => {
-				if !vars.contains(&var) {
-					let body = Signed {
+
+			match &self.nodes[signed.id] {
+				Node::Atom(atom) => occurrences.atom(atom, var, signed.positive),
+				Node::Quant { vars, body, .. } if !vars.contains(&var) => {
+					stack.push(Signed {
 						id: *body,
 						..signed
-					};
-
-					self.occurrences(body, var, occurrences, seen);
+					});
 				}
+				_ => self.push_operands(signed, &mut stack),
 			}
 		}
+
+		occurrences
 	}
 }
 

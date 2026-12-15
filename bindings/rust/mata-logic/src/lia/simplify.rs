@@ -978,6 +978,29 @@ impl<'a> Simplifier<'a> {
 		}
 	}
 
+	/// Pushes the operands of the connective `signed` onto `stack` in the
+	/// polarities they occur in, both for the condition of an ite and the sides
+	/// of an iff.
+	fn push_operands(&self, signed: Signed, stack: &mut Vec<Signed>) {
+		let both = |id| [true, false].map(|positive| Signed { id, positive });
+
+		match &self.nodes[signed.id] {
+			&Node::Not(inner) => stack.push(Signed {
+				id: inner,
+				positive: !signed.positive,
+			}),
+			Node::And(operands) | Node::Or(operands) => {
+				stack.extend(operands.iter().map(|&id| Signed { id, ..signed }));
+			}
+			&Node::Iff([lhs, rhs]) => stack.extend(both(lhs).into_iter().chain(both(rhs))),
+			&Node::Ite([condition, then, otherwise]) => {
+				let branches = [then, otherwise].map(|id| Signed { id, ..signed });
+				stack.extend(both(condition).into_iter().chain(branches));
+			}
+			Node::Const(_) | Node::Atom(_) | Node::Bool(_) | Node::Quant { .. } => {}
+		}
+	}
+
 	/// The free variables of `id`.
 	fn free(&mut self, id: NodeId) -> &BTreeSet<Var> {
 		self.nodes.free_vars(id, &mut self.free);
