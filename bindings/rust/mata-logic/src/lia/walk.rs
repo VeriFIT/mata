@@ -306,23 +306,15 @@ fn flips(atom: &Atom, values: &[i128], up: bool, moves: &mut Vec<Move>) {
 
 		// The new `x` with `a x + rest` on the other side of `c`.
 		let new = match (atom.relation(), holds) {
-			(Relation::Le, false) => c.checked_sub(rest).map(|d| {
-				if a > 0 {
-					div_floor(d, a)
-				} else {
-					div_ceil(d, a)
-				}
-			}),
-			(Relation::Le, true) => c.checked_add(1).and_then(|c| c.checked_sub(rest)).map(|d| {
-				if a > 0 {
-					div_ceil(d, a)
-				} else {
-					div_floor(d, a)
-				}
-			}),
-			(Relation::Eq, false) | (Relation::Ne, true) => {
-				c.checked_sub(rest).filter(|d| d % a == 0).map(|d| d / a)
-			}
+			(Relation::Le, false) => c.checked_sub(rest).and_then(|d| quotient(d, a, a > 0)),
+			(Relation::Le, true) => c
+				.checked_add(1)
+				.and_then(|c| c.checked_sub(rest))
+				.and_then(|d| quotient(d, a, a < 0)),
+			(Relation::Eq, false) | (Relation::Ne, true) => c
+				.checked_sub(rest)
+				.filter(|d| d.checked_rem(a) == Some(0))
+				.map(|d| d / a),
 			(Relation::Cong(m), false) | (Relation::Incong(m), true) => c
 				.checked_sub(sum)
 				.and_then(|d| shift(a, d, m.get()))
@@ -337,6 +329,22 @@ fn flips(atom: &Atom, values: &[i128], up: bool, moves: &mut Vec<Move>) {
 			moves.push(Move { var, value: new });
 		}
 	}
+}
+
+/// `d / a` rounded down if `floor`, else up, or `None` for the least i128 by
+/// -1, whose quotient leaves 128 bits.
+fn quotient(d: i128, a: i128, floor: bool) -> Option<i128> {
+	if d == i128::MIN && a == -1 {
+		return None;
+	}
+
+	let quotient = if floor {
+		div_floor(d, a)
+	} else {
+		div_ceil(d, a)
+	};
+
+	Some(quotient)
 }
 
 /// The least `delta >= 0` with `a * delta = d (mod m)`, if any.
@@ -357,6 +365,9 @@ fn shift(a: i128, d: i128, m: i128) -> Option<i128> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::lia::atom::Normal;
+	use crate::lia::linear::Linear;
+	use crate::{Logic, Padding};
 
 	#[test]
 	fn shift_solves() {
@@ -376,5 +387,29 @@ mod tests {
 				}
 			}
 		}
+	}
+
+	/// `-x + (2^125 + 1) y <= -(2^126 - 2)` fails at x = 0 and y = 2, where only
+	/// `x = 2^127` would make it hold.
+	#[test]
+	fn flip_extremes() {
+		let mut logic = Logic::new(Padding::Sign);
+		let x = logic.var("x");
+		let y = logic.var("y");
+		let linear = Linear {
+			terms: [(x, -1), (y, (1 << 125) + 1)].into(),
+			constant: (1 << 126) - 2,
+		};
+		let Some(Normal::Atom(atom)) = Atom::normalize(&linear, Relation::Le) else {
+			panic!("an atom");
+		};
+
+		let mut values = vec![0; x.index().max(y.index()) + 1];
+		values[y.index()] = 2;
+		let mut moves = Vec::new();
+		flips(&atom, &values, true, &mut moves);
+
+		let found: Vec<(Var, i128)> = moves.iter().map(|step| (step.var, step.value)).collect();
+		assert_eq!(found, [(y, -2)]);
 	}
 }
