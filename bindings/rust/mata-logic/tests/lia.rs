@@ -22,7 +22,6 @@ fn model(answer: Answer) -> Assignment {
 	}
 }
 
-/// `count` integer variables named `prefix0` and up.
 /// The value of `var` in `model`, 0 if the model leaves it out.
 fn int(model: &Assignment, var: IntVar) -> i128 {
 	model
@@ -30,6 +29,7 @@ fn int(model: &Assignment, var: IntVar) -> i128 {
 		.map_or(0, |value| i128::try_from(value).expect("a value of i128"))
 }
 
+/// `count` integer variables named `prefix0` and up.
 fn ints(lia: &mut Lia, prefix: &str, count: usize) -> Vec<IntVar> {
 	(0..count)
 		.map(|index| lia.int(format!("{prefix}{index}")))

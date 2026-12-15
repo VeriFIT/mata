@@ -730,7 +730,7 @@ impl Nodes {
 
 	/// Whether `root` holds under `values`, or `None` if that is not known. An
 	/// existential in `opened` holds if its body does, as `values` is a witness.
-	pub(crate) fn eval<V: Copy>(
+	pub(crate) fn eval<V>(
 		&self,
 		root: NodeId,
 		values: impl Fn(Var) -> Option<V>,

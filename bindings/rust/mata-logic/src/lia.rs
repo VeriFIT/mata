@@ -1282,7 +1282,7 @@ impl Lia {
 				let bits = model.bits(var).expect("a variable of the model");
 
 				let value = if self.nodes.is_bool(var) {
-					BigInt::from(i128::from(build::is_true(bits)))
+					BigInt::from(build::is_true(bits))
 				} else {
 					decode(bits)
 				};
@@ -1474,8 +1474,8 @@ impl Lia {
 			return Ok(holds);
 		}
 
-		// An atom that overflows, or a value beyond i128, counts as false, so that
-		// `id` joins the query.
+		// An atom that overflows, or a value beyond i128, counts as false, so
+		// that `id` joins the query.
 		let free = self.nodes.free_vars_of(id);
 		let Some(closed) = self.nodes.instantiate(id, &free, |var| values.get(&var)) else {
 			return Ok(false);
@@ -1559,9 +1559,8 @@ fn most<K: Ord + Copy>(counts: impl IntoIterator<Item = (K, usize)>) -> Option<K
 
 /// The constants of `lhs` and `rhs` if their variables cancel.
 fn constant_sides(lhs: &IntTerm, rhs: &IntTerm) -> Option<(i128, i128)> {
-	let (Some(lhs), Some(rhs)) = (&lhs.0, &rhs.0) else {
-		return None;
-	};
+	let lhs = lhs.0.as_ref()?;
+	let rhs = rhs.0.as_ref()?;
 
 	(lhs.terms == rhs.terms).then_some((lhs.constant, rhs.constant))
 }

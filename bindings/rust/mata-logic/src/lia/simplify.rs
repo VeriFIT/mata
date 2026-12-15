@@ -203,7 +203,7 @@ pub(crate) fn reconstruct(
 			}
 			&Recipe::Bool { var, formula } => {
 				let value = nodes.eval_at(formula, values).ok_or(Error::WrongModel)?;
-				values.insert(var, BigInt::from(i128::from(value)));
+				values.insert(var, BigInt::from(value));
 			}
 			Recipe::Limit(limit) => {
 				let value = limit.value(nodes, values).ok_or(Error::WrongModel)?;
@@ -242,11 +242,10 @@ fn solve(own: &Linear, target: &BigInt, relation: Relation) -> Option<Vec<BigInt
 			values[0] = target.div_floor(&first.into()).min(i128::MAX.into());
 		}
 		Relation::Le => values[0] = target.div_ceil(&first.into()).max(i128::MIN.into()),
-		Relation::Ne => values[0] = BigInt::from(i128::from(target.is_zero())),
+		Relation::Ne => values[0] = BigInt::from(target.is_zero()),
 		// The coefficients of a congruence are below the modulus and not 0.
 		Relation::Incong(modulus) => {
-			let value = target.is_multiple_of(&modulus.get().into());
-			values[0] = BigInt::from(i128::from(value));
+			values[0] = BigInt::from(target.is_multiple_of(&modulus.get().into()));
 		}
 		// The others solve their congruence modulo the last coefficient, and the
 		// last takes the rest.

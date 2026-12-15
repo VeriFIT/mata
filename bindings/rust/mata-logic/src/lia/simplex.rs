@@ -140,8 +140,8 @@ impl Simplex {
 		let terms: Vec<(Col, i128)> = terms.into_iter().collect();
 		let defined = self.run(
 			Op::Define(terms.clone()),
-			|tableau| Ok(tableau.define(terms.iter().copied())?),
-			|tableau| Ok(tableau.define(terms.iter().copied())?),
+			|tableau| tableau.define(terms.iter().copied()).map_err(GaveUp::from),
+			|tableau| tableau.define(terms.iter().copied()).map_err(GaveUp::from),
 		);
 
 		defined.expect("i128 coefficients fit i128")
@@ -187,8 +187,8 @@ impl Simplex {
 	) -> Result<bool, Overflow> {
 		let asserted = self.run(
 			Op::Bounds(col, low, high),
-			|tableau| Ok(tableau.assert_bounds(col, low, high)?),
-			|tableau| Ok(tableau.assert_bounds(col, low, high)?),
+			|tableau| tableau.assert_bounds(col, low, high).map_err(GaveUp::from),
+			|tableau| tableau.assert_bounds(col, low, high).map_err(GaveUp::from),
 		);
 
 		asserted.map_err(|_| Overflow)
@@ -237,8 +237,7 @@ impl Simplex {
 				}
 			}
 
-			let replayed = Tableau::replayed(ops);
-			self.tableau = Width::Wide(replayed);
+			self.tableau = Width::Wide(Tableau::replayed(ops));
 		}
 
 		let Width::Wide(tableau) = &mut self.tableau else {

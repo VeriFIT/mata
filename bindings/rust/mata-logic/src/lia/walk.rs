@@ -300,7 +300,7 @@ fn flips(atom: &Atom, values: &[i128], up: bool, moves: &mut Vec<Move>) {
 	for (var, a) in atom.terms() {
 		let x = value(var);
 
-		// In i64 where nothing leaves it, which is faster and gives the same value.
+		// In i64 where nothing leaves it, which gives the same value faster.
 		let new = flip::<i64>(atom, holds, sum, a, x, up)
 			.or_else(|| flip::<i128>(atom, holds, sum, a, x, up));
 

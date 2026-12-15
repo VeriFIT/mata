@@ -104,7 +104,7 @@ impl Limit {
 			.chain((last >= 127).then(|| BigInt::from(end)))
 			.chain((127..=last).map(power))
 			.dedup()
-			.find(|candidate| holds(candidate))
+			.find(holds)
 	}
 }
 

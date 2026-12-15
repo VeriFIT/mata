@@ -351,7 +351,7 @@ impl Atom {
 
 	/// Whether the atom holds under `values`, or `None` if a variable has no
 	/// value.
-	pub(crate) fn eval<V: Copy>(&self, values: impl Fn(Var) -> Option<V>) -> Option<bool>
+	pub(crate) fn eval<V>(&self, values: impl Fn(Var) -> Option<V>) -> Option<bool>
 	where
 		i128: TryFrom<V>,
 		BigInt: Mul<V, Output = BigInt>,
@@ -366,7 +366,7 @@ impl Atom {
 	/// value or the sum overflows. The walk takes it, as there an atom that is not
 	/// known only counts as not true.
 	pub(crate) fn checked_eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
-		// In i64 where nothing leaves it, which is faster and gives the same value.
+		// In i64 where nothing leaves it, which gives the same value faster.
 		self.checked_eval_in::<i64>(&values)
 			.or_else(|| self.checked_eval_in::<i128>(&values))
 	}
@@ -381,7 +381,7 @@ impl Atom {
 		is_satisfied(self.relation, sum, T::from(self.constant)?)
 	}
 
-	/// [`eval`](Atom::eval) in exact arithmetic, for a sum that leaves 128 bits.
+	/// [`eval`](Atom::eval) in exact arithmetic, for a sum or value beyond i128.
 	fn eval_exact<V>(&self, values: impl Fn(Var) -> Option<V>) -> Option<bool>
 	where
 		BigInt: Mul<V, Output = BigInt>,
@@ -407,7 +407,7 @@ impl Atom {
 	/// The sum of `a_i * x_i` under `values`, or `None` if a variable has no
 	/// value or the sum overflows.
 	pub(crate) fn sum(&self, values: impl Fn(Var) -> Option<i128>) -> Option<i128> {
-		// In i64 where it does not overflow, which is faster and gives the same sum.
+		// In i64 where it does not overflow, which gives the same sum faster.
 		self.checked_sum::<i64>(&values)
 			.map(i128::from)
 			.or_else(|| self.checked_sum::<i128>(&values))
