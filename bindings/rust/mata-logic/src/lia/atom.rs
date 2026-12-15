@@ -34,7 +34,8 @@
 //!   `wmax - wmin < g - 1`, S lies in `g*Z + [wmin, wmax]`. With
 //!   `q - wmin = g*Q + rho`, `<=` keeps `g*Q + wmax` for q if
 //!   `rho >= wmax - wmin`, as no value in S lies between them, and `=` fails if
-//!   `rho > wmax - wmin`. The least carry over the choices of g stays.
+//!   `rho > wmax - wmin`. The least carry over the choices of g whose absolute
+//!   value is at most `2^126` stays.
 //! - The level stops one past the bits of the largest finite end, from where
 //!   the shifted intervals stay the same.
 //! - Bits. Where both ends of an interval shifted right by k agree, every
@@ -51,7 +52,8 @@ use rustc_hash::FxHashMap;
 use super::linear::Linear;
 use crate::{ONE, Var, ZERO};
 
-/// Bounds the numbers of an atom, so that `q + s` and `q - s` never overflow.
+/// Bounds the numbers of an atom and the carries of its window, so that
+/// `q + s` and `q - s` never overflow.
 const BOUND: u128 = 1 << 126;
 
 /// The most variables of an atom. Its automaton reads `2^vars` columns per state,
@@ -492,6 +494,7 @@ impl Atom {
 				&& let Some(carry) = quotient
 					.checked_mul(lattice.g)
 					.and_then(|base| base.checked_add(lattice.wmax))
+				&& carry.unsigned_abs() <= BOUND
 			{
 				least = least.min(carry);
 			}
@@ -989,6 +992,43 @@ mod tests {
 				}
 			}
 		}
+	}
+
+	/// `g*x + y <= -g` with y in [1, 2] is `x <= -2`. The window lowers a carry
+	/// to near `-2^127`, past the bound.
+	#[test]
+	fn windowed_extremes() {
+		let mut logic = Logic::new(Padding::Sign);
+		let x = logic.var("x");
+		let y = logic.var("y");
+		let g = (1_i128 << 126) - 2;
+		let linear = Linear {
+			terms: [(x, g), (y, 1)].into(),
+			constant: g,
+		};
+		let Some(Normal::Atom(atom)) = Atom::normalize(&linear, Relation::Le) else {
+			panic!("an atom");
+		};
+
+		let interval = |var: Var| {
+			if var == y {
+				Interval {
+					low: Some(1),
+					high: Some(2),
+				}
+			} else {
+				Interval::default()
+			}
+		};
+
+		let windowed = atom.windowed(interval).expect("y has ends");
+		let inside = |values: &[i128]| {
+			windowed
+				.vars()
+				.zip(values)
+				.all(|(var, value)| var != y || (1..=2).contains(value))
+		};
+		assert_encodings(&windowed, 2, inside);
 	}
 
 	/// The normalized atom holds exactly where `linear relation 0` does.

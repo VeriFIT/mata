@@ -2487,6 +2487,26 @@ fn wide_window() -> Result<(), Error> {
 }
 
 #[test]
+fn window_extremes() -> Result<(), Error> {
+	// The window of y lowers a carry of `(2^126 - 2)w + y <= -(2^126 - 2)` to
+	// near `-2^127`. The block holds for x >= -5.
+	let mut lia = Lia::new();
+	let [x, y, w] = ["x", "y", "w"].map(|name| lia.int(name));
+	let g = (1_i128 << 126) - 2;
+	let low = lia.compare(y, Cmp::Ge, 1)?;
+	let high = lia.compare(y, Cmp::Le, 3)?;
+	let heavy = lia.compare(g * w + y, Cmp::Gt, -g)?;
+	let below = lia.compare(3 * w, Cmp::Lt, x)?;
+	let body = lia.or([heavy, below])?;
+	let block = lia.forall([w], body)?;
+	let x_low = lia.compare(x, Cmp::Le, -6)?;
+	let all = lia.and([low, high, block, x_low])?;
+	assert_eq!(lia.check(all, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
 fn bool_variables() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");
