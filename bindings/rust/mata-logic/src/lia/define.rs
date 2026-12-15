@@ -14,7 +14,8 @@
 //!
 //! - If `n` divides every coefficient of `t`, the term is exact and no variable
 //!   is made.
-//! - A definition leaves out a quotient that the formula does not read.
+//! - A definition leaves out a quotient that the formula does not read, unless
+//!   the definition of the remainder alone overflows.
 //! - `r = c` or `r != c` with `q` not read is placed as `t = c (mod n)` or its
 //!   negation, false or true for `c` outside `0..n`.
 //!
@@ -88,8 +89,7 @@ impl Parts {
 		}
 	}
 
-	/// The parts without the quotient if `read` does not hold it. The remainder
-	/// alone has a definition whenever both parts have one.
+	/// The parts without the quotient if `read` does not hold it.
 	fn needed(self, read: &FxHashSet<Var>) -> Parts {
 		match self {
 			Parts::Both {
@@ -190,6 +190,15 @@ impl Division {
 				Some(nodes.and([sum, low, high]))
 			}
 		}
+	}
+
+	/// The definition of the parts that `read` holds, with those parts. Where the
+	/// remainder alone overflows, both parts fit.
+	fn needed_definition(&self, nodes: &mut Nodes, read: &FxHashSet<Var>) -> (NodeId, Parts) {
+		[self.parts.needed(read), self.parts]
+			.into_iter()
+			.find_map(|parts| Some((self.definition(nodes, parts)?, parts)))
+			.expect("checked when its variable was made")
 	}
 }
 
@@ -545,16 +554,10 @@ impl Divisions {
 		bound: &BTreeSet<DivisionId>,
 		read: &FxHashSet<Var>,
 	) -> NodeId {
-		let definitions: Vec<NodeId> = bound
+		let (definitions, parts): (Vec<NodeId>, Vec<Parts>) = bound
 			.iter()
-			.map(|&id| {
-				let division = &self.entries[id];
-
-				division
-					.definition(nodes, division.parts.needed(read))
-					.expect("checked when its variable was made")
-			})
-			.collect();
+			.map(|&id| self.entries[id].needed_definition(nodes, read))
+			.unzip();
 
 		let definition = nodes.and(definitions);
 		let body = match quantifier {
@@ -562,11 +565,7 @@ impl Divisions {
 			Quantifier::Forall => nodes.implies(definition, body),
 		};
 
-		vars.extend(
-			bound
-				.iter()
-				.flat_map(|&id| self.entries[id].parts.needed(read).vars()),
-		);
+		vars.extend(parts.into_iter().flat_map(Parts::vars));
 		vars.sort_unstable();
 
 		nodes.quantifier(quantifier, vars.into(), body)

@@ -667,6 +667,32 @@ fn divisions_under_quantifiers() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn remainder_alone() -> Result<(), Error> {
+	// Both parts of `-x` by `2^125 + 1` fit their definition, but the remainder
+	// alone, which reads the coefficient of x modulo the divisor, does not.
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let n = (1_i128 << 125) + 1;
+	lia.div_euclid(-x, n)?;
+	let remainder = lia.rem_euclid(-x, n)?;
+	let small = lia.compare(remainder, Cmp::Le, 5)?;
+	let found = model(lia.check(small, &Options::new())?);
+	let value = found.get(x).expect("x is free");
+	assert!((-value).rem_euclid(n) <= 5, "{found}");
+
+	// The rewrite of `n*q` leaves only the remainder read.
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let n = 1_i128 << 125;
+	let quotient = lia.div_euclid(-x - y, n)?;
+	let below = lia.compare(quotient * n, Cmp::Le, z)?;
+	let found = model(lia.check(below, &Options::new())?);
+	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	assert!((-x - y).div_euclid(n) * n <= z, "{found}");
+
+	Ok(())
+}
+
 /// `not (b mod 968 <= b mod 53 and a mod 533 = a - b) and not (b div 432 <= a div
 /// 492 and 0 < b mod 554)`, from yices2 issue 410.
 fn hidden_parts(lia: &mut Lia, a: IntVar, b: IntVar) -> Result<Expr, Error> {
