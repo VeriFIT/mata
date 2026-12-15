@@ -60,7 +60,7 @@ fn main() -> Result<(), mata_logic::Error> {
 
 - **Terms.** `IntTerm` is linear over `IntVar`s with `+`, `-` and `*` by a constant and exact coefficients; a term past 128 bits is an `Overflow` error in an atom or a division, as is an atom or a division whose numbers reach 2^126. `rem_euclid` and `div_euclid` by a constant are the `mod` and `div` of SMT-LIB.
 - **Formulas.** Atoms `compare` (`=`, `!=`, `<=`, `<`, `>=`, `>`), `congruent`, and `holds` of a `BoolVar` (from `bool`); `constant`; connectives `not`, `and`, `or`, `implies`, `iff`, `ite`; `exists` and `forall` over `IntVar`s and `BoolVar`s together (as `Variable`s). Integers range over all integers. The nesting depth is at most 1000, where `iff`, `ite` and a quantifier count two levels and a chain of `and` or `or` counts as a balanced tree.
-- **Answers.** `check` gives `Sat` with a model, `Unsat`, or `Unknown` (a limit of the options, or an atom over more than 16 variables), and `counterexample` checks the negation. A model holds the free variables and those of the existentials at the top, read by `get` (integers) and `get_bool` (Booleans).
+- **Answers.** `check` gives `Sat` with a model, `Unsat`, or `Unknown` (a limit of the options, or an atom over more than 16 variables), and `counterexample` checks the negation. A model holds the free variables and those of the existentials at the top, read by `get` (integers, as `BigInt`s of num-bigint, which `lia` re-exports), `get_i128` (integers that fit an `i128`) and `get_bool` (Booleans). A model may need integers of any size, even where every number of the formula is small.
 
 ## Limits
 

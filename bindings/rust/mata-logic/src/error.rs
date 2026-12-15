@@ -66,12 +66,6 @@ pub enum Error {
 	/// of its options without a model, so a longer model may exist.
 	#[error("the search stopped at the length limit without a model")]
 	LengthLimit,
-	/// A value of a model that does not fit 128 bits.
-	#[error("the value of {name} does not fit 128 bits")]
-	ValueTooLarge {
-		/// The name of the variable.
-		name: String,
-	},
 	/// A model that does not satisfy the formula it was found for. This is a bug.
 	#[error("the model found does not satisfy the formula")]
 	WrongModel,

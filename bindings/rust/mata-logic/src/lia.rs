@@ -13,7 +13,7 @@
 //! let difference = lia.compare(x - y, Cmp::Eq, 1)?;
 //! let both = lia.and([sum, difference])?;
 //! let Answer::Sat(model) = lia.check(both, &Options::new())? else { panic!("satisfiable") };
-//! assert_eq!((model.get(x), model.get(y)), (Some(3), Some(2)));
+//! assert_eq!((model.get_i128(x), model.get_i128(y)), (Some(3), Some(2)));
 //!
 //! // forall n. n >= 8 => exists a, b >= 0. 3a + 5b = n
 //! let [n, a, b] = ["n", "a", "b"].map(|name| lia.int(name));
@@ -60,7 +60,7 @@
 //! let named = lia.iff(flag, is_zero)?;
 //! let claim = lia.and([both, named])?;
 //! let Answer::Sat(model) = lia.check(claim, &Options::new())? else { panic!("satisfiable") };
-//! assert_eq!((model.get(x), model.get_bool(zero)), (Some(0), Some(true)));
+//! assert_eq!((model.get_i128(x), model.get_bool(zero)), (Some(0), Some(true)));
 //! # Ok::<(), mata_logic::Error>(())
 //! ```
 //!
@@ -74,6 +74,11 @@
 //! - [`Unsat`](Answer::Unsat);
 //! - [`Unknown`](Answer::Unknown) if a limit of the options is hit, each limit
 //!   per query of the engine, or an atom has more than 16 variables.
+//!
+//! The integers of a model are [`BigInt`]s of num-bigint, as a model may need
+//! more bits than any number of the formula, such as `x_n = 2^n` for the chain
+//! `x_0 = 1`, `x_(i+1) = 2*x_i`. [`get_i128`](Assignment::get_i128) reads those
+//! that fit an `i128`.
 //!
 //! # Method
 //!
@@ -187,7 +192,10 @@ use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use itertools::Itertools;
+use num_traits::Zero;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+
+pub use num_bigint::BigInt;
 
 pub use self::linear::{IntTerm, IntVar};
 
@@ -274,10 +282,10 @@ impl From<Variable> for Var {
 }
 
 /// The value of a variable in an [`Assignment`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Value {
 	/// The value of an integer variable.
-	Int(i128),
+	Int(BigInt),
 	/// The value of a Boolean variable.
 	Bool(bool),
 }
@@ -308,34 +316,40 @@ struct Binding {
 impl Assignment {
 	/// The value of `var`, if the assignment has it.
 	#[must_use]
-	pub fn get(&self, var: IntVar) -> Option<i128> {
+	pub fn get(&self, var: IntVar) -> Option<&BigInt> {
 		match self.value(Variable::Int(var))? {
 			Value::Int(value) => Some(value),
 			Value::Bool(_) => None,
 		}
 	}
 
+	/// The value of `var`, if the assignment has it and it fits an `i128`.
+	#[must_use]
+	pub fn get_i128(&self, var: IntVar) -> Option<i128> {
+		self.get(var).and_then(|value| i128::try_from(value).ok())
+	}
+
 	/// The value of the Boolean `var`, if the assignment has it.
 	#[must_use]
 	pub fn get_bool(&self, var: BoolVar) -> Option<bool> {
 		match self.value(Variable::Bool(var))? {
-			Value::Bool(value) => Some(value),
+			&Value::Bool(value) => Some(value),
 			Value::Int(_) => None,
 		}
 	}
 
 	/// The variables with their names and values, in the order they were made.
-	pub fn iter(&self) -> impl ExactSizeIterator<Item = (Variable, &str, Value)> {
+	pub fn iter(&self) -> impl ExactSizeIterator<Item = (Variable, &str, &Value)> {
 		self.bindings
 			.iter()
-			.map(|binding| (binding.var, binding.name.as_str(), binding.value))
+			.map(|binding| (binding.var, binding.name.as_str(), &binding.value))
 	}
 
-	fn value(&self, var: Variable) -> Option<Value> {
+	fn value(&self, var: Variable) -> Option<&Value> {
 		self.bindings
 			.iter()
 			.find(|binding| binding.var == var)
-			.map(|binding| binding.value)
+			.map(|binding| &binding.value)
 	}
 }
 
@@ -535,7 +549,7 @@ impl Lia {
 	/// let negative = lia.compare(x, Cmp::Lt, 0)?;
 	/// let both = lia.and([two, negative])?;
 	/// let Answer::Sat(model) = lia.check(both, &Options::new())? else { panic!("satisfiable") };
-	/// assert_eq!(model.get(x).map(|x| x.rem_euclid(3)), Some(2));
+	/// assert_eq!(model.get_i128(x).map(|x| x.rem_euclid(3)), Some(2));
 	/// # Ok::<(), mata_logic::Error>(())
 	/// ```
 	///
@@ -680,10 +694,9 @@ impl Lia {
 	///
 	/// [`ForeignExpr`](Error::ForeignExpr) if `expr` belongs to another solver,
 	/// [`NestingTooDeep`](Error::NestingTooDeep) if placing the definitions of
-	/// its divisions or rewriting nests it too deep,
-	/// [`ValueTooLarge`](Error::ValueTooLarge) if a value of the model does not
-	/// fit 128 bits, and [`WrongModel`](Error::WrongModel) if the model fails the
-	/// formula, which is a bug.
+	/// its divisions or rewriting nests it too deep, and
+	/// [`WrongModel`](Error::WrongModel) if the model fails the formula, which is
+	/// a bug.
 	pub fn check(&mut self, expr: Expr, options: &Options) -> Result<Answer, Error> {
 		let node = self.node(expr)?;
 		self.answer(node, options)
@@ -826,14 +839,17 @@ impl Lia {
 	fn solve(&mut self, node: NodeId, options: &Options) -> Result<Answer, Error> {
 		let node = self.placed(node)?;
 		let top = build::open(&self.nodes, node);
-		let Some(values) = self.witness(node, &top, options)? else {
+		let Some(mut values) = self.witness(node, &top, options)? else {
 			return Ok(Answer::Unsat);
 		};
 
 		let bindings = self
 			.divisions
 			.inputs(&top.vars)
-			.map(|var| self.binding(var, values[&var]))
+			.map(|var| {
+				let value = values.remove(&var).expect("a value of each variable");
+				self.binding(var, value)
+			})
 			.collect();
 
 		Ok(Answer::Sat(Assignment { bindings }))
@@ -846,7 +862,7 @@ impl Lia {
 		node: NodeId,
 		top: &Top,
 		options: &Options,
-	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+	) -> Result<Option<FxHashMap<Var, BigInt>>, Error> {
 		if let Some(values) = self.one_column(node, top) {
 			return Ok(Some(values));
 		}
@@ -855,9 +871,7 @@ impl Lia {
 			return Ok(None);
 		};
 
-		let holds = self
-			.nodes
-			.eval(node, |var| values.get(&var).copied(), &top.opened);
+		let holds = self.nodes.eval(node, |var| values.get(&var), &top.opened);
 
 		if holds == Some(false) {
 			return Err(Error::WrongModel);
@@ -869,7 +883,7 @@ impl Lia {
 	/// Values of the variables of `top` that satisfy `node`, with each input a
 	/// word of one column and the divisions computed from the inputs, if `top`
 	/// qualifies as the [module](self) describes.
-	fn one_column(&self, node: NodeId, top: &Top) -> Option<FxHashMap<Var, i128>> {
+	fn one_column(&self, node: NodeId, top: &Top) -> Option<FxHashMap<Var, BigInt>> {
 		let inputs: Vec<Var> = self.divisions.inputs(&top.vars).collect();
 
 		if inputs.len() == top.vars.len()
@@ -901,7 +915,7 @@ impl Lia {
 				.nodes
 				.eval(node, |var| values.get(&var).copied(), &top.opened);
 
-			(holds == Some(true)).then_some(values)
+			(holds == Some(true)).then(|| widened(values))
 		})
 	}
 
@@ -912,7 +926,7 @@ impl Lia {
 		conjuncts: &[NodeId],
 		vars: &[Var],
 		options: &Options,
-	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+	) -> Result<Option<FxHashMap<Var, BigInt>>, Error> {
 		// The splits from `conjuncts` to the current query, on the heap, not the
 		// call stack.
 		let mut path: Vec<Split> = Vec::new();
@@ -1013,14 +1027,13 @@ impl Lia {
 
 		// A variable that no conjunct reads can take any value.
 		for &var in vars {
-			values.entry(var).or_insert(0);
+			values.entry(var).or_default();
 		}
 
 		let outward = path.iter().rev().map(|split| &split.recipes);
 
 		for recipes in std::iter::once(&recipes).chain(outward) {
-			simplify::reconstruct(&self.nodes, recipes, &mut values)
-				.map_err(|var| self.too_large(var))?;
+			simplify::reconstruct(&self.nodes, recipes, &mut values)?;
 		}
 
 		Ok(Some(values))
@@ -1104,7 +1117,7 @@ impl Lia {
 		&mut self,
 		conjuncts: &[NodeId],
 		options: &Options,
-	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+	) -> Result<Option<FxHashMap<Var, BigInt>>, Error> {
 		let mut values = FxHashMap::default();
 
 		for group in groups(&self.nodes, conjuncts) {
@@ -1130,7 +1143,7 @@ impl Lia {
 		conjuncts: &[NodeId],
 		vars: &BTreeSet<Var>,
 		options: &Options,
-	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+	) -> Result<Option<FxHashMap<Var, BigInt>>, Error> {
 		// A quantified conjunct joins the query only once the values falsify it,
 		// so a query builds only the blocks it needs; one over Bools and Ints of
 		// two values only adds an instance instead.
@@ -1157,7 +1170,7 @@ impl Lia {
 
 			// A variable that the query does not read can take any value.
 			for &var in vars {
-				values.entry(var).or_insert(0);
+				values.entry(var).or_default();
 			}
 
 			let mut refined = false;
@@ -1197,7 +1210,7 @@ impl Lia {
 		&mut self,
 		query: &[NodeId],
 		options: &Options,
-	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+	) -> Result<Option<FxHashMap<Var, BigInt>>, Error> {
 		// An automaton would read all the Bools of a propositional query in one
 		// letter, so the search splits on them instead.
 		if query.iter().all(|&id| self.nodes.is_propositional(id)) {
@@ -1229,8 +1242,8 @@ impl Lia {
 			let found = cube::model(&self.nodes, query)
 				.or_else(|| walk::model(&self.nodes, query, &mut self.walk_budget));
 
-			if found.is_some() {
-				return Ok(found);
+			if let Some(values) = found {
+				return Ok(Some(widened(values)));
 			}
 		}
 
@@ -1245,14 +1258,14 @@ impl Lia {
 				let bits = model.bits(var).expect("a variable of the model");
 
 				let value = if self.nodes.is_bool(var) {
-					i128::from(build::is_true(bits))
+					BigInt::from(i128::from(build::is_true(bits)))
 				} else {
-					decode(bits).ok_or_else(|| self.too_large(var))?
+					decode(bits)
 				};
 
-				Ok((var, value))
+				(var, value)
 			})
-			.collect::<Result<FxHashMap<_, _>, Error>>()?;
+			.collect();
 
 		Ok(Some(values))
 	}
@@ -1263,7 +1276,7 @@ impl Lia {
 	fn verdict(
 		&mut self,
 		id: NodeId,
-		values: &FxHashMap<Var, i128>,
+		values: &FxHashMap<Var, BigInt>,
 		two_valued: &FxHashSet<Var>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
@@ -1287,7 +1300,7 @@ impl Lia {
 		&mut self,
 		id: NodeId,
 		positive: bool,
-		values: &FxHashMap<Var, i128>,
+		values: &FxHashMap<Var, BigInt>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
 		let node = self.nodes.equal_to(id, positive);
@@ -1351,7 +1364,7 @@ impl Lia {
 				// negated body, with the free variables fixed.
 				let matrix = self.nodes.equal_to(body, positive);
 				let free = self.nodes.free_vars_of(matrix);
-				let outside = |var: Var| values.get(&var).copied().filter(|_| !vars.contains(&var));
+				let outside = |var: Var| values.get(&var).filter(|_| !vars.contains(&var));
 				let Some(closed) = self.nodes.instantiate(matrix, &free, outside) else {
 					return self.decide(node, values, options);
 				};
@@ -1403,6 +1416,7 @@ impl Lia {
 			self.divisions.inputs(vars).map(|var| (var, 0)).collect();
 		self.divisions.evaluate(&mut values);
 
+		let values = widened(values);
 		let free = self.nodes.free_vars_of(matrix);
 
 		self.nodes
@@ -1413,7 +1427,7 @@ impl Lia {
 	fn decide(
 		&mut self,
 		node: NodeId,
-		values: &FxHashMap<Var, i128>,
+		values: &FxHashMap<Var, BigInt>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
 		let verdict = if self.is_satisfied(node, values, options)? {
@@ -1429,19 +1443,17 @@ impl Lia {
 	fn is_satisfied(
 		&mut self,
 		id: NodeId,
-		values: &FxHashMap<Var, i128>,
+		values: &FxHashMap<Var, BigInt>,
 		options: &Options,
 	) -> Result<bool, Error> {
 		if let Some(holds) = self.nodes.eval_at(id, values) {
 			return Ok(holds);
 		}
 
-		// An atom that overflows counts as false, so that `id` joins the query.
+		// An atom that overflows, or a value beyond i128, counts as false, so that
+		// `id` joins the query.
 		let free = self.nodes.free_vars_of(id);
-		let Some(closed) = self
-			.nodes
-			.instantiate(id, &free, |var| values.get(&var).copied())
-		else {
+		let Some(closed) = self.nodes.instantiate(id, &free, |var| values.get(&var)) else {
 			return Ok(false);
 		};
 
@@ -1468,14 +1480,14 @@ impl Lia {
 	}
 
 	/// The binding of `var` to `value`, which is 1 or 0 for a Bool.
-	fn binding(&self, var: Var, value: i128) -> Binding {
+	fn binding(&self, var: Var, value: BigInt) -> Binding {
 		let name = self.name(var).to_owned();
 
 		if self.nodes.is_bool(var) {
 			Binding {
 				var: Variable::Bool(BoolVar(var)),
 				name,
-				value: Value::Bool(value != 0),
+				value: Value::Bool(!value.is_zero()),
 			}
 		} else {
 			Binding {
@@ -1488,12 +1500,6 @@ impl Lia {
 
 	fn name(&self, var: Var) -> &str {
 		self.logic.name(var).expect("a variable of the logic")
-	}
-
-	fn too_large(&self, var: Var) -> Error {
-		Error::ValueTooLarge {
-			name: self.name(var).to_owned(),
-		}
 	}
 }
 
@@ -1529,11 +1535,23 @@ fn most<K: Ord + Copy>(counts: impl IntoIterator<Item = (K, usize)>) -> Option<K
 
 /// The value from `values` of each of `vars`, 0 for one it lacks, and `None`
 /// for any other variable.
-fn bound_values(vars: &[Var], values: &FxHashMap<Var, i128>) -> impl Fn(Var) -> Option<i128> {
+fn bound_values<'a>(
+	vars: &'a [Var],
+	values: &'a FxHashMap<Var, BigInt>,
+) -> impl Fn(Var) -> Option<&'a BigInt> {
+	static ZERO: BigInt = BigInt::ZERO;
 	move |var| {
 		vars.contains(&var)
-			.then(|| values.get(&var).copied().unwrap_or(0))
+			.then(|| values.get(&var).unwrap_or(&ZERO))
 	}
+}
+
+/// `values` as model values.
+fn widened(values: FxHashMap<Var, i128>) -> FxHashMap<Var, BigInt> {
+	values
+		.into_iter()
+		.map(|(var, value)| (var, BigInt::from(value)))
+		.collect()
 }
 
 /// Whether a lazy conjunct holds at the values of a query round.
@@ -1584,53 +1602,88 @@ fn groups(nodes: &Nodes, conjuncts: &[NodeId]) -> Vec<Group> {
 	groups
 }
 
-/// The value of a two's complement word, low bit first, if it fits 128 bits.
-fn decode(bits: &[bool]) -> Option<i128> {
-	let (&sign, rest) = bits.split_last()?;
-	// The bits next to the sign that repeat it do not change the value.
-	let significant = rest.len() - rest.iter().rev().take_while(|&&bit| bit == sign).count();
-	if significant > 127 {
-		return None;
-	}
-
-	let magnitude = rest[..significant]
-		.iter()
-		.rev()
-		.fold(0_i128, |value, &bit| value << 1 | i128::from(bit));
-
-	let value = if sign {
-		(-1 << significant) + magnitude
-	} else {
-		magnitude
+/// The value of a two's complement word, low bit first, 0 for the empty word.
+fn decode(bits: &[bool]) -> BigInt {
+	let Some((&sign, rest)) = bits.split_last() else {
+		return BigInt::ZERO;
 	};
 
-	Some(value)
+	// The bits next to the sign that repeat it do not change the value.
+	let significant = rest.len() - rest.iter().rev().take_while(|&&bit| bit == sign).count();
+
+	if significant <= 127 {
+		let magnitude = rest[..significant]
+			.iter()
+			.rev()
+			.fold(0_i128, |value, &bit| value << 1 | i128::from(bit));
+
+		let value = if sign {
+			(-1 << significant) + magnitude
+		} else {
+			magnitude
+		};
+
+		return BigInt::from(value);
+	}
+
+	// Bytes low first, the last one filled up with the sign.
+	let bytes: Vec<u8> = bits[..=significant]
+		.chunks(8)
+		.map(|chunk| {
+			(0..8).fold(0, |byte, bit| {
+				byte | u8::from(chunk.get(bit).copied().unwrap_or(sign)) << bit
+			})
+		})
+		.collect();
+
+	BigInt::from_signed_bytes_le(&bytes)
 }
 
 #[cfg(test)]
 mod tests {
+	use num_bigint::BigInt;
+	use num_traits::Signed;
+
 	use super::decode;
 
 	/// The two's complement word of `value` with `len` bits, low bit first.
-	fn word(value: i128, len: usize) -> Vec<bool> {
-		(0..len)
-			.map(|bit| (value >> bit.min(127)) & 1 == 1)
-			.collect()
+	fn word(value: &BigInt, len: u64) -> Vec<bool> {
+		(0..len).map(|bit| value.bit(bit)).collect()
 	}
 
 	#[test]
 	fn decoding() {
-		for value in [0, 1, -1, 1 << 126, -(1 << 126) - 1, i128::MAX, i128::MIN] {
-			assert_eq!(decode(&word(value, 128)), Some(value));
-			assert_eq!(decode(&word(value, 140)), Some(value));
+		let power = |bits: u32| BigInt::from(1) << bits;
+		let values = [
+			BigInt::ZERO,
+			BigInt::from(1),
+			BigInt::from(-1),
+			power(126),
+			-power(126) - 1,
+			BigInt::from(i128::MAX),
+			BigInt::from(i128::MIN),
+			power(127),
+			BigInt::from(i128::MIN) - 1,
+			power(200) + 5,
+			-power(200),
+		];
+
+		for value in values {
+			let magnitude = if value.is_negative() {
+				-&value - 1
+			} else {
+				value.clone()
+			};
+
+			let least = magnitude.bits() + 1;
+
+			for len in [least, 127, 128, 129, 140, 300] {
+				if len >= least {
+					assert_eq!(decode(&word(&value, len)), value);
+				}
+			}
 		}
 
-		let mut above = vec![false; 129];
-		above[127] = true;
-		assert_eq!(decode(&above), None);
-
-		let mut below = vec![true; 129];
-		below[127] = false;
-		assert_eq!(decode(&below), None);
+		assert_eq!(decode(&[]), BigInt::ZERO);
 	}
 }

@@ -16,16 +16,20 @@
 //!   every x, and `C(lim)` implies `C(x)` for every x far enough out, so
 //!   `exists x. C and R` is `C(lim) and R`.
 //!
-//! The recipe of x tries 1, 2, 4 and so on, and last the end of i128, toward
-//! the infinity until the conjuncts that read x hold. It evaluates them, so on
-//! the top block the rule skips a variable that a quantified conjunct reads. A
-//! variable that only atoms read is left to Fourier-Motzkin.
+//! The recipe of x tries 1, 2, 4 and so on toward the infinity until the
+//! conjuncts that read x hold, which they do by the first power above `|c - t|`
+//! for every atom `a*x + t REL c` over x, where each atom is at its limit. The
+//! recipe evaluates the conjuncts, so on the top block the rule skips a
+//! variable that a quantified conjunct reads. A variable that only atoms read
+//! is left to Fourier-Motzkin.
 
 use std::collections::BTreeSet;
 
+use itertools::Itertools;
+use num_bigint::BigInt;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{Block, Recipe, Signed, Simplifier, Uses};
+use super::{Block, Recipe, Signed, Simplifier, Uses, eval};
 use crate::Var;
 use crate::lia::atom::{Atom, Relation};
 use crate::lia::expr::{Node, NodeId, Nodes, three_valued};
@@ -55,16 +59,16 @@ pub(crate) struct Limit {
 }
 
 impl Limit {
-	/// The first of 1, 2, 4, ..., 2^126 and the end of i128 toward the infinity
-	/// that makes the conjuncts hold with `values` for the other variables, or
-	/// `None`.
-	pub(super) fn value(&self, nodes: &Nodes, values: &FxHashMap<Var, i128>) -> Option<i128> {
-		let holds = |candidate: i128| {
+	/// The first of 1, 2, 4, ... toward the infinity that makes the conjuncts
+	/// hold with `values` for the other variables, or `None` if they still fail
+	/// where every atom over the variable is at its limit.
+	pub(super) fn value(&self, nodes: &Nodes, values: &FxHashMap<Var, BigInt>) -> Option<BigInt> {
+		let holds = |candidate: &BigInt| {
 			let value = |var: Var| {
 				if var == self.var {
 					Some(candidate)
 				} else {
-					values.get(&var).copied()
+					values.get(&var)
 				}
 			};
 
@@ -73,15 +77,34 @@ impl Limit {
 				.all(|&id| nodes.eval(id, value, &FxHashSet::default()) == Some(true))
 		};
 
+		let last = self
+			.conjuncts
+			.iter()
+			.flat_map(|&id| nodes.post_order(id))
+			.filter_map(|id| match &nodes[id] {
+				Node::Atom(atom) if atom.coefficient(self.var) != 0 => {
+					Some(eval(&atom.rest(self.var), values).bits())
+				}
+				_ => None,
+			})
+			.max()
+			.unwrap_or(0);
+
+		// The end of i128 comes before 2^127, so that values stay in i128 where
+		// they can.
 		let end = match self.toward {
 			Infinity::Plus => i128::MAX,
 			Infinity::Minus => i128::MIN,
 		};
 
-		(0..127)
-			.map(|bits| self.toward.sign() * (1 << bits))
-			.chain([end])
-			.find(|&candidate| holds(candidate))
+		let power = |bits| BigInt::from(self.toward.sign()) << bits;
+
+		(0..=last.min(126))
+			.map(power)
+			.chain((last >= 127).then(|| BigInt::from(end)))
+			.chain((127..=last).map(power))
+			.dedup()
+			.find(|candidate| holds(candidate))
 	}
 }
 

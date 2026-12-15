@@ -66,7 +66,7 @@ use self::limit::Limit;
 use super::atom::{Atom, Modulus, Relation, nearest};
 use super::expr::{Node, NodeId, Nodes, Occurrence, Quantifier};
 use super::linear::Linear;
-use crate::{MAX_DEPTH, Var};
+use crate::{Error, MAX_DEPTH, Var};
 
 /// How to compute the values of variables that a rule removed from the top block.
 pub(crate) enum Recipe {
@@ -176,16 +176,17 @@ pub(crate) fn windowed(nodes: &mut Nodes, conjuncts: &[NodeId]) -> Vec<NodeId> {
 ///
 /// # Errors
 ///
-/// A variable whose value overflows.
+/// [`WrongModel`](Error::WrongModel) if `values` do not meet a recipe, which
+/// is a bug.
 pub(crate) fn reconstruct(
 	nodes: &Nodes,
 	recipes: &[Recipe],
-	values: &mut FxHashMap<Var, i128>,
-) -> Result<(), Var> {
+	values: &mut FxHashMap<Var, BigInt>,
+) -> Result<(), Error> {
 	for recipe in recipes.iter().rev() {
 		match recipe {
 			&Recipe::Term { var, ref term } => {
-				let value = i128::try_from(eval(term, values)).map_err(|_| var)?;
+				let value = eval(term, values);
 				values.insert(var, value);
 			}
 			Recipe::Solve {
@@ -193,21 +194,19 @@ pub(crate) fn reconstruct(
 				rest,
 				relation,
 			} => {
-				let first = *own.terms.keys().next().expect("a removed variable");
-				let found = solve(own, &-eval(rest, values), *relation).ok_or(first)?;
-
+				let found = solve(own, &-eval(rest, values), *relation).ok_or(Error::WrongModel)?;
 				values.extend(own.terms.keys().copied().zip(found));
 			}
 			Recipe::Bounds(bounds) => {
-				let value = bounds.value(values).ok_or(bounds.var)?;
+				let value = bounds.value(values);
 				values.insert(bounds.var, value);
 			}
 			&Recipe::Bool { var, formula } => {
-				let value = nodes.eval_at(formula, values).ok_or(var)?;
-				values.insert(var, i128::from(value));
+				let value = nodes.eval_at(formula, values).ok_or(Error::WrongModel)?;
+				values.insert(var, BigInt::from(i128::from(value)));
 			}
 			Recipe::Limit(limit) => {
-				let value = limit.value(nodes, values).ok_or(limit.var)?;
+				let value = limit.value(nodes, values).ok_or(Error::WrongModel)?;
 				values.insert(limit.var, value);
 			}
 		}
@@ -216,42 +215,38 @@ pub(crate) fn reconstruct(
 	Ok(())
 }
 
-/// The value of `linear`, which may leave 128 bits where the value of the
-/// removed variable fits.
-fn eval(linear: &Linear, values: &FxHashMap<Var, i128>) -> BigInt {
+/// The value of `linear` at `values`, which give all its variables.
+fn eval(linear: &Linear, values: &FxHashMap<Var, BigInt>) -> BigInt {
 	linear
 		.terms
 		.iter()
 		.fold(BigInt::from(linear.constant), |sum, (var, &coefficient)| {
 			let value = values.get(var).expect("a variable of the top block");
-			sum + BigInt::from(coefficient) * *value
+			sum + BigInt::from(coefficient) * value
 		})
 }
 
 /// Values of the variables of `own`, in order, that meet `own relation target`,
-/// or `None` if none fits 128 bits. For a congruence modulo m, each value is the
+/// or `None` if there are none. For a congruence modulo m, each value is the
 /// representative closest to 0, and for an equation, each but the last modulo
 /// the last coefficient.
-fn solve(own: &Linear, target: &BigInt, relation: Relation) -> Option<Vec<i128>> {
+fn solve(own: &Linear, target: &BigInt, relation: Relation) -> Option<Vec<BigInt>> {
 	let first = *own.terms.values().next().expect("a removed variable");
-	let mut values = vec![0; own.terms.len()];
+	let mut values = vec![BigInt::ZERO; own.terms.len()];
 
 	match relation {
 		// `a*b <= target` from the floor of `target / a` down for a positive a,
-		// from its ceiling up for a negative a, and from the end of i128 if that
-		// is past it.
+		// and from its ceiling up for a negative a, and from the end of i128 if
+		// that is past it, so that values stay in i128 where they can.
 		Relation::Le if first > 0 => {
-			let value = target.div_floor(&first.into()).min(i128::MAX.into());
-			values[0] = i128::try_from(value).ok()?;
+			values[0] = target.div_floor(&first.into()).min(i128::MAX.into());
 		}
-		Relation::Le => {
-			let value = target.div_ceil(&first.into()).max(i128::MIN.into());
-			values[0] = i128::try_from(value).ok()?;
-		}
-		Relation::Ne => values[0] = i128::from(target.is_zero()),
+		Relation::Le => values[0] = target.div_ceil(&first.into()).max(i128::MIN.into()),
+		Relation::Ne => values[0] = BigInt::from(i128::from(target.is_zero())),
 		// The coefficients of a congruence are below the modulus and not 0.
 		Relation::Incong(modulus) => {
-			values[0] = i128::from(target.is_multiple_of(&modulus.get().into()));
+			let value = target.is_multiple_of(&modulus.get().into());
+			values[0] = BigInt::from(i128::from(value));
 		}
 		// The others solve their congruence modulo the last coefficient, and the
 		// last takes the rest.
@@ -263,14 +258,14 @@ fn solve(own: &Linear, target: &BigInt, relation: Relation) -> Option<Vec<i128>>
 				Some(modulus) if !others.terms.is_empty() => {
 					solve(&others, target, Relation::Cong(modulus))?
 				}
-				_ => vec![0; others.terms.len()],
+				_ => vec![BigInt::ZERO; others.terms.len()],
 			};
 
 			let rest: BigInt = others
 				.terms
 				.values()
 				.zip(&values)
-				.map(|(&a, &value)| BigInt::from(a) * value)
+				.map(|(&a, value)| BigInt::from(a) * value)
 				.sum();
 
 			let (quotient, remainder) = (target - rest).div_rem(&last.into());
@@ -278,7 +273,7 @@ fn solve(own: &Linear, target: &BigInt, relation: Relation) -> Option<Vec<i128>>
 				return None;
 			}
 
-			values.push(i128::try_from(quotient).ok()?);
+			values.push(quotient);
 		}
 		Relation::Cong(modulus) => {
 			let m = modulus.get();
@@ -289,22 +284,23 @@ fn solve(own: &Linear, target: &BigInt, relation: Relation) -> Option<Vec<i128>>
 			// Only residues matter, so the products are taken modulo m.
 			let product = |value: i128, factor: i128| residue(BigInt::from(value) * factor);
 
-			// Bezout coefficients with `sum a*value = g`, the gcd of the
+			// Bezout coefficients with `sum a*residue = g`, the gcd of the
 			// coefficients and of the modulus.
+			let mut residues = vec![0; own.terms.len()];
 			let mut g = 0;
 
 			for (index, &coefficient) in own.terms.values().enumerate() {
 				let bezout = extended(g, coefficient)?;
-				for value in &mut values[..index] {
+				for value in &mut residues[..index] {
 					*value = product(*value, bezout.x);
 				}
 
-				values[index] = bezout.y;
+				residues[index] = bezout.y;
 				g = bezout.value;
 			}
 
 			let bezout = extended(g, m)?;
-			for value in &mut values {
+			for value in &mut residues {
 				*value = product(*value, bezout.x);
 			}
 
@@ -315,9 +311,10 @@ fn solve(own: &Linear, target: &BigInt, relation: Relation) -> Option<Vec<i128>>
 			}
 
 			let factor = residue(target / g);
-			for value in &mut values {
-				*value = nearest(product(*value, factor), m);
-			}
+			values = residues
+				.into_iter()
+				.map(|value| BigInt::from(nearest(product(value, factor), m)))
+				.collect();
 		}
 	}
 

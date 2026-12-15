@@ -13,10 +13,11 @@ use std::collections::BTreeSet;
 use std::convert;
 use std::hash::BuildHasher;
 use std::mem;
-use std::ops::{BitOr, BitOrAssign, Index};
+use std::ops::{BitOr, BitOrAssign, Index, Mul};
 use std::slice;
 
 use hashbrown::HashTable;
+use num_bigint::BigInt;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
@@ -515,13 +516,13 @@ impl Nodes {
 	}
 
 	/// `root` with each of `free`, its free variables, that `values` gives a
-	/// value replaced by it, or `None` if an atom overflows. A Bool value is 1
-	/// for true, 0 for false.
-	pub(crate) fn instantiate(
+	/// value replaced by it, or `None` if a value leaves i128 or an atom
+	/// overflows. A Bool value is 1 for true, 0 for false.
+	pub(crate) fn instantiate<'v>(
 		&mut self,
 		root: NodeId,
 		free: &BTreeSet<Var>,
-		values: impl Fn(Var) -> Option<i128>,
+		values: impl Fn(Var) -> Option<&'v BigInt>,
 	) -> Option<NodeId> {
 		debug_assert_eq!(*free, self.free_vars_of(root));
 
@@ -530,7 +531,9 @@ impl Nodes {
 				return Some(node);
 			};
 
+			let value = i128::try_from(value).ok()?;
 			let mut done = FxHashMap::default();
+
 			if self.is_bool(var) {
 				let constant = self.constant(value != 0);
 				return Some(self.replace(node, var, constant, &mut done));
@@ -727,12 +730,19 @@ impl Nodes {
 
 	/// Whether `root` holds under `values`, or `None` if that is not known. An
 	/// existential in `opened` holds if its body does, as `values` is a witness.
-	pub(crate) fn eval(
+	pub(crate) fn eval<V: Copy>(
 		&self,
 		root: NodeId,
-		values: impl Fn(Var) -> Option<i128>,
+		values: impl Fn(Var) -> Option<V>,
 		opened: &FxHashSet<NodeId>,
-	) -> Option<bool> {
+	) -> Option<bool>
+	where
+		i128: TryFrom<V>,
+		BigInt: Mul<V, Output = BigInt>,
+	{
+		// Only Bools are read outside atoms, as 0 or 1.
+		let small = |var| i128::try_from(values(var)?).ok();
+
 		let mut known = FxHashMap::default();
 		bottom_up(
 			root,
@@ -741,7 +751,7 @@ impl Nodes {
 			// Exact for atoms, whose sums may leave 128 bits.
 			|id, known| match &self.arena[id] {
 				Node::Atom(atom) => atom.eval(&values),
-				_ => self.eval_node(id, |child| known[child], &values, opened),
+				_ => self.eval_node(id, |child| known[child], &small, opened),
 			},
 		);
 
@@ -783,8 +793,8 @@ impl Nodes {
 	/// Whether `root` holds at `values`, or `None` if that is not known, with no
 	/// existential opened.
 	#[inline]
-	pub(crate) fn eval_at(&self, root: NodeId, values: &FxHashMap<Var, i128>) -> Option<bool> {
-		self.eval(root, |var| values.get(&var).copied(), &FxHashSet::default())
+	pub(crate) fn eval_at(&self, root: NodeId, values: &FxHashMap<Var, BigInt>) -> Option<bool> {
+		self.eval(root, |var| values.get(&var), &FxHashSet::default())
 	}
 
 	/// The value of `id` under `values`, where `get` gives those of its

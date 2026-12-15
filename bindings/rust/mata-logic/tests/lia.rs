@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 
 use itertools::{Itertools, iproduct, izip};
 use mata_logic::lia::{
-	Answer, Assignment, BoolVar, Cmp, Expr, IntTerm, IntVar, Lia, Reason, Value, Variable,
+	Answer, Assignment, BigInt, BoolVar, Cmp, Expr, IntTerm, IntVar, Lia, Reason, Value, Variable,
 };
 use mata_logic::{Error, Options};
 use num_integer::gcd;
@@ -23,6 +23,13 @@ fn model(answer: Answer) -> Assignment {
 }
 
 /// `count` integer variables named `prefix0` and up.
+/// The value of `var` in `model`, 0 if the model leaves it out.
+fn int(model: &Assignment, var: IntVar) -> i128 {
+	model
+		.get(var)
+		.map_or(0, |value| i128::try_from(value).expect("a value of i128"))
+}
+
 fn ints(lia: &mut Lia, prefix: &str, count: usize) -> Vec<IntVar> {
 	(0..count)
 		.map(|index| lia.int(format!("{prefix}{index}")))
@@ -83,7 +90,7 @@ fn coins_from_eight() -> Result<(), Error> {
 
 	let (n, claim) = coins(&mut lia, 7)?;
 	let counterexample = model(lia.counterexample(claim, &Options::new())?);
-	assert_eq!(counterexample.get(n), Some(7));
+	assert_eq!(counterexample.get_i128(n), Some(7));
 
 	Ok(())
 }
@@ -97,7 +104,7 @@ fn system_model() -> Result<(), Error> {
 	let difference = lia.compare(x - y, Cmp::Eq, 1)?;
 	let both = lia.and([sum, difference])?;
 	let found = model(lia.check(both, &Options::new())?);
-	assert_eq!((found.get(x), found.get(y)), (Some(3), Some(2)));
+	assert_eq!((found.get_i128(x), found.get_i128(y)), (Some(3), Some(2)));
 	assert_eq!(found.to_string(), "x = 3, y = 2");
 
 	let not_x = lia.compare(x, Cmp::Ne, 3)?;
@@ -150,7 +157,10 @@ fn congruences() -> Result<(), Error> {
 	let low = lia.compare(x, Cmp::Ge, 0)?;
 	let high = lia.compare(x, Cmp::Lt, 7)?;
 	let unique = lia.and([residue, low, high])?;
-	assert_eq!(model(lia.check(unique, &Options::new())?).get(x), Some(3));
+	assert_eq!(
+		model(lia.check(unique, &Options::new())?).get_i128(x),
+		Some(3)
+	);
 
 	let even = lia.congruent(x, 0, 2)?;
 	let odd = lia.not(even)?;
@@ -173,34 +183,137 @@ fn large_values() -> Result<(), Error> {
 	let x = lia.int("x");
 	let big = lia.compare(x, Cmp::Eq, (1_i128 << 100) + 3)?;
 	assert_eq!(
-		model(lia.check(big, &Options::new())?).get(x),
+		model(lia.check(big, &Options::new())?).get_i128(x),
 		Some((1 << 100) + 3)
 	);
 
 	let negative = lia.compare(x, Cmp::Eq, -(1_i128 << 120))?;
 	assert_eq!(
-		model(lia.check(negative, &Options::new())?).get(x),
+		model(lia.check(negative, &Options::new())?).get_i128(x),
 		Some(-(1 << 120))
 	);
 
-	// z >= 2y >= 2^127 overflows 128 bits whether a rule or the search finds z.
+	// z >= 2y >= 2^127 leaves 128 bits whether a rule or the search finds z.
 	let y = lia.int("y");
 	let z = lia.int("z");
 	let half = lia.compare(x, Cmp::Ge, 1_i128 << 125)?;
 	let above = lia.compare(y, Cmp::Ge, x + (1_i128 << 125))?;
 	let double = lia.compare(z, Cmp::Ge, 2 * y)?;
 	let removed = lia.and([half, above, double])?;
-	assert!(matches!(
-		lia.check(removed, &Options::new()),
-		Err(Error::ValueTooLarge { .. })
-	));
-
 	let even = lia.congruent(z, 0, 2)?;
 	let searched = lia.and([removed, even])?;
-	assert!(matches!(
-		lia.check(searched, &Options::new()),
-		Err(Error::ValueTooLarge { .. })
-	));
+
+	let least = BigInt::from(1) << 125;
+
+	for (all, modulus) in [(removed, 1), (searched, 2)] {
+		let found = model(lia.check(all, &Options::new())?);
+		let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+		assert!(*x >= least && *y >= x + &least && *z >= y * 2, "{found}");
+		assert_eq!(z % modulus, BigInt::ZERO, "{found}");
+	}
+
+	Ok(())
+}
+
+/// `x_0 = 1` and `x_(i+1) = 2*x_i` for i below `n`, with `x_0` to `x_n`.
+fn doubling(lia: &mut Lia, n: usize) -> Result<(Vec<IntVar>, Expr), Error> {
+	let xs = ints(lia, "x", n + 1);
+	let first = lia.compare(xs[0], Cmp::Eq, 1)?;
+	let links = xs
+		.iter()
+		.tuple_windows()
+		.map(|(&x, &next)| lia.compare(next, Cmp::Eq, 2 * x))
+		.collect::<Result<Vec<Expr>, Error>>()?;
+
+	let chain = lia.and(links.into_iter().chain([first]))?;
+
+	Ok((xs, chain))
+}
+
+#[test]
+fn doubling_chain() -> Result<(), Error> {
+	for (n, opened) in iproduct!([130, 200], [false, true]) {
+		let mut lia = Lia::new();
+		let (xs, chain) = doubling(&mut lia, n)?;
+
+		let claim = if opened {
+			lia.exists(xs.iter().copied(), chain)?
+		} else {
+			chain
+		};
+
+		let found = model(lia.check(claim, &Options::new())?);
+
+		for (i, &x) in xs.iter().enumerate() {
+			assert_eq!(found.get(x), Some(&(BigInt::from(1) << i)), "{found}");
+		}
+	}
+
+	Ok(())
+}
+
+#[test]
+fn huge_negative() -> Result<(), Error> {
+	// A query finds x below the least i128, which the block then has to read.
+	let mut lia = Lia::new();
+	let [x, y, z, threes, fives] = ["x", "y", "z", "threes", "fives"].map(|name| lia.int(name));
+	let low_y = lia.compare(y, Cmp::Ge, 1_i128 << 125)?;
+	let low_z = lia.compare(z, Cmp::Ge, 1_i128 << 125)?;
+	let below = lia.compare(x, Cmp::Le, -2 * y - 2 * z)?;
+	let third = lia.congruent(x, 0, 3)?;
+	let negative_threes = lia.compare(threes, Cmp::Lt, 0)?;
+	let negative_fives = lia.compare(fives, Cmp::Lt, 0)?;
+	let other = lia.compare(3 * threes + 5 * fives, Cmp::Ne, x)?;
+	let body = lia.or([negative_threes, negative_fives, other])?;
+	let gap = lia.forall([threes, fives], body)?;
+	let all = lia.and([low_y, low_z, below, third, gap])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	let least = BigInt::from(1) << 125;
+	assert!(*y >= least && *z >= least && *x <= (y + z) * -2, "{found}");
+	assert_eq!(x % 3, BigInt::ZERO, "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn large_recipes() -> Result<(), Error> {
+	// At the least y and z, the unit equation gives the sum and the other one a
+	// and b past 128 bits.
+	let mut lia = Lia::new();
+	let [sum, y, z, a, b] = ["sum", "y", "z", "a", "b"].map(|name| lia.int(name));
+	let low_y = lia.compare(y, Cmp::Ge, 1_i128 << 125)?;
+	let low_z = lia.compare(z, Cmp::Ge, 1_i128 << 125)?;
+	let unit = lia.compare(sum, Cmp::Eq, 2 * y + 2 * z + 1)?;
+	let divisible = lia.compare(3 * a + 2 * b, Cmp::Eq, 8 * y)?;
+	let all = lia.and([low_y, low_z, unit, divisible])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let [sum, y, z, a, b] = [sum, y, z, a, b].map(|var| found.get(var).expect("a free variable"));
+	let least = BigInt::from(1) << 125;
+	assert!(*y >= least && *z >= least, "{found}");
+	assert_eq!(*sum, y * 2 + z * 2 + 1, "{found}");
+	assert_eq!(a * 3 + b * 2, y * 8, "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn far_limit() -> Result<(), Error> {
+	// x goes to infinity, where the disjunction first holds at 2^127, past 128
+	// bits, for y and z at their least.
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let low_y = lia.compare(y, Cmp::Ge, 1_i128 << 125)?;
+	let low_z = lia.compare(z, Cmp::Ge, 1_i128 << 125)?;
+	let sum = lia.compare(x, Cmp::Ge, 2 * y + 2 * z)?;
+	let quadruple = lia.compare(x, Cmp::Gt, 4 * y)?;
+	let either = lia.or([sum, quadruple])?;
+	let all = lia.and([low_y, low_z, either])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	let least = BigInt::from(1) << 125;
+	assert!(*y >= least && *z >= least, "{found}");
+	assert!(*x >= y * 2 + z * 2 || *x > y * 4, "{found}");
 
 	Ok(())
 }
@@ -228,7 +341,7 @@ fn large_sums() -> Result<(), Error> {
 
 	let all = lia.and(conjuncts)?;
 	let found = model(lia.check(all, &Options::new())?);
-	let [x, y] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x, y] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(matches!(x - y, 0 | 1), "{found}");
 
 	// `2x + y` leaves 128 bits where the recipe of b reads it.
@@ -270,7 +383,7 @@ fn congruence_bounds() -> Result<(), Error> {
 	assert_eq!(defined_value(&mut lia, c)?, Some(true));
 
 	let direct = lia.and([low, congruent])?;
-	let value = model(lia.check(direct, &Options::new())?).get(x);
+	let value = model(lia.check(direct, &Options::new())?).get_i128(x);
 	assert_eq!(value, Some(-(1 << 125)));
 
 	let incongruent = lia.not(congruent)?;
@@ -304,7 +417,7 @@ fn congruence_witnesses() -> Result<(), Error> {
 	let x = lia.int("x");
 	let modulus = (1_i128 << 100) + 1;
 	let large = lia.congruent(2 * x, 1_i128 << 60, modulus.unsigned_abs())?;
-	let value = model(lia.check(large, &Options::new())?).get(x);
+	let value = model(lia.check(large, &Options::new())?).get_i128(x);
 	assert_eq!(value.map(|value| value.rem_euclid(modulus)), Some(1 << 59));
 
 	let mut rng = StdRng::seed_from_u64(12);
@@ -343,7 +456,7 @@ fn congruence_witnesses() -> Result<(), Error> {
 		// Below 2^62 each, so the products of residues fit.
 		let model = model(answer);
 		let sum = coefficients.iter().zip(&vars).fold(0, |sum, (&a, &var)| {
-			let value = model.get(var).expect("a value");
+			let value = model.get_i128(var).expect("a value");
 			(sum + a.rem_euclid(modulus) * value.rem_euclid(modulus)) % modulus
 		});
 		assert_eq!(sum, constant.rem_euclid(modulus));
@@ -360,12 +473,12 @@ fn equation_witnesses() -> Result<(), Error> {
 	let target = 1_i128 << 125;
 	let two = lia.compare(7 * a + 9 * b, Cmp::Eq, target)?;
 	let found = model(lia.check(two, &Options::new())?);
-	let [a_value, b_value] = [a, b].map(|var| found.get(var).expect("a free variable"));
+	let [a_value, b_value] = [a, b].map(|var| found.get_i128(var).expect("a free variable"));
 	assert_eq!(7 * a_value + 9 * b_value, target, "{found}");
 
 	let three = lia.compare(6 * a + 10 * b + 15 * c, Cmp::Eq, target + 1)?;
 	let found = model(lia.check(three, &Options::new())?);
-	let [a, b, c] = [a, b, c].map(|var| found.get(var).expect("a free variable"));
+	let [a, b, c] = [a, b, c].map(|var| found.get_i128(var).expect("a free variable"));
 	assert_eq!(6 * a + 10 * b + 15 * c, target + 1, "{found}");
 
 	Ok(())
@@ -482,7 +595,7 @@ fn length_limit() -> Result<(), Error> {
 
 	let long = Options::new().max_length(32);
 	let found = model(lia.check(large, &long)?);
-	let value = found.get(x).expect("x is free");
+	let value = found.get_i128(x).expect("x is free");
 	assert!(value >= 1_048_576 && value % 6 == 4, "{found}");
 	assert_eq!(lia.check(no_large, &long)?, Answer::Unsat);
 
@@ -501,7 +614,7 @@ fn shadowed_existentials() -> Result<(), Error> {
 
 	let free_and_bound = lia.and([five, some_three])?;
 	assert_eq!(
-		model(lia.check(free_and_bound, &Options::new())?).get(x),
+		model(lia.check(free_and_bound, &Options::new())?).get_i128(x),
 		Some(5)
 	);
 
@@ -620,7 +733,10 @@ fn divisor_multiples() -> Result<(), Error> {
 	let multiple = lia.compare(8 * quotient, Cmp::Eq, 16)?;
 	let rest = lia.compare(remainder, Cmp::Eq, 3)?;
 	let both = lia.and([multiple, rest])?;
-	assert_eq!(model(lia.check(both, &Options::new())?).get(x), Some(19));
+	assert_eq!(
+		model(lia.check(both, &Options::new())?).get_i128(x),
+		Some(19)
+	);
 
 	let word = 1_i128 << 32;
 	let quotient = lia.div_euclid(x, word)?;
@@ -641,7 +757,7 @@ fn multiples_overflow() -> Result<(), Error> {
 	let quotient = lia.div_euclid(x * factor, 2)?;
 	let below = lia.compare(2 * quotient, Cmp::Le, y)?;
 	let found = model(lia.check(below, &Options::new())?);
-	let [x, y] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x, y] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(2 * (x * factor).div_euclid(2) <= y, "{found}");
 
 	Ok(())
@@ -673,7 +789,7 @@ fn divisions_under_quantifiers() -> Result<(), Error> {
 	let some_two = lia.exists([x], two)?;
 	let free_and_bound = lia.and([one, some_two])?;
 	let found = model(lia.check(free_and_bound, &Options::new())?);
-	assert_eq!(found.get(x).map(|x| x.rem_euclid(3)), Some(1));
+	assert_eq!(found.get_i128(x).map(|x| x.rem_euclid(3)), Some(1));
 	assert!(found.iter().all(|(var, _, _)| var == Variable::Int(x)));
 
 	let every_one = lia.forall([x], one)?;
@@ -686,7 +802,7 @@ fn divisions_under_quantifiers() -> Result<(), Error> {
 	let high = lia.compare(x, Cmp::Lt, 6)?;
 	let window = lia.and([odd, low, high])?;
 	let found = model(lia.check(window, &Options::new())?);
-	assert!(found.get(x).is_some_and(|x| (3..6).contains(&x)));
+	assert!(found.get_i128(x).is_some_and(|x| (3..6).contains(&x)));
 
 	let inner = lia.rem_euclid(y, 3)?;
 	let outer = lia.rem_euclid(x + inner, 5)?;
@@ -713,7 +829,7 @@ fn remainder_alone() -> Result<(), Error> {
 	let remainder = lia.rem_euclid(-x, n)?;
 	let small = lia.compare(remainder, Cmp::Le, 5)?;
 	let found = model(lia.check(small, &Options::new())?);
-	let value = found.get(x).expect("x is free");
+	let value = found.get_i128(x).expect("x is free");
 	assert!((-value).rem_euclid(n) <= 5, "{found}");
 
 	// The rewrite of `n*q` leaves only the remainder read.
@@ -722,7 +838,7 @@ fn remainder_alone() -> Result<(), Error> {
 	let quotient = lia.div_euclid(-x - y, n)?;
 	let below = lia.compare(quotient * n, Cmp::Le, z)?;
 	let found = model(lia.check(below, &Options::new())?);
-	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	let [x, y, z] = [x, y, z].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!((-x - y).div_euclid(n) * n <= z, "{found}");
 
 	Ok(())
@@ -761,8 +877,8 @@ fn one_column_models() -> Result<(), Error> {
 
 	let options = Options::new().max_states(1000);
 	let found = model(lia.check(formula, &options)?);
-	let a = found.get(a).expect("a is free");
-	let b = found.get(b).expect("b is free");
+	let a = found.get_i128(a).expect("a is free");
+	let b = found.get_i128(b).expect("b is free");
 	let first = b.rem_euclid(968) <= b.rem_euclid(53) && a.rem_euclid(533) == a - b;
 	let second = b.div_euclid(432) <= a.div_euclid(492) && b.rem_euclid(554) > 0;
 	assert!(!(first || second), "{found}");
@@ -777,8 +893,8 @@ fn one_column_models() -> Result<(), Error> {
 	let set = lia.holds(flag);
 	let all = lia.and([three, two, set])?;
 	let found = model(lia.check(all, &Options::new())?);
-	let x = found.get(x).expect("x is free");
-	let y = found.get(y).expect("y is free");
+	let x = found.get_i128(x).expect("x is free");
+	let y = found.get_i128(y).expect("y is free");
 	assert_eq!(
 		((x + 2 * y).rem_euclid(7), y.div_euclid(5)),
 		(3, 2),
@@ -937,7 +1053,7 @@ fn defined_variables() -> Result<(), Error> {
 	let aligned = lia.congruent(x, 0, 4)?;
 	let chain = lia.and([next, after, large, aligned])?;
 	let found = model(lia.check(chain, &Options::new())?);
-	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	let [x, y, z] = [x, y, z].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(y == x + 1 && z == y + 1 && z >= 10 && x % 4 == 0, "{found}");
 
 	Ok(())
@@ -969,7 +1085,7 @@ fn capture() -> Result<(), Error> {
 	let every = lia.forall([y], claim)?;
 	let both = lia.and([next, negative, every])?;
 	let found = model(lia.check(both, &Options::new())?);
-	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(
 		x_value == y_value + 1 && y_value <= -1 && x_value % 3 != 0,
 		"{found}"
@@ -990,7 +1106,7 @@ fn capture() -> Result<(), Error> {
 	let third = lia.exists([y], body)?;
 	let defined = lia.and([named, fifteen, third])?;
 	let found = model(lia.check(defined, &Options::new())?);
-	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(
 		x_value == 15 && y_value <= 4 && found.get_bool(flag) == Some(false),
 		"{found}"
@@ -1019,7 +1135,7 @@ fn captured_term() -> Result<(), Error> {
 		let even = lia.exists([y], half)?;
 		let both = lia.and([next, even])?;
 		let found = model(lia.check(both, &Options::new())?);
-		let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+		let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 		assert!(
 			x_value == y_value + 1 && x_value.rem_euclid(6) == 2,
 			"{found}"
@@ -1038,7 +1154,7 @@ fn captured_term() -> Result<(), Error> {
 		let three = lia.compare(x, Cmp::Ge, 3)?;
 		let paid_next = lia.and([next, three, payable])?;
 		let found = model(lia.check(paid_next, &Options::new())?);
-		let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+		let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 		let is_payable = (0..=x_value / 3).any(|a| (x_value - 3 * a) % 5 == 0);
 		assert!(
 			x_value == y_value + 1 && x_value >= 3 && is_payable,
@@ -1085,7 +1201,7 @@ fn divisibility() -> Result<(), Error> {
 	let body = lia.and([odd, positive])?;
 	let witness = lia.exists([b, c], body)?;
 	let found = model(lia.check(witness, &Options::new())?);
-	let [f, b, c] = [f, b, c].map(|var| found.get(var).expect("an opened variable"));
+	let [f, b, c] = [f, b, c].map(|var| found.get_i128(var).expect("an opened variable"));
 	assert!(f == 6 * b + 10 * c + 1 && f > 0, "{found}");
 
 	Ok(())
@@ -1228,7 +1344,7 @@ fn bound_models() -> Result<(), Error> {
 	let start = lia.compare(x, Cmp::Ge, 7)?;
 	let chain = lia.and([low, high, start])?;
 	let found = model(lia.check(chain, &Options::new())?);
-	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	let [x, y, z] = [x, y, z].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(x <= y && 2 * y <= z && x >= 7, "{found}");
 
 	let [rising, falling] = ["rising", "falling"].map(|name| lia.int(name));
@@ -1239,7 +1355,8 @@ fn bound_models() -> Result<(), Error> {
 	let odd = lia.not(even)?;
 	let both = lia.and([above, residue, below, odd])?;
 	let found = model(lia.check(both, &Options::new())?);
-	let [rising, falling] = [rising, falling].map(|var| found.get(var).expect("a free variable"));
+	let [rising, falling] =
+		[rising, falling].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(
 		rising >= 5 && rising.rem_euclid(7) == 2 && falling <= -3 && falling.rem_euclid(2) == 1,
 		"{found}"
@@ -1263,7 +1380,7 @@ fn bound_extremes() -> Result<(), Error> {
 	for conjuncts in [vec![low_y, low_z, above], vec![low_y, low_z, above, third]] {
 		let all = lia.and(conjuncts)?;
 		let found = model(lia.check(all, &Options::new())?);
-		let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+		let [x, y, z] = [x, y, z].map(|var| found.get_i128(var).expect("a free variable"));
 		let least = y.checked_add(z).and_then(|sum| sum.checked_sub(2));
 		assert!(
 			y <= bound && z <= bound && least.is_none_or(|least| x >= least),
@@ -1283,7 +1400,7 @@ fn bound_extremes() -> Result<(), Error> {
 	let seven = lia.congruent(x, 5, 7)?;
 	let all = lia.and([low, high, heavy, odd, seven])?;
 	let found = model(lia.check(all, &Options::new())?);
-	let [x, y] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x, y] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(
 		(1..=2).contains(&y) && x <= -2 && x.rem_euclid(14) == 5,
 		"{found}"
@@ -1307,7 +1424,7 @@ fn crossing_bounds() -> Result<(), Error> {
 
 		match lia.check(some, &Options::new())? {
 			Answer::Sat(found) => {
-				let x = found.get(x).expect("a free variable");
+				let x = found.get_i128(x).expect("a free variable");
 				assert!(holds && x == 4, "{found}");
 			}
 			answer => assert!(!holds && answer == Answer::Unsat, "{answer}"),
@@ -1366,7 +1483,7 @@ fn infinite_test_point() -> Result<(), Error> {
 	let right = lia.or([over_z, twice])?;
 	let open = lia.and([left, right])?;
 	let found = model(lia.check(open, &options)?);
-	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	let [x, y, z] = [x, y, z].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(large * x > y || y + z == 3, "{found}");
 	assert!(x - z > 7 || 2 * y < z, "{found}");
 
@@ -1412,7 +1529,7 @@ fn limit_blocks() -> Result<(), Error> {
 	let over_z = lia.compare(x, Cmp::Gt, z)?;
 	let choice = lia.ite(every, over_y, over_z)?;
 	let found = model(lia.check(choice, &Options::new())?);
-	let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+	let [x, y, z] = [x, y, z].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(if y <= 2 { x > y } else { x > z }, "{found}");
 
 	Ok(())
@@ -1449,7 +1566,7 @@ fn limit_extremes() -> Result<(), Error> {
 	let shifted = lia.compare(x - z, Cmp::Le, bound)?;
 	let either = lia.or([low, shifted])?;
 	let found = model(lia.check(either, &Options::new())?);
-	let [x, z] = [x, z].map(|var| found.get(var).expect("a free variable"));
+	let [x, z] = [x, z].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(
 		x <= bound
 			|| x.checked_sub(z)
@@ -1545,7 +1662,7 @@ fn lp_decide() -> Result<(), Error> {
 	let either = lia.or([below, heavy])?;
 	let all = lia.and([first, second, either])?;
 	let found = model(lia.check(all, &options)?);
-	let [x, y, z, w] = [x, y, z, w].map(|var| found.get(var).unwrap_or(0));
+	let [x, y, z, w] = [x, y, z, w].map(|var| int(&found, var));
 	assert!(x - y - 5 * z <= 0 && y + 5 * z <= -13, "{found}");
 	assert!(x <= -13 || large * w + 3 * y - z == 1, "{found}");
 
@@ -1599,14 +1716,11 @@ fn lp_fix() -> Result<(), Error> {
 	let found = model(lia.check(all, &Options::new())?);
 
 	for pair in fixed.chunks(2) {
-		let values = pair.iter().map(|&var| found.get(var));
+		let values = pair.iter().map(|&var| found.get_i128(var));
 		assert!(values.eq([Some(3), Some(1)]), "{found}");
 	}
 
-	let values: Vec<i128> = bits
-		.iter()
-		.map(|&bit| found.get(bit).unwrap_or(0))
-		.collect();
+	let values: Vec<i128> = bits.iter().map(|&bit| int(&found, bit)).collect();
 
 	assert!(
 		values.iter().all(|value| (0..=1).contains(value)),
@@ -1636,7 +1750,7 @@ fn lp_linearize() -> Result<(), Error> {
 	let hit = lia.congruent(x + 2 * y, 5, 299_993)?;
 	let all = lia.and([below, above, low, hit])?;
 	let found = model(lia.check(all, &options)?);
-	let [x, y, z] = [x, y, z].map(|var| found.get(var).unwrap_or(0));
+	let [x, y, z] = [x, y, z].map(|var| int(&found, var));
 	assert!(x <= z && z + 2 * y <= 10 && x + 2 * y == 5, "{found}");
 
 	Ok(())
@@ -1685,7 +1799,7 @@ fn dense_system() -> Result<(), Error> {
 	let found = model(lia.check(all, &Options::new().max_states(1))?);
 	let values: Vec<i128> = vars
 		.iter()
-		.map(|&x| found.get(x).expect("a free variable"))
+		.map(|&x| found.get_i128(x).expect("a free variable"))
 		.collect();
 
 	for (coefficients, constant) in rows {
@@ -1719,7 +1833,7 @@ fn distinct_digits() -> Result<(), Error> {
 	let found = model(lia.check(all, &Options::new().max_states(1))?);
 	let values: Vec<i128> = digits
 		.iter()
-		.map(|&d| found.get(d).expect("a free variable"))
+		.map(|&d| found.get_i128(d).expect("a free variable"))
 		.collect();
 
 	assert!(values.iter().all(|value| (0..5).contains(value)), "{found}");
@@ -1753,7 +1867,7 @@ fn windowed_atoms() -> Result<(), Error> {
 	let hit = lia.compare(sum, Cmp::Eq, 65_536 * 10 + 3)?;
 	let all = lia.and(bounds.into_iter().chain([hit]))?;
 	let found = model(lia.check(all, &Options::new().max_states(10_000))?);
-	let [x, y, z] = vars.map(|var| found.get(var).expect("a free variable"));
+	let [x, y, z] = vars.map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(
 		[x, y, z].iter().all(|value| (0..=7).contains(value))
 			&& 65_535 * x + 65_536 * y + 65_537 * z == 65_536 * 10 + 3,
@@ -1783,7 +1897,7 @@ fn window_branches() -> Result<(), Error> {
 	let choice = lia.ite(condition, first, second)?;
 	let all = lia.and(bounds.into_iter().chain([choice]))?;
 	let found = model(lia.check(all, &Options::new())?);
-	assert_eq!([x, y].map(|var| found.get(var)), [Some(-2), Some(3)]);
+	assert_eq!([x, y].map(|var| found.get_i128(var)), [Some(-2), Some(3)]);
 
 	Ok(())
 }
@@ -1820,7 +1934,7 @@ fn disjunction_split() -> Result<(), Error> {
 
 		let query = lia.and(others.chain([any]))?;
 		let found = model(lia.check(query, &options)?);
-		let value = found.get(ints[free]).expect("a free variable");
+		let value = found.get_i128(ints[free]).expect("a free variable");
 		assert!(value <= largest, "{found}");
 	}
 
@@ -1839,7 +1953,7 @@ fn assumed_literals() -> Result<(), Error> {
 	let second = lia.implies(large, two)?;
 	let all = lia.and([small, first, second])?;
 	let found = model(lia.check(all, &Options::new())?);
-	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(x_value <= 3 && y_value == 1, "{found}");
 
 	let both = lia.and([small, large])?;
@@ -1966,10 +2080,10 @@ fn common_disjuncts() -> Result<(), Error> {
 	let found = model(lia.check(closed, &Options::new())?);
 	let values: Vec<i128> = xs
 		.iter()
-		.map(|&var| found.get(var).expect("a free variable"))
+		.map(|&var| found.get_i128(var).expect("a free variable"))
 		.collect();
 
-	let k_value = found.get(k).expect("a free variable");
+	let k_value = found.get_i128(k).expect("a free variable");
 	assert!(values.is_sorted() && values.contains(&k_value), "{found}");
 
 	// `exists y. (x >= 5 or y = 2x) and (x >= 5 or y = 2x + 1)` is `x >= 5`.
@@ -2004,8 +2118,8 @@ fn large_moduli() -> Result<(), Error> {
 	let large = lia.compare(5 * x, Cmp::Ge, 1_947_903)?;
 	let remainder = lia.and([residue, r_low, r_high, large])?;
 	let found = model(lia.check(remainder, &options)?);
-	let x_value = found.get(x).expect("x is free");
-	let r_value = found.get(rest).expect("rest is free");
+	let x_value = found.get_i128(x).expect("x is free");
+	let r_value = found.get_i128(rest).expect("rest is free");
 	assert_eq!((x_value - r_value) % 299_993, 0);
 	assert!((0..299_993).contains(&r_value) && 5 * x_value >= 1_947_903);
 
@@ -2030,7 +2144,7 @@ fn large_moduli() -> Result<(), Error> {
 	let high = lia.compare(f, Cmp::Lt, 20)?;
 	let kept = lia.and([defined, natural, periodic, high])?;
 	let found = model(lia.check(kept, &options)?);
-	let f_value = found.get(f).expect("f is free");
+	let f_value = found.get_i128(f).expect("f is free");
 	assert!(f_value < 20);
 
 	Ok(())
@@ -2051,7 +2165,7 @@ fn branch_intervals() -> Result<(), Error> {
 	let choice = lia.ite(five, holds, round)?;
 	let all = lia.and([low, high, odd, choice])?;
 	let found = model(lia.check(all, &Options::new())?);
-	assert_eq!(found.get(x), Some(5), "{found}");
+	assert_eq!(found.get_i128(x), Some(5), "{found}");
 
 	Ok(())
 }
@@ -2081,7 +2195,7 @@ fn branch_context() -> Result<(), Error> {
 
 		let all = lia.and([low, high, odd, branch, open])?;
 		let found = model(lia.check(all, &Options::new())?);
-		assert_eq!(found.get(x), Some(7), "{found}");
+		assert_eq!(found.get_i128(x), Some(7), "{found}");
 	}
 
 	Ok(())
@@ -2160,7 +2274,7 @@ fn series_chain() -> Result<(), Error> {
 	let level = lia.compare(last, Cmp::Eq, xs[0])?;
 	let both = lia.and([chain, level])?;
 	let found = model(lia.check(both, &options)?);
-	assert_eq!(found.get(last), found.get(xs[0]), "{found}");
+	assert_eq!(found.get_i128(last), found.get_i128(xs[0]), "{found}");
 
 	Ok(())
 }
@@ -2319,13 +2433,13 @@ fn window_bounds() -> Result<(), Error> {
 	let y_triple = lia.congruent(y, 0, 3)?;
 	let up = lia.and([above, residue, odd, below_y, y_low, y_high, y_triple])?;
 	let found = model(lia.check(up, &options)?);
-	assert_eq!(found.get(x), Some(599_991), "{found}");
+	assert_eq!(found.get_i128(x), Some(599_991), "{found}");
 
 	let below = lia.compare(x, Cmp::Le, -6)?;
 	let negative = lia.congruent(x, -5, 299_993)?;
 	let down = lia.and([below, negative, odd])?;
 	let found = model(lia.check(down, &options)?);
-	assert_eq!(found.get(x), Some(-599_991), "{found}");
+	assert_eq!(found.get_i128(x), Some(-599_991), "{found}");
 
 	let z = lia.int("z");
 
@@ -2363,7 +2477,10 @@ fn nested_window_bounds() -> Result<(), Error> {
 	let either = lia.or([five, ten])?;
 	let both = lia.and([above, either])?;
 	let found = model(lia.check(both, &options)?);
-	assert!(matches!(found.get(x), Some(299_998 | 300_003)), "{found}");
+	assert!(
+		matches!(found.get_i128(x), Some(299_998 | 300_003)),
+		"{found}"
+	);
 
 	let not_five = lia.not(five)?;
 	let not_ten = lia.not(ten)?;
@@ -2371,7 +2488,10 @@ fn nested_window_bounds() -> Result<(), Error> {
 	let some = lia.not(neither)?;
 	let negated = lia.and([above, some])?;
 	let found = model(lia.check(negated, &options)?);
-	assert!(matches!(found.get(x), Some(299_998 | 300_003)), "{found}");
+	assert!(
+		matches!(found.get_i128(x), Some(299_998 | 300_003)),
+		"{found}"
+	);
 
 	Ok(())
 }
@@ -2391,7 +2511,7 @@ fn lazy_blocks() -> Result<(), Error> {
 	let three = lia.compare(x, Cmp::Ge, 3)?;
 	let above = lia.and([three, gap])?;
 	let found = model(lia.check(above, &Options::new())?);
-	assert!(matches!(found.get(x), Some(4 | 7)), "{found}");
+	assert!(matches!(found.get_i128(x), Some(4 | 7)), "{found}");
 
 	let eight = lia.compare(x, Cmp::Ge, 8)?;
 	let beyond = lia.and([eight, gap])?;
@@ -2442,7 +2562,7 @@ fn wide_instances() -> Result<(), Error> {
 	let found = model(lia.check(all, &Options::new())?);
 	let total: i128 = xs
 		.iter()
-		.map(|&x| found.get(x).expect("a free variable"))
+		.map(|&x| found.get_i128(x).expect("a free variable"))
 		.sum();
 
 	assert!(matches!(total, 1 | 2 | 4 | 7), "{found}");
@@ -2472,7 +2592,7 @@ fn lazy_blocks_rebinding() -> Result<(), Error> {
 	let three = lia.compare(x, Cmp::Ge, 3)?;
 	let above = lia.and([three, gap])?;
 	let found = model(lia.check(above, &Options::new())?);
-	assert!(matches!(found.get(x), Some(4 | 7)), "{found}");
+	assert!(matches!(found.get_i128(x), Some(4 | 7)), "{found}");
 
 	Ok(())
 }
@@ -2493,8 +2613,8 @@ fn separate_groups() -> Result<(), Error> {
 	let three = lia.compare(x, Cmp::Ge, 3)?;
 	let both = lia.and([three, gap, five])?;
 	let found = model(lia.check(both, &Options::new())?);
-	assert!(matches!(found.get(x), Some(4 | 7)), "{found}");
-	assert_eq!(found.get(w), Some(5), "{found}");
+	assert!(matches!(found.get_i128(x), Some(4 | 7)), "{found}");
+	assert_eq!(found.get_i128(w), Some(5), "{found}");
 
 	let eight = lia.compare(x, Cmp::Ge, 8)?;
 	let beyond = lia.and([eight, gap, five])?;
@@ -2626,8 +2746,8 @@ fn wide_window() -> Result<(), Error> {
 	let small = lia.congruent(2 * x, z, 5)?;
 	let all = lia.and([residue, low, high, apart, small])?;
 	let found = model(lia.check(all, &options)?);
-	let x_value = found.get(x).expect("x is free");
-	let y_value = found.get(y).expect("y is free");
+	let x_value = found.get_i128(x).expect("x is free");
+	let y_value = found.get_i128(y).expect("y is free");
 	assert_eq!((x_value - y_value).rem_euclid(299_993), 0);
 
 	Ok(())
@@ -2662,14 +2782,17 @@ fn bool_variables() -> Result<(), Error> {
 	let three = lia.compare(x, Cmp::Eq, 3)?;
 	let both = lia.and([holds, three])?;
 	let found = model(lia.check(both, &Options::new())?);
-	assert_eq!((found.get(x), found.get_bool(b)), (Some(3), Some(true)));
+	assert_eq!(
+		(found.get_i128(x), found.get_bool(b)),
+		(Some(3), Some(true))
+	);
 	assert_eq!(found.to_string(), "x = 3, b = true");
 	assert_eq!(
 		found
 			.iter()
 			.map(|(_, _, value)| value)
-			.collect::<Vec<Value>>(),
-		[Value::Int(3), Value::Bool(true)]
+			.collect::<Vec<&Value>>(),
+		[&Value::Int(BigInt::from(3)), &Value::Bool(true)]
 	);
 
 	let not = lia.not(holds)?;
@@ -2719,7 +2842,7 @@ fn bool_quantifiers() -> Result<(), Error> {
 	let kept = lia.and([every_c, not_one])?;
 	let found = model(lia.check(kept, &Options::new())?);
 	assert_eq!(found.get_bool(b), Some(true));
-	assert_ne!(found.get(x), Some(1));
+	assert_ne!(found.get_i128(x), Some(1));
 
 	Ok(())
 }
@@ -2744,12 +2867,12 @@ fn bool_definitions() -> Result<(), Error> {
 		(found.get_bool(b), found.get_bool(c)),
 		(Some(true), Some(false))
 	);
-	assert!(matches!(found.get(x), Some(3 | 4)));
+	assert!(matches!(found.get_i128(x), Some(3 | 4)));
 
 	let bound = lia.exists([b], all)?;
 	let with_c = lia.and([bound, not_c])?;
 	let found = model(lia.check(with_c, &Options::new())?);
-	assert!(matches!(found.get(x), Some(3 | 4)));
+	assert!(matches!(found.get_i128(x), Some(3 | 4)));
 
 	let falsified = lia.and([bound, c_holds])?;
 	assert_eq!(lia.check(falsified, &Options::new())?, Answer::Unsat);
@@ -2770,7 +2893,10 @@ fn bool_definitions() -> Result<(), Error> {
 	let six = lia.compare(x, Cmp::Eq, 6)?;
 	let shadowed = lia.and([not_b, six, either])?;
 	let found = model(lia.check(shadowed, &Options::new())?);
-	assert_eq!((found.get(x), found.get_bool(b)), (Some(6), Some(false)));
+	assert_eq!(
+		(found.get_i128(x), found.get_bool(b)),
+		(Some(6), Some(false))
+	);
 
 	Ok(())
 }
@@ -2786,7 +2912,10 @@ fn bool_polarity() -> Result<(), Error> {
 	let either = lia.or([holds, one])?;
 	let all = lia.and([either, two])?;
 	let found = model(lia.check(all, &Options::new())?);
-	assert_eq!((found.get(x), found.get_bool(b)), (Some(2), Some(true)));
+	assert_eq!(
+		(found.get_i128(x), found.get_bool(b)),
+		(Some(2), Some(true))
+	);
 
 	let not_b = lia.not(holds)?;
 	let positive = lia.compare(x, Cmp::Gt, 0)?;
@@ -2821,10 +2950,16 @@ fn bool_ites() -> Result<(), Error> {
 
 	for nested in [first, second] {
 		let taken = lia.and([nested, holds])?;
-		assert_eq!(model(lia.check(taken, &Options::new())?).get(x), Some(1));
+		assert_eq!(
+			model(lia.check(taken, &Options::new())?).get_i128(x),
+			Some(1)
+		);
 
 		let skipped = lia.and([nested, not_b])?;
-		assert_eq!(model(lia.check(skipped, &Options::new())?).get(x), Some(3));
+		assert_eq!(
+			model(lia.check(skipped, &Options::new())?).get_i128(x),
+			Some(3)
+		);
 
 		let middle = lia.and([nested, two])?;
 		assert_eq!(lia.check(middle, &Options::new())?, Answer::Unsat);
@@ -2855,7 +2990,7 @@ fn bool_tapes() -> Result<(), Error> {
 	let all = lia.and([if_not_b, if_b, positive])?;
 	let found = model(lia.check(all, &Options::new())?);
 	let expected = found
-		.get(x)
+		.get_i128(x)
 		.map(|value| (0..=value / 3).all(|y| (value - 3 * y) % 5 != 0));
 
 	assert_eq!(found.get_bool(b), expected);
@@ -2929,7 +3064,7 @@ fn two_valued_instances() -> Result<(), Error> {
 	let some = lia.compare(selected, Cmp::Ge, 1)?;
 	let claim = lia.and([block, some])?;
 	let found = model(lia.check(claim, &options)?);
-	let values: Vec<Option<i128>> = bs.iter().map(|&b| found.get(b)).collect();
+	let values: Vec<Option<i128>> = bs.iter().map(|&b| found.get_i128(b)).collect();
 	assert_eq!(values, [0, 0, 0, 0, 0, 1].map(Some), "{found}");
 
 	let last = lia.compare(bs[5], Cmp::Eq, 0)?;
@@ -2959,7 +3094,7 @@ fn splits() -> Result<(), Error> {
 		let third = lia.or([not_condition, above])?;
 		let all = lia.and([first, second, third])?;
 		let found = model(lia.check(all, &Options::new())?);
-		assert!(found.get(x).is_some_and(|value| value >= 3));
+		assert!(found.get_i128(x).is_some_and(|value| value >= 3));
 	}
 
 	Ok(())
@@ -2982,7 +3117,7 @@ fn implied_window() -> Result<(), Error> {
 	let both = lia.and([even, either])?;
 	let some_x = lia.exists([x], both)?;
 	let found = model(lia.check(some_x, &Options::new())?);
-	assert!(matches!(found.get(y), Some(0 | 1)), "{found}");
+	assert!(matches!(found.get_i128(y), Some(0 | 1)), "{found}");
 
 	Ok(())
 }
@@ -3014,7 +3149,7 @@ fn loose_bounds() -> Result<(), Error> {
 	conjuncts.push(lia.compare(x, Cmp::Ge, 1_i64 << 30)?);
 	let all = lia.and(conjuncts)?;
 	let found = model(lia.check(all, &options)?);
-	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(
 		x_value >= 1 << 30 && x_value <= 10 * y_value && 10 * y_value - x_value <= 9,
 		"{found}"
@@ -3183,7 +3318,7 @@ fn interchangeable() -> Result<(), Error> {
 	let found = model(lia.check(distinct, &Options::new())?);
 	let mut values: Vec<i128> = xs
 		.iter()
-		.map(|&x| found.get(x).expect("a free variable"))
+		.map(|&x| found.get_i128(x).expect("a free variable"))
 		.collect();
 
 	values.sort_unstable();
@@ -3203,7 +3338,7 @@ fn same_shapes() -> Result<(), Error> {
 	let y_apart = lia.compare(y, Cmp::Ne, 1)?;
 	let all = lia.and([x_low, y_high, x_apart, y_apart])?;
 	let found = model(lia.check(all, &Options::new())?);
-	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(x_value >= 2 && y_value <= 0, "{found}");
 
 	let above = lia.compare(x, Cmp::Gt, y)?;
@@ -3232,7 +3367,7 @@ fn early_parent() -> Result<(), Error> {
 	let other = lia.or([x_low, z_low])?;
 	let all = lia.and([z_high, opposite, either, other])?;
 	let found = model(lia.check(all, &Options::new())?);
-	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(x_value >= 1 && y_value == -x_value, "{found}");
 
 	Ok(())
@@ -3252,7 +3387,7 @@ fn swapped_binders() -> Result<(), Error> {
 	let every = lia.forall([x], either)?;
 	let both = lia.and([opposite, every])?;
 	let found = model(lia.check(both, &Options::new())?);
-	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	let [x_value, y_value] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(y_value >= 1 && x_value == -y_value, "{found}");
 
 	Ok(())
@@ -3856,7 +3991,7 @@ fn free_values(model: &Assignment, vars: &Vars) -> Point {
 		.ints
 		.iter_mut()
 		.zip(&vars.ints[..FREE])
-		.for_each(|(value, &var)| *value = model.get(var).unwrap_or(0));
+		.for_each(|(value, &var)| *value = int(model, var));
 
 	point
 		.bools

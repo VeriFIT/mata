@@ -78,10 +78,10 @@ impl Bound {
 
 impl Bounds {
 	/// The value of the variable, one that differs from its value in `values` by
-	/// a multiple of the step, or `None` if it does not fit 128 bits. It is the
-	/// least within the bounds, or the greatest without a lower bound.
-	pub(super) fn value(&self, values: &FxHashMap<Var, i128>) -> Option<i128> {
-		let start = BigInt::from(*values.get(&self.var).expect("a variable of the top block"));
+	/// a multiple of the step. It is the least within the bounds, or the
+	/// greatest without a lower bound.
+	pub(super) fn value(&self, values: &FxHashMap<Var, BigInt>) -> BigInt {
+		let start = values.get(&self.var).expect("a variable of the top block");
 		let step = BigInt::from(self.step);
 		let lowest = self
 			.lowers
@@ -95,13 +95,11 @@ impl Bounds {
 			.map(|bound| eval(&bound.rest, values).div_floor(&bound.coefficient.into()))
 			.min();
 
-		let value = match (lowest, highest) {
-			(Some(lowest), _) => (&start - &lowest).mod_floor(&step) + lowest,
-			(None, Some(highest)) => &highest - (&highest - &start).mod_floor(&step),
-			(None, None) => start,
-		};
-
-		i128::try_from(value).ok()
+		match (lowest, highest) {
+			(Some(lowest), _) => (start - &lowest).mod_floor(&step) + lowest,
+			(None, Some(highest)) => &highest - (&highest - start).mod_floor(&step),
+			(None, None) => start.clone(),
+		}
 	}
 }
 

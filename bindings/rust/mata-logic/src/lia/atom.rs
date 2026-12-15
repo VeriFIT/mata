@@ -44,6 +44,7 @@
 
 use std::array;
 use std::cmp::Reverse;
+use std::ops::Mul;
 
 use mata_lazy::{Automaton, Symbol};
 use num_bigint::BigInt;
@@ -350,9 +351,14 @@ impl Atom {
 
 	/// Whether the atom holds under `values`, or `None` if a variable has no
 	/// value.
-	pub(crate) fn eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
-		// Exact where the checked sum fails, on an overflow or a missing value.
-		self.checked_eval(&values)
+	pub(crate) fn eval<V: Copy>(&self, values: impl Fn(Var) -> Option<V>) -> Option<bool>
+	where
+		i128: TryFrom<V>,
+		BigInt: Mul<V, Output = BigInt>,
+	{
+		// Exact where the checked sum fails, on an overflow, a value beyond i128
+		// or a missing value.
+		self.checked_eval(|var| i128::try_from(values(var)?).ok())
 			.or_else(|| self.eval_exact(values))
 	}
 
@@ -376,7 +382,10 @@ impl Atom {
 	}
 
 	/// [`eval`](Atom::eval) in exact arithmetic, for a sum that leaves 128 bits.
-	fn eval_exact(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
+	fn eval_exact<V>(&self, values: impl Fn(Var) -> Option<V>) -> Option<bool>
+	where
+		BigInt: Mul<V, Output = BigInt>,
+	{
 		let difference = self
 			.terms
 			.iter()
