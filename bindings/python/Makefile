@@ -7,12 +7,14 @@ build-ext:
 build-ext-force:
 	python3 setup.py build_ext -fi -j$(jobs)
 
+# `-P` keeps the working directory off sys.path: the `build/` directory setuptools leaves here would otherwise
+#  shadow the `build` package.
 build-dist:
-	python3 setup.py sdist
+	python3 -P -m build --sdist
 
+# Builds with the tools `make init` installed, like `setup.py install` did, instead of an isolated environment.
 install:
-	python3 setup.py build_ext -fi
-	python3 setup.py install --force
+	pip3 install --no-build-isolation --force-reinstall .
 
 test:
 	python3 -m pytest --durations=5 --cov=./ --cov-report term-missing:skip-covered tests/
@@ -26,8 +28,7 @@ init:
 
 build-install: build-ext install
 
-pypi-release:
-	python3 setup.py sdist
+pypi-release: build-dist
 
 clean:
 	find . -type d \( -name "__pycache__" -o -name "*.egg-info" \) -exec rm -rf {} +
