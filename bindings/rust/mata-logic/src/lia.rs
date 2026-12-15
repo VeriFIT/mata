@@ -482,8 +482,8 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`Overflow`](Error::Overflow) if a term overflowed, or the atom's numbers
-	/// reach `2^126`.
+	/// [`NumberTooLarge`](Error::NumberTooLarge) if a term overflowed, or the
+	/// atom's numbers reach `2^126`.
 	pub fn compare(
 		&mut self,
 		lhs: impl Into<IntTerm>,
@@ -524,8 +524,8 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`Overflow`](Error::Overflow) if a term overflowed, or the modulus or the
-	/// atom's numbers reach `2^126`.
+	/// [`NumberTooLarge`](Error::NumberTooLarge) if a term overflowed, or the
+	/// modulus or the atom's numbers reach `2^126`.
 	pub fn congruent(
 		&mut self,
 		lhs: impl Into<IntTerm>,
@@ -546,13 +546,13 @@ impl Lia {
 
 		match modulus {
 			0 => self.atom(&difference, Relation::Eq),
-			1 if difference.0.is_none() => Err(Error::Overflow),
+			1 if difference.0.is_none() => Err(Error::NumberTooLarge),
 			1 => Ok(self.constant(true)),
 			_ => {
 				let modulus = i128::try_from(modulus)
 					.ok()
 					.and_then(Modulus::new)
-					.ok_or(Error::Overflow)?;
+					.ok_or(Error::NumberTooLarge)?;
 
 				self.atom(&difference, Relation::Cong(modulus))
 			}
@@ -580,10 +580,10 @@ impl Lia {
 	/// # Errors
 	///
 	/// [`DivisionByZero`](Error::DivisionByZero) if `divisor` is 0, and
-	/// [`Overflow`](Error::Overflow) if `dividend` overflowed, the result leaves
-	/// 128 bits, or the numbers of the definition of the division reach `2^126`
-	/// as in [`compare`](Lia::compare). A divisor of every coefficient of
-	/// `dividend` needs no definition.
+	/// [`NumberTooLarge`](Error::NumberTooLarge) if `dividend` overflowed, the
+	/// result leaves 128 bits, or the numbers of the definition of the division
+	/// reach `2^126` as in [`compare`](Lia::compare). A divisor of every
+	/// coefficient of `dividend` needs no definition.
 	pub fn rem_euclid(
 		&mut self,
 		dividend: impl Into<IntTerm>,
@@ -764,7 +764,7 @@ impl Lia {
 	}
 
 	fn division(&mut self, dividend: IntTerm, divisor: i128, part: Part) -> Result<IntTerm, Error> {
-		let dividend = dividend.0.ok_or(Error::Overflow)?;
+		let dividend = dividend.0.ok_or(Error::NumberTooLarge)?;
 		let term =
 			self.divisions
 				.term(&mut self.logic, &mut self.nodes, dividend, divisor, part)?;
@@ -777,7 +777,7 @@ impl Lia {
 			.0
 			.as_ref()
 			.and_then(|linear| self.nodes.atom(linear, relation))
-			.ok_or(Error::Overflow)?;
+			.ok_or(Error::NumberTooLarge)?;
 
 		Ok(self.wrap(node))
 	}

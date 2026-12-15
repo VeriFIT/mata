@@ -37,11 +37,12 @@ pub enum Error {
 	/// An expression of another [`Lia`](crate::lia::Lia).
 	#[error("the expression belongs to another LIA solver")]
 	ForeignExpr,
-	/// A term, atom or division whose numbers do not fit, such as an
-	/// [`IntTerm`](crate::lia::IntTerm) beyond 128 bits or a modulus from
-	/// `2^126` up.
-	#[error("a coefficient or constant overflows")]
-	Overflow,
+	/// A number too large for an atom or a division. It is an
+	/// [`IntTerm`](crate::lia::IntTerm) whose arithmetic left 128 bits, or a
+	/// constant, modulus, divisor or sum of absolute coefficients from `2^126`
+	/// up.
+	#[error("a number of an atom or division reaches 2^126")]
+	NumberTooLarge,
 	/// A division of a term by 0, such as
 	/// [`rem_euclid`](crate::lia::Lia::rem_euclid).
 	#[error("division by zero")]

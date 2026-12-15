@@ -490,16 +490,22 @@ fn errors() -> Result<(), Error> {
 	let x = lia.int("x");
 	assert_eq!(
 		lia.compare(x * i128::MAX * 2, Cmp::Le, 0),
-		Err(Error::Overflow)
+		Err(Error::NumberTooLarge)
 	);
-	assert_eq!(lia.compare(x, Cmp::Le, 1_i128 << 126), Err(Error::Overflow));
-	assert_eq!(lia.congruent(x, 0, u128::MAX), Err(Error::Overflow));
-	assert_eq!(lia.congruent(x * i128::MAX * 2, 0, 1), Err(Error::Overflow));
+	assert_eq!(
+		lia.compare(x, Cmp::Le, 1_i128 << 126),
+		Err(Error::NumberTooLarge)
+	);
+	assert_eq!(lia.congruent(x, 0, u128::MAX), Err(Error::NumberTooLarge));
+	assert_eq!(
+		lia.congruent(x * i128::MAX * 2, 0, 1),
+		Err(Error::NumberTooLarge)
+	);
 	assert_eq!(lia.rem_euclid(x, 0), Err(Error::DivisionByZero));
-	assert_eq!(lia.div_euclid(x, i128::MIN), Err(Error::Overflow));
+	assert_eq!(lia.div_euclid(x, i128::MIN), Err(Error::NumberTooLarge));
 	assert_eq!(
 		lia.div_euclid((1_i128 << 126) * x + 1, 3),
-		Err(Error::Overflow)
+		Err(Error::NumberTooLarge)
 	);
 
 	let mut other = Lia::new();
@@ -1042,7 +1048,7 @@ fn exact_division_bounds() -> Result<(), Error> {
 	let x = lia.int("x");
 	assert_eq!(
 		lia.div_euclid(x * i128::MIN, -1).err(),
-		Some(Error::Overflow)
+		Some(Error::NumberTooLarge)
 	);
 
 	let division = lia.div_euclid(3 * x + (i128::MIN + 1), 3)?;
@@ -1065,7 +1071,7 @@ fn exact_division_extremes() -> Result<(), Error> {
 		lia.div_euclid(x * i128::MIN + 5, i128::MIN)?,
 		IntTerm::from(x)
 	);
-	assert_eq!(lia.div_euclid(i128::MIN, -1), Err(Error::Overflow));
+	assert_eq!(lia.div_euclid(i128::MIN, -1), Err(Error::NumberTooLarge));
 
 	Ok(())
 }

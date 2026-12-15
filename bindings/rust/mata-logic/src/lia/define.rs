@@ -236,10 +236,10 @@ impl Divisions {
 			.values()
 			.all(|coefficient| coefficient.unsigned_abs() % divisor.unsigned_abs() == 0)
 		{
-			return exact(&dividend, divisor, part).ok_or(Error::Overflow);
+			return exact(&dividend, divisor, part).ok_or(Error::NumberTooLarge);
 		}
 
-		let size = divisor.checked_abs().ok_or(Error::Overflow)?;
+		let size = divisor.checked_abs().ok_or(Error::NumberTooLarge)?;
 		let key = (dividend, size);
 
 		let var = match self.by_dividend.get(&key) {
@@ -596,7 +596,9 @@ impl Divisions {
 			size: *size,
 			parts,
 		};
-		division.definition(nodes, parts).ok_or(Error::Overflow)?;
+		division
+			.definition(nodes, parts)
+			.ok_or(Error::NumberTooLarge)?;
 
 		let id = self.entries.push_and_get_key(division);
 		self.by_dividend.insert(key, id);
@@ -616,7 +618,9 @@ impl Divisions {
 		let var = logic.var(part.name());
 		let division = &self.entries[id];
 		let parts = division.parts.completed(var);
-		division.definition(nodes, parts).ok_or(Error::Overflow)?;
+		division
+			.definition(nodes, parts)
+			.ok_or(Error::NumberTooLarge)?;
 
 		self.entries[id].parts = parts;
 		self.by_var.insert(var, id);

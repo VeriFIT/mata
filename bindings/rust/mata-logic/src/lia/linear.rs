@@ -103,7 +103,8 @@ impl From<IntVar> for Var {
 /// terms, variables or constants.
 ///
 /// The coefficients are exact. A term whose arithmetic leaves 128 bits is
-/// overflowed, and comparing it is an [`Overflow`](crate::Error::Overflow) error.
+/// overflowed, and comparing it is a [`NumberTooLarge`](crate::Error::NumberTooLarge)
+/// error.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct IntTerm(pub(crate) Option<Linear>);
 
