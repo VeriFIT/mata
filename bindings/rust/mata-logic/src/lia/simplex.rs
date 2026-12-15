@@ -140,6 +140,11 @@ impl Simplex {
 		basic
 	}
 
+	/// The value of `col`, within the bounds after a feasible search.
+	pub(crate) fn value(&self, col: Col) -> Ratio<i128> {
+		self.columns[col].value
+	}
+
 	/// Opens a level of bounds.
 	pub(crate) fn push(&mut self) {
 		self.marks.push(self.trail.len());

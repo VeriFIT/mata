@@ -573,6 +573,7 @@ dependencies = [
 name = "mata-logic"
 version = "0.1.0"
 dependencies = [
+ "fastrand",
  "hashbrown",
  "itertools 0.15.0",
  "mata-lazy",

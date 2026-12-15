@@ -1,5 +1,6 @@
 //! Linear integer arithmetic, against known answers, brute force and enumeration.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -1209,6 +1210,92 @@ fn lp_linearize() -> Result<(), Error> {
 	let found = model(lia.check(all, &options)?);
 	let [x, y, z] = [x, y, z].map(|var| found.get(var).unwrap_or(0));
 	assert!(x <= z && z + 2 * y <= 10 && x + 2 * y == 5, "{found}");
+
+	Ok(())
+}
+
+#[test]
+fn dense_system() -> Result<(), Error> {
+	// The random system problem__003 of cvc5, whose automata take more states than
+	// the limit, holds a cube of edge 1.
+	let rows: [([i128; 10], i128); 20] = [
+		([0, 0, 25, 0, 36, 3, 2, -13, 34, 0], -4),
+		([8, 10, 27, 0, 18, 0, 36, 37, 0, -28], -39),
+		([-38, 22, -1, 6, 10, 0, 0, 7, 25, -29], -25),
+		([0, 3, 7, 0, -32, 2, 0, 3, -18, -24], -39),
+		([-13, 1, 0, -14, -27, -8, 16, 0, 0, 0], 6),
+		([23, -16, 0, -6, -36, -6, -31, 37, -37, 0], -15),
+		([-38, 37, 20, 13, 0, 0, -7, -23, -36, 37], -14),
+		([0, -26, 0, 0, 0, 31, 5, -42, 0, -38], 35),
+		([0, 24, 11, 6, -3, 29, 0, 0, 15, -39], -13),
+		([0, 16, 14, 0, -8, 28, 28, 0, -26, 30], -39),
+		([-28, -4, 60, -22, 8, 10, 0, 0, 0, -11], -24),
+		([-2, 0, 50, 23, 36, 26, 29, -37, 0, -10], 16),
+		([-26, 37, -31, 0, -13, 39, 0, 0, 0, -19], -12),
+		([29, -36, -8, 0, 0, 0, 5, 22, -38, 14], 10),
+		([-6, 1, 0, 14, -18, -3, 0, 6, 0, 0], -29),
+		([0, 49, 0, 11, 3, 0, 37, 0, 0, -17], -37),
+		([-66, 0, 36, -25, 7, 43, -12, -37, 0, -11], -33),
+		([-38, 19, 32, 0, -23, -32, 33, 0, 34, 0], -9),
+		([0, 0, 0, -46, 16, 62, 30, 0, 0, -21], -9),
+		([0, -35, 0, -14, 0, -28, -25, 0, 29, -11], 35),
+	];
+
+	let mut lia = Lia::new();
+	let vars: Vec<IntVar> = (0..10).map(|index| lia.int(format!("x{index}"))).collect();
+	let mut atoms = Vec::new();
+
+	for (coefficients, constant) in rows {
+		let sum = izip!(&coefficients, &vars).fold(IntTerm::from(0), |sum, (&a, &x)| sum + a * x);
+		atoms.push(lia.compare(sum, Cmp::Le, constant)?);
+	}
+
+	let all = lia.and(atoms)?;
+	let found = model(lia.check(all, &Options::new().max_states(1))?);
+	let values: Vec<i128> = vars
+		.iter()
+		.map(|&x| found.get(x).expect("a free variable"))
+		.collect();
+
+	for (coefficients, constant) in rows {
+		let sum: i128 = izip!(&coefficients, &values).map(|(a, x)| a * x).sum();
+		assert!(sum <= constant, "{found}");
+	}
+
+	Ok(())
+}
+
+#[test]
+fn distinct_digits() -> Result<(), Error> {
+	// Five distinct digits below 5 with `d0 + 2 d1 = d2 + 7`, whose automata take
+	// more states than the limit and whose cube point repeats a digit.
+	let mut lia = Lia::new();
+	let digits: Vec<IntVar> = (0..5).map(|index| lia.int(format!("d{index}"))).collect();
+	let mut atoms = Vec::new();
+
+	for &d in &digits {
+		atoms.push(lia.compare(d, Cmp::Ge, 0)?);
+		atoms.push(lia.compare(d, Cmp::Le, 4)?);
+	}
+
+	for (index, &d) in digits.iter().enumerate() {
+		for &e in &digits[index + 1..] {
+			atoms.push(lia.compare(d - e, Cmp::Ne, 0)?);
+		}
+	}
+
+	atoms.push(lia.compare(digits[0] + 2 * digits[1] - digits[2], Cmp::Eq, 7)?);
+
+	let all = lia.and(atoms)?;
+	let found = model(lia.check(all, &Options::new().max_states(1))?);
+	let values: Vec<i128> = digits
+		.iter()
+		.map(|&d| found.get(d).expect("a free variable"))
+		.collect();
+
+	assert!(values.iter().all(|value| (0..5).contains(value)), "{found}");
+	assert_eq!(values.iter().collect::<BTreeSet<_>>().len(), 5, "{found}");
+	assert_eq!(values[0] + 2 * values[1] - values[2], 7, "{found}");
 
 	Ok(())
 }

@@ -18,6 +18,7 @@ use std::time::Duration;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Options {
 	lazy: mata_lazy::Options,
+	length_limited: bool,
 }
 
 impl Options {
@@ -56,6 +57,8 @@ impl Options {
 	#[must_use]
 	pub fn max_length(mut self, steps: usize) -> Options {
 		self.lazy = self.lazy.max_length(steps);
+		self.length_limited = true;
+
 		self
 	}
 
@@ -80,5 +83,10 @@ impl Options {
 	/// The engine options.
 	pub(crate) fn lazy(&self) -> &mata_lazy::Options {
 		&self.lazy
+	}
+
+	/// Whether a query searches only words up to a length.
+	pub(crate) fn is_length_limited(&self) -> bool {
+		self.length_limited
 	}
 }

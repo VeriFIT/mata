@@ -101,7 +101,8 @@
 //! lazy(G):                          CEGAR over the quantified conjuncts
 //!   J = the quantifier-free conjuncts of G, I = []
 //!   loop
-//!     m = a model of J + I (by search if propositional), or return unsat
+//!     m = a model of J + I (by search if propositional, or by the unit cube
+//!         test or local search if either finds one), or return unsat
 //!     for each c in G - J false at m:
 //!       c reads only Bools and Ints that J confines to two values, and an
 //!       instance is found: I = I + [instance]
@@ -129,6 +130,14 @@
 //! - The instance of `c` at `m` is `c` with the variables of each universal
 //!   block that `c` is false through at a counterexample (a query of its own).
 //!   It is quantifier-free, implied by `c`, and false at `m`.
+//! - The unit cube test (Bromberger and Weidenbach, IJCAR 2016) rounds a point
+//!   of the inequalities of a quantifier-free query, each tightened so that
+//!   rounding keeps it, and returns it if every conjunct holds there.
+//! - Local search with critical moves (Cai et al., CAV 2022) moves one variable
+//!   at a time so that an atom of a false conjunct flips, and returns the point
+//!   once every conjunct holds. All the searches of a check share one budget of
+//!   evaluated nodes.
+//! - Both are skipped under a [length limit](Options::max_length).
 //! - A query searches a [shortest](mata_lazy::Options::shortest) witness, so
 //!   the fewest bits, with no [antichain](mata_lazy::Options::antichain) and its
 //!   own [plan](mata_lazy::Options::plan), the
@@ -152,12 +161,14 @@
 
 mod atom;
 mod build;
+mod cube;
 mod define;
 mod expr;
 mod linear;
 mod simplex;
 mod simplify;
 mod symmetry;
+mod walk;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -366,6 +377,8 @@ pub struct Lia {
 	nodes: Nodes,
 	props: Props,
 	divisions: Divisions,
+	/// The nodes the local searches of this check may still evaluate.
+	walk_budget: usize,
 }
 
 impl Default for Lia {
@@ -386,6 +399,7 @@ impl Lia {
 			nodes: Nodes::default(),
 			props: Props::default(),
 			divisions: Divisions::default(),
+			walk_budget: 0,
 		}
 	}
 
@@ -763,6 +777,8 @@ impl Lia {
 
 	/// The answer for `node`, with the limits as [`Unknown`](Answer::Unknown).
 	fn answer(&mut self, node: NodeId, options: &Options) -> Result<Answer, Error> {
+		self.walk_budget = walk::BUDGET;
+
 		match self.solve(node, options) {
 			Err(Error::Lazy(mata_lazy::Error::TimeLimit { .. })) => {
 				Ok(Answer::Unknown(Reason::TimeLimit))
@@ -1142,6 +1158,17 @@ impl Lia {
 			}
 
 			return Ok(found);
+		}
+
+		// The unit cube test and local search spare the automata, but their
+		// models may be longer than a length limit allows.
+		if !options.is_length_limited() {
+			let found = cube::model(&self.nodes, query)
+				.or_else(|| walk::model(&self.nodes, query, &mut self.walk_budget));
+
+			if found.is_some() {
+				return Ok(found);
+			}
 		}
 
 		let Some(model) = self.query(query, options)? else {
