@@ -239,7 +239,9 @@ impl Simplifier<'_> {
 			&mut Memo::default(),
 		);
 
-		if self.nodes.size(&conjuncts) > self.nodes.size(&block.conjuncts) {
+		if conjuncts != block.conjuncts
+			&& self.nodes.size(&conjuncts) > self.nodes.size(&block.conjuncts)
+		{
 			let mut joined = Memo {
 				joined: true,
 				..Memo::default()
