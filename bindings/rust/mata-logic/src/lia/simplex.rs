@@ -5,11 +5,23 @@
 //!
 //! An overflow stops an operation halfway and leaves the values broken, so after
 //! one the simplex must not be asked again.
+//!
+//! The tableau computes in i64 while its numbers fit, where the same steps give
+//! the same values as in i128. After an overflow in i64 it replays the
+//! operations so far in i128 and goes on there.
 
 use itertools::{EitherOrBoth, Itertools};
+use num_integer::Integer;
 use num_rational::Ratio;
-use num_traits::{CheckedAdd, CheckedDiv, CheckedMul, CheckedSub, Signed, Zero};
+use num_traits::{
+	CheckedAdd, CheckedDiv, CheckedMul, CheckedNeg, CheckedSub, One, PrimInt, Signed, Zero,
+};
 use typed_index_collections::TiVec;
+
+/// The integers of a tableau.
+trait Int: PrimInt + Signed + Integer + CheckedNeg + Into<i128> {}
+
+impl<T: PrimInt + Signed + Integer + CheckedNeg + Into<i128>> Int for T {}
 
 /// A column of the tableau.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -44,45 +56,205 @@ impl From<Overflow> for GaveUp {
 	}
 }
 
-#[derive(Default)]
-struct Column {
-	lower: Option<i128>,
-	upper: Option<i128>,
-	value: Ratio<i128>,
+struct Column<T> {
+	lower: Option<T>,
+	upper: Option<T>,
+	value: Ratio<T>,
 	/// The row it is basic in.
 	row: Option<usize>,
 }
 
-struct Row {
+struct Row<T> {
 	basic: Col,
 	/// Nonbasic columns, ascending, no zero coefficient.
-	terms: Vec<(Col, Ratio<i128>)>,
+	terms: Vec<(Col, Ratio<T>)>,
 }
 
 /// How far the entering column of an optimization step moves.
 #[derive(Clone, Copy)]
-struct Step {
-	length: Ratio<i128>,
-	stop: Stop,
+struct Step<T> {
+	length: Ratio<T>,
+	stop: Stop<T>,
 }
 
 /// The bound that stops the entering column.
 #[derive(Clone, Copy)]
-enum Stop {
+enum Stop<T> {
 	/// Its own.
 	Own,
 	/// The one of the basic column of `row`, where the entering column has the
 	/// coefficient `b`.
-	Row { row: usize, b: Ratio<i128> },
+	Row { row: usize, b: Ratio<T> },
 }
 
 /// A bound as it was before a level changed it.
-enum Undo {
-	Lower(Col, Option<i128>),
-	Upper(Col, Option<i128>),
+enum Undo<T> {
+	Lower(Col, Option<T>),
+	Upper(Col, Option<T>),
 }
 
-impl Column {
+/// An operation on the simplex, kept to replay it in i128.
+enum Op {
+	Column,
+	Define(Vec<(Col, i128)>),
+	Push,
+	Pop,
+	Bounds(Col, Option<i128>, Option<i128>),
+	Feasible(u64),
+	Optimize(Col, bool, u64),
+}
+
+/// The simplex, in i64 until an operation overflows there.
+pub(crate) struct Simplex {
+	tableau: Width,
+}
+
+enum Width {
+	/// The tableau and the operations that built it.
+	Narrow(Tableau<i64>, Vec<Op>),
+	Wide(Tableau<i128>),
+}
+
+impl Default for Simplex {
+	fn default() -> Simplex {
+		Simplex {
+			tableau: Width::Narrow(Tableau::default(), Vec::new()),
+		}
+	}
+}
+
+impl Simplex {
+	pub(crate) fn column(&mut self) -> Col {
+		match &mut self.tableau {
+			Width::Narrow(tableau, ops) => {
+				ops.push(Op::Column);
+				tableau.column()
+			}
+			Width::Wide(tableau) => tableau.column(),
+		}
+	}
+
+	/// A column defined as `sum a_j * x_j` over columns that are not basic yet,
+	/// before any bound is set.
+	pub(crate) fn define(&mut self, terms: impl IntoIterator<Item = (Col, i128)>) -> Col {
+		let terms: Vec<(Col, i128)> = terms.into_iter().collect();
+		let defined = self.run(
+			Op::Define(terms.clone()),
+			|tableau| Ok(tableau.define(terms.iter().copied())?),
+			|tableau| Ok(tableau.define(terms.iter().copied())?),
+		);
+
+		defined.expect("i128 coefficients fit i128")
+	}
+
+	/// The value of `col`, within the bounds after a feasible search.
+	pub(crate) fn value(&self, col: Col) -> Ratio<i128> {
+		match &self.tableau {
+			Width::Narrow(tableau, _) => widen(tableau.value(col)),
+			Width::Wide(tableau) => tableau.value(col),
+		}
+	}
+
+	/// Opens a level of bounds.
+	pub(crate) fn push(&mut self) {
+		match &mut self.tableau {
+			Width::Narrow(tableau, ops) => {
+				ops.push(Op::Push);
+				tableau.push();
+			}
+			Width::Wide(tableau) => tableau.push(),
+		}
+	}
+
+	/// Undoes the bounds of the last level.
+	pub(crate) fn pop(&mut self) {
+		match &mut self.tableau {
+			Width::Narrow(tableau, ops) => {
+				ops.push(Op::Pop);
+				tableau.pop();
+			}
+			Width::Wide(tableau) => tableau.pop(),
+		}
+	}
+
+	/// Sets `low <= col <= high`, or returns false if that crosses a bound of
+	/// `col`.
+	pub(crate) fn assert_bounds(
+		&mut self,
+		col: Col,
+		low: Option<i128>,
+		high: Option<i128>,
+	) -> Result<bool, Overflow> {
+		let asserted = self.run(
+			Op::Bounds(col, low, high),
+			|tableau| Ok(tableau.assert_bounds(col, low, high)?),
+			|tableau| Ok(tableau.assert_bounds(col, low, high)?),
+		);
+
+		asserted.map_err(|_| Overflow)
+	}
+
+	/// Whether values within all bounds exist, which it then moves the columns
+	/// to. Gives up after `max_pivots` pivots.
+	pub(crate) fn is_feasible(&mut self, max_pivots: u64) -> Result<bool, GaveUp> {
+		self.run(
+			Op::Feasible(max_pivots),
+			|tableau| tableau.is_feasible(max_pivots),
+			|tableau| tableau.is_feasible(max_pivots),
+		)
+	}
+
+	/// The largest value of `col` (the least if not `up`) within the bounds,
+	/// starting from values within them, or `None` if it is unbounded. Gives up
+	/// after `max_pivots` pivots. The values then reach it.
+	pub(crate) fn optimize(
+		&mut self,
+		col: Col,
+		up: bool,
+		max_pivots: u64,
+	) -> Result<Option<Ratio<i128>>, GaveUp> {
+		self.run(
+			Op::Optimize(col, up, max_pivots),
+			|tableau| Ok(tableau.optimize(col, up, max_pivots)?.map(widen)),
+			|tableau| tableau.optimize(col, up, max_pivots),
+		)
+	}
+
+	/// The answer of `narrow` in i64, or if that overflows, of `wide` in i128
+	/// after the operations so far.
+	fn run<R>(
+		&mut self,
+		op: Op,
+		narrow: impl FnOnce(&mut Tableau<i64>) -> Result<R, GaveUp>,
+		wide: impl FnOnce(&mut Tableau<i128>) -> Result<R, GaveUp>,
+	) -> Result<R, GaveUp> {
+		if let Width::Narrow(tableau, ops) = &mut self.tableau {
+			match narrow(tableau) {
+				Err(GaveUp::Overflow) => {}
+				answer => {
+					ops.push(op);
+					return answer;
+				}
+			}
+
+			let replayed = Tableau::replayed(ops);
+			self.tableau = Width::Wide(replayed);
+		}
+
+		let Width::Wide(tableau) = &mut self.tableau else {
+			unreachable!("widened above");
+		};
+
+		wide(tableau)
+	}
+}
+
+/// `value` in i128.
+fn widen(value: Ratio<i64>) -> Ratio<i128> {
+	Ratio::new_raw((*value.numer()).into(), (*value.denom()).into())
+}
+
+impl<T: Int> Column<T> {
 	/// Whether the column is below its upper bound, above its lower one if not
 	/// `up`.
 	fn is_movable(&self, up: bool) -> bool {
@@ -97,7 +269,7 @@ impl Column {
 
 	/// How far the column can move up within its bounds, down if not `up`, or
 	/// `None` if as far as it likes.
-	fn room(&self, up: bool) -> Result<Option<Ratio<i128>>, Overflow> {
+	fn room(&self, up: bool) -> Result<Option<Ratio<T>>, Overflow> {
 		let room = if up {
 			self.upper
 				.map(|upper| Ratio::from(upper).checked_sub(&self.value))
@@ -112,29 +284,73 @@ impl Column {
 
 /// The tableau, its bounds and their history.
 #[derive(Default)]
-pub(crate) struct Simplex {
-	columns: TiVec<Col, Column>,
-	rows: Vec<Row>,
-	trail: Vec<Undo>,
+struct Tableau<T> {
+	columns: TiVec<Col, Column<T>>,
+	rows: Vec<Row<T>>,
+	trail: Vec<Undo<T>>,
 	marks: Vec<usize>,
 	/// Whether a bound changed since the last feasible search.
 	dirty: bool,
 	pivots: u64,
 }
 
-impl Simplex {
-	pub(crate) fn column(&mut self) -> Col {
-		self.columns.push_and_get_key(Column::default())
+impl Tableau<i128> {
+	/// The tableau after `ops`, which fit i64 and so give the same in i128.
+	fn replayed(ops: &[Op]) -> Tableau<i128> {
+		let mut tableau = Tableau::default();
+
+		for op in ops {
+			if tableau.apply(op) == Err(GaveUp::Overflow) {
+				unreachable!("an operation that fits i64 fits i128");
+			}
+		}
+
+		tableau
+	}
+}
+
+impl<T: Int> Tableau<T> {
+	/// Applies `op`, its answer dropped.
+	fn apply(&mut self, op: &Op) -> Result<(), GaveUp> {
+		match *op {
+			Op::Column => {
+				self.column();
+			}
+			Op::Define(ref terms) => {
+				self.define(terms.iter().copied())?;
+			}
+			Op::Push => self.push(),
+			Op::Pop => self.pop(),
+			Op::Bounds(col, low, high) => {
+				self.assert_bounds(col, low, high)?;
+			}
+			Op::Feasible(max_pivots) => {
+				self.is_feasible(max_pivots)?;
+			}
+			Op::Optimize(col, up, max_pivots) => {
+				self.optimize(col, up, max_pivots)?;
+			}
+		}
+
+		Ok(())
 	}
 
-	/// A column defined as `sum a_j * x_j` over columns that are not basic yet,
-	/// before any bound is set.
-	pub(crate) fn define(&mut self, terms: impl IntoIterator<Item = (Col, i128)>) -> Col {
-		let basic = self.column();
-		let mut terms: Vec<(Col, Ratio<i128>)> = terms
+	fn column(&mut self) -> Col {
+		self.columns.push_and_get_key(Column {
+			lower: None,
+			upper: None,
+			value: Ratio::zero(),
+			row: None,
+		})
+	}
+
+	fn define(&mut self, terms: impl IntoIterator<Item = (Col, i128)>) -> Result<Col, Overflow> {
+		let mut terms: Vec<(Col, Ratio<T>)> = terms
 			.into_iter()
-			.map(|(col, a)| (col, Ratio::from(a)))
-			.collect();
+			.map(|(col, a)| Ok((col, Ratio::from(narrow::<T>(a)?))))
+			.collect::<Result<_, Overflow>>()?;
+
+		let basic = self.column();
 
 		terms.sort_unstable_by_key(|&(col, _)| col);
 		debug_assert!(
@@ -146,21 +362,18 @@ impl Simplex {
 		self.columns[basic].row = Some(self.rows.len());
 		self.rows.push(Row { basic, terms });
 
-		basic
+		Ok(basic)
 	}
 
-	/// The value of `col`, within the bounds after a feasible search.
-	pub(crate) fn value(&self, col: Col) -> Ratio<i128> {
+	fn value(&self, col: Col) -> Ratio<T> {
 		self.columns[col].value
 	}
 
-	/// Opens a level of bounds.
-	pub(crate) fn push(&mut self) {
+	fn push(&mut self) {
 		self.marks.push(self.trail.len());
 	}
 
-	/// Undoes the bounds of the last level.
-	pub(crate) fn pop(&mut self) {
+	fn pop(&mut self) {
 		let mark = self.marks.pop().expect("an open level");
 
 		for undo in self.trail.drain(mark..).rev() {
@@ -171,9 +384,7 @@ impl Simplex {
 		}
 	}
 
-	/// Sets `low <= col <= high`, or returns false if that crosses a bound of
-	/// `col`.
-	pub(crate) fn assert_bounds(
+	fn assert_bounds(
 		&mut self,
 		col: Col,
 		low: Option<i128>,
@@ -197,6 +408,7 @@ impl Simplex {
 	/// Sets `col <= value`, or returns false if the lower bound of `col` is above
 	/// `value`.
 	fn assert_upper(&mut self, col: Col, value: i128) -> Result<bool, Overflow> {
+		let value: T = narrow(value)?;
 		let column = &self.columns[col];
 		if column.upper.is_some_and(|upper| upper <= value) {
 			return Ok(true);
@@ -221,6 +433,7 @@ impl Simplex {
 	/// Sets `col >= value`, or returns false if the upper bound of `col` is below
 	/// `value`.
 	fn assert_lower(&mut self, col: Col, value: i128) -> Result<bool, Overflow> {
+		let value: T = narrow(value)?;
 		let column = &self.columns[col];
 		if column.lower.is_some_and(|lower| lower >= value) {
 			return Ok(true);
@@ -243,7 +456,7 @@ impl Simplex {
 	}
 
 	/// Moves the nonbasic `col` to `value`, and the basic columns with it.
-	fn update(&mut self, col: Col, value: Ratio<i128>) -> Result<(), Overflow> {
+	fn update(&mut self, col: Col, value: Ratio<T>) -> Result<(), Overflow> {
 		let delta = value
 			.checked_sub(&self.columns[col].value)
 			.ok_or(Overflow)?;
@@ -263,9 +476,7 @@ impl Simplex {
 		Ok(())
 	}
 
-	/// Whether values within all bounds exist, which it then moves the columns
-	/// to. Gives up after `max_pivots` pivots.
-	pub(crate) fn is_feasible(&mut self, max_pivots: u64) -> Result<bool, GaveUp> {
+	fn is_feasible(&mut self, max_pivots: u64) -> Result<bool, GaveUp> {
 		if !self.dirty {
 			return Ok(true);
 		}
@@ -313,15 +524,12 @@ impl Simplex {
 		}
 	}
 
-	/// The largest value of `col` (the least if not `up`) within the bounds,
-	/// starting from values within them, or `None` if it is unbounded. Gives up
-	/// after `max_pivots` pivots. The values then reach it.
-	pub(crate) fn optimize(
+	fn optimize(
 		&mut self,
 		col: Col,
 		up: bool,
 		max_pivots: u64,
-	) -> Result<Option<Ratio<i128>>, GaveUp> {
+	) -> Result<Option<Ratio<T>>, GaveUp> {
 		let limit = self.pivots + max_pivots;
 
 		loop {
@@ -425,13 +633,13 @@ impl Simplex {
 		&mut self,
 		row: usize,
 		entering: Col,
-		a: Ratio<i128>,
-		target: Ratio<i128>,
+		a: Ratio<T>,
+		target: Ratio<T>,
 	) -> Result<(), Overflow> {
 		self.pivots += 1;
 
 		let basic = self.rows[row].basic;
-		let inverse = Ratio::ONE.checked_div(&a).ok_or(Overflow)?;
+		let inverse = Ratio::one().checked_div(&a).ok_or(Overflow)?;
 		let theta = target
 			.checked_sub(&self.columns[basic].value)
 			.and_then(|delta| delta.checked_mul(&inverse))
@@ -488,14 +696,19 @@ impl Simplex {
 	}
 }
 
-/// `-value`, or `None` if the numerator is the least `i128`, as num-rational
-/// has no checked negation. Negating keeps the ratio reduced.
-fn checked_neg(value: Ratio<i128>) -> Option<Ratio<i128>> {
+/// `value` in `T`.
+fn narrow<T: Int>(value: i128) -> Result<T, Overflow> {
+	T::from(value).ok_or(Overflow)
+}
+
+/// `-value`, or `None` if the numerator is the least `T`, as num-rational has
+/// no checked negation. Negating keeps the ratio reduced.
+fn checked_neg<T: Int>(value: Ratio<T>) -> Option<Ratio<T>> {
 	let numer = value.numer().checked_neg()?;
 	Some(Ratio::new_raw(numer, *value.denom()))
 }
 
-fn coefficient(terms: &[(Col, Ratio<i128>)], col: Col) -> Option<Ratio<i128>> {
+fn coefficient<T: Int>(terms: &[(Col, Ratio<T>)], col: Col) -> Option<Ratio<T>> {
 	terms
 		.binary_search_by_key(&col, |&(own, _)| own)
 		.ok()
@@ -503,12 +716,12 @@ fn coefficient(terms: &[(Col, Ratio<i128>)], col: Col) -> Option<Ratio<i128>> {
 }
 
 /// `terms` with `col`, of coefficient `b`, replaced by `b * by`.
-fn combine(
-	terms: &[(Col, Ratio<i128>)],
+fn combine<T: Int>(
+	terms: &[(Col, Ratio<T>)],
 	col: Col,
-	b: Ratio<i128>,
-	by: &[(Col, Ratio<i128>)],
-) -> Result<Vec<(Col, Ratio<i128>)>, Overflow> {
+	b: Ratio<T>,
+	by: &[(Col, Ratio<T>)],
+) -> Result<Vec<(Col, Ratio<T>)>, Overflow> {
 	let mut merged = Vec::with_capacity(terms.len() + by.len());
 	let others = terms.iter().filter(|&&(own, _)| own != col);
 
@@ -542,19 +755,19 @@ mod tests {
 		let sum = simplex.define([(x, 1), (y, 1)]);
 		let difference = simplex.define([(x, 1), (y, -1)]);
 
-		assert!(simplex.assert_lower(sum, 4)?);
-		assert!(simplex.assert_upper(difference, 0)?);
-		assert!(simplex.assert_upper(x, 1)?);
+		assert!(simplex.assert_bounds(sum, Some(4), None)?);
+		assert!(simplex.assert_bounds(difference, None, Some(0))?);
+		assert!(simplex.assert_bounds(x, None, Some(1))?);
 		assert!(simplex.is_feasible(100)?);
 
 		simplex.push();
-		assert!(simplex.assert_upper(y, 2)?);
+		assert!(simplex.assert_bounds(y, None, Some(2))?);
 		assert!(!simplex.is_feasible(100)?);
 		simplex.pop();
 		assert!(simplex.is_feasible(100)?);
 
 		simplex.push();
-		assert!(!simplex.assert_lower(x, 2)?);
+		assert!(!simplex.assert_bounds(x, Some(2), None)?);
 		simplex.pop();
 
 		assert_eq!(simplex.optimize(y, false, 100)?, Some(Ratio::from(3)));
@@ -573,11 +786,11 @@ mod tests {
 		let second = simplex.define([(x, 1), (y, -1)]);
 		let sum = simplex.define([(x, 1), (y, 1)]);
 
-		assert!(simplex.assert_upper(first, 7)?);
-		assert!(simplex.assert_upper(second, 1)?);
-		assert!(simplex.assert_lower(x, 0)?);
-		assert!(simplex.assert_lower(y, 0)?);
-		assert!(simplex.assert_upper(y, 5)?);
+		assert!(simplex.assert_bounds(first, None, Some(7))?);
+		assert!(simplex.assert_bounds(second, None, Some(1))?);
+		assert!(simplex.assert_bounds(x, Some(0), None)?);
+		assert!(simplex.assert_bounds(y, Some(0), None)?);
+		assert!(simplex.assert_bounds(y, None, Some(5))?);
 		assert!(simplex.is_feasible(100)?);
 
 		assert_eq!(simplex.optimize(y, true, 100)?, Some(Ratio::from(5)));
@@ -596,7 +809,7 @@ mod tests {
 		let x = simplex.column();
 		let scaled = simplex.define([(x, i128::MAX)]);
 
-		assert!(simplex.assert_upper(x, 2)?);
+		assert!(simplex.assert_bounds(x, None, Some(2))?);
 		assert!(simplex.is_feasible(100)?);
 		assert_eq!(simplex.optimize(scaled, true, 100), Err(GaveUp::Overflow));
 
