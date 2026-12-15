@@ -1,5 +1,10 @@
 var NAVTREEINDEX25 =
 {
+"script-language.html#one-call-per-application":[8,8,2],
+"script-language.html#open-questions":[8,17],
+"script-language.html#operations":[8,8],
+"script-language.html#optimizer":[8,12],
+"script-language.html#options":[8,11],
 "script-language.html#other-namespaces":[8,8,8],
 "script-language.html#pipelines":[8,5,1],
 "script-language.html#plans-and-policies":[8,8,6,0],
@@ -244,10 +249,5 @@ var NAVTREEINDEX25 =
 "structmata_1_1Transition.html#a86b1fd052877425f029f5528edab94d1":[12,0,0,28,6],
 "structmata_1_1Transition.html#a86b1fd052877425f029f5528edab94d1":[14,0,0,28,6],
 "structmata_1_1Transition.html#a8e76c5f9192d5bd73b0cc4b371f8f72e":[12,0,0,28,5],
-"structmata_1_1Transition.html#a8e76c5f9192d5bd73b0cc4b371f8f72e":[14,0,0,28,5],
-"structmata_1_1Transition.html#aac993ecccd3d88aafefb6b8e3caa1dee":[12,0,0,28,4],
-"structmata_1_1Transition.html#aac993ecccd3d88aafefb6b8e3caa1dee":[14,0,0,28,4],
-"structmata_1_1Transition.html#abba663c0e18a3163ca3bd8bb086c8826":[12,0,0,28,0],
-"structmata_1_1Transition.html#abba663c0e18a3163ca3bd8bb086c8826":[14,0,0,28,0],
-"structmata_1_1Transition.html#accfd0350c397c4e57100e3e40f8d2c4e":[12,0,0,28,3]
+"structmata_1_1Transition.html#a8e76c5f9192d5bd73b0cc4b371f8f72e":[14,0,0,28,5]
 };

@@ -149,6 +149,15 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
+<tr class="memitem:a4a963fb5a9078e180da375eeedab904b" id="r_a4a963fb5a9078e180da375eeedab904b"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a4a963fb5a9078e180da375eeedab904b">ChainMinimization</a> { <br />
+&#160;&#160;<a class="el" href="#a4a963fb5a9078e180da375eeedab904ba6adf97f83acf6453d4a6a4b1070f3754">None</a>
+, <br />
+&#160;&#160;<a class="el" href="#a4a963fb5a9078e180da375eeedab904ba06b9281e396db002010bde1de57262eb">Auto</a>
+, <br />
+&#160;&#160;<a class="el" href="#a4a963fb5a9078e180da375eeedab904ba68eec46437c384d8dad18d5464ebc35c">Always</a>
+<br />
+ }</td></tr>
+<tr class="memdesc:a4a963fb5a9078e180da375eeedab904b"><td class="mdescLeft">&#160;</td><td class="mdescRight">How <code><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf" title="Compose tape 1 of each NFT in chain with tape 0 of its successor.">compose_chain()</a></code> treats the operands and the intermediate results before composing them.  <a href="#a4a963fb5a9078e180da375eeedab904b">More...</a><br /></td></tr>
 <tr class="memitem:a4a010f2382b9dad51fc143c081d2829b" id="r_a4a010f2382b9dad51fc143c081d2829b"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> : std::uint8_t { <br />
 &#160;&#160;<a class="el" href="#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>
 , <br />
@@ -184,6 +193,8 @@ Enumerations</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:ac338aab678e6e144ef45237c2dfa27cf" id="r_ac338aab678e6e144ef45237c2dfa27cf"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf">compose_chain</a> (std::span&lt; const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &gt; chain)</td></tr>
 <tr class="memdesc:ac338aab678e6e144ef45237c2dfa27cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compose tape 1 of each NFT in <code class="param">chain</code> with tape 0 of its successor.  <br /></td></tr>
+<tr class="memitem:ab3ba835d56bad916e10949685b1ca2c8" id="r_ab3ba835d56bad916e10949685b1ca2c8"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab3ba835d56bad916e10949685b1ca2c8">compose_chain</a> (std::span&lt; const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &gt; chain, <a class="el" href="#a4a963fb5a9078e180da375eeedab904b">ChainMinimization</a> minimization)</td></tr>
+<tr class="memdesc:ab3ba835d56bad916e10949685b1ca2c8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compose the chain as <code><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf" title="Compose tape 1 of each NFT in chain with tape 0 of its successor.">compose_chain(std::span&lt;const Nft&gt;)</a></code>, minimizing the operands and the intermediate results (not the final result) as <code class="param">minimization</code> says.  <br /></td></tr>
 <tr class="memitem:a07486ff089f26293fa98905125b08929" id="r_a07486ff089f26293fa98905125b08929"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#a07486ff089f26293fa98905125b08929">apply_chain</a> (std::span&lt; const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &gt; chain, const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &amp;input)</td></tr>
 <tr class="memdesc:a07486ff089f26293fa98905125b08929"><td class="mdescLeft">&#160;</td><td class="mdescRight">Return the trimmed one-tape NFT of outputs of <code class="param">chain</code> on <code class="param">input</code>.  <br /></td></tr>
 <tr class="memitem:a217f285accdf8a8d3d8cfe361e052286" id="r_a217f285accdf8a8d3d8cfe361e052286"><td class="memTemplParams" colspan="2">template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...&gt;&gt; </td></tr>
@@ -610,6 +621,39 @@ template&lt;typename... Ts&gt; </div>
 </div>
 </div>
 <a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
+<a id="a4a963fb5a9078e180da375eeedab904b" name="a4a963fb5a9078e180da375eeedab904b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4a963fb5a9078e180da375eeedab904b">&#9670;&#160;</a></span>ChainMinimization</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a4a963fb5a9078e180da375eeedab904b">ChainMinimization</a></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How <code><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf" title="Compose tape 1 of each NFT in chain with tape 0 of its successor.">compose_chain()</a></code> treats the operands and the intermediate results before composing them. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a4a963fb5a9078e180da375eeedab904ba6adf97f83acf6453d4a6a4b1070f3754" name="a4a963fb5a9078e180da375eeedab904ba6adf97f83acf6453d4a6a4b1070f3754"></a>None&#160;</td><td class="fielddoc"><p>Compose them as they are. Replace one by its minimal automaton when that is smaller and its subset construction stays small; give up early on one whose subset construction grows, so the overhead stays bounded. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a4a963fb5a9078e180da375eeedab904ba06b9281e396db002010bde1de57262eb" name="a4a963fb5a9078e180da375eeedab904ba06b9281e396db002010bde1de57262eb"></a>Auto&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a4a963fb5a9078e180da375eeedab904ba68eec46437c384d8dad18d5464ebc35c" name="a4a963fb5a9078e180da375eeedab904ba68eec46437c384d8dad18d5464ebc35c"></a>Always&#160;</td><td class="fielddoc"><p>Replace each by its minimal automaton, which can blow up exponentially. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="chain_8hh_source.html#l00028">28</a> of file <a class="el" href="chain_8hh_source.html">chain.hh</a>.</p>
+
+</div>
+</div>
 <a id="afdf43c73ef1a41781f6454aaa6e1878e" name="afdf43c73ef1a41781f6454aaa6e1878e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afdf43c73ef1a41781f6454aaa6e1878e">&#9670;&#160;</a></span>CompositionMode</h2>
 
@@ -1187,7 +1231,7 @@ template&lt;typename... Ts&gt; </div>
 </div>
 </div>
 <a id="ac338aab678e6e144ef45237c2dfa27cf" name="ac338aab678e6e144ef45237c2dfa27cf"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac338aab678e6e144ef45237c2dfa27cf">&#9670;&#160;</a></span>compose_chain()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#ac338aab678e6e144ef45237c2dfa27cf">&#9670;&#160;</a></span>compose_chain() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1206,6 +1250,36 @@ template&lt;typename... Ts&gt; </div>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
     <tr><td class="paramname">std::invalid_argument</td><td>If <code class="param">chain</code> is empty or any operand is not a well-formed two-tape NFT, contains <code>DONT_CARE</code>, or skips a tape (including on <code>EPSILON</code>). Single-tape <code>EPSILON</code> steps are allowed on either tape. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="ab3ba835d56bad916e10949685b1ca2c8" name="ab3ba835d56bad916e10949685b1ca2c8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab3ba835d56bad916e10949685b1ca2c8">&#9670;&#160;</a></span>compose_chain() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> compose_chain </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>chain</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a4a963fb5a9078e180da375eeedab904b">ChainMinimization</a></td>          <td class="paramname"><span class="paramname"><em>minimization</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Compose the chain as <code><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf" title="Compose tape 1 of each NFT in chain with tape 0 of its successor.">compose_chain(std::span&lt;const Nft&gt;)</a></code>, minimizing the operands and the intermediate results (not the final result) as <code class="param">minimization</code> says. </p>
+<p>A deterministic minimal operand keeps the composition from multiplying equivalent branches, which can make a long chain orders of magnitude faster.</p>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>Under the same conditions as <code><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf" title="Compose tape 1 of each NFT in chain with tape 0 of its successor.">compose_chain(std::span&lt;const Nft&gt;)</a></code>. </td></tr>
   </table>
   </dd>
 </dl>

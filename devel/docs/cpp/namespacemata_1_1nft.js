@@ -67,6 +67,11 @@ var namespacemata_1_1nft =
     [ "SymbolPost", "namespacemata_1_1nft.html#ae5f047e69e953c3ab2c86d4898791f1e", null ],
     [ "SynchronizedExistentialSymbolPostIterator", "namespacemata_1_1nft.html#a872aa4bbf4ec5f433d3c1bcde7cf15dc", null ],
     [ "Transition", "namespacemata_1_1nft.html#a6e7cd4f4e799e133120a74395518a48f", null ],
+    [ "ChainMinimization", "namespacemata_1_1nft.html#a4a963fb5a9078e180da375eeedab904b", [
+      [ "None", "namespacemata_1_1nft.html#a4a963fb5a9078e180da375eeedab904ba6adf97f83acf6453d4a6a4b1070f3754", null ],
+      [ "Auto", "namespacemata_1_1nft.html#a4a963fb5a9078e180da375eeedab904ba06b9281e396db002010bde1de57262eb", null ],
+      [ "Always", "namespacemata_1_1nft.html#a4a963fb5a9078e180da375eeedab904ba68eec46437c384d8dad18d5464ebc35c", null ]
+    ] ],
     [ "CompositionMode", "namespacemata_1_1nft.html#afdf43c73ef1a41781f6454aaa6e1878e", [
       [ "General", "namespacemata_1_1nft.html#afdf43c73ef1a41781f6454aaa6e1878ea0db377921f4ce762c62526131097968f", null ],
       [ "FastNoJump", "namespacemata_1_1nft.html#afdf43c73ef1a41781f6454aaa6e1878ea5506ac2b57f3c90e5822cf1c347d4f1b", null ],
@@ -93,6 +98,7 @@ var namespacemata_1_1nft =
     [ "compose", "namespacemata_1_1nft.html#a11d8a2cf754f373b1c5d49e97a0491bf", null ],
     [ "compose_alphabets", "namespacemata_1_1nft.html#ad3d6e5a520da0f00a578d61cf2d1dc9c", null ],
     [ "compose_chain", "namespacemata_1_1nft.html#ac338aab678e6e144ef45237c2dfa27cf", null ],
+    [ "compose_chain", "namespacemata_1_1nft.html#ab3ba835d56bad916e10949685b1ca2c8", null ],
     [ "concatenate", "namespacemata_1_1nft.html#a3d7c7a5c838c26e7b2423e87c10d83a5", null ],
     [ "concatenate", "namespacemata_1_1nft.html#ab8a378cdfdbad06bd529f92d861e2ac4", null ],
     [ "concatenate", "namespacemata_1_1nft.html#a5c4178afaa5db4de1ebde8c61cf4a485", null ],
