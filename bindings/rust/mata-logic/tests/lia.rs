@@ -613,6 +613,22 @@ fn divisor_multiples() -> Result<(), Error> {
 }
 
 #[test]
+fn multiples_overflow() -> Result<(), Error> {
+	// The definition of the quotient alone fits, with the remainder it reaches
+	// `2^126`, so `2q` keeps the quotient.
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let factor = (1_i128 << 126) - 3;
+	let quotient = lia.div_euclid(x * factor, 2)?;
+	let below = lia.compare(2 * quotient, Cmp::Le, y)?;
+	let found = model(lia.check(below, &Options::new())?);
+	let [x, y] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(2 * (x * factor).div_euclid(2) <= y, "{found}");
+
+	Ok(())
+}
+
+#[test]
 fn divisions_under_quantifiers() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");

@@ -350,23 +350,24 @@ impl Divisions {
 	}
 
 	/// `root` with `c*q` as `c/n * (t - r)` for each quotient `q = t div n` that
-	/// it reads only so, with `n` a power of two and `r = t mod n`. An atom that
-	/// would overflow keeps `q`.
+	/// it reads only so, with `n` a power of two and `r = t mod n`. A quotient
+	/// whose definition with `r` overflows, and an atom that would overflow, keep
+	/// `q`.
 	pub(crate) fn multiples(
 		&mut self,
 		logic: &mut Logic,
 		nodes: &mut Nodes,
 		root: NodeId,
-	) -> Result<NodeId, Error> {
+	) -> NodeId {
 		if !self.entries.iter().any(Division::is_replaceable) {
-			return Ok(root);
+			return root;
 		}
 
 		let order = nodes.post_order(root);
 		let quotients = self.only_multiples(nodes, &order);
 
 		if quotients.is_empty() {
-			return Ok(root);
+			return root;
 		}
 
 		// Each quotient as `(t - r) / n`.
@@ -376,7 +377,11 @@ impl Divisions {
 			let dividend = self.entries[id].dividend.clone();
 			let size = self.entries[id].size;
 
-			let remainder = self.term(logic, nodes, dividend.clone(), size, Part::Remainder)?;
+			let Ok(remainder) = self.term(logic, nodes, dividend.clone(), size, Part::Remainder)
+			else {
+				continue;
+			};
+
 			let difference = dividend
 				.checked_add_scaled(&remainder, -1)
 				.expect("the dividend does not read its remainder");
@@ -413,7 +418,7 @@ impl Divisions {
 			rewritten.insert(id, node);
 		}
 
-		Ok(rewritten[&root])
+		rewritten[&root]
 	}
 
 	/// The [replaceable](Division::is_replaceable) quotients that the atoms of

@@ -787,7 +787,7 @@ impl Lia {
 	fn placed(&mut self, node: NodeId) -> Result<NodeId, Error> {
 		let node = self
 			.divisions
-			.multiples(&mut self.logic, &mut self.nodes, node)?;
+			.multiples(&mut self.logic, &mut self.nodes, node);
 
 		let node = self.divisions.place(&mut self.nodes, node);
 
