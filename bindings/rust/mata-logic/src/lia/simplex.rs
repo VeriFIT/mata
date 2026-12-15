@@ -744,6 +744,10 @@ fn combine<T: Int>(
 
 #[cfg(test)]
 mod tests {
+	use rand::rngs::StdRng;
+	use rand::seq::IndexedRandom;
+	use rand::{RngExt, SeedableRng};
+
 	use super::*;
 
 	#[test]
@@ -813,5 +817,106 @@ mod tests {
 		assert_eq!(simplex.optimize(scaled, true, 100), Err(GaveUp::Overflow));
 
 		Ok(())
+	}
+
+	/// A number below `2^bits` in magnitude.
+	fn number(rng: &mut StdRng, bits: u32) -> i128 {
+		let magnitude = rng.random_range(0..1_i128 << bits);
+
+		if rng.random_bool(0.5) {
+			-magnitude
+		} else {
+			magnitude
+		}
+	}
+
+	/// Runs that widen in the middle of a search answer as a tableau in i128.
+	#[test]
+	fn widening() {
+		let mut rng = StdRng::seed_from_u64(1);
+
+		for _ in 0..300 {
+			let mut simplex = Simplex::default();
+			let mut wide = Tableau::<i128>::default();
+			let free: Vec<Col> = (0..4)
+				.map(|_| {
+					wide.column();
+					simplex.column()
+				})
+				.collect();
+
+			let bits = rng.random_range(4..=34);
+			let mut cols = free.clone();
+
+			for _ in 0..3 {
+				let terms: Vec<(Col, i128)> = free
+					.iter()
+					.filter_map(|&col| {
+						let a = number(&mut rng, bits);
+						(a != 0 && rng.random_bool(0.7)).then_some((col, a))
+					})
+					.collect();
+
+				cols.push(simplex.define(terms.iter().copied()));
+				wide.define(terms).expect("i128 coefficients");
+			}
+
+			let mut depth = 0;
+			let mut feasible = false;
+
+			for _ in 0..40 {
+				let col = *cols.choose(&mut rng).expect("columns");
+				let max_pivots = rng.random_range(1..=20);
+
+				match rng.random_range(0..10) {
+					0 if depth < 3 => {
+						simplex.push();
+						wide.push();
+						depth += 1;
+					}
+					1 if depth > 0 => {
+						simplex.pop();
+						wide.pop();
+						depth -= 1;
+					}
+					2..=5 => {
+						let low = rng.random_bool(0.6).then(|| number(&mut rng, bits + 2));
+						let high = rng.random_bool(0.6).then(|| number(&mut rng, bits + 2));
+						let asserted = simplex.assert_bounds(col, low, high);
+						assert_eq!(asserted, wide.assert_bounds(col, low, high));
+
+						if asserted.is_err() {
+							break;
+						}
+
+						feasible = false;
+					}
+					6 | 7 => {
+						let answer = simplex.is_feasible(max_pivots);
+						assert_eq!(answer, wide.is_feasible(max_pivots));
+
+						if answer == Err(GaveUp::Overflow) {
+							break;
+						}
+
+						feasible = answer == Ok(true);
+					}
+					_ if feasible => {
+						let up = rng.random_bool(0.5);
+						let optimum = simplex.optimize(col, up, max_pivots);
+						assert_eq!(optimum, wide.optimize(col, up, max_pivots));
+
+						if optimum == Err(GaveUp::Overflow) {
+							break;
+						}
+					}
+					_ => {}
+				}
+
+				for &col in &cols {
+					assert_eq!(simplex.value(col), wide.value(col));
+				}
+			}
+		}
 	}
 }
