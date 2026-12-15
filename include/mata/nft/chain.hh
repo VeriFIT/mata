@@ -17,10 +17,11 @@ namespace mata::nft {
  * The result is a trimmed two-tape NFT over the first input and last output. Internal tapes match by symbol value
  * and are projected out. The chain is folded from the left, trimming after every step, and every step pairs whole
  * transducer transitions, so no intermediate result keeps the synchronized tape. Only the tape relation is
- * specified, not the placement of @c EPSILON in its interleaving.
+ * specified, not the placement of @c EPSILON in its interleaving. A jump of an operand (a transition skipping a tape,
+ *  also on @c EPSILON) is read as @c JumpMode::RepeatSymbol: its symbol on both tapes.
  *
- * @throws std::invalid_argument If @p chain is empty or any operand is not a well-formed two-tape NFT, contains
- *  @c DONT_CARE, or skips a tape (including on @c EPSILON). Single-tape @c EPSILON steps are allowed on either tape.
+ * @throws std::invalid_argument If @p chain is empty or any operand is not a well-formed two-tape NFT or contains
+ *  @c DONT_CARE.
  */
 Nft compose_chain(std::span<const Nft> chain);
 

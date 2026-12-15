@@ -22,8 +22,11 @@
 namespace mata::nft {
 namespace {
 
-void validate_chain(const std::span<const Nft> chain) {
+/// Checks @p chain and returns it with every jump unwound, read as @c JumpMode::RepeatSymbol like the default of
+///  @c compose(). @p unwound holds the copies of the operands when one of them has jumps.
+std::span<const Nft> validate_chain(const std::span<const Nft> chain, std::vector<Nft>& unwound) {
 	if (chain.empty()) { throw std::invalid_argument("NFT chain: expected at least one operand"); }
+	bool has_jumps{false};
 	for (const Nft& nft : chain) {
 		if (nft.levels.num_of_levels != 2) { throw std::invalid_argument("NFT chain: expected two tapes"); }
 		internal::validate_nft_levels(nft, "NFT chain");
@@ -35,10 +38,18 @@ void validate_chain(const std::span<const Nft> chain) {
 				throw std::invalid_argument("NFT chain: an alphabet is missing for a tape");
 			}
 		}
-		if (internal::unwinding_changes(nft, {})) {
-			throw std::invalid_argument("NFT chain: jumps and DONT_CARE are not supported");
+		has_jumps = has_jumps || internal::unwinding_changes(nft, {});
+	}
+	if (!has_jumps) { return chain; }
+	unwound.reserve(chain.size());
+	for (const Nft& nft : chain) {
+		unwound.push_back(internal::unwinding_changes(nft, {}) ? nft.unwind_jumps() : nft);
+		// Unwinding keeps DONT_CARE, which the product would read as a literal symbol.
+		if (internal::unwinding_changes(unwound.back(), {})) {
+			throw std::invalid_argument("NFT chain: DONT_CARE is not supported");
 		}
 	}
+	return unwound;
 }
 
 bool has_epsilon(const StatePost& post) { return !post.empty() && post.back().symbol == EPSILON; }
@@ -366,15 +377,17 @@ Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
 
 Nft compose_chain(const std::span<const Nft> chain) { return compose_chain(chain, ChainMinimization::None); }
 
-bool is_compose_chain_lang_empty(const std::span<const Nft> chain) {
-	validate_chain(chain);
+bool is_compose_chain_lang_empty(const std::span<const Nft> operands) {
+	std::vector<Nft> unwound{};
+	const std::span<const Nft> chain{validate_chain(operands, unwound)};
 	try {
 		return LazyEmptiness{chain}.is_empty();
 	} catch (const std::runtime_error&) { return compose_chain(chain).is_lang_empty(); }
 }
 
-Nft compose_chain(const std::span<const Nft> chain, const ChainMinimization minimization) {
-	validate_chain(chain);
+Nft compose_chain(const std::span<const Nft> operands, const ChainMinimization minimization) {
+	std::vector<Nft> unwound{};
+	const std::span<const Nft> chain{validate_chain(operands, unwound)};
 	if (chain.size() == 1) { return Nft{chain.front()}.trim(); }
 	Shrinker shrinker;
 	std::array<std::optional<Nft>, 2> shrunk{
@@ -389,8 +402,9 @@ Nft compose_chain(const std::span<const Nft> chain, const ChainMinimization mini
 	return result;
 }
 
-Nft apply_chain(const std::span<const Nft> chain, const Word& input) {
-	validate_chain(chain);
+Nft apply_chain(const std::span<const Nft> operands, const Word& input) {
+	std::vector<Nft> unwound{};
+	const std::span<const Nft> chain{validate_chain(operands, unwound)};
 	if (std::ranges::find(input, DONT_CARE) != input.end()) {
 		throw std::invalid_argument("apply_chain: DONT_CARE is not supported in the input word");
 	}
