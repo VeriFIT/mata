@@ -139,7 +139,7 @@ impl Simplex {
 	pub(crate) fn define(&mut self, terms: impl IntoIterator<Item = (Col, i128)>) -> Col {
 		let terms: Vec<(Col, i128)> = terms.into_iter().collect();
 		let defined = self.run(
-			Op::Define(terms.clone()),
+			|| Op::Define(terms.clone()),
 			|tableau| tableau.define(terms.iter().copied()).map_err(GaveUp::from),
 			|tableau| tableau.define(terms.iter().copied()).map_err(GaveUp::from),
 		);
@@ -186,7 +186,7 @@ impl Simplex {
 		high: Option<i128>,
 	) -> Result<bool, Overflow> {
 		let asserted = self.run(
-			Op::Bounds(col, low, high),
+			|| Op::Bounds(col, low, high),
 			|tableau| tableau.assert_bounds(col, low, high).map_err(GaveUp::from),
 			|tableau| tableau.assert_bounds(col, low, high).map_err(GaveUp::from),
 		);
@@ -198,7 +198,7 @@ impl Simplex {
 	/// to. Gives up after `max_pivots` pivots.
 	pub(crate) fn is_feasible(&mut self, max_pivots: u64) -> Result<bool, GaveUp> {
 		self.run(
-			Op::Feasible(max_pivots),
+			|| Op::Feasible(max_pivots),
 			|tableau| tableau.is_feasible(max_pivots),
 			|tableau| tableau.is_feasible(max_pivots),
 		)
@@ -214,17 +214,17 @@ impl Simplex {
 		max_pivots: u64,
 	) -> Result<Option<Ratio<i128>>, GaveUp> {
 		self.run(
-			Op::Optimize(col, up, max_pivots),
+			|| Op::Optimize(col, up, max_pivots),
 			|tableau| Ok(tableau.optimize(col, up, max_pivots)?.map(widen)),
 			|tableau| tableau.optimize(col, up, max_pivots),
 		)
 	}
 
-	/// The answer of `narrow` in i64, or if that overflows, of `wide` in i128
-	/// after the operations so far.
+	/// The answer of `narrow` in i64, which logs the operation from `op`, or if
+	/// that overflows, of `wide` in i128 after the operations so far.
 	fn run<R>(
 		&mut self,
-		op: Op,
+		op: impl FnOnce() -> Op,
 		narrow: impl FnOnce(&mut Tableau<i64>) -> Result<R, GaveUp>,
 		wide: impl FnOnce(&mut Tableau<i128>) -> Result<R, GaveUp>,
 	) -> Result<R, GaveUp> {
@@ -232,7 +232,7 @@ impl Simplex {
 			match narrow(tableau) {
 				Err(GaveUp::Overflow) => {}
 				answer => {
-					ops.push(op);
+					ops.push(op());
 					return answer;
 				}
 			}
