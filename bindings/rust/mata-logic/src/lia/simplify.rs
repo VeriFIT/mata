@@ -55,7 +55,8 @@ mod scope;
 use std::collections::BTreeSet;
 
 use num_bigint::BigInt;
-use num_integer::{Integer, div_ceil, div_floor, gcd};
+use num_integer::{Integer, gcd};
+use num_traits::Zero;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 pub(crate) use self::intervals::two_valued;
@@ -184,7 +185,7 @@ pub(crate) fn reconstruct(
 	for recipe in recipes.iter().rev() {
 		match recipe {
 			&Recipe::Term { var, ref term } => {
-				let value = eval(term, values).ok_or(var)?;
+				let value = i128::try_from(eval(term, values)).map_err(|_| var)?;
 				values.insert(var, value);
 			}
 			Recipe::Solve {
@@ -193,10 +194,7 @@ pub(crate) fn reconstruct(
 				relation,
 			} => {
 				let first = *own.terms.keys().next().expect("a removed variable");
-				let found = eval(rest, values)
-					.and_then(i128::checked_neg)
-					.and_then(|target| solve(own, target, *relation))
-					.ok_or(first)?;
+				let found = solve(own, &-eval(rest, values), *relation).ok_or(first)?;
 
 				values.extend(own.terms.keys().copied().zip(found));
 			}
@@ -218,71 +216,107 @@ pub(crate) fn reconstruct(
 	Ok(())
 }
 
-/// The value of `linear`, or `None` if it overflows.
-fn eval(linear: &Linear, values: &FxHashMap<Var, i128>) -> Option<i128> {
-	linear.value(|var| Some(*values.get(&var).expect("a variable of the top block")))
+/// The value of `linear`, which may leave 128 bits where the value of the
+/// removed variable fits.
+fn eval(linear: &Linear, values: &FxHashMap<Var, i128>) -> BigInt {
+	linear
+		.terms
+		.iter()
+		.fold(BigInt::from(linear.constant), |sum, (var, &coefficient)| {
+			let value = values.get(var).expect("a variable of the top block");
+			sum + BigInt::from(coefficient) * *value
+		})
 }
 
 /// Values of the variables of `own`, in order, that meet `own relation target`,
 /// or `None` if none fits 128 bits. For a congruence modulo m, each value is the
-/// representative closest to 0.
-fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
+/// representative closest to 0, and for an equation, each but the last modulo
+/// the last coefficient.
+fn solve(own: &Linear, target: &BigInt, relation: Relation) -> Option<Vec<i128>> {
 	let first = *own.terms.values().next().expect("a removed variable");
 	let mut values = vec![0; own.terms.len()];
 
 	match relation {
 		// `a*b <= target` from the floor of `target / a` down for a positive a,
-		// from its ceiling up for a negative a.
-		Relation::Le if first > 0 => values[0] = div_floor(target, first),
-		Relation::Le => values[0] = div_ceil(target, first),
-		Relation::Ne => values[0] = i128::from(target == 0),
+		// from its ceiling up for a negative a, and from the end of i128 if that
+		// is past it.
+		Relation::Le if first > 0 => {
+			let value = target.div_floor(&first.into()).min(i128::MAX.into());
+			values[0] = i128::try_from(value).ok()?;
+		}
+		Relation::Le => {
+			let value = target.div_ceil(&first.into()).max(i128::MIN.into());
+			values[0] = i128::try_from(value).ok()?;
+		}
+		Relation::Ne => values[0] = i128::from(target.is_zero()),
 		// The coefficients of a congruence are below the modulus and not 0.
-		Relation::Incong(modulus) => values[0] = i128::from(target.rem_euclid(modulus.get()) == 0),
-		Relation::Eq | Relation::Cong(_) => {
-			// A congruence needs only residues, so products are taken modulo m.
-			let product = |value: i128, factor: i128| match relation {
-				Relation::Cong(modulus) => {
-					let residue = (BigInt::from(value) * factor).mod_floor(&modulus.get().into());
-					Some(i128::try_from(residue).expect("below the modulus"))
+		Relation::Incong(modulus) => {
+			values[0] = i128::from(target.is_multiple_of(&modulus.get().into()));
+		}
+		// The others solve their congruence modulo the last coefficient, and the
+		// last takes the rest.
+		Relation::Eq => {
+			let mut others = own.clone();
+			let (_, last) = others.terms.pop_last().expect("a removed variable");
+
+			values = match Modulus::new(last.abs()) {
+				Some(modulus) if !others.terms.is_empty() => {
+					solve(&others, target, Relation::Cong(modulus))?
 				}
-				_ => value.checked_mul(factor),
+				_ => vec![0; others.terms.len()],
 			};
 
+			let rest: BigInt = others
+				.terms
+				.values()
+				.zip(&values)
+				.map(|(&a, &value)| BigInt::from(a) * value)
+				.sum();
+
+			let (quotient, remainder) = (target - rest).div_rem(&last.into());
+			if !remainder.is_zero() {
+				return None;
+			}
+
+			values.push(i128::try_from(quotient).ok()?);
+		}
+		Relation::Cong(modulus) => {
+			let m = modulus.get();
+			let residue = |value: BigInt| {
+				i128::try_from(value.mod_floor(&m.into())).expect("below the modulus")
+			};
+
+			// Only residues matter, so the products are taken modulo m.
+			let product = |value: i128, factor: i128| residue(BigInt::from(value) * factor);
+
 			// Bezout coefficients with `sum a*value = g`, the gcd of the
-			// coefficients, and of the modulus for a congruence.
+			// coefficients and of the modulus.
 			let mut g = 0;
 
 			for (index, &coefficient) in own.terms.values().enumerate() {
 				let bezout = extended(g, coefficient)?;
 				for value in &mut values[..index] {
-					*value = product(*value, bezout.x)?;
+					*value = product(*value, bezout.x);
 				}
 
 				values[index] = bezout.y;
 				g = bezout.value;
 			}
 
-			if let Relation::Cong(modulus) = relation {
-				let bezout = extended(g, modulus.get())?;
-				for value in &mut values {
-					*value = product(*value, bezout.x)?;
-				}
-
-				g = bezout.value;
+			let bezout = extended(g, m)?;
+			for value in &mut values {
+				*value = product(*value, bezout.x);
 			}
 
-			if target % g != 0 {
+			g = bezout.value;
+
+			if !target.is_multiple_of(&g.into()) {
 				return None;
 			}
 
+			let factor = residue(target / g);
 			for value in &mut values {
-				*value = product(*value, target / g)?;
-			}
-
-			if let Relation::Cong(modulus) = relation {
-				for value in &mut values {
-					*value = nearest(*value, modulus.get());
-				}
+				*value = nearest(product(*value, factor), m);
 			}
 		}
 	}

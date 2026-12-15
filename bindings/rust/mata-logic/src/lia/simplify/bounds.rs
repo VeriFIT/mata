@@ -13,7 +13,8 @@
 use std::collections::BTreeMap;
 
 use itertools::Itertools;
-use num_integer::{div_ceil, div_floor};
+use num_bigint::BigInt;
+use num_integer::Integer;
 use rustc_hash::FxHashMap;
 
 use super::intervals::minus;
@@ -77,29 +78,30 @@ impl Bound {
 
 impl Bounds {
 	/// The value of the variable, one that differs from its value in `values` by
-	/// a multiple of the step, or `None` on overflow. It is the least within the
-	/// bounds, or the greatest without a lower bound.
+	/// a multiple of the step, or `None` if it does not fit 128 bits. It is the
+	/// least within the bounds, or the greatest without a lower bound.
 	pub(super) fn value(&self, values: &FxHashMap<Var, i128>) -> Option<i128> {
-		let start = *values.get(&self.var).expect("a variable of the top block");
-		let limits = |bounds: &[Bound], round: fn(i128, i128) -> i128| -> Option<Vec<i128>> {
-			bounds
-				.iter()
-				.map(|bound| Some(round(eval(&bound.rest, values)?, bound.coefficient)))
-				.collect()
+		let start = BigInt::from(*values.get(&self.var).expect("a variable of the top block"));
+		let step = BigInt::from(self.step);
+		let lowest = self
+			.lowers
+			.iter()
+			.map(|bound| eval(&bound.rest, values).div_ceil(&bound.coefficient.into()))
+			.max();
+
+		let highest = self
+			.uppers
+			.iter()
+			.map(|bound| eval(&bound.rest, values).div_floor(&bound.coefficient.into()))
+			.min();
+
+		let value = match (lowest, highest) {
+			(Some(lowest), _) => (&start - &lowest).mod_floor(&step) + lowest,
+			(None, Some(highest)) => &highest - (&highest - &start).mod_floor(&step),
+			(None, None) => start,
 		};
 
-		let lowest = limits(&self.lowers, div_ceil)?.into_iter().max();
-		let highest = limits(&self.uppers, div_floor)?.into_iter().min();
-
-		match (lowest, highest) {
-			(Some(lowest), _) => {
-				lowest.checked_add(start.checked_sub(lowest)?.rem_euclid(self.step))
-			}
-			(None, Some(highest)) => {
-				highest.checked_sub(highest.checked_sub(start)?.rem_euclid(self.step))
-			}
-			(None, None) => Some(start),
-		}
+		i128::try_from(value).ok()
 	}
 }
 

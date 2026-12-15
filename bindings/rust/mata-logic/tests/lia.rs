@@ -353,6 +353,25 @@ fn congruence_witnesses() -> Result<(), Error> {
 }
 
 #[test]
+fn equation_witnesses() -> Result<(), Error> {
+	// The Bezout coefficients times the right side overflow 128 bits.
+	let mut lia = Lia::new();
+	let [a, b, c] = ["a", "b", "c"].map(|name| lia.int(name));
+	let target = 1_i128 << 125;
+	let two = lia.compare(7 * a + 9 * b, Cmp::Eq, target)?;
+	let found = model(lia.check(two, &Options::new())?);
+	let [a_value, b_value] = [a, b].map(|var| found.get(var).expect("a free variable"));
+	assert_eq!(7 * a_value + 9 * b_value, target, "{found}");
+
+	let three = lia.compare(6 * a + 10 * b + 15 * c, Cmp::Eq, target + 1)?;
+	let found = model(lia.check(three, &Options::new())?);
+	let [a, b, c] = [a, b, c].map(|var| found.get(var).expect("a free variable"));
+	assert_eq!(6 * a + 10 * b + 15 * c, target + 1, "{found}");
+
+	Ok(())
+}
+
+#[test]
 fn errors() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");
@@ -1223,6 +1242,50 @@ fn bound_models() -> Result<(), Error> {
 	let [rising, falling] = [rising, falling].map(|var| found.get(var).expect("a free variable"));
 	assert!(
 		rising >= 5 && rising.rem_euclid(7) == 2 && falling <= -3 && falling.rem_euclid(2) == 1,
+		"{found}"
+	);
+
+	Ok(())
+}
+
+#[test]
+fn bound_extremes() -> Result<(), Error> {
+	// At the values of y and z, `y + z - 2` is the least i128, which the bound
+	// of x reaches only after it leaves 128 bits.
+	let bound = 1 - (1_i128 << 126);
+	let mut lia = Lia::new();
+	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
+	let low_y = lia.compare(y, Cmp::Le, bound)?;
+	let low_z = lia.compare(z, Cmp::Le, bound)?;
+	let above = lia.compare(x, Cmp::Ge, y + z - 2)?;
+	let third = lia.congruent(x, 1, 3)?;
+
+	for conjuncts in [vec![low_y, low_z, above], vec![low_y, low_z, above, third]] {
+		let all = lia.and(conjuncts)?;
+		let found = model(lia.check(all, &Options::new())?);
+		let [x, y, z] = [x, y, z].map(|var| found.get(var).expect("a free variable"));
+		let least = y.checked_add(z).and_then(|sum| sum.checked_sub(2));
+		assert!(
+			y <= bound && z <= bound && least.is_none_or(|least| x >= least),
+			"{found}"
+		);
+	}
+
+	// The upper bound `y <= -g - g*x` of y leaves 128 bits at the value of x,
+	// where the lower bound gives y.
+	let g = (1_i128 << 126) - 2;
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let low = lia.compare(y, Cmp::Ge, 1)?;
+	let high = lia.compare(y, Cmp::Le, 2)?;
+	let heavy = lia.compare(g * x + y, Cmp::Le, -g)?;
+	let odd = lia.congruent(x, 1, 2)?;
+	let seven = lia.congruent(x, 5, 7)?;
+	let all = lia.and([low, high, heavy, odd, seven])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let [x, y] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(
+		(1..=2).contains(&y) && x <= -2 && x.rem_euclid(14) == 5,
 		"{found}"
 	);
 
