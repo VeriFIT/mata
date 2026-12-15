@@ -390,6 +390,27 @@ impl Simplifier<'_> {
 		self.windowed_conjunction(ids, &Intervals::default(), &mut Memo::default())
 	}
 
+	/// The variables that the `<=` and `=` atoms among `ids` confine to at most
+	/// two values, none if they leave a variable no value.
+	pub(super) fn two_valued(&self, ids: &[NodeId]) -> FxHashSet<Var> {
+		let Some(intervals) = Intervals::default().narrowed(self.atoms(ids)) else {
+			return FxHashSet::default();
+		};
+
+		intervals
+			.0
+			.into_iter()
+			.filter(|(_, interval)| {
+				interval
+					.low
+					.zip(interval.high)
+					.and_then(|(low, high)| high.checked_sub(low))
+					.is_some_and(|width| width <= 1)
+			})
+			.map(|(var, _)| var)
+			.collect()
+	}
+
 	/// The conjuncts `ids` with windows, where `outer` holds.
 	fn windowed_conjunction(
 		&mut self,

@@ -157,6 +157,12 @@ pub(crate) fn windowed(nodes: &mut Nodes, conjuncts: &[NodeId]) -> Vec<NodeId> {
 	Simplifier::new(nodes).windowed(conjuncts)
 }
 
+/// The variables that the inequalities and equations among `conjuncts` confine
+/// to at most two values, none if they have no solution.
+pub(crate) fn two_valued(nodes: &mut Nodes, conjuncts: &[NodeId]) -> FxHashSet<Var> {
+	Simplifier::new(nodes).two_valued(conjuncts)
+}
+
 /// Adds the variables that `recipes` removed to `values`, which holds the rest.
 ///
 /// # Errors

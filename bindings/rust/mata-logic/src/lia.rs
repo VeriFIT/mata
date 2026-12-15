@@ -103,7 +103,8 @@
 //!   loop
 //!     m = a model of J + I (by search if propositional), or return unsat
 //!     for each c in G - J false at m:
-//!       c reads only Bools and an instance is found: I = I + [instance]
+//!       c reads only Bools and Ints that J confines to two values, and an
+//!       instance is found: I = I + [instance]
 //!       else: J = J + [c]
 //!     nothing added: return m
 //! ```
@@ -121,6 +122,10 @@
 //!   each on its own variables, not as one union over all of them.
 //! - `c` is false at `m` by evaluation, else by a query of `c` with `m`
 //!   substituted.
+//! - An Int that the inequalities and equations of J confine to two values,
+//!   narrowed as by the interval rules, encodes a Bool. Over Bools and such
+//!   Ints the values of `c` range over a finite box at the models of J, and an
+//!   instance rules out the values it was made at, so `c` adds finitely many.
 //! - The instance of `c` at `m` is `c` with the variables of each universal
 //!   block that `c` is false through at a counterexample (a query of its own).
 //!   It is quantifier-free, implied by `c`, and false at `m`.
@@ -1027,13 +1032,15 @@ impl Lia {
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
 		// A quantified conjunct joins the query only once the values falsify it,
-		// so a query builds only the blocks it needs; one over Bools only adds an
-		// instance instead.
+		// so a query builds only the blocks it needs; one over Bools and Ints of
+		// two values only adds an instance instead.
 		let mut joined: Vec<bool> = conjuncts
 			.iter()
 			.map(|&id| !self.nodes.is_quantified(id))
 			.collect();
 
+		// Found when a quantified conjunct first needs them.
+		let mut two_valued = None;
 		let mut instances = Vec::new();
 
 		loop {
@@ -1061,7 +1068,10 @@ impl Lia {
 					continue;
 				}
 
-				match self.verdict(id, &values, options)? {
+				let two_valued = two_valued
+					.get_or_insert_with(|| simplify::two_valued(&mut self.nodes, conjuncts));
+
+				match self.verdict(id, &values, two_valued, options)? {
 					Verdict::Holds => continue,
 					Verdict::Instance(instance) => {
 						let holds = self.nodes.eval(
@@ -1148,11 +1158,12 @@ impl Lia {
 	}
 
 	/// Whether the lazy conjunct `id` holds at `values`, and if not, an instance
-	/// when its free variables are all Bools.
+	/// when its free variables are all Bools or `two_valued` Ints.
 	fn verdict(
 		&mut self,
 		id: NodeId,
 		values: &FxHashMap<Var, i128>,
+		two_valued: &FxHashSet<Var>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
 		let free = self.nodes.free_vars_of(id);
@@ -1162,7 +1173,10 @@ impl Lia {
 			.map(|&var| (var, values.get(&var).copied().unwrap_or(0)))
 			.collect();
 
-		if !free.iter().all(|&var| self.nodes.is_bool(var)) {
+		if !free
+			.iter()
+			.all(|&var| self.nodes.is_bool(var) || two_valued.contains(&var))
+		{
 			return self.decide(id, &fixed, options);
 		}
 

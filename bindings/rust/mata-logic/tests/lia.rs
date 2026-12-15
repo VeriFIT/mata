@@ -2213,6 +2213,63 @@ fn bool_instances() -> Result<(), Error> {
 	Ok(())
 }
 
+/// The bounds `0 <= b_i <= 1` of `n` parameters and `forall y, z. (b_i = 0 =>
+/// y_i = z_i for each i) => y_0 + .. + y_{n-2} = z_0 + .. + z_{n-2}`, which holds
+/// unless a `b_i` other than the last is 1, with the parameters.
+fn selector(lia: &mut Lia, n: usize) -> Result<(Vec<IntVar>, Expr), Error> {
+	let bs: Vec<IntVar> = (0..n).map(|index| lia.int(format!("b{index}"))).collect();
+	let ys: Vec<IntVar> = (0..n).map(|index| lia.int(format!("y{index}"))).collect();
+	let zs: Vec<IntVar> = (0..n).map(|index| lia.int(format!("z{index}"))).collect();
+	let mut conjuncts = Vec::new();
+
+	for &b in &bs {
+		conjuncts.push(lia.compare(b, Cmp::Ge, 0)?);
+		conjuncts.push(lia.compare(b, Cmp::Le, 1)?);
+	}
+
+	let agree = izip!(&bs, &ys, &zs)
+		.map(|(&b, &y, &z)| {
+			let unselected = lia.compare(b, Cmp::Eq, 0)?;
+			let same = lia.compare(y, Cmp::Eq, z)?;
+
+			lia.implies(unselected, same)
+		})
+		.collect::<Result<Vec<Expr>, Error>>()?;
+
+	let agree = lia.and(agree)?;
+	let sum = |vars: &[IntVar]| {
+		vars[..n - 1]
+			.iter()
+			.fold(IntTerm::from(0), |sum, &var| sum + var)
+	};
+
+	let equal = lia.compare(sum(&ys), Cmp::Eq, sum(&zs))?;
+	let claim = lia.implies(agree, equal)?;
+	conjuncts.push(lia.forall(ys.into_iter().chain(zs), claim)?);
+
+	Ok((bs, lia.and(conjuncts)?))
+}
+
+#[test]
+fn two_valued_instances() -> Result<(), Error> {
+	// Building the forall block would pass this limit.
+	let options = Options::new().max_states(1000);
+	let mut lia = Lia::new();
+	let (bs, block) = selector(&mut lia, 6)?;
+	let selected = bs.iter().fold(IntTerm::from(0), |sum, &b| sum + b);
+	let some = lia.compare(selected, Cmp::Ge, 1)?;
+	let claim = lia.and([block, some])?;
+	let found = model(lia.check(claim, &options)?);
+	let values: Vec<Option<i128>> = bs.iter().map(|&b| found.get(b)).collect();
+	assert_eq!(values, [0, 0, 0, 0, 0, 1].map(Some), "{found}");
+
+	let last = lia.compare(bs[5], Cmp::Eq, 0)?;
+	let none = lia.and([claim, last])?;
+	assert_eq!(lia.check(none, &options)?, Answer::Unsat);
+
+	Ok(())
+}
+
 #[test]
 fn splits() -> Result<(), Error> {
 	let mut lia = Lia::new();
