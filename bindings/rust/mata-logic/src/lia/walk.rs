@@ -20,6 +20,7 @@ use std::mem;
 use fastrand::Rng;
 use itertools::Itertools;
 use num_integer::{Integer, div_ceil, div_floor};
+use num_traits::{CheckedRem, Euclid, PrimInt, Signed};
 use rustc_hash::FxHashMap;
 use typed_index_collections::TiVec;
 
@@ -294,34 +295,14 @@ fn flips(atom: &Atom, values: &[i128], up: bool, moves: &mut Vec<Move>) {
 		return;
 	};
 
-	let c = atom.constant();
-	let step = if up { 1 } else { -1 };
 	let holds = atom.is_satisfied_by(sum);
 
 	for (var, a) in atom.terms() {
 		let x = value(var);
-		let Some(rest) = a.checked_mul(x).and_then(|ax| sum.checked_sub(ax)) else {
-			continue;
-		};
 
-		// The new `x` with `a x + rest` on the other side of `c`.
-		let new = match (atom.relation(), holds) {
-			(Relation::Le, false) => c.checked_sub(rest).and_then(|d| quotient(d, a, a > 0)),
-			(Relation::Le, true) => c
-				.checked_add(1)
-				.and_then(|c| c.checked_sub(rest))
-				.and_then(|d| quotient(d, a, a < 0)),
-			(Relation::Eq, false) | (Relation::Ne, true) => c
-				.checked_sub(rest)
-				.filter(|d| d.checked_rem(a) == Some(0))
-				.map(|d| d / a),
-			(Relation::Cong(m), false) | (Relation::Incong(m), true) => c
-				.checked_sub(sum)
-				.and_then(|d| shift(a, d, m.get()))
-				.and_then(|delta| x.checked_add(delta)),
-			(Relation::Eq | Relation::Cong(_), true)
-			| (Relation::Ne | Relation::Incong(_), false) => x.checked_add(step),
-		};
+		// In i64 where nothing leaves it, which is faster and gives the same value.
+		let new = flip::<i64>(atom, holds, sum, a, x, up)
+			.or_else(|| flip::<i128>(atom, holds, sum, a, x, up));
 
 		if let Some(new) = new
 			&& new != x
@@ -331,10 +312,49 @@ fn flips(atom: &Atom, values: &[i128], up: bool, moves: &mut Vec<Move>) {
 	}
 }
 
-/// `d / a` rounded down if `floor`, else up, or `None` for the least i128 by
-/// -1, whose quotient leaves 128 bits.
-fn quotient(d: i128, a: i128, floor: bool) -> Option<i128> {
-	if d == i128::MIN && a == -1 {
+/// The new `x` of the term `a * x` with which `atom`, of value `holds` and sum
+/// `sum`, flips, in `T`, or `None` if there is none or a number leaves `T`.
+fn flip<T>(atom: &Atom, holds: bool, sum: i128, a: i128, x: i128, up: bool) -> Option<i128>
+where
+	T: PrimInt + Signed + Integer + Euclid + CheckedRem + Into<i128>,
+{
+	let sum = T::from(sum)?;
+	let a = T::from(a)?;
+	let x = T::from(x)?;
+	let c = T::from(atom.constant())?;
+	let rest = a.checked_mul(&x).and_then(|ax| sum.checked_sub(&ax))?;
+	let one = T::one();
+	let step = if up { one } else { -one };
+
+	// The new `x` with `a x + rest` on the other side of `c`.
+	let new = match (atom.relation(), holds) {
+		(Relation::Le, false) => c
+			.checked_sub(&rest)
+			.and_then(|d| quotient(d, a, a.is_positive())),
+		(Relation::Le, true) => c
+			.checked_add(&one)
+			.and_then(|c| c.checked_sub(&rest))
+			.and_then(|d| quotient(d, a, a.is_negative())),
+		(Relation::Eq, false) | (Relation::Ne, true) => c
+			.checked_sub(&rest)
+			.filter(|d| d.checked_rem(&a) == Some(T::zero()))
+			.map(|d| d / a),
+		(Relation::Cong(m), false) | (Relation::Incong(m), true) => c
+			.checked_sub(&sum)
+			.and_then(|d| shift(a, d, T::from(m.get())?))
+			.and_then(|delta| x.checked_add(&delta)),
+		(Relation::Eq | Relation::Cong(_), true) | (Relation::Ne | Relation::Incong(_), false) => {
+			x.checked_add(&step)
+		}
+	};
+
+	new.map(Into::into)
+}
+
+/// `d / a` rounded down if `floor`, else up, or `None` for the least `T` by
+/// -1, whose quotient leaves `T`.
+fn quotient<T: PrimInt + Signed + Integer>(d: T, a: T, floor: bool) -> Option<T> {
+	if d == T::min_value() && a == -T::one() {
 		return None;
 	}
 
@@ -348,18 +368,20 @@ fn quotient(d: i128, a: i128, floor: bool) -> Option<i128> {
 }
 
 /// The least `delta >= 0` with `a * delta = d (mod m)`, if any.
-fn shift(a: i128, d: i128, m: i128) -> Option<i128> {
-	let a = a.rem_euclid(m);
-	let d = d.rem_euclid(m);
+fn shift<T: PrimInt + Integer + Euclid>(a: T, d: T, m: T) -> Option<T> {
+	let a = a.rem_euclid(&m);
+	let d = d.rem_euclid(&m);
 	let g = a.gcd(&m);
-	if d % g != 0 {
+	if d % g != T::zero() {
 		return None;
 	}
 
 	let m = m / g;
-	let inverse = (a / g).extended_gcd(&m).x.rem_euclid(m);
+	let inverse = (a / g).extended_gcd(&m).x.rem_euclid(&m);
 
-	inverse.checked_mul(d / g).map(|delta| delta.rem_euclid(m))
+	inverse
+		.checked_mul(&(d / g))
+		.map(|delta| delta.rem_euclid(&m))
 }
 
 #[cfg(test)]

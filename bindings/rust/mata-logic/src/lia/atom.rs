@@ -48,7 +48,7 @@ use std::cmp::Reverse;
 use mata_lazy::{Automaton, Symbol};
 use num_bigint::BigInt;
 use num_integer::{Integer, gcd};
-use num_traits::{Signed, Zero};
+use num_traits::{Euclid, PrimInt, Signed, Zero};
 use rustc_hash::FxHashMap;
 
 use super::linear::Linear;
@@ -200,7 +200,8 @@ impl Atom {
 
 		// `0 REL -c` is `c REL 0`, which needs no negation.
 		if terms.is_empty() {
-			return Some(Normal::Const(is_satisfied(relation, linear.constant, 0)));
+			let holds = is_satisfied(relation, linear.constant, 0).expect("an i128 modulus");
+			return Some(Normal::Const(holds));
 		}
 
 		let negated = linear.constant.checked_neg()?;
@@ -359,8 +360,19 @@ impl Atom {
 	/// value or the sum overflows. The walk takes it, as there an atom that is not
 	/// known only counts as not true.
 	pub(crate) fn checked_eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
-		let sum = self.sum(values)?;
-		Some(self.is_satisfied_by(sum))
+		// In i64 where nothing leaves it, which is faster and gives the same value.
+		self.checked_eval_in::<i64>(&values)
+			.or_else(|| self.checked_eval_in::<i128>(&values))
+	}
+
+	/// [`checked_eval`](Atom::checked_eval) in `T`, also `None` if a number
+	/// leaves `T`.
+	fn checked_eval_in<T: PrimInt + Euclid>(
+		&self,
+		values: impl Fn(Var) -> Option<i128>,
+	) -> Option<bool> {
+		let sum = self.checked_sum::<T>(values)?;
+		is_satisfied(self.relation, sum, T::from(self.constant)?)
 	}
 
 	/// [`eval`](Atom::eval) in exact arithmetic, for a sum that leaves 128 bits.
@@ -386,14 +398,26 @@ impl Atom {
 	/// The sum of `a_i * x_i` under `values`, or `None` if a variable has no
 	/// value or the sum overflows.
 	pub(crate) fn sum(&self, values: impl Fn(Var) -> Option<i128>) -> Option<i128> {
-		self.terms.iter().try_fold(0_i128, |sum, term| {
-			sum.checked_add(term.coefficient.checked_mul(values(term.var)?)?)
+		// In i64 where it does not overflow, which is faster and gives the same sum.
+		self.checked_sum::<i64>(&values)
+			.map(i128::from)
+			.or_else(|| self.checked_sum::<i128>(&values))
+	}
+
+	/// The sum in `T`, or `None` if a variable has no value or a number or the
+	/// sum leaves `T`.
+	fn checked_sum<T: PrimInt>(&self, values: impl Fn(Var) -> Option<i128>) -> Option<T> {
+		self.terms.iter().try_fold(T::zero(), |sum, term| {
+			let a = T::from(term.coefficient)?;
+			let x = T::from(values(term.var)?)?;
+
+			sum.checked_add(&a.checked_mul(&x)?)
 		})
 	}
 
 	/// Whether the atom holds where its [sum](Atom::sum) is `sum`.
 	pub(crate) fn is_satisfied_by(&self, sum: i128) -> bool {
-		is_satisfied(self.relation, sum, self.constant)
+		is_satisfied(self.relation, sum, self.constant).expect("an i128 modulus")
 	}
 
 	/// The sum of the absolute coefficients, below `2^126`.
@@ -759,16 +783,22 @@ impl Automaton for Atom {
 	}
 }
 
-/// Whether `sum relation constant`.
-fn is_satisfied(relation: Relation, sum: i128, constant: i128) -> bool {
+/// Whether `sum relation constant`, or `None` if the modulus leaves `T`.
+fn is_satisfied<T: PrimInt + Euclid>(relation: Relation, sum: T, constant: T) -> Option<bool> {
 	// Residues, since `sum - constant` may overflow.
-	match relation {
+	let holds = match relation {
 		Relation::Eq => sum == constant,
 		Relation::Ne => sum != constant,
 		Relation::Le => sum <= constant,
-		Relation::Cong(m) => sum.rem_euclid(m.get()) == constant.rem_euclid(m.get()),
-		Relation::Incong(m) => sum.rem_euclid(m.get()) != constant.rem_euclid(m.get()),
-	}
+		Relation::Cong(m) | Relation::Incong(m) => {
+			let m = T::from(m.get())?;
+			let equal = sum.rem_euclid(&m) == constant.rem_euclid(&m);
+
+			equal == matches!(relation, Relation::Cong(_))
+		}
+	};
+
+	Some(holds)
 }
 
 /// The level from which a window shifted right stays the same, one past the
