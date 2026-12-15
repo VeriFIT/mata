@@ -205,6 +205,48 @@ fn large_values() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn large_sums() -> Result<(), Error> {
+	// `4x - 5y` leaves 128 bits at the values of x and y, where it holds. The
+	// block fails for `x - y + 8` in 8 and 9.
+	let mut lia = Lia::new();
+	let [x, y, a, b] = ["x", "y", "a", "b"].map(|name| lia.int(name));
+	let atom = lia.compare(4 * x - 5 * y, Cmp::Le, 1)?;
+	let negative_a = lia.compare(a, Cmp::Lt, 0)?;
+	let negative_b = lia.compare(b, Cmp::Lt, 0)?;
+	let other = lia.compare(3 * a + 5 * b, Cmp::Ne, x - y + 8)?;
+	let body = lia.or([negative_a, negative_b, other])?;
+	let gap = lia.forall([a, b], body)?;
+	let both = lia.and([atom, gap])?;
+	let mut conjuncts = vec![lia.not(both)?];
+	let low = 1_i128 << 125;
+
+	for var in [x, y] {
+		conjuncts.push(lia.compare(var, Cmp::Ge, low)?);
+		conjuncts.push(lia.compare(var, Cmp::Le, low + 1)?);
+	}
+
+	let all = lia.and(conjuncts)?;
+	let found = model(lia.check(all, &Options::new())?);
+	let [x, y] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(matches!(x - y, 0 | 1), "{found}");
+
+	// `2x + y` leaves 128 bits where the recipe of b reads it.
+	let mut lia = Lia::new();
+	let [x, y] = ["x", "y"].map(|name| lia.int(name));
+	let b = lia.bool("b");
+	let low_x = lia.compare(x, Cmp::Ge, (1_i128 << 126) - 1)?;
+	let low_y = lia.compare(y, Cmp::Ge, (1_i128 << 126) - 1)?;
+	let atom = lia.compare(2 * x + y, Cmp::Le, 0)?;
+	let holds = lia.holds(b);
+	let defined = lia.iff(holds, atom)?;
+	let all = lia.and([low_x, low_y, defined])?;
+	let found = model(lia.check(all, &Options::new())?);
+	assert_eq!(found.get_bool(b), Some(false), "{found}");
+
+	Ok(())
+}
+
 /// `4x` is `-2^127`, which is 2 modulo 5, and `4x - 2` overflows 128 bits.
 #[test]
 fn congruence_bounds() -> Result<(), Error> {

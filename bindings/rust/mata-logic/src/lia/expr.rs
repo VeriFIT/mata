@@ -738,7 +738,11 @@ impl Nodes {
 			root,
 			|id| self.evaluated_children(id, opened),
 			&mut known,
-			|id, known| self.eval_node(id, |child| known[child], &values, opened),
+			// Exact for atoms, whose sums may leave 128 bits.
+			|id, known| match &self.arena[id] {
+				Node::Atom(atom) => atom.eval(&values),
+				_ => self.eval_node(id, |child| known[child], &values, opened),
+			},
 		);
 
 		known[&root]
@@ -784,7 +788,7 @@ impl Nodes {
 	}
 
 	/// The value of `id` under `values`, where `get` gives those of its
-	/// evaluated children.
+	/// evaluated children. An atom whose sum overflows is not known.
 	fn eval_node(
 		&self,
 		id: NodeId,
@@ -794,7 +798,7 @@ impl Nodes {
 	) -> Option<bool> {
 		match &self.arena[id] {
 			Node::Const(value) => Some(*value),
-			Node::Atom(atom) => atom.eval(values),
+			Node::Atom(atom) => atom.checked_eval(values),
 			&Node::Bool(var) => values(var).map(|value| value != 0),
 			Node::Not(inner) => get(inner).map(|value| !value),
 			Node::And(operands) => three_valued(operands.iter().map(get), false),

@@ -46,7 +46,9 @@ use std::array;
 use std::cmp::Reverse;
 
 use mata_lazy::{Automaton, Symbol};
-use num_integer::gcd;
+use num_bigint::BigInt;
+use num_integer::{Integer, gcd};
+use num_traits::{Signed, Zero};
 use rustc_hash::FxHashMap;
 
 use super::linear::Linear;
@@ -346,10 +348,39 @@ impl Atom {
 	}
 
 	/// Whether the atom holds under `values`, or `None` if a variable has no
-	/// value or the sum overflows.
+	/// value.
 	pub(crate) fn eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
+		// Exact where the checked sum fails, on an overflow or a missing value.
+		self.checked_eval(&values)
+			.or_else(|| self.eval_exact(values))
+	}
+
+	/// Whether the atom holds under `values`, or `None` if a variable has no
+	/// value or the sum overflows. The walk takes it, as there an atom that is not
+	/// known only counts as not true.
+	pub(crate) fn checked_eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
 		let sum = self.sum(values)?;
 		Some(self.is_satisfied_by(sum))
+	}
+
+	/// [`eval`](Atom::eval) in exact arithmetic, for a sum that leaves 128 bits.
+	fn eval_exact(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
+		let difference = self
+			.terms
+			.iter()
+			.try_fold(-BigInt::from(self.constant), |sum, term| {
+				Some(sum + BigInt::from(term.coefficient) * values(term.var)?)
+			})?;
+
+		let holds = match self.relation {
+			Relation::Eq => difference.is_zero(),
+			Relation::Ne => !difference.is_zero(),
+			Relation::Le => !difference.is_positive(),
+			Relation::Cong(m) => difference.is_multiple_of(&m.get().into()),
+			Relation::Incong(m) => !difference.is_multiple_of(&m.get().into()),
+		};
+
+		Some(holds)
 	}
 
 	/// The sum of `a_i * x_i` under `values`, or `None` if a variable has no

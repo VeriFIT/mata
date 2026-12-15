@@ -278,7 +278,7 @@ fn is_true(
 
 	// A bare atom, the common conjunct, skips the bookkeeping of a tree walk.
 	let holds = match &nodes[conjunct.id] {
-		Node::Atom(atom) => atom.eval(value),
+		Node::Atom(atom) => atom.checked_eval(value),
 		_ => nodes.eval_in_order(&conjunct.order, value, known),
 	};
 
