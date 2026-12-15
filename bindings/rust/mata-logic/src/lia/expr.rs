@@ -336,10 +336,11 @@ impl Nodes {
 	}
 
 	/// `root` with `term / divisor` for the free `var`, each atom that reads it
-	/// multiplied by `divisor`, or `None` if an atom overflows or gets too wide.
-	/// The `divisor` is positive, divides `term`, and is 1 if a congruence reads
-	/// `var`. No quantifier under `root` may bind a variable of `term`. The nodes
-	/// in `done` are rewritten already, by the same substitution.
+	/// multiplied by `divisor`, or `None` if an atom overflows or the variables
+	/// of `term` make it too wide. The `divisor` is positive, divides `term`, and
+	/// is 1 if a congruence reads `var`. No quantifier under `root` may bind a
+	/// variable of `term`. The nodes in `done` are rewritten already, by the
+	/// same substitution.
 	pub(crate) fn substitute(
 		&mut self,
 		root: NodeId,
@@ -358,7 +359,7 @@ impl Nodes {
 						.checked_mul(divisor)?
 						.checked_add_scaled(term, coefficient)?;
 
-					if linear.terms.len() > MAX_ATOM_VARS {
+					if !term.terms.is_empty() && linear.terms.len() > MAX_ATOM_VARS {
 						return None;
 					}
 

@@ -2251,6 +2251,37 @@ fn lazy_blocks_overflow() -> Result<(), Error> {
 }
 
 #[test]
+fn wide_instances() -> Result<(), Error> {
+	// The atom of the block reads 18 variables, its instance at the free ones 2.
+	// Only 1, 2, 4 and 7 are positive and no sum of threes and fives.
+	let mut lia = Lia::new();
+	let xs = ints(&mut lia, "x", 16);
+	let [a, b] = ["a", "b"].map(|name| lia.int(name));
+	let sum = xs.iter().copied().sum::<IntTerm>();
+	let negative_a = lia.compare(a, Cmp::Lt, 0)?;
+	let negative_b = lia.compare(b, Cmp::Lt, 0)?;
+	let other = lia.compare(3 * a + 5 * b, Cmp::Ne, sum.clone())?;
+	let body = lia.or([negative_a, negative_b, other])?;
+	let mut conjuncts = vec![lia.forall([a, b], body)?, lia.compare(sum, Cmp::Ge, 1)?];
+
+	for &x in &xs {
+		conjuncts.push(lia.compare(x, Cmp::Ge, 0)?);
+		conjuncts.push(lia.compare(x, Cmp::Le, 3)?);
+	}
+
+	let all = lia.and(conjuncts)?;
+	let found = model(lia.check(all, &Options::new())?);
+	let total: i128 = xs
+		.iter()
+		.map(|&x| found.get(x).expect("a free variable"))
+		.sum();
+
+	assert!(matches!(total, 1 | 2 | 4 | 7), "{found}");
+
+	Ok(())
+}
+
+#[test]
 fn lazy_blocks_rebinding() -> Result<(), Error> {
 	// The inner x is bound, so it does not take the value of the outer x. Every
 	// window of two holds an even x, so the inner block is false and the block
