@@ -2,7 +2,9 @@
 
 #include <array>
 #include <memory>
+#include <random>
 #include <stdexcept>
+#include <vector>
 
 #include "mata/alphabet.hh"
 #include "mata/nft/chain.hh"
@@ -10,6 +12,70 @@
 
 using namespace mata::nft;
 using mata::Word;
+
+namespace {
+
+size_t draw(std::mt19937& rng, const size_t bound) { return static_cast<size_t>(rng()) % bound; }
+
+/// A random chain operand over {0, 1}: every level-0 state reads 0, 1 or EPSILON on the input tape into a level-1
+///  state, which writes 0, 1 or EPSILON on the output tape. Some have two initial states.
+Nft random_operand(std::mt19937& rng, const size_t num_of_states) {
+	Nft nft{Nft::with_levels(2)};
+	std::vector<State> inputs{};
+	std::vector<State> outputs{};
+	for (size_t index{0}; index < num_of_states; ++index) {
+		inputs.push_back(nft.add_state_with_level(0));
+		outputs.push_back(nft.add_state_with_level(1));
+	}
+	nft.initial.insert(inputs[draw(rng, num_of_states)]);
+	if (draw(rng, 4) == 0) { nft.initial.insert(inputs[draw(rng, num_of_states)]); }
+	for (const State state : inputs) {
+		if (draw(rng, 3) == 0) { nft.final.insert(state); }
+	}
+	for (const auto& [sources, targets] : {std::pair{&inputs, &outputs}, std::pair{&outputs, &inputs}}) {
+		for (const State source : *sources) {
+			for (const mata::Symbol symbol : {mata::Symbol{0}, mata::Symbol{1}, EPSILON}) {
+				for (size_t transition{0}, transitions{draw(rng, symbol == EPSILON ? 2 : 3)}; transition < transitions;
+					 ++transition) {
+					nft.delta.add(source, symbol, (*targets)[draw(rng, num_of_states)]);
+				}
+			}
+		}
+	}
+	return nft;
+}
+
+/// Every word over {0, 1} of length at most 3.
+std::vector<Word> short_words() {
+	std::vector<Word> words{Word{}};
+	for (size_t begin{0}, end{1}; end < 15; begin = end, end = words.size()) {
+		for (size_t index{begin}; index < end; ++index) {
+			for (const mata::Symbol symbol : {0, 1}) {
+				Word word{words[index]};
+				word.push_back(symbol);
+				words.push_back(std::move(word));
+			}
+		}
+	}
+	return words;
+}
+
+/// The identity on {a, b}* restricted to words whose @p n-th symbol from the end is a: its subset construction has
+///  2^n macrostates.
+Nft nth_from_end_identity(const size_t n) {
+	Nft nft{Nft::with_levels(2, 1, {0}, {})};
+	for (const mata::Symbol symbol : {'a', 'b'}) { nft.insert_word(0, {symbol, symbol}, 0); }
+	State last{nft.insert_word(0, {'a', 'a'})};
+	for (size_t index{1}; index < n; ++index) {
+		const State next{nft.add_state_with_level(0)};
+		for (const mata::Symbol symbol : {'a', 'b'}) { nft.insert_word(last, {symbol, symbol}, next); }
+		last = next;
+	}
+	nft.final.insert(last);
+	return nft;
+}
+
+} // namespace
 
 TEST_CASE("Mata::nft::compose_chain and apply_chain agree with eager composition on bounded tuples") {
 	std::array chain{
@@ -198,4 +264,44 @@ TEST_CASE("Mata::nft::compose_chain and apply_chain reject invalid operands") {
 	SECTION("Final state above level zero") { invalid.levels[1] = 1; }
 	CHECK_THROWS_AS(compose_chain(chain), std::invalid_argument);
 	CHECK_THROWS_AS(apply_chain(chain, {}), std::invalid_argument);
+}
+
+TEST_CASE("Mata::nft::compose_chain gives the same relation under every minimization") {
+	const std::vector<Word> words{short_words()};
+	for (unsigned seed{0}; seed < 60; ++seed) {
+		std::mt19937 rng{seed};
+		std::vector<Nft> chain{};
+		for (size_t index{0}, length{1 + seed % 4}; index < length; ++index) {
+			chain.push_back(random_operand(rng, 1 + draw(rng, 3)));
+		}
+		CAPTURE(seed);
+		const Nft plain{compose_chain(chain)};
+		for (const ChainMinimization minimization : {ChainMinimization::Auto, ChainMinimization::Always}) {
+			CAPTURE(static_cast<int>(minimization));
+			const Nft composed{compose_chain(chain, minimization)};
+			CHECK(composed.levels.num_of_levels == 2);
+			// Only the tape relation is specified, not the placement of EPSILON, so compare the tuples.
+			for (const Word& input : words) {
+				for (const Word& output : words) {
+					if (composed.is_in_lang_by_levels({input, output}) != plain.is_in_lang_by_levels({input, output})) {
+						FAIL_CHECK("tuples differ: " << input.size() << " " << output.size());
+					}
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE("Mata::nft::compose_chain gives up minimizing operands whose determinization blows up") {
+	constexpr size_t n{18};
+	const std::array chain{nth_from_end_identity(n), nth_from_end_identity(n), nth_from_end_identity(n)};
+	const Nft composed{compose_chain(chain, ChainMinimization::Auto)};
+	Word accepted(n, 'b');
+	accepted.front() = 'a';
+	CHECK(composed.is_in_lang_by_levels({accepted, accepted}));
+	accepted.insert(accepted.begin(), 'b');
+	CHECK(composed.is_in_lang_by_levels({accepted, accepted}));
+	const Word rejected(n, 'b');
+	CHECK_FALSE(composed.is_in_lang_by_levels({rejected, rejected}));
+	CHECK_FALSE(composed.is_in_lang_by_levels({accepted, rejected}));
 }
