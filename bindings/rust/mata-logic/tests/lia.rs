@@ -726,6 +726,100 @@ fn divisibility() -> Result<(), Error> {
 }
 
 #[test]
+fn implied_congruences() -> Result<(), Error> {
+	// `forall u in 0..=3. exists y in -40..=40. a*u + b*y + z = 0 (mod m)`, with
+	// m = 0 for `=`, against enumeration. Three conjuncts read y, so Bezout keeps
+	// it.
+	for (a, b, m) in [
+		(4, 6, 0),
+		(6, 3, 0),
+		(12, -4, 0),
+		(6, 4, 0),
+		(9, -6, 0),
+		(2, 6, 4),
+		(4, 6, 8),
+	] {
+		let mut lia = Lia::new();
+		let [u, y, z] = ["u", "y", "z"].map(|name| lia.int(name));
+		let equation = lia.congruent(a * u + b * y + z, 0, m)?;
+		let low = lia.compare(y, Cmp::Ge, -40)?;
+		let high = lia.compare(y, Cmp::Le, 40)?;
+		let body = lia.and([equation, low, high])?;
+		let solved = lia.exists([y], body)?;
+		let from = lia.compare(u, Cmp::Ge, 0)?;
+		let to = lia.compare(u, Cmp::Le, 3)?;
+		let range = lia.and([from, to])?;
+		let claim = lia.implies(range, solved)?;
+		let every = lia.forall([u], claim)?;
+		let holds = |sum: i128| sum.unsigned_abs().is_multiple_of(m);
+
+		for value in -12..=12 {
+			let expected = (0..=3).all(|u: i128| (-40..=40).any(|y| holds(a * u + b * y + value)));
+			let pinned = lia.compare(z, Cmp::Eq, value)?;
+			let both = lia.and([pinned, every])?;
+			let answer = lia.check(both, &Options::new())?;
+			assert_eq!(
+				matches!(answer, Answer::Sat(_)),
+				expected,
+				"{a} {b} {m} {value}"
+			);
+		}
+	}
+
+	// unprovable/simpleEq10 of Princess: 38 does not divide 16.
+	let mut lia = Lia::new();
+	let [x0, x1, x2, x3] = ["x0", "x1", "x2", "x3"].map(|name| lia.int(name));
+	let c: Vec<IntVar> = (0..10).map(|index| lia.int(format!("c{index}"))).collect();
+	let rows = [
+		(
+			5 * x0 + 19 * x1 - 15 * x2 - 6 * x3 + 6 * c[7] + 3 * c[5] + 9 * c[3]
+				- 4 * c[2]
+				- 36 * c[1],
+			true,
+		),
+		(
+			38 * x1 - 16 * x2 - 9 * x3 + 9 * c[7] - 4 * c[5] + 11 * c[3] - 8 * c[2] - 54 * c[1],
+			true,
+		),
+		(10 * c[5] + 9 * c[3], true),
+		(
+			37 * x0 + 5 * x2 + x3 + 9 * c[7] - 2 * c[3] - 3 * c[2],
+			false,
+		),
+		(
+			9 * x0 + 7 * c[8] - 17 * c[7] - 14 * c[5] + 9 * c[3] + 19 * c[2],
+			false,
+		),
+		(8 * x0 - 6 * x3 + 14 * c[5] + 15 * c[1] - 9, false),
+		(7 * x0 + 7 * x3 - 3 * c[2] + 13 * c[1], false),
+		(
+			6 * x0 - 14 * x1 + 6 * x2 + 11 * x3 + 12 * c[8] + 32 * c[7] - 14 * c[2] + 19 * c[1],
+			false,
+		),
+		(
+			16 * x1 - 2 * c[8] + 17 * c[7] + 10 * c[5] - 23 * c[2] + 19 * c[1],
+			false,
+		),
+		(12 * x3 + 20 * c[7] + 12 * c[3] - c[2] + 15, false),
+		(IntTerm::from(c[3]), false),
+	];
+	let conjuncts = rows
+		.into_iter()
+		.map(|(row, equal)| lia.compare(row, if equal { Cmp::Eq } else { Cmp::Ne }, 0))
+		.collect::<Result<Vec<Expr>, Error>>()?;
+
+	let body = lia.and(conjuncts)?;
+	let inner = lia.exists([x0], body)?;
+	let inner = lia.exists([x1], inner)?;
+	let every = lia.forall([x2], inner)?;
+	let claim = lia.exists([x3], every)?;
+	let options = Options::new().max_states(10_000);
+	assert_eq!(lia.check(claim, &options)?, Answer::Unsat);
+
+	Ok(())
+}
+
+#[test]
 fn fourier_motzkin() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));

@@ -109,12 +109,14 @@
 //! ```
 //!
 //! - Elimination, on the top block and every inner one, by unit equations
-//!   (`x + t = 0`), divisibility (Bezout), Fourier-Motzkin where exact, the
-//!   infinite test point, intervals, bounds by an exact simplex over the
-//!   inequalities and equations among the conjuncts, implication between
-//!   conjuncts, Bool literals and definitions (`b`, `not b`, `b <=> f`), Bools
-//!   of one polarity. Inner blocks also lose their Ints to test points if all
-//!   of them go, and are miniscoped and shared up to renaming.
+//!   (`x + t = 0`), divisibility (Bezout), on inner existentials the
+//!   congruences that equations imply on the free variables, Fourier-Motzkin
+//!   where exact, the infinite test point, intervals, bounds by an exact
+//!   simplex over the inequalities and equations among the conjuncts,
+//!   implication between conjuncts, Bool literals and definitions (`b`,
+//!   `not b`, `b <=> f`), Bools of one polarity. Inner blocks also lose their
+//!   Ints to test points if all of them go, and are miniscoped and shared up
+//!   to renaming.
 //! - A quantified disjunction is split so that its operands are queried apart,
 //!   each on its own variables, not as one union over all of them.
 //! - `c` is false at `m` by evaluation, else by a query of `c` with `m`

@@ -16,6 +16,12 @@
 //!   reading the bound `b_j`, `g = gcd(k_1, ..., k_n)`, becomes
 //!   `t = 0 (mod g)` for `=`, `t = 0 (mod gcd(g, m))` for a congruence modulo m,
 //!   and true otherwise (Bezout).
+//! - Implied congruence. Once the rules stop on an inner `exists`, an equation
+//!   `k_1*b_1 + ... + k_n*b_n + t = 0` whose bound `b_j` other conjuncts also
+//!   read adds the conjunct `t = 0 (mod g)`, or `t = 0 (mod gcd(g, m))` for a
+//!   congruence modulo m. It reads only free variables, so it moves out, where
+//!   a universal `u` with a coefficient that g does not divide refutes it. Not
+//!   on a forall, where it would be a disjunct.
 //! - Crossing and Fourier-Motzkin, in [`bounds`].
 //! - Series reduction, in [`monotone`].
 //! - The infinite test point, in [`limit`].
@@ -425,6 +431,15 @@ impl<'a> Simplifier<'a> {
 		}
 
 		let mut fired = self.rules(block, &mut Vec::new(), false);
+
+		if quantifier == Quantifier::Exists {
+			let mut added = FxHashSet::default();
+			while self.add_congruence(block, &mut added) {
+				fired = true;
+				self.rules(block, &mut Vec::new(), false);
+			}
+		}
+
 		if self.points(block) {
 			fired = true;
 		}
@@ -678,6 +693,55 @@ impl<'a> Simplifier<'a> {
 				rest,
 				relation,
 			});
+
+			return true;
+		}
+
+		false
+	}
+
+	/// Adds to `block` a congruence over its free variables that an equation or
+	/// congruence among its conjuncts implies and that is not in `added`, and
+	/// whether it did.
+	fn add_congruence(&mut self, block: &mut Block, added: &mut FxHashSet<NodeId>) -> bool {
+		for &conjunct in &block.conjuncts {
+			let Node::Atom(atom) = &self.nodes[conjunct] else {
+				continue;
+			};
+
+			let modulus = match atom.relation() {
+				Relation::Eq => 0,
+				Relation::Cong(modulus) => modulus.get().unsigned_abs(),
+				Relation::Le | Relation::Ne | Relation::Incong(_) => continue,
+			};
+
+			// `sum k_j*b_j + rest` over the bound b_j is a multiple of their gcd.
+			let mut rest = atom.linear();
+			rest.terms.retain(|var, _| !block.vars.contains(var));
+			if rest.terms.is_empty() || rest.terms.len() == atom.vars().count() {
+				continue;
+			}
+
+			let g = atom
+				.terms()
+				.filter(|(var, _)| block.vars.contains(var))
+				.fold(modulus, |g, (_, coefficient)| {
+					gcd(g, coefficient.unsigned_abs())
+				});
+
+			let Some(implied) = self.divisible(&rest, g) else {
+				continue;
+			};
+
+			if implied == self.nodes.constant(true) || block.conjuncts.contains(&implied) {
+				continue;
+			}
+
+			if !added.insert(implied) {
+				continue;
+			}
+
+			block.conjuncts.push(implied);
 
 			return true;
 		}
