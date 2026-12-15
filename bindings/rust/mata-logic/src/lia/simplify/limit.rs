@@ -25,7 +25,7 @@ use std::collections::BTreeSet;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{Block, Recipe, Signed, Simplifier};
+use super::{Block, Recipe, Signed, Simplifier, Uses};
 use crate::Var;
 use crate::lia::atom::{Atom, Relation};
 use crate::lia::expr::{Node, NodeId, Nodes};
@@ -230,13 +230,13 @@ impl Simplifier<'_> {
 		block: &mut Block,
 		recipes: &mut Vec<Recipe>,
 		top: bool,
+		uses: &Uses,
 	) -> bool {
 		for var in self.ints(block) {
-			let readers: Vec<NodeId> = block
-				.conjuncts
+			let readers: Vec<NodeId> = uses
+				.of(var)
 				.iter()
-				.copied()
-				.filter(|&id| self.free(id).contains(&var))
+				.map(|&index| block.conjuncts[index])
 				.collect();
 
 			if readers

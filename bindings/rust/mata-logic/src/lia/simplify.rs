@@ -97,6 +97,18 @@ struct Block {
 	conjuncts: Vec<NodeId>,
 }
 
+/// The positions of the conjuncts of a block that read each of its variables,
+/// ascending.
+#[derive(Default)]
+struct Uses(FxHashMap<Var, Vec<usize>>);
+
+impl Uses {
+	/// The positions of the conjuncts that read `var`.
+	fn of(&self, var: Var) -> &[usize] {
+		self.0.get(&var).map_or(&[], Vec::as_slice)
+	}
+}
+
 /// A node that holds positively if `positive`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Signed {
@@ -522,7 +534,10 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if self.divisibility(block, recipes) {
+			// A rule that changes the block returns true, so `uses` holds below.
+			let uses = self.uses(block);
+
+			if self.divisibility(block, recipes, &uses) {
 				fired = true;
 				continue;
 			}
@@ -532,7 +547,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if self.fourier_motzkin(block, recipes) {
+			if self.fourier_motzkin(block, recipes, &uses) {
 				fired = true;
 				continue;
 			}
@@ -542,7 +557,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if self.limit(block, recipes, top) {
+			if self.limit(block, recipes, top, &uses) {
 				fired = true;
 				continue;
 			}
@@ -636,15 +651,7 @@ impl<'a> Simplifier<'a> {
 
 	/// Projects away the variables of `block` that only one atom among the
 	/// conjuncts reads.
-	fn divisibility(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
-		let mut readers: FxHashMap<Var, usize> = FxHashMap::default();
-
-		for &conjunct in &block.conjuncts {
-			for &var in self.free(conjunct).intersection(&block.vars) {
-				*readers.entry(var).or_default() += 1;
-			}
-		}
-
+	fn divisibility(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>, uses: &Uses) -> bool {
 		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
 			let Node::Atom(atom) = &self.nodes[conjunct] else {
 				continue;
@@ -653,7 +660,7 @@ impl<'a> Simplifier<'a> {
 			let own = Linear {
 				terms: atom
 					.terms()
-					.filter(|(var, _)| readers.get(var) == Some(&1))
+					.filter(|&(var, _)| uses.of(var).len() == 1)
 					.collect(),
 				constant: 0,
 			};
@@ -975,6 +982,19 @@ impl<'a> Simplifier<'a> {
 	fn free(&mut self, id: NodeId) -> &BTreeSet<Var> {
 		self.nodes.free_vars(id, &mut self.free);
 		&self.free[&id]
+	}
+
+	/// The conjuncts of `block` that read each of its variables.
+	fn uses(&mut self, block: &Block) -> Uses {
+		let mut uses = Uses::default();
+
+		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
+			for &var in self.free(conjunct).intersection(&block.vars) {
+				uses.0.entry(var).or_default().push(index);
+			}
+		}
+
+		uses
 	}
 
 	/// The Int variables of `block`.

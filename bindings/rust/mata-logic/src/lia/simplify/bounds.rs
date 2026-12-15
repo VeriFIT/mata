@@ -16,7 +16,7 @@ use itertools::Itertools;
 use num_integer::{div_ceil, div_floor};
 use rustc_hash::FxHashMap;
 
-use super::{Block, Recipe, Simplifier, eval};
+use super::{Block, Recipe, Simplifier, Uses, eval};
 use crate::Var;
 use crate::lia::atom::{Atom, MAX_ATOM_VARS, Relation};
 use crate::lia::expr::{Node, NodeId};
@@ -177,9 +177,14 @@ impl Simplifier<'_> {
 	}
 
 	/// Removes a variable of `block` by Fourier-Motzkin where that is exact.
-	pub(super) fn fourier_motzkin(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+	pub(super) fn fourier_motzkin(
+		&mut self,
+		block: &mut Block,
+		recipes: &mut Vec<Recipe>,
+		uses: &Uses,
+	) -> bool {
 		for &var in &block.vars {
-			let Some(readers) = self.readers(block, var) else {
+			let Some(readers) = self.readers(block, uses, var) else {
 				continue;
 			};
 
@@ -223,15 +228,11 @@ impl Simplifier<'_> {
 
 	/// The atoms among the conjuncts of `block` that read `var`, if they are
 	/// inequalities, at least one, and at most one congruence.
-	fn readers(&mut self, block: &Block, var: Var) -> Option<Readers> {
+	fn readers(&self, block: &Block, uses: &Uses, var: Var) -> Option<Readers> {
 		let mut readers = Readers::default();
 
-		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
-			if !self.free(conjunct).contains(&var) {
-				continue;
-			}
-
-			let Node::Atom(atom) = &self.nodes[conjunct] else {
+		for &index in uses.of(var) {
+			let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
 				return None;
 			};
 
