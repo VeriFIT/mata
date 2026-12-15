@@ -2165,18 +2165,26 @@ Nft complement(
 	const ParameterMap& params = {{"algorithm", "classical"}, {"minimize", "false"}}
 );
 
-#ifdef MATA_NFT_NOT_IMPLEMENTED
-// TODO(nft): Implement for NFTs.
 /**
- * @brief Compute minimal deterministic automaton.
+ * @brief Compute the minimal deterministic automaton of the flattened language of @p aut.
+ *
+ * Each transition is unwound to one symbol per level according to @p jump_mode, the resulting NFA is minimized by
+ *  @c nfa::minimize() with @p params, and every state of the result is placed on the level given by its distance from
+ *  the initial state modulo the number of levels. @c DONT_CARE and @c EPSILON are kept as literal symbols, as
+ *  @c determinize() does: a @c DONT_CARE transition is not expanded and an @c EPSILON transition is not removed.
  *
  * @param[in] aut Automaton whose minimal version to compute.
- * @param[in] params Optional parameters to control the minimization algorithm:
- * - "algorithm": "brzozowski"
- * @return Minimal deterministic automaton.
+ * @param[in] jump_mode How to read the symbol of a jump transition, see @c JumpMode.
+ * @param[in] params Optional parameters to control the minimization algorithm, passed to @c nfa::minimize().
+ * @return Minimal deterministic automaton with the levels and alphabets of @p aut and no jump transitions. With the
+ *  default algorithm, an automaton with an empty language is returned as a single non-final initial state.
+ * @throw std::invalid_argument when the level vector does not cover all states, a level is out of range, an initial or
+ *  final state has a nonzero level, or a transition out of a state with a nonzero level reaches neither a higher level
+ *  nor level 0.
  */
-Nft minimize(const Nft& aut, const ParameterMap& params = {{"algorithm", "brzozowski"}});
-#endif
+Nft minimize(
+	const Nft& aut, JumpMode jump_mode = JumpMode::RepeatSymbol, const ParameterMap& params = {{"algorithm", "auto"}}
+);
 
 /**
  * @brief Determinize automaton.

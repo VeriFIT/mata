@@ -46,6 +46,12 @@ utils::OrdVector<Symbol> letters_of(utils::OrdVector<Symbol> symbols);
  */
 void append_shifted_levels(Levels& levels, size_t num_of_states, const Levels& appended, size_t appended_num_of_states);
 
+/**
+ * @brief The NFT over the transitions of @p flat, a trimmed flattened NFT (one symbol per level), with each state on
+ *  the level given by its distance from the initial states modulo @p num_of_levels.
+ */
+Nft from_flat_by_distance(nfa::Nfa&& flat, size_t num_of_levels);
+
 /// Remove simple epsilon transitions from owned storage, leaving @p aut valid but unspecified.
 Nft remove_epsilon_consuming(Nft&& aut, Symbol epsilon);
 

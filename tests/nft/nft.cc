@@ -798,8 +798,6 @@ TEST_CASE("mata::nft::determinize()") {
 	// }
 } // }}}
 
-#ifdef MATA_NFT_NOT_IMPLEMENTED
-// TODO(nft): Re-enable once mata::nft::minimize() exists.
 TEST_CASE("mata::nft::minimize() for profiling", "[.profiling],[minimize]") {
 	Nft aut(4);
 	Nft result;
@@ -839,7 +837,86 @@ TEST_CASE("mata::nft::minimize() for profiling", "[.profiling],[minimize]") {
 	aut.delta.add(3, 114, 3);
 	minimize(&result, aut);
 }
-#endif
+
+TEST_CASE("mata::nft::minimize()", "[minimize]") {
+	SECTION("Equivalent branches merge") {
+		Nft aut{Nft::with_levels(2, 1, {0}, {0})};
+		aut.insert_word(0, {'a', 'x'}, 0);
+		aut.insert_word(0, {'b', 'x'}, 0);
+		aut.insert_word(0, {'a', 'x'}, 0);
+		const Nft minimized{minimize(aut)};
+		CHECK(are_equivalent(minimized, aut));
+		CHECK(minimized.is_deterministic());
+		CHECK(minimized.num_of_states() == 2);
+		CHECK(minimized.levels.num_of_levels == 2);
+	}
+
+	SECTION("Nondeterminism is resolved") {
+		Nft aut{Nft::with_levels(2, 2, {0}, {1})};
+		aut.insert_word(0, {'a', 'x'}, 1);
+		aut.insert_word(0, {'a', 'y'}, 1);
+		aut.insert_word(0, {'a', 'x', 'b', 'z'}, 1);
+		const Nft minimized{minimize(aut)};
+		CHECK(are_equivalent(minimized, aut));
+		CHECK(minimized.is_deterministic());
+		CHECK(minimized.num_of_states() == 5);
+		CHECK(minimized.is_in_lang_by_levels({{'a', 'b'}, {'x', 'z'}}));
+		CHECK_FALSE(minimized.is_in_lang_by_levels({{'a', 'b'}, {'y', 'z'}}));
+	}
+
+	SECTION("Jumps are read by the jump mode") {
+		// (aaa)* and (b c c)* interleaved: a jump over a whole round, and a jump over the last two levels.
+		Nft aut{Nft::with_levels(3, 1, {0}, {0})};
+		const State middle{aut.add_state_with_level(1)};
+		aut.delta.add(0, 'a', 0);
+		aut.delta.add(0, 'b', middle);
+		aut.delta.add(middle, 'c', 0);
+		const Nft repeated{minimize(aut, JumpMode::RepeatSymbol)};
+		CHECK(are_equivalent(repeated, aut, JumpMode::RepeatSymbol));
+		CHECK_FALSE(repeated.contains_jump_transitions());
+		CHECK(repeated.num_of_states() == 5);
+		CHECK(repeated.is_in_lang_by_levels({{'b', 'a'}, {'c', 'a'}, {'c', 'a'}}));
+		const Nft appended{minimize(aut, JumpMode::AppendDontCares)};
+		CHECK(are_equivalent(appended, aut, JumpMode::AppendDontCares));
+		CHECK_FALSE(appended.contains_jump_transitions());
+		// After "a DONT_CARE" and "b c", only DONT_CARE completes the round.
+		CHECK(appended.num_of_states() == 4);
+	}
+
+	SECTION("EPSILON is a literal symbol") {
+		Nft aut{Nft::with_levels(2, 1, {0}, {0})};
+		aut.insert_word(0, {'a', EPSILON}, 0);
+		aut.insert_word(0, {EPSILON, 'a'}, 0);
+		const Nft minimized{minimize(aut)};
+		CHECK(are_equivalent(minimized, aut));
+		CHECK(minimized.num_of_states() == 3);
+		CHECK(minimized.is_in_lang_by_levels({{'a'}, {'a'}}));
+		CHECK(minimized.is_in_lang_by_levels({{'a'}, {}}));
+		CHECK_FALSE(minimized.is_in_lang_by_levels({{'b'}, {}}));
+	}
+
+	SECTION("Empty language") {
+		Nft aut{Nft::with_levels(3, 1, {0}, {})};
+		aut.insert_word(0, {'a', 'b', 'c'}, 0);
+		const Nft minimized{minimize(aut)};
+		CHECK(minimized.is_lang_empty());
+		CHECK(minimized.num_of_states() == 1);
+		CHECK(minimized.levels.num_of_levels == 3);
+	}
+
+	SECTION("One level, with the alphabets kept") {
+		Nft aut{Nft::with_levels(1, 3, {0}, {1, 2})};
+		aut.alphabets = std::make_shared<AlphabetLevels>(AlphabetLevels{std::make_shared<IntAlphabet>()});
+		aut.delta.add(0, 'a', 1);
+		aut.delta.add(0, 'a', 2);
+		aut.delta.add(1, 'b', 1);
+		aut.delta.add(2, 'b', 2);
+		const Nft minimized{minimize(aut)};
+		CHECK(are_equivalent(minimized, aut));
+		CHECK(minimized.num_of_states() == 2);
+		CHECK(minimized.alphabets == aut.alphabets);
+	}
+}
 
 TEST_CASE("mata::nft::construct() correct calls") { // {{{
 	Nft aut(10);
