@@ -174,7 +174,7 @@ use self::build::{Builder, Props, Top};
 use self::define::{Divisions, Part};
 use self::expr::{Node, NodeId, Nodes, Quantifier};
 use self::simplify::Simplified;
-use crate::{Error, Logic, MAX_DEPTH, Options, Padding, Prop, Var};
+use crate::{Error, Logic, MAX_DEPTH, Model, Options, Padding, Prop, Var};
 
 /// How [`compare`](Lia::compare) relates two terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1144,14 +1144,7 @@ impl Lia {
 			return Ok(found);
 		}
 
-		let windowed = simplify::windowed(&mut self.nodes, query);
-		let mut builder = Builder {
-			logic: &mut self.logic,
-			props: &mut self.props,
-			options,
-		};
-		let prop = builder.assertion(&self.nodes, &windowed)?;
-		let Some(model) = build::model(&self.logic, &prop, options)? else {
+		let Some(model) = self.query(query, options)? else {
 			return Ok(None);
 		};
 
@@ -1331,16 +1324,22 @@ impl Lia {
 
 		let closed = simplify::formula(&mut self.nodes, closed);
 		let closed = self.shallow(closed)?;
-		let closed = simplify::windowed(&mut self.nodes, &[closed]);
 
+		self.query(&[closed], options).map(|model| model.is_some())
+	}
+
+	/// A model of `conjuncts` by a query, with a window on each heavy atom, or
+	/// `None` if they have none.
+	fn query(&mut self, conjuncts: &[NodeId], options: &Options) -> Result<Option<Model>, Error> {
+		let windowed = simplify::windowed(&mut self.nodes, conjuncts);
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
 			options,
 		};
-		let prop = builder.assertion(&self.nodes, &closed)?;
+		let prop = builder.assertion(&self.nodes, &windowed)?;
 
-		build::model(&self.logic, &prop, options).map(|model| model.is_some())
+		build::model(&self.logic, &prop, options)
 	}
 
 	/// The binding of `var` to `value`, which is 1 or 0 for a Bool.
