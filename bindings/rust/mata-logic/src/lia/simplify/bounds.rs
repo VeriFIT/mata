@@ -16,6 +16,7 @@ use itertools::Itertools;
 use num_integer::{div_ceil, div_floor};
 use rustc_hash::FxHashMap;
 
+use super::intervals::minus;
 use super::{Block, Recipe, Simplifier, Uses, eval};
 use crate::Var;
 use crate::lia::atom::{Atom, MAX_ATOM_VARS, Relation};
@@ -66,37 +67,29 @@ impl Bound {
 		// `k*var + rest <= 0` is `k*var <= -rest` for a positive k and
 		// `-k*var >= rest` otherwise.
 		let coefficient = atom.coefficient(var);
-		let mut rest = atom.linear();
-		rest.terms.remove(&var);
 
 		Some(Bound {
 			coefficient: coefficient.checked_abs()?,
-			rest: rest.checked_mul(-coefficient.signum())?,
+			rest: atom.rest(var).checked_mul(-coefficient.signum())?,
 		})
 	}
 }
 
 impl Bounds {
-	/// The value of the variable, the least within the bounds that differs from
-	/// its value in `values` by a multiple of the step, or `None` on overflow.
+	/// The value of the variable, one that differs from its value in `values` by
+	/// a multiple of the step, or `None` on overflow. It is the least within the
+	/// bounds, or the greatest without a lower bound.
 	pub(super) fn value(&self, values: &FxHashMap<Var, i128>) -> Option<i128> {
 		let start = *values.get(&self.var).expect("a variable of the top block");
-		let limits = |bounds: &[Bound]| -> Option<Vec<(i128, i128)>> {
+		let limits = |bounds: &[Bound], round: fn(i128, i128) -> i128| -> Option<Vec<i128>> {
 			bounds
 				.iter()
-				.map(|bound| Some((eval(&bound.rest, values)?, bound.coefficient)))
+				.map(|bound| Some(round(eval(&bound.rest, values)?, bound.coefficient)))
 				.collect()
 		};
 
-		let lowest = limits(&self.lowers)?
-			.into_iter()
-			.map(|(rest, coefficient)| div_ceil(rest, coefficient))
-			.max();
-
-		let highest = limits(&self.uppers)?
-			.into_iter()
-			.map(|(rest, coefficient)| div_floor(rest, coefficient))
-			.min();
+		let lowest = limits(&self.lowers, div_ceil)?.into_iter().max();
+		let highest = limits(&self.uppers, div_floor)?.into_iter().min();
 
 		match (lowest, highest) {
 			(Some(lowest), _) => {
@@ -135,9 +128,9 @@ impl Simplifier<'_> {
 			range.bounds.push(index);
 
 			if coefficient > 0 {
-				range.upper = Some(range.upper.map_or(constant, |upper| upper.min(constant)));
+				range.upper = Some(range.upper.unwrap_or(constant).min(constant));
 			} else {
-				range.lower = Some(range.lower.map_or(-constant, |lower| lower.max(-constant)));
+				range.lower = Some(range.lower.unwrap_or(-constant).max(-constant));
 			}
 		}
 
@@ -152,11 +145,9 @@ impl Simplifier<'_> {
 			}
 
 			if lower == upper {
-				let linear = Linear {
-					terms: [(var, 1)].into(),
-					constant: -lower,
-				};
-				let Some(equation) = self.nodes.atom(&linear, Relation::Eq) else {
+				let Some(equation) =
+					minus(var, lower).and_then(|linear| self.nodes.atom(&linear, Relation::Eq))
+				else {
 					continue;
 				};
 
@@ -278,9 +269,10 @@ impl Simplifier<'_> {
 					.checked_add(&upper.rest.clone().checked_mul(-lower.coefficient)?)?;
 
 				let dark = (lower.coefficient - 1).checked_mul(upper.coefficient - 1)?;
-				let window = linear.terms.is_empty()
-					&& (linear.constant > 0 || linear.constant.checked_add(dark)? <= 0);
-				if (dark != 0 && !window) || linear.terms.len() > MAX_ATOM_VARS {
+				let exact = dark == 0
+					|| (linear.terms.is_empty()
+						&& (linear.constant > 0 || linear.constant.checked_add(dark)? <= 0));
+				if !exact || linear.terms.len() > MAX_ATOM_VARS {
 					return None;
 				}
 

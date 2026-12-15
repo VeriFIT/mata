@@ -9,11 +9,25 @@
 use itertools::{EitherOrBoth, Itertools};
 use num_rational::Ratio;
 use num_traits::{CheckedAdd, CheckedDiv, CheckedMul, CheckedSub, Signed, Zero};
+use typed_index_collections::TiVec;
 
 /// A column of the tableau.
-pub(crate) type Col = usize;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Col(u32);
 
-/// An operation left 128 bits.
+impl From<usize> for Col {
+	fn from(index: usize) -> Col {
+		Col(u32::try_from(index).expect("fewer than 2^32 columns"))
+	}
+}
+
+impl From<Col> for usize {
+	fn from(col: Col) -> usize {
+		col.0 as usize
+	}
+}
+
+/// An operation outgrew 128 bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Overflow;
 
@@ -30,6 +44,7 @@ impl From<Overflow> for GaveUp {
 	}
 }
 
+#[derive(Default)]
 struct Column {
 	lower: Option<i128>,
 	upper: Option<i128>,
@@ -56,8 +71,9 @@ struct Step {
 enum Stop {
 	/// Its own.
 	Own,
-	/// The one of the basic column of a row.
-	Row(usize),
+	/// The one of the basic column of `row`, where the entering column has the
+	/// coefficient `b`.
+	Row { row: usize, b: Ratio<i128> },
 }
 
 /// A bound as it was before a level changed it.
@@ -69,7 +85,7 @@ enum Undo {
 impl Column {
 	/// Whether the column is below its upper bound, above its lower one if not
 	/// `up`.
-	fn has_room(&self, up: bool) -> bool {
+	fn is_movable(&self, up: bool) -> bool {
 		if up {
 			self.upper
 				.is_none_or(|upper| self.value < Ratio::from(upper))
@@ -97,7 +113,7 @@ impl Column {
 /// The tableau, its bounds and their history.
 #[derive(Default)]
 pub(crate) struct Simplex {
-	columns: Vec<Column>,
+	columns: TiVec<Col, Column>,
 	rows: Vec<Row>,
 	trail: Vec<Undo>,
 	marks: Vec<usize>,
@@ -108,23 +124,16 @@ pub(crate) struct Simplex {
 
 impl Simplex {
 	pub(crate) fn column(&mut self) -> Col {
-		self.columns.push(Column {
-			lower: None,
-			upper: None,
-			value: Ratio::ZERO,
-			row: None,
-		});
-
-		self.columns.len() - 1
+		self.columns.push_and_get_key(Column::default())
 	}
 
 	/// A column defined as `sum a_j * x_j` over columns that are not basic yet,
 	/// before any bound is set.
-	pub(crate) fn define(&mut self, terms: &[(Col, i128)]) -> Col {
+	pub(crate) fn define(&mut self, terms: impl IntoIterator<Item = (Col, i128)>) -> Col {
 		let basic = self.column();
 		let mut terms: Vec<(Col, Ratio<i128>)> = terms
-			.iter()
-			.map(|&(col, a)| (col, Ratio::from(a)))
+			.into_iter()
+			.map(|(col, a)| (col, Ratio::from(a)))
 			.collect();
 
 		terms.sort_unstable_by_key(|&(col, _)| col);
@@ -162,9 +171,32 @@ impl Simplex {
 		}
 	}
 
+	/// Sets `low <= col <= high`, or returns false if that crosses a bound of
+	/// `col`.
+	pub(crate) fn assert_bounds(
+		&mut self,
+		col: Col,
+		low: Option<i128>,
+		high: Option<i128>,
+	) -> Result<bool, Overflow> {
+		if let Some(low) = low
+			&& !self.assert_lower(col, low)?
+		{
+			return Ok(false);
+		}
+
+		if let Some(high) = high
+			&& !self.assert_upper(col, high)?
+		{
+			return Ok(false);
+		}
+
+		Ok(true)
+	}
+
 	/// Sets `col <= value`, or returns false if the lower bound of `col` is above
 	/// `value`.
-	pub(crate) fn assert_upper(&mut self, col: Col, value: i128) -> Result<bool, Overflow> {
+	fn assert_upper(&mut self, col: Col, value: i128) -> Result<bool, Overflow> {
 		let column = &self.columns[col];
 		if column.upper.is_some_and(|upper| upper <= value) {
 			return Ok(true);
@@ -188,7 +220,7 @@ impl Simplex {
 
 	/// Sets `col >= value`, or returns false if the upper bound of `col` is below
 	/// `value`.
-	pub(crate) fn assert_lower(&mut self, col: Col, value: i128) -> Result<bool, Overflow> {
+	fn assert_lower(&mut self, col: Col, value: i128) -> Result<bool, Overflow> {
 		let column = &self.columns[col];
 		if column.lower.is_some_and(|lower| lower >= value) {
 			return Ok(true);
@@ -245,25 +277,23 @@ impl Simplex {
 				return Err(GaveUp::Pivots);
 			}
 
-			let violated = self.columns.iter().enumerate().find_map(|(col, column)| {
+			let violated = self.columns.iter().find_map(|column| {
 				let row = column.row?;
 
-				if column
-					.lower
-					.is_some_and(|lower| column.value < Ratio::from(lower))
+				if let Some(lower) = column.lower
+					&& column.value < Ratio::from(lower)
 				{
-					Some((col, row, true))
-				} else if column
-					.upper
-					.is_some_and(|upper| column.value > Ratio::from(upper))
+					Some((row, true, lower))
+				} else if let Some(upper) = column.upper
+					&& column.value > Ratio::from(upper)
 				{
-					Some((col, row, false))
+					Some((row, false, upper))
 				} else {
 					None
 				}
 			});
 
-			let Some((basic, row, increase)) = violated else {
+			let Some((row, increase, target)) = violated else {
 				self.dirty = false;
 				return Ok(true);
 			};
@@ -272,20 +302,13 @@ impl Simplex {
 			let entering = self.rows[row]
 				.terms
 				.iter()
-				.find(|&&(col, a)| self.columns[col].has_room(a.is_positive() == increase));
+				.find(|&&(col, a)| self.columns[col].is_movable(a.is_positive() == increase));
 
 			// The other columns of the row hold the basic one back.
 			let Some(&(entering, a)) = entering else {
 				return Ok(false);
 			};
 
-			let target = if increase {
-				self.columns[basic].lower
-			} else {
-				self.columns[basic].upper
-			};
-
-			let target = target.expect("a violated bound");
 			self.pivot_and_update(row, entering, a, Ratio::from(target))?;
 		}
 	}
@@ -306,27 +329,20 @@ impl Simplex {
 				return Err(GaveUp::Pivots);
 			}
 
-			// The objective as a sum of nonbasic columns, each with whether it
-			// grows as the column increases.
-			let objective: Vec<(Col, bool)> = match self.columns[col].row {
-				Some(row) => self.rows[row]
-					.terms
-					.iter()
-					.map(|&(term, a)| {
-						let increase = if up { a.is_positive() } else { a.is_negative() };
-						(term, increase)
-					})
-					.collect(),
-				None => vec![(col, up)],
+			// Bland's rule, the nonbasic column of the smallest index whose move
+			// takes the objective up.
+			let entering = match self.columns[col].row {
+				Some(row) => self.rows[row].terms.iter().find_map(|&(term, a)| {
+					let increase = a.is_positive() == up;
+
+					self.columns[term]
+						.is_movable(increase)
+						.then_some((term, increase))
+				}),
+				None => self.columns[col].is_movable(up).then_some((col, up)),
 			};
 
-			// Bland's rule, the entering column of the smallest index that moves
-			// the objective up.
-			let entering = objective
-				.iter()
-				.find(|&&(term, increase)| self.columns[term].has_room(increase));
-
-			let Some(&(entering, increase)) = entering else {
+			let Some((entering, increase)) = entering else {
 				return Ok(Some(self.columns[col].value));
 			};
 
@@ -337,12 +353,12 @@ impl Simplex {
 				stop: Stop::Own,
 			});
 
-			for (row, tableau) in self.rows.iter().enumerate() {
-				let Some(b) = coefficient(&tableau.terms, entering) else {
+			for (index, row) in self.rows.iter().enumerate() {
+				let Some(b) = coefficient(&row.terms, entering) else {
 					continue;
 				};
 
-				let basic = &self.columns[tableau.basic];
+				let basic = &self.columns[row.basic];
 				let Some(room) = basic.room(b.is_positive() == increase)? else {
 					continue;
 				};
@@ -355,10 +371,10 @@ impl Simplex {
 
 				let length = room.checked_div(&rate).ok_or(Overflow)?;
 				let better = best.is_none_or(|least| {
-					let smaller = match least.stop {
-						Stop::Own => false,
-						Stop::Row(other) => tableau.basic < self.rows[other].basic,
-					};
+					let smaller = matches!(
+						least.stop,
+						Stop::Row { row: other, .. } if row.basic < self.rows[other].basic
+					);
 
 					length < least.length || (length == least.length && smaller)
 				});
@@ -366,7 +382,7 @@ impl Simplex {
 				if better {
 					best = Some(Step {
 						length,
-						stop: Stop::Row(row),
+						stop: Stop::Row { row: index, b },
 					});
 				}
 			}
@@ -387,10 +403,8 @@ impl Simplex {
 
 					self.update(entering, moved.ok_or(Overflow)?)?;
 				}
-				Stop::Row(row) => {
+				Stop::Row { row, b } => {
 					let basic = self.rows[row].basic;
-					let b = coefficient(&self.rows[row].terms, entering)
-						.expect("the entering column is in the row");
 
 					let target = if b.is_positive() == increase {
 						self.columns[basic].upper
@@ -415,6 +429,7 @@ impl Simplex {
 		target: Ratio<i128>,
 	) -> Result<(), Overflow> {
 		self.pivots += 1;
+
 		let basic = self.rows[row].basic;
 		let inverse = Ratio::ONE.checked_div(&a).ok_or(Overflow)?;
 		let theta = target
@@ -521,8 +536,8 @@ mod tests {
 		let mut simplex = Simplex::default();
 		let x = simplex.column();
 		let y = simplex.column();
-		let sum = simplex.define(&[(x, 1), (y, 1)]);
-		let difference = simplex.define(&[(x, 1), (y, -1)]);
+		let sum = simplex.define([(x, 1), (y, 1)]);
+		let difference = simplex.define([(x, 1), (y, -1)]);
 
 		assert!(simplex.assert_lower(sum, 4)?);
 		assert!(simplex.assert_upper(difference, 0)?);
@@ -551,9 +566,9 @@ mod tests {
 		let mut simplex = Simplex::default();
 		let x = simplex.column();
 		let y = simplex.column();
-		let first = simplex.define(&[(x, 2), (y, 1)]);
-		let second = simplex.define(&[(x, 1), (y, -1)]);
-		let sum = simplex.define(&[(x, 1), (y, 1)]);
+		let first = simplex.define([(x, 2), (y, 1)]);
+		let second = simplex.define([(x, 1), (y, -1)]);
+		let sum = simplex.define([(x, 1), (y, 1)]);
 
 		assert!(simplex.assert_upper(first, 7)?);
 		assert!(simplex.assert_upper(second, 1)?);
@@ -576,7 +591,7 @@ mod tests {
 	fn overflow() -> Result<(), GaveUp> {
 		let mut simplex = Simplex::default();
 		let x = simplex.column();
-		let scaled = simplex.define(&[(x, i128::MAX)]);
+		let scaled = simplex.define([(x, i128::MAX)]);
 
 		assert!(simplex.assert_upper(x, 2)?);
 		assert!(simplex.is_feasible(100)?);

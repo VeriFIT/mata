@@ -4,15 +4,16 @@
 //! - constants fold; `and` and `or` flatten, sort and drop duplicates;
 //! - a junction with an operand and its negation is constant, also with
 //!   `not (a and b)` or `not (a or b)` against its operands;
-//! - `not not a` is `a` and `not` of an atom is the negated atom; any other
-//!   `not` stays a node, as the builder pushes negations down by polarity;
-//! - `iff` and `ite` with equal or constant parts fold, and an `ite` in a
-//!   branch on the same condition collapses.
+//! - `not not a` is `a` and `not` of an atom is the negated atom; any other `not`
+//!   stays a node, as the builder pushes negations down by polarity;
+//! - `iff` and `ite` with equal or constant parts fold, and an `ite` in a branch
+//!   on the same condition collapses.
 
 use std::collections::BTreeSet;
+use std::convert;
 use std::hash::BuildHasher;
 use std::mem;
-use std::ops::{BitOr, Index};
+use std::ops::{BitOr, BitOrAssign, Index};
 use std::slice;
 
 use hashbrown::HashTable;
@@ -40,13 +41,18 @@ impl From<NodeId> for usize {
 }
 
 /// The polarities in which a Bool variable occurs in a formula.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Occurrence {
 	pub(crate) positive: bool,
 	pub(crate) negative: bool,
 }
 
 impl Occurrence {
+	const POSITIVE: Occurrence = Occurrence {
+		positive: true,
+		negative: false,
+	};
+
 	const BOTH: Occurrence = Occurrence {
 		positive: true,
 		negative: true,
@@ -58,8 +64,10 @@ impl Occurrence {
 			negative: self.positive,
 		}
 	}
+}
 
-	pub(crate) fn join(&mut self, other: Occurrence) {
+impl BitOrAssign for Occurrence {
+	fn bitor_assign(&mut self, other: Occurrence) {
 		self.positive |= other.positive;
 		self.negative |= other.negative;
 	}
@@ -133,7 +141,7 @@ impl BitOr for Below {
 #[derive(Debug, Default)]
 pub(crate) struct Nodes {
 	arena: TiVec<NodeId, Node>,
-	/// The Boolean nesting depth of each node, as the props built from it nest.
+	/// An upper bound of how deep the props built from each node nest.
 	depths: TiVec<NodeId, u32>,
 	below: TiVec<NodeId, Below>,
 	interned: HashTable<NodeId>,
@@ -184,20 +192,15 @@ impl Nodes {
 			unreachable!("only atoms get windows");
 		};
 
-		match atom.windowed(intervals) {
-			Some(windowed) => self.intern(Node::Atom(windowed)),
-			None => id,
-		}
+		atom.windowed(intervals)
+			.map_or(id, |windowed| self.intern(Node::Atom(windowed)))
 	}
 
 	pub(crate) fn not(&mut self, id: NodeId) -> NodeId {
 		match &self.arena[id] {
 			&Node::Const(value) => self.constant(!value),
 			&Node::Not(inner) => inner,
-			Node::Atom(atom) => {
-				let negated = Node::Atom(atom.negate());
-				self.intern(negated)
-			}
+			Node::Atom(atom) => self.intern(Node::Atom(atom.negate())),
 			_ => self.intern(Node::Not(id)),
 		}
 	}
@@ -295,21 +298,18 @@ impl Nodes {
 			Node::Not(_) => self.not(children[0]),
 			Node::And(_) => self.and(children.iter().copied()),
 			Node::Or(_) => self.or(children.iter().copied()),
-			Node::Iff(..) => self.iff(children[0], children[1]),
-			Node::Ite(..) => self.ite(children[0], children[1], children[2]),
+			Node::Iff(_) => self.iff(children[0], children[1]),
+			Node::Ite(_) => self.ite(children[0], children[1], children[2]),
 			&Node::Quant {
 				quantifier,
 				ref vars,
 				..
-			} => {
-				let vars = vars.clone();
-				self.quantifier(quantifier, vars, children[0])
-			}
+			} => self.quantifier(quantifier, vars.clone(), children[0]),
 		}
 	}
 
-	/// The node of the kind of `id` over its children mapped by `map`, or `id`
-	/// if none changes.
+	/// The node of the kind of `id` over its children mapped by `map`, or `id` if
+	/// none changes.
 	pub(crate) fn remapped(&mut self, id: NodeId, map: impl Fn(NodeId) -> NodeId) -> NodeId {
 		let children = self.children(id);
 		let Some(first) = children.iter().position(|&child| map(child) != child) else {
@@ -317,9 +317,9 @@ impl Nodes {
 		};
 
 		let mut rewritten = children.to_vec();
-		for child in &mut rewritten[first..] {
-			*child = map(*child);
-		}
+		rewritten[first..]
+			.iter_mut()
+			.for_each(|child| *child = map(*child));
 
 		self.with_children(id, &rewritten)
 	}
@@ -337,15 +337,13 @@ impl Nodes {
 		divisor: i128,
 		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> Option<NodeId> {
-		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
+		for id in self.post_order_skipping(root, |id| done.contains_key(&id)) {
 			let node = match &self.arena[id] {
 				Node::Quant { vars, .. } if vars.contains(&var) => id,
 				Node::Atom(atom) if atom.coefficient(var) != 0 => {
 					let coefficient = atom.coefficient(var);
-					let relation = atom.relation();
-					let mut rest = atom.linear();
-					rest.terms.remove(&var);
-					let linear = rest
+					let linear = atom
+						.rest(var)
 						.checked_mul(divisor)?
 						.checked_add(&term.clone().checked_mul(coefficient)?)?;
 
@@ -353,7 +351,7 @@ impl Nodes {
 						return None;
 					}
 
-					self.atom(&linear, relation)?
+					self.atom(&linear, atom.relation())?
 				}
 				_ => self.remapped(id, |child| done[&child]),
 			};
@@ -375,8 +373,8 @@ impl Nodes {
 		to: &[Var],
 		target: NodeId,
 	) -> bool {
-		let sources = self.binders(from, body);
-		let images = self.binders(to, target);
+		let sources: Vec<Var> = self.binders(from, body).collect();
+		let images: Vec<Var> = self.binders(to, target).collect();
 		if sources.len() != images.len() {
 			return false;
 		}
@@ -392,24 +390,27 @@ impl Nodes {
 
 		let distinct: FxHashSet<Var> = renaming.values().copied().collect();
 		let free = self.free_vars_of(body);
+		let is_captured = free.iter().any(|var| {
+			!from.contains(var) && (renaming.contains_key(var) || distinct.contains(var))
+		});
 
-		if distinct.len() != renaming.len()
-			|| free.iter().any(|var| {
-				!from.contains(var) && (renaming.contains_key(var) || distinct.contains(var))
-			}) {
+		if distinct.len() != renaming.len() || is_captured {
 			return false;
 		}
 
 		self.renamed(body, &renaming) == Some(target)
 	}
 
-	/// A hash of the block `vars. body` that renaming its bound variables keeps.
+	/// A hash of the block `vars. body` that renaming its bound variables keeps,
+	/// but for the signs of an `=` or `!=` atom, which normalizing picks by its
+	/// first variable.
 	pub(crate) fn shape(&self, vars: &[Var], body: NodeId) -> u64 {
-		let bound: FxHashSet<Var> = self.binders(vars, body).into_iter().collect();
+		let bound: FxHashSet<Var> = self.binders(vars, body).collect();
 		let name = |var: Var| (!bound.contains(&var)).then_some(var);
 
-		self.post_order(body).into_iter().fold(0, |shape: u64, id| {
-			let hash = match &self.arena[id] {
+		self.post_order(body)
+			.into_iter()
+			.map(|id| match &self.arena[id] {
 				Node::Atom(atom) => {
 					let mut terms: Vec<(Option<Var>, i128)> = atom
 						.terms()
@@ -424,24 +425,22 @@ impl Nodes {
 				Node::Quant {
 					quantifier, vars, ..
 				} => FxBuildHasher.hash_one((quantifier, vars.len())),
-				node => FxBuildHasher.hash_one((mem::discriminant(node), self.children(id).len())),
-			};
-
-			shape.wrapping_add(hash)
-		})
+				node => FxBuildHasher.hash_one((mem::discriminant(node), node.children().len())),
+			})
+			.fold(0, u64::wrapping_add)
 	}
 
 	/// `vars` and the variables of the blocks under `body`, in post order.
-	fn binders(&self, vars: &[Var], body: NodeId) -> Vec<Var> {
-		let mut binders = vars.to_vec();
+	fn binders<'a>(&'a self, vars: &'a [Var], body: NodeId) -> impl Iterator<Item = Var> + 'a {
+		let inner = self
+			.post_order(body)
+			.into_iter()
+			.flat_map(|id| match &self.arena[id] {
+				Node::Quant { vars: bound, .. } => &bound[..],
+				_ => &[],
+			});
 
-		for id in self.post_order(body) {
-			if let Node::Quant { vars, .. } = &self.arena[id] {
-				binders.extend_from_slice(vars);
-			}
-		}
-
-		binders
+		vars.iter().chain(inner).copied()
 	}
 
 	/// `root` with each variable, free or bound, renamed by `renaming`, which is
@@ -451,36 +450,20 @@ impl Nodes {
 		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
 
 		for id in self.post_order(root) {
-			let rewritten: Vec<NodeId> =
-				self.children(id).iter().map(|child| done[child]).collect();
-
 			let node = match &self.arena[id] {
-				Node::Atom(atom) => {
-					let relation = atom.relation();
-					let linear = atom.linear();
-					let linear = Linear {
-						terms: linear
-							.terms
-							.into_iter()
-							.map(|(var, coefficient)| (rename(var), coefficient))
-							.collect(),
-						constant: linear.constant,
-					};
-
-					self.atom(&linear, relation)?
-				}
+				Node::Atom(atom) => self.atom(&atom.renamed(rename), atom.relation())?,
 				&Node::Bool(var) => self.boolean(rename(var)),
 				&Node::Quant {
 					quantifier,
 					ref vars,
-					..
+					body,
 				} => {
 					let mut vars: Box<[Var]> = vars.iter().copied().map(rename).collect();
 					vars.sort_unstable();
 
-					self.quantifier(quantifier, vars, rewritten[0])
+					self.quantifier(quantifier, vars, done[&body])
 				}
-				_ => self.with_children(id, &rewritten),
+				_ => self.remapped(id, |child| done[&child]),
 			};
 
 			done.insert(id, node);
@@ -499,7 +482,7 @@ impl Nodes {
 		formula: NodeId,
 		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> NodeId {
-		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
+		for id in self.post_order_skipping(root, |id| done.contains_key(&id)) {
 			let node = match &self.arena[id] {
 				Node::Quant { vars, .. } if vars.contains(&var) => id,
 				&Node::Bool(own) if own == var => formula,
@@ -519,7 +502,7 @@ impl Nodes {
 		&mut self,
 		root: NodeId,
 		free: &BTreeSet<Var>,
-		values: &impl Fn(Var) -> Option<i128>,
+		values: impl Fn(Var) -> Option<i128>,
 	) -> Option<NodeId> {
 		debug_assert_eq!(*free, self.free_vars_of(root));
 
@@ -564,7 +547,7 @@ impl Nodes {
 		vars: &BTreeSet<Var>,
 		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> NodeId {
-		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
+		for id in self.post_order_skipping(root, |id| done.contains_key(&id)) {
 			let node = match &self.arena[id] {
 				Node::Atom(atom) => known(id, atom).map_or(id, |value| self.constant(value)),
 				Node::Quant { vars: bound, .. } if bound.iter().any(|var| vars.contains(var)) => id,
@@ -577,22 +560,24 @@ impl Nodes {
 		done[&root]
 	}
 
-	/// Whether a quantifier under `root` binds one of `vars`. No quantifier
-	/// under the nodes of `checked` does, and if none under `root` does, its
-	/// nodes join them.
+	/// Whether a quantifier under `root` binds one of `vars`. No quantifier under
+	/// the nodes of `checked` does, and if none under `root` does, its nodes join
+	/// them.
 	pub(crate) fn is_capturing(
 		&self,
 		root: NodeId,
 		vars: &BTreeSet<Var>,
 		checked: &mut FxHashSet<NodeId>,
 	) -> bool {
-		let order = self.post_order_undone(root, |id| {
+		let order = self.post_order_skipping(root, |id| {
 			checked.contains(&id) || !self.below[id].intersects(Below::QUANTIFIER)
 		});
 
-		let capturing = order.iter().any(|&id| match &self.arena[id] {
-			Node::Quant { vars: bound, .. } => bound.iter().any(|var| vars.contains(var)),
-			_ => false,
+		let capturing = order.iter().any(|&id| {
+			matches!(
+				&self.arena[id],
+				Node::Quant { vars: bound, .. } if bound.iter().any(|var| vars.contains(var))
+			)
 		});
 
 		if !capturing {
@@ -618,35 +603,33 @@ impl Nodes {
 				let mut own: FxHashMap<Var, Occurrence> = FxHashMap::default();
 				let mut add = |child: &NodeId, map: fn(Occurrence) -> Occurrence| {
 					for (&var, &occurrence) in &below[child] {
-						own.entry(var).or_default().join(map(occurrence));
+						*own.entry(var).or_default() |= map(occurrence);
 					}
 				};
 
 				match &self.arena[id] {
 					Node::Const(_) | Node::Atom(_) => {}
 					&Node::Bool(var) => {
-						let positive = Occurrence {
-							positive: true,
-							negative: false,
-						};
-						own.insert(var, positive);
+						own.insert(var, Occurrence::POSITIVE);
 					}
 					Node::Not(inner) => add(inner, Occurrence::negated),
 					Node::And(operands) | Node::Or(operands) => {
-						operands
-							.iter()
-							.for_each(|operand| add(operand, |same| same));
+						for operand in operands {
+							add(operand, convert::identity);
+						}
 					}
-					Node::Iff(sides) => sides
-						.iter()
-						.for_each(|side| add(side, |_| Occurrence::BOTH)),
+					Node::Iff(sides) => {
+						for side in sides {
+							add(side, |_| Occurrence::BOTH);
+						}
+					}
 					Node::Ite([condition, then, otherwise]) => {
 						add(condition, |_| Occurrence::BOTH);
-						add(then, |same| same);
-						add(otherwise, |same| same);
+						add(then, convert::identity);
+						add(otherwise, convert::identity);
 					}
 					Node::Quant { vars, body, .. } => {
-						add(body, |same| same);
+						add(body, convert::identity);
 						own.retain(|var, _| !vars.contains(var));
 					}
 				}
@@ -658,12 +641,12 @@ impl Nodes {
 
 	/// `root` and every node under it, each after its children.
 	pub(crate) fn post_order(&self, root: NodeId) -> Vec<NodeId> {
-		self.post_order_undone(root, |_| false)
+		self.post_order_skipping(root, |_| false)
 	}
 
 	/// The nodes under `root`, itself included, that are not done and that it
 	/// reaches through nodes that are not done, each after its children.
-	pub(crate) fn post_order_undone(
+	pub(crate) fn post_order_skipping(
 		&self,
 		root: NodeId,
 		is_done: impl Fn(NodeId) -> bool,
@@ -704,7 +687,7 @@ impl Nodes {
 		let mut seen = FxHashSet::default();
 
 		for &root in roots {
-			let order = self.post_order_undone(root, |id| seen.contains(&id));
+			let order = self.post_order_skipping(root, |id| seen.contains(&id));
 			seen.extend(order);
 		}
 
@@ -724,7 +707,7 @@ impl Nodes {
 	pub(crate) fn eval(
 		&self,
 		root: NodeId,
-		values: &impl Fn(Var) -> Option<i128>,
+		values: impl Fn(Var) -> Option<i128>,
 		opened: &FxHashSet<NodeId>,
 	) -> Option<bool> {
 		let mut known = FxHashMap::default();
@@ -732,10 +715,17 @@ impl Nodes {
 			root,
 			|id| self.evaluated_children(id, opened),
 			&mut known,
-			|id, known| self.eval_node(id, known, values, opened),
+			|id, known| self.eval_node(id, known, &values, opened),
 		);
 
 		known[&root]
+	}
+
+	/// Whether `root` holds at `values`, or `None` if that is not known, with no
+	/// existential opened.
+	#[inline]
+	pub(crate) fn eval_at(&self, root: NodeId, values: &FxHashMap<Var, i128>) -> Option<bool> {
+		self.eval(root, |var| values.get(&var).copied(), &FxHashSet::default())
 	}
 
 	fn eval_node(
@@ -777,6 +767,14 @@ impl Nodes {
 
 	pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
 		self.arena[id].children()
+	}
+
+	/// The atoms among `ids`.
+	pub(crate) fn atoms(&self, ids: &[NodeId]) -> impl Iterator<Item = &Atom> {
+		ids.iter().filter_map(|&id| match &self.arena[id] {
+			Node::Atom(atom) => Some(atom),
+			_ => None,
+		})
 	}
 
 	/// `id`, or its negation if `value` is false.
@@ -857,6 +855,7 @@ impl Nodes {
 
 		let depth = self.depth_of(&node);
 		let below = self.below_of(&node);
+
 		let id = self.arena.push_and_get_key(node);
 		self.depths.push(depth);
 		self.below.push(below);
@@ -901,19 +900,18 @@ impl Nodes {
 	}
 }
 
-/// The nodes that `is_done` does not hold for which `children` reaches from
-/// `root` through such nodes, each once, after its children.
+/// The nodes not done that `children` reaches from `root` through nodes not done,
+/// each once, after its children.
 fn post_order<'n>(
 	root: NodeId,
 	children: impl Fn(NodeId) -> &'n [NodeId],
 	is_done: impl Fn(NodeId) -> bool,
 ) -> Vec<NodeId> {
-	let mut order = Vec::new();
-
 	if is_done(root) {
-		return order;
+		return Vec::new();
 	}
 
+	let mut order = Vec::new();
 	let mut done = FxHashSet::default();
 	let mut stack = vec![root];
 
@@ -929,6 +927,7 @@ fn post_order<'n>(
 				.iter()
 				.filter(|&&child| !done.contains(&child) && !is_done(child)),
 		);
+
 		if stack.len() > height {
 			continue;
 		}
@@ -941,9 +940,9 @@ fn post_order<'n>(
 	order
 }
 
-/// Adds to `values` the `value` of each node that `children` reaches from
-/// `root`, children first. A node in `values` keeps its value, and so do the
-/// nodes under it, which `values` has too.
+/// Adds to `values` the `value` of each node that `children` reaches from `root`,
+/// children first. A node in `values` keeps its value, and so do the nodes under
+/// it, which `values` has too.
 fn bottom_up<'n, T>(
 	root: NodeId,
 	children: impl Fn(NodeId) -> &'n [NodeId],
@@ -957,7 +956,10 @@ fn bottom_up<'n, T>(
 }
 
 /// The three-valued conjunction of `values`, or disjunction if `absorbing`.
-fn three_valued(values: impl Iterator<Item = Option<bool>>, absorbing: bool) -> Option<bool> {
+pub(crate) fn three_valued(
+	values: impl IntoIterator<Item = Option<bool>>,
+	absorbing: bool,
+) -> Option<bool> {
 	let mut unknown = false;
 
 	for value in values {
@@ -971,21 +973,21 @@ fn three_valued(values: impl Iterator<Item = Option<bool>>, absorbing: bool) -> 
 	(!unknown).then_some(!absorbing)
 }
 
+/// The atom `sum a_i * x_i <= constant`, over distinct variables.
+#[cfg(test)]
+pub(crate) fn at_most(nodes: &mut Nodes, terms: &[(Var, i128)], constant: i128) -> NodeId {
+	let linear = Linear {
+		terms: terms.iter().copied().filter(|&(_, a)| a != 0).collect(),
+		constant: -constant,
+	};
+
+	nodes.atom(&linear, Relation::Le).expect("small numbers")
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
 	use crate::{Logic, Padding};
-
-	/// `vars[0] + vars[1] + ... >= 1`.
-	fn positive(nodes: &mut Nodes, vars: &[Var]) -> NodeId {
-		let mut linear = Linear::from(1);
-
-		for &var in vars {
-			*linear.terms.entry(var).or_default() -= 1;
-		}
-
-		nodes.atom(&linear, Relation::Le).expect("small numbers")
-	}
 
 	#[test]
 	fn renaming_capture() {
@@ -993,14 +995,14 @@ mod tests {
 		let [y, z, w] = ["y", "z", "w"].map(|name| logic.var(name));
 		let mut nodes = Nodes::default();
 
-		let with_w = positive(&mut nodes, &[y, w]);
-		let renamed = positive(&mut nodes, &[z, w]);
+		let with_w = at_most(&mut nodes, &[(y, -1), (w, -1)], -1);
+		let renamed = at_most(&mut nodes, &[(z, -1), (w, -1)], -1);
 		assert!(nodes.is_renaming(&[y], with_w, &[z], renamed));
 
 		// Renaming y to z in `y + z >= 1` gives `2z >= 1`, which reads the free z
 		// as bound.
-		let with_z = positive(&mut nodes, &[y, z]);
-		let doubled = positive(&mut nodes, &[z, z]);
+		let with_z = at_most(&mut nodes, &[(y, -1), (z, -1)], -1);
+		let doubled = at_most(&mut nodes, &[(z, -2)], -1);
 		assert!(!nodes.is_renaming(&[y], with_z, &[z], doubled));
 	}
 }

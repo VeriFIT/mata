@@ -1,15 +1,16 @@
 //! `t mod k` and `t div k` for a linear `t` and a constant `k`, as fresh
 //! variables `r` and `q` with definitions. One `r` and one `q` per `t` and
-//! `n = |k|`, each made when first read; `t div -k` is `-q`.
+//! `n = |k|`, each made when first asked for; `t div -k` is `-q`.
 //!
 //! - `t = r (mod n) and 0 <= r < n` defines `r` alone,
 //! - `0 <= t - n*q < n` defines `q` alone,
 //! - `t = n*q + r and 0 <= r < n` defines both.
 //!
 //! [`place`](Divisions::place) puts each definition at the innermost
-//! quantifier that binds a variable of `t`, or in an `exists` at the top:
-//! `exists q, r. def and body` or `forall q, r. def => body`. The two agree, as
-//! `def` gives every `t` one `q` and one `r`, so no alternation is added.
+//! quantifier that binds a variable of `t`, or in an `exists` at the top, as
+//! `exists q, r. def and body` under an `exists` and `forall q, r. def => body`
+//! under a `forall`. The two agree, as `def` gives every `t` one `q` and one
+//! `r`, so no alternation is added.
 //!
 //! - If `n` divides every coefficient of `t`, the term is exact and no variable
 //!   is made.
@@ -19,8 +20,9 @@
 //!
 //! Before that, [`multiples`](Divisions::multiples) rewrites `c*q` as
 //! `c/n * (t - r)` when `n` is a power of two that divides the coefficient of
-//! every read of `q`. The congruence of `r` has about `log n` states, and the
-//! bounds of `q` it replaces have carries up to `n`.
+//! every read of `q`, and no dividend reads `q`. The congruence of `r` has
+//! about `log n` states, and the bounds of `q` it replaces have carries up to
+//! `n`.
 
 use std::collections::BTreeSet;
 
@@ -56,6 +58,16 @@ pub(crate) enum Part {
 	Quotient,
 }
 
+impl Part {
+	/// The name of its variables, for display.
+	fn name(self) -> &'static str {
+		match self {
+			Part::Remainder => "mod",
+			Part::Quotient => "div",
+		}
+	}
+}
+
 /// The variables of a division that terms read.
 #[derive(Clone, Copy, Debug)]
 enum Parts {
@@ -67,15 +79,18 @@ enum Parts {
 impl Parts {
 	fn get(self, part: Part) -> Option<Var> {
 		match (self, part) {
-			(Parts::Remainder(var) | Parts::Both { remainder: var, .. }, Part::Remainder)
-			| (Parts::Quotient(var) | Parts::Both { quotient: var, .. }, Part::Quotient) => Some(var),
+			(Parts::Remainder(var), Part::Remainder) | (Parts::Quotient(var), Part::Quotient) => {
+				Some(var)
+			}
+			(Parts::Both { remainder, .. }, Part::Remainder) => Some(remainder),
+			(Parts::Both { quotient, .. }, Part::Quotient) => Some(quotient),
 			_ => None,
 		}
 	}
 
 	/// The parts without the quotient if `read` does not hold it. The remainder
 	/// alone has a definition whenever both parts have one.
-	fn read(self, read: &FxHashSet<Var>) -> Parts {
+	fn needed(self, read: &FxHashSet<Var>) -> Parts {
 		match self {
 			Parts::Both {
 				remainder,
@@ -122,11 +137,59 @@ struct Division {
 }
 
 impl Division {
-	/// Whether [`multiples`](Divisions::multiples) may replace the quotient. Its
-	/// bounds have carries up to `n`, and for `n` a power of two the congruence
-	/// of the remainder has about `log n` states.
-	fn replaceable(&self) -> bool {
+	/// Whether [`multiples`](Divisions::multiples) may replace the quotient.
+	fn is_replaceable(&self) -> bool {
 		self.size.cast_unsigned().is_power_of_two() && self.parts.get(Part::Quotient).is_some()
+	}
+
+	/// The definition of `parts` of the division, or `None` if it overflows.
+	fn definition(&self, nodes: &mut Nodes, parts: Parts) -> Option<NodeId> {
+		// `0 <= value < size`, as `-value <= 0` and `value - (size - 1) <= 0`.
+		let within = |nodes: &mut Nodes, value: Linear| -> Option<[NodeId; 2]> {
+			let low = nodes.atom(&value.clone().checked_mul(-1)?, Relation::Le)?;
+			let high = nodes.atom(
+				&value.checked_add(&Linear::from(1 - self.size))?,
+				Relation::Le,
+			)?;
+
+			Some([low, high])
+		};
+
+		let scaled = |var: Var, factor: i128| Linear::from(var).checked_mul(factor);
+
+		match parts {
+			Parts::Remainder(r) => {
+				let modulus = Modulus::new(self.size).expect("a size of at least 2");
+				let difference = self.dividend.clone().checked_add(&scaled(r, -1)?)?;
+				let [low, high] = within(nodes, Linear::from(r))?;
+				let congruence = nodes.atom(&difference, Relation::Cong(modulus))?;
+
+				Some(nodes.and([congruence, low, high]))
+			}
+			Parts::Quotient(q) => {
+				let bounds = within(
+					nodes,
+					self.dividend.clone().checked_add(&scaled(q, -self.size)?)?,
+				)?;
+
+				Some(nodes.and(bounds))
+			}
+			Parts::Both {
+				remainder,
+				quotient,
+			} => {
+				let rest = self
+					.dividend
+					.clone()
+					.checked_add(&scaled(quotient, -self.size)?)?
+					.checked_add(&scaled(remainder, -1)?)?;
+
+				let [low, high] = within(nodes, Linear::from(remainder))?;
+				let sum = nodes.atom(&rest, Relation::Eq)?;
+
+				Some(nodes.and([sum, low, high]))
+			}
+		}
 	}
 }
 
@@ -179,19 +242,25 @@ impl Divisions {
 			None => self.add(logic, nodes, key, part)?,
 		};
 
-		// The quotient by `-k` is the negated quotient by `k`.
-		let sign = if part == Part::Quotient && divisor < 0 {
+		let coefficient = if part == Part::Quotient && divisor < 0 {
 			-1
 		} else {
 			1
 		};
 
-		Linear::from(var).checked_mul(sign).ok_or(Error::Overflow)
+		let term = Linear {
+			terms: [(var, coefficient)].into(),
+			constant: 0,
+		};
+
+		Ok(term)
 	}
 
-	/// Whether `var` is the remainder or quotient of a division.
-	pub(crate) fn is_defined(&self, var: Var) -> bool {
-		self.by_var.contains_key(&var)
+	/// The variables of `vars` that no division defines, in order.
+	pub(crate) fn inputs(&self, vars: &[Var]) -> impl Iterator<Item = Var> {
+		vars.iter()
+			.copied()
+			.filter(|var| !self.by_var.contains_key(var))
 	}
 
 	/// Adds to `values` the parts of each division whose dividend they give a
@@ -199,12 +268,7 @@ impl Divisions {
 	pub(crate) fn evaluate(&self, values: &mut FxHashMap<Var, i128>) {
 		// A dividend reads only parts of earlier divisions.
 		for division in &self.entries {
-			let Some(dividend) = division.dividend.terms.iter().try_fold(
-				division.dividend.constant,
-				|sum, (var, &coefficient)| {
-					sum.checked_add(coefficient.checked_mul(*values.get(var)?)?)
-				},
-			) else {
+			let Some(dividend) = division.dividend.value(|var| values.get(&var).copied()) else {
 				continue;
 			};
 
@@ -228,7 +292,7 @@ impl Divisions {
 		}
 
 		let order = nodes.post_order(root);
-		let read = self.read(nodes, &order);
+		let read = self.read_vars(nodes, &order);
 		let mut placed: FxHashMap<NodeId, Placed> = FxHashMap::default();
 
 		for id in order {
@@ -286,7 +350,7 @@ impl Divisions {
 		nodes: &mut Nodes,
 		root: NodeId,
 	) -> Result<NodeId, Error> {
-		if !self.entries.iter().any(Division::replaceable) {
+		if !self.entries.iter().any(Division::is_replaceable) {
 			return Ok(root);
 		}
 
@@ -303,6 +367,7 @@ impl Divisions {
 		for (var, id) in quotients {
 			let dividend = self.entries[id].dividend.clone();
 			let size = self.entries[id].size;
+
 			let remainder = self.term(logic, nodes, dividend.clone(), size, Part::Remainder)?;
 			let difference = remainder
 				.checked_mul(-1)
@@ -316,17 +381,22 @@ impl Divisions {
 
 		for id in order {
 			let node = match &nodes[id] {
-				Node::Atom(atom) => {
+				Node::Atom(atom) if atom.vars().any(|var| replaced.contains_key(&var)) => {
 					let relation = atom.relation();
 					let linear = atom
 						.terms()
-						.filter(|(var, _)| replaced.contains_key(var))
-						.try_fold(atom.linear(), |mut linear, (var, coefficient)| {
-							let (difference, size) = &replaced[&var];
-							linear.terms.remove(&var);
-
-							linear.checked_add(&difference.clone().checked_mul(coefficient / size)?)
-						});
+						.filter_map(|(var, coefficient)| {
+							Some((var, coefficient, replaced.get(&var)?))
+						})
+						.try_fold(
+							atom.linear(),
+							|mut linear, (var, coefficient, (difference, size))| {
+								linear.terms.remove(&var);
+								linear.checked_add(
+									&difference.clone().checked_mul(coefficient / size)?,
+								)
+							},
+						);
 
 					linear
 						.and_then(|linear| nodes.atom(&linear, relation))
@@ -341,16 +411,10 @@ impl Divisions {
 		Ok(rewritten[&root])
 	}
 
-	/// The [replaceable](Division::replaceable) quotients that the atoms of
+	/// The [replaceable](Division::is_replaceable) quotients that the atoms of
 	/// `order` read only in multiples of the divisor, and no dividend reads.
 	fn only_multiples(&self, nodes: &Nodes, order: &[NodeId]) -> Vec<(Var, DivisionId)> {
-		let atoms: Vec<&Atom> = order
-			.iter()
-			.filter_map(|&id| match &nodes[id] {
-				Node::Atom(atom) => Some(atom),
-				_ => None,
-			})
-			.collect();
+		let atoms: Vec<&Atom> = nodes.atoms(order).collect();
 
 		let read: BTreeSet<Var> = atoms.iter().flat_map(|atom| atom.vars()).collect();
 
@@ -359,7 +423,7 @@ impl Divisions {
 			.filter(|&(var, id)| {
 				let division = &self.entries[id];
 
-				division.replaceable()
+				division.is_replaceable()
 					&& division.parts.get(Part::Quotient) == Some(var)
 					&& atoms
 						.iter()
@@ -374,16 +438,9 @@ impl Divisions {
 
 	/// The variables that the atoms of `order` read, also through the dividends
 	/// of divisions.
-	fn read(&self, nodes: &Nodes, order: &[NodeId]) -> FxHashSet<Var> {
+	fn read_vars(&self, nodes: &Nodes, order: &[NodeId]) -> FxHashSet<Var> {
 		let mut read = FxHashSet::default();
-		let mut todo: Vec<Var> = order
-			.iter()
-			.filter_map(|&id| match &nodes[id] {
-				Node::Atom(atom) => Some(atom.vars()),
-				_ => None,
-			})
-			.flatten()
-			.collect();
+		let mut todo: Vec<Var> = nodes.atoms(order).flat_map(Atom::vars).collect();
 
 		while let Some(var) = todo.pop() {
 			if !read.insert(var) {
@@ -417,7 +474,7 @@ impl Divisions {
 
 		let value = atom.constant();
 		let division = &self.entries[*self.by_var.get(&var)?];
-		let Parts::Remainder(_) = division.parts.read(read) else {
+		let Parts::Remainder(_) = division.parts.needed(read) else {
 			return None;
 		};
 
@@ -437,9 +494,9 @@ impl Divisions {
 	}
 
 	/// The divisions that `vars` read, also through their dividends.
-	fn read_by(&self, vars: impl Iterator<Item = Var>) -> BTreeSet<DivisionId> {
+	fn read_by(&self, vars: impl IntoIterator<Item = Var>) -> BTreeSet<DivisionId> {
 		let mut reads = BTreeSet::new();
-		let mut todo: Vec<Var> = vars.collect();
+		let mut todo: Vec<Var> = vars.into_iter().collect();
 
 		while let Some(var) = todo.pop() {
 			let Some(&id) = self.by_var.get(&var) else {
@@ -494,7 +551,13 @@ impl Divisions {
 	) -> NodeId {
 		let definitions: Vec<NodeId> = bound
 			.iter()
-			.map(|&id| self.definition(nodes, id, read))
+			.map(|&id| {
+				let division = &self.entries[id];
+
+				division
+					.definition(nodes, division.parts.needed(read))
+					.expect("checked when its variable was made")
+			})
 			.collect();
 
 		let definition = nodes.and(definitions);
@@ -506,7 +569,7 @@ impl Divisions {
 		vars.extend(
 			bound
 				.iter()
-				.flat_map(|&id| self.entries[id].parts.read(read).vars()),
+				.flat_map(|&id| self.entries[id].parts.needed(read).vars()),
 		);
 		vars.sort_unstable();
 
@@ -528,13 +591,14 @@ impl Divisions {
 		};
 
 		let (dividend, size) = &key;
-		definition(nodes, dividend, *size, parts).ok_or(Error::Overflow)?;
-
-		let id = self.entries.push_and_get_key(Division {
+		let division = Division {
 			dividend: dividend.clone(),
 			size: *size,
 			parts,
-		});
+		};
+		division.definition(nodes, parts).ok_or(Error::Overflow)?;
+
+		let id = self.entries.push_and_get_key(division);
 		self.by_dividend.insert(key, id);
 		self.by_var.insert(var, id);
 
@@ -552,30 +616,12 @@ impl Divisions {
 		let var = logic.var(part.name());
 		let division = &self.entries[id];
 		let parts = division.parts.completed(var);
-		definition(nodes, &division.dividend, division.size, parts).ok_or(Error::Overflow)?;
+		division.definition(nodes, parts).ok_or(Error::Overflow)?;
 
 		self.entries[id].parts = parts;
 		self.by_var.insert(var, id);
 
 		Ok(var)
-	}
-
-	fn definition(&self, nodes: &mut Nodes, id: DivisionId, read: &FxHashSet<Var>) -> NodeId {
-		let division = &self.entries[id];
-		let parts = division.parts.read(read);
-
-		definition(nodes, &division.dividend, division.size, parts)
-			.expect("checked when its variable was made")
-	}
-}
-
-impl Part {
-	/// The name of its variables, for display.
-	fn name(self) -> &'static str {
-		match self {
-			Part::Remainder => "mod",
-			Part::Quotient => "div",
-		}
 	}
 }
 
@@ -595,46 +641,4 @@ fn exact(dividend: &Linear, divisor: i128, part: Part) -> Option<Linear> {
 	};
 
 	Some(term)
-}
-
-/// The definition of `parts` of `dividend` by `size`, or `None` if it overflows.
-fn definition(nodes: &mut Nodes, dividend: &Linear, size: i128, parts: Parts) -> Option<NodeId> {
-	// `0 <= value < size`, as `-value <= 0` and `value - (size - 1) <= 0`.
-	let within = |nodes: &mut Nodes, value: Linear| -> Option<[NodeId; 2]> {
-		let low = nodes.atom(&value.clone().checked_mul(-1)?, Relation::Le)?;
-		let high = nodes.atom(&value.checked_add(&Linear::from(1 - size))?, Relation::Le)?;
-
-		Some([low, high])
-	};
-
-	let minus = |var: Var, factor: i128| Linear::from(var).checked_mul(-factor);
-
-	match parts {
-		Parts::Remainder(r) => {
-			let modulus = Modulus::new(size).expect("a size of at least 2");
-			let difference = dividend.clone().checked_add(&minus(r, 1)?)?;
-			let [low, high] = within(nodes, Linear::from(r))?;
-			let congruence = nodes.atom(&difference, Relation::Cong(modulus))?;
-
-			Some(nodes.and([congruence, low, high]))
-		}
-		Parts::Quotient(q) => {
-			let bounds = within(nodes, dividend.clone().checked_add(&minus(q, size)?)?)?;
-			Some(nodes.and(bounds))
-		}
-		Parts::Both {
-			remainder,
-			quotient,
-		} => {
-			let rest = dividend
-				.clone()
-				.checked_add(&minus(quotient, size)?)?
-				.checked_add(&minus(remainder, 1)?)?;
-
-			let [low, high] = within(nodes, Linear::from(remainder))?;
-			let sum = nodes.atom(&rest, Relation::Eq)?;
-
-			Some(nodes.and([sum, low, high]))
-		}
-	}
 }

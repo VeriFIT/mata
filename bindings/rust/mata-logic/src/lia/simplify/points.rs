@@ -32,6 +32,7 @@
 
 use std::collections::BTreeSet;
 
+use itertools::iproduct;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::bounds::Bound;
@@ -45,8 +46,7 @@ use crate::lia::linear::Linear;
 /// The most copies of a block that its test points make in all.
 const MAX_COPIES: usize = 32;
 
-/// The atoms over a variable with the polarities they occur in, by how they
-/// bound it.
+/// The atoms over a variable with their polarities, by how they bound it.
 #[derive(Default)]
 struct Sides {
 	uppers: BTreeSet<Signed>,
@@ -74,7 +74,7 @@ impl Simplifier<'_> {
 			self.rules(&mut trial, &mut Vec::new(), false);
 		}
 
-		if !removed || !self.ints(&trial).is_empty() {
+		if !removed || trial.vars.iter().any(|&var| !self.nodes.is_bool(var)) {
 			return false;
 		}
 
@@ -165,15 +165,15 @@ impl Simplifier<'_> {
 		sides: &Sides,
 		budget: usize,
 	) -> Option<Vec<NodeId>> {
-		let unequal = i128::try_from(sides.unequal.len()).ok()?;
+		let unequal = sides.unequal.len() as i128;
 		let (toward, points) = [
 			(Infinity::Plus, &sides.uppers),
 			(Infinity::Minus, &sides.lowers),
 		]
 		.into_iter()
 		.filter_map(|(toward, side)| {
-			let points = self.side_points(side, var, toward, unequal, budget - 1)?;
-			Some((toward, points))
+			self.side_points(side, var, toward, unequal, budget - 1)
+				.map(|points| (toward, points))
 		})
 		.min_by_key(|(_, points)| points.len())?;
 
@@ -234,24 +234,22 @@ impl Simplifier<'_> {
 			// The last x with `a*x <= u` is `(u - r) / a` for the r in `0..a`
 			// that makes it exact, and the first with `a*x >= l` is
 			// `(l + r) / a`.
-			for r in 0..bound.coefficient {
-				for j in 0..=unequal {
-					if points.len() == most {
-						return None;
-					}
-
-					let step = bound.coefficient.checked_mul(j)?;
-					let mut term = bound.rest.clone();
-					term.constant = term
-						.constant
-						.checked_sub(toward.sign() * r)?
-						.checked_sub(toward.sign() * step)?;
-
-					points.push(Point {
-						term,
-						divisor: bound.coefficient,
-					});
+			for (r, j) in iproduct!(0..bound.coefficient, 0..=unequal) {
+				if points.len() == most {
+					return None;
 				}
+
+				let step = bound.coefficient.checked_mul(j)?;
+				let mut term = bound.rest.clone();
+				term.constant = term
+					.constant
+					.checked_sub(toward.sign() * r)?
+					.checked_sub(toward.sign() * step)?;
+
+				points.push(Point {
+					term,
+					divisor: bound.coefficient,
+				});
 			}
 		}
 

@@ -1,6 +1,7 @@
 //! Linear terms over integer variables, with checked arithmetic.
 
 use std::collections::BTreeMap;
+use std::iter::Sum;
 use std::ops::{Add, Mul, Neg, Sub};
 
 use crate::Var;
@@ -55,6 +56,16 @@ impl Linear {
 
 		Some(self)
 	}
+
+	/// The value of the term where `value` gives each variable its value, or
+	/// `None` if a variable has none or the sum overflows.
+	pub(crate) fn value(&self, value: impl Fn(Var) -> Option<i128>) -> Option<i128> {
+		self.terms
+			.iter()
+			.try_fold(self.constant, |sum, (&var, &a)| {
+				sum.checked_add(a.checked_mul(value(var)?)?)
+			})
+	}
 }
 
 /// An integer variable of a [`Lia`](super::Lia).
@@ -68,7 +79,8 @@ impl From<IntVar> for Var {
 }
 
 /// A linear term over integer variables, the sum of `a_i * x_i` and a constant,
-/// built with `+`, `-` and `*` by a constant on either side.
+/// built with `+`, `-` and `*` by a constant on either side, or with `sum` over
+/// terms, variables or constants.
 ///
 /// The coefficients are exact. A term whose arithmetic leaves 128 bits is
 /// overflowed, and comparing it is an [`Overflow`](crate::Error::Overflow) error.
@@ -110,6 +122,12 @@ impl<T: Into<IntTerm>> Add<T> for IntTerm {
 			.and_then(|(lhs, rhs)| lhs.checked_add(&rhs));
 
 		IntTerm(sum)
+	}
+}
+
+impl<T: Into<IntTerm>> Sum<T> for IntTerm {
+	fn sum<I: Iterator<Item = T>>(terms: I) -> IntTerm {
+		terms.fold(IntTerm::from(0), |sum, term| sum + term)
 	}
 }
 

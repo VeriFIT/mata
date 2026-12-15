@@ -1,11 +1,10 @@
-//! Linear integer arithmetic, against known answers, brute force and enumeration.
+//! Linear integer arithmetic, against known answers, enumeration and z3.
 
-use std::collections::BTreeSet;
 use std::fmt;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use itertools::{iproduct, izip};
+use itertools::{Itertools, iproduct, izip};
 use mata_logic::lia::{
 	Answer, Assignment, BoolVar, Cmp, Expr, IntTerm, IntVar, Lia, Reason, Value, Variable,
 };
@@ -21,6 +20,13 @@ fn model(answer: Answer) -> Assignment {
 		Answer::Sat(model) => model,
 		other => panic!("expected sat, found {other}"),
 	}
+}
+
+/// `count` integer variables named `prefix0` and up.
+fn ints(lia: &mut Lia, prefix: &str, count: usize) -> Vec<IntVar> {
+	(0..count)
+		.map(|index| lia.int(format!("{prefix}{index}")))
+		.collect()
 }
 
 /// `exists a, b >= 0. 3a + 5b = n`.
@@ -43,6 +49,12 @@ fn coins(lia: &mut Lia, from: i128) -> Result<(IntVar, Expr), Error> {
 	let claim = lia.implies(large, payable)?;
 
 	Ok((n, claim))
+}
+
+/// `forall n. n >= from => exists a, b >= 0. 3a + 5b = n`.
+fn every_payable(lia: &mut Lia, from: i128) -> Result<Expr, Error> {
+	let (n, claim) = coins(lia, from)?;
+	lia.forall([n], claim)
 }
 
 #[test]
@@ -195,18 +207,25 @@ fn large_values() -> Result<(), Error> {
 
 /// `4x` is `-2^127`, which is 2 modulo 5, and `4x - 2` overflows 128 bits.
 #[test]
-fn congruence_at_the_bounds() -> Result<(), Error> {
+fn congruence_bounds() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");
 	let b = lia.bool("b");
 	let low = lia.compare(x, Cmp::Eq, -(1_i128 << 125))?;
 	let congruent = lia.congruent(4 * x, 2, 5)?;
 
-	let holds = lia.holds(b);
-	let defined = lia.iff(holds, congruent)?;
-	let both = lia.and([low, defined])?;
-	let value = model(lia.check(both, &Options::new())?).get_bool(b);
-	assert_eq!(value, Some(true));
+	let defined_value = |lia: &mut Lia, var: BoolVar| -> Result<Option<bool>, Error> {
+		let holds = lia.holds(var);
+		let defined = lia.iff(holds, congruent)?;
+		let both = lia.and([low, defined])?;
+
+		Ok(model(lia.check(both, &Options::new())?).get_bool(var))
+	};
+
+	assert_eq!(defined_value(&mut lia, b)?, Some(true));
+	// Made after the congruence, c is the other side of its definition.
+	let c = lia.bool("c");
+	assert_eq!(defined_value(&mut lia, c)?, Some(true));
 
 	let direct = lia.and([low, congruent])?;
 	let value = model(lia.check(direct, &Options::new())?).get(x);
@@ -236,9 +255,7 @@ fn congruence_witnesses() -> Result<(), Error> {
 		let mut lia = Lia::new();
 		let factor = rng.random_range(1..=6);
 		let modulus: i128 = factor * rng.random_range(2..1 << 59);
-		let vars: Vec<IntVar> = (0..rng.random_range(1..=3))
-			.map(|index| lia.int(format!("x{index}")))
-			.collect();
+		let vars = ints(&mut lia, "x", rng.random_range(1..=3));
 
 		let coefficients: Vec<i128> = vars
 			.iter()
@@ -253,7 +270,8 @@ fn congruence_witnesses() -> Result<(), Error> {
 		let term = coefficients
 			.iter()
 			.zip(&vars)
-			.fold(IntTerm::from(0), |sum, (&a, &var)| sum + a * var);
+			.map(|(&a, &var)| a * var)
+			.sum::<IntTerm>();
 
 		let congruence = lia.congruent(term, constant, modulus.unsigned_abs())?;
 		let answer = lia.check(congruence, &Options::new())?;
@@ -299,9 +317,9 @@ fn errors() -> Result<(), Error> {
 	assert_eq!(lia.not(foreign), Err(Error::ForeignExpr));
 	assert_eq!(lia.check(foreign, &Options::new()), Err(Error::ForeignExpr));
 
-	// A chain of equivalences nests two levels per step, a long conjunction is a
+	// A long chain of equivalences nests too deep, a long conjunction is a
 	// balanced tree.
-	let atoms: Vec<Expr> = (0..600)
+	let atoms: Vec<Expr> = (0..1100)
 		.map(|bound| lia.compare(x, Cmp::Le, bound))
 		.collect::<Result<_, _>>()?;
 
@@ -327,13 +345,12 @@ fn unknown() -> Result<(), Error> {
 
 	// Coefficients 2 and 3 and bounds on every variable leave the equation over
 	// 17 variables to the search.
-	let vars: Vec<IntVar> = (0..17).map(|index| lia.int(format!("x{index}"))).collect();
+	let vars = ints(&mut lia, "x", 17);
 	let sum = vars
 		.iter()
 		.zip([2, 3].into_iter().cycle())
-		.fold(IntTerm::from(0), |sum, (&var, coefficient)| {
-			sum + coefficient * var
-		});
+		.map(|(&var, coefficient)| coefficient * var)
+		.sum::<IntTerm>();
 
 	let mut conjuncts = vars
 		.iter()
@@ -457,14 +474,17 @@ fn divisions() -> Result<(), Error> {
 
 	let mut lia = Lia::new();
 	let x = lia.int("x");
-	let constant = lia.rem_euclid(-7, 3)?;
-	assert_eq!(lia.compare(constant, Cmp::Eq, 2)?, lia.constant(true));
-	let constant = lia.div_euclid(7, -3)?;
-	assert_eq!(lia.compare(constant, Cmp::Eq, -2)?, lia.constant(true));
-	let unit = lia.rem_euclid(x, -1)?;
-	assert_eq!(lia.compare(unit, Cmp::Eq, 0)?, lia.constant(true));
-	let unit = lia.div_euclid(x, -1)?;
-	assert_eq!(lia.compare(unit, Cmp::Eq, -x)?, lia.constant(true));
+	let cases = [
+		(lia.rem_euclid(-7, 3)?, IntTerm::from(2)),
+		(lia.div_euclid(7, -3)?, IntTerm::from(-2)),
+		(lia.rem_euclid(x, -1)?, IntTerm::from(0)),
+		(lia.div_euclid(x, -1)?, -x),
+	];
+
+	for (division, expected) in cases {
+		let equal = lia.compare(division, Cmp::Eq, expected)?;
+		assert_eq!(lia.counterexample(equal, &Options::new())?, Answer::Unsat);
+	}
 
 	Ok(())
 }
@@ -642,16 +662,11 @@ fn one_column_models() -> Result<(), Error> {
 
 /// `forall x1..x5. exists y. ...`, mixEx4 of the z3 regressions.
 fn mix_ex4(lia: &mut Lia) -> Result<Expr, Error> {
-	let xs: Vec<IntVar> = (1..=5).map(|index| lia.int(format!("x{index}"))).collect();
-	let [x1, x2, x3, x4, _] = xs[..] else {
-		unreachable!("five variables")
-	};
-
+	let [x1, x2, x3, x4, x5] = ["x1", "x2", "x3", "x4", "x5"].map(|name| lia.int(name));
 	let y = lia.int("y");
-	let half = |lia: &mut Lia, var: IntVar| lia.div_euclid(var, 2);
-	let x1_2 = half(lia, x1)?;
-	let x2_2 = half(lia, x2)?;
-	let y_2 = half(lia, y)?;
+	let x1_2 = lia.div_euclid(x1, 2)?;
+	let x2_2 = lia.div_euclid(x2, 2)?;
+	let y_2 = lia.div_euclid(y, 2)?;
 	let x2_3 = lia.div_euclid(x2, 3)?;
 	let x3_4 = lia.div_euclid(x3, 4)?;
 	let y_3 = lia.div_euclid(y, 3)?;
@@ -666,7 +681,7 @@ fn mix_ex4(lia: &mut Lia) -> Result<Expr, Error> {
 	let body = lia.and([first, second, third, fourth, fifth])?;
 	let some_y = lia.exists([y], body)?;
 
-	lia.forall(xs, some_y)
+	lia.forall([x1, x2, x3, x4, x5], some_y)
 }
 
 #[test]
@@ -691,11 +706,11 @@ fn zero_instances() -> Result<(), Error> {
 	let every = lia.forall([x], some_y)?;
 	let found = model(lia.check(every, &Options::new())?);
 	assert_eq!(found.get_bool(flag), Some(false));
+
 	let forced = lia.and([set, every])?;
 	assert_eq!(lia.check(forced, &options)?, Answer::Unsat);
 
-	// The flag is free in this block. x = 0 refutes one of its values and every
-	// x the other.
+	// The flag is free in this block, and x = 0 refutes both of its values.
 	let other = lia.bool("other");
 	let other_set = lia.holds(other);
 	let one = lia.or([set, other_set])?;
@@ -816,25 +831,34 @@ fn capture() -> Result<(), Error> {
 
 #[test]
 fn captured_term() -> Result<(), Error> {
-	let mut lia = Lia::new();
-	let [x, y] = ["x", "y"].map(|name| lia.int(name));
-	let next = lia.compare(x, Cmp::Eq, y + 1)?;
-	// x is 2y for a bound y = 1 (mod 3), so x = 2 (mod 6).
-	let doubled = lia.compare(x, Cmp::Eq, 2 * y)?;
-	let residue = lia.congruent(y, 1, 3)?;
-	let half = lia.and([doubled, residue])?;
-	let even = lia.exists([y], half)?;
-	let both = lia.and([next, even])?;
-	let found = model(lia.check(both, &Options::new())?);
-	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
-	assert!(
-		x_value == y_value + 1 && x_value.rem_euclid(6) == 2,
-		"{found}"
-	);
+	for x_first in [true, false] {
+		let mut lia = Lia::new();
 
-	let odd = lia.congruent(x, 1, 2)?;
-	let pinned = lia.and([both, odd])?;
-	assert_eq!(lia.check(pinned, &Options::new())?, Answer::Unsat);
+		let [x, y] = if x_first {
+			["x", "y"].map(|name| lia.int(name))
+		} else {
+			let [y, x] = ["y", "x"].map(|name| lia.int(name));
+			[x, y]
+		};
+
+		let next = lia.compare(x, Cmp::Eq, y + 1)?;
+		// x is 2y for a bound y = 1 (mod 3), so x = 2 (mod 6).
+		let doubled = lia.compare(x, Cmp::Eq, 2 * y)?;
+		let residue = lia.congruent(y, 1, 3)?;
+		let half = lia.and([doubled, residue])?;
+		let even = lia.exists([y], half)?;
+		let both = lia.and([next, even])?;
+		let found = model(lia.check(both, &Options::new())?);
+		let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+		assert!(
+			x_value == y_value + 1 && x_value.rem_euclid(6) == 2,
+			"{found}"
+		);
+
+		let odd = lia.congruent(x, 1, 2)?;
+		let pinned = lia.and([both, odd])?;
+		assert_eq!(lia.check(pinned, &Options::new())?, Answer::Unsat);
+	}
 
 	Ok(())
 }
@@ -900,6 +924,7 @@ fn implied_congruences() -> Result<(), Error> {
 		let range = lia.and([from, to])?;
 		let claim = lia.implies(range, solved)?;
 		let every = lia.forall([u], claim)?;
+
 		let holds = |sum: i128| sum.unsigned_abs().is_multiple_of(m);
 
 		for value in -12..=12 {
@@ -915,46 +940,46 @@ fn implied_congruences() -> Result<(), Error> {
 		}
 	}
 
-	// unprovable/simpleEq10 of Princess: 38 does not divide 16.
+	// unprovable/simpleEq10 of Princess, false as 38 does not divide 16.
 	let mut lia = Lia::new();
 	let [x0, x1, x2, x3] = ["x0", "x1", "x2", "x3"].map(|name| lia.int(name));
-	let c: Vec<IntVar> = (0..10).map(|index| lia.int(format!("c{index}"))).collect();
+	let c = ints(&mut lia, "c", 10);
 	let rows = [
 		(
 			5 * x0 + 19 * x1 - 15 * x2 - 6 * x3 + 6 * c[7] + 3 * c[5] + 9 * c[3]
 				- 4 * c[2]
 				- 36 * c[1],
-			true,
+			Cmp::Eq,
 		),
 		(
 			38 * x1 - 16 * x2 - 9 * x3 + 9 * c[7] - 4 * c[5] + 11 * c[3] - 8 * c[2] - 54 * c[1],
-			true,
+			Cmp::Eq,
 		),
-		(10 * c[5] + 9 * c[3], true),
+		(10 * c[5] + 9 * c[3], Cmp::Eq),
 		(
 			37 * x0 + 5 * x2 + x3 + 9 * c[7] - 2 * c[3] - 3 * c[2],
-			false,
+			Cmp::Ne,
 		),
 		(
 			9 * x0 + 7 * c[8] - 17 * c[7] - 14 * c[5] + 9 * c[3] + 19 * c[2],
-			false,
+			Cmp::Ne,
 		),
-		(8 * x0 - 6 * x3 + 14 * c[5] + 15 * c[1] - 9, false),
-		(7 * x0 + 7 * x3 - 3 * c[2] + 13 * c[1], false),
+		(8 * x0 - 6 * x3 + 14 * c[5] + 15 * c[1] - 9, Cmp::Ne),
+		(7 * x0 + 7 * x3 - 3 * c[2] + 13 * c[1], Cmp::Ne),
 		(
 			6 * x0 - 14 * x1 + 6 * x2 + 11 * x3 + 12 * c[8] + 32 * c[7] - 14 * c[2] + 19 * c[1],
-			false,
+			Cmp::Ne,
 		),
 		(
 			16 * x1 - 2 * c[8] + 17 * c[7] + 10 * c[5] - 23 * c[2] + 19 * c[1],
-			false,
+			Cmp::Ne,
 		),
-		(12 * x3 + 20 * c[7] + 12 * c[3] - c[2] + 15, false),
-		(IntTerm::from(c[3]), false),
+		(12 * x3 + 20 * c[7] + 12 * c[3] - c[2] + 15, Cmp::Ne),
+		(IntTerm::from(c[3]), Cmp::Ne),
 	];
 	let conjuncts = rows
 		.into_iter()
-		.map(|(row, equal)| lia.compare(row, if equal { Cmp::Eq } else { Cmp::Ne }, 0))
+		.map(|(row, cmp)| lia.compare(row, cmp, 0))
 		.collect::<Result<Vec<Expr>, Error>>()?;
 
 	let body = lia.and(conjuncts)?;
@@ -974,23 +999,16 @@ fn fourier_motzkin() -> Result<(), Error> {
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
 	let cases = [
 		// `exists y. x <= y and 2y <= z` is `2x <= z`.
-		(x - y, 2 * y - z, 2 * x - z, 0),
+		(x - y, 2 * y - z, lia.compare(2 * x - z, Cmp::Le, 0)?),
 		// `exists y. x <= 2y and 2y <= x` is x even.
-		(x - 2 * y, 2 * y - x, IntTerm::from(x), 2),
+		(x - 2 * y, 2 * y - x, lia.congruent(x, 0, 2)?),
 	];
 
-	for (low, high, expected, modulus) in cases {
+	for (low, high, expected) in cases {
 		let low = lia.compare(low, Cmp::Le, 0)?;
 		let high = lia.compare(high, Cmp::Le, 0)?;
 		let between = lia.and([low, high])?;
 		let some = lia.exists([y], between)?;
-
-		let expected = if modulus == 0 {
-			lia.compare(expected, Cmp::Le, 0)?
-		} else {
-			lia.congruent(expected, 0, modulus)?
-		};
-
 		let equivalence = lia.iff(some, expected)?;
 		assert_eq!(
 			lia.counterexample(equivalence, &Options::new())?,
@@ -1295,8 +1313,8 @@ fn lp_fix() -> Result<(), Error> {
 	// has a coefficient 1. The disequation reads 17 variables, too many for an
 	// atom until the 10 fixed ones are gone.
 	let mut lia = Lia::new();
-	let fixed: Vec<IntVar> = (0..10).map(|index| lia.int(format!("x{index}"))).collect();
-	let bits: Vec<IntVar> = (0..7).map(|index| lia.int(format!("w{index}"))).collect();
+	let fixed = ints(&mut lia, "x", 10);
+	let bits = ints(&mut lia, "w", 7);
 	let mut conjuncts = Vec::new();
 
 	for pair in fixed.chunks(2) {
@@ -1309,10 +1327,7 @@ fn lp_fix() -> Result<(), Error> {
 		conjuncts.push(lia.compare(bit, Cmp::Le, 1)?);
 	}
 
-	let sum = fixed
-		.iter()
-		.chain(&bits)
-		.fold(IntTerm::from(0), |sum, &var| sum + var);
+	let sum = fixed.iter().chain(&bits).copied().sum::<IntTerm>();
 
 	conjuncts.push(lia.compare(sum, Cmp::Ne, 20)?);
 	let all = lia.and(conjuncts)?;
@@ -1364,8 +1379,8 @@ fn lp_linearize() -> Result<(), Error> {
 
 #[test]
 fn dense_system() -> Result<(), Error> {
-	// The random system problem__003 of cvc5, whose automata take more states than
-	// the limit, holds a cube of edge 1.
+	// The random system problem__003 of cvc5, whose automata take more states
+	// than the limit, holds a cube of edge 1.
 	let rows: [([i128; 10], i128); 20] = [
 		([0, 0, 25, 0, 36, 3, 2, -13, 34, 0], -4),
 		([8, 10, 27, 0, 18, 0, 36, 37, 0, -28], -39),
@@ -1390,11 +1405,14 @@ fn dense_system() -> Result<(), Error> {
 	];
 
 	let mut lia = Lia::new();
-	let vars: Vec<IntVar> = (0..10).map(|index| lia.int(format!("x{index}"))).collect();
+	let vars = ints(&mut lia, "x", 10);
 	let mut atoms = Vec::new();
 
 	for (coefficients, constant) in rows {
-		let sum = izip!(&coefficients, &vars).fold(IntTerm::from(0), |sum, (&a, &x)| sum + a * x);
+		let sum = izip!(&coefficients, &vars)
+			.map(|(&a, &x)| a * x)
+			.sum::<IntTerm>();
+
 		atoms.push(lia.compare(sum, Cmp::Le, constant)?);
 	}
 
@@ -1418,7 +1436,7 @@ fn distinct_digits() -> Result<(), Error> {
 	// Five distinct digits below 5 with `d0 + 2 d1 = d2 + 7`, whose automata take
 	// more states than the limit and whose cube point repeats a digit.
 	let mut lia = Lia::new();
-	let digits: Vec<IntVar> = (0..5).map(|index| lia.int(format!("d{index}"))).collect();
+	let digits = ints(&mut lia, "d", 5);
 	let mut atoms = Vec::new();
 
 	for &d in &digits {
@@ -1426,10 +1444,8 @@ fn distinct_digits() -> Result<(), Error> {
 		atoms.push(lia.compare(d, Cmp::Le, 4)?);
 	}
 
-	for (index, &d) in digits.iter().enumerate() {
-		for &e in &digits[index + 1..] {
-			atoms.push(lia.compare(d - e, Cmp::Ne, 0)?);
-		}
+	for [&d, &e] in digits.iter().array_combinations() {
+		atoms.push(lia.compare(d - e, Cmp::Ne, 0)?);
 	}
 
 	atoms.push(lia.compare(digits[0] + 2 * digits[1] - digits[2], Cmp::Eq, 7)?);
@@ -1442,7 +1458,7 @@ fn distinct_digits() -> Result<(), Error> {
 		.collect();
 
 	assert!(values.iter().all(|value| (0..5).contains(value)), "{found}");
-	assert_eq!(values.iter().collect::<BTreeSet<_>>().len(), 5, "{found}");
+	assert!(values.iter().all_unique(), "{found}");
 	assert_eq!(values[0] + 2 * values[1] - values[2], 7, "{found}");
 
 	Ok(())
@@ -1633,8 +1649,8 @@ fn sorted_search(lia: &mut Lia, xs: &[IntVar], k: IntVar, closed: bool) -> Resul
 	};
 
 	let sorted = xs
-		.windows(2)
-		.map(|pair| lia.compare(pair[0], Cmp::Lt, pair[1]))
+		.array_windows()
+		.map(|&[low, high]| lia.compare(low, Cmp::Lt, high))
 		.collect::<Result<Vec<Expr>, Error>>()?;
 
 	let mut branches = Vec::new();
@@ -1661,11 +1677,11 @@ fn sorted_search(lia: &mut Lia, xs: &[IntVar], k: IntVar, closed: bool) -> Resul
 
 #[test]
 fn common_disjuncts() -> Result<(), Error> {
-	// The order of the x leaves the block before test points copy it into
-	// each instance, which keeps the query within this limit.
+	// The order of the x leaves the block before test points copy it into each
+	// instance, which keeps the query within this limit.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
-	let xs: Vec<IntVar> = (0..10).map(|index| lia.int(format!("x{index}"))).collect();
+	let xs = ints(&mut lia, "x", 10);
 	let k = lia.int("k");
 
 	// Open gaps exclude each other, so some i is the gap of k.
@@ -1848,11 +1864,10 @@ fn series_chain() -> Result<(), Error> {
 	// the chain falls. Series reduction collapses it, so this limit suffices.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
-	let xs: Vec<IntVar> = (0..=8).map(|index| lia.int(format!("x{index}"))).collect();
+	let xs = ints(&mut lia, "x", 9);
 	let mut diamonds = Vec::new();
 
-	for (index, pair) in xs.windows(2).enumerate() {
-		let [top, bottom] = [pair[0], pair[1]];
+	for (index, &[top, bottom]) in xs.array_windows().enumerate() {
 		let a = lia.int(format!("a{index}"));
 		let b = lia.int(format!("b{index}"));
 		let into_a = lia.compare(a, Cmp::Le, top)?;
@@ -1945,7 +1960,7 @@ fn series_directions() -> Result<(), Error> {
 }
 
 #[test]
-fn series_both_polarities() -> Result<(), Error> {
+fn series_polarities() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
 	let bound = lia.compare(x, Cmp::Le, y)?;
@@ -1954,8 +1969,8 @@ fn series_both_polarities() -> Result<(), Error> {
 	let two = lia.compare(z, Cmp::Eq, 2)?;
 	let y_three = lia.compare(y, Cmp::Ge, 3)?;
 
-	// `exists x. x <= y and (x >= 3 <=> z = 1)` is `z != 1 or y >= 3`, as a
-	// low x takes the other side.
+	// `exists x. x <= y and (x >= 3 <=> z = 1)` is `z != 1 or y >= 3`, as a low
+	// x takes the other side.
 	let sides = lia.iff(three, one)?;
 	let body = lia.and([bound, sides])?;
 	let some = lia.exists([x], body)?;
@@ -2114,9 +2129,9 @@ fn lazy_blocks_overflow() -> Result<(), Error> {
 
 #[test]
 fn lazy_blocks_rebinding() -> Result<(), Error> {
-	// The inner x is bound, so it does not take the value of the outer x. No even
-	// x lies in every window of two, so the block says x is no sum of threes and
-	// fives.
+	// The inner x is bound, so it does not take the value of the outer x. Every
+	// window of two holds an even x, so the inner block is false and the block
+	// says x is no sum of threes and fives.
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
 	let below = lia.compare(x, Cmp::Le, y)?;
@@ -2479,9 +2494,9 @@ fn bool_instances() -> Result<(), Error> {
 /// y_i = z_i for each i) => y_0 + .. + y_{n-2} = z_0 + .. + z_{n-2}`, which holds
 /// unless a `b_i` other than the last is 1, with the parameters.
 fn selector(lia: &mut Lia, n: usize) -> Result<(Vec<IntVar>, Expr), Error> {
-	let bs: Vec<IntVar> = (0..n).map(|index| lia.int(format!("b{index}"))).collect();
-	let ys: Vec<IntVar> = (0..n).map(|index| lia.int(format!("y{index}"))).collect();
-	let zs: Vec<IntVar> = (0..n).map(|index| lia.int(format!("z{index}"))).collect();
+	let bs = ints(lia, "b", n);
+	let ys = ints(lia, "y", n);
+	let zs = ints(lia, "z", n);
 	let mut conjuncts = Vec::new();
 
 	for &b in &bs {
@@ -2499,17 +2514,13 @@ fn selector(lia: &mut Lia, n: usize) -> Result<(Vec<IntVar>, Expr), Error> {
 		.collect::<Result<Vec<Expr>, Error>>()?;
 
 	let agree = lia.and(agree)?;
-	let sum = |vars: &[IntVar]| {
-		vars[..n - 1]
-			.iter()
-			.fold(IntTerm::from(0), |sum, &var| sum + var)
-	};
+	let sum = |vars: &[IntVar]| vars[..n - 1].iter().copied().sum::<IntTerm>();
 
 	let equal = lia.compare(sum(&ys), Cmp::Eq, sum(&zs))?;
 	let claim = lia.implies(agree, equal)?;
 	conjuncts.push(lia.forall(ys.into_iter().chain(zs), claim)?);
 
-	Ok((bs, lia.and(conjuncts)?))
+	lia.and(conjuncts).map(|block| (bs, block))
 }
 
 #[test]
@@ -2518,7 +2529,7 @@ fn two_valued_instances() -> Result<(), Error> {
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let (bs, block) = selector(&mut lia, 6)?;
-	let selected = bs.iter().fold(IntTerm::from(0), |sum, &b| sum + b);
+	let selected = bs.iter().copied().sum::<IntTerm>();
 	let some = lia.compare(selected, Cmp::Ge, 1)?;
 	let claim = lia.and([block, some])?;
 	let found = model(lia.check(claim, &options)?);
@@ -2616,12 +2627,6 @@ fn loose_bounds() -> Result<(), Error> {
 	Ok(())
 }
 
-/// `forall n. n >= from => exists a, b >= 0. 3a + 5b = n`.
-fn every_payable(lia: &mut Lia, from: i128) -> Result<Expr, Error> {
-	let (n, claim) = coins(lia, from)?;
-	lia.forall([n], claim)
-}
-
 #[test]
 fn renamed_blocks() -> Result<(), Error> {
 	let mut lia = Lia::new();
@@ -2663,33 +2668,45 @@ fn renamed_free_variable() -> Result<(), Error> {
 	let z = lia.int("z");
 	let on_z = even_large(&mut lia, z)?;
 	let on_x = even_large(&mut lia, x)?;
-	let z_value = lia.compare(z, Cmp::Eq, 1)?;
-	let x_value = lia.compare(x, Cmp::Eq, 14)?;
-	let left = lia.and([on_z, on_x, z_value, x_value])?;
-	let two = lia.compare(x, Cmp::Eq, 2)?;
-	let three = lia.compare(x, Cmp::Eq, 3)?;
-	let right = lia.and([two, three])?;
-	let either = lia.or([left, right])?;
-	assert_eq!(lia.check(either, &Options::new())?, Answer::Unsat);
+
+	for (z_at, x_at) in [(1, 14), (14, 1)] {
+		let z_value = lia.compare(z, Cmp::Eq, z_at)?;
+		let x_value = lia.compare(x, Cmp::Eq, x_at)?;
+		let left = lia.and([on_z, on_x, z_value, x_value])?;
+		let two = lia.compare(x, Cmp::Eq, 2)?;
+		let three = lia.compare(x, Cmp::Eq, 3)?;
+		let right = lia.and([two, three])?;
+		let either = lia.or([left, right])?;
+		assert_eq!(lia.check(either, &Options::new())?, Answer::Unsat);
+	}
 
 	Ok(())
 }
 
 #[test]
 fn implied_blocks() -> Result<(), Error> {
-	let mut lia = Lia::new();
-	let seven = every_payable(&mut lia, 7)?;
-	let eight = every_payable(&mut lia, 8)?;
-	let not_eight = lia.not(eight)?;
-	let both = lia.and([seven, not_eight])?;
-	assert_eq!(
-		lia.check(both, &Options::new().max_states(1))?,
-		Answer::Unsat
-	);
+	for seven_first in [true, false] {
+		let mut lia = Lia::new();
 
-	let not_seven = lia.not(seven)?;
-	let apart = lia.and([eight, not_seven])?;
-	assert!(matches!(lia.check(apart, &Options::new())?, Answer::Sat(_)));
+		let [seven, eight] = if seven_first {
+			let seven = every_payable(&mut lia, 7)?;
+			[seven, every_payable(&mut lia, 8)?]
+		} else {
+			let eight = every_payable(&mut lia, 8)?;
+			[every_payable(&mut lia, 7)?, eight]
+		};
+
+		let not_eight = lia.not(eight)?;
+		let both = lia.and([seven, not_eight])?;
+		assert_eq!(
+			lia.check(both, &Options::new().max_states(1))?,
+			Answer::Unsat
+		);
+
+		let not_seven = lia.not(seven)?;
+		let apart = lia.and([eight, not_seven])?;
+		assert!(matches!(lia.check(apart, &Options::new())?, Answer::Sat(_)));
+	}
 
 	Ok(())
 }
@@ -2697,7 +2714,7 @@ fn implied_blocks() -> Result<(), Error> {
 /// `exists x_1 .. x_n. forall f. x_1 > f or .. or x_n > f or (x_1 != f and ..
 /// and x_n != f)`, false at the largest `x_i`.
 fn above_or_apart(lia: &mut Lia, n: usize) -> Result<Expr, Error> {
-	let xs: Vec<IntVar> = (0..n).map(|index| lia.int(format!("x{index}"))).collect();
+	let xs = ints(lia, "x", n);
 	let f = lia.int("f");
 
 	let mut parts = xs
@@ -2726,8 +2743,8 @@ fn interchangeable() -> Result<(), Error> {
 		Answer::Unsat
 	);
 
-	let xs: Vec<IntVar> = (0..4).map(|index| lia.int(format!("y{index}"))).collect();
-	let sum = xs.iter().fold(IntTerm::from(0), |sum, &x| sum + x);
+	let xs = ints(&mut lia, "y", 4);
+	let sum = xs.iter().copied().sum::<IntTerm>();
 
 	let mut conjuncts = vec![lia.compare(sum, Cmp::Eq, 10)?];
 
@@ -2817,29 +2834,6 @@ fn swapped_binders() -> Result<(), Error> {
 	Ok(())
 }
 
-#[test]
-fn random_implied_conjuncts() -> Result<(), Error> {
-	let kinds = Kinds {
-		quantifiers: true,
-		divisions: false,
-		bools: true,
-	};
-	let mut rng = StdRng::seed_from_u64(6);
-
-	for _ in 0..30 {
-		let strong = Tree::random(&mut rng, 3, START, kinds);
-		let weak = strong.weakened(&mut rng, START, kinds);
-		agrees(&mut rng, &Tree::And(vec![strong.clone(), weak.clone()]))?;
-		agrees(&mut rng, &Tree::And(vec![weak.clone(), strong.clone()]))?;
-		agrees(
-			&mut rng,
-			&Tree::And(vec![strong, Tree::Not(Box::new(weak))]),
-		)?;
-	}
-
-	Ok(())
-}
-
 // Random formulas over the free x0, x1, x2 and up to two bound variables, and
 // the free Bools p0, p1 and up to two bound ones.
 
@@ -2850,8 +2844,7 @@ const BOOLS: usize = 4;
 /// Bound variables range over -BOUND..=BOUND in the enumerated formulas.
 const BOUND: i128 = 3;
 
-/// Which of quantifiers, divisions and Bool variables random formulas may
-/// contain.
+/// Which of quantifiers, divisions and Bools random formulas may contain.
 #[derive(Clone, Copy)]
 struct Kinds {
 	quantifiers: bool,
@@ -2865,6 +2858,12 @@ struct Scope {
 	ints: usize,
 	bools: usize,
 }
+
+/// The free variables, which every formula starts with.
+const START: Scope = Scope {
+	ints: FREE,
+	bools: FREE_BOOLS,
+};
 
 /// Values of the integer and the Bool variables.
 #[derive(Clone, Copy, Debug, Default)]
@@ -2882,9 +2881,7 @@ struct Vars {
 impl Vars {
 	fn new(lia: &mut Lia) -> Vars {
 		Vars {
-			ints: (0..VARS)
-				.map(|index| lia.int(format!("x{index}")))
-				.collect(),
+			ints: ints(lia, "x", VARS),
 			bools: (0..BOOLS)
 				.map(|index| lia.bool(format!("p{index}")))
 				.collect(),
@@ -2895,8 +2892,7 @@ impl Vars {
 #[derive(Clone, Debug)]
 enum Tree {
 	Compare(Vec<i128>, Cmp, i128),
-	/// The remainder, or the quotient if not `remainder`, of the sum by
-	/// `divisor`, compared with `constant`.
+	/// `sum mod divisor` or `sum div divisor`, compared with `constant`.
 	Divided {
 		coefficients: Vec<i128>,
 		divisor: i128,
@@ -2921,9 +2917,12 @@ enum Tree {
 const CMPS: [Cmp; 6] = [Cmp::Eq, Cmp::Ne, Cmp::Le, Cmp::Lt, Cmp::Ge, Cmp::Gt];
 const DIVISORS: [i128; 8] = [-4, -3, -2, -1, 1, 2, 3, 5];
 
+fn random_cmp(rng: &mut StdRng) -> Cmp {
+	*CMPS.choose(rng).expect("comparisons")
+}
+
 impl Tree {
-	/// A random formula over the variables in `scope`. A quantifier binds the
-	/// next one.
+	/// A random formula over `scope`, a quantifier binding the next variable.
 	fn random(rng: &mut StdRng, depth: u32, scope: Scope, kinds: Kinds) -> Tree {
 		let count = if depth == 0 {
 			2
@@ -2933,7 +2932,8 @@ impl Tree {
 			8
 		};
 
-		// The Bool kinds draw after the others, so formulas without them stay.
+		// The Bool kinds come last, so formulas without Bools draw as if they did
+		// not exist.
 		let bool_count = if !kinds.bools {
 			0
 		} else if depth == 0 || scope.bools == BOOLS {
@@ -2963,28 +2963,22 @@ impl Tree {
 			};
 		}
 
-		let ints = scope.ints;
-		let sub =
-			|rng: &mut StdRng| Box::new(Tree::random(rng, depth.saturating_sub(1), scope, kinds));
+		let sub = |rng: &mut StdRng| Box::new(Tree::random(rng, depth - 1, scope, kinds));
 
 		match kind {
 			0 if kinds.divisions => Tree::Divided {
-				coefficients: (0..ints).map(|_| rng.random_range(-3..=3)).collect(),
+				coefficients: (0..scope.ints).map(|_| rng.random_range(-3..=3)).collect(),
 				divisor: *DIVISORS.choose(rng).expect("divisors"),
 				remainder: rng.random_bool(0.5),
-				cmp: *CMPS.choose(rng).expect("comparisons"),
+				cmp: random_cmp(rng),
 				constant: rng.random_range(-4..=4),
 			},
 			0 => {
-				let coefficients = (0..ints).map(|_| rng.random_range(-3..=3)).collect();
-				Tree::Compare(
-					coefficients,
-					*CMPS.choose(rng).expect("comparisons"),
-					rng.random_range(-4..=4),
-				)
+				let coefficients = (0..scope.ints).map(|_| rng.random_range(-3..=3)).collect();
+				Tree::Compare(coefficients, random_cmp(rng), rng.random_range(-4..=4))
 			}
 			1 => {
-				let coefficients = (0..ints).map(|_| rng.random_range(-3..=3)).collect();
+				let coefficients = (0..scope.ints).map(|_| rng.random_range(-3..=3)).collect();
 				Tree::Congruent(
 					coefficients,
 					rng.random_range(-4..=4),
@@ -2999,24 +2993,22 @@ impl Tree {
 			7 => Tree::Ite(sub(rng), sub(rng), sub(rng)),
 			kind => {
 				let inner = Scope {
-					ints: ints + 1,
+					ints: scope.ints + 1,
 					..scope
 				};
 
 				let body = Box::new(Tree::random(rng, depth - 1, inner, kinds));
 
 				if kind == 8 {
-					Tree::Exists(ints, body)
+					Tree::Exists(scope.ints, body)
 				} else {
-					Tree::Forall(ints, body)
+					Tree::Forall(scope.ints, body)
 				}
 			}
 		}
 	}
 
-	/// A formula that this one implies by its structure, over the variables
-	/// before `scope`, with looser comparisons, fewer conjuncts and more
-	/// disjuncts.
+	/// A formula this one implies by its structure, new disjuncts over `scope`.
 	fn weakened(&self, rng: &mut StdRng, scope: Scope, kinds: Kinds) -> Tree {
 		match self {
 			Tree::Compare(coefficients, cmp, constant) => {
@@ -3077,8 +3069,7 @@ impl Tree {
 		}
 	}
 
-	/// The formula with every Int variable `v` and every binder of one renamed to
-	/// `rename(v)`. Coefficients of variables renamed to the same one add up.
+	/// Renamed by `rename`, binders too, with merged coefficients added up.
 	fn renamed(&self, rename: &impl Fn(usize) -> usize) -> Tree {
 		let moved = |coefficients: &[i128]| {
 			let mut moved = vec![0; coefficients.len()];
@@ -3140,7 +3131,8 @@ impl Tree {
 			coefficients
 				.iter()
 				.zip(&vars.ints)
-				.fold(IntTerm::from(0), |sum, (&a, &var)| sum + a * var)
+				.map(|(&a, &var)| a * var)
+				.sum::<IntTerm>()
 		};
 
 		match self {
@@ -3235,8 +3227,8 @@ impl Tree {
 	}
 
 	/// Whether the formula holds, with the quantifiers bounded to -BOUND..=BOUND.
-	fn is_true(&self, values: &mut Point) -> bool {
-		let sum = |coefficients: &[i128], values: &Point| -> i128 {
+	fn is_true(&self, values: &Point) -> bool {
+		let sum = |coefficients: &[i128]| -> i128 {
 			coefficients
 				.iter()
 				.zip(&values.ints)
@@ -3246,7 +3238,7 @@ impl Tree {
 
 		match self {
 			Tree::Compare(coefficients, cmp, constant) => {
-				is_related(sum(coefficients, values), *cmp, *constant)
+				is_related(sum(coefficients), *cmp, *constant)
 			}
 			Tree::Divided {
 				coefficients,
@@ -3255,7 +3247,7 @@ impl Tree {
 				cmp,
 				constant,
 			} => {
-				let sum = sum(coefficients, values);
+				let sum = sum(coefficients);
 
 				let part = if *remainder {
 					sum.rem_euclid(*divisor)
@@ -3266,7 +3258,7 @@ impl Tree {
 				is_related(part, *cmp, *constant)
 			}
 			Tree::Congruent(coefficients, constant, modulus) => {
-				let difference = sum(coefficients, values) - constant;
+				let difference = sum(coefficients) - constant;
 				match *modulus {
 					0 => difference == 0,
 					modulus => difference.rem_euclid(i128::try_from(modulus).expect("small")) == 0,
@@ -3285,36 +3277,32 @@ impl Tree {
 				}
 			}
 			Tree::Exists(var, body) | Tree::Forall(var, body) => {
-				let saved = values.ints[*var];
-				let mut found = Vec::new();
-				for value in -BOUND..=BOUND {
+				let at = |value| {
+					let mut values = *values;
 					values.ints[*var] = value;
-					found.push(body.is_true(values));
-				}
 
-				values.ints[*var] = saved;
+					body.is_true(&values)
+				};
 
 				if matches!(self, Tree::Exists(..)) {
-					found.contains(&true)
+					(-BOUND..=BOUND).any(at)
 				} else {
-					!found.contains(&false)
+					(-BOUND..=BOUND).all(at)
 				}
 			}
 			Tree::Bool(var) => values.bools[*var],
 			Tree::BoolExists(var, body) | Tree::BoolForall(var, body) => {
-				let saved = values.bools[*var];
-				let mut found = Vec::new();
-				for value in [false, true] {
+				let at = |value| {
+					let mut values = *values;
 					values.bools[*var] = value;
-					found.push(body.is_true(values));
-				}
 
-				values.bools[*var] = saved;
+					body.is_true(&values)
+				};
 
 				if matches!(self, Tree::BoolExists(..)) {
-					found.contains(&true)
+					[false, true].into_iter().any(at)
 				} else {
-					!found.contains(&false)
+					[false, true].into_iter().all(at)
 				}
 			}
 		}
@@ -3355,13 +3343,7 @@ impl fmt::Display for Tree {
 					"or"
 				};
 
-				write!(f, "({op} ")?;
-				for (index, operand) in operands.iter().enumerate() {
-					let separator = if index == 0 { "" } else { " " };
-					write!(f, "{separator}{operand}")?;
-				}
-
-				write!(f, ")")
+				write!(f, "({op} {})", operands.iter().format(" "))
 			}
 			Tree::Implies(lhs, rhs) => write!(f, "(=> {lhs} {rhs})"),
 			Tree::Iff(lhs, rhs) => write!(f, "(= {lhs} {rhs})"),
@@ -3382,13 +3364,15 @@ struct Sum<'a>(&'a [i128]);
 
 impl fmt::Display for Sum<'_> {
 	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-		write!(f, "(+ 0 ")?;
-		for (index, &a) in self.0.iter().enumerate() {
-			let separator = if index == 0 { "" } else { " " };
-			write!(f, "{separator}(* {} x{index})", Numeral(a))?;
-		}
+		let products = self
+			.0
+			.iter()
+			.enumerate()
+			.format_with(" ", |(index, &a), write| {
+				write(&format_args!("(* {} x{index})", Numeral(a)))
+			});
 
-		write!(f, ")")
+		write!(f, "(+ 0 {products})")
 	}
 }
 
@@ -3398,20 +3382,20 @@ struct Compare<'a, T>(&'a T, Cmp, i128);
 impl<T: fmt::Display> fmt::Display for Compare<'_, T> {
 	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
 		let Compare(lhs, cmp, constant) = self;
+		let constant = Numeral(*constant);
 
-		let (op, negated) = match cmp {
-			Cmp::Eq => ("=", false),
-			Cmp::Ne => ("=", true),
-			Cmp::Le => ("<=", false),
-			Cmp::Lt => ("<", false),
-			Cmp::Ge => (">=", false),
-			Cmp::Gt => (">", false),
+		let op = match cmp {
+			Cmp::Eq | Cmp::Ne => "=",
+			Cmp::Le => "<=",
+			Cmp::Lt => "<",
+			Cmp::Ge => ">=",
+			Cmp::Gt => ">",
 		};
 
-		if negated {
-			write!(f, "(not ({op} {lhs} {}))", Numeral(*constant))
+		if *cmp == Cmp::Ne {
+			write!(f, "(not ({op} {lhs} {constant}))")
 		} else {
-			write!(f, "({op} {lhs} {})", Numeral(*constant))
+			write!(f, "({op} {lhs} {constant})")
 		}
 	}
 }
@@ -3440,8 +3424,7 @@ fn is_related(lhs: i128, cmp: Cmp, rhs: i128) -> bool {
 	}
 }
 
-/// The values of the free variables in `model`, 0 and false for those it leaves
-/// out.
+/// The free values of `model`, 0 and false for those it leaves out.
 fn free_values(model: &Assignment, vars: &Vars) -> Point {
 	let mut point = Point::default();
 
@@ -3477,9 +3460,7 @@ fn grid() -> impl Iterator<Item = Point> {
 	})
 }
 
-/// Checks the answer for `tree` against enumeration. A model must satisfy it,
-/// unsat must leave no solution on the grid, and pinning the free variables to a
-/// grid point must be satisfiable exactly where the formula holds.
+/// Checks the answer for `tree` and four pinned grid points against enumeration.
 fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let vars = Vars::new(&mut lia);
@@ -3487,26 +3468,17 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 
 	match lia.check(expr, &Options::new())? {
 		Answer::Sat(model) => assert!(
-			tree.is_true(&mut free_values(&model, &vars)),
+			tree.is_true(&free_values(&model, &vars)),
 			"{tree:?} {model}"
 		),
-		Answer::Unsat => assert!(
-			grid().all(|mut values| !tree.is_true(&mut values)),
-			"{tree:?}"
-		),
+		Answer::Unsat => assert!(grid().all(|values| !tree.is_true(&values)), "{tree:?}"),
 		other => panic!("{other} for {tree:?}"),
 	}
 
 	for _ in 0..4 {
 		let mut point = Point::default();
-
-		for value in &mut point.ints[..FREE] {
-			*value = rng.random_range(-BOUND..=BOUND);
-		}
-
-		for value in &mut point.bools[..FREE_BOOLS] {
-			*value = rng.random_bool(0.5);
-		}
+		point.ints[..FREE].fill_with(|| rng.random_range(-BOUND..=BOUND));
+		point.bools[..FREE_BOOLS].fill_with(|| rng.random_bool(0.5));
 
 		let mut pins = vars
 			.ints
@@ -3523,17 +3495,11 @@ fn agrees(rng: &mut StdRng, tree: &Tree) -> Result<(), Error> {
 
 		let pinned = lia.and(pins.into_iter().chain([expr]))?;
 		let holds = matches!(lia.check(pinned, &Options::new())?, Answer::Sat(_));
-		assert_eq!(holds, tree.is_true(&mut point), "{tree:?} at {point:?}");
+		assert_eq!(holds, tree.is_true(&point), "{tree:?} at {point:?}");
 	}
 
 	Ok(())
 }
-
-/// The free variables, which every formula starts with.
-const START: Scope = Scope {
-	ints: FREE,
-	bools: FREE_BOOLS,
-};
 
 /// Checks `count` formulas of `random` against enumeration.
 fn against_enumeration(
@@ -3616,6 +3582,29 @@ fn random_bounded_bools() -> Result<(), Error> {
 	against_enumeration(8, 60, |rng| Tree::random(rng, 3, START, kinds))
 }
 
+#[test]
+fn random_implied_conjuncts() -> Result<(), Error> {
+	let kinds = Kinds {
+		quantifiers: true,
+		divisions: false,
+		bools: true,
+	};
+	let mut rng = StdRng::seed_from_u64(6);
+
+	for _ in 0..30 {
+		let strong = Tree::random(&mut rng, 3, START, kinds);
+		let weak = strong.weakened(&mut rng, START, kinds);
+		agrees(&mut rng, &Tree::And(vec![strong.clone(), weak.clone()]))?;
+		agrees(&mut rng, &Tree::And(vec![weak.clone(), strong.clone()]))?;
+		agrees(
+			&mut rng,
+			&Tree::And(vec![strong, Tree::Not(Box::new(weak))]),
+		)?;
+	}
+
+	Ok(())
+}
+
 /// Random blocks `Q x3. (x0 R c and phi and Q x0. (a*x0 <= x3 <= b*x0 and psi))`
 /// that read x0 both free and bound, against their copy over x1 and x4. The
 /// bounds with `a, b >= 2` keep the inner block from being eliminated.
@@ -3654,11 +3643,7 @@ fn random_shadowing_blocks() -> Result<(), Error> {
 		let rest = Tree::random(&mut rng, 1, scope, kinds).renamed(&without_x1);
 		let inner = quantified(rng.random_bool(0.5), 0, Tree::And(vec![low, high, rest]));
 
-		let pin = Tree::Compare(
-			vec![1],
-			*CMPS.choose(&mut rng).expect("comparisons"),
-			rng.random_range(-2..=2),
-		);
+		let pin = Tree::Compare(vec![1], random_cmp(&mut rng), rng.random_range(-2..=2));
 		let other = Tree::random(&mut rng, 1, scope, kinds).renamed(&without_x1);
 		let free = Tree::And(vec![pin, other]);
 		let block = quantified(rng.random_bool(0.5), FREE, Tree::And(vec![free, inner]));
@@ -3701,8 +3686,7 @@ fn random_bool_games() -> Result<(), Error> {
 	Ok(())
 }
 
-/// Universal blocks over one Int and one Bool that read the free Bools only,
-/// combined with free Bool literals up to `depth` connectives deep.
+/// Universal blocks reading no free Int, joined `depth` deep with Bool literals.
 fn game(rng: &mut StdRng, depth: usize, kinds: Kinds) -> Tree {
 	if depth == 0 {
 		let bound = Scope {
@@ -3759,30 +3743,30 @@ fn random_propositional() -> Result<(), Error> {
 	for _ in 0..300 {
 		let count = rng.random_range(1..=3);
 		let tree = Tree::And((0..count).map(|_| propositional(&mut rng, 3)).collect());
+
 		let mut lia = Lia::new();
 		let vars = Vars::new(&mut lia);
 		let expr = tree.build(&mut lia, &vars, true)?;
 
-		let mut points = (0..1 << BOOLS).map(|bits| Point {
-			bools: std::array::from_fn(|index| bits >> index & 1 == 1),
-			..Point::default()
-		});
-
 		match lia.check(expr, &Options::new())? {
 			Answer::Sat(model) => {
-				let mut point = Point {
+				let point = Point {
 					bools: std::array::from_fn(|index| {
 						model.get_bool(vars.bools[index]).unwrap_or(false)
 					}),
 					..Point::default()
 				};
 
-				assert!(tree.is_true(&mut point), "{tree:?} {model}");
+				assert!(tree.is_true(&point), "{tree:?} {model}");
 			}
-			Answer::Unsat => assert!(
-				points.all(|mut point| !tree.is_true(&mut point)),
-				"{tree:?}"
-			),
+			Answer::Unsat => {
+				let mut points = (0..1 << BOOLS).map(|bits| Point {
+					bools: std::array::from_fn(|index| bits >> index & 1 == 1),
+					..Point::default()
+				});
+
+				assert!(points.all(|point| !tree.is_true(&point)), "{tree:?}");
+			}
 			other => panic!("{other} for {tree:?}"),
 		}
 	}
@@ -3790,9 +3774,12 @@ fn random_propositional() -> Result<(), Error> {
 	Ok(())
 }
 
-/// A block over x3 on a conjunction of disjunctions or a disjunction of
-/// conjunctions, 2 or 3 parts, each of a comparison of x3 with the free
-/// variables and a random formula, mostly over the free variables only.
+/// Coefficients in -2..=2 of the free variables.
+fn free_coefficients(rng: &mut StdRng) -> Vec<i128> {
+	(0..FREE).map(|_| rng.random_range(-2..=2)).collect()
+}
+
+/// A block over x3 on 2 or 3 parts, each a comparison of x3 and a formula.
 fn limit_block(rng: &mut StdRng) -> Tree {
 	let kinds = Kinds {
 		quantifiers: true,
@@ -3807,15 +3794,10 @@ fn limit_block(rng: &mut StdRng) -> Tree {
 	let conjunction = rng.random_bool(0.5);
 	let parts = (0..rng.random_range(2..=3))
 		.map(|_| {
-			let mut coefficients: Vec<i128> = (0..FREE).map(|_| rng.random_range(-2..=2)).collect();
+			let mut coefficients = free_coefficients(rng);
 			coefficients.push(*[-3, -1, 1, 3].choose(rng).expect("coefficients"));
 
-			let comparison = Tree::Compare(
-				coefficients,
-				*CMPS.choose(rng).expect("comparisons"),
-				rng.random_range(-4..=4),
-			);
-
+			let comparison = Tree::Compare(coefficients, random_cmp(rng), rng.random_range(-4..=4));
 			let scope = if rng.random_bool(0.7) { START } else { inner };
 			let part = vec![comparison, Tree::random(rng, 1, scope, kinds)];
 
@@ -3845,18 +3827,14 @@ fn random_limit_blocks() -> Result<(), Error> {
 	against_enumeration(12, 40, limit_block)
 }
 
-/// Random blocks whose variable a comparison bounds on one side against z3 on
-/// `PATH`.
+/// Random blocks on comparisons of their variable against z3 on `PATH`.
 #[test]
 #[ignore = "needs z3 on PATH"]
 fn random_limit_blocks_against_z3() -> Result<(), Error> {
 	against_z3(13, limit_block)
 }
 
-/// A universal or negated existential block over x3 on 2 to 4 comparisons of
-/// x3, with a coefficient up to 3 either way, and the free variables, in a
-/// conjunction or a disjunction of two, with a random formula over the free
-/// variables.
+/// A universal or negated existential block over x3 on 2 to 4 comparisons of x3.
 fn point_block(rng: &mut StdRng) -> Tree {
 	let kinds = Kinds {
 		quantifiers: false,
@@ -3866,14 +3844,10 @@ fn point_block(rng: &mut StdRng) -> Tree {
 
 	let mut parts: Vec<Tree> = (0..rng.random_range(2..=4))
 		.map(|_| {
-			let mut coefficients: Vec<i128> = (0..FREE).map(|_| rng.random_range(-2..=2)).collect();
+			let mut coefficients = free_coefficients(rng);
 			coefficients.push(*[-3, -2, -1, 1, 2, 3].choose(rng).expect("coefficients"));
 
-			Tree::Compare(
-				coefficients,
-				*CMPS.choose(rng).expect("comparisons"),
-				rng.random_range(-4..=4),
-			)
+			Tree::Compare(coefficients, random_cmp(rng), rng.random_range(-4..=4))
 		})
 		.collect();
 
@@ -3905,11 +3879,7 @@ fn random_point_blocks_against_z3() -> Result<(), Error> {
 	against_z3(17, point_block)
 }
 
-/// A universal block over x3 on a disjunction of 2 to 4 conjunctions, or an
-/// existential block over x3 on a conjunction of as many disjunctions, maybe
-/// negated, with a random formula over the free variables. Every operand has the
-/// same 1 or 2 comparisons, of x3 a third of the time, and its own comparisons of
-/// the free variables and of x3. The coefficient of x3 is up to 2 either way.
+/// A block over x3 whose 2 to 4 operands share 1 or 2 comparisons.
 fn factor_block(rng: &mut StdRng) -> Tree {
 	let kinds = Kinds {
 		quantifiers: false,
@@ -3918,14 +3888,10 @@ fn factor_block(rng: &mut StdRng) -> Tree {
 	};
 
 	let compare = |rng: &mut StdRng, bound: i128| {
-		let mut coefficients: Vec<i128> = (0..FREE).map(|_| rng.random_range(-2..=2)).collect();
+		let mut coefficients = free_coefficients(rng);
 		coefficients.push(bound);
 
-		Tree::Compare(
-			coefficients,
-			*CMPS.choose(rng).expect("comparisons"),
-			rng.random_range(-4..=4),
-		)
+		Tree::Compare(coefficients, random_cmp(rng), rng.random_range(-4..=4))
 	};
 
 	let bound = |rng: &mut StdRng| *[-2, -1, 1, 2].choose(rng).expect("coefficients");
@@ -3978,8 +3944,7 @@ fn random_factor_blocks_against_z3() -> Result<(), Error> {
 	against_z3(25, factor_block)
 }
 
-/// A random formula over the free variables and a disjunction of 2 or 3 blocks
-/// over x3, each on a random formula.
+/// A random formula and a disjunction of 2 or 3 blocks over x3.
 fn disjunction_query(rng: &mut StdRng) -> Tree {
 	let free = Kinds {
 		quantifiers: false,
@@ -4023,10 +3988,7 @@ fn random_disjunction_queries_against_z3() -> Result<(), Error> {
 	against_z3(19, disjunction_query)
 }
 
-/// A conjunction of 2 to 5 comparisons, 1 to 3 random formulas and, half of
-/// the time, 1 to 3 terms between two bounds, each also compared near a bound
-/// in an iff, under an existential block over x3 or its negation half of the
-/// time. Each term has 2 or 3 variables with a coefficient up to 5 either way.
+/// Comparisons of 2 or 3 variables and terms between bounds, maybe in a block.
 fn lp_block(rng: &mut StdRng) -> Tree {
 	let kinds = Kinds {
 		quantifiers: false,
@@ -4076,8 +4038,7 @@ fn lp_block(rng: &mut StdRng) -> Tree {
 			conjuncts.push(Tree::Compare(coefficients.clone(), Cmp::Le, high));
 
 			let end = *[low - 1, low, high, high + 1].choose(rng).expect("ends");
-			let cmp = *CMPS.choose(rng).expect("comparisons");
-			let near = Box::new(Tree::Compare(coefficients, cmp, end));
+			let near = Box::new(Tree::Compare(coefficients, random_cmp(rng), end));
 			let other = Box::new(Tree::random(rng, 1, scope, kinds));
 			conjuncts.push(Tree::Iff(near, other));
 		}
@@ -4099,16 +4060,14 @@ fn random_lp_blocks() -> Result<(), Error> {
 	against_enumeration(20, 100, lp_block)
 }
 
-/// Random conjunctions of comparisons with nested atoms against z3 on `PATH`.
+/// Random conjunctions of comparisons, some inside iffs, against z3 on `PATH`.
 #[test]
 #[ignore = "needs z3 on PATH"]
 fn random_lp_blocks_against_z3() -> Result<(), Error> {
 	against_z3(21, lp_block)
 }
 
-/// A comparison with coefficients near 1000, or 0, on the first `ints`
-/// variables, heavy with two of them, and a constant near its sum at a point in
-/// -BOUND..=BOUND.
+/// A comparison with coefficients near 1000 or 0, heavy once two are nonzero.
 fn heavy(rng: &mut StdRng, ints: usize) -> Tree {
 	let coefficients: Vec<i128> = (0..ints)
 		.map(|_| {
@@ -4129,7 +4088,7 @@ fn heavy(rng: &mut StdRng, ints: usize) -> Tree {
 
 	Tree::Compare(
 		coefficients,
-		*CMPS.choose(rng).expect("comparisons"),
+		random_cmp(rng),
 		sum + rng.random_range(-1..=1),
 	)
 }
@@ -4142,10 +4101,7 @@ fn bound(index: usize, cmp: Cmp, constant: i128) -> Tree {
 	Tree::Compare(coefficients, cmp, constant)
 }
 
-/// Each free variable between light bounds in -BOUND..=BOUND, and two heavy
-/// comparisons in a conjunction, in the branches of an ite on a bound, in a
-/// block over x3, or in a disjunction in a block that binds a free variable
-/// again.
+/// Free variables within the grid and two heavy comparisons, maybe in a block.
 fn heavy_formula(rng: &mut StdRng) -> Tree {
 	let mut conjuncts = Vec::new();
 
@@ -4216,22 +4172,16 @@ fn random_windows_against_z3() -> Result<(), Error> {
 	against_z3(15, heavy_formula)
 }
 
-/// A block over x3 with a bound `x3 <= t` or `x3 >= t` and 1 to 3 more parts,
-/// each a comparison of x3 with the free variables, mostly one that gets truer
-/// as x3 moves one way, alone, negated, in a disjunction, in an iff or as the
-/// condition of an ite with random formulas over the free variables. Against
-/// enumeration x3 also gets the bounds -BOUND and BOUND, one of which may be
-/// the only bound that the parts do not get truer toward.
+/// A block over x3 with a bound and parts that mostly get truer one way, where
+/// enumeration adds the bounds -BOUND and BOUND.
 fn series_block(rng: &mut StdRng) -> Tree {
 	let kinds = Kinds {
 		quantifiers: false,
 		divisions: false,
 		bools: false,
 	};
-	let free =
-		|rng: &mut StdRng| -> Vec<i128> { (0..FREE).map(|_| rng.random_range(-2..=2)).collect() };
 
-	let mut bound = free(rng);
+	let mut bound = free_coefficients(rng);
 	bound.push(1);
 
 	let cmp = if rng.random_bool(0.5) {
@@ -4245,7 +4195,7 @@ fn series_block(rng: &mut StdRng) -> Tree {
 
 	for _ in 0..rng.random_range(1..=3) {
 		let a = *[-3, -2, -1, 1, 2, 3].choose(rng).expect("coefficients");
-		let mut coefficients = free(rng);
+		let mut coefficients = free_coefficients(rng);
 		coefficients.push(a);
 
 		// `a*x3 >= c` with `a > 0` gets truer as x3 rises.
@@ -4258,7 +4208,7 @@ fn series_block(rng: &mut StdRng) -> Tree {
 		let cmp = if rng.random_bool(0.8) {
 			*truer.choose(rng).expect("comparisons")
 		} else {
-			*CMPS.choose(rng).expect("comparisons")
+			random_cmp(rng)
 		};
 
 		let comparison = Tree::Compare(coefficients, cmp, rng.random_range(-4..=4));
@@ -4302,9 +4252,7 @@ fn random_series_blocks_against_z3() -> Result<(), Error> {
 	against_z3(23, series_block)
 }
 
-/// A random formula joined by `and` or `or` with its copies under the
-/// permutations of x0 and x1, or of x0, x1 and x2, which are then
-/// interchangeable.
+/// A random formula joined with its copies under permutations of the free Ints.
 fn symmetric(rng: &mut StdRng) -> Tree {
 	let kinds = Kinds {
 		quantifiers: true,
@@ -4396,6 +4344,7 @@ fn against_z3(seed: u64, mut random: impl FnMut(&mut StdRng) -> Tree) -> Result<
 
 	for _ in 0..200 {
 		let tree = random(&mut rng);
+
 		let mut lia = Lia::new();
 		let vars = Vars::new(&mut lia);
 		let expr = tree.build(&mut lia, &vars, false)?;
@@ -4404,7 +4353,6 @@ fn against_z3(seed: u64, mut random: impl FnMut(&mut StdRng) -> Tree) -> Result<
 		let declarations = (0..FREE)
 			.map(|index| format!("(declare-const x{index} Int)"))
 			.chain((0..FREE_BOOLS).map(|index| format!("(declare-const p{index} Bool)")))
-			.collect::<Vec<String>>()
 			.join(" ");
 
 		let script = format!("{declarations}(assert {tree})(check-sat)");
@@ -4423,9 +4371,11 @@ fn against_z3(seed: u64, mut random: impl FnMut(&mut StdRng) -> Tree) -> Result<
 
 		let output = z3.wait_with_output().expect("z3 answers");
 		let stdout = String::from_utf8_lossy(&output.stdout);
-		let theirs = stdout.trim();
-		if matches!(theirs, "sat" | "unsat") {
-			assert_eq!(ours.to_string(), theirs, "{script}");
+
+		match stdout.trim() {
+			"unknown" | "timeout" => {}
+			theirs @ ("sat" | "unsat") => assert_eq!(ours.to_string(), theirs, "{script}"),
+			other => panic!("z3 answered {other} to {script}"),
 		}
 	}
 

@@ -28,7 +28,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{Block, Recipe, Signed, Simplifier, Uses};
 use crate::Var;
 use crate::lia::atom::{Atom, Relation};
-use crate::lia::expr::{Node, NodeId, Nodes};
+use crate::lia::expr::{Node, NodeId, Nodes, three_valued};
 
 /// The infinity that a variable goes to.
 #[derive(Clone, Copy)]
@@ -69,7 +69,7 @@ impl Limit {
 
 			self.conjuncts
 				.iter()
-				.all(|&id| nodes.eval(id, &value, &FxHashSet::default()) == Some(true))
+				.all(|&id| nodes.eval(id, value, &FxHashSet::default()) == Some(true))
 		};
 
 		(0..126)
@@ -96,7 +96,7 @@ fn atom_limit(atom: &Atom, var: Var, toward: Infinity) -> Option<bool> {
 	}
 }
 
-/// The conjuncts that read a variable as it goes to an infinity.
+/// A walk over the conjuncts that read a variable as it goes to an infinity.
 struct Walk<'n> {
 	nodes: &'n Nodes,
 	var: Var,
@@ -134,23 +134,10 @@ impl Walk<'_> {
 			Node::Bool(_) => None,
 			Node::Atom(atom) => self.limit(atom, binders),
 			&Node::Not(inner) => self.value(inner, binders).map(|value| !value),
-			Node::And(operands) | Node::Or(operands) => {
-				let conjunction = matches!(nodes[id], Node::And(_));
-				let mut value = Some(conjunction);
-
-				for &operand in operands {
-					match self.value(operand, binders) {
-						Some(own) if own != conjunction => {
-							value = Some(own);
-							break;
-						}
-						Some(_) => {}
-						None => value = None,
-					}
-				}
-
-				value
-			}
+			Node::And(operands) | Node::Or(operands) => three_valued(
+				operands.iter().map(|&operand| self.value(operand, binders)),
+				matches!(nodes[id], Node::Or(_)),
+			),
 			&Node::Iff([lhs, rhs]) => {
 				let lhs = self.value(lhs, binders);
 				let rhs = self.value(rhs, binders);
@@ -232,6 +219,8 @@ impl Simplifier<'_> {
 		top: bool,
 		uses: &Uses,
 	) -> bool {
+		let no_binders = BTreeSet::new();
+
 		for var in self.ints(block) {
 			let readers: Vec<NodeId> = uses
 				.of(var)
@@ -259,14 +248,15 @@ impl Simplifier<'_> {
 					pure: FxHashSet::default(),
 				};
 
-				let none = BTreeSet::new();
-
 				if readers
 					.iter()
-					.all(|&id| walk.value(id, &none) == Some(true))
+					.all(|&id| walk.value(id, &no_binders) == Some(true))
 				{
 					block.conjuncts.retain(|id| !readers.contains(id));
-				} else if readers.iter().all(|&id| walk.is_pure(id, true, &none)) {
+				} else if readers
+					.iter()
+					.all(|&id| walk.is_pure(id, true, &no_binders))
+				{
 					let mut done = FxHashMap::default();
 					let limits: Vec<NodeId> = block
 						.conjuncts
@@ -301,7 +291,7 @@ impl Simplifier<'_> {
 
 	/// `root` with each atom over `var` replaced by its limit toward `toward`.
 	/// Each such atom outside a block that binds `var` has a limit and reads no
-	/// variable bound under `root`. The nodes in `done` have their limits already.
+	/// variable bound under `root`. The nodes in `done` have theirs already.
 	pub(super) fn at_limit(
 		&mut self,
 		root: NodeId,

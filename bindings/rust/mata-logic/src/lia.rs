@@ -39,8 +39,8 @@
 //!   [`holds`](Lia::holds) of a [`BoolVar`].
 //! - The connectives and quantifiers of [`Lia`]. A quantifier binds integers
 //!   and Booleans together, as [`Variable`]s. Integers range over all integers.
-//! - Nesting depth at most 1000, a chain of `and` or `or` counted as a balanced
-//!   tree.
+//! - Nesting depth at most 1000, where `iff`, `ite` and a quantifier count two
+//!   levels and a chain of `and` or `or` counts as a balanced tree.
 //!
 //! ```
 //! use mata_logic::Options;
@@ -102,8 +102,8 @@
 //! lazy(G):                          CEGAR over the quantified conjuncts
 //!   J = the quantifier-free conjuncts of G, I = []
 //!   loop
-//!     m = a model of J + I (by search if propositional, or by the unit cube
-//!         test or local search if either finds one), or return unsat
+//!     m = a model of J + I (by search if propositional, else by the unit
+//!         cube test, local search or a query), or return unsat
 //!     for each c in G - J false at m:
 //!       c reads only Bools and Ints that J confines to two values, and an
 //!       instance is found: I = I + [instance]
@@ -113,13 +113,14 @@
 //!
 //! - Elimination, on the top block and every inner one, by unit equations
 //!   (`x + t = 0`), divisibility (Bezout), on inner existentials the
-//!   congruences that equations imply on the free variables, Fourier-Motzkin
-//!   where exact, the infinite test point, intervals, bounds by an exact
+//!   congruences that equations imply on the free variables, crossing bounds,
+//!   Fourier-Motzkin where exact, series reduction, the infinite test point,
+//!   each atom conjunct assumed in the others, intervals, bounds by an exact
 //!   simplex over the inequalities and equations among the conjuncts,
 //!   implication between conjuncts, Bool literals and definitions (`b`,
-//!   `not b`, `b <=> f`), Bools of one polarity. Inner blocks also lose their
-//!   Ints to test points if all of them go, and are miniscoped and shared up
-//!   to renaming.
+//!   `not b`, `b <=> f`), Bools of one polarity. Inner blocks also lose the
+//!   disjuncts that all their conjuncts share and their Ints to test points if
+//!   all of them go, and are miniscoped and shared up to renaming.
 //! - A quantified disjunction is split so that its operands are queried apart,
 //!   each on its own variables, not as one union over all of them.
 //! - `c` is false at `m` by evaluation, else by a query of `c` with `m`
@@ -143,9 +144,9 @@
 //!   of the inequalities of a quantifier-free query, each tightened so that
 //!   rounding keeps it, and returns it if every conjunct holds there.
 //! - Local search with critical moves (Cai et al., CAV 2022) moves one variable
-//!   at a time so that an atom of a false conjunct flips, and returns the point
-//!   once every conjunct holds. All the searches of a check share one budget of
-//!   evaluated nodes.
+//!   at a time so that an atom or Bool of a false conjunct flips, and returns
+//!   the point once every conjunct holds. All the searches of a check share one
+//!   budget of evaluated nodes.
 //! - Both are skipped under a [length limit](Options::max_length).
 //! - A query searches a [shortest](mata_lazy::Options::shortest) witness, so
 //!   the fewest bits, with no [antichain](mata_lazy::Options::antichain) and its
@@ -163,9 +164,10 @@
 //! - An atom `a_1*x_1 + ... + a_k*x_k <= c` (or `=`, `!=`, congruences) is an
 //!   automaton whose state is the constant that the unread bits must reach;
 //!   `2^k` columns per step.
-//! - An atom whose coefficients sum to at least 1024 in absolute value is built
-//!   with the intervals that the light atoms around it give its variables, and
-//!   its automaton merges the carries that no value in them tells apart.
+//! - An atom other than a congruence whose absolute coefficients sum to at
+//!   least 1024 is built with the intervals that the light atoms around it give
+//!   its variables, and its automaton merges the carries that no value in them
+//!   tells apart.
 //! - Negations go into the atoms; only quantifier alternations complement.
 
 mod atom;
@@ -185,7 +187,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use itertools::Itertools;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
 pub use self::linear::{IntTerm, IntVar};
 
@@ -195,6 +197,17 @@ use self::define::{Divisions, Part};
 use self::expr::{Node, NodeId, Nodes, Quantifier};
 use self::simplify::Simplified;
 use crate::{Error, Logic, MAX_DEPTH, Model, Options, Padding, Prop, Var};
+
+/// The most Bools that condition Int atoms in a query for the search to split
+/// on them.
+const MAX_SPLIT_BOOLS: usize = 10;
+
+/// The depth of splits below which the search splits on atoms.
+const MAX_SPLIT_DEPTH: usize = 12;
+
+/// The most inputs of a top whose words of one column a check tries, as it
+/// evaluates all `2^n` of them.
+const MAX_COLUMN_INPUTS: usize = 6;
 
 /// How [`compare`](Lia::compare) relates two terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -281,7 +294,7 @@ impl fmt::Display for Value {
 /// Values of variables, displayed as `x = 3, y = -2, b = true`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Assignment {
-	values: Vec<Binding>,
+	bindings: Vec<Binding>,
 }
 
 /// The value of one variable of an [`Assignment`].
@@ -313,13 +326,13 @@ impl Assignment {
 
 	/// The variables with their names and values, in the order they were made.
 	pub fn iter(&self) -> impl ExactSizeIterator<Item = (Variable, &str, Value)> {
-		self.values
+		self.bindings
 			.iter()
 			.map(|binding| (binding.var, binding.name.as_str(), binding.value))
 	}
 
 	fn value(&self, var: Variable) -> Option<Value> {
-		self.values
+		self.bindings
 			.iter()
 			.find(|binding| binding.var == var)
 			.map(|binding| binding.value)
@@ -454,8 +467,8 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`Overflow`](Error::Overflow) if a term overflowed, or the atom's
-	/// coefficients reach `2^126`.
+	/// [`Overflow`](Error::Overflow) if a term overflowed, or the atom's numbers
+	/// reach `2^126`.
 	pub fn compare(
 		&mut self,
 		lhs: impl Into<IntTerm>,
@@ -484,7 +497,7 @@ impl Lia {
 	/// # Errors
 	///
 	/// [`Overflow`](Error::Overflow) if a term overflowed, or the modulus or the
-	/// atom's coefficients reach `2^126`.
+	/// atom's numbers reach `2^126`.
 	pub fn congruent(
 		&mut self,
 		lhs: impl Into<IntTerm>,
@@ -530,8 +543,8 @@ impl Lia {
 	///
 	/// [`DivisionByZero`](Error::DivisionByZero) if `divisor` is 0, and
 	/// [`Overflow`](Error::Overflow) if `dividend` overflowed, the result leaves
-	/// 128 bits, or the coefficients of `dividend` reach `2^126` in the
-	/// definition of the remainder.
+	/// 128 bits, or the divisor or the coefficients of `dividend` reach `2^126`
+	/// in the definition of the division.
 	pub fn rem_euclid(
 		&mut self,
 		dividend: impl Into<IntTerm>,
@@ -559,7 +572,7 @@ impl Lia {
 	///
 	/// # Errors
 	///
-	/// [`ForeignExpr`](Error::ForeignExpr) if `expr` belongs to another solver.
+	/// As [`and`](Lia::and).
 	pub fn not(&mut self, expr: Expr) -> Result<Expr, Error> {
 		let node = self.node(expr)?;
 		let node = self.nodes.not(node);
@@ -658,16 +671,18 @@ impl Lia {
 		self.quantifier(Quantifier::Forall, vars, body)
 	}
 
-	/// Whether `expr` is satisfiable, with a model if it is.
+	/// Whether `expr` is satisfiable, with a model if it is. The answer is
+	/// [`Unknown`](Answer::Unknown) if a limit of `options` stops a query or an
+	/// atom has too many variables.
 	///
 	/// # Errors
 	///
 	/// [`ForeignExpr`](Error::ForeignExpr) if `expr` belongs to another solver,
-	/// [`NestingTooDeep`](Error::NestingTooDeep) if the definitions of its
-	/// divisions nest it too deep, [`ValueTooLarge`](Error::ValueTooLarge) if a
-	/// value of the model does not fit 128 bits, and
-	/// [`WrongModel`](Error::WrongModel) if the model fails the formula, which is
-	/// a bug.
+	/// [`NestingTooDeep`](Error::NestingTooDeep) if placing the definitions of
+	/// its divisions or rewriting nests it too deep,
+	/// [`ValueTooLarge`](Error::ValueTooLarge) if a value of the model does not
+	/// fit 128 bits, and [`WrongModel`](Error::WrongModel) if the model fails the
+	/// formula, which is a bug.
 	pub fn check(&mut self, expr: Expr, options: &Options) -> Result<Answer, Error> {
 		let node = self.node(expr)?;
 		self.answer(node, options)
@@ -712,10 +727,11 @@ impl Lia {
 
 	fn division(&mut self, dividend: IntTerm, divisor: i128, part: Part) -> Result<IntTerm, Error> {
 		let dividend = dividend.0.ok_or(Error::Overflow)?;
+		let term =
+			self.divisions
+				.term(&mut self.logic, &mut self.nodes, dividend, divisor, part)?;
 
-		self.divisions
-			.term(&mut self.logic, &mut self.nodes, dividend, divisor, part)
-			.map(|term| IntTerm(Some(term)))
+		Ok(IntTerm(Some(term)))
 	}
 
 	fn atom(&mut self, difference: &IntTerm, relation: Relation) -> Result<Expr, Error> {
@@ -735,11 +751,15 @@ impl Lia {
 		body: Expr,
 	) -> Result<Expr, Error> {
 		let body = self.node(body)?;
-		let mut vars: Vec<Var> = vars.into_iter().map(|var| Var::from(var.into())).collect();
-		vars.sort_unstable();
-		vars.dedup();
+		let vars = vars
+			.into_iter()
+			.map(Into::<Variable>::into)
+			.map(Var::from)
+			.sorted_unstable()
+			.dedup()
+			.collect();
 
-		let node = self.nodes.quantifier(quantifier, vars.into(), body);
+		let node = self.nodes.quantifier(quantifier, vars, body);
 
 		self.nested(node)
 	}
@@ -761,7 +781,8 @@ impl Lia {
 		self.shallow(node).map(|node| self.wrap(node))
 	}
 
-	/// `node` with the definitions of its divisions placed, if not too deep then.
+	/// `node` with the definitions of its divisions placed, if that does not nest
+	/// it too deep.
 	fn placed(&mut self, node: NodeId) -> Result<NodeId, Error> {
 		let node = self
 			.divisions
@@ -808,14 +829,13 @@ impl Lia {
 			return Ok(Answer::Unsat);
 		};
 
-		let assignment = top
-			.vars
-			.iter()
-			.filter(|&&var| !self.divisions.is_defined(var))
-			.map(|&var| self.binding(var, values[&var]))
+		let bindings = self
+			.divisions
+			.inputs(&top.vars)
+			.map(|var| self.binding(var, values[&var]))
 			.collect();
 
-		Ok(Answer::Sat(Assignment { values: assignment }))
+		Ok(Answer::Sat(Assignment { bindings }))
 	}
 
 	/// Values of the variables of `top` that satisfy `node`, or `None` if none
@@ -830,13 +850,13 @@ impl Lia {
 			return Ok(Some(values));
 		}
 
-		let Some(values) = self.satisfying(&top.conjuncts, &top.vars, options)? else {
+		let Some(values) = self.search(&top.conjuncts, &top.vars, options)? else {
 			return Ok(None);
 		};
 
 		let holds = self
 			.nodes
-			.eval(node, &|var| values.get(&var).copied(), &top.opened);
+			.eval(node, |var| values.get(&var).copied(), &top.opened);
 
 		if holds == Some(false) {
 			return Err(Error::WrongModel);
@@ -847,14 +867,9 @@ impl Lia {
 
 	/// Values of the variables of `top` that satisfy `node`, with each input a
 	/// word of one column and the divisions computed from the inputs, if `top`
-	/// has a division, no quantifier and at most [`MAX_COLUMN_INPUTS`] inputs.
+	/// qualifies as the [module](self) describes.
 	fn one_column(&self, node: NodeId, top: &Top) -> Option<FxHashMap<Var, i128>> {
-		let inputs: Vec<Var> = top
-			.vars
-			.iter()
-			.copied()
-			.filter(|&var| !self.divisions.is_defined(var))
-			.collect();
+		let inputs: Vec<Var> = self.divisions.inputs(&top.vars).collect();
 
 		if inputs.len() == top.vars.len()
 			|| inputs.len() > MAX_COLUMN_INPUTS
@@ -883,7 +898,7 @@ impl Lia {
 
 			let holds = self
 				.nodes
-				.eval(node, &|var| values.get(&var).copied(), &top.opened);
+				.eval(node, |var| values.get(&var).copied(), &top.opened);
 
 			(holds == Some(true)).then_some(values)
 		})
@@ -891,7 +906,7 @@ impl Lia {
 
 	/// Values of `vars` that satisfy `conjuncts`, which read no other free
 	/// variable, or `None` if none do.
-	fn satisfying(
+	fn search(
 		&mut self,
 		conjuncts: &[NodeId],
 		vars: &[Var],
@@ -906,7 +921,7 @@ impl Lia {
 		let (mut values, recipes) = loop {
 			let Simplified { conjuncts, recipes } = simplify::top(&mut self.nodes, &query, vars);
 
-			// Flattening conjunctions can deepen the tree of the assertion.
+			// The rules and flattening can deepen the assertion.
 			let assertion = self.nodes.and(conjuncts.iter().copied());
 			self.shallow(assertion)?;
 
@@ -941,11 +956,9 @@ impl Lia {
 
 			// Else a quantified disjunction splits into its first operand and the
 			// rest.
-			let disjunction = conjuncts.iter().position(|&id| {
+			if let Some(index) = conjuncts.iter().position(|&id| {
 				matches!(self.nodes[id], Node::Or(_)) && self.nodes.is_quantified(id)
-			});
-
-			if let Some(index) = disjunction {
+			}) {
 				let mut others = conjuncts;
 				let disjunction = others.remove(index);
 				let operands = self.nodes.children(disjunction).to_vec();
@@ -967,7 +980,7 @@ impl Lia {
 			let found = if propositional {
 				let holds = self
 					.nodes
-					.eval(assertion, &|_| None, &FxHashSet::default())
+					.eval_at(assertion, &FxHashMap::default())
 					.expect("a closed formula");
 
 				holds.then(FxHashMap::default)
@@ -1018,15 +1031,13 @@ impl Lia {
 		let counts = conjuncts
 			.iter()
 			.flat_map(|&conjunct| self.nodes.free_vars_of(conjunct))
-			.counts();
+			.counts_with_hasher(FxBuildHasher);
 
 		most(counts).map(|var| self.nodes.boolean(var))
 	}
 
-	/// The formula to split the search on, the Bool of `vars` that conditions
-	/// Int atoms in the most conjuncts, while at most [`MAX_SPLIT_BOOLS`] do, or
-	/// else, above [`MAX_SPLIT_DEPTH`], the atom in the most conjuncts if in two
-	/// or more.
+	/// The formula to split `conjuncts` on after `depth` splits, a Bool of `vars`
+	/// or an atom, if any, as the [module](self) describes.
 	fn branching(&mut self, conjuncts: &[NodeId], vars: &[Var], depth: usize) -> Option<NodeId> {
 		let mut bools: BTreeMap<Var, usize> = BTreeMap::new();
 		let mut atoms: BTreeMap<NodeId, usize> = BTreeMap::new();
@@ -1051,7 +1062,7 @@ impl Lia {
 				}
 			}
 
-			// Only Bools, as an atom reads Ints.
+			// A conjunct without atoms reads only Bools, as only atoms read Ints.
 			debug_assert_eq!(
 				own.is_empty(),
 				self.nodes
@@ -1079,7 +1090,7 @@ impl Lia {
 			}
 		}
 
-		if !bools.is_empty() && bools.len() <= MAX_SPLIT_BOOLS {
+		if (1..=MAX_SPLIT_BOOLS).contains(&bools.len()) {
 			return most(bools).map(|var| self.nodes.boolean(var));
 		}
 
@@ -1102,7 +1113,7 @@ impl Lia {
 				.map(|&index| conjuncts[index])
 				.collect();
 
-			let Some(found) = self.values(&members, &group.vars, options)? else {
+			let Some(found) = self.lazy(&members, &group.vars, options)? else {
 				return Ok(None);
 			};
 
@@ -1113,7 +1124,7 @@ impl Lia {
 	}
 
 	/// Values of `vars` that satisfy `conjuncts`, or `None` if none do.
-	fn values(
+	fn lazy(
 		&mut self,
 		conjuncts: &[NodeId],
 		vars: &BTreeSet<Var>,
@@ -1135,8 +1146,7 @@ impl Lia {
 			let query: Vec<NodeId> = conjuncts
 				.iter()
 				.zip(&joined)
-				.filter(|&(_, &joined)| joined)
-				.map(|(&id, _)| id)
+				.filter_map(|(&id, &joined)| joined.then_some(id))
 				.chain(instances.iter().copied())
 				.collect();
 
@@ -1151,28 +1161,24 @@ impl Lia {
 
 			let mut refined = false;
 
-			for (index, &id) in conjuncts.iter().enumerate() {
-				if joined[index] {
+			for (&id, joined) in conjuncts.iter().zip(&mut joined) {
+				if *joined {
 					continue;
 				}
 
-				let two_valued = two_valued
-					.get_or_insert_with(|| simplify::two_valued(&mut self.nodes, conjuncts));
+				let two_valued =
+					two_valued.get_or_insert_with(|| simplify::two_valued(&self.nodes, conjuncts));
 
 				match self.verdict(id, &values, two_valued, options)? {
 					Verdict::Holds => continue,
 					Verdict::Instance(instance) => {
-						let holds = self.nodes.eval(
-							instance,
-							&|var| values.get(&var).copied(),
-							&FxHashSet::default(),
-						);
+						let holds = self.nodes.eval_at(instance, &values);
 
 						// So no round finds the same values again.
 						assert_eq!(holds, Some(false), "an instance rules out the values");
 						instances.push(instance);
 					}
-					Verdict::Fails => joined[index] = true,
+					Verdict::Fails => *joined = true,
 				}
 
 				refined = true;
@@ -1184,8 +1190,8 @@ impl Lia {
 		}
 	}
 
-	/// The values of the variables of `query` in a model of its conjuncts, or
-	/// `None` if they have none.
+	/// A model of the conjuncts of `query`, or `None` if they have none. A
+	/// variable of `query` that the model leaves out is 0.
 	fn model_of(
 		&mut self,
 		query: &[NodeId],
@@ -1194,20 +1200,19 @@ impl Lia {
 		// An automaton would read all the Bools of a propositional query in one
 		// letter, so the search splits on them instead.
 		if query.iter().all(|&id| self.nodes.is_propositional(id)) {
-			let vars: BTreeSet<Var> = query
+			let vars: Vec<Var> = query
 				.iter()
 				.flat_map(|&id| self.nodes.free_vars_of(id))
+				.sorted_unstable()
+				.dedup()
 				.collect();
 
-			let vars: Vec<Var> = vars.into_iter().collect();
-			let found = self.satisfying(query, &vars, options)?;
+			let found = self.search(query, &vars, options)?;
 
 			// A wrong model would come back in every later round.
 			if let Some(values) = &found {
 				let all = self.nodes.and(query.iter().copied());
-				let holds =
-					self.nodes
-						.eval(all, &|var| values.get(&var).copied(), &FxHashSet::default());
+				let holds = self.nodes.eval_at(all, values);
 
 				if holds != Some(true) {
 					return Err(Error::WrongModel);
@@ -1232,25 +1237,28 @@ impl Lia {
 			return Ok(None);
 		};
 
-		let mut values = FxHashMap::default();
+		let values = model
+			.vars()
+			.iter()
+			.map(|&var| {
+				let bits = model.bits(var).expect("a variable of the model");
 
-		for &var in model.vars() {
-			let bits = model.bits(var).expect("a variable of the model");
+				let value = if self.nodes.is_bool(var) {
+					i128::from(build::is_true(bits))
+				} else {
+					decode(bits).ok_or_else(|| self.too_large(var))?
+				};
 
-			let value = if self.nodes.is_bool(var) {
-				i128::from(build::is_true(bits))
-			} else {
-				decode(bits).ok_or_else(|| self.too_large(var))?
-			};
-
-			values.insert(var, value);
-		}
+				Ok((var, value))
+			})
+			.collect::<Result<FxHashMap<_, _>, Error>>()?;
 
 		Ok(Some(values))
 	}
 
-	/// Whether the lazy conjunct `id` holds at `values`, and if not, an instance
-	/// when its free variables are all Bools or `two_valued` Ints.
+	/// Whether the lazy conjunct `id` holds at `values`, which give all its free
+	/// variables, and if not, an instance when its free variables are all Bools
+	/// or `two_valued` Ints.
 	fn verdict(
 		&mut self,
 		id: NodeId,
@@ -1258,31 +1266,27 @@ impl Lia {
 		two_valued: &FxHashSet<Var>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
-		let free = self.nodes.free_vars_of(id);
-
-		let fixed: FxHashMap<Var, i128> = free
+		let is_finite = self
+			.nodes
+			.free_vars_of(id)
 			.iter()
-			.map(|&var| (var, values.get(&var).copied().unwrap_or(0)))
-			.collect();
+			.all(|&var| self.nodes.is_bool(var) || two_valued.contains(&var));
 
-		if !free
-			.iter()
-			.all(|&var| self.nodes.is_bool(var) || two_valued.contains(&var))
-		{
-			return self.decide(id, &fixed, options);
+		if is_finite {
+			self.instance_of(id, true, values, options)
+		} else {
+			self.decide(id, values, options)
 		}
-
-		self.instance_of(id, true, &fixed, options)
 	}
 
-	/// Whether `id` (or its negation if not `positive`) holds at `fixed`, which
-	/// gives all its free variables, and if not, a quantifier-free formula over
-	/// them that it implies and `fixed` falsifies, when one is found.
+	/// Whether `id` (or its negation if not `positive`) holds at `values`, which
+	/// give all its free variables, and if not, a quantifier-free formula over
+	/// them that it implies and `values` falsify, when one is found.
 	fn instance_of(
 		&mut self,
 		id: NodeId,
 		positive: bool,
-		fixed: &FxHashMap<Var, i128>,
+		values: &FxHashMap<Var, i128>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
 		let node = self.nodes.equal_to(id, positive);
@@ -1290,7 +1294,7 @@ impl Lia {
 		if !self.nodes.is_quantified(id) {
 			let holds = self
 				.nodes
-				.eval(node, &|var| fixed.get(&var).copied(), &FxHashSet::default())
+				.eval_at(node, values)
 				.expect("a closed quantifier-free formula");
 
 			let verdict = if holds {
@@ -1303,7 +1307,7 @@ impl Lia {
 		}
 
 		match self.nodes[id].clone() {
-			Node::Not(inner) => self.instance_of(inner, !positive, fixed, options),
+			Node::Not(inner) => self.instance_of(inner, !positive, values, options),
 			Node::And(operands) | Node::Or(operands) => {
 				let conjunction = matches!(self.nodes[id], Node::And(_)) == positive;
 				let mut instances = Vec::new();
@@ -1311,7 +1315,7 @@ impl Lia {
 				// A conjunction fails with its first failing operand, and a
 				// disjunction only when every operand fails.
 				for &operand in &operands {
-					match self.instance_of(operand, positive, fixed, options)? {
+					match self.instance_of(operand, positive, values, options)? {
 						Verdict::Holds if conjunction => {}
 						Verdict::Holds => return Ok(Verdict::Holds),
 						Verdict::Instance(instance) if conjunction => {
@@ -1346,9 +1350,9 @@ impl Lia {
 				// negated body, with the free variables fixed.
 				let matrix = self.nodes.equal_to(body, positive);
 				let free = self.nodes.free_vars_of(matrix);
-				let outside = |var: Var| fixed.get(&var).copied().filter(|_| !vars.contains(&var));
-				let Some(closed) = self.nodes.instantiate(matrix, &free, &outside) else {
-					return self.decide(node, fixed, options);
+				let outside = |var: Var| values.get(&var).copied().filter(|_| !vars.contains(&var));
+				let Some(closed) = self.nodes.instantiate(matrix, &free, outside) else {
+					return self.decide(node, values, options);
 				};
 
 				let negated = self.nodes.not(closed);
@@ -1358,10 +1362,9 @@ impl Lia {
 					return Ok(Verdict::Holds);
 				};
 
-				let instance = self.nodes.instantiate(matrix, &free, &|var| {
-					vars.contains(&var)
-						.then(|| found.get(&var).copied().unwrap_or(0))
-				});
+				let instance = self
+					.nodes
+					.instantiate(matrix, &free, bound_values(&vars, &found));
 
 				let verdict = instance.map_or(Verdict::Fails, Verdict::Instance);
 
@@ -1378,16 +1381,16 @@ impl Lia {
 				// smaller, and if it fails, so does the block.
 				let matrix = self.nodes.equal_to(body, positive);
 				let Some(instance) = self.zero_instance(&vars, matrix) else {
-					return self.decide(node, fixed, options);
+					return self.decide(node, values, options);
 				};
 
-				if self.is_satisfied(instance, fixed, options)? {
-					return self.decide(node, fixed, options);
+				if self.is_satisfied(instance, values, options)? {
+					return self.decide(node, values, options);
 				}
 
 				Ok(Verdict::Instance(self.nodes.constant(false)))
 			}
-			_ => self.decide(node, fixed, options),
+			_ => self.decide(node, values, options),
 		}
 	}
 
@@ -1395,29 +1398,24 @@ impl Lia {
 	/// division of them at its value then, and any other variable 0, or `None`
 	/// if an atom overflows.
 	fn zero_instance(&mut self, vars: &[Var], matrix: NodeId) -> Option<NodeId> {
-		let mut values: FxHashMap<Var, i128> = vars
-			.iter()
-			.filter(|&&var| !self.divisions.is_defined(var))
-			.map(|&var| (var, 0))
-			.collect();
-
+		let mut values: FxHashMap<Var, i128> =
+			self.divisions.inputs(vars).map(|var| (var, 0)).collect();
 		self.divisions.evaluate(&mut values);
+
 		let free = self.nodes.free_vars_of(matrix);
 
-		self.nodes.instantiate(matrix, &free, &|var| {
-			vars.contains(&var)
-				.then(|| values.get(&var).copied().unwrap_or(0))
-		})
+		self.nodes
+			.instantiate(matrix, &free, bound_values(vars, &values))
 	}
 
-	/// Whether `node` holds at `fixed`, with no instance.
+	/// Whether `node` holds at `values`, with no instance.
 	fn decide(
 		&mut self,
 		node: NodeId,
-		fixed: &FxHashMap<Var, i128>,
+		values: &FxHashMap<Var, i128>,
 		options: &Options,
 	) -> Result<Verdict, Error> {
-		let verdict = if self.is_satisfied(node, fixed, options)? {
+		let verdict = if self.is_satisfied(node, values, options)? {
 			Verdict::Holds
 		} else {
 			Verdict::Fails
@@ -1433,15 +1431,16 @@ impl Lia {
 		values: &FxHashMap<Var, i128>,
 		options: &Options,
 	) -> Result<bool, Error> {
-		let value = |var: Var| values.get(&var).copied();
-
-		if let Some(holds) = self.nodes.eval(id, &value, &FxHashSet::default()) {
+		if let Some(holds) = self.nodes.eval_at(id, values) {
 			return Ok(holds);
 		}
 
 		// An atom that overflows counts as false, so that `id` joins the query.
 		let free = self.nodes.free_vars_of(id);
-		let Some(closed) = self.nodes.instantiate(id, &free, &value) else {
+		let Some(closed) = self
+			.nodes
+			.instantiate(id, &free, |var| values.get(&var).copied())
+		else {
 			return Ok(false);
 		};
 
@@ -1455,11 +1454,13 @@ impl Lia {
 	/// `None` if they have none.
 	fn query(&mut self, conjuncts: &[NodeId], options: &Options) -> Result<Option<Model>, Error> {
 		let windowed = simplify::windowed(&mut self.nodes, conjuncts);
+
 		let mut builder = Builder {
 			logic: &mut self.logic,
 			props: &mut self.props,
 			options,
 		};
+
 		let prop = builder.assertion(&self.nodes, &windowed)?;
 
 		build::model(&self.logic, &prop, options)
@@ -1495,17 +1496,6 @@ impl Lia {
 	}
 }
 
-/// The most Bools that condition Int atoms in a query for the search to split
-/// on them.
-const MAX_SPLIT_BOOLS: usize = 10;
-
-/// The depth of splits below which the search splits on atoms.
-const MAX_SPLIT_DEPTH: usize = 12;
-
-/// The most inputs of a top whose words of one column a check tries, `2^6`
-/// evaluations.
-const MAX_COLUMN_INPUTS: usize = 6;
-
 /// A split of the search, which adds one branch to its query and then the
 /// other.
 struct Split {
@@ -1519,7 +1509,7 @@ struct Split {
 }
 
 /// The formulas that a split adds to its query in turn.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 enum Branches {
 	/// A formula, then its negation.
 	Cases(NodeId),
@@ -1536,8 +1526,16 @@ fn most<K: Ord + Copy>(counts: impl IntoIterator<Item = (K, usize)>) -> Option<K
 		.map(|(key, _)| key)
 }
 
+/// The value from `values` of each of `vars`, 0 for one it lacks, and `None`
+/// for any other variable.
+fn bound_values(vars: &[Var], values: &FxHashMap<Var, i128>) -> impl Fn(Var) -> Option<i128> {
+	move |var| {
+		vars.contains(&var)
+			.then(|| values.get(&var).copied().unwrap_or(0))
+	}
+}
+
 /// Whether a lazy conjunct holds at the values of a query round.
-#[derive(Debug)]
 enum Verdict {
 	Holds,
 	/// A quantifier-free formula that the conjunct implies and the values
@@ -1546,7 +1544,8 @@ enum Verdict {
 	Fails,
 }
 
-/// The positions of conjuncts that share no variable with the others.
+/// Conjuncts, by position, that share no variable with the others, and their
+/// variables.
 struct Group {
 	indices: Vec<usize>,
 	vars: BTreeSet<Var>,
@@ -1557,26 +1556,26 @@ fn groups(nodes: &Nodes, conjuncts: &[NodeId]) -> Vec<Group> {
 	let mut groups: Vec<Group> = Vec::new();
 
 	for (index, &id) in conjuncts.iter().enumerate() {
-		let vars = nodes.free_vars_of(id);
-
-		let (joined, mut apart): (Vec<Group>, Vec<Group>) = groups
-			.into_iter()
-			.partition(|group| !group.vars.is_disjoint(&vars));
-
 		let mut group = Group {
 			indices: vec![index],
-			vars,
+			vars: nodes.free_vars_of(id),
 		};
+
+		let joined: Vec<Group> = groups
+			.extract_if(.., |other| !other.vars.is_disjoint(&group.vars))
+			.collect();
 
 		for other in joined {
 			group.indices.extend(other.indices);
 			group.vars.extend(other.vars);
 		}
 
-		// The order of the conjuncts shapes the conjunction that a query builds.
+		groups.push(group);
+	}
+
+	// The order of the conjuncts shapes the conjunction that a query builds.
+	for group in &mut groups {
 		group.indices.sort_unstable();
-		apart.push(group);
-		groups = apart;
 	}
 
 	groups.sort_unstable_by_key(|group| group.indices[0]);

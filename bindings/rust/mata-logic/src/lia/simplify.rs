@@ -13,9 +13,9 @@
 //!   skipped on capture (a quantifier in the other conjuncts binds x or a
 //!   variable of t), on overflow, or if an atom gets too wide.
 //! - Divisibility. `k_1*b_1 + ... + k_n*b_n + t REL 0` with no other conjunct
-//!   reading the bound `b_j`, `g = gcd(k_1, ..., k_n)`, becomes
-//!   `t = 0 (mod g)` for `=`, `t = 0 (mod gcd(g, m))` for a congruence modulo m,
-//!   and true otherwise (Bezout).
+//!   reading the bound `b_j`, `g = gcd(k_1, ..., k_n)`, becomes `t = 0 (mod g)`
+//!   for `=`, `t = 0 (mod gcd(g, m))` for a congruence modulo m, and true
+//!   otherwise (Bezout).
 //! - Implied congruence. Once the rules stop on an inner `exists`, an equation
 //!   `k_1*b_1 + ... + k_n*b_n + t = 0` whose bound `b_j` other conjuncts also
 //!   read adds the conjunct `t = 0 (mod g)`, or `t = 0 (mod gcd(g, m))` for a
@@ -57,6 +57,8 @@ use std::collections::BTreeSet;
 use num_bigint::BigInt;
 use num_integer::{Integer, div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
+
+pub(crate) use self::intervals::two_valued;
 
 use self::bounds::Bounds;
 use self::limit::Limit;
@@ -109,7 +111,7 @@ impl Uses {
 	}
 }
 
-/// A node that holds positively if `positive`.
+/// A node in a polarity, negated if not `positive`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Signed {
 	id: NodeId,
@@ -169,12 +171,6 @@ pub(crate) fn windowed(nodes: &mut Nodes, conjuncts: &[NodeId]) -> Vec<NodeId> {
 	Simplifier::new(nodes).windowed(conjuncts)
 }
 
-/// The variables that the inequalities and equations among `conjuncts` confine
-/// to at most two values, none if they have no solution.
-pub(crate) fn two_valued(nodes: &mut Nodes, conjuncts: &[NodeId]) -> FxHashSet<Var> {
-	Simplifier::new(nodes).two_valued(conjuncts)
-}
-
 /// Adds the variables that `recipes` removed to `values`, which holds the rest.
 ///
 /// # Errors
@@ -187,9 +183,9 @@ pub(crate) fn reconstruct(
 ) -> Result<(), Var> {
 	for recipe in recipes.iter().rev() {
 		match recipe {
-			Recipe::Term { var, term } => {
-				let value = eval(term, values).ok_or(*var)?;
-				values.insert(*var, value);
+			&Recipe::Term { var, ref term } => {
+				let value = eval(term, values).ok_or(var)?;
+				values.insert(var, value);
 			}
 			Recipe::Solve {
 				own,
@@ -209,14 +205,7 @@ pub(crate) fn reconstruct(
 				values.insert(bounds.var, value);
 			}
 			&Recipe::Bool { var, formula } => {
-				let value = nodes
-					.eval(
-						formula,
-						&|var| values.get(&var).copied(),
-						&FxHashSet::default(),
-					)
-					.ok_or(var)?;
-
+				let value = nodes.eval_at(formula, values).ok_or(var)?;
 				values.insert(var, i128::from(value));
 			}
 			Recipe::Limit(limit) => {
@@ -231,22 +220,15 @@ pub(crate) fn reconstruct(
 
 /// The value of `linear`, or `None` if it overflows.
 fn eval(linear: &Linear, values: &FxHashMap<Var, i128>) -> Option<i128> {
-	linear
-		.terms
-		.iter()
-		.try_fold(linear.constant, |sum, (var, &coefficient)| {
-			let value = values.get(var).expect("a variable of the top block");
-			sum.checked_add(coefficient.checked_mul(*value)?)
-		})
+	linear.value(|var| Some(*values.get(&var).expect("a variable of the top block")))
 }
 
 /// Values of the variables of `own`, in order, that meet `own relation target`,
 /// or `None` if none fits 128 bits. For a congruence modulo m, each value is the
 /// representative closest to 0.
 fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
-	let coefficients: Vec<i128> = own.terms.values().copied().collect();
-	let mut values = vec![0; coefficients.len()];
-	let first = coefficients[0];
+	let first = *own.terms.values().next().expect("a removed variable");
+	let mut values = vec![0; own.terms.len()];
 
 	match relation {
 		// `a*b <= target` from the floor of `target / a` down for a positive a,
@@ -257,7 +239,7 @@ fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
 		// The coefficients of a congruence are below the modulus and not 0.
 		Relation::Incong(modulus) => values[0] = i128::from(target.rem_euclid(modulus.get()) == 0),
 		Relation::Eq | Relation::Cong(_) => {
-			// A congruence needs only residues, so its products are taken modulo m.
+			// A congruence needs only residues, so products are taken modulo m.
 			let product = |value: i128, factor: i128| match relation {
 				Relation::Cong(modulus) => {
 					let residue = (BigInt::from(value) * factor).mod_floor(&modulus.get().into());
@@ -267,10 +249,10 @@ fn solve(own: &Linear, target: i128, relation: Relation) -> Option<Vec<i128>> {
 			};
 
 			// Bezout coefficients with `sum a*value = g`, the gcd of the
-			// coefficients and of the modulus.
+			// coefficients, and of the modulus for a congruence.
 			let mut g = 0;
 
-			for (index, &coefficient) in coefficients.iter().enumerate() {
+			for (index, &coefficient) in own.terms.values().enumerate() {
 				let bezout = extended(g, coefficient)?;
 				for value in &mut values[..index] {
 					*value = product(*value, bezout.x)?;
@@ -320,12 +302,13 @@ impl Bezout {
 	/// `self - quotient*other`, or `None` on overflow.
 	fn minus(self, quotient: i128, other: Bezout) -> Option<Bezout> {
 		let minus = |own: i128, other: i128| own.checked_sub(quotient.checked_mul(other)?);
-
-		Some(Bezout {
+		let difference = Bezout {
 			value: minus(self.value, other.value)?,
 			x: minus(self.x, other.x)?,
 			y: minus(self.y, other.y)?,
-		})
+		};
+
+		Some(difference)
 	}
 }
 
@@ -350,11 +333,13 @@ fn extended(a: i128, b: i128) -> Option<Bezout> {
 	}
 
 	if previous.value < 0 {
-		return Some(Bezout {
+		let negated = Bezout {
 			value: previous.value.checked_neg()?,
 			x: previous.x.checked_neg()?,
 			y: previous.y.checked_neg()?,
-		});
+		};
+
+		return Some(negated);
 	}
 
 	Some(previous)
@@ -376,17 +361,14 @@ impl<'a> Simplifier<'a> {
 	fn node(&mut self, root: NodeId) -> NodeId {
 		for id in self
 			.nodes
-			.post_order_undone(root, |id| self.done.contains_key(&id))
+			.post_order_skipping(root, |id| self.done.contains_key(&id))
 		{
 			let node = match &self.nodes[id] {
 				&Node::Quant {
 					quantifier,
 					ref vars,
 					body,
-				} => {
-					let vars = vars.clone();
-					self.shared(quantifier, vars, self.done[&body])
-				}
+				} => self.shared(quantifier, vars.clone(), self.done[&body]),
 				_ => self.nodes.remapped(id, |child| self.done[&child]),
 			};
 
@@ -437,8 +419,8 @@ impl<'a> Simplifier<'a> {
 		})
 	}
 
-	/// `block` under `quantifier` after factoring, the rules, test points and
-	/// miniscoping, or `None` if none changed it.
+	/// `block` under `quantifier` after factoring, the rules, implied
+	/// congruences, test points and miniscoping, or `None` if none changed it.
 	fn block(&mut self, quantifier: Quantifier, block: &mut Block) -> Option<NodeId> {
 		if let Some(factored) = self.factor(quantifier, block) {
 			return Some(factored);
@@ -463,6 +445,12 @@ impl<'a> Simplifier<'a> {
 		}
 
 		fired.then(|| self.close(quantifier, block))
+	}
+
+	/// The node of `block` under `quantifier` after [`block`](Simplifier::block).
+	fn rewrite(&mut self, quantifier: Quantifier, mut block: Block) -> NodeId {
+		self.block(quantifier, &mut block)
+			.unwrap_or_else(|| self.close(quantifier, &block))
 	}
 
 	/// The node of `block` under `quantifier`. A forall is built as
@@ -519,62 +507,55 @@ impl<'a> Simplifier<'a> {
 	fn rules(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>, top: bool) -> bool {
 		let mut fired = false;
 
-		loop {
-			if self.bools(block, recipes) {
-				fired = true;
-				continue;
-			}
-
-			if self.unit(block, recipes) {
-				fired = true;
-				continue;
-			}
-
-			// A rule that changes the block returns true, so `uses` holds below.
-			let uses = self.uses(block);
-
-			if self.divisibility(block, recipes, &uses) {
-				fired = true;
-				continue;
-			}
-
-			if self.crossing(block) {
-				fired = true;
-				continue;
-			}
-
-			if self.fourier_motzkin(block, recipes, &uses) {
-				fired = true;
-				continue;
-			}
-
-			if self.monotone(block, recipes) {
-				fired = true;
-				continue;
-			}
-
-			if self.limit(block, recipes, top, &uses) {
-				fired = true;
-				continue;
-			}
-
-			if self.assume(block) {
-				fired = true;
-				continue;
-			}
-
-			if self.intervals(block) {
-				fired = true;
-				continue;
-			}
-
-			if self.lp(block) {
-				fired = true;
-				continue;
-			}
-
-			return fired;
+		while self.rule(block, recipes, top) {
+			fired = true;
 		}
+
+		fired
+	}
+
+	/// Applies the first rule that changes `block`, and whether one did.
+	fn rule(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>, top: bool) -> bool {
+		if self.bools(block, recipes) {
+			return true;
+		}
+
+		if self.unit(block, recipes) {
+			return true;
+		}
+
+		// A rule that changes the block returns at once, so `uses` holds below.
+		let uses = self.uses(block);
+
+		if self.divisibility(block, recipes, &uses) {
+			return true;
+		}
+
+		if self.crossing(block) {
+			return true;
+		}
+
+		if self.fourier_motzkin(block, recipes, &uses) {
+			return true;
+		}
+
+		if self.monotone(block, recipes) {
+			return true;
+		}
+
+		if self.limit(block, recipes, top, &uses) {
+			return true;
+		}
+
+		if self.assume(block) {
+			return true;
+		}
+
+		if self.intervals(block) {
+			return true;
+		}
+
+		self.lp(block)
 	}
 
 	/// Removes a variable of `block` with the coefficient 1 or -1 in an equation.
@@ -607,8 +588,7 @@ impl<'a> Simplifier<'a> {
 	}
 
 	/// Removes `var` from `block` by the term that the atom at `index`, with the
-	/// coefficient 1 or -1 on `var`, gives it as an equation, and whether it
-	/// did. It does not on capture, on overflow, or if an atom gets too wide.
+	/// coefficient 1 or -1 on `var`, gives it as an equation, and whether it did.
 	fn solve_for(
 		&mut self,
 		block: &mut Block,
@@ -622,14 +602,13 @@ impl<'a> Simplifier<'a> {
 
 		// `coefficient*var + rest = 0` gives `var = -coefficient*rest`.
 		let coefficient = atom.coefficient(var);
-		let mut rest = atom.linear();
-		rest.terms.remove(&var);
-		let Some(term) = rest.checked_mul(-coefficient) else {
+		let Some(term) = atom.rest(var).checked_mul(-coefficient) else {
 			return false;
 		};
 
 		let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
 		let mut done = FxHashMap::default();
+
 		let conjuncts = self.rewritten(block, Some(index), var, &captured, |nodes, conjunct| {
 			nodes.substitute(conjunct, var, &term, 1, &mut done)
 		});
@@ -671,16 +650,11 @@ impl<'a> Simplifier<'a> {
 
 			// The sums of the coefficients times any integers are the multiples
 			// of their gcd.
-			let g = own
-				.terms
-				.values()
-				.fold(0, |g, coefficient| gcd(g, coefficient.unsigned_abs()));
+			let g = own.terms.values().copied().fold(0, gcd);
 
 			let projected = match relation {
 				Relation::Eq => self.divisible(&rest, g),
-				Relation::Cong(modulus) => {
-					self.divisible(&rest, gcd(g, modulus.get().unsigned_abs()))
-				}
+				Relation::Cong(modulus) => self.divisible(&rest, gcd(g, modulus.get())),
 				Relation::Le | Relation::Ne | Relation::Incong(_) => {
 					Some(self.nodes.constant(true))
 				}
@@ -720,23 +694,23 @@ impl<'a> Simplifier<'a> {
 
 			let modulus = match atom.relation() {
 				Relation::Eq => 0,
-				Relation::Cong(modulus) => modulus.get().unsigned_abs(),
+				Relation::Cong(modulus) => modulus.get(),
 				Relation::Le | Relation::Ne | Relation::Incong(_) => continue,
 			};
 
-			// `sum k_j*b_j + rest` over the bound b_j is a multiple of their gcd.
+			// `rest = -sum k_j*b_j` over the bound b_j (modulo m for a
+			// congruence), a multiple of their gcd.
 			let mut rest = atom.linear();
 			rest.terms.retain(|var, _| !block.vars.contains(var));
-			if rest.terms.is_empty() || rest.terms.len() == atom.vars().count() {
+			if rest.terms.is_empty() || rest.terms.len() == atom.vars().len() {
 				continue;
 			}
 
 			let g = atom
 				.terms()
 				.filter(|(var, _)| block.vars.contains(var))
-				.fold(modulus, |g, (_, coefficient)| {
-					gcd(g, coefficient.unsigned_abs())
-				});
+				.map(|(_, coefficient)| coefficient)
+				.fold(modulus, gcd);
 
 			let Some(implied) = self.divisible(&rest, g) else {
 				continue;
@@ -841,17 +815,17 @@ impl<'a> Simplifier<'a> {
 			}
 		}
 
-		let mut occurrences: FxHashMap<Var, Occurrence> = FxHashMap::default();
+		let mut polarities: FxHashMap<Var, Occurrence> = FxHashMap::default();
 
 		for &conjunct in &block.conjuncts {
 			self.nodes.occurrences(conjunct, &mut self.occurrences);
 
 			for (&var, &occurrence) in &self.occurrences[&conjunct] {
-				occurrences.entry(var).or_default().join(occurrence);
+				*polarities.entry(var).or_default() |= occurrence;
 			}
 		}
 
-		let pure = occurrences.iter().find(|&(var, occurrence)| {
+		let pure = polarities.iter().find(|&(var, occurrence)| {
 			block.vars.contains(var) && occurrence.positive != occurrence.negative
 		});
 
@@ -903,11 +877,7 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			let formula = if value == negated {
-				self.nodes.not(other)
-			} else {
-				other
-			};
+			let formula = self.nodes.equal_to(other, value != negated);
 
 			return Some((var, formula));
 		}
@@ -967,8 +937,8 @@ impl<'a> Simplifier<'a> {
 	}
 
 	/// `rest = 0 (mod g)`, or `None` if `rest` is too large for an atom.
-	fn divisible(&mut self, rest: &Linear, g: u128) -> Option<NodeId> {
-		match Modulus::new(i128::try_from(g).expect("below the coefficients")) {
+	fn divisible(&mut self, rest: &Linear, g: i128) -> Option<NodeId> {
+		match Modulus::new(g) {
 			Some(modulus) => self.nodes.atom(rest, Relation::Cong(modulus)),
 			None => Some(self.nodes.constant(true)),
 		}
@@ -988,7 +958,7 @@ impl<'a> Simplifier<'a> {
 			Node::And(operands) | Node::Or(operands) => {
 				stack.extend(operands.iter().map(|&id| Signed { id, ..signed }));
 			}
-			&Node::Iff([lhs, rhs]) => stack.extend(both(lhs).into_iter().chain(both(rhs))),
+			&Node::Iff(sides) => stack.extend(sides.into_iter().flat_map(both)),
 			&Node::Ite([condition, then, otherwise]) => {
 				let branches = [then, otherwise].map(|id| Signed { id, ..signed });
 				stack.extend(both(condition).into_iter().chain(branches));
@@ -1039,20 +1009,20 @@ impl<'a> Simplifier<'a> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::lia::expr::at_most;
 	use crate::{Logic, Padding};
 
 	/// `forall n. n <= 7 or exists a, b. 3a + 5b = n and a >= 0 and b >= 0`.
 	fn every_payable(nodes: &mut Nodes, [n, a, b]: [Var; 3]) -> NodeId {
-		let mut sum = Linear::from(0);
-		sum.terms.extend([(a, 3), (b, 5), (n, -1)]);
+		let sum = Linear {
+			terms: [(a, 3), (b, 5), (n, -1)].into(),
+			constant: 0,
+		};
 		let sum = nodes.atom(&sum, Relation::Eq).expect("small numbers");
-		let [low, a_natural, b_natural] =
-			[(n, 1, -7), (a, -1, 0), (b, -1, 0)].map(|(var, sign, constant)| {
-				let mut linear = Linear::from(constant);
-				linear.terms.insert(var, sign);
+		let low = at_most(nodes, &[(n, 1)], 7);
+		let a_natural = at_most(nodes, &[(a, -1)], 0);
+		let b_natural = at_most(nodes, &[(b, -1)], 0);
 
-				nodes.atom(&linear, Relation::Le).expect("small numbers")
-			});
 		let coins = nodes.and([sum, a_natural, b_natural]);
 		let payable = nodes.quantifier(Quantifier::Exists, [a, b].into(), coins);
 		let claim = nodes.or([low, payable]);
@@ -1060,19 +1030,9 @@ mod tests {
 		nodes.quantifier(Quantifier::Forall, [n].into(), claim)
 	}
 
-	/// `coefficient*var + constant <= 0`.
-	fn bound(nodes: &mut Nodes, var: Var, coefficient: i128, constant: i128) -> NodeId {
-		let mut linear = Linear::from(constant);
-		linear.terms.insert(var, coefficient);
-
-		nodes.atom(&linear, Relation::Le).expect("small numbers")
-	}
-
 	#[test]
 	fn meeting_bounds() {
-		// The bounds of each x meet, which removes it and the equation over all
-		// of them. The atoms of the disjunction spend the probes of the simplex,
-		// so it fixes no x.
+		// The disjunction uses up the simplex probes, so only bounds fix the xs.
 		let mut logic = Logic::new(Padding::Sign);
 		let mut nodes = Nodes::default();
 		let xs: [Var; 17] = std::array::from_fn(|index| logic.var(format!("x{index}")));
@@ -1086,19 +1046,22 @@ mod tests {
 		let mut conjuncts = vec![nodes.atom(&sum, Relation::Eq).expect("small numbers")];
 
 		for &x in &xs {
-			conjuncts.extend([bound(&mut nodes, x, 1, 0), bound(&mut nodes, x, -1, 0)]);
+			conjuncts.extend([
+				at_most(&mut nodes, &[(x, 1)], 0),
+				at_most(&mut nodes, &[(x, -1)], 0),
+			]);
 		}
 
 		let either: Vec<NodeId> = (0..2010)
 			.map(|index| match index % 2 {
-				0 => bound(&mut nodes, z, 1, -10 * index - 1),
-				_ => bound(&mut nodes, z, -1, 10 * index + 5),
+				0 => at_most(&mut nodes, &[(z, 1)], 10 * index + 1),
+				_ => at_most(&mut nodes, &[(z, -1)], -10 * index - 5),
 			})
 			.collect();
 
 		let either = nodes.or(either);
-		let low = bound(&mut nodes, z, -1, 0);
-		let high = bound(&mut nodes, z, 1, -1_000_000);
+		let low = at_most(&mut nodes, &[(z, -1)], 0);
+		let high = at_most(&mut nodes, &[(z, 1)], 1_000_000);
 		conjuncts.extend([low, high, either]);
 
 		let vars: Vec<Var> = xs.iter().copied().chain([z]).collect();
@@ -1115,11 +1078,12 @@ mod tests {
 	#[test]
 	fn renamed_block() {
 		let mut logic = Logic::new(Padding::Sign);
-		let first = ["n", "a", "b"].map(|name| logic.var(name));
-		let second = ["m", "c", "d"].map(|name| logic.var(name));
+		let first_vars = ["n", "a", "b"].map(|name| logic.var(name));
+		let second_vars = ["m", "c", "d"].map(|name| logic.var(name));
+
 		let mut nodes = Nodes::default();
-		let first = every_payable(&mut nodes, first);
-		let second = every_payable(&mut nodes, second);
+		let first = every_payable(&mut nodes, first_vars);
+		let second = every_payable(&mut nodes, second_vars);
 		assert_ne!(first, second);
 
 		let mut simplifier = Simplifier::new(&mut nodes);

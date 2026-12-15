@@ -56,13 +56,12 @@ impl Simplifier<'_> {
 			})
 			.collect();
 
-		let mut inner = Block {
+		let inner = Block {
 			vars: block.vars.clone(),
 			conjuncts: self.conjuncts(&rests),
 		};
-		let inner = self
-			.block(quantifier, &mut inner)
-			.unwrap_or_else(|| self.close(quantifier, &inner));
+
+		let inner = self.rewrite(quantifier, inner);
 
 		let factored = match quantifier {
 			Quantifier::Exists => {

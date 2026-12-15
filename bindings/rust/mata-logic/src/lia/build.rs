@@ -1,10 +1,12 @@
 //! Props of formulas, built once per node and polarity.
 //!
 //! - negations go into the atoms, so only quantifier alternations complement;
-//! - `iff` and `ite` expand to `and` and `or` over both polarities of their
-//!   parts;
+//! - `iff` and `ite` expand to `and` and `or`, over both polarities of the sides
+//!   of an `iff` and of the condition of an `ite`;
 //! - a block that binds every free variable of its body is decided right away,
 //!   under the options of the query.
+
+use std::ops::Not;
 
 use itertools::Itertools;
 use mata_lazy::{Annotation, Heuristic, NodeKind, Plan, PlanView, Policy};
@@ -26,7 +28,7 @@ pub(crate) enum Polarity {
 	Negative,
 }
 
-impl std::ops::Not for Polarity {
+impl Not for Polarity {
 	type Output = Polarity;
 
 	fn not(self) -> Polarity {
@@ -53,12 +55,6 @@ pub(crate) struct Top {
 	pub(crate) opened: FxHashSet<NodeId>,
 	/// The free variables and those of the opened existentials, ascending.
 	pub(crate) vars: Vec<Var>,
-}
-
-/// An existential block, decided if it bound every free variable of its body.
-enum Block {
-	Decided(bool),
-	Open(Prop),
 }
 
 enum Task {
@@ -175,6 +171,7 @@ impl Builder<'_> {
 				let lhs_false = &self.props[&(*lhs, Polarity::Negative)];
 				let rhs_same = &self.props[&(*rhs, polarity)];
 				let rhs_other = &self.props[&(*rhs, !polarity)];
+
 				let same = self.logic.and(lhs_true, rhs_same)?;
 				let other = self.logic.and(lhs_false, rhs_other)?;
 
@@ -185,6 +182,7 @@ impl Builder<'_> {
 				let fails = &self.props[&(*condition, Polarity::Negative)];
 				let then = &self.props[&(*then, polarity)];
 				let otherwise = &self.props[&(*otherwise, polarity)];
+
 				let then = self.logic.and(holds, then)?;
 				let otherwise = self.logic.and(fails, otherwise)?;
 
@@ -196,12 +194,11 @@ impl Builder<'_> {
 				body,
 			} => {
 				let body = self.get(*body, body_polarity(*quantifier));
-				let block = self.exists(&body, vars)?;
 				// A positive existential and a negative universal are the block,
 				// the others its negation.
 				let negated = (*quantifier == Quantifier::Exists) != positive;
 
-				self.block(block, negated)
+				self.block(&body, vars, negated)
 			}
 		}
 	}
@@ -226,21 +223,20 @@ impl Builder<'_> {
 		}
 	}
 
-	/// `exists vars. prop`, decided right away if it binds every free variable.
-	fn exists(&mut self, prop: &Prop, vars: &[Var]) -> Result<Block, Error> {
-		if !prop.vars().is_empty() && prop.vars().iter().all(|var| vars.contains(var)) {
-			let holds = model(self.logic, prop, self.options)?.is_some();
-			return Ok(Block::Decided(holds));
+	/// `exists vars. body`, negated if `negated`, decided right away if it binds
+	/// every free variable of `body`.
+	fn block(&mut self, body: &Prop, vars: &[Var], negated: bool) -> Result<Prop, Error> {
+		if !body.vars().is_empty() && body.vars().iter().all(|var| vars.contains(var)) {
+			let holds = model(self.logic, body, self.options)?.is_some();
+			return self.logic.constant(holds != negated);
 		}
 
-		self.logic.exists(prop, vars).map(Block::Open)
-	}
+		let block = self.logic.exists(body, vars)?;
 
-	fn block(&mut self, block: Block, negated: bool) -> Result<Prop, Error> {
-		match block {
-			Block::Decided(holds) => self.logic.constant(holds != negated),
-			Block::Open(prop) if negated => self.logic.not(&prop),
-			Block::Open(prop) => Ok(prop),
+		if negated {
+			self.logic.not(&block)
+		} else {
+			Ok(block)
 		}
 	}
 
@@ -261,7 +257,8 @@ impl Builder<'_> {
 	}
 }
 
-/// A model of `prop` under `options`, as [`model`](Logic::model) finds it.
+/// A model of `prop` under `options`, a shortest one, with the [`plan`] of its
+/// quantifier blocks.
 pub(crate) fn model(logic: &Logic, prop: &Prop, options: &Options) -> Result<Option<Model>, Error> {
 	let view = logic.formula().view(prop.term())?;
 	// The fewest steps for the fewest bits, and no antichain, whose comparisons
@@ -328,10 +325,11 @@ fn truth(var: Var) -> Atom {
 
 	let modulus = Modulus::new(2).expect("2 is a modulus");
 
-	match Atom::normalize(&linear, Relation::Cong(modulus)) {
-		Some(Normal::Atom(atom)) => atom,
-		_ => unreachable!("an atom over one variable"),
-	}
+	let Some(Normal::Atom(atom)) = Atom::normalize(&linear, Relation::Cong(modulus)) else {
+		unreachable!("an atom over one variable");
+	};
+
+	atom
 }
 
 /// Whether the word `bits` of a Bool variable, low bit first, means true.

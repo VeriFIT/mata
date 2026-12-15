@@ -1,13 +1,14 @@
 //! Rules on the intervals that the `<=` and `=` atoms among the conjuncts of a
-//! block give its variables, each atom narrowed by the others. Each rewrite is
-//! an equivalence where those atoms hold, except Window, which keeps a model.
+//! block give the variables they read, narrowed by each atom in turn for at most
+//! [`NARROW_ROUNDS`] rounds. Each rewrite is an equivalence where the other
+//! conjuncts hold, except Window, which keeps a model.
 //!
-//! A node is rewritten once per context, the intervals that hold where it
-//! occurs, so a node shared by several contexts can split into several. If the
-//! rules leave the block with more nodes than it had, they run again with each
-//! compound node in the outermost context, as a dataflow analysis joins paths.
-//! Every other context narrows that one, so the rewrite is still an
-//! equivalence where its own context holds. Atoms keep their own contexts.
+//! A node is rewritten once per context, the intervals that hold where it occurs,
+//! so a node shared by several contexts can split into several. If the rules
+//! leave the block with more nodes than it had, they run again with each compound
+//! node in the outermost context, as a dataflow analysis joins paths. Every other
+//! context narrows that one, so the rewrite is still an equivalence where its own
+//! context holds. Atoms keep their own contexts.
 //!
 //! - Decide. An atom that the intervals decide becomes a constant; empty
 //!   intervals make the block false. In `ite(c, a, b)`, `a` also has the atoms
@@ -25,7 +26,8 @@
 //! - Window. An x with congruence period `P > 1`, atoms over x alone constant
 //!   above U, and other atoms only inequalities not truer as x grows, gets
 //!   `x <= U + P` (a model with a larger x stays one with `x - P`); the same
-//!   downwards. Tried once the other rules stop, kept only if one then fires.
+//!   downwards. Tried when the other rules of this module change nothing, kept
+//!   only if one of them then fires.
 //!
 //! Atom windows are no rule but the last step before a query is built. Each
 //! [heavy](Atom::is_heavy) atom gets the intervals that the light atoms of its
@@ -38,13 +40,14 @@
 
 use std::collections::BTreeMap;
 
+use itertools::iproduct;
 use num_integer::{div_ceil, div_floor, gcd};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Block, Signed, Simplifier, extended};
 use crate::Var;
 use crate::lia::atom::{Atom, Interval, Relation, nearest};
-use crate::lia::expr::{Node, NodeId};
+use crate::lia::expr::{Node, NodeId, Nodes};
 use crate::lia::linear::Linear;
 
 /// The most equations a congruence becomes.
@@ -205,7 +208,8 @@ struct Occurrences {
 	up: bool,
 	/// Whether a shrinking variable makes such an inequality truer.
 	down: bool,
-	/// Whether another atom reads the variable.
+	/// Whether another atom reads the variable, or the lcm of the periods
+	/// overflows.
 	other: bool,
 }
 
@@ -263,44 +267,36 @@ impl Simplifier<'_> {
 	fn conjunction(&mut self, ids: &[NodeId], outer: &Intervals, memo: &mut Memo) -> Vec<NodeId> {
 		let conjuncts = self.conjuncts(ids);
 		let mut conjuncts = self.imply(&conjuncts);
-		let Some(inner) = outer.clone().narrowed(self.atoms(&conjuncts)) else {
+		let Some(inner) = outer.clone().narrowed(self.nodes.atoms(&conjuncts)) else {
 			return vec![self.nodes.constant(false)];
 		};
 
 		self.eliminate(&mut conjuncts);
 
 		let context = memo.context(inner);
-		let mut rewritten = Vec::with_capacity(conjuncts.len());
 
-		for &id in &conjuncts {
-			// The atoms that give the intervals stay.
-			let node = if is_constraint(&self.nodes[id]) {
-				id
-			} else {
-				self.under(id, &context, memo)
-			};
-
-			rewritten.push(node);
-		}
+		// The atoms that give the intervals stay.
+		let rewritten: Vec<NodeId> = conjuncts
+			.iter()
+			.map(|&id| {
+				if is_constraint(&self.nodes[id]) {
+					id
+				} else {
+					self.under(id, &context, memo)
+				}
+			})
+			.collect();
 
 		let rewritten = self.conjuncts(&rewritten);
 
 		if rewritten
 			.iter()
-			.any(|&id| self.nodes[id] == Node::Const(false))
+			.any(|&id| matches!(self.nodes[id], Node::Const(false)))
 		{
 			return vec![self.nodes.constant(false)];
 		}
 
 		rewritten
-	}
-
-	/// The atoms among `ids`.
-	fn atoms<'a>(&'a self, ids: &'a [NodeId]) -> impl Iterator<Item = &'a Atom> {
-		ids.iter().filter_map(|&id| match &self.nodes[id] {
-			Node::Atom(atom) => Some(atom),
-			_ => None,
-		})
 	}
 
 	/// `id` with the rules applied in `context`. A block under `id` stays, since
@@ -378,39 +374,18 @@ impl Simplifier<'_> {
 		context: &Context,
 		memo: &mut Memo,
 	) -> NodeId {
-		match context.intervals.clone().narrowed(self.atoms(assumed)) {
-			Some(narrowed) => {
-				let narrowed = memo.context(narrowed);
-				self.under(id, &narrowed, memo)
-			}
-			None => self.under(id, context, memo),
-		}
+		let narrowed = context
+			.intervals
+			.clone()
+			.narrowed(self.nodes.atoms(assumed))
+			.map(|intervals| memo.context(intervals));
+
+		self.under(id, narrowed.as_ref().unwrap_or(context), memo)
 	}
 
 	/// `ids` with a window on each heavy atom.
 	pub(super) fn windowed(&mut self, ids: &[NodeId]) -> Vec<NodeId> {
 		self.windowed_conjunction(ids, &Intervals::default(), &mut Memo::default())
-	}
-
-	/// The variables that the `<=` and `=` atoms among `ids` confine to at most
-	/// two values, none if they leave a variable no value.
-	pub(super) fn two_valued(&self, ids: &[NodeId]) -> FxHashSet<Var> {
-		let Some(intervals) = Intervals::default().narrowed(self.atoms(ids)) else {
-			return FxHashSet::default();
-		};
-
-		intervals
-			.0
-			.into_iter()
-			.filter(|(_, interval)| {
-				interval
-					.low
-					.zip(interval.high)
-					.and_then(|(low, high)| high.checked_sub(low))
-					.is_some_and(|width| width <= 1)
-			})
-			.map(|(var, _)| var)
-			.collect()
 	}
 
 	/// The conjuncts `ids` with windows, where `outer` holds.
@@ -420,7 +395,7 @@ impl Simplifier<'_> {
 		outer: &Intervals,
 		memo: &mut Memo,
 	) -> Vec<NodeId> {
-		let light = self.atoms(ids).filter(|atom| !atom.is_heavy());
+		let light = self.nodes.atoms(ids).filter(|atom| !atom.is_heavy());
 		let Some(inner) = outer.clone().narrowed(light) else {
 			return ids.to_vec();
 		};
@@ -511,15 +486,14 @@ impl Simplifier<'_> {
 		context: &Context,
 		memo: &mut Memo,
 	) -> NodeId {
-		let light = self.atoms(assumed).filter(|atom| !atom.is_heavy());
+		let light = self.nodes.atoms(assumed).filter(|atom| !atom.is_heavy());
+		let narrowed = context
+			.intervals
+			.clone()
+			.narrowed(light)
+			.map(|intervals| memo.context(intervals));
 
-		match context.intervals.clone().narrowed(light) {
-			Some(narrowed) => {
-				let narrowed = memo.context(narrowed);
-				self.windowed_node(id, &narrowed, memo)
-			}
-			None => self.windowed_node(id, context, memo),
-		}
+		self.windowed_node(id, narrowed.as_ref().unwrap_or(context), memo)
 	}
 
 	/// The atom `id`, decided or linearized where `intervals` hold.
@@ -565,7 +539,6 @@ impl Simplifier<'_> {
 			Relation::Eq | Relation::Ne | Relation::Le => return None,
 		};
 
-		let terms: BTreeMap<Var, i128> = nearest_terms(atom, modulus).collect();
 		let target = atom.constant();
 		let low = range.low?;
 		let high = range.high?;
@@ -581,13 +554,14 @@ impl Simplifier<'_> {
 				return None;
 			}
 
+			let mut linear = Linear {
+				terms: nearest_terms(atom, modulus).collect(),
+				constant: 0,
+			};
 			let equations = (0..count)
 				.map(|step| {
 					// `step*modulus` is at most `high - first`.
-					let linear = Linear {
-						terms: terms.clone(),
-						constant: (first + step * modulus).checked_neg()?,
-					};
+					linear.constant = (first + step * modulus).checked_neg()?;
 
 					self.nodes.atom(&linear, Relation::Eq)
 				})
@@ -632,56 +606,56 @@ impl Simplifier<'_> {
 			.iter()
 			.filter(|pivot| matches!(pivot.relation, Relation::Cong(_)));
 
-		for pivot in pivots {
-			for target in &congruences {
-				if target.index == pivot.index {
+		for (pivot, target) in iproduct!(pivots, &congruences) {
+			if target.index == pivot.index {
+				continue;
+			}
+
+			// `scale*p = 0 (mod n)` holds where p does.
+			let modulus = target.modulus;
+			let scale = modulus / gcd(pivot.modulus, modulus);
+			let Some(lifted) = pivot.linear.clone().checked_mul(scale) else {
+				continue;
+			};
+
+			for (&var, &a) in &lifted.terms {
+				let a = a.rem_euclid(modulus);
+				let b = target.linear.terms.get(&var).copied().unwrap_or(0);
+				let common = gcd(a, modulus);
+
+				if b == 0 || b % common != 0 || common == modulus {
 					continue;
 				}
 
-				// `scale*p = 0 (mod n)` holds where p does.
-				let modulus = target.modulus;
-				let scale = modulus / gcd(pivot.modulus, modulus);
-				let Some(lifted) = pivot.linear.clone().checked_mul(scale) else {
+				// `factor*a = b (mod n)`, so `r - factor*scale*p` drops var.
+				let Some(factor) = extended(a / common, modulus / common)
+					.and_then(|bezout| bezout.x.checked_mul(b / common))
+				else {
 					continue;
 				};
 
-				for (&var, &a) in &lifted.terms {
-					let a = a.rem_euclid(modulus);
-					let b = target.linear.terms.get(&var).copied().unwrap_or(0);
-					let common = gcd(a, modulus);
+				let factor = factor.rem_euclid(modulus / common);
+				let Some(reduced) = lifted
+					.clone()
+					.checked_mul(-factor)
+					.and_then(|product| target.linear.clone().checked_add(&product))
+					.and_then(|linear| self.nodes.atom(&linear, target.relation))
+				else {
+					continue;
+				};
 
-					if b == 0 || b % common != 0 || common == modulus {
-						continue;
-					}
+				let fewer = match &self.nodes[reduced] {
+					Node::Atom(atom) => atom.terms().len() < target.linear.terms.len(),
+					_ => true,
+				};
 
-					// `factor*a = b (mod n)`, so `r - factor*scale*p` drops var.
-					let Some(factor) = extended(a / common, modulus / common)
-						.and_then(|bezout| bezout.x.checked_mul(b / common))
-					else {
-						continue;
+				if fewer {
+					let reduction = Reduction {
+						index: target.index,
+						id: reduced,
 					};
 
-					let factor = factor.rem_euclid(modulus / common);
-					let Some(reduced) = lifted
-						.clone()
-						.checked_mul(-factor)
-						.and_then(|product| target.linear.clone().checked_add(&product))
-						.and_then(|linear| self.nodes.atom(&linear, target.relation))
-					else {
-						continue;
-					};
-
-					let fewer = match &self.nodes[reduced] {
-						Node::Atom(atom) => atom.terms().count() < target.linear.terms.len(),
-						_ => true,
-					};
-
-					if fewer {
-						return Some(Reduction {
-							index: target.index,
-							id: reduced,
-						});
-					}
+					return Some(reduction);
 				}
 			}
 		}
@@ -698,7 +672,7 @@ impl Simplifier<'_> {
 		}
 
 		let intervals = Intervals::default()
-			.narrowed(self.atoms(&block.conjuncts))
+			.narrowed(self.nodes.atoms(&block.conjuncts))
 			.unwrap_or_default();
 
 		let mut added = Vec::new();
@@ -737,8 +711,10 @@ impl Simplifier<'_> {
 
 		let bounded: Vec<NodeId> = block.conjuncts.iter().copied().chain(added).collect();
 		let rewritten = self.conjunction(&bounded, &Intervals::default(), &mut Memo::default());
+		let flat = self.conjuncts(&bounded);
+
 		// A bound that implication drops again is no change.
-		if rewritten == self.conjuncts(&bounded) || rewritten == block.conjuncts {
+		if rewritten == flat || rewritten == block.conjuncts {
 			return false;
 		}
 
@@ -762,17 +738,15 @@ impl Simplifier<'_> {
 			.map(|&id| Signed { id, positive: true })
 			.collect();
 
-		while let Some(signed) = stack.pop() {
-			if occurrences.other {
-				break;
-			}
-
+		while !occurrences.other
+			&& let Some(signed) = stack.pop()
+		{
 			if !seen.insert(signed) {
 				continue;
 			}
 
 			match &self.nodes[signed.id] {
-				Node::Atom(atom) => occurrences.atom(atom, var, signed.positive),
+				Node::Atom(atom) => occurrences.add_atom(atom, var, signed.positive),
 				Node::Quant { vars, body, .. } if !vars.contains(&var) => {
 					stack.push(Signed {
 						id: *body,
@@ -788,14 +762,14 @@ impl Simplifier<'_> {
 }
 
 impl Occurrences {
-	fn cut(&mut self, low: i128, high: i128) {
+	fn widen_cut(&mut self, low: i128, high: i128) {
 		let cut = self.cut.get_or_insert(Cut { low, high });
 		cut.low = cut.low.min(low);
 		cut.high = cut.high.max(high);
 	}
 
 	/// Records how `var` occurs in `atom`, which holds positively if `positive`.
-	fn atom(&mut self, atom: &Atom, var: Var, positive: bool) {
+	fn add_atom(&mut self, atom: &Atom, var: Var, positive: bool) {
 		let coefficient = atom.coefficient(var);
 		if coefficient == 0 {
 			return;
@@ -803,7 +777,7 @@ impl Occurrences {
 
 		// The atom compares `coefficient*var + rest` with `constant`.
 		let constant = atom.constant();
-		let alone = atom.terms().count() == 1;
+		let alone = atom.terms().len() == 1;
 
 		match atom.relation() {
 			Relation::Cong(modulus) | Relation::Incong(modulus) => {
@@ -820,16 +794,16 @@ impl Occurrences {
 			// of `constant / coefficient`.
 			Relation::Le if alone && coefficient > 0 => {
 				let edge = div_floor(constant, coefficient);
-				self.cut(edge + 1, edge);
+				self.widen_cut(edge + 1, edge);
 			}
 			Relation::Le if alone => {
 				let edge = div_ceil(constant, coefficient);
-				self.cut(edge, edge - 1);
+				self.widen_cut(edge, edge - 1);
 			}
 			Relation::Eq | Relation::Ne if alone => {
 				if constant % coefficient == 0 {
 					let value = constant / coefficient;
-					self.cut(value, value);
+					self.widen_cut(value, value);
 				}
 			}
 			Relation::Le if (coefficient > 0) == positive => self.down = true,
@@ -837,6 +811,27 @@ impl Occurrences {
 			Relation::Eq | Relation::Ne => self.other = true,
 		}
 	}
+}
+
+/// The variables that the `<=` and `=` atoms among `ids` confine to at most two
+/// values, none if they leave a variable no value.
+pub(crate) fn two_valued(nodes: &Nodes, ids: &[NodeId]) -> FxHashSet<Var> {
+	let Some(intervals) = Intervals::default().narrowed(nodes.atoms(ids)) else {
+		return FxHashSet::default();
+	};
+
+	intervals
+		.0
+		.into_iter()
+		.filter(|(_, interval)| {
+			interval
+				.low
+				.zip(interval.high)
+				.and_then(|(low, high)| high.checked_sub(low))
+				.is_some_and(|width| width <= 1)
+		})
+		.map(|(var, _)| var)
+		.collect()
 }
 
 /// Whether `node` is a `<=` or `=` atom, one that gives intervals.
@@ -853,13 +848,15 @@ pub(super) fn nearest_terms(atom: &Atom, modulus: i128) -> impl Iterator<Item = 
 
 /// `var - value`, or `None` if `-value` overflows.
 pub(super) fn minus(var: Var, value: i128) -> Option<Linear> {
-	Some(Linear {
+	let linear = Linear {
 		terms: [(var, 1)].into(),
 		constant: value.checked_neg()?,
-	})
+	};
+
+	Some(linear)
 }
 
-/// `value - var <= 0`.
+/// `value - var`.
 fn at_least(var: Var, value: i128) -> Linear {
 	Linear {
 		terms: [(var, -1)].into(),

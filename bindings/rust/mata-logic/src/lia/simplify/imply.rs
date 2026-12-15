@@ -44,8 +44,7 @@ enum View<'a> {
 	Opaque,
 }
 
-/// The bound variables of the implying side paired with those of the implied
-/// side.
+/// Bound variables of the implying side paired with those of the implied side.
 struct Renaming(Vec<(Var, Var)>);
 
 impl Renaming {
@@ -56,7 +55,7 @@ impl Renaming {
 	/// The terms of `atom` with its variables renamed, ascending, or `None` if a
 	/// variable of `atom` that is not renamed is bound on the other side.
 	fn terms(&self, atom: &Atom) -> Option<Vec<(Var, i128)>> {
-		let mut terms = Vec::with_capacity(atom.vars().count());
+		let mut terms = Vec::with_capacity(atom.vars().len());
 
 		for (var, coefficient) in atom.terms() {
 			let renamed = match self.0.iter().rev().find(|(from, _)| *from == var) {
@@ -76,7 +75,7 @@ impl Renaming {
 
 impl Simplifier<'_> {
 	/// `conjuncts` without each one that a kept one implies (of two equivalent
-	/// ones the earlier), or false if a conjunct implies the negation of
+	/// ones the later stays), or false if a conjunct implies the negation of
 	/// another. The result depends on the conjuncts alone, so each list of them
 	/// is done once.
 	pub(super) fn imply(&mut self, conjuncts: &[NodeId]) -> Vec<NodeId> {
@@ -152,7 +151,7 @@ impl Simplifier<'_> {
 
 		*steps -= 1;
 
-		if p.id == q.id && p.positive == q.positive && renaming.is_identity() {
+		if p == q && renaming.is_identity() {
 			return true;
 		}
 
@@ -178,12 +177,12 @@ impl Simplifier<'_> {
 			) => operands
 				.iter()
 				.all(|&id| self.is_implying(Signed { id, positive }, q, renaming, steps)),
-			(View::Atom(p), View::Atom(q)) if renaming.0.is_empty() => {
-				is_atom_implying(&p, p.terms(), &q)
+			(View::Atom(lhs), View::Atom(rhs)) if renaming.0.is_empty() => {
+				is_atom_implying(&lhs, lhs.terms(), &rhs)
 			}
-			(View::Atom(p), View::Atom(q)) => renaming
-				.terms(&p)
-				.is_some_and(|terms| is_atom_implying(&p, terms.iter().copied(), &q)),
+			(View::Atom(lhs), View::Atom(rhs)) => renaming
+				.terms(&lhs)
+				.is_some_and(|terms| is_atom_implying(&lhs, terms.iter().copied(), &rhs)),
 			(
 				View::Block {
 					quantifier,
@@ -207,31 +206,30 @@ impl Simplifier<'_> {
 				implying
 			}
 			(p_view, q_view) => {
-				let in_q = match q_view {
-					View::Operands {
-						and: false,
-						operands,
-						positive,
-					} => operands
+				if let View::Operands {
+					and: false,
+					operands,
+					positive,
+				} = q_view
+					&& operands
 						.iter()
-						.any(|&id| self.is_implying(p, Signed { id, positive }, renaming, steps)),
-					_ => false,
-				};
-
-				if in_q {
+						.any(|&id| self.is_implying(p, Signed { id, positive }, renaming, steps))
+				{
 					return true;
 				}
 
-				match p_view {
-					View::Operands {
-						and: true,
-						operands,
-						positive,
-					} => operands
-						.iter()
-						.any(|&id| self.is_implying(Signed { id, positive }, q, renaming, steps)),
-					_ => false,
-				}
+				let View::Operands {
+					and: true,
+					operands,
+					positive,
+				} = p_view
+				else {
+					return false;
+				};
+
+				operands
+					.iter()
+					.any(|&id| self.is_implying(Signed { id, positive }, q, renaming, steps))
 			}
 		}
 	}
@@ -328,20 +326,8 @@ fn is_atom_implying(
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::lia::expr::Nodes;
-	use crate::lia::linear::Linear;
+	use crate::lia::expr::{Nodes, at_most};
 	use crate::{Logic, Padding};
-
-	/// `sum a_i * x_i <= constant`.
-	fn at_most(nodes: &mut Nodes, terms: &[(Var, i128)], constant: i128) -> NodeId {
-		let mut linear = Linear::from(-constant);
-
-		for &(var, coefficient) in terms {
-			*linear.terms.entry(var).or_default() += coefficient;
-		}
-
-		nodes.atom(&linear, Relation::Le).expect("small numbers")
-	}
 
 	fn exists(nodes: &mut Nodes, var: Var, conjuncts: &[NodeId]) -> NodeId {
 		let body = nodes.and(conjuncts.iter().copied());
@@ -378,18 +364,18 @@ mod tests {
 	#[test]
 	fn free_not_bound() {
 		let mut logic = Logic::new(Padding::Sign);
-		let [y, z] = ["y", "z"].map(|name| logic.var(name));
+		let [w, y, z] = ["w", "y", "z"].map(|name| logic.var(name));
 		let mut nodes = Nodes::default();
 
-		// `exists y. y <= 0 and z >= 5` is `z >= 5`, and
-		// `exists z. z >= 5 and z <= 0` is false.
-		let low = at_most(&mut nodes, &[(y, 1)], 0);
+		// `exists y. y + w <= 0 and z >= 5` is `z >= 5`, and
+		// `exists z. z >= 5 and z + w <= 0` is `w <= -5`.
+		let sum = at_most(&mut nodes, &[(y, 1), (w, 1)], 0);
 		let free = at_most(&mut nodes, &[(z, -1)], -5);
-		let holds = exists(&mut nodes, y, &[low, free]);
-		let low = at_most(&mut nodes, &[(z, 1)], 0);
-		let empty = exists(&mut nodes, z, &[free, low]);
+		let holds = exists(&mut nodes, y, &[sum, free]);
+		let sum = at_most(&mut nodes, &[(z, 1), (w, 1)], 0);
+		let other = exists(&mut nodes, z, &[free, sum]);
 
-		let implied = Simplifier::new(&mut nodes).imply(&[holds, empty]);
-		assert_eq!(implied, [holds, empty]);
+		let implied = Simplifier::new(&mut nodes).imply(&[holds, other]);
+		assert_eq!(implied, [holds, other]);
 	}
 }

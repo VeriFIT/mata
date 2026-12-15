@@ -37,20 +37,24 @@ pub enum Error {
 	/// An expression of another [`Lia`](crate::lia::Lia).
 	#[error("the expression belongs to another LIA solver")]
 	ForeignExpr,
-	/// A term or atom whose coefficients or constant do not fit, such as an
-	/// [`IntTerm`](crate::lia::IntTerm) beyond 128 bits.
+	/// A term, atom or division whose numbers do not fit, such as an
+	/// [`IntTerm`](crate::lia::IntTerm) beyond 128 bits or a modulus from
+	/// `2^126` up.
 	#[error("a coefficient or constant overflows")]
 	Overflow,
-	/// A division of a term by 0, such as [`rem_euclid`](crate::lia::Lia::rem_euclid).
+	/// A division of a term by 0, such as
+	/// [`rem_euclid`](crate::lia::Lia::rem_euclid).
 	#[error("division by zero")]
 	DivisionByZero,
-	/// A formula of a front-end that nests its connectives and quantifiers deeper than `max` levels.
+	/// A formula of a [`Lia`](crate::lia::Lia) that nests its connectives and
+	/// quantifiers deeper than `max` levels.
 	#[error("the formula nests deeper than {max} levels")]
 	NestingTooDeep {
 		/// The deepest nesting allowed.
 		max: u32,
 	},
-	/// An atom over more variables than an automaton reads columns of at each step, `2^vars`.
+	/// An atom over more than `max` variables, whose automaton would read
+	/// `2^vars` columns at each step.
 	#[error("an atom over {vars} variables, more than {max}")]
 	AtomTooWide {
 		/// The number of variables of the atom.
@@ -58,14 +62,14 @@ pub enum Error {
 		/// The most variables an atom may have.
 		max: usize,
 	},
-	/// A search that stopped at the [length limit](crate::Options::max_length) of its options without a
-	/// model, so a longer model may exist.
+	/// A search that stopped at the [length limit](crate::Options::max_length)
+	/// of its options without a model, so a longer model may exist.
 	#[error("the search stopped at the length limit without a model")]
 	LengthLimit,
 	/// A value of a model that does not fit 128 bits.
 	#[error("the value of {name} does not fit 128 bits")]
 	ValueTooLarge {
-		/// The variable.
+		/// The name of the variable.
 		name: String,
 	},
 	/// A model that does not satisfy the formula it was found for. This is a bug.

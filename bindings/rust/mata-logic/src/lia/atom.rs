@@ -17,6 +17,7 @@
 //!   column where the congruence does not.
 //! - `Violated` means the atom holds. It reads any column and accepts at the
 //!   sign column.
+//! - `Done` is the only final state, reached after the sign column.
 //!
 //! A windowed atom has an interval of each variable that holds wherever the
 //! atom is read, and accepts exactly the encodings of its solutions within
@@ -28,12 +29,12 @@
 //! - Ends. `<=` holds for every value in S if `q >= max S` and fails if
 //!   `q < min S`. `=` fails outside `[min S, max S]`, where `!=` holds.
 //! - Lattice. The terms with an infinite end, and then the finite ones with
-//!   the largest coefficients, have a gcd g. If the other coefficients, taken
-//!   modulo g closest to 0, span `[wmin, wmax]` with `wmax - wmin < g - 1`, S
-//!   lies in `g*Z + [wmin, wmax]`. With `q - wmin = g*Q + rho`, `<=` keeps
-//!   `g*Q + wmax` for q if `rho >= wmax - wmin`, as no value in S lies between
-//!   them, and `=` fails if `rho > wmax - wmin`. The least carry over the
-//!   choices of g stays.
+//!   the largest absolute coefficients, have a gcd g. If g >= 3 and the other
+//!   coefficients, taken modulo g closest to 0, span `[wmin, wmax]` with
+//!   `wmax - wmin < g - 1`, S lies in `g*Z + [wmin, wmax]`. With
+//!   `q - wmin = g*Q + rho`, `<=` keeps `g*Q + wmax` for q if
+//!   `rho >= wmax - wmin`, as no value in S lies between them, and `=` fails if
+//!   `rho > wmax - wmin`. The least carry over the choices of g stays.
 //! - The level stops one past the bits of the largest finite end, from where
 //!   the shifted intervals stay the same.
 //! - Bits. Where both ends of an interval shifted right by k agree, every
@@ -58,7 +59,7 @@ pub(crate) const MAX_ATOM_VARS: usize = 16;
 
 /// The least sum of the absolute coefficients of an atom that a query builds
 /// with a window, about the number of carries that its automaton keeps.
-const MIN_WINDOW_WEIGHT: u128 = 1024;
+const MIN_WINDOW_WEIGHT: i128 = 1024;
 
 /// How an atom compares the sum of `a_i * x_i` with its constant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -166,6 +167,7 @@ impl Atom {
 
 		let negated = linear.constant.checked_neg()?;
 		let constant = modulus.map_or(negated, |m| negated.rem_euclid(m));
+
 		let terms: Vec<Term> = linear
 			.terms
 			.iter()
@@ -180,36 +182,31 @@ impl Atom {
 			return Some(Normal::Const(is_satisfied(relation, 0, constant)));
 		}
 
-		let sum = terms.iter().try_fold(0_u128, |sum, term| {
-			sum.checked_add(term.coefficient.unsigned_abs())
-		})?;
-		let large = |value: i128| value.unsigned_abs() >= BOUND;
-		if sum >= BOUND || large(constant) || modulus.is_some_and(large) {
+		let sum = terms
+			.iter()
+			.map(|term| term.coefficient.unsigned_abs())
+			.try_fold(0_u128, u128::checked_add)?;
+
+		let is_large = |value: i128| value.unsigned_abs() >= BOUND;
+		if sum >= BOUND || is_large(constant) || modulus.is_some_and(is_large) {
 			return None;
 		}
 
-		let gcd = terms
+		let g = terms
 			.iter()
-			.fold(modulus.map_or(0, i128::unsigned_abs), |g, term| {
-				gcd(g, term.coefficient.unsigned_abs())
-			});
+			.map(|term| term.coefficient)
+			.fold(modulus.unwrap_or(0), gcd);
 
-		let gcd = i128::try_from(gcd).expect("below the bound");
-		let divisible = constant % gcd == 0;
+		let divisible = constant % g == 0;
+		let reduced =
+			|m: Modulus| Modulus::new(m.get() / g).expect("g divides a coefficient in 1..m");
 
 		let relation = match relation {
-			Relation::Cong(m) | Relation::Incong(m) => {
-				let congruence = matches!(relation, Relation::Cong(_));
-				if !divisible {
-					return Some(Normal::Const(!congruence));
-				}
-
-				match Modulus::new(m.get() / gcd) {
-					Some(reduced) if congruence => Relation::Cong(reduced),
-					Some(reduced) => Relation::Incong(reduced),
-					None => return Some(Normal::Const(congruence)),
-				}
+			Relation::Cong(_) | Relation::Incong(_) if !divisible => {
+				return Some(Normal::Const(matches!(relation, Relation::Incong(_))));
 			}
+			Relation::Cong(m) => Relation::Cong(reduced(m)),
+			Relation::Incong(m) => Relation::Incong(reduced(m)),
 			Relation::Eq | Relation::Ne if !divisible => {
 				return Some(Normal::Const(relation == Relation::Ne));
 			}
@@ -217,18 +214,18 @@ impl Atom {
 		};
 
 		let constant = if relation == Relation::Le {
-			constant.div_euclid(gcd)
+			constant.div_euclid(g)
 		} else {
-			constant / gcd
+			constant / g
 		};
 
 		let flip = matches!(relation, Relation::Eq | Relation::Ne) && terms[0].coefficient < 0;
 		let sign = if flip { -1 } else { 1 };
 		let terms = terms
-			.iter()
+			.into_iter()
 			.map(|term| Term {
-				var: term.var,
-				coefficient: sign * term.coefficient / gcd,
+				coefficient: sign * term.coefficient / g,
+				..term
 			})
 			.collect();
 
@@ -257,8 +254,8 @@ impl Atom {
 						.terms
 						.iter()
 						.map(|term| Term {
-							var: term.var,
 							coefficient: -term.coefficient,
+							..*term
 						})
 						.collect(),
 					constant: !self.constant,
@@ -274,12 +271,12 @@ impl Atom {
 	}
 
 	/// The variables, ascending.
-	pub(crate) fn vars(&self) -> impl Iterator<Item = Var> {
+	pub(crate) fn vars(&self) -> impl ExactSizeIterator<Item = Var> {
 		self.terms.iter().map(|term| term.var)
 	}
 
 	/// The variables with their coefficients, ascending.
-	pub(crate) fn terms(&self) -> impl Iterator<Item = (Var, i128)> + Clone {
+	pub(crate) fn terms(&self) -> impl ExactSizeIterator<Item = (Var, i128)> + Clone {
 		self.terms.iter().map(|term| (term.var, term.coefficient))
 	}
 
@@ -307,6 +304,25 @@ impl Atom {
 		}
 	}
 
+	/// The atom as `linear relation 0` without the term of `var`.
+	pub(crate) fn rest(&self, var: Var) -> Linear {
+		Linear {
+			terms: self.terms().filter(|&(other, _)| other != var).collect(),
+			constant: -self.constant,
+		}
+	}
+
+	/// The atom as `linear relation 0` with each variable renamed by `rename`.
+	pub(crate) fn renamed(&self, rename: impl Fn(Var) -> Var) -> Linear {
+		Linear {
+			terms: self
+				.terms()
+				.map(|(var, coefficient)| (rename(var), coefficient))
+				.collect(),
+			constant: -self.constant,
+		}
+	}
+
 	/// Whether the atom holds under `values`, or `None` if a variable has no
 	/// value or the sum overflows.
 	pub(crate) fn eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
@@ -317,16 +333,15 @@ impl Atom {
 		Some(is_satisfied(self.relation, sum, self.constant))
 	}
 
-	/// Whether the absolute coefficients sum to at least
-	/// [`MIN_WINDOW_WEIGHT`], so that a query builds the atom with a window.
-	pub(crate) fn is_heavy(&self) -> bool {
-		let weight: u128 = self
-			.terms
-			.iter()
-			.map(|term| term.coefficient.unsigned_abs())
-			.sum();
+	/// The sum of the absolute coefficients, below `2^126`.
+	pub(crate) fn weight(&self) -> i128 {
+		self.terms.iter().map(|term| term.coefficient.abs()).sum()
+	}
 
-		weight >= MIN_WINDOW_WEIGHT
+	/// Whether the [weight](Atom::weight) is at least [`MIN_WINDOW_WEIGHT`], so
+	/// that a query builds the atom with a window.
+	pub(crate) fn is_heavy(&self) -> bool {
+		self.weight() >= MIN_WINDOW_WEIGHT
 	}
 
 	/// The atom with the intervals that `intervals` gives its variables as its
@@ -337,6 +352,7 @@ impl Atom {
 		}
 
 		let window: Box<[Interval]> = self.vars().map(intervals).collect();
+
 		if window
 			.iter()
 			.all(|&interval| interval == Interval::default())
@@ -386,7 +402,7 @@ impl Atom {
 			return Class::True;
 		}
 
-		// The terms with an infinite end first, then by falling coefficient.
+		// Infinite ends first, then by falling absolute coefficient.
 		shifted.sort_by_key(|&(a, interval)| (interval.is_finite(), Reverse(a.unsigned_abs())));
 		let infinite = shifted
 			.iter()
@@ -402,6 +418,7 @@ impl Atom {
 				.fold(0, |g, &(a, _)| gcd(g, a.unsigned_abs()));
 
 			let g = i128::try_from(g).expect("below the bound");
+			// A gcd below 3 tells only the parity, which the next column checks.
 			if g < 3 {
 				continue;
 			}
@@ -706,6 +723,7 @@ fn halve(x: i128, modulus: i128) -> Option<State> {
 
 #[cfg(test)]
 mod tests {
+	use itertools::iproduct;
 	use rand::rngs::StdRng;
 	use rand::{RngExt, SeedableRng};
 	use rustc_hash::FxHashSet;
@@ -716,12 +734,12 @@ mod tests {
 	/// The value of a two's complement word, least significant bit first.
 	fn value(bits: &[bool]) -> i128 {
 		let (&sign, rest) = bits.split_last().expect("a sign bit");
-		let magnitude: i128 = rest
+		let magnitude = rest
 			.iter()
 			.enumerate()
 			.filter(|&(_, &bit)| bit)
 			.map(|(position, _)| 1 << position)
-			.sum();
+			.sum::<i128>();
 
 		if sign {
 			magnitude - (1 << rest.len())
@@ -786,20 +804,20 @@ mod tests {
 				.collect();
 
 			for prefix in &prefixes {
-				let values: Vec<i128> = prefix.words.iter().map(|word| value(word)).collect();
+				let values: Vec<i128> = prefix.words.iter().map(Vec::as_slice).map(value).collect();
 				if !inside(&values) {
 					continue;
 				}
 
 				let accepted = prefix.states.iter().any(|&state| atom.is_final(state));
-				let values = |var: Var| {
+				let value_of = |var: Var| {
 					atom.vars()
 						.position(|known| known == var)
 						.map(|tape| values[tape])
 				};
 				assert_eq!(
 					accepted,
-					atom.eval(values).expect("small values"),
+					atom.eval(value_of).expect("small values"),
 					"{atom:?} {:?}",
 					prefix.words
 				);
@@ -936,9 +954,18 @@ mod tests {
 			] {
 				let normal = Atom::normalize(&linear, relation).expect("small");
 
-				for (vx, vy) in (-6..=6).flat_map(|vx| (-6..=6).map(move |vy| (vx, vy))) {
+				for (vx, vy) in iproduct!(-6..=6, -6..=6) {
+					let sum = ax * vx + ay * vy + constant;
+
+					let expected = match relation {
+						Relation::Eq => sum == 0,
+						Relation::Ne => sum != 0,
+						Relation::Le => sum <= 0,
+						Relation::Cong(m) => sum.rem_euclid(m.get()) == 0,
+						Relation::Incong(m) => sum.rem_euclid(m.get()) != 0,
+					};
+
 					let values = |var: Var| Some(if var == x { vx } else { vy });
-					let expected = is_satisfied(relation, ax * vx + ay * vy + constant, 0);
 					let found = match &normal {
 						Normal::Const(holds) => *holds,
 						Normal::Atom(atom) => atom.eval(values).expect("small"),

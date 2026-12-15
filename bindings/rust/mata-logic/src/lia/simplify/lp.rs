@@ -30,7 +30,7 @@ use super::{Block, Simplifier};
 use crate::Var;
 use crate::lia::atom::{Atom, Interval, Relation};
 use crate::lia::expr::{Node, NodeId};
-use crate::lia::simplex::{Col, GaveUp, Overflow, Simplex};
+use crate::lia::simplex::{Col, GaveUp, Simplex};
 
 /// The most pivots of one simplex check.
 const MAX_PIVOTS: u64 = 5_000;
@@ -76,7 +76,7 @@ impl Lp {
 			})
 			.collect();
 
-		let col = self.simplex.define(&row);
+		let col = self.simplex.define(row);
 		self.terms.insert(terms, col);
 
 		col
@@ -182,33 +182,11 @@ fn is_feasible_within(
 	low: Option<i128>,
 	high: Option<i128>,
 ) -> Result<bool, GaveUp> {
-	if !bound(simplex, col, low, high)? {
+	if !simplex.assert_bounds(col, low, high)? {
 		return Ok(false);
 	}
 
 	simplex.is_feasible(MAX_PIVOTS)
-}
-
-/// Sets `low <= col <= high`, or returns false if that crosses a bound of `col`.
-fn bound(
-	simplex: &mut Simplex,
-	col: Col,
-	low: Option<i128>,
-	high: Option<i128>,
-) -> Result<bool, Overflow> {
-	if let Some(low) = low
-		&& !simplex.assert_lower(col, low)?
-	{
-		return Ok(false);
-	}
-
-	if let Some(high) = high
-		&& !simplex.assert_upper(col, high)?
-	{
-		return Ok(false);
-	}
-
-	Ok(true)
 }
 
 impl Simplifier<'_> {
@@ -219,11 +197,13 @@ impl Simplifier<'_> {
 			return false;
 		}
 
-		let constraints: Vec<NodeId> = block
+		let constraints: Vec<&Atom> = block
 			.conjuncts
 			.iter()
-			.copied()
-			.filter(|&id| is_constraint(&self.nodes[id]))
+			.filter_map(|&id| match &self.nodes[id] {
+				node @ Node::Atom(atom) if is_constraint(node) => Some(atom),
+				_ => None,
+			})
 			.collect();
 
 		if constraints.len() < 2 {
@@ -233,14 +213,8 @@ impl Simplifier<'_> {
 		// Every column is defined before a bound is set.
 		let mut lp = Lp::default();
 		let rows: Vec<(Col, &Atom)> = constraints
-			.iter()
-			.map(|&id| {
-				let Node::Atom(atom) = &self.nodes[id] else {
-					unreachable!("a constraint is an atom");
-				};
-
-				(lp.column(atom.terms().collect()), atom)
-			})
+			.into_iter()
+			.map(|atom| (lp.column(atom.terms().collect()), atom))
 			.collect();
 
 		let candidates = self.lp_candidates(block, &mut lp);
@@ -249,7 +223,7 @@ impl Simplifier<'_> {
 			for &(col, atom) in &rows {
 				let high = atom.constant();
 				let low = (atom.relation() == Relation::Eq).then_some(high);
-				if !bound(simplex, col, low, Some(high))? {
+				if !simplex.assert_bounds(col, low, Some(high))? {
 					return Ok(false);
 				}
 			}
@@ -308,15 +282,18 @@ impl Simplifier<'_> {
 		let mut decided = FxHashMap::default();
 
 		for candidate in candidates {
-			let col = candidate.col;
-			let c = candidate.constant;
-
 			let node = match candidate.relation {
-				Relation::Le => lp.at_most(col, c).map(|value| self.nodes.constant(value)),
-				Relation::Eq => lp.equal(col, c).map(|equal| self.nodes.constant(equal)),
-				Relation::Ne => lp.equal(col, c).map(|equal| self.nodes.constant(!equal)),
+				Relation::Le => lp
+					.at_most(candidate.col, candidate.constant)
+					.map(|value| self.nodes.constant(value)),
+				Relation::Eq => lp
+					.equal(candidate.col, candidate.constant)
+					.map(|equal| self.nodes.constant(equal)),
+				Relation::Ne => lp
+					.equal(candidate.col, candidate.constant)
+					.map(|equal| self.nodes.constant(!equal)),
 				Relation::Cong(_) | Relation::Incong(_) => {
-					let range = lp.range(col);
+					let range = lp.range(candidate.col);
 					self.linearized(candidate.id, range)
 				}
 			};
@@ -332,7 +309,7 @@ impl Simplifier<'_> {
 	/// The equations `x = k` of the variables of `block` that P fixes, except
 	/// those already among its conjuncts.
 	fn lp_fixed(&mut self, lp: &mut Lp, block: &Block) -> Vec<NodeId> {
-		let pinned: Vec<(Var, Col)> = lp
+		let block_cols: Vec<(Var, Col)> = lp
 			.vars
 			.iter()
 			.filter(|(var, _)| block.vars.contains(var))
@@ -341,7 +318,7 @@ impl Simplifier<'_> {
 
 		let mut fixed = Vec::new();
 
-		for (var, col) in pinned {
+		for (var, col) in block_cols {
 			let range = lp.range(col);
 
 			if let Some(value) = range.low
@@ -380,8 +357,6 @@ impl Simplifier<'_> {
 						continue;
 					}
 
-					// A congruence is linearized over its coefficients closest
-					// to 0.
 					let terms = match atom.relation() {
 						Relation::Cong(modulus) | Relation::Incong(modulus) => {
 							nearest_terms(atom, modulus.get()).collect()

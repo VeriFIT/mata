@@ -1,5 +1,5 @@
 //! Miniscoping of an inner block `exists B. c_1 and ... and c_n` (a forall by
-//! duality):
+//! duality).
 //!
 //! - conjuncts that read no variable of B move out;
 //! - the rest splits into blocks that share no variable;
@@ -84,13 +84,13 @@ impl Simplifier<'_> {
 		}
 	}
 
-	/// The blocks of `block` with a conjunct replaced by each of its disjuncts,
-	/// or `None` if no conjunct splits. That is the single conjunct, or a
-	/// disjunction of unit equations.
+	/// The junction of the blocks of `block` with a conjunct replaced by each of
+	/// its disjuncts, or `None` if no conjunct splits. That is the single
+	/// conjunct, or a disjunction of unit equations.
 	fn split(&mut self, quantifier: Quantifier, block: &Block) -> Option<NodeId> {
 		let index = match block.conjuncts[..] {
 			[_] => 0,
-			_ => self.units(block)?,
+			_ => self.unit_disjunction(block)?,
 		};
 
 		let disjuncts = self.disjuncts(block.conjuncts[index])?;
@@ -100,15 +100,12 @@ impl Simplifier<'_> {
 		for disjunct in disjuncts {
 			let mut conjuncts = block.conjuncts.clone();
 			conjuncts[index] = disjunct;
-			let mut part = Block {
+			let part = Block {
 				vars: block.vars.clone(),
 				conjuncts: self.conjuncts(&conjuncts),
 			};
-			let node = self
-				.block(quantifier, &mut part)
-				.unwrap_or_else(|| self.close(quantifier, &part));
 
-			parts.push(node);
+			parts.push(self.rewrite(quantifier, part));
 		}
 
 		let joined = match quantifier {
@@ -141,7 +138,7 @@ impl Simplifier<'_> {
 	/// The index of a conjunct of `block` that is a disjunction of at most
 	/// [`MAX_VALUES`] equations, each with the coefficient 1 or -1 on a variable
 	/// of the block.
-	fn units(&self, block: &Block) -> Option<usize> {
+	fn unit_disjunction(&self, block: &Block) -> Option<usize> {
 		block.conjuncts.iter().position(|&id| {
 			let Node::Or(operands) = &self.nodes[id] else {
 				return false;

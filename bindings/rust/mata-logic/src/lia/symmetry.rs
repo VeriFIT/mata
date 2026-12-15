@@ -3,29 +3,27 @@
 //!
 //! Ints `x_1, ..., x_k` of the top block are interchangeable if every
 //! transposition `(x_1 x_i)` maps the conjunction `phi` of the top conjuncts to
-//! itself. These transpositions generate every permutation of the `x_i`, so
-//! with a model `phi` has every permutation of it, a sorted one among them,
-//! and `phi and x_1 <= x_2 <= ... <= x_k` is satisfiable exactly if `phi` is,
-//! each of its models a model of `phi`. Classes of disjoint variables sort
-//! apart.
+//! itself. These transpositions generate every permutation of the `x_i`, so with
+//! a model `phi` has every permutation of it, a sorted one among them, and
+//! `phi and x_1 <= x_2 <= ... <= x_k` is satisfiable exactly if `phi` is, each of
+//! its models a model of `phi`. Classes of disjoint variables sort apart.
 //!
 //! Renaming every occurrence of variables, bound ones too, by a one to one map
-//! `s` gives a formula that holds at `v` exactly where the original holds at
-//! `v` after `s`. So a transposition maps `phi` to itself if renaming its
-//! hash-consed DAG gives back its root. The renaming only looks nodes up, each
-//! built as its constructor would, and stops at the first image that is no
-//! node, as no node can have such an image under it. A miss only loses a
-//! symmetry.
+//! `s` gives a formula that holds at `v` exactly where the original holds at `v`
+//! after `s`. So a transposition maps `phi` to itself if renaming its hash-consed
+//! DAG gives back its root. The renaming only looks nodes up, each built as its
+//! constructor would, and stops at the first image that is no node, as no node
+//! can have such an image under it. A miss only loses a symmetry.
 //!
 //! - Only Ints whose atoms look alike are tried together, those with equal
-//!   multisets of (relation, absolute constant, width, absolute coefficient)
-//!   over the atoms that read them.
-//! - Each Int is tried against the first member of each class so far.
+//!   multisets of (relation, absolute constant, width, absolute coefficient) over
+//!   the atoms that read them.
+//! - An Int is tried against the first member of each class of its group so far.
 //! - A transposition renames the atoms of its pair first, where most fail, then
 //!   the other nodes from the first occurrence of the pair in post order.
-//! - The transpositions of a query rename at most [`MAX_RENAMED_PER_NODE`]
-//!   nodes per node of the conjunction, so finding the classes takes time
-//!   linear in its size.
+//! - The transpositions of a query rename at most [`MAX_RENAMED_PER_NODE`] nodes
+//!   per node of the conjunction, so finding the classes takes time linear in its
+//!   size.
 
 use std::collections::BTreeMap;
 
@@ -58,12 +56,14 @@ pub(crate) fn chains(nodes: &mut Nodes, conjuncts: &[NodeId], vars: &[Var]) -> V
 	for (position, &id) in order.iter().enumerate() {
 		match &nodes[id] {
 			Node::Atom(atom) => {
+				let width = atom.vars().len();
+
 				for (var, coefficient) in atom.terms() {
 					if let Some(candidate) = candidates.get_mut(&var) {
 						candidate.signature.push(Shape {
 							relation: atom.relation(),
 							constant: atom.constant().abs(),
-							width: atom.vars().count(),
+							width,
 							coefficient: coefficient.abs(),
 						});
 						candidate.atoms.push(id);
@@ -108,10 +108,10 @@ pub(crate) fn chains(nodes: &mut Nodes, conjuncts: &[NodeId], vars: &[Var]) -> V
 
 	classes
 		.iter()
-		.flat_map(|class| class.windows(2))
-		.map(|pair| {
+		.flat_map(|class| class.array_windows())
+		.map(|&[low, high]| {
 			let linear = Linear {
-				terms: BTreeMap::from([(pair[0], 1), (pair[1], -1)]),
+				terms: BTreeMap::from([(low, 1), (high, -1)]),
 				constant: 0,
 			};
 
@@ -132,9 +132,9 @@ struct Candidate {
 	start: Option<usize>,
 }
 
-/// What an atom shows of a variable that it reads, which a transposition of
-/// the variable with another keeps, up to the sign that normalizing an
-/// equation gives.
+/// What an atom shows of a variable that it reads, which a transposition of the
+/// variable with another keeps, up to the sign that normalizing an equation
+/// gives.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Shape {
 	relation: Relation,
@@ -153,7 +153,7 @@ struct Formula<'a> {
 impl Formula<'_> {
 	/// The classes of interchangeable variables in each of `groups`, as far as
 	/// [`MAX_RENAMED_PER_NODE`] reaches.
-	fn classes(&self, nodes: &Nodes, groups: impl Iterator<Item = Vec<Var>>) -> Vec<Vec<Var>> {
+	fn classes(&self, nodes: &Nodes, groups: impl IntoIterator<Item = Vec<Var>>) -> Vec<Vec<Var>> {
 		let mut left = MAX_RENAMED_PER_NODE * self.order.len();
 		let mut classes: Vec<Vec<Var>> = Vec::new();
 
@@ -185,34 +185,32 @@ impl Formula<'_> {
 		classes
 	}
 
-	/// Whether swapping `pair` maps the root to itself, or `None` once `left`
-	/// nodes are renamed. The atoms of `pair` go first, where most
-	/// transpositions fail, then the nodes from the first occurrence of `pair`
-	/// on, each after its children.
+	/// Whether swapping `pair` maps the root to itself, or `None` when the budget
+	/// `left` runs out. The atoms of `pair` go first, where most transpositions
+	/// fail, then the nodes from the first occurrence of `pair` on, each after
+	/// its children.
 	fn is_symmetric(&self, nodes: &Nodes, pair: [Var; 2], left: &mut usize) -> Option<bool> {
 		let [one, other] = pair.map(|var| &self.candidates[&var]);
-
-		// The images that differ from their nodes.
-		let mut moved: FxHashMap<NodeId, NodeId> = FxHashMap::default();
-
-		for &id in one.atoms.iter().chain(&other.atoms) {
-			if !rename(nodes, id, pair, &mut moved, left)? {
-				return Some(false);
-			}
-		}
-
 		let start = one
 			.start
 			.min(other.start)
 			.expect("an atom reads each candidate");
 
-		for &id in &self.order[start..] {
-			if matches!(nodes[id], Node::Atom(_)) {
-				continue;
-			}
+		let others = self.order[start..]
+			.iter()
+			.filter(|&&id| !matches!(nodes[id], Node::Atom(_)));
 
-			if !rename(nodes, id, pair, &mut moved, left)? {
+		// The images that differ from their nodes.
+		let mut moved: FxHashMap<NodeId, NodeId> = FxHashMap::default();
+
+		for &id in one.atoms.iter().chain(&other.atoms).chain(others) {
+			*left = left.checked_sub(1)?;
+			let Some(image) = image(nodes, id, pair, &moved) else {
 				return Some(false);
+			};
+
+			if image != id {
+				moved.insert(id, image);
 			}
 		}
 
@@ -222,47 +220,32 @@ impl Formula<'_> {
 	}
 }
 
-/// Adds the image of `id` under swapping `pair` to `moved` if it differs from
-/// `id`. Returns whether the image is a node, or `None` if `left` is 0.
-fn rename(
-	nodes: &Nodes,
-	id: NodeId,
-	pair: [Var; 2],
-	moved: &mut FxHashMap<NodeId, NodeId>,
-	left: &mut usize,
-) -> Option<bool> {
-	if *left == 0 {
-		return None;
-	}
-
-	*left -= 1;
-
-	let Some(image) = image(nodes, id, pair, moved) else {
-		return Some(false);
-	};
-
-	if image != id {
-		moved.insert(id, image);
-	}
-
-	Some(true)
-}
-
-/// The node that swapping `pair` maps `id` to, given the images in `moved` of
-/// the nodes under it that move, or `None` if that is no node.
+/// The node that swapping `pair` maps `id` to, given the images in `moved` of the
+/// nodes under it that move, or `None` if that is no node.
 fn image(
 	nodes: &Nodes,
 	id: NodeId,
 	pair: [Var; 2],
 	moved: &FxHashMap<NodeId, NodeId>,
 ) -> Option<NodeId> {
-	let swap = |var: Var| match var {
-		_ if var == pair[0] => pair[1],
-		_ if var == pair[1] => pair[0],
-		_ => var,
+	let swap = |var: Var| {
+		if var == pair[0] {
+			pair[1]
+		} else if var == pair[1] {
+			pair[0]
+		} else {
+			var
+		}
 	};
 
 	let child = |child: &NodeId| moved.get(child).copied().unwrap_or(*child);
+	let sorted = |operands: &[NodeId]| -> Box<[NodeId]> {
+		let mut operands: Box<[NodeId]> = operands.iter().map(child).collect();
+		operands.sort_unstable();
+
+		operands
+	};
+
 	let is_moved = nodes
 		.children(id)
 		.iter()
@@ -270,17 +253,8 @@ fn image(
 
 	let node = match &nodes[id] {
 		Node::Atom(atom) if pair.iter().any(|&var| atom.coefficient(var) != 0) => {
-			let linear = atom.linear();
-			let linear = Linear {
-				terms: linear
-					.terms
-					.into_iter()
-					.map(|(var, coefficient)| (swap(var), coefficient))
-					.collect(),
-				constant: linear.constant,
-			};
-
-			let Some(Normal::Atom(atom)) = Atom::normalize(&linear, atom.relation()) else {
+			let Some(Normal::Atom(atom)) = Atom::normalize(&atom.renamed(swap), atom.relation())
+			else {
 				return None;
 			};
 
@@ -302,16 +276,8 @@ fn image(
 		}
 		_ if !is_moved => return Some(id),
 		Node::Not(inner) => Node::Not(child(inner)),
-		Node::And(operands) | Node::Or(operands) => {
-			let mut operands: Box<[NodeId]> = operands.iter().map(child).collect();
-			operands.sort_unstable();
-
-			if matches!(nodes[id], Node::And(_)) {
-				Node::And(operands)
-			} else {
-				Node::Or(operands)
-			}
-		}
+		Node::And(operands) => Node::And(sorted(operands)),
+		Node::Or(operands) => Node::Or(sorted(operands)),
 		Node::Iff([lhs, rhs]) => {
 			let lhs = child(lhs);
 			let rhs = child(rhs);

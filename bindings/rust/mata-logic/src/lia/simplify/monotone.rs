@@ -102,7 +102,7 @@ impl Simplifier<'_> {
 							continue;
 						}
 
-						// `a*x + t <= c` in positive polarity gets false as `a*x` grows.
+						// A positive `a*x + t <= c` gets false as `a*x` grows.
 						let directions: &[Direction] = match atom.relation() {
 							Relation::Le if (coefficient > 0) == signed.positive => {
 								&[Direction::Up]
