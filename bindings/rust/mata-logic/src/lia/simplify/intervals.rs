@@ -692,6 +692,11 @@ impl Simplifier<'_> {
 	/// Adds the window bounds of the variables of `block` if a rule then fires,
 	/// and whether it did.
 	fn window(&mut self, block: &mut Block) -> bool {
+		// Only a congruence or an incongruence gives a variable a period above 1.
+		if !block.conjuncts.iter().any(|&id| self.nodes.is_modular(id)) {
+			return false;
+		}
+
 		let intervals = Intervals::default()
 			.narrowed(self.atoms(&block.conjuncts))
 			.unwrap_or_default();

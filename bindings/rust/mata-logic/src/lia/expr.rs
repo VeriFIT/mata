@@ -12,7 +12,7 @@
 use std::collections::BTreeSet;
 use std::hash::BuildHasher;
 use std::mem;
-use std::ops::Index;
+use std::ops::{BitOr, Index};
 use std::slice;
 
 use hashbrown::HashTable;
@@ -106,11 +106,27 @@ impl Node {
 	}
 }
 
-/// Whether a quantifier and whether an atom lie under a node, the node included.
+/// The kinds of nodes that lie under a node, the node included, one bit each.
 #[derive(Clone, Copy, Debug, Default)]
-struct Below {
-	quantifier: bool,
-	atom: bool,
+struct Below(u8);
+
+impl Below {
+	const QUANTIFIER: Below = Below(1);
+	const ATOM: Below = Below(2);
+	/// A congruence or an incongruence.
+	const MODULAR: Below = Below(4);
+
+	fn intersects(self, kinds: Below) -> bool {
+		self.0 & kinds.0 != 0
+	}
+}
+
+impl BitOr for Below {
+	type Output = Below;
+
+	fn bitor(self, other: Below) -> Below {
+		Below(self.0 | other.0)
+	}
 }
 
 /// The nodes of all formulas of a solver.
@@ -514,14 +530,18 @@ impl Nodes {
 
 	/// Whether `root` holds a quantifier.
 	pub(crate) fn is_quantified(&self, root: NodeId) -> bool {
-		self.below[root].quantifier
+		self.below[root].intersects(Below::QUANTIFIER)
+	}
+
+	/// Whether `root` holds a congruence or an incongruence.
+	pub(crate) fn is_modular(&self, root: NodeId) -> bool {
+		self.below[root].intersects(Below::MODULAR)
 	}
 
 	/// Whether `root` has no atom and no quantifier, only Bools, constants and
 	/// connectives.
 	pub(crate) fn is_propositional(&self, root: NodeId) -> bool {
-		let below = self.below[root];
-		!below.quantifier && !below.atom
+		!self.below[root].intersects(Below::QUANTIFIER | Below::ATOM)
 	}
 
 	/// `root` with each atom that `known` gives a value replaced by it, except
@@ -561,7 +581,7 @@ impl Nodes {
 		checked: &mut FxHashSet<NodeId>,
 	) -> bool {
 		let order = self.post_order_undone(root, |id| {
-			checked.contains(&id) || !self.below[id].quantifier
+			checked.contains(&id) || !self.below[id].intersects(Below::QUANTIFIER)
 		});
 
 		let capturing = order.iter().any(|&id| match &self.arena[id] {
@@ -860,15 +880,18 @@ impl Nodes {
 	}
 
 	fn below_of(&self, node: &Node) -> Below {
-		let own = Below {
-			quantifier: matches!(node, Node::Quant { .. }),
-			atom: matches!(node, Node::Atom(_)),
+		let own = match node {
+			Node::Quant { .. } => Below::QUANTIFIER,
+			Node::Atom(atom) => match atom.relation() {
+				Relation::Cong(_) | Relation::Incong(_) => Below::ATOM | Below::MODULAR,
+				Relation::Eq | Relation::Ne | Relation::Le => Below::ATOM,
+			},
+			_ => Below::default(),
 		};
 
-		node.children().iter().fold(own, |below, &child| Below {
-			quantifier: below.quantifier || self.below[child].quantifier,
-			atom: below.atom || self.below[child].atom,
-		})
+		node.children()
+			.iter()
+			.fold(own, |below, &child| below | self.below[child])
 	}
 }
 

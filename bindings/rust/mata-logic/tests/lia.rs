@@ -1808,6 +1808,33 @@ fn window_bounds() -> Result<(), Error> {
 }
 
 #[test]
+fn nested_window_bounds() -> Result<(), Error> {
+	// The congruences lie in a disjunction, and then the incongruences under a
+	// negation. The models with the fewest bits are 299998 and 300003, which a
+	// query finds within the limit only with the window x <= 300003.
+	let options = Options::new().max_states(100_000);
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let above = lia.compare(x, Cmp::Ge, 11)?;
+	let five = lia.congruent(x, 5, 299_993)?;
+	let ten = lia.congruent(x, 10, 299_993)?;
+	let either = lia.or([five, ten])?;
+	let both = lia.and([above, either])?;
+	let found = model(lia.check(both, &options)?);
+	assert!(matches!(found.get(x), Some(299_998 | 300_003)), "{found}");
+
+	let not_five = lia.not(five)?;
+	let not_ten = lia.not(ten)?;
+	let neither = lia.and([not_five, not_ten])?;
+	let some = lia.not(neither)?;
+	let negated = lia.and([above, some])?;
+	let found = model(lia.check(negated, &options)?);
+	assert!(matches!(found.get(x), Some(299_998 | 300_003)), "{found}");
+
+	Ok(())
+}
+
+#[test]
 fn lazy_blocks() -> Result<(), Error> {
 	// Above 2, only 4 and 7 are no sum of threes and fives. The bound alone has
 	// the model 3, which the block rules out.
