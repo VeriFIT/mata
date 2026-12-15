@@ -200,10 +200,11 @@ impl Divisions {
 			return root;
 		}
 
-		let read = self.read(nodes, root);
+		let order = nodes.post_order(root);
+		let read = self.read(nodes, &order);
 		let mut placed: FxHashMap<NodeId, Placed> = FxHashMap::default();
 
-		for id in nodes.post_order(root) {
+		for id in order {
 			let children = nodes.children(id);
 			let rewritten: Vec<NodeId> = children.iter().map(|child| placed[child].node).collect();
 			let mut reads: BTreeSet<DivisionId> = children
@@ -351,15 +352,14 @@ impl Divisions {
 			.collect()
 	}
 
-	/// The variables that the atoms under `root` read, also through the
-	/// dividends of divisions.
-	fn read(&self, nodes: &Nodes, root: NodeId) -> FxHashSet<Var> {
+	/// The variables that the atoms of `order` read, also through the dividends
+	/// of divisions.
+	fn read(&self, nodes: &Nodes, order: &[NodeId]) -> FxHashSet<Var> {
 		let mut read = FxHashSet::default();
-		let mut todo: Vec<Var> = nodes
-			.post_order(root)
-			.into_iter()
-			.filter_map(|id| match &nodes[id] {
-				Node::Atom(atom) => Some(atom.vars().collect::<Vec<_>>()),
+		let mut todo: Vec<Var> = order
+			.iter()
+			.filter_map(|&id| match &nodes[id] {
+				Node::Atom(atom) => Some(atom.vars()),
 				_ => None,
 			})
 			.flatten()
