@@ -184,9 +184,6 @@ impl Atom {
 			Relation::Eq | Relation::Ne | Relation::Le => None,
 		};
 
-		let negated = linear.constant.checked_neg()?;
-		let constant = modulus.map_or(negated, |m| negated.rem_euclid(m));
-
 		let terms: Vec<Term> = linear
 			.terms
 			.iter()
@@ -197,9 +194,13 @@ impl Atom {
 			.filter(|term| term.coefficient != 0)
 			.collect();
 
+		// `0 REL -c` is `c REL 0`, which needs no negation.
 		if terms.is_empty() {
-			return Some(Normal::Const(is_satisfied(relation, 0, constant)));
+			return Some(Normal::Const(is_satisfied(relation, linear.constant, 0)));
 		}
+
+		let negated = linear.constant.checked_neg()?;
+		let constant = modulus.map_or(negated, |m| negated.rem_euclid(m));
 
 		let sum = terms
 			.iter()

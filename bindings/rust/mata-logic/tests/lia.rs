@@ -334,6 +334,20 @@ fn errors() -> Result<(), Error> {
 }
 
 #[test]
+fn closed_extremes() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let truth = lia.constant(true);
+	let falsity = lia.constant(false);
+	assert_eq!(lia.compare(i128::MIN, Cmp::Le, 0)?, truth);
+	assert_eq!(lia.compare(0, Cmp::Ge, i128::MIN)?, truth);
+	assert_eq!(lia.compare(i128::MIN, Cmp::Eq, 0)?, falsity);
+	assert_eq!(lia.congruent(i128::MIN, 0, 2)?, truth);
+	assert_eq!(lia.congruent(i128::MIN, 0, 3)?, falsity);
+
+	Ok(())
+}
+
+#[test]
 fn unknown() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let every = every_payable(&mut lia, 8)?;
