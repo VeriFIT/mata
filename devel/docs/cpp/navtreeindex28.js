@@ -1,5 +1,8 @@
 var NAVTREEINDEX28 =
 {
+"structmata_1_1posts_1_1internal_1_1Chain_3_01K_00_01Rest_8_8_8_01_4.html#a3a2597b0026ef2999a45537c140865dc":[14,0,0,1,0,5,0],
+"structmata_1_1posts_1_1internal_1_1Chain_3_01R_00_01Rest_8_8_8_01_4.html":[12,0,0,1,0,4],
+"structmata_1_1posts_1_1internal_1_1Chain_3_01R_00_01Rest_8_8_8_01_4.html":[14,0,0,1,0,4],
 "structmata_1_1posts_1_1internal_1_1Chain_3_01R_00_01Rest_8_8_8_01_4.html#a02edf25cb916f97d6183259d502f1f65":[12,0,0,1,0,4,0],
 "structmata_1_1posts_1_1internal_1_1Chain_3_01R_00_01Rest_8_8_8_01_4.html#a02edf25cb916f97d6183259d502f1f65":[14,0,0,1,0,4,0],
 "structmata_1_1posts_1_1internal_1_1Chain_3_01Targets_01_4.html":[12,0,0,1,0,3],
@@ -246,8 +249,5 @@ var NAVTREEINDEX28 =
 "types_8hh.html":[15,0,1,0,12],
 "types_8hh_source.html":[15,0,1,0,12],
 "unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html":[12,0,0,9,4,0],
-"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html":[14,0,0,9,4,0],
-"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html#a1467972fd461c92ef67c7c2edc4cf1a8":[12,0,0,9,4,0,1],
-"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html#a1467972fd461c92ef67c7c2edc4cf1a8":[14,0,0,9,4,0,1],
-"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html#a91d14737286a9112b3fd24e8a96a6f15":[12,0,0,9,4,0,0]
+"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html":[14,0,0,9,4,0]
 };

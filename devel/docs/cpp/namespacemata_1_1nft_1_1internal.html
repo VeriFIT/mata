@@ -119,6 +119,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a3c3938a2ded7be6e479ba2fd9b205531"><td class="mdescLeft">&#160;</td><td class="mdescRight">The letters of <code class="param">symbols:</code> a DONT_CARE next to other symbols stands for any of them and is no letter of its own, so it is dropped; alone, it is the only letter.  <br /></td></tr>
 <tr class="memitem:a4678c9930162638dd64f21047798fbb6" id="r_a4678c9930162638dd64f21047798fbb6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4678c9930162638dd64f21047798fbb6">append_shifted_levels</a> (<a class="el" href="classmata_1_1nft_1_1Levels.html">Levels</a> &amp;levels, size_t num_of_states, const <a class="el" href="classmata_1_1nft_1_1Levels.html">Levels</a> &amp;appended, size_t appended_num_of_states)</td></tr>
 <tr class="memdesc:a4678c9930162638dd64f21047798fbb6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Lay the levels of <code class="param">appended_num_of_states</code> states, taken from <code class="param">appended</code>, after the levels of the first <code class="param">num_of_states</code> states in <code class="param">levels</code>, as the states of an operand shifted by <code class="param">num_of_states</code>.  <br /></td></tr>
+<tr class="memitem:aa33e1dd99ab01983e2d23ac2133724fa" id="r_aa33e1dd99ab01983e2d23ac2133724fa"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa33e1dd99ab01983e2d23ac2133724fa">from_flat_by_distance</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">nfa::Nfa</a> &amp;&amp;flat, size_t num_of_levels)</td></tr>
+<tr class="memdesc:aa33e1dd99ab01983e2d23ac2133724fa"><td class="mdescLeft">&#160;</td><td class="mdescRight">The NFT over the transitions of <code class="param">flat</code>, a trimmed flattened NFT (one symbol per level), with each state on the level given by its distance from the initial states modulo <code class="param">num_of_levels</code>.  <br /></td></tr>
 <tr class="memitem:ad00c6a11f94d16018a0114ee6f0b8c30" id="r_ad00c6a11f94d16018a0114ee6f0b8c30"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#ad00c6a11f94d16018a0114ee6f0b8c30">remove_epsilon_consuming</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;&amp;aut, <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon)</td></tr>
 <tr class="memdesc:ad00c6a11f94d16018a0114ee6f0b8c30"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove simple epsilon transitions from owned storage, leaving <code class="param">aut</code> valid but unspecified.  <br /></td></tr>
 <tr class="memitem:af29f7e9468c689b293c04ee899ae7743" id="r_af29f7e9468c689b293c04ee899ae7743"><td class="memTemplParams" colspan="2">template&lt;class Aut, class Positions, class Moves&gt; </td></tr>
@@ -160,6 +162,29 @@ Functions</h2></td></tr>
 
 <p>Lay the levels of <code class="param">appended_num_of_states</code> states, taken from <code class="param">appended</code>, after the levels of the first <code class="param">num_of_states</code> states in <code class="param">levels</code>, as the states of an operand shifted by <code class="param">num_of_states</code>. </p>
 <p>A level vector may miss states past the delta (they are on <code>DEFAULT_LEVEL</code>) or hold surplus entries, so both vectors are cut or padded to their state counts first; appending them as they are misplaces the shifted levels. <code class="param">appended</code> may be <code class="param">levels</code> itself. </p>
+
+</div>
+</div>
+<a id="aa33e1dd99ab01983e2d23ac2133724fa" name="aa33e1dd99ab01983e2d23ac2133724fa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa33e1dd99ab01983e2d23ac2133724fa">&#9670;&#160;</a></span>from_flat_by_distance()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> from_flat_by_distance </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">nfa::Nfa</a> &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>flat</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>num_of_levels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The NFT over the transitions of <code class="param">flat</code>, a trimmed flattened NFT (one symbol per level), with each state on the level given by its distance from the initial states modulo <code class="param">num_of_levels</code>. </p>
 
 </div>
 </div>

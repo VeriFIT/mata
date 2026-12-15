@@ -236,13 +236,13 @@ var NAVTREEINDEX =
 "classmata_1_1utils_1_1TwoDimensionalMap.html#ae74153a834c1e15e86c4e10259ffb63aaf53df0293e169f562bc1d9a20e1d2589",
 "mata-writer_8hh.html",
 "namespacemata_1_1nfa_1_1algorithms.html#a97a8e8d85690a3b9b11db4243cf399b6",
-"namespacemata_1_1nft.html#ae9146b754aa856806af21af348ae94f9",
-"namespacemata_1_1ta.html",
-"script-language.html#portable-core",
-"structmata_1_1TransitionTraits.html",
-"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#ae184682b0f667685e13ad5a67fee3a65",
-"structmata_1_1posts_1_1internal_1_1Chain_3_01R_00_01Rest_8_8_8_01_4.html#a02edf25cb916f97d6183259d502f1f65",
-"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html#a91d14737286a9112b3fd24e8a96a6f15"
+"namespacemata_1_1nft.html#ae7130fbccb26977fbf21972aefaeb049",
+"namespacemata_1_1simulation.html",
+"script-language.html#other-namespaces",
+"structmata_1_1Transition.html#accfd0350c397c4e57100e3e40f8d2c4e",
+"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#aa9d6854655b755d2b476ec6573721f38",
+"structmata_1_1posts_1_1internal_1_1Chain_3_01K_00_01Rest_8_8_8_01_4.html#a3a2597b0026ef2999a45537c140865dc",
+"unionmata_1_1utils_1_1SmallOrdVector_1_1Buffer.html#a1467972fd461c92ef67c7c2edc4cf1a8"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

@@ -1,5 +1,8 @@
 var NAVTREEINDEX26 =
 {
+"structmata_1_1Transition.html#accfd0350c397c4e57100e3e40f8d2c4e":[14,0,0,28,3],
+"structmata_1_1Transition.html#ad29d51e23c4870e586c79c7e47197d08":[12,0,0,28,7],
+"structmata_1_1Transition.html#ad29d51e23c4870e586c79c7e47197d08":[14,0,0,28,7],
 "structmata_1_1TransitionTraits.html":[12,0,0,29],
 "structmata_1_1TransitionTraits.html":[14,0,0,29],
 "structmata_1_1TransitionTraits.html#a0f230c251b726e7e97f50bc8e3375664":[12,0,0,29,1],
@@ -246,8 +249,5 @@ var NAVTREEINDEX26 =
 "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#a00eb7c927c8d522de50058def7a8d0ad":[14,0,0,5,0,0,4],
 "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#a8e08773edd8c2b9c07230f3c0b9723b6":[12,0,0,5,0,0,2],
 "structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#a8e08773edd8c2b9c07230f3c0b9723b6":[14,0,0,5,0,0,2],
-"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#aa9d6854655b755d2b476ec6573721f38":[12,0,0,5,0,0,3],
-"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#aa9d6854655b755d2b476ec6573721f38":[14,0,0,5,0,0,3],
-"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#ab72e2f9bf211ab711eb0bd1f4e080e45":[12,0,0,5,0,0,5],
-"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#ab72e2f9bf211ab711eb0bd1f4e080e45":[14,0,0,5,0,0,5]
+"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#aa9d6854655b755d2b476ec6573721f38":[12,0,0,5,0,0,3]
 };

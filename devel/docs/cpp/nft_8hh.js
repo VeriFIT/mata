@@ -27,6 +27,7 @@ var nft_8hh =
     [ "mata::nft::invert_levels", "namespacemata_1_1nft.html#ae9146b754aa856806af21af348ae94f9", null ],
     [ "mata::nft::is_included", "namespacemata_1_1nft.html#a70ae72845d3add8b55e51ba52bb9696b", null ],
     [ "mata::nft::is_included", "namespacemata_1_1nft.html#a0b6c74e9d7f95ee29510b47efca4f3fc", null ],
+    [ "mata::nft::minimize", "namespacemata_1_1nft.html#ad1d76acda090c8bfb73db5161a2659a1", null ],
     [ "mata::nft::operator<<", "namespacemata_1_1nft.html#a4c5063d7075c5865ae36a2c66ad9915f", null ],
     [ "mata::nft::project_out", "namespacemata_1_1nft.html#a2b24316dabc2d5e1a3d88171a6a5f45b", null ],
     [ "mata::nft::project_out", "namespacemata_1_1nft.html#a53b19c8a1f22df9153576684e0053c6f", null ],

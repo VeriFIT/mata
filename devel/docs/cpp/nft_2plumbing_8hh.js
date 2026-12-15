@@ -9,6 +9,7 @@ var nft_2plumbing_8hh =
     [ "mata::nft::plumbing::get_elements", "namespacemata_1_1nft_1_1plumbing.html#aef50003ae1db2b344e28a7b625b70ab2", null ],
     [ "mata::nft::plumbing::get_words_lazy_ptr", "namespacemata_1_1nft_1_1plumbing.html#a49bab9a58ef698a85d062f203366736f", null ],
     [ "mata::nft::plumbing::intersection", "namespacemata_1_1nft_1_1plumbing.html#a047144417f2b6707f45372cb708760cc", null ],
+    [ "mata::nft::plumbing::minimize", "namespacemata_1_1nft_1_1plumbing.html#a4e2e9af6ad07d073651c9736c6d5d9a9", null ],
     [ "mata::nft::plumbing::reduce", "namespacemata_1_1nft_1_1plumbing.html#a202f6779fe3f1e6b5e624a98dcb81ffb", null ],
     [ "mata::nft::plumbing::remove_epsilon", "namespacemata_1_1nft_1_1plumbing.html#ae095d0bb1ec241938615260a0093af12", null ],
     [ "mata::nft::plumbing::revert", "namespacemata_1_1nft_1_1plumbing.html#a37853ae62402f3c7e2868241cee56d93", null ],

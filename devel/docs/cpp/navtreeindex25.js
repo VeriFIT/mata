@@ -1,5 +1,8 @@
 var NAVTREEINDEX25 =
 {
+"script-language.html#other-namespaces":[8,8,8],
+"script-language.html#pipelines":[8,5,1],
+"script-language.html#plans-and-policies":[8,8,6,0],
 "script-language.html#portable-core":[8,13],
 "script-language.html#reporting-results":[8,9],
 "script-language.html#script-exit-status":[8,9,0],
@@ -246,8 +249,5 @@ var NAVTREEINDEX25 =
 "structmata_1_1Transition.html#aac993ecccd3d88aafefb6b8e3caa1dee":[14,0,0,28,4],
 "structmata_1_1Transition.html#abba663c0e18a3163ca3bd8bb086c8826":[12,0,0,28,0],
 "structmata_1_1Transition.html#abba663c0e18a3163ca3bd8bb086c8826":[14,0,0,28,0],
-"structmata_1_1Transition.html#accfd0350c397c4e57100e3e40f8d2c4e":[12,0,0,28,3],
-"structmata_1_1Transition.html#accfd0350c397c4e57100e3e40f8d2c4e":[14,0,0,28,3],
-"structmata_1_1Transition.html#ad29d51e23c4870e586c79c7e47197d08":[12,0,0,28,7],
-"structmata_1_1Transition.html#ad29d51e23c4870e586c79c7e47197d08":[14,0,0,28,7]
+"structmata_1_1Transition.html#accfd0350c397c4e57100e3e40f8d2c4e":[12,0,0,28,3]
 };

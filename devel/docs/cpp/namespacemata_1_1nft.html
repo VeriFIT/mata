@@ -217,6 +217,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:adfade6ee63df8b81d2cd39aeedbabc49"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute automaton accepting a complement of <code class="param">nft</code>.  <br /></td></tr>
 <tr class="memitem:aeade0d7bf4dfd2f55f956ab2cd36d857" id="r_aeade0d7bf4dfd2f55f956ab2cd36d857"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#aeade0d7bf4dfd2f55f956ab2cd36d857">complement</a> (const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; &amp;symbols, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;classical&quot;}, {&quot;minimize&quot;, &quot;false&quot;}})</td></tr>
 <tr class="memdesc:aeade0d7bf4dfd2f55f956ab2cd36d857"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute automaton accepting complement of <code class="param">aut</code>.  <br /></td></tr>
+<tr class="memitem:ad1d76acda090c8bfb73db5161a2659a1" id="r_ad1d76acda090c8bfb73db5161a2659a1"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#ad1d76acda090c8bfb73db5161a2659a1">minimize</a> (const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut, <a class="el" href="#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode=<a class="el" href="#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">JumpMode::RepeatSymbol</a>, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;auto&quot;}})</td></tr>
+<tr class="memdesc:ad1d76acda090c8bfb73db5161a2659a1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute the minimal deterministic automaton of the flattened language of <code class="param">aut</code>.  <br /></td></tr>
 <tr class="memitem:adabdd0a384939748c48d8cb6aef76270" id="r_adabdd0a384939748c48d8cb6aef76270"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#adabdd0a384939748c48d8cb6aef76270">determinize</a> (const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, std::unordered_map&lt; <a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map=nullptr)</td></tr>
 <tr class="memdesc:adabdd0a384939748c48d8cb6aef76270"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton.  <br /></td></tr>
 <tr class="memitem:a1e0a7c53b3ba99003ba9c4487dffde4b" id="r_a1e0a7c53b3ba99003ba9c4487dffde4b"><td class="memItemLeft"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a>&#160;</td><td class="memItemRight"><a class="el" href="#a1e0a7c53b3ba99003ba9c4487dffde4b">reduce</a> (const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut, <a class="el" href="#a3882cd05e9224d76c083d1e62ccd8a61">StateRenaming</a> *state_renaming=nullptr, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;simulation&quot;}})</td></tr>
@@ -1842,7 +1844,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02252">2252</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02260">2260</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -1907,6 +1909,52 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
   </table>
   </dd>
 </dl>
+
+</div>
+</div>
+<a id="ad1d76acda090c8bfb73db5161a2659a1" name="ad1d76acda090c8bfb73db5161a2659a1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad1d76acda090c8bfb73db5161a2659a1">&#9670;&#160;</a></span>minimize()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> minimize </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a></td>          <td class="paramname"><span class="paramname"><em>jump_mode</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">JumpMode::RepeatSymbol</a></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>params</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{{&quot;algorithm&quot;,&#160;&quot;auto&quot;}}</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Compute the minimal deterministic automaton of the flattened language of <code class="param">aut</code>. </p>
+<p>Each transition is unwound to one symbol per level according to <code class="param">jump_mode</code>, the resulting NFA is minimized by <code><a class="el" href="namespacemata_1_1nfa.html#a57b322f08ef627f113a89f8aac5771d1" title="Compute minimal deterministic automaton.">nfa::minimize()</a></code> with <code class="param">params</code>, and every state of the result is placed on the level given by its distance from the initial state modulo the number of levels. <code>DONT_CARE</code> and <code>EPSILON</code> are kept as literal symbols, as <code><a class="el" href="#adabdd0a384939748c48d8cb6aef76270" title="Determinize automaton.">determinize()</a></code> does: a <code>DONT_CARE</code> transition is not expanded and an <code>EPSILON</code> transition is not removed.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> whose minimal version to compute. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">jump_mode</td><td>How to read the symbol of a jump transition, see <code><a class="el" href="#a4a010f2382b9dad51fc143c081d2829b" title="A non-deterministic finite transducer.">JumpMode</a></code>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the minimization algorithm, passed to <code><a class="el" href="namespacemata_1_1nfa.html#a57b322f08ef627f113a89f8aac5771d1" title="Compute minimal deterministic automaton.">nfa::minimize()</a></code>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Minimal deterministic automaton with the levels and alphabets of <code class="param">aut</code> and no jump transitions. With the default algorithm, an automaton with an empty language is returned as a single non-final initial state. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when the level vector does not cover all states, a level is out of range, an initial or final state has a nonzero level, or a transition out of a state with a nonzero level reaches neither a higher level nor level 0. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="reference">Referenced by <a class="el" href="nft_2plumbing_8hh_source.html#l00043">mata::nft::plumbing::minimize()</a>.</p>
 
 </div>
 </div>
@@ -2170,7 +2218,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 
 <p>Reverting the automaton by a counting sort (see <code><a class="el" href="classmata_1_1Delta.html#aaabe753ed5b1a6d04ba7331f4c55bcb8" title="The reverted relation over (at least) num_of_states states.">Delta::reverted()</a></code>). </p>
 
-<p class="reference">Referenced by <a class="el" href="nft_2plumbing_8hh_source.html#l00061">mata::nft::plumbing::revert()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_2plumbing_8hh_source.html#l00058">mata::nft::plumbing::revert()</a>.</p>
 
 </div>
 </div>
@@ -2264,7 +2312,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 <p>Compute non-deterministic union. </p>
 <p>Does not add epsilon transitions, just unites initial and final states. </p><dl class="section return"><dt>Returns</dt><dd>Non-deterministic union of <code class="param">lhs</code> and <code class="param">rhs</code>. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nft_2plumbing_8hh_source.html#l00077">mata::nft::plumbing::union_nondet()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nft_2plumbing_8hh_source.html#l00074">mata::nft::plumbing::union_nondet()</a>.</p>
 
 </div>
 </div>
