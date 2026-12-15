@@ -1,5 +1,6 @@
 var NAVTREEINDEX25 =
 {
+"script-language.html#nft-operations":[8,8,4],
 "script-language.html#one-call-per-application":[8,8,2],
 "script-language.html#open-questions":[8,17],
 "script-language.html#operations":[8,8],
@@ -248,6 +249,5 @@ var NAVTREEINDEX25 =
 "structmata_1_1Transition.html#a6e63d9acc31513dc266ec0751825ba54":[14,0,0,28,1],
 "structmata_1_1Transition.html#a86b1fd052877425f029f5528edab94d1":[12,0,0,28,6],
 "structmata_1_1Transition.html#a86b1fd052877425f029f5528edab94d1":[14,0,0,28,6],
-"structmata_1_1Transition.html#a8e76c5f9192d5bd73b0cc4b371f8f72e":[12,0,0,28,5],
-"structmata_1_1Transition.html#a8e76c5f9192d5bd73b0cc4b371f8f72e":[14,0,0,28,5]
+"structmata_1_1Transition.html#a8e76c5f9192d5bd73b0cc4b371f8f72e":[12,0,0,28,5]
 };

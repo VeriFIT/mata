@@ -1,5 +1,6 @@
 var NAVTREEINDEX24 =
 {
+"namespacemata_1_1posts.html#ab347056b8b7e642140d42389fc50b524":[12,0,0,1,41],
 "namespacemata_1_1posts.html#abd9e66a6f245b422eb22368d760a5ac8":[12,0,0,1,47],
 "namespacemata_1_1posts.html#aca113efbaacf45136e15057e6ac72192":[12,0,0,1,53],
 "namespacemata_1_1posts.html#add1d8764656fe123dbe948bd0b9163d5":[12,0,0,1,35],
@@ -248,6 +249,5 @@ var NAVTREEINDEX24 =
 "script-language.html#lists":[8,5,2],
 "script-language.html#loops-and-recursion":[8,5,3],
 "script-language.html#names":[8,8,0],
-"script-language.html#nfa-operations":[8,8,3],
-"script-language.html#nft-operations":[8,8,4]
+"script-language.html#nfa-operations":[8,8,3]
 };

@@ -236,13 +236,13 @@ var NAVTREEINDEX =
 "classmata_1_1utils_1_1TwoDimensionalMap.html#ae74153a834c1e15e86c4e10259ffb63aaf53df0293e169f562bc1d9a20e1d2589",
 "mata-writer_8hh.html",
 "namespacemata_1_1nfa_1_1algorithms.html#a97a8e8d85690a3b9b11db4243cf399b6",
-"namespacemata_1_1nft.html#adabdd0a384939748c48d8cb6aef76270",
-"namespacemata_1_1posts.html#abd9e66a6f245b422eb22368d760a5ac8",
-"script-language.html#one-call-per-application",
-"structmata_1_1Transition.html#aac993ecccd3d88aafefb6b8e3caa1dee",
-"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html#a00eb7c927c8d522de50058def7a8d0ad",
-"structmata_1_1posts_1_1internal_1_1Chain.html",
-"two-dimensional-map_8hh_source.html"
+"namespacemata_1_1nft.html#ad3d6e5a520da0f00a578d61cf2d1dc9c",
+"namespacemata_1_1posts.html#ab347056b8b7e642140d42389fc50b524",
+"script-language.html#nft-operations",
+"structmata_1_1Transition.html#a8e76c5f9192d5bd73b0cc4b371f8f72e",
+"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html",
+"structmata_1_1posts_1_1Transition.html#aed546c3c8b2d1ebc5ce82f7c06406b6e",
+"two-dimensional-map_8hh.html"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

@@ -114,6 +114,7 @@ var namespacemata_1_1nft =
     [ "insert_levels", "namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03", null ],
     [ "intersection", "namespacemata_1_1nft.html#afe904a4b3d3f85fe30fdba678d987145", null ],
     [ "invert_levels", "namespacemata_1_1nft.html#ae9146b754aa856806af21af348ae94f9", null ],
+    [ "is_compose_chain_lang_empty", "namespacemata_1_1nft.html#a8aa8aa4059a54166d16d9ad04975dfd5", null ],
     [ "is_included", "namespacemata_1_1nft.html#a70ae72845d3add8b55e51ba52bb9696b", null ],
     [ "is_included", "namespacemata_1_1nft.html#a0b6c74e9d7f95ee29510b47efca4f3fc", null ],
     [ "minimize", "namespacemata_1_1nft.html#ad1d76acda090c8bfb73db5161a2659a1", null ],

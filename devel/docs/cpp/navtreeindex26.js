@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"structmata_1_1Transition.html#a8e76c5f9192d5bd73b0cc4b371f8f72e":[14,0,0,28,5],
 "structmata_1_1Transition.html#aac993ecccd3d88aafefb6b8e3caa1dee":[12,0,0,28,4],
 "structmata_1_1Transition.html#aac993ecccd3d88aafefb6b8e3caa1dee":[14,0,0,28,4],
 "structmata_1_1Transition.html#abba663c0e18a3163ca3bd8bb086c8826":[12,0,0,28,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "structmata_1_1nfaintv_1_1algorithms_1_1FourRussiansOptions.html#a14d0dd5e4970532365974894c154790d":[14,0,0,4,0,1,1],
 "structmata_1_1nft_1_1BoolPack.html":[12,0,0,5,6],
 "structmata_1_1nft_1_1BoolPack.html":[14,0,0,5,3],
-"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html":[12,0,0,5,0,0],
-"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html":[14,0,0,5,0,0]
+"structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html":[12,0,0,5,0,0]
 };
