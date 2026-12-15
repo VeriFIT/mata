@@ -543,8 +543,9 @@ impl Lia {
 	///
 	/// [`DivisionByZero`](Error::DivisionByZero) if `divisor` is 0, and
 	/// [`Overflow`](Error::Overflow) if `dividend` overflowed, the result leaves
-	/// 128 bits, or the divisor or the coefficients of `dividend` reach `2^126`
-	/// in the definition of the division.
+	/// 128 bits, or the numbers of the definition of the division reach `2^126`
+	/// as in [`compare`](Lia::compare). A divisor of every coefficient of
+	/// `dividend` needs no definition.
 	pub fn rem_euclid(
 		&mut self,
 		dividend: impl Into<IntTerm>,

@@ -222,16 +222,15 @@ impl Divisions {
 			return Err(Error::DivisionByZero);
 		}
 
-		let size = divisor.checked_abs().ok_or(Error::Overflow)?;
-
 		if dividend
 			.terms
 			.values()
-			.all(|coefficient| coefficient % size == 0)
+			.all(|coefficient| coefficient.unsigned_abs() % divisor.unsigned_abs() == 0)
 		{
 			return exact(&dividend, divisor, part).ok_or(Error::Overflow);
 		}
 
+		let size = divisor.checked_abs().ok_or(Error::Overflow)?;
 		let key = (dividend, size);
 
 		let var = match self.by_dividend.get(&key) {
@@ -626,7 +625,8 @@ impl Divisions {
 /// divides every coefficient of `dividend`, or `None` on overflow.
 fn exact(dividend: &Linear, divisor: i128, part: Part) -> Option<Linear> {
 	let term = match part {
-		Part::Remainder => Linear::from(dividend.constant.checked_rem_euclid(divisor)?),
+		// Only the least i128 by -1 wraps, to its remainder 0.
+		Part::Remainder => Linear::from(dividend.constant.wrapping_rem_euclid(divisor)),
 		Part::Quotient => Linear {
 			terms: dividend
 				.terms

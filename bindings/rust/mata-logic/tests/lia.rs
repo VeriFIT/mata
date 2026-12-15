@@ -808,6 +808,23 @@ fn exact_division_bounds() -> Result<(), Error> {
 }
 
 #[test]
+fn exact_division_extremes() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	assert_eq!(lia.rem_euclid(i128::MIN, -1)?, IntTerm::from(0));
+	assert_eq!(lia.rem_euclid(x + i128::MIN, -1)?, IntTerm::from(0));
+	assert_eq!(lia.rem_euclid(-5, i128::MIN)?, IntTerm::from(i128::MAX - 4));
+	assert_eq!(lia.div_euclid(-5, i128::MIN)?, IntTerm::from(1));
+	assert_eq!(
+		lia.div_euclid(x * i128::MIN + 5, i128::MIN)?,
+		IntTerm::from(x)
+	);
+	assert_eq!(lia.div_euclid(i128::MIN, -1), Err(Error::Overflow));
+
+	Ok(())
+}
+
+#[test]
 fn defined_variables() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
