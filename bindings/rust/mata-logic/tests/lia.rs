@@ -238,6 +238,22 @@ fn congruence_bounds() -> Result<(), Error> {
 	Ok(())
 }
 
+#[test]
+fn minimum_difference() -> Result<(), Error> {
+	// The least i128 has no negation, but each difference here fits.
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let truth = lia.constant(true);
+	assert_eq!(lia.compare(i128::MIN, Cmp::Eq, i128::MIN)?, truth);
+	assert_eq!(lia.compare(x * i128::MIN, Cmp::Le, x * i128::MIN)?, truth);
+	assert_eq!(lia.congruent(i128::MIN, i128::MIN, 1)?, truth);
+
+	let even = lia.congruent(x, 0, 2)?;
+	assert_eq!(lia.congruent(x + i128::MIN, i128::MIN, 2)?, even);
+
+	Ok(())
+}
+
 /// `2x = 2^60 (mod 2^100 + 1)`, whose Bezout coefficient times the target
 /// overflows 128 bits, and random congruences whose variables a recipe solves.
 #[test]

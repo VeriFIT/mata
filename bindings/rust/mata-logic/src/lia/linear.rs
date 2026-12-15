@@ -38,16 +38,29 @@ impl Linear {
 	}
 
 	/// `self + factor * other`, or `None` on overflow.
-	pub(crate) fn checked_add_scaled(mut self, other: &Linear, factor: i128) -> Option<Linear> {
+	pub(crate) fn checked_add_scaled(self, other: &Linear, factor: i128) -> Option<Linear> {
+		self.combined(other, |own, a| own.checked_add(factor.checked_mul(a)?))
+	}
+
+	/// `self - other`, or `None` on overflow.
+	pub(crate) fn checked_sub(self, other: &Linear) -> Option<Linear> {
+		self.combined(other, i128::checked_sub)
+	}
+
+	/// `self` with each coefficient and the constant combined with those of
+	/// `other` by `op`, or `None` on overflow.
+	fn combined(
+		mut self,
+		other: &Linear,
+		op: impl Fn(i128, i128) -> Option<i128>,
+	) -> Option<Linear> {
 		for (&var, &a) in &other.terms {
-			let sum = self.terms.entry(var).or_default();
-			*sum = sum.checked_add(factor.checked_mul(a)?)?;
+			let own = self.terms.entry(var).or_default();
+			*own = op(*own, a)?;
 		}
 
 		self.terms.retain(|_, a| *a != 0);
-		self.constant = self
-			.constant
-			.checked_add(factor.checked_mul(other.constant)?)?;
+		self.constant = op(self.constant, other.constant)?;
 
 		Some(self)
 	}
@@ -143,7 +156,12 @@ impl<T: Into<IntTerm>> Sub<T> for IntTerm {
 
 	fn sub(self, rhs: T) -> IntTerm {
 		let rhs: IntTerm = rhs.into();
-		self + -rhs
+		let difference = self
+			.0
+			.zip(rhs.0)
+			.and_then(|(lhs, rhs)| lhs.checked_sub(&rhs));
+
+		IntTerm(difference)
 	}
 }
 
