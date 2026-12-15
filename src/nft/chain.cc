@@ -198,6 +198,10 @@ template <bool Image> class Product {
  */
 class LazyEmptiness {
 	static constexpr size_t search_cap{10'000};
+	/// Pair arcs taken in all: one move propagates through every operand, so a few tuples can already branch into
+	///  exponentially many combinations (bakery and take-away sequences of autosat-liveness and lstar-psynth-games).
+	static constexpr size_t step_cap{4'000'000};
+	size_t steps_{0};
 	std::vector<Nft> chain_{};
 	size_t length_;
 	/// The tuples found so far, @c length_ states each, numbered by their order.
@@ -233,10 +237,16 @@ class LazyEmptiness {
 			return false;
 		}
 		work_.push_back(number);
-		for (size_t index{0}; index < length_; ++index) {
-			if (!chain_[index].final.contains(current_[index])) { return false; }
+		bool accepting{true};
+		for (size_t index{0}; index < length_ && accepting; ++index) {
+			accepting = chain_[index].final.contains(current_[index]);
 		}
-		return true;
+		if (accepting) { return true; }
+		// A large product of a dead chain can have few useful states; a Kleenex sequence or an autosat-liveness
+		//  operand exhausts the search, and one move can already find many tuples. Do not duplicate that search: let
+		//  the pairwise fold finish it.
+		if (ids_.size() > search_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+		return false;
 	}
 
 	/// Let operand @p index read @p symbol, written by its left neighbour, and pass its output on.
@@ -254,6 +264,7 @@ class LazyEmptiness {
 		for (const State mid : edge.targets) {
 			for (const SymbolPost& output : operand.delta[mid]) {
 				for (const State target : output.targets) {
+					if (++steps_ > step_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 					current_[index] = target;
 					if (pass(index + 1, output.symbol)) { return true; }
 				}
@@ -280,6 +291,7 @@ class LazyEmptiness {
 	bool visit_initial(const size_t index) {
 		if (index == length_) { return visit(); }
 		for (const State state : chain_[index].initial) {
+			if (++steps_ > step_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 			current_[index] = state;
 			if (visit_initial(index + 1)) { return true; }
 		}
@@ -297,9 +309,6 @@ class LazyEmptiness {
 	bool is_empty() {
 		if (visit_initial(0)) { return false; }
 		while (!work_.empty()) {
-			// A large product of a dead chain can have few useful states; a Kleenex sequence or an autosat-liveness
-			//  operand exhausts the search. Do not duplicate that search: let the pairwise fold finish it.
-			if (ids_.size() > search_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 			const size_t number{work_.back()};
 			work_.pop_back();
 			if (expand(number)) { return false; }
@@ -377,24 +386,24 @@ Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
 
 Nft compose_chain(const std::span<const Nft> chain) { return compose_chain(chain, ChainMinimization::None); }
 
-bool is_compose_chain_lang_empty(const std::span<const Nft> operands) {
+bool is_compose_chain_lang_empty(const std::span<const Nft> chain) {
 	std::vector<Nft> unwound{};
-	const std::span<const Nft> chain{validate_chain(operands, unwound)};
+	const std::span<const Nft> operands{validate_chain(chain, unwound)};
 	try {
-		return LazyEmptiness{chain}.is_empty();
-	} catch (const std::runtime_error&) { return compose_chain(chain).is_lang_empty(); }
+		return LazyEmptiness{operands}.is_empty();
+	} catch (const std::runtime_error&) { return compose_chain(operands).is_lang_empty(); }
 }
 
-Nft compose_chain(const std::span<const Nft> operands, const ChainMinimization minimization) {
+Nft compose_chain(const std::span<const Nft> chain, const ChainMinimization minimization) {
 	std::vector<Nft> unwound{};
-	const std::span<const Nft> chain{validate_chain(operands, unwound)};
-	if (chain.size() == 1) { return Nft{chain.front()}.trim(); }
+	const std::span<const Nft> operands{validate_chain(chain, unwound)};
+	if (operands.size() == 1) { return Nft{operands.front()}.trim(); }
 	Shrinker shrinker;
 	std::array<std::optional<Nft>, 2> shrunk{
-		shrinker.shrink(chain[0], minimization, true), shrinker.shrink(chain[1], minimization, true)
+		shrinker.shrink(operands[0], minimization, true), shrinker.shrink(operands[1], minimization, true)
 	};
-	Nft result{detail::compose_pair(shrunk[0] ? *shrunk[0] : chain[0], shrunk[1] ? *shrunk[1] : chain[1])};
-	for (const Nft& nft : chain.subspan(2)) {
+	Nft result{detail::compose_pair(shrunk[0] ? *shrunk[0] : operands[0], shrunk[1] ? *shrunk[1] : operands[1])};
+	for (const Nft& nft : operands.subspan(2)) {
 		if (std::optional<Nft> smaller{shrinker.shrink(result, minimization, false)}) { result = std::move(*smaller); }
 		const std::optional<Nft> operand{shrinker.shrink(nft, minimization, true)};
 		result = detail::compose_pair(result, operand ? *operand : nft);
@@ -402,9 +411,9 @@ Nft compose_chain(const std::span<const Nft> operands, const ChainMinimization m
 	return result;
 }
 
-Nft apply_chain(const std::span<const Nft> operands, const Word& input) {
+Nft apply_chain(const std::span<const Nft> chain, const Word& input) {
 	std::vector<Nft> unwound{};
-	const std::span<const Nft> chain{validate_chain(operands, unwound)};
+	const std::span<const Nft> operands{validate_chain(chain, unwound)};
 	if (std::ranges::find(input, DONT_CARE) != input.end()) {
 		throw std::invalid_argument("apply_chain: DONT_CARE is not supported in the input word");
 	}
@@ -418,9 +427,9 @@ Nft apply_chain(const std::span<const Nft> operands, const Word& input) {
 		last = next;
 	}
 	image.final.insert(last);
-	for (const Nft& nft : chain) { image = Product<true>{image, nft}.build().trim(); }
-	if (has_alphabets(chain)) {
-		const AlphabetLevels& alphabets{*chain.back().alphabets};
+	for (const Nft& nft : operands) { image = Product<true>{image, nft}.build().trim(); }
+	if (has_alphabets(operands)) {
+		const AlphabetLevels& alphabets{*operands.back().alphabets};
 		image.alphabets =
 			std::make_shared<AlphabetLevels>(alphabets.at(alphabets.mode() == AlphabetLevels::Mode::Global ? 0U : 1U));
 	}
