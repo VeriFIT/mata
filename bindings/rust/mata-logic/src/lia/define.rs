@@ -194,6 +194,33 @@ impl Divisions {
 		self.by_var.contains_key(&var)
 	}
 
+	/// Adds to `values` the parts of each division whose dividend they give a
+	/// value, also through the parts of other divisions.
+	pub(crate) fn evaluate(&self, values: &mut FxHashMap<Var, i128>) {
+		// A dividend reads only parts of earlier divisions.
+		for division in &self.entries {
+			let Some(dividend) = division.dividend.terms.iter().try_fold(
+				division.dividend.constant,
+				|sum, (var, &coefficient)| {
+					sum.checked_add(coefficient.checked_mul(*values.get(var)?)?)
+				},
+			) else {
+				continue;
+			};
+
+			let parts = [
+				(Part::Remainder, dividend.rem_euclid(division.size)),
+				(Part::Quotient, dividend.div_euclid(division.size)),
+			];
+
+			for (part, value) in parts {
+				if let Some(var) = division.parts.get(part) {
+					values.insert(var, value);
+				}
+			}
+		}
+	}
+
 	/// `root` with the definitions of the divisions it reads placed.
 	pub(crate) fn place(&self, nodes: &mut Nodes, root: NodeId) -> NodeId {
 		if self.entries.is_empty() {

@@ -575,6 +575,154 @@ fn divisions_under_quantifiers() -> Result<(), Error> {
 	Ok(())
 }
 
+/// `not (b mod 968 <= b mod 53 and a mod 533 = a - b) and not (b div 432 <= a div
+/// 492 and 0 < b mod 554)`, from yices2 issue 410.
+fn hidden_parts(lia: &mut Lia, a: IntVar, b: IntVar) -> Result<Expr, Error> {
+	let low = lia.rem_euclid(b, -968)?;
+	let high = lia.rem_euclid(b, 53)?;
+	let ordered = lia.compare(low, Cmp::Le, high)?;
+	let rest = lia.rem_euclid(a, 533)?;
+	let difference = lia.compare(rest, Cmp::Eq, a - b)?;
+	let first = lia.and([ordered, difference])?;
+	let first = lia.not(first)?;
+
+	let left = lia.div_euclid(b, 432)?;
+	let right = lia.div_euclid(a, 492)?;
+	let below = lia.compare(left, Cmp::Le, right)?;
+	let positive = lia.rem_euclid(b, -554)?;
+	let positive = lia.compare(positive, Cmp::Gt, 0)?;
+	let second = lia.and([below, positive])?;
+	let second = lia.not(second)?;
+
+	lia.and([first, second])
+}
+
+#[test]
+fn one_column_models() -> Result<(), Error> {
+	let mut lia = Lia::new();
+	let a = lia.int("a");
+	let b = lia.int("b");
+	let formula = hidden_parts(&mut lia, a, b)?;
+	let options = Options::new().max_states(1000);
+	let found = model(lia.check(formula, &options)?);
+	let a = found.get(a).expect("a is free");
+	let b = found.get(b).expect("b is free");
+	let first = b.rem_euclid(968) <= b.rem_euclid(53) && a.rem_euclid(533) == a - b;
+	let second = b.div_euclid(432) <= a.div_euclid(492) && b.rem_euclid(554) > 0;
+	assert!(!(first || second), "{found}");
+
+	let x = lia.int("x");
+	let y = lia.int("y");
+	let flag = lia.bool("flag");
+	let remainder = lia.rem_euclid(x + 2 * y, 7)?;
+	let three = lia.compare(remainder, Cmp::Eq, 3)?;
+	let quotient = lia.div_euclid(y, 5)?;
+	let two = lia.compare(quotient, Cmp::Eq, 2)?;
+	let set = lia.holds(flag);
+	let all = lia.and([three, two, set])?;
+	let found = model(lia.check(all, &Options::new())?);
+	let x = found.get(x).expect("x is free");
+	let y = found.get(y).expect("y is free");
+	assert_eq!(
+		((x + 2 * y).rem_euclid(7), y.div_euclid(5)),
+		(3, 2),
+		"{found}"
+	);
+	assert_eq!(found.get_bool(flag), Some(true));
+
+	let parity = lia.rem_euclid(x + 2 * y, 2)?;
+	let even = lia.compare(parity, Cmp::Eq, 0)?;
+	let odd = lia.rem_euclid(x + 2 * y, 14)?;
+	let odd = lia.compare(odd, Cmp::Eq, 3)?;
+	let both = lia.and([even, odd])?;
+	assert_eq!(lia.check(both, &Options::new())?, Answer::Unsat);
+
+	Ok(())
+}
+
+/// `forall x1..x5. exists y. ...`, mixEx4 of the z3 regressions.
+fn mix_ex4(lia: &mut Lia) -> Result<Expr, Error> {
+	let xs: Vec<IntVar> = (1..=5).map(|index| lia.int(format!("x{index}"))).collect();
+	let [x1, x2, x3, x4, _] = xs[..] else {
+		unreachable!("five variables")
+	};
+
+	let y = lia.int("y");
+	let half = |lia: &mut Lia, var: IntVar| lia.div_euclid(var, 2);
+	let x1_2 = half(lia, x1)?;
+	let x2_2 = half(lia, x2)?;
+	let y_2 = half(lia, y)?;
+	let x2_3 = lia.div_euclid(x2, 3)?;
+	let x3_4 = lia.div_euclid(x3, 4)?;
+	let y_3 = lia.div_euclid(y, 3)?;
+	let y_4 = lia.div_euclid(y, 4)?;
+
+	let first = x1_2.clone() - 4 * x4 - 5 * x3 + x2_2.clone() + 2;
+	let first = lia.compare(first, Cmp::Lt, y_4.clone())?;
+	let second = lia.compare(-5 * y, Cmp::Ge, x2_2 + 3 * x1)?;
+	let third = lia.compare(y_3, Cmp::Ge, x1_2 + 3 * x3 + 4 * x4 - 3 * x2 + 2)?;
+	let fourth = lia.compare(x3_4 - 5 * x1 + 4 * x2, Cmp::Gt, y_4)?;
+	let fifth = lia.compare(x2_3 - 3 * x1 + 1, Cmp::Eq, y_2)?;
+	let body = lia.and([first, second, third, fourth, fifth])?;
+	let some_y = lia.exists([y], body)?;
+
+	lia.forall(xs, some_y)
+}
+
+#[test]
+fn zero_instances() -> Result<(), Error> {
+	// At x = 0 the quotient y div 4 is at least 3 and at most -1.
+	let mut lia = Lia::new();
+	let claim = mix_ex4(&mut lia)?;
+	let options = Options::new().max_states(1000);
+	assert_eq!(lia.check(claim, &options)?, Answer::Unsat);
+
+	let x = lia.int("x");
+	let y = lia.int("y");
+	let flag = lia.bool("flag");
+	let quotient = lia.div_euclid(y, 3)?;
+	let next = lia.compare(quotient, Cmp::Eq, x + 1)?;
+	let small = lia.compare(y, Cmp::Lt, 3)?;
+	let both = lia.and([next, small])?;
+	let same = lia.compare(y, Cmp::Eq, x)?;
+	let set = lia.holds(flag);
+	let side = lia.ite(set, both, same)?;
+	let some_y = lia.exists([y], side)?;
+	let every = lia.forall([x], some_y)?;
+	let found = model(lia.check(every, &Options::new())?);
+	assert_eq!(found.get_bool(flag), Some(false));
+	let forced = lia.and([set, every])?;
+	assert_eq!(lia.check(forced, &options)?, Answer::Unsat);
+
+	// The flag is free in this block. x = 0 refutes one of its values and every
+	// x the other.
+	let other = lia.bool("other");
+	let other_set = lia.holds(other);
+	let one = lia.or([set, other_set])?;
+	let side = lia.ite(set, small, same)?;
+	let body = lia.and([side, next])?;
+	let some_y = lia.exists([y], body)?;
+	let every = lia.forall([x], some_y)?;
+	let either = lia.and([one, every])?;
+	assert_eq!(lia.check(either, &Options::new())?, Answer::Unsat);
+
+	// A valid block whose instance at 0 holds.
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let y = lia.int("y");
+	let quarter = lia.div_euclid(y, 4)?;
+	let half = lia.div_euclid(x, 2)?;
+	let equal = lia.compare(quarter, Cmp::Eq, half)?;
+	let third = lia.rem_euclid(y, 3)?;
+	let multiple = lia.compare(third, Cmp::Eq, 0)?;
+	let body = lia.and([equal, multiple])?;
+	let some_y = lia.exists([y], body)?;
+	let every = lia.forall([x], some_y)?;
+	assert!(matches!(lia.check(every, &Options::new())?, Answer::Sat(_)));
+
+	Ok(())
+}
+
 #[test]
 fn exact_divisions() -> Result<(), Error> {
 	let mut lia = Lia::new();

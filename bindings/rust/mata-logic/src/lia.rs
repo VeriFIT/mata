@@ -80,6 +80,7 @@
 //! ```text
 //! check(phi):
 //!   place the definitions of the divisions; open the top existentials
+//!   m = the inputs at words of one column, if m satisfies phi: return m
 //!   add x_1 <= ... <= x_k for each class of interchangeable top Ints
 //!   search(top conjuncts)
 //!
@@ -127,9 +128,17 @@
 //!   narrowed as by the interval rules, encodes a Bool. Over Bools and such
 //!   Ints the values of `c` range over a finite box at the models of J, and an
 //!   instance rules out the values it was made at, so `c` adds finitely many.
+//! - The inputs of a quantifier-free top are its variables that no division
+//!   defines. With at most 6 of them and a division, each takes 0 and -1 (a
+//!   Bool false and true), the words of one column, with the divisions computed
+//!   from them; a query would read the divisions on tapes of their own.
 //! - The instance of `c` at `m` is `c` with the variables of each universal
 //!   block that `c` is false through at a counterexample (a query of its own).
 //!   It is quantifier-free, implied by `c`, and false at `m`.
+//! - A closed universal block over a quantified body is first queried at 0,
+//!   with its inputs 0, its divisions computed from them and any other variable
+//!   0. The instance has no alternation of the block and is implied by it; if
+//!   it is false, the instance of the block is `false`.
 //! - The unit cube test (Bromberger and Weidenbach, IJCAR 2016) rounds a point
 //!   of the inequalities of a quantifier-free query, each tightened so that
 //!   rounding keeps it, and returns it if every conjunct holds there.
@@ -817,6 +826,10 @@ impl Lia {
 		top: &Top,
 		options: &Options,
 	) -> Result<Option<FxHashMap<Var, i128>>, Error> {
+		if let Some(values) = self.one_column(node, top) {
+			return Ok(Some(values));
+		}
+
 		let Some(values) = self.satisfying(&top.conjuncts, &top.vars, options)? else {
 			return Ok(None);
 		};
@@ -830,6 +843,50 @@ impl Lia {
 		}
 
 		Ok(Some(values))
+	}
+
+	/// Values of the variables of `top` that satisfy `node`, with each input a
+	/// word of one column and the divisions computed from the inputs, if `top`
+	/// has a division, no quantifier and at most [`MAX_COLUMN_INPUTS`] inputs.
+	fn one_column(&self, node: NodeId, top: &Top) -> Option<FxHashMap<Var, i128>> {
+		let inputs: Vec<Var> = top
+			.vars
+			.iter()
+			.copied()
+			.filter(|&var| !self.divisions.is_defined(var))
+			.collect();
+
+		if inputs.len() == top.vars.len()
+			|| inputs.len() > MAX_COLUMN_INPUTS
+			|| top.conjuncts.iter().any(|&id| self.nodes.is_quantified(id))
+		{
+			return None;
+		}
+
+		(0..1_u32 << inputs.len()).find_map(|mask| {
+			// A set bit is -1, or true for a Bool.
+			let mut values: FxHashMap<Var, i128> = inputs
+				.iter()
+				.enumerate()
+				.map(|(bit, &var)| {
+					let value = match (mask >> bit & 1 == 1, self.nodes.is_bool(var)) {
+						(false, _) => 0,
+						(true, true) => 1,
+						(true, false) => -1,
+					};
+
+					(var, value)
+				})
+				.collect();
+
+			self.divisions.evaluate(&mut values);
+
+			let holds = self
+				.nodes
+				.eval(node, &|var| values.get(&var).copied(), &top.opened);
+
+			(holds == Some(true)).then_some(values)
+		})
 	}
 
 	/// Values of `vars` that satisfy `conjuncts`, which read no other free
@@ -1310,8 +1367,47 @@ impl Lia {
 
 				Ok(verdict)
 			}
+			Node::Quant {
+				quantifier,
+				vars,
+				body,
+			} if (quantifier == Quantifier::Forall) == positive
+				&& self.nodes.free_vars_of(id).is_empty() =>
+			{
+				// Without the alternation of the block, its instance at 0 is
+				// smaller, and if it fails, so does the block.
+				let matrix = self.nodes.equal_to(body, positive);
+				let Some(instance) = self.zero_instance(&vars, matrix) else {
+					return self.decide(node, fixed, options);
+				};
+
+				if self.is_satisfied(instance, fixed, options)? {
+					return self.decide(node, fixed, options);
+				}
+
+				Ok(Verdict::Instance(self.nodes.constant(false)))
+			}
 			_ => self.decide(node, fixed, options),
 		}
+	}
+
+	/// The instance of `forall vars. matrix` with each input of `vars` 0, a
+	/// division of them at its value then, and any other variable 0, or `None`
+	/// if an atom overflows.
+	fn zero_instance(&mut self, vars: &[Var], matrix: NodeId) -> Option<NodeId> {
+		let mut values: FxHashMap<Var, i128> = vars
+			.iter()
+			.filter(|&&var| !self.divisions.is_defined(var))
+			.map(|&var| (var, 0))
+			.collect();
+
+		self.divisions.evaluate(&mut values);
+		let free = self.nodes.free_vars_of(matrix);
+
+		self.nodes.instantiate(matrix, &free, &|var| {
+			vars.contains(&var)
+				.then(|| values.get(&var).copied().unwrap_or(0))
+		})
 	}
 
 	/// Whether `node` holds at `fixed`, with no instance.
@@ -1405,6 +1501,10 @@ const MAX_SPLIT_BOOLS: usize = 10;
 
 /// The depth of splits below which the search splits on atoms.
 const MAX_SPLIT_DEPTH: usize = 12;
+
+/// The most inputs of a top whose words of one column a check tries, `2^6`
+/// evaluations.
+const MAX_COLUMN_INPUTS: usize = 6;
 
 /// A split of the search, which adds one branch to its query and then the
 /// other.
