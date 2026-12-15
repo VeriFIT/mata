@@ -28,6 +28,13 @@ enum Direction {
 	Down,
 }
 
+/// The atoms that may get false as a variable moves one way.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Against {
+	One(NodeId),
+	Several,
+}
+
 impl Simplifier<'_> {
 	/// Removes a variable of `block` at its bound, if each other atom that reads
 	/// it gets no less true as it moves to the bound.
@@ -35,7 +42,8 @@ impl Simplifier<'_> {
 		let against = self.against(block);
 
 		for index in 0..block.conjuncts.len() {
-			let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
+			let id = block.conjuncts[index];
+			let Node::Atom(atom) = &self.nodes[id] else {
 				continue;
 			};
 
@@ -54,7 +62,8 @@ impl Simplifier<'_> {
 						_ => return None,
 					};
 
-					let only = block.vars.contains(&var) && against[&(var, direction)].len() == 1;
+					let only =
+						block.vars.contains(&var) && against[&(var, direction)] == Against::One(id);
 
 					only.then_some(var)
 				})
@@ -72,8 +81,8 @@ impl Simplifier<'_> {
 
 	/// The atoms among the conjuncts of `block`, at any depth, that may get false
 	/// as a variable of `block` moves each way.
-	fn against(&self, block: &Block) -> FxHashMap<(Var, Direction), FxHashSet<NodeId>> {
-		let mut against: FxHashMap<(Var, Direction), FxHashSet<NodeId>> = FxHashMap::default();
+	fn against(&self, block: &Block) -> FxHashMap<(Var, Direction), Against> {
+		let mut against: FxHashMap<(Var, Direction), Against> = FxHashMap::default();
 		let mut seen: FxHashSet<Signed> = FxHashSet::default();
 		let mut stack: Vec<Signed> = block
 			.conjuncts
@@ -106,10 +115,13 @@ impl Simplifier<'_> {
 						};
 
 						for &direction in directions {
-							against
+							let only = against
 								.entry((var, direction))
-								.or_default()
-								.insert(signed.id);
+								.or_insert(Against::One(signed.id));
+
+							if *only != Against::One(signed.id) {
+								*only = Against::Several;
+							}
 						}
 					}
 				}
