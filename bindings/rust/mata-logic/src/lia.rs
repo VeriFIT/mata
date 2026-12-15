@@ -963,26 +963,41 @@ impl Lia {
 				continue;
 			}
 
-			let free = self.nodes.free_vars_of(conjunct);
+			let mut own = BTreeSet::new();
+			let mut read = BTreeSet::new();
 
-			if free.iter().all(|&var| self.nodes.is_bool(var)) {
+			for id in self.nodes.post_order(conjunct) {
+				match self.nodes[id] {
+					Node::Atom(_) => {
+						own.insert(id);
+					}
+					Node::Bool(var) => {
+						read.insert(var);
+					}
+					_ => {}
+				}
+			}
+
+			// Only Bools, as an atom reads Ints.
+			debug_assert_eq!(
+				own.is_empty(),
+				self.nodes
+					.free_vars_of(conjunct)
+					.iter()
+					.all(|&var| self.nodes.is_bool(var))
+			);
+
+			if own.is_empty() {
 				continue;
 			}
 
-			for var in free {
-				if self.nodes.is_bool(var) && vars.contains(&var) {
+			for var in read {
+				if vars.contains(&var) {
 					*bools.entry(var).or_default() += 1;
 				}
 			}
 
 			if depth < MAX_SPLIT_DEPTH {
-				let own: BTreeSet<NodeId> = self
-					.nodes
-					.post_order(conjunct)
-					.into_iter()
-					.filter(|&id| matches!(self.nodes[id], Node::Atom(_)))
-					.collect();
-
 				// An atom and its negation are one choice.
 				for atom in own {
 					let negated = self.nodes.not(atom);
