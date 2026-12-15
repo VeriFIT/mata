@@ -9,6 +9,7 @@
 #include <span>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -174,6 +175,128 @@ template <bool Image> class Product {
 	}
 };
 
+/**
+ * Emptiness of the composition of a chain of trimmed operands, decided by a depth-first search over tuples of
+ *  level-0 states that stops at the first tuple where every component is final. As the delayed composition of OpenFst
+ *  1.8.5 (src/include/fst/compose.h, ComposeFst) expands a state only when it is asked for, no tuple beyond that point
+ *  is built, and no intermediate relation is.
+ *
+ * A move starts with a pair arc of one operand that reads nothing from its left neighbour (any input for the first
+ *  operand, EPSILON for the others). Each non-EPSILON output is then read by a pair arc of the next operand, until an
+ *  output is EPSILON or leaves the last operand.
+ */
+class LazyEmptiness {
+	static constexpr size_t search_cap{10'000};
+	std::vector<Nft> chain_{};
+	size_t length_;
+	/// The tuples found so far, @c length_ states each, numbered by their order.
+	std::vector<State> tuples_{};
+	struct TupleHash {
+		const LazyEmptiness* self;
+		size_t operator()(const size_t tuple) const {
+			size_t hash{0};
+			for (const State state : self->tuple(tuple)) { hash = utils::hash_combine(hash, state); }
+			return hash;
+		}
+	};
+	struct TupleEqual {
+		const LazyEmptiness* self;
+		bool operator()(const size_t lhs, const size_t rhs) const {
+			return std::ranges::equal(self->tuple(lhs), self->tuple(rhs));
+		}
+	};
+	std::unordered_set<size_t, TupleHash, TupleEqual> ids_{0, TupleHash{this}, TupleEqual{this}};
+	std::vector<size_t> work_{};
+	std::vector<State> current_{};
+
+	std::span<const State> tuple(const size_t number) const {
+		return std::span{tuples_}.subspan(number * length_, length_);
+	}
+
+	/// Record @c current_; whether every component is final.
+	bool visit() {
+		const size_t number{tuples_.size() / length_};
+		tuples_.insert(tuples_.end(), current_.begin(), current_.end());
+		if (!ids_.insert(number).second) {
+			tuples_.resize(tuples_.size() - length_);
+			return false;
+		}
+		work_.push_back(number);
+		for (size_t index{0}; index < length_; ++index) {
+			if (!chain_[index].final.contains(current_[index])) { return false; }
+		}
+		return true;
+	}
+
+	/// Let operand @p index read @p symbol, written by its left neighbour, and pass its output on.
+	bool pass(const size_t index, const Symbol symbol) {
+		if (index == length_ || symbol == EPSILON) { return visit(); }
+		const StatePost& post{chain_[index].delta[current_[index]]};
+		const auto found{post.find(symbol)};
+		return found != post.end() && take(index, *found);
+	}
+
+	/// Take the pair arcs of operand @p index whose input is @p edge, each passing its output on.
+	bool take(const size_t index, const SymbolPost& edge) {
+		const Nft& operand{chain_[index]};
+		const State source{current_[index]};
+		for (const State mid : edge.targets) {
+			for (const SymbolPost& output : operand.delta[mid]) {
+				for (const State target : output.targets) {
+					current_[index] = target;
+					if (pass(index + 1, output.symbol)) { return true; }
+				}
+			}
+		}
+		current_[index] = source;
+		return false;
+	}
+
+	bool expand(const size_t number) {
+		const std::span<const State> source{tuple(number)};
+		current_.assign(source.begin(), source.end());
+		for (const SymbolPost& edge : chain_[0].delta[current_[0]]) {
+			if (take(0, edge)) { return true; }
+		}
+		for (size_t index{1}; index < length_; ++index) {
+			const StatePost& post{chain_[index].delta[current_[index]]};
+			if (has_epsilon(post) && take(index, post.back())) { return true; }
+		}
+		return false;
+	}
+
+	/// Visit every combination of initial states, varying the components from @p index on.
+	bool visit_initial(const size_t index) {
+		if (index == length_) { return visit(); }
+		for (const State state : chain_[index].initial) {
+			current_[index] = state;
+			if (visit_initial(index + 1)) { return true; }
+		}
+		return false;
+	}
+
+  public:
+	explicit LazyEmptiness(const std::span<const Nft> chain) : length_{chain.size()}, current_(chain.size()) {
+		chain_.reserve(length_);
+		for (const Nft& nft : chain) { chain_.push_back(Nft{nft}.trim()); }
+	}
+	LazyEmptiness(const LazyEmptiness&) = delete;
+	LazyEmptiness& operator=(const LazyEmptiness&) = delete;
+
+	bool is_empty() {
+		if (visit_initial(0)) { return false; }
+		while (!work_.empty()) {
+			// A large product of a dead chain can have few useful states; a Kleenex sequence or an autosat-liveness
+			//  operand exhausts the search. Do not duplicate that search: let the pairwise fold finish it.
+			if (ids_.size() > search_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+			const size_t number{work_.back()};
+			work_.pop_back();
+			if (expand(number)) { return false; }
+		}
+		return true;
+	}
+};
+
 // Iterated binary composition loses the alphabets as soon as one operand has none.
 bool has_alphabets(const std::span<const Nft> chain) {
 	return std::ranges::none_of(chain, [](const Nft& nft) { return nft.alphabets == nullptr; });
@@ -242,6 +365,13 @@ Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
 }
 
 Nft compose_chain(const std::span<const Nft> chain) { return compose_chain(chain, ChainMinimization::None); }
+
+bool is_compose_chain_lang_empty(const std::span<const Nft> chain) {
+	validate_chain(chain);
+	try {
+		return LazyEmptiness{chain}.is_empty();
+	} catch (const std::runtime_error&) { return compose_chain(chain).is_lang_empty(); }
+}
 
 Nft compose_chain(const std::span<const Nft> chain, const ChainMinimization minimization) {
 	validate_chain(chain);
