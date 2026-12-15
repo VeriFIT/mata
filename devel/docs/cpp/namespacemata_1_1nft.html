@@ -652,7 +652,7 @@ template&lt;typename... Ts&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="chain_8hh_source.html#l00028">28</a> of file <a class="el" href="chain_8hh_source.html">chain.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="chain_8hh_source.html#l00029">29</a> of file <a class="el" href="chain_8hh_source.html">chain.hh</a>.</p>
 
 </div>
 </div>
@@ -1248,10 +1248,10 @@ template&lt;typename... Ts&gt; </div>
 </div><div class="memdoc">
 
 <p>Compose tape 1 of each NFT in <code class="param">chain</code> with tape 0 of its successor. </p>
-<p>The result is a trimmed two-tape NFT over the first input and last output. Internal tapes match by symbol value and are projected out. The chain is folded from the left, trimming after every step, and every step pairs whole transducer transitions, so no intermediate result keeps the synchronized tape. Only the tape relation is specified, not the placement of <code>EPSILON</code> in its interleaving.</p>
+<p>The result is a trimmed two-tape NFT over the first input and last output. Internal tapes match by symbol value and are projected out. The chain is folded from the left, trimming after every step, and every step pairs whole transducer transitions, so no intermediate result keeps the synchronized tape. Only the tape relation is specified, not the placement of <code>EPSILON</code> in its interleaving. A jump of an operand (a transition skipping a tape, also on <code>EPSILON</code>) is read as <code><a class="el" href="#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a" title="Repeat the symbol on the jump.">JumpMode::RepeatSymbol</a>:</code> its symbol on both tapes.</p>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>If <code class="param">chain</code> is empty or any operand is not a well-formed two-tape NFT, contains <code>DONT_CARE</code>, or skips a tape (including on <code>EPSILON</code>). Single-tape <code>EPSILON</code> steps are allowed on either tape. </td></tr>
+    <tr><td class="paramname">std::invalid_argument</td><td>If <code class="param">chain</code> is empty or any operand is not a well-formed two-tape NFT or contains <code>DONT_CARE</code>. </td></tr>
   </table>
   </dd>
 </dl>
