@@ -369,9 +369,8 @@ impl Divisions {
 			let size = self.entries[id].size;
 
 			let remainder = self.term(logic, nodes, dividend.clone(), size, Part::Remainder)?;
-			let difference = remainder
-				.checked_mul(-1)
-				.and_then(|minus| dividend.checked_add(&minus))
+			let difference = dividend
+				.checked_add_scaled(&remainder, -1)
 				.expect("the dividend does not read its remainder");
 
 			replaced.insert(var, (difference, size));
@@ -392,9 +391,7 @@ impl Divisions {
 							atom.linear(),
 							|mut linear, (var, coefficient, (difference, size))| {
 								linear.terms.remove(&var);
-								linear.checked_add(
-									&difference.clone().checked_mul(coefficient / size)?,
-								)
+								linear.checked_add_scaled(difference, coefficient / size)
 							},
 						);
 

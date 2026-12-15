@@ -15,10 +15,13 @@
 //! budget serves all the queries of a check, so a formula that the search does
 //! not suit costs one failed search.
 
+use std::mem;
+
 use fastrand::Rng;
 use itertools::Itertools;
 use num_integer::{Integer, div_ceil, div_floor};
 use rustc_hash::FxHashMap;
+use typed_index_collections::TiVec;
 
 use super::atom::{Atom, Relation};
 use super::expr::{Node, NodeId, Nodes};
@@ -48,7 +51,13 @@ pub(crate) fn model(
 	let found = search.run(*budget);
 	*budget = budget.saturating_sub(search.spent);
 
-	found.then_some(search.values)
+	found.then(|| {
+		search
+			.readers
+			.keys()
+			.map(|&var| (var, search.values[var.index()]))
+			.collect()
+	})
 }
 
 /// `var` set to `value`.
@@ -58,22 +67,37 @@ struct Move {
 	value: i128,
 }
 
+/// A conjunct of the query.
+struct Conjunct {
+	id: NodeId,
+	/// The nodes that evaluating it reads, children first.
+	order: Vec<NodeId>,
+	/// The atoms and Bools under it.
+	leaves: Vec<NodeId>,
+	/// Its number of nodes, what an evaluation costs.
+	size: usize,
+	/// Whether it holds at the current point.
+	holds: bool,
+}
+
 struct Search<'a> {
 	nodes: &'a Nodes,
-	query: &'a [NodeId],
-	/// The atoms and Bools under each conjunct.
-	leaves: Vec<Vec<NodeId>>,
+	conjuncts: Vec<Conjunct>,
 	/// The conjuncts that read each variable.
 	readers: FxHashMap<Var, Vec<usize>>,
-	sizes: Vec<usize>,
-	values: FxHashMap<Var, i128>,
-	holds: Vec<bool>,
+	/// The value of each variable by its index, 0 for those of no conjunct.
+	values: Vec<i128>,
+	/// The false conjuncts and the moves of a step, kept to reuse their memory.
+	false_ones: Vec<usize>,
+	moves: Vec<Move>,
+	/// The value of each node in its latest evaluation.
+	known: TiVec<NodeId, Option<bool>>,
 	spent: usize,
 	rng: Rng,
 }
 
 impl<'a> Search<'a> {
-	fn new(nodes: &'a Nodes, query: &'a [NodeId]) -> Search<'a> {
+	fn new(nodes: &'a Nodes, query: &[NodeId]) -> Search<'a> {
 		let mut free = FxHashMap::default();
 		for &id in query {
 			nodes.free_vars(id, &mut free);
@@ -87,7 +111,7 @@ impl<'a> Search<'a> {
 			}
 		}
 
-		let (leaves, sizes): (Vec<Vec<NodeId>>, Vec<usize>) = query
+		let conjuncts = query
 			.iter()
 			.map(|&id| {
 				let order = nodes.post_order(id);
@@ -97,19 +121,25 @@ impl<'a> Search<'a> {
 					.filter(|&node| matches!(nodes[node], Node::Atom(_) | Node::Bool(_)))
 					.collect();
 
-				(leaves, size)
+				Conjunct {
+					id,
+					order: nodes.evaluation_order(id),
+					leaves,
+					size,
+					holds: false,
+				}
 			})
-			.unzip();
+			.collect();
 
-		let values = readers.keys().map(|&var| (var, 0)).collect();
+		let vars = readers.keys().map(|var| var.index() + 1).max().unwrap_or(0);
 		let mut search = Search {
 			nodes,
-			query,
-			leaves,
+			conjuncts,
 			readers,
-			sizes,
-			values,
-			holds: vec![false; query.len()],
+			values: vec![0; vars],
+			false_ones: Vec::new(),
+			moves: Vec::new(),
+			known: nodes.value_slots(),
 			spent: 0,
 			rng: Rng::with_seed(0),
 		};
@@ -131,27 +161,32 @@ impl<'a> Search<'a> {
 				started = self.spent;
 			}
 
-			let false_ones: Vec<usize> = self.holds.iter().positions(|&holds| !holds).collect();
-			let Some(&chosen) = self.rng.choice(&false_ones) else {
+			self.false_ones.clear();
+			self.false_ones
+				.extend(self.conjuncts.iter().positions(|conjunct| !conjunct.holds));
+
+			let Some(&chosen) = self.rng.choice(&self.false_ones) else {
 				return true;
 			};
 
-			let moves = self.moves(chosen);
-			if moves.is_empty() {
+			self.collect_moves(chosen);
+			if self.moves.is_empty() {
 				self.restart();
 				continue;
 			}
 
-			let Move { var, value } = if moves.len() > SCORED || self.rng.f64() < 0.3 {
-				*self.rng.choice(&moves).expect("a move")
+			let Move { var, value } = if self.moves.len() > SCORED || self.rng.f64() < 0.3 {
+				*self.rng.choice(&self.moves).expect("a move")
 			} else {
-				self.best(&moves)
+				self.best()
 			};
 
-			self.values.insert(var, value);
+			self.values[var.index()] = value;
+
 			for &index in &self.readers[&var] {
-				self.spent += self.sizes[index];
-				self.holds[index] = is_true(self.nodes, self.query[index], &self.values);
+				let conjunct = &mut self.conjuncts[index];
+				self.spent += conjunct.size;
+				conjunct.holds = is_true(self.nodes, conjunct, &self.values, &mut self.known);
 			}
 		}
 
@@ -160,55 +195,52 @@ impl<'a> Search<'a> {
 
 	/// Back to the point 0.
 	fn restart(&mut self) {
-		self.values.values_mut().for_each(|value| *value = 0);
+		self.values.fill(0);
 
-		for (index, &id) in self.query.iter().enumerate() {
-			self.spent += self.sizes[index];
-			self.holds[index] = is_true(self.nodes, id, &self.values);
+		for conjunct in &mut self.conjuncts {
+			self.spent += conjunct.size;
+			conjunct.holds = is_true(self.nodes, conjunct, &self.values, &mut self.known);
 		}
 	}
 
-	/// The moves that flip a leaf of conjunct `index`.
-	fn moves(&mut self, index: usize) -> Vec<Move> {
-		let mut moves = Vec::new();
+	/// Sets `moves` to the moves that flip a leaf of conjunct `index`.
+	fn collect_moves(&mut self, index: usize) {
+		self.moves.clear();
 
-		for &leaf in &self.leaves[index] {
+		for &leaf in &self.conjuncts[index].leaves {
 			match &self.nodes[leaf] {
 				Node::Atom(atom) => {
 					let up = self.rng.bool();
-					flips(atom, &self.values, up, &mut moves);
+					flips(atom, &self.values, up, &mut self.moves);
 				}
-				&Node::Bool(var) => moves.push(Move {
+				&Node::Bool(var) => self.moves.push(Move {
 					var,
-					value: i128::from(self.values[&var] == 0),
+					value: i128::from(self.values[var.index()] == 0),
 				}),
 				_ => {}
 			}
 		}
-
-		moves
 	}
 
-	/// The move that leaves the fewest conjuncts false, ties broken at random.
-	fn best(&mut self, moves: &[Move]) -> Move {
-		let mut best = moves[0];
+	/// The move of `moves` that leaves the fewest conjuncts false, ties broken
+	/// at random.
+	fn best(&mut self) -> Move {
+		let mut best = self.moves[0];
 		let mut least = i64::MAX;
 		let mut ties = 0_u32;
 
-		for &candidate in moves {
-			let old = self
-				.values
-				.insert(candidate.var, candidate.value)
-				.unwrap_or(0);
+		for &candidate in &self.moves {
+			let old = mem::replace(&mut self.values[candidate.var.index()], candidate.value);
 
 			let mut change = 0_i64;
 
 			for &index in &self.readers[&candidate.var] {
-				self.spent += self.sizes[index];
+				let conjunct = &self.conjuncts[index];
+				self.spent += conjunct.size;
 
 				match (
-					self.holds[index],
-					is_true(self.nodes, self.query[index], &self.values),
+					conjunct.holds,
+					is_true(self.nodes, conjunct, &self.values, &mut self.known),
 				) {
 					(true, false) => change += 1,
 					(false, true) => change -= 1,
@@ -216,7 +248,7 @@ impl<'a> Search<'a> {
 				}
 			}
 
-			self.values.insert(candidate.var, old);
+			self.values[candidate.var.index()] = old;
 
 			if change < least {
 				best = candidate;
@@ -234,12 +266,20 @@ impl<'a> Search<'a> {
 	}
 }
 
-/// Whether conjunct `id` holds at `values`, which give every variable it reads.
-fn is_true(nodes: &Nodes, id: NodeId, values: &FxHashMap<Var, i128>) -> bool {
+/// Whether `conjunct` holds at `values`, by variable index, which give every
+/// variable it reads. Its nodes get their values in `known`.
+fn is_true(
+	nodes: &Nodes,
+	conjunct: &Conjunct,
+	values: &[i128],
+	known: &mut TiVec<NodeId, Option<bool>>,
+) -> bool {
+	let value = |var: Var| Some(values[var.index()]);
+
 	// A bare atom, the common conjunct, skips the bookkeeping of a tree walk.
-	let holds = match &nodes[id] {
-		Node::Atom(atom) => atom.eval(|var| values.get(&var).copied()),
-		_ => nodes.eval_at(id, values),
+	let holds = match &nodes[conjunct.id] {
+		Node::Atom(atom) => atom.eval(value),
+		_ => nodes.eval_in_order(&conjunct.order, value, known),
 	};
 
 	holds == Some(true)
@@ -248,17 +288,15 @@ fn is_true(nodes: &Nodes, id: NodeId, values: &FxHashMap<Var, i128>) -> bool {
 /// The moves that set one variable of `atom` so that the atom flips. A true
 /// equation or congruence, or a false disequation or incongruence, flips by a
 /// step of 1, up or down as `up` says.
-fn flips(atom: &Atom, values: &FxHashMap<Var, i128>, up: bool, moves: &mut Vec<Move>) {
-	let value = |var: Var| values.get(&var).copied().unwrap_or(0);
-	let Some(sum) = atom.terms().try_fold(0_i128, |sum, (var, a)| {
-		sum.checked_add(a.checked_mul(value(var))?)
-	}) else {
+fn flips(atom: &Atom, values: &[i128], up: bool, moves: &mut Vec<Move>) {
+	let value = |var: Var| values[var.index()];
+	let Some(sum) = atom.sum(|var| Some(value(var))) else {
 		return;
 	};
 
 	let c = atom.constant();
 	let step = if up { 1 } else { -1 };
-	let holds = atom.eval(|var| Some(value(var))) == Some(true);
+	let holds = atom.is_satisfied_by(sum);
 
 	for (var, a) in atom.terms() {
 		let x = value(var);

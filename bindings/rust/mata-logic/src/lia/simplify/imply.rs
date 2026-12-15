@@ -240,7 +240,13 @@ impl Simplifier<'_> {
 		match &self.nodes[signed.id] {
 			&Node::Const(value) => View::Const(value == positive),
 			Node::Atom(atom) if positive => View::Atom(Cow::Borrowed(atom)),
-			Node::Atom(atom) => View::Atom(Cow::Owned(atom.negate())),
+			Node::Atom(atom) => match self.nodes.negation(signed.id) {
+				Some(negation) => self.view(Signed {
+					id: negation,
+					positive: true,
+				}),
+				None => View::Atom(Cow::Owned(atom.negate())),
+			},
 			&Node::Not(inner) => self.view(Signed {
 				id: inner,
 				positive: !positive,

@@ -41,6 +41,7 @@
 //!   value in it has the same bit k, and `Windowed(k, q)` reads only that bit
 //!   on its tape.
 
+use std::array;
 use std::cmp::Reverse;
 
 use mata_lazy::{Automaton, Symbol};
@@ -106,6 +107,24 @@ pub(crate) struct Atom {
 pub(crate) struct Interval {
 	pub(crate) low: Option<i128>,
 	pub(crate) high: Option<i128>,
+}
+
+/// What a window tells of every carry after some columns.
+struct Lattices {
+	/// The columns read, at most the top level of the window.
+	level: u8,
+	/// The interval of the sum that a carry is compared with.
+	sum: Interval,
+	/// Each `g*Z + [wmin, wmax]` that holds that sum, in the order of the
+	/// [module](self).
+	splits: Vec<Lattice>,
+}
+
+/// The lattice `g*Z + [wmin, wmax]`, with `wmax - wmin < g - 1`.
+struct Lattice {
+	g: i128,
+	wmin: i128,
+	wmax: i128,
 }
 
 /// What a window makes of a carry.
@@ -326,11 +345,21 @@ impl Atom {
 	/// Whether the atom holds under `values`, or `None` if a variable has no
 	/// value or the sum overflows.
 	pub(crate) fn eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
-		let sum = self.terms.iter().try_fold(0_i128, |sum, term| {
-			sum.checked_add(term.coefficient.checked_mul(values(term.var)?)?)
-		})?;
+		let sum = self.sum(values)?;
+		Some(self.is_satisfied_by(sum))
+	}
 
-		Some(is_satisfied(self.relation, sum, self.constant))
+	/// The sum of `a_i * x_i` under `values`, or `None` if a variable has no
+	/// value or the sum overflows.
+	pub(crate) fn sum(&self, values: impl Fn(Var) -> Option<i128>) -> Option<i128> {
+		self.terms.iter().try_fold(0_i128, |sum, term| {
+			sum.checked_add(term.coefficient.checked_mul(values(term.var)?)?)
+		})
+	}
+
+	/// Whether the atom holds where its [sum](Atom::sum) is `sum`.
+	pub(crate) fn is_satisfied_by(&self, sum: i128) -> bool {
+		is_satisfied(self.relation, sum, self.constant)
 	}
 
 	/// The sum of the absolute coefficients, below `2^126`.
@@ -366,22 +395,10 @@ impl Atom {
 		})
 	}
 
-	/// The state of the carry `q` of a windowed atom after `level` columns, or
-	/// `None` if the atom fails there.
-	fn windowed_state(&self, level: u8, q: i128) -> Option<State> {
+	/// What the window tells of the carries after `level` columns.
+	fn lattices(&self, level: u8) -> Lattices {
 		let window = self.window.as_deref().expect("a windowed atom");
 		let level = level.min(top_level(window));
-
-		match self.class(window, level, q) {
-			Class::True => Some(State::Violated),
-			Class::False if self.relation == Relation::Ne => Some(State::Violated),
-			Class::False => None,
-			Class::Carry(rest) => Some(State::Windowed { level, rest }),
-		}
-	}
-
-	/// The class of the carry `q` after `level` columns under `window`.
-	fn class(&self, window: &[Interval], level: u8, q: i128) -> Class {
 		let mut shifted: Vec<(i128, Interval)> = self
 			.terms
 			.iter()
@@ -390,62 +407,80 @@ impl Atom {
 			.collect();
 
 		let sum = Interval::sum(shifted.iter().copied());
+
+		// Infinite ends first, then by falling absolute coefficient.
+		shifted.sort_by_key(|&(a, interval)| (interval.is_finite(), Reverse(a.unsigned_abs())));
+		let infinite = shifted.partition_point(|(_, interval)| !interval.is_finite());
+		let mut splits = Vec::new();
+		let mut g = 0;
+
+		// The lattice of each split is `shifted[..split]`, the others the rest.
+		for split in 1..shifted.len() {
+			g = gcd(g, shifted[split - 1].0);
+
+			// A gcd below 3 tells only the parity, which the next column checks,
+			// and the gcd only falls as the lattice grows.
+			if g < 3 {
+				break;
+			}
+
+			if split < infinite {
+				continue;
+			}
+
+			let reduced = shifted[split..]
+				.iter()
+				.map(|&(a, interval)| (nearest(a, g), interval));
+
+			let span = Interval::sum(reduced);
+			if let (Some(wmin), Some(wmax)) = (span.low, span.high)
+				&& wmax.checked_sub(wmin).is_some_and(|width| width < g - 1)
+			{
+				splits.push(Lattice { g, wmin, wmax });
+			}
+		}
+
+		Lattices { level, sum, splits }
+	}
+
+	/// The state of the carry `q` of a windowed atom under `lattices`, or `None`
+	/// if the atom fails there.
+	fn windowed_state(&self, lattices: &Lattices, q: i128) -> Option<State> {
+		match self.class(lattices, q) {
+			Class::True => Some(State::Violated),
+			Class::False if self.relation == Relation::Ne => Some(State::Violated),
+			Class::False => None,
+			Class::Carry(rest) => Some(State::Windowed {
+				level: lattices.level,
+				rest,
+			}),
+		}
+	}
+
+	/// The class of the carry `q` under `lattices`.
+	fn class(&self, lattices: &Lattices, q: i128) -> Class {
 		let equation = self.relation != Relation::Le;
-		let below = sum.low.is_some_and(|low| q < low);
-		let above = sum.high.is_some_and(|high| q > high);
+		let below = lattices.sum.low.is_some_and(|low| q < low);
+		let above = lattices.sum.high.is_some_and(|high| q > high);
 
 		if below || (equation && above) {
 			return Class::False;
 		}
 
-		if !equation && sum.high.is_some_and(|high| q >= high) {
+		if !equation && lattices.sum.high.is_some_and(|high| q >= high) {
 			return Class::True;
 		}
 
-		// Infinite ends first, then by falling absolute coefficient.
-		shifted.sort_by_key(|&(a, interval)| (interval.is_finite(), Reverse(a.unsigned_abs())));
-		let infinite = shifted
-			.iter()
-			.take_while(|(_, interval)| !interval.is_finite())
-			.count();
-
 		let mut least = q;
 
-		for split in infinite.max(1)..shifted.len() {
-			let (lattice, others) = shifted.split_at(split);
-			let g = lattice
-				.iter()
-				.fold(0, |g, &(a, _)| gcd(g, a.unsigned_abs()));
-
-			let g = i128::try_from(g).expect("below the bound");
-			// A gcd below 3 tells only the parity, which the next column checks.
-			if g < 3 {
-				continue;
-			}
-
-			let reduced = others
-				.iter()
-				.map(|&(a, interval)| (nearest(a, g), interval));
-
-			let span = Interval::sum(reduced);
-			let (Some(wmin), Some(wmax)) = (span.low, span.high) else {
+		for lattice in &lattices.splits {
+			let Some(offset) = q.checked_sub(lattice.wmin) else {
 				continue;
 			};
 
-			let Some(width) = wmax.checked_sub(wmin) else {
-				continue;
-			};
-
-			if width >= g - 1 {
-				continue;
-			}
-
-			let Some(offset) = q.checked_sub(wmin) else {
-				continue;
-			};
-
-			let quotient = offset.div_euclid(g);
-			let rho = offset.rem_euclid(g);
+			let width = lattice.wmax - lattice.wmin;
+			let quotient = offset.div_euclid(lattice.g);
+			let rho = offset.rem_euclid(lattice.g);
 
 			if equation && rho > width {
 				return Class::False;
@@ -454,8 +489,8 @@ impl Atom {
 			if !equation
 				&& rho >= width
 				&& let Some(carry) = quotient
-					.checked_mul(g)
-					.and_then(|base| base.checked_add(wmax))
+					.checked_mul(lattice.g)
+					.and_then(|base| base.checked_add(lattice.wmax))
 			{
 				least = least.min(carry);
 			}
@@ -464,8 +499,8 @@ impl Atom {
 		Class::Carry(least)
 	}
 
-	/// The step from `state` on a column whose bits weigh `sum`. A windowed
-	/// carry steps as a plain one.
+	/// The step from `state` on a column whose bits weigh `sum`, taken modulo
+	/// the modulus of a residue. A windowed carry steps as a plain one.
 	fn step(&self, state: State, sum: i128) -> Step {
 		match state {
 			State::Rest(q) | State::Windowed { rest: q, .. } => {
@@ -499,7 +534,7 @@ impl Atom {
 			}
 			State::Residue { residue, modulus } => {
 				let next = halve(residue - sum, modulus);
-				let last = (residue + sum).rem_euclid(modulus) == 0;
+				let last = residue + sum == 0 || residue + sum == modulus;
 
 				match self.relation {
 					Relation::Cong(_) => Step { next, last },
@@ -533,16 +568,15 @@ impl Interval {
 					sum?.checked_add(coefficient.checked_mul(end?)?)
 				};
 
-				if coefficient < 0 {
-					Interval {
-						low: add(sum.low, interval.high),
-						high: add(sum.high, interval.low),
-					}
+				let (low, high) = if coefficient < 0 {
+					(interval.high, interval.low)
 				} else {
-					Interval {
-						low: add(sum.low, interval.low),
-						high: add(sum.high, interval.high),
-					}
+					(interval.low, interval.high)
+				};
+
+				Interval {
+					low: add(sum.low, low),
+					high: add(sum.high, high),
 				}
 			})
 	}
@@ -574,7 +608,7 @@ impl Automaton for Atom {
 				modulus: m.get(),
 			}),
 			Relation::Eq | Relation::Ne | Relation::Le if self.window.is_some() => {
-				self.windowed_state(0, self.constant)
+				self.windowed_state(&self.lattices(0), self.constant)
 			}
 			Relation::Eq | Relation::Ne | Relation::Le => Some(State::Rest(self.constant)),
 		}
@@ -585,27 +619,45 @@ impl Automaton for Atom {
 	}
 
 	fn for_each_move(&self, state: State, mut visit: impl FnMut(&[Symbol], State)) {
+		let arity = self.terms.len();
+
 		match state {
 			State::Done => {}
 			State::Violated => {
-				let any = vec![Symbol::ANY; self.terms.len()];
-				visit(&any, State::Violated);
-				visit(&any, State::Done);
+				let any = [Symbol::ANY; MAX_ATOM_VARS];
+				visit(&any[..arity], State::Violated);
+				visit(&any[..arity], State::Done);
 			}
 			State::Rest(_) | State::Windowed { .. } | State::Residue { .. } => {
 				// The windowed states of the carries after the column, which
-				// several columns share.
+				// several columns share, and what the window tells of them.
 				let mut windowed: FxHashMap<i128, Option<State>> = FxHashMap::default();
+				let mut lattices = None;
 				// The columns in Gray code order, so that one bit and one
 				// coefficient change per column.
-				let mut column = vec![ZERO; self.terms.len()];
+				let mut column = [ZERO; MAX_ATOM_VARS];
 				let mut sum = 0;
-				// The tapes whose bit the window leaves open. The others keep the
-				// bit that every value of their interval has here.
-				let mut free = Vec::with_capacity(self.terms.len());
+				// A residue sums the coefficients modulo its modulus, which
+				// spares `step` two remainders per column.
+				let modulus = match state {
+					State::Residue { modulus, .. } => Some(modulus),
+					_ => None,
+				};
+
+				let mut coefficients = [0; MAX_ATOM_VARS];
+				for (reduced, term) in coefficients.iter_mut().zip(&self.terms) {
+					*reduced = modulus.map_or(term.coefficient, |m| term.coefficient % m);
+				}
+
+				// The tapes whose bit the window leaves open, the first `open` of
+				// `free`. The others keep the bit that every value of their
+				// interval has here.
+				let mut free: [usize; MAX_ATOM_VARS] = array::from_fn(|tape| tape);
+				let mut open = arity;
 
 				if let State::Windowed { level, .. } = state {
 					let window = self.window.as_deref().expect("a windowed atom");
+					open = 0;
 
 					for (tape, interval) in window.iter().enumerate() {
 						match (interval.low, interval.high) {
@@ -615,17 +667,18 @@ impl Automaton for Atom {
 									sum += self.terms[tape].coefficient;
 								}
 							}
-							_ => free.push(tape),
+							_ => {
+								free[open] = tape;
+								open += 1;
+							}
 						}
 					}
-				} else {
-					free.extend(0..self.terms.len());
 				}
 
-				for index in 0..1_usize << free.len() {
+				for index in 0..1_usize << open {
 					if index > 0 {
 						let tape = free[index.trailing_zeros() as usize];
-						let a = self.terms[tape].coefficient;
+						let a = coefficients[tape];
 
 						if column[tape] == ZERO {
 							column[tape] = ONE;
@@ -634,23 +687,36 @@ impl Automaton for Atom {
 							column[tape] = ZERO;
 							sum -= a;
 						}
+
+						if let Some(m) = modulus {
+							if sum < 0 {
+								sum += m;
+							} else if sum >= m {
+								sum -= m;
+							}
+						}
 					}
 
 					let step = self.step(state, sum);
 
 					let next = match (state, step.next) {
-						(State::Windowed { level, .. }, Some(State::Rest(rest))) => *windowed
-							.entry(rest)
-							.or_insert_with(|| self.windowed_state(level + 1, rest)),
+						(State::Windowed { level, .. }, Some(State::Rest(rest))) => {
+							*windowed.entry(rest).or_insert_with(|| {
+								let lattices =
+									lattices.get_or_insert_with(|| self.lattices(level + 1));
+
+								self.windowed_state(lattices, rest)
+							})
+						}
 						(_, next) => next,
 					};
 
 					if let Some(next) = next {
-						visit(&column, next);
+						visit(&column[..arity], next);
 					}
 
 					if step.last {
-						visit(&column, State::Done);
+						visit(&column[..arity], State::Done);
 					}
 				}
 			}
@@ -697,9 +763,9 @@ pub(crate) fn nearest(a: i128, m: i128) -> i128 {
 }
 
 /// The residue of `x / 2` modulo `modulus` (halved if even), or `None` if `x` is
-/// odd and `modulus` even.
+/// odd and `modulus` even, for `x` in `-modulus..modulus`.
 fn halve(x: i128, modulus: i128) -> Option<State> {
-	let x = x.rem_euclid(modulus);
+	let x = if x < 0 { x + modulus } else { x };
 
 	if modulus % 2 == 1 {
 		// Multiplying by the inverse of 2 modulo an odd modulus gives x/2 if x is

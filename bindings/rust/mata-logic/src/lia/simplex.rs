@@ -248,12 +248,12 @@ impl Simplex {
 			.checked_sub(&self.columns[col].value)
 			.ok_or(Overflow)?;
 
-		for row in 0..self.rows.len() {
-			if let Some(a) = coefficient(&self.rows[row].terms, col) {
-				let basic = self.rows[row].basic;
-				self.columns[basic].value = a
+		for row in &self.rows {
+			if let Some(a) = coefficient(&row.terms, col) {
+				let basic = &mut self.columns[row.basic];
+				basic.value = a
 					.checked_mul(&delta)
-					.and_then(|step| self.columns[basic].value.checked_add(&step))
+					.and_then(|step| basic.value.checked_add(&step))
 					.ok_or(Overflow)?;
 			}
 		}
@@ -366,7 +366,7 @@ impl Simplex {
 				let rate = if b.is_positive() {
 					b
 				} else {
-					Ratio::ZERO.checked_sub(&b).ok_or(Overflow)?
+					checked_neg(b).ok_or(Overflow)?
 				};
 
 				let length = room.checked_div(&rate).ok_or(Overflow)?;
@@ -443,22 +443,8 @@ impl Simplex {
 			.checked_add(&theta)
 			.ok_or(Overflow)?;
 
-		for other in 0..self.rows.len() {
-			if other == row {
-				continue;
-			}
-
-			if let Some(b) = coefficient(&self.rows[other].terms, entering) {
-				let moved = self.rows[other].basic;
-				self.columns[moved].value = b
-					.checked_mul(&theta)
-					.and_then(|step| self.columns[moved].value.checked_add(&step))
-					.ok_or(Overflow)?;
-			}
-		}
-
 		// entering = (basic - sum of the others) / a
-		let negated = Ratio::ZERO.checked_sub(&inverse).ok_or(Overflow)?;
+		let negated = checked_neg(inverse).ok_or(Overflow)?;
 		let mut terms = Vec::with_capacity(self.rows[row].terms.len());
 
 		for &(col, c) in &self.rows[row].terms {
@@ -469,6 +455,27 @@ impl Simplex {
 
 		let place = terms.partition_point(|&(col, _)| col < basic);
 		terms.insert(place, (basic, inverse));
+
+		// Each other row moves its basic column with `entering` and reads the
+		// pivot row in its place.
+		for (index, other) in self.rows.iter_mut().enumerate() {
+			if index == row {
+				continue;
+			}
+
+			let Some(b) = coefficient(&other.terms, entering) else {
+				continue;
+			};
+
+			let moved = &mut self.columns[other.basic];
+			moved.value = b
+				.checked_mul(&theta)
+				.and_then(|step| moved.value.checked_add(&step))
+				.ok_or(Overflow)?;
+
+			other.terms = combine(&other.terms, entering, b, &terms)?;
+		}
+
 		self.rows[row] = Row {
 			basic: entering,
 			terms,
@@ -477,19 +484,15 @@ impl Simplex {
 		self.columns[basic].row = None;
 		self.columns[entering].row = Some(row);
 
-		for other in 0..self.rows.len() {
-			if other == row {
-				continue;
-			}
-
-			if let Some(b) = coefficient(&self.rows[other].terms, entering) {
-				self.rows[other].terms =
-					combine(&self.rows[other].terms, entering, b, &self.rows[row].terms)?;
-			}
-		}
-
 		Ok(())
 	}
+}
+
+/// `-value`, or `None` if the numerator is the least `i128`, as num-rational
+/// has no checked negation. Negating keeps the ratio reduced.
+fn checked_neg(value: Ratio<i128>) -> Option<Ratio<i128>> {
+	let numer = value.numer().checked_neg()?;
+	Some(Ratio::new_raw(numer, *value.denom()))
 }
 
 fn coefficient(terms: &[(Col, Ratio<i128>)], col: Col) -> Option<Ratio<i128>> {

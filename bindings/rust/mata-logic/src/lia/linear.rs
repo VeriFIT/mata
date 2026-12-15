@@ -33,14 +33,21 @@ impl From<i128> for Linear {
 
 impl Linear {
 	/// `self + other`, or `None` on overflow.
-	pub(crate) fn checked_add(mut self, other: &Linear) -> Option<Linear> {
+	pub(crate) fn checked_add(self, other: &Linear) -> Option<Linear> {
+		self.checked_add_scaled(other, 1)
+	}
+
+	/// `self + factor * other`, or `None` on overflow.
+	pub(crate) fn checked_add_scaled(mut self, other: &Linear, factor: i128) -> Option<Linear> {
 		for (&var, &a) in &other.terms {
 			let sum = self.terms.entry(var).or_default();
-			*sum = sum.checked_add(a)?;
+			*sum = sum.checked_add(factor.checked_mul(a)?)?;
 		}
 
 		self.terms.retain(|_, a| *a != 0);
-		self.constant = self.constant.checked_add(other.constant)?;
+		self.constant = self
+			.constant
+			.checked_add(factor.checked_mul(other.constant)?)?;
 
 		Some(self)
 	}

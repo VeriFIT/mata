@@ -381,13 +381,17 @@ impl<'a> Simplifier<'a> {
 	/// The block `quantifier vars. body` after the rules and miniscoping, or the
 	/// result of an earlier block that it renames.
 	fn shared(&mut self, quantifier: Quantifier, vars: Box<[Var]>, body: NodeId) -> NodeId {
-		let key = (quantifier, vars.len(), self.nodes.shape(&vars, body));
+		let order = self.nodes.post_order(body);
+		let key = (quantifier, vars.len(), self.nodes.shape(&vars, &order));
 		let earlier = self
 			.blocks
 			.get(&key)
 			.into_iter()
 			.flatten()
-			.find(|block| self.nodes.is_renaming(&vars, body, &block.vars, block.body))
+			.find(|block| {
+				self.nodes
+					.is_renaming(&vars, &order, &block.vars, block.body, &mut self.free)
+			})
 			.map(|block| block.result);
 
 		if let Some(result) = earlier {
@@ -921,7 +925,13 @@ impl<'a> Simplifier<'a> {
 				continue;
 			}
 
-			if !self.free(conjunct).contains(&var) {
+			// An atom reads the variables of its terms, with no set to build.
+			let reads = match &self.nodes[conjunct] {
+				Node::Atom(atom) => atom.coefficient(var) != 0,
+				_ => self.free(conjunct).contains(&var),
+			};
+
+			if !reads {
 				conjuncts.push(conjunct);
 				continue;
 			}

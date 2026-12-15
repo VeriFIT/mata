@@ -137,13 +137,21 @@ impl BitOr for Below {
 	}
 }
 
+/// What a node's children tell of it.
+#[derive(Clone, Copy, Debug)]
+struct Summary {
+	/// An upper bound of how deep the props built from the node nest.
+	depth: u32,
+	below: Below,
+}
+
 /// The nodes of all formulas of a solver.
 #[derive(Debug, Default)]
 pub(crate) struct Nodes {
 	arena: TiVec<NodeId, Node>,
-	/// An upper bound of how deep the props built from each node nest.
-	depths: TiVec<NodeId, u32>,
-	below: TiVec<NodeId, Below>,
+	summaries: TiVec<NodeId, Summary>,
+	/// The negation of each atom, once both are interned.
+	negations: TiVec<NodeId, Option<NodeId>>,
 	interned: HashTable<NodeId>,
 	/// The Bool variables.
 	bools: FxHashSet<Var>,
@@ -159,7 +167,7 @@ impl Index<NodeId> for Nodes {
 
 impl Nodes {
 	pub(crate) fn depth(&self, id: NodeId) -> u32 {
-		self.depths[id]
+		self.summaries[id].depth
 	}
 
 	pub(crate) fn constant(&mut self, value: bool) -> NodeId {
@@ -200,7 +208,10 @@ impl Nodes {
 		match &self.arena[id] {
 			&Node::Const(value) => self.constant(!value),
 			&Node::Not(inner) => inner,
-			Node::Atom(atom) => self.intern(Node::Atom(atom.negate())),
+			Node::Atom(atom) => match self.negations[id] {
+				Some(negation) => negation,
+				None => self.intern(Node::Atom(atom.negate())),
+			},
 			_ => self.intern(Node::Not(id)),
 		}
 	}
@@ -345,7 +356,7 @@ impl Nodes {
 					let linear = atom
 						.rest(var)
 						.checked_mul(divisor)?
-						.checked_add(&term.clone().checked_mul(coefficient)?)?;
+						.checked_add_scaled(term, coefficient)?;
 
 					if linear.terms.len() > MAX_ATOM_VARS {
 						return None;
@@ -362,19 +373,22 @@ impl Nodes {
 		Some(done[&root])
 	}
 
-	/// Whether `target` is `body` with the bound variables renamed, those of the
-	/// blocks `from. body` and `to. target` (of one quantifier) and of the blocks
-	/// under them paired in post order. The renaming is one to one, Bool to Bool,
-	/// and neither renames nor captures a free variable of `from. body`.
+	/// Whether `target` is the body that `order` lists in post order with the
+	/// bound variables renamed, those of the blocks `from. body` and `to. target`
+	/// (of one quantifier) and of the blocks under them paired in post order. The
+	/// renaming is one to one, Bool to Bool, and neither renames nor captures a
+	/// free variable of `from. body`. The free variables found go to `free`, as
+	/// in [`free_vars`](Nodes::free_vars).
 	pub(crate) fn is_renaming(
 		&mut self,
 		from: &[Var],
-		body: NodeId,
+		order: &[NodeId],
 		to: &[Var],
 		target: NodeId,
+		free: &mut FxHashMap<NodeId, BTreeSet<Var>>,
 	) -> bool {
-		let sources: Vec<Var> = self.binders(from, body).collect();
-		let images: Vec<Var> = self.binders(to, target).collect();
+		let sources: Vec<Var> = self.binders(from, order).collect();
+		let images: Vec<Var> = self.binders(to, &self.post_order(target)).collect();
 		if sources.len() != images.len() {
 			return false;
 		}
@@ -389,28 +403,29 @@ impl Nodes {
 		}
 
 		let distinct: FxHashSet<Var> = renaming.values().copied().collect();
-		let free = self.free_vars_of(body);
-		let is_captured = free.iter().any(|var| {
-			!from.contains(var) && (renaming.contains_key(var) || distinct.contains(var))
-		});
-
-		if distinct.len() != renaming.len() || is_captured {
+		if distinct.len() != renaming.len() {
 			return false;
 		}
 
-		self.renamed(body, &renaming) == Some(target)
+		let body = *order.last().expect("a body");
+		self.free_vars(body, free);
+		let is_captured = free[&body].iter().any(|var| {
+			!from.contains(var) && (renaming.contains_key(var) || distinct.contains(var))
+		});
+
+		!is_captured && self.renamed(order, &renaming) == Some(target)
 	}
 
-	/// A hash of the block `vars. body` that renaming its bound variables keeps,
-	/// but for the signs of an `=` or `!=` atom, which normalizing picks by its
-	/// first variable.
-	pub(crate) fn shape(&self, vars: &[Var], body: NodeId) -> u64 {
-		let bound: FxHashSet<Var> = self.binders(vars, body).collect();
+	/// A hash of the block `vars. body`, with `order` listing the body in post
+	/// order, that renaming its bound variables keeps, but for the signs of an
+	/// `=` or `!=` atom, which normalizing picks by its first variable.
+	pub(crate) fn shape(&self, vars: &[Var], order: &[NodeId]) -> u64 {
+		let bound: FxHashSet<Var> = self.binders(vars, order).collect();
 		let name = |var: Var| (!bound.contains(&var)).then_some(var);
 
-		self.post_order(body)
-			.into_iter()
-			.map(|id| match &self.arena[id] {
+		order
+			.iter()
+			.map(|&id| match &self.arena[id] {
 				Node::Atom(atom) => {
 					let mut terms: Vec<(Option<Var>, i128)> = atom
 						.terms()
@@ -430,26 +445,29 @@ impl Nodes {
 			.fold(0, u64::wrapping_add)
 	}
 
-	/// `vars` and the variables of the blocks under `body`, in post order.
-	fn binders<'a>(&'a self, vars: &'a [Var], body: NodeId) -> impl Iterator<Item = Var> + 'a {
-		let inner = self
-			.post_order(body)
-			.into_iter()
-			.flat_map(|id| match &self.arena[id] {
-				Node::Quant { vars: bound, .. } => &bound[..],
-				_ => &[],
-			});
+	/// `vars` and the variables of the blocks among `order`, in order.
+	fn binders<'a>(
+		&'a self,
+		vars: &'a [Var],
+		order: &'a [NodeId],
+	) -> impl Iterator<Item = Var> + 'a {
+		let inner = order.iter().flat_map(|&id| match &self.arena[id] {
+			Node::Quant { vars: bound, .. } => &bound[..],
+			_ => &[],
+		});
 
 		vars.iter().chain(inner).copied()
 	}
 
-	/// `root` with each variable, free or bound, renamed by `renaming`, which is
-	/// one to one, or `None` if an atom overflows.
-	fn renamed(&mut self, root: NodeId, renaming: &FxHashMap<Var, Var>) -> Option<NodeId> {
+	/// The body that `order` lists in post order with each variable, free or
+	/// bound, renamed by `renaming`, which is one to one, or `None` if an atom
+	/// overflows.
+	fn renamed(&mut self, order: &[NodeId], renaming: &FxHashMap<Var, Var>) -> Option<NodeId> {
+		let root = *order.last().expect("a body");
 		let rename = |var: Var| renaming.get(&var).copied().unwrap_or(var);
 		let mut done: FxHashMap<NodeId, NodeId> = FxHashMap::default();
 
-		for id in self.post_order(root) {
+		for &id in order {
 			let node = match &self.arena[id] {
 				Node::Atom(atom) => self.atom(&atom.renamed(rename), atom.relation())?,
 				&Node::Bool(var) => self.boolean(rename(var)),
@@ -523,18 +541,20 @@ impl Nodes {
 
 	/// Whether `root` holds a quantifier.
 	pub(crate) fn is_quantified(&self, root: NodeId) -> bool {
-		self.below[root].intersects(Below::QUANTIFIER)
+		self.summaries[root].below.intersects(Below::QUANTIFIER)
 	}
 
 	/// Whether `root` holds a congruence or an incongruence.
 	pub(crate) fn is_modular(&self, root: NodeId) -> bool {
-		self.below[root].intersects(Below::MODULAR)
+		self.summaries[root].below.intersects(Below::MODULAR)
 	}
 
 	/// Whether `root` has no atom and no quantifier, only Bools, constants and
 	/// connectives.
 	pub(crate) fn is_propositional(&self, root: NodeId) -> bool {
-		!self.below[root].intersects(Below::QUANTIFIER | Below::ATOM)
+		!self.summaries[root]
+			.below
+			.intersects(Below::QUANTIFIER | Below::ATOM)
 	}
 
 	/// `root` with each atom that `known` gives a value replaced by it, except
@@ -570,7 +590,7 @@ impl Nodes {
 		checked: &mut FxHashSet<NodeId>,
 	) -> bool {
 		let order = self.post_order_skipping(root, |id| {
-			checked.contains(&id) || !self.below[id].intersects(Below::QUANTIFIER)
+			checked.contains(&id) || !self.summaries[id].below.intersects(Below::QUANTIFIER)
 		});
 
 		let capturing = order.iter().any(|&id| {
@@ -662,11 +682,13 @@ impl Nodes {
 			|id| self.children(id),
 			free,
 			|id, free| {
-				let mut vars: BTreeSet<Var> = self
-					.children(id)
-					.iter()
-					.flat_map(|child| free[child].iter().copied())
-					.collect();
+				// Children share most of their variables, so each is inserted
+				// into the set rather than all sorted.
+				let mut vars = BTreeSet::new();
+
+				for child in self.children(id) {
+					vars.extend(&free[child]);
+				}
 
 				match &self.arena[id] {
 					Node::Atom(atom) => vars.extend(atom.vars()),
@@ -715,10 +737,42 @@ impl Nodes {
 			root,
 			|id| self.evaluated_children(id, opened),
 			&mut known,
-			|id, known| self.eval_node(id, known, &values, opened),
+			|id, known| self.eval_node(id, |child| known[child], &values, opened),
 		);
 
 		known[&root]
+	}
+
+	/// The nodes that evaluating `root` reads with no existential opened, each
+	/// after its children.
+	pub(crate) fn evaluation_order(&self, root: NodeId) -> Vec<NodeId> {
+		let opened = FxHashSet::default();
+		post_order(root, |id| self.evaluated_children(id, &opened), |_| false)
+	}
+
+	/// A slot per node for the values of [`eval_in_order`](Nodes::eval_in_order).
+	pub(crate) fn value_slots(&self) -> TiVec<NodeId, Option<bool>> {
+		self.arena.iter().map(|_| None).collect()
+	}
+
+	/// Whether the last node of `order`, an
+	/// [evaluation order](Nodes::evaluation_order), holds under `values`, or
+	/// `None` if that is not known. The slots of `known` of the nodes in `order`
+	/// get their values, so one `known` serves any number of evaluations.
+	pub(crate) fn eval_in_order(
+		&self,
+		order: &[NodeId],
+		values: impl Fn(Var) -> Option<i128>,
+		known: &mut TiVec<NodeId, Option<bool>>,
+	) -> Option<bool> {
+		let opened = FxHashSet::default();
+
+		for &id in order {
+			let value = self.eval_node(id, |child| known[*child], &values, &opened);
+			known[id] = value;
+		}
+
+		known[*order.last().expect("an evaluated root")]
 	}
 
 	/// Whether `root` holds at `values`, or `None` if that is not known, with no
@@ -728,15 +782,15 @@ impl Nodes {
 		self.eval(root, |var| values.get(&var).copied(), &FxHashSet::default())
 	}
 
+	/// The value of `id` under `values`, where `get` gives those of its
+	/// evaluated children.
 	fn eval_node(
 		&self,
 		id: NodeId,
-		known: &FxHashMap<NodeId, Option<bool>>,
+		get: impl Fn(&NodeId) -> Option<bool>,
 		values: &impl Fn(Var) -> Option<i128>,
 		opened: &FxHashSet<NodeId>,
 	) -> Option<bool> {
-		let get = |child: &NodeId| known[child];
-
 		match &self.arena[id] {
 			Node::Const(value) => Some(*value),
 			Node::Atom(atom) => atom.eval(values),
@@ -800,7 +854,8 @@ impl Nodes {
 			}
 		}
 
-		flat.sort_unstable();
+		// A stable sort merges the sorted operands of a flattened junction.
+		flat.sort();
 		flat.dedup();
 
 		if flat
@@ -823,9 +878,7 @@ impl Nodes {
 		let present = |other: &NodeId| flat.binary_search(other).is_ok();
 
 		match &self.arena[id] {
-			Node::Atom(atom) => self
-				.find(&Node::Atom(atom.negate()))
-				.is_some_and(|negated| present(&negated)),
+			Node::Atom(_) => self.negations[id].is_some_and(|negation| present(&negation)),
 			Node::Not(inner) => match &self.arena[*inner] {
 				_ if present(inner) => true,
 				Node::And(operands) if conjunction => operands.iter().all(present),
@@ -836,6 +889,11 @@ impl Nodes {
 			},
 			_ => false,
 		}
+	}
+
+	/// The negation of the atom `id`, if it is interned.
+	pub(crate) fn negation(&self, id: NodeId) -> Option<NodeId> {
+		self.negations[id]
 	}
 
 	/// The node equal to `node`, if there is one.
@@ -853,50 +911,53 @@ impl Nodes {
 			return id;
 		}
 
-		let depth = self.depth_of(&node);
-		let below = self.below_of(&node);
+		let summary = self.summary_of(&node);
+		let negation = match &node {
+			Node::Atom(atom) => self.find(&Node::Atom(atom.negate())),
+			_ => None,
+		};
 
 		let id = self.arena.push_and_get_key(node);
-		self.depths.push(depth);
-		self.below.push(below);
+		self.summaries.push(summary);
+		self.negations.push(negation);
+		if let Some(negation) = negation {
+			self.negations[negation] = Some(id);
+		}
+
 		self.interned
 			.insert_unique(hash, id, |&id| FxBuildHasher.hash_one(&self.arena[id]));
 
 		id
 	}
 
-	fn depth_of(&self, node: &Node) -> u32 {
-		let depth = |id: &NodeId| self.depths[*id];
-
-		match node {
-			Node::Const(_) | Node::Atom(_) | Node::Bool(_) => 1,
-			Node::Not(inner) => depth(inner) + 1,
-			// A balanced tree of binary connectives.
-			Node::And(operands) | Node::Or(operands) => {
-				operands.iter().map(depth).max().unwrap_or(0)
-					+ operands.len().next_power_of_two().trailing_zeros()
-			}
-			Node::Iff([lhs, rhs]) => depth(lhs).max(depth(rhs)) + 2,
-			Node::Ite([condition, then, otherwise]) => {
-				depth(condition).max(depth(then)).max(depth(otherwise)) + 2
-			}
-			Node::Quant { body, .. } => depth(body) + 2,
-		}
-	}
-
-	fn below_of(&self, node: &Node) -> Below {
-		let own = match node {
-			Node::Quant { .. } => Below::QUANTIFIER,
+	fn summary_of(&self, node: &Node) -> Summary {
+		let (own_depth, own_below) = match node {
+			Node::Const(_) | Node::Bool(_) | Node::Not(_) => (1, Below::default()),
 			Node::Atom(atom) => match atom.relation() {
-				Relation::Cong(_) | Relation::Incong(_) => Below::ATOM | Below::MODULAR,
-				Relation::Eq | Relation::Ne | Relation::Le => Below::ATOM,
+				Relation::Cong(_) | Relation::Incong(_) => (1, Below::ATOM | Below::MODULAR),
+				Relation::Eq | Relation::Ne | Relation::Le => (1, Below::ATOM),
 			},
-			_ => Below::default(),
+			// A balanced tree of binary connectives.
+			Node::And(operands) | Node::Or(operands) => (
+				operands.len().next_power_of_two().trailing_zeros(),
+				Below::default(),
+			),
+			Node::Iff(_) | Node::Ite(_) => (2, Below::default()),
+			Node::Quant { .. } => (2, Below::QUANTIFIER),
 		};
 
-		node.children()
-			.iter()
-			.fold(own, |below, &child| below | self.below[child])
+		let (depth, below) =
+			node.children()
+				.iter()
+				.fold((0, own_below), |(depth, below), &child| {
+					let child = self.summaries[child];
+					(depth.max(child.depth), below | child.below)
+				});
+
+		Summary {
+			depth: depth + own_depth,
+			below,
+		}
 	}
 }
 
@@ -997,12 +1058,14 @@ mod tests {
 
 		let with_w = at_most(&mut nodes, &[(y, -1), (w, -1)], -1);
 		let renamed = at_most(&mut nodes, &[(z, -1), (w, -1)], -1);
-		assert!(nodes.is_renaming(&[y], with_w, &[z], renamed));
+		let order = nodes.post_order(with_w);
+		assert!(nodes.is_renaming(&[y], &order, &[z], renamed, &mut FxHashMap::default()));
 
 		// Renaming y to z in `y + z >= 1` gives `2z >= 1`, which reads the free z
 		// as bound.
 		let with_z = at_most(&mut nodes, &[(y, -1), (z, -1)], -1);
 		let doubled = at_most(&mut nodes, &[(z, -2)], -1);
-		assert!(!nodes.is_renaming(&[y], with_z, &[z], doubled));
+		let order = nodes.post_order(with_z);
+		assert!(!nodes.is_renaming(&[y], &order, &[z], doubled, &mut FxHashMap::default()));
 	}
 }

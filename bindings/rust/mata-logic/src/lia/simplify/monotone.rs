@@ -39,7 +39,8 @@ impl Simplifier<'_> {
 	/// Removes a variable of `block` at its bound, if each other atom that reads
 	/// it gets no less true as it moves to the bound.
 	pub(super) fn monotone(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
-		let against = self.against(block);
+		// Found when a `<=` atom first needs it.
+		let mut against = None;
 
 		for index in 0..block.conjuncts.len() {
 			let id = block.conjuncts[index];
@@ -50,6 +51,8 @@ impl Simplifier<'_> {
 			if atom.relation() != Relation::Le {
 				continue;
 			}
+
+			let against = against.get_or_insert_with(|| self.against(block));
 
 			// `x + t <= 0` bounds x above, so x rises to it, and `-x + t <= 0`
 			// below. The bound is among the atoms that get false past it.

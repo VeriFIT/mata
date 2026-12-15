@@ -350,7 +350,7 @@ mod tests {
 	use itertools::Itertools;
 
 	/// The junctions that [`balanced`](super::Builder::balanced) builds are as
-	/// high as [`depth_of`](crate::lia::expr::Nodes::depth_of) counts them.
+	/// high as [`depth`](crate::lia::expr::Nodes::depth) counts them.
 	#[test]
 	fn balanced_height() {
 		for n in 1_u32..=64 {

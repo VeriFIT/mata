@@ -40,9 +40,10 @@
 
 use std::collections::BTreeMap;
 
+use hashbrown::HashMap;
 use itertools::iproduct;
 use num_integer::{div_ceil, div_floor, gcd};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
 use super::{Block, Signed, Simplifier, extended};
 use crate::Var;
@@ -80,31 +81,40 @@ impl Intervals {
 	/// The intervals narrowed by the `<=` and `=` atoms among `atoms`, or `None`
 	/// if that leaves a variable no value.
 	fn narrowed<'a>(mut self, atoms: impl IntoIterator<Item = &'a Atom>) -> Option<Intervals> {
-		let mut rows = Vec::new();
+		// An atom with a sign, as `sign*(sum - constant) <= 0`. An equation is
+		// both signs, the negative first.
+		let rows: Vec<(&Atom, i128)> = atoms
+			.into_iter()
+			.flat_map(|atom| {
+				let signs: &[i128] = match atom.relation() {
+					Relation::Le => &[1],
+					Relation::Eq => &[-1, 1],
+					Relation::Ne | Relation::Cong(_) | Relation::Incong(_) => &[],
+				};
 
-		for atom in atoms {
-			match atom.relation() {
-				Relation::Le => rows.push(atom.linear()),
-				Relation::Eq => {
-					let linear = atom.linear();
-					rows.extend(linear.clone().checked_mul(-1));
-					rows.push(linear);
-				}
-				Relation::Ne | Relation::Cong(_) | Relation::Incong(_) => {}
-			}
-		}
+				signs.iter().map(move |&sign| (atom, sign))
+			})
+			.collect();
 
 		for _ in 0..NARROW_ROUNDS {
 			let mut changed = false;
 
-			for row in &rows {
-				for (&var, &coefficient) in &row.terms {
+			for &(atom, sign) in &rows {
+				let constant = -sign * atom.constant();
+
+				for (var, coefficient) in atom.terms() {
+					let coefficient = sign * coefficient;
+
 					// `coefficient*var <= -(constant + the least of the other terms)`.
-					let others = row.terms.iter().filter(|&(&other, _)| other != var);
+					let others = atom
+						.terms()
+						.filter(|&(other, _)| other != var)
+						.map(|(other, b)| (other, sign * b));
+
 					let Some(limit) = self
-						.range(others.map(|(&other, &b)| (other, b)))
+						.range(others)
 						.low
-						.and_then(|least| least.checked_add(row.constant))
+						.and_then(|least| least.checked_add(constant))
 						.and_then(i128::checked_neg)
 					else {
 						continue;
@@ -162,7 +172,8 @@ struct Visit {
 /// The nodes rewritten by one application of the rules, each once per context.
 #[derive(Default)]
 struct Memo {
-	numbers: FxHashMap<Intervals, usize>,
+	/// A hashbrown map, whose `entry_ref` clones a key only to insert it.
+	numbers: HashMap<Intervals, usize, FxBuildHasher>,
 	rewritten: FxHashMap<Visit, NodeId>,
 	/// Whether compound nodes are rewritten in the first context, the
 	/// outermost, instead of their own.
@@ -178,7 +189,7 @@ impl Memo {
 		}
 
 		let next = self.numbers.len();
-		let number = *self.numbers.entry(intervals.clone()).or_insert(next);
+		let number = *self.numbers.entry_ref(&intervals).or_insert(next);
 
 		Context { intervals, number }
 	}
@@ -316,7 +327,11 @@ impl Simplifier<'_> {
 		);
 
 		if memo.joined && compound && context.number != 0 {
-			let first = memo.context(memo.first.clone());
+			let first = Context {
+				intervals: memo.first.clone(),
+				number: 0,
+			};
+
 			let rewritten = self.under(id, &first, memo);
 			memo.rewritten.insert(visit, rewritten);
 
@@ -374,6 +389,11 @@ impl Simplifier<'_> {
 		context: &Context,
 		memo: &mut Memo,
 	) -> NodeId {
+		// Without a `<=` or `=` atom the intervals stay, and so does the context.
+		if !assumed.iter().any(|&id| is_constraint(&self.nodes[id])) {
+			return self.under(id, context, memo);
+		}
+
 		let narrowed = context
 			.intervals
 			.clone()
@@ -486,6 +506,17 @@ impl Simplifier<'_> {
 		context: &Context,
 		memo: &mut Memo,
 	) -> NodeId {
+		// Without a light `<=` or `=` atom the intervals stay, and so does the
+		// context.
+		let is_narrowing = self
+			.nodes
+			.atoms(assumed)
+			.any(|atom| !atom.is_heavy() && matches!(atom.relation(), Relation::Le | Relation::Eq));
+
+		if !is_narrowing {
+			return self.windowed_node(id, context, memo);
+		}
+
 		let light = self.nodes.atoms(assumed).filter(|atom| !atom.is_heavy());
 		let narrowed = context
 			.intervals
@@ -635,10 +666,10 @@ impl Simplifier<'_> {
 				};
 
 				let factor = factor.rem_euclid(modulus / common);
-				let Some(reduced) = lifted
+				let Some(reduced) = target
+					.linear
 					.clone()
-					.checked_mul(-factor)
-					.and_then(|product| target.linear.clone().checked_add(&product))
+					.checked_add_scaled(&lifted, -factor)
 					.and_then(|linear| self.nodes.atom(&linear, target.relation))
 				else {
 					continue;

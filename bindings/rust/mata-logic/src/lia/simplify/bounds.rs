@@ -220,24 +220,16 @@ impl Simplifier<'_> {
 	/// The atoms among the conjuncts of `block` that read `var`, if they are
 	/// inequalities, at least one, and at most one congruence.
 	fn readers(&self, block: &Block, uses: &Uses, var: Var) -> Option<Readers> {
+		let atom = |index: usize| match &self.nodes[block.conjuncts[index]] {
+			Node::Atom(atom) => Some(atom),
+			_ => None,
+		};
+
 		let mut readers = Readers::default();
 
 		for &index in uses.of(var) {
-			let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
-				return None;
-			};
-
-			match atom.relation() {
-				Relation::Le => {
-					let bound = Bound::new(atom, var)?;
-					readers.inequalities.push(index);
-
-					if atom.coefficient(var) > 0 {
-						readers.uppers.push(bound);
-					} else {
-						readers.lowers.push(bound);
-					}
-				}
+			match atom(index)?.relation() {
+				Relation::Le => readers.inequalities.push(index),
 				Relation::Cong(modulus) | Relation::Incong(modulus)
 					if readers.modulus.is_none() =>
 				{
@@ -247,7 +239,23 @@ impl Simplifier<'_> {
 			}
 		}
 
-		(!readers.inequalities.is_empty()).then_some(readers)
+		if readers.inequalities.is_empty() {
+			return None;
+		}
+
+		// The bounds allocate, so they wait until every reader qualifies.
+		for &index in &readers.inequalities {
+			let atom = atom(index).expect("an inequality");
+			let bound = Bound::new(atom, var)?;
+
+			if atom.coefficient(var) > 0 {
+				readers.uppers.push(bound);
+			} else {
+				readers.lowers.push(bound);
+			}
+		}
+
+		Some(readers)
 	}
 
 	/// The pairwise sums of `lowers` and `uppers`, or `None` if they are too many
@@ -266,7 +274,7 @@ impl Simplifier<'_> {
 					.rest
 					.clone()
 					.checked_mul(upper.coefficient)?
-					.checked_add(&upper.rest.clone().checked_mul(-lower.coefficient)?)?;
+					.checked_add_scaled(&upper.rest, -lower.coefficient)?;
 
 				let dark = (lower.coefficient - 1).checked_mul(upper.coefficient - 1)?;
 				let exact = dark == 0
