@@ -623,6 +623,9 @@ fn one_column_models() -> Result<(), Error> {
 	let a = lia.int("a");
 	let b = lia.int("b");
 	let formula = hidden_parts(&mut lia, a, b)?;
+	let short = Options::new().max_states(1000).max_length(1);
+	assert!(matches!(lia.check(formula, &short)?, Answer::Sat(_)));
+
 	let options = Options::new().max_states(1000);
 	let found = model(lia.check(formula, &options)?);
 	let a = found.get(a).expect("a is free");
@@ -826,6 +829,23 @@ fn capture() -> Result<(), Error> {
 	let pinned = lia.and([both, multiple])?;
 	assert_eq!(lia.check(pinned, &Options::new())?, Answer::Unsat);
 
+	let flag = lia.bool("flag");
+	let set = lia.holds(flag);
+	let five = lia.compare(y, Cmp::Ge, 5)?;
+	let named = lia.iff(set, five)?;
+	let fifteen = lia.compare(x, Cmp::Eq, 15)?;
+	let seven = lia.compare(y, Cmp::Ge, 7)?;
+	let inner = lia.iff(set, seven)?;
+	let body = lia.and([tripled, inner])?;
+	let third = lia.exists([y], body)?;
+	let defined = lia.and([named, fifteen, third])?;
+	let found = model(lia.check(defined, &Options::new())?);
+	let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+	assert!(
+		x_value == 15 && y_value <= 4 && found.get_bool(flag) == Some(false),
+		"{found}"
+	);
+
 	Ok(())
 }
 
@@ -858,6 +878,22 @@ fn captured_term() -> Result<(), Error> {
 		let odd = lia.congruent(x, 1, 2)?;
 		let pinned = lia.and([both, odd])?;
 		assert_eq!(lia.check(pinned, &Options::new())?, Answer::Unsat);
+
+		let b = lia.int("b");
+		let paid = lia.compare(3 * y + 5 * b, Cmp::Eq, x)?;
+		let y_natural = lia.compare(y, Cmp::Ge, 0)?;
+		let b_natural = lia.compare(b, Cmp::Ge, 0)?;
+		let sum = lia.and([paid, y_natural, b_natural])?;
+		let payable = lia.exists([y, b], sum)?;
+		let three = lia.compare(x, Cmp::Ge, 3)?;
+		let paid_next = lia.and([next, three, payable])?;
+		let found = model(lia.check(paid_next, &Options::new())?);
+		let [x_value, y_value] = [x, y].map(|var| found.get(var).expect("a free variable"));
+		let is_payable = (0..=x_value / 3).any(|a| (x_value - 3 * a) % 5 == 0);
+		assert!(
+			x_value == y_value + 1 && x_value >= 3 && is_payable,
+			"{found}"
+		);
 	}
 
 	Ok(())
@@ -869,6 +905,7 @@ fn divisibility() -> Result<(), Error> {
 	let [f, b, c] = ["f", "b", "c"].map(|name| lia.int(name));
 	let sum = lia.compare(f, Cmp::Eq, 8 * b + 8 * c)?;
 	let multiple = lia.exists([b, c], sum)?;
+	let none = lia.not(multiple)?;
 
 	for (value, holds) in [(12, false), (16, true), (-24, true)] {
 		let pinned = lia.compare(f, Cmp::Eq, value)?;
@@ -876,6 +913,12 @@ fn divisibility() -> Result<(), Error> {
 		assert_eq!(
 			matches!(lia.check(both, &Options::new())?, Answer::Sat(_)),
 			holds
+		);
+
+		let neither = lia.and([pinned, none])?;
+		assert_eq!(
+			matches!(lia.check(neither, &Options::new())?, Answer::Sat(_)),
+			!holds
 		);
 	}
 
@@ -1276,6 +1319,12 @@ fn lp_decide() -> Result<(), Error> {
 	let all = lia.and([first, second, either])?;
 	assert_eq!(lia.check(all, &options)?, Answer::Unsat);
 
+	let exact = lia.compare(x, Cmp::Eq, -12)?;
+	let pinned = lia.and([exact, heavy])?;
+	let either = lia.or([pinned, right])?;
+	let all = lia.and([first, second, either])?;
+	assert_eq!(lia.check(all, &options)?, Answer::Unsat);
+
 	let below = lia.compare(x, Cmp::Le, -13)?;
 	let either = lia.or([below, heavy])?;
 	let all = lia.and([first, second, either])?;
@@ -1590,6 +1639,14 @@ fn assumed_literals() -> Result<(), Error> {
 	let none = lia.exists([x], body)?;
 	let shadowed = lia.and([small, floor, odd, none])?;
 	assert_eq!(lia.check(shadowed, &Options::new())?, Answer::Unsat);
+
+	let above_y = lia.compare(x, Cmp::Ge, y)?;
+	let near = lia.congruent(x - y, 0, 7)?;
+	let body = lia.and([small, above_y, near])?;
+	let reaches = lia.exists([x], body)?;
+	let four = lia.compare(y, Cmp::Ge, 4)?;
+	let hidden = lia.and([small, floor, odd, four, reaches])?;
+	assert_eq!(lia.check(hidden, &Options::new())?, Answer::Unsat);
 
 	Ok(())
 }
@@ -2054,14 +2111,33 @@ fn window_bounds() -> Result<(), Error> {
 	let found = model(lia.check(down, &options)?);
 	assert_eq!(found.get(x), Some(-599_991), "{found}");
 
+	let z = lia.int("z");
+
+	for sign in [1_i128, -1] {
+		let beyond = lia.compare(sign * x, Cmp::Ge, 6)?;
+		let residue = lia.congruent(sign * x, 5, 299_993)?;
+		let within = lia.compare(sign * x, Cmp::Le, sign * z)?;
+		let body = lia.and([beyond, residue, odd, within])?;
+		let some = lia.exists([x], body)?;
+
+		let far = lia.compare(sign * z, Cmp::Ge, 599_991)?;
+		let claim = lia.implies(far, some)?;
+		let every = lia.forall([z], claim)?;
+		assert!(matches!(lia.check(every, &options)?, Answer::Sat(_)));
+
+		let near = lia.compare(sign * z, Cmp::Ge, 599_990)?;
+		let claim = lia.implies(near, some)?;
+		let every = lia.forall([z], claim)?;
+		assert_eq!(lia.check(every, &options)?, Answer::Unsat);
+	}
+
 	Ok(())
 }
 
 #[test]
 fn nested_window_bounds() -> Result<(), Error> {
 	// The congruences lie in a disjunction, and then the incongruences under a
-	// negation. The models with the fewest bits are 299998 and 300003, which a
-	// query finds within the limit only with the window x <= 300003.
+	// negation. The models with the fewest bits are 299998 and 300003.
 	let options = Options::new().max_states(100_000);
 	let mut lia = Lia::new();
 	let x = lia.int("x");
@@ -2177,6 +2253,23 @@ fn separate_groups() -> Result<(), Error> {
 	let beyond = lia.and([eight, gap, five])?;
 	assert_eq!(lia.check(beyond, &Options::new())?, Answer::Unsat);
 
+	let others = ["u", "v", "s", "t"].map(|name| lia.int(name));
+	let mut parts = vec![eight];
+
+	for var in [x].into_iter().chain(others) {
+		let other = lia.compare(3 * y + 5 * z, Cmp::Ne, var)?;
+		let body = lia.or([negative_y, negative_z, other])?;
+		let gap = lia.forall([y, z], body)?;
+		let three = lia.compare(var, Cmp::Ge, 3)?;
+		parts.extend([three, gap]);
+	}
+
+	let all = lia.and(parts)?;
+	assert_eq!(
+		lia.check(all, &Options::new().max_states(300))?,
+		Answer::Unsat
+	);
+
 	Ok(())
 }
 
@@ -2229,6 +2322,24 @@ fn narrowing_cycle() -> Result<(), Error> {
 	let one = lia.compare(tag, Cmp::Eq, 1)?;
 	let first = lia.and([below, above, zero])?;
 	let second = lia.and([below, far_above, one])?;
+	conjuncts.push(lia.or([first, second])?);
+
+	let all = lia.and(conjuncts)?;
+	assert_eq!(lia.check(all, &Options::new())?, Answer::Unsat);
+
+	let z = lia.int("z");
+	let mut conjuncts = Vec::new();
+
+	for var in [x, y, z] {
+		conjuncts.push(lia.compare(var, Cmp::Ge, 0)?);
+		conjuncts.push(lia.compare(var, Cmp::Le, 1_i64 << 40)?);
+	}
+
+	let next = lia.compare(y, Cmp::Lt, z)?;
+	let back = lia.compare(z, Cmp::Lt, x)?;
+	let far_back = lia.compare(z + 1, Cmp::Lt, x)?;
+	let first = lia.and([below, next, back, zero])?;
+	let second = lia.and([below, next, far_back, one])?;
 	conjuncts.push(lia.or([first, second])?);
 
 	let all = lia.and(conjuncts)?;
@@ -2375,6 +2486,24 @@ fn bool_definitions() -> Result<(), Error> {
 
 	let falsified = lia.and([bound, c_holds])?;
 	assert_eq!(lia.check(falsified, &Options::new())?, Answer::Unsat);
+
+	let [threes, fives] = ["y", "z"].map(|name| lia.int(name));
+	let paid = lia.compare(3 * threes + 5 * fives, Cmp::Eq, x)?;
+	let threes_natural = lia.compare(threes, Cmp::Ge, 0)?;
+	let fives_natural = lia.compare(fives, Cmp::Ge, 0)?;
+	let two_threes = lia.compare(threes, Cmp::Ge, 2)?;
+	let three_fives = lia.compare(fives, Cmp::Ge, 3)?;
+	let named = lia.iff(holds, two_threes)?;
+	let first = lia.or([named, three_fives])?;
+	let second = lia.or([holds, three_fives])?;
+	let body = lia.and([paid, threes_natural, fives_natural, first, second])?;
+	let rebound = lia.exists([Variable::from(b), threes.into(), fives.into()], body)?;
+	let either = lia.or([holds, rebound])?;
+	let not_b = lia.not(holds)?;
+	let six = lia.compare(x, Cmp::Eq, 6)?;
+	let shadowed = lia.and([not_b, six, either])?;
+	let found = model(lia.check(shadowed, &Options::new())?);
+	assert_eq!((found.get(x), found.get_bool(b)), (Some(6), Some(false)));
 
 	Ok(())
 }
@@ -2639,6 +2768,13 @@ fn renamed_blocks() -> Result<(), Error> {
 		Answer::Unsat
 	);
 
+	let same = lia.iff(first, second)?;
+	let differ = lia.not(same)?;
+	assert_eq!(
+		lia.check(differ, &Options::new().max_states(1))?,
+		Answer::Unsat
+	);
+
 	let seven = every_payable(&mut lia, 7)?;
 	let not_seven = lia.not(seven)?;
 	let apart = lia.and([first, not_seven])?;
@@ -2706,6 +2842,27 @@ fn implied_blocks() -> Result<(), Error> {
 		let not_seven = lia.not(seven)?;
 		let apart = lia.and([eight, not_seven])?;
 		assert!(matches!(lia.check(apart, &Options::new())?, Answer::Sat(_)));
+
+		let (n, claim) = coins(&mut lia, 8)?;
+		let residue = lia.congruent(n, 5, 299_993)?;
+
+		let [narrow, wide] = if seven_first {
+			let narrow = lia.forall([n], claim)?;
+			let either = lia.or([claim, residue])?;
+
+			[narrow, lia.forall([n], either)?]
+		} else {
+			let either = lia.or([claim, residue])?;
+			let wide = lia.forall([n], either)?;
+
+			[lia.forall([n], claim)?, wide]
+		};
+
+		let both = lia.and([narrow, wide])?;
+		assert!(matches!(
+			lia.check(both, &Options::new().max_states(10_000))?,
+			Answer::Sat(_)
+		));
 	}
 
 	Ok(())
