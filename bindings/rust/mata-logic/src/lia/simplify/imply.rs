@@ -98,6 +98,10 @@ impl Simplifier<'_> {
 			let mut steps = MAX_STEPS;
 
 			for (by, &other) in conjuncts.iter().enumerate() {
+				if steps == 0 {
+					break;
+				}
+
 				if by == index || !kept[by] {
 					continue;
 				}
