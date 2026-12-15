@@ -378,20 +378,16 @@ impl<'a> Simplifier<'a> {
 			.nodes
 			.post_order_undone(root, |id| self.done.contains_key(&id))
 		{
-			let children = self.nodes.children(id);
-			let rewritten: Vec<NodeId> = children.iter().map(|child| self.done[child]).collect();
-
 			let node = match &self.nodes[id] {
 				&Node::Quant {
 					quantifier,
 					ref vars,
-					..
+					body,
 				} => {
 					let vars = vars.clone();
-					self.shared(quantifier, vars, rewritten[0])
+					self.shared(quantifier, vars, self.done[&body])
 				}
-				_ if rewritten == children => id,
-				_ => self.nodes.with_children(id, &rewritten),
+				_ => self.nodes.remapped(id, |child| self.done[&child]),
 			};
 
 			self.done.insert(id, node);

@@ -308,6 +308,22 @@ impl Nodes {
 		}
 	}
 
+	/// The node of the kind of `id` over its children mapped by `map`, or `id`
+	/// if none changes.
+	pub(crate) fn remapped(&mut self, id: NodeId, map: impl Fn(NodeId) -> NodeId) -> NodeId {
+		let children = self.children(id);
+		let Some(first) = children.iter().position(|&child| map(child) != child) else {
+			return id;
+		};
+
+		let mut rewritten = children.to_vec();
+		for child in &mut rewritten[first..] {
+			*child = map(*child);
+		}
+
+		self.with_children(id, &rewritten)
+	}
+
 	/// `root` with `term / divisor` for the free `var`, each atom that reads it
 	/// multiplied by `divisor`, or `None` if an atom overflows or gets too wide.
 	/// The `divisor` is positive, divides `term`, and is 1 if a congruence reads
@@ -322,9 +338,6 @@ impl Nodes {
 		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> Option<NodeId> {
 		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
-			let children = self.children(id);
-			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
-
 			let node = match &self.arena[id] {
 				Node::Quant { vars, .. } if vars.contains(&var) => id,
 				Node::Atom(atom) if atom.coefficient(var) != 0 => {
@@ -342,8 +355,7 @@ impl Nodes {
 
 					self.atom(&linear, relation)?
 				}
-				_ if rewritten == children => id,
-				_ => self.with_children(id, &rewritten),
+				_ => self.remapped(id, |child| done[&child]),
 			};
 
 			done.insert(id, node);
@@ -488,14 +500,10 @@ impl Nodes {
 		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> NodeId {
 		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
-			let children = self.children(id);
-			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
-
 			let node = match &self.arena[id] {
 				Node::Quant { vars, .. } if vars.contains(&var) => id,
 				&Node::Bool(own) if own == var => formula,
-				_ if rewritten == children => id,
-				_ => self.with_children(id, &rewritten),
+				_ => self.remapped(id, |child| done[&child]),
 			};
 
 			done.insert(id, node);
@@ -555,14 +563,10 @@ impl Nodes {
 		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> NodeId {
 		for id in self.post_order_undone(root, |id| done.contains_key(&id)) {
-			let children = self.children(id);
-			let rewritten: Vec<NodeId> = children.iter().map(|child| done[child]).collect();
-
 			let node = match &self.arena[id] {
 				Node::Atom(atom) => known(id, atom).map_or(id, |value| self.constant(value)),
 				Node::Quant { vars: bound, .. } if bound.iter().any(|var| vars.contains(var)) => id,
-				_ if rewritten == children => id,
-				_ => self.with_children(id, &rewritten),
+				_ => self.remapped(id, |child| done[&child]),
 			};
 
 			done.insert(id, node);

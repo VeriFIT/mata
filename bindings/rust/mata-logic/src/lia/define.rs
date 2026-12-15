@@ -288,12 +288,6 @@ impl Divisions {
 		let mut rewritten: FxHashMap<NodeId, NodeId> = FxHashMap::default();
 
 		for id in order {
-			let children: Vec<NodeId> = nodes
-				.children(id)
-				.iter()
-				.map(|child| rewritten[child])
-				.collect();
-
 			let node = match &nodes[id] {
 				Node::Atom(atom) => {
 					let relation = atom.relation();
@@ -311,8 +305,7 @@ impl Divisions {
 						.and_then(|linear| nodes.atom(&linear, relation))
 						.unwrap_or(id)
 				}
-				_ if children == nodes.children(id) => id,
-				_ => nodes.with_children(id, &children),
+				_ => nodes.remapped(id, |child| rewritten[&child]),
 			};
 
 			rewritten.insert(id, node);
