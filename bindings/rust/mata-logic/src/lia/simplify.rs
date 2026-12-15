@@ -1060,6 +1060,58 @@ mod tests {
 		nodes.quantifier(Quantifier::Forall, [n].into(), claim)
 	}
 
+	/// `coefficient*var + constant <= 0`.
+	fn bound(nodes: &mut Nodes, var: Var, coefficient: i128, constant: i128) -> NodeId {
+		let mut linear = Linear::from(constant);
+		linear.terms.insert(var, coefficient);
+
+		nodes.atom(&linear, Relation::Le).expect("small numbers")
+	}
+
+	#[test]
+	fn meeting_bounds() {
+		// The bounds of each x meet, which removes it and the equation over all
+		// of them. The atoms of the disjunction spend the probes of the simplex,
+		// so it fixes no x.
+		let mut logic = Logic::new(Padding::Sign);
+		let mut nodes = Nodes::default();
+		let xs: [Var; 17] = std::array::from_fn(|index| logic.var(format!("x{index}")));
+		let z = logic.var("z");
+
+		let coefficients = [2, 3].into_iter().cycle();
+		let sum = Linear {
+			terms: xs.iter().copied().zip(coefficients).collect(),
+			constant: 0,
+		};
+		let mut conjuncts = vec![nodes.atom(&sum, Relation::Eq).expect("small numbers")];
+
+		for &x in &xs {
+			conjuncts.extend([bound(&mut nodes, x, 1, 0), bound(&mut nodes, x, -1, 0)]);
+		}
+
+		let either: Vec<NodeId> = (0..2010)
+			.map(|index| match index % 2 {
+				0 => bound(&mut nodes, z, 1, -10 * index - 1),
+				_ => bound(&mut nodes, z, -1, 10 * index + 5),
+			})
+			.collect();
+
+		let either = nodes.or(either);
+		let low = bound(&mut nodes, z, -1, 0);
+		let high = bound(&mut nodes, z, 1, -1_000_000);
+		conjuncts.extend([low, high, either]);
+
+		let vars: Vec<Var> = xs.iter().copied().chain([z]).collect();
+		let simplified = top(&mut nodes, &conjuncts, &vars);
+		let read: BTreeSet<Var> = simplified
+			.conjuncts
+			.iter()
+			.flat_map(|&id| nodes.free_vars_of(id))
+			.collect();
+
+		assert!(xs.iter().all(|x| !read.contains(x)));
+	}
+
 	#[test]
 	fn renamed_block() {
 		let mut logic = Logic::new(Padding::Sign);
