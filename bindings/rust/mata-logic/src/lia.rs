@@ -192,6 +192,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use itertools::Itertools;
+use num_integer::Integer;
 use num_traits::Zero;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
@@ -477,7 +478,7 @@ impl Lia {
 		self.wrap(node)
 	}
 
-	/// `lhs cmp rhs`.
+	/// `lhs cmp rhs`, a constant if the variables of the sides cancel.
 	///
 	/// # Errors
 	///
@@ -491,6 +492,19 @@ impl Lia {
 	) -> Result<Expr, Error> {
 		let lhs = lhs.into();
 		let rhs = rhs.into();
+
+		if let Some((lhs, rhs)) = constant_sides(&lhs, &rhs) {
+			let holds = match cmp {
+				Cmp::Eq => lhs == rhs,
+				Cmp::Ne => lhs != rhs,
+				Cmp::Le => lhs <= rhs,
+				Cmp::Lt => lhs < rhs,
+				Cmp::Ge => lhs >= rhs,
+				Cmp::Gt => lhs > rhs,
+			};
+
+			return Ok(self.constant(holds));
+		}
 
 		// An atom compares with 0; `<` is `<= -1`, and `>=`, `>` swap the sides.
 		let (difference, relation) = match cmp {
@@ -506,7 +520,7 @@ impl Lia {
 	}
 
 	/// `lhs = rhs (mod modulus)`, which is `lhs = rhs` for the modulus 0 and true
-	/// for 1.
+	/// for 1, and a constant if the variables of the sides cancel.
 	///
 	/// # Errors
 	///
@@ -518,7 +532,17 @@ impl Lia {
 		rhs: impl Into<IntTerm>,
 		modulus: u128,
 	) -> Result<Expr, Error> {
-		let difference = lhs.into() - rhs;
+		let lhs = lhs.into();
+		let rhs = rhs.into();
+
+		if let Some((lhs, rhs)) = constant_sides(&lhs, &rhs) {
+			let difference = BigInt::from(lhs) - rhs;
+			let holds = difference.is_multiple_of(&modulus.into());
+
+			return Ok(self.constant(holds));
+		}
+
+		let difference = lhs - rhs;
 
 		match modulus {
 			0 => self.atom(&difference, Relation::Eq),
@@ -1531,6 +1555,15 @@ fn most<K: Ord + Copy>(counts: impl IntoIterator<Item = (K, usize)>) -> Option<K
 		.into_iter()
 		.min_by_key(|&(key, count)| (Reverse(count), key))
 		.map(|(key, _)| key)
+}
+
+/// The constants of `lhs` and `rhs` if their variables cancel.
+fn constant_sides(lhs: &IntTerm, rhs: &IntTerm) -> Option<(i128, i128)> {
+	let (Some(lhs), Some(rhs)) = (&lhs.0, &rhs.0) else {
+		return None;
+	};
+
+	(lhs.terms == rhs.terms).then_some((lhs.constant, rhs.constant))
 }
 
 /// The value from `values` of each of `vars`, 0 for one it lacks, and `None`

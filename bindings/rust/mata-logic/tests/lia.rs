@@ -538,6 +538,33 @@ fn closed_extremes() -> Result<(), Error> {
 }
 
 #[test]
+fn compare_extremes() -> Result<(), Error> {
+	// Each difference of the sides, plus 1 for `<` and `>`, leaves i128.
+	let mut lia = Lia::new();
+	let x = lia.int("x");
+	let truth = lia.constant(true);
+	let falsity = lia.constant(false);
+	assert_eq!(lia.compare(i128::MAX, Cmp::Lt, 0)?, falsity);
+	assert_eq!(lia.compare(0, Cmp::Gt, i128::MAX)?, falsity);
+	assert_eq!(lia.compare(i128::MIN, Cmp::Ge, 0)?, falsity);
+	assert_eq!(lia.compare(0, Cmp::Le, i128::MIN)?, falsity);
+	assert_eq!(lia.compare(i128::MIN, Cmp::Lt, i128::MAX)?, truth);
+	assert_eq!(lia.compare(i128::MAX, Cmp::Gt, i128::MIN)?, truth);
+	assert_eq!(lia.compare(i128::MAX, Cmp::Eq, i128::MIN)?, falsity);
+	assert_eq!(lia.compare(x + i128::MAX, Cmp::Lt, x)?, falsity);
+	assert_eq!(lia.compare(x, Cmp::Le, x + i128::MIN)?, falsity);
+
+	// `2^128 - 1` is a multiple of 3 and odd.
+	assert_eq!(lia.congruent(i128::MAX, i128::MIN, 3)?, truth);
+	assert_eq!(lia.congruent(i128::MAX, i128::MIN, 2)?, falsity);
+	assert_eq!(lia.congruent(i128::MAX, i128::MIN, 1)?, truth);
+	assert_eq!(lia.congruent(i128::MAX, i128::MIN, u128::MAX)?, truth);
+	assert_eq!(lia.congruent(x + i128::MAX, x + i128::MIN, 0)?, falsity);
+
+	Ok(())
+}
+
+#[test]
 fn unknown() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let every = every_payable(&mut lia, 8)?;
