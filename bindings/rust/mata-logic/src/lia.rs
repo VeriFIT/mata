@@ -107,8 +107,8 @@
 //! lazy(G):                          CEGAR over the quantified conjuncts
 //!   J = the quantifier-free conjuncts of G, I = []
 //!   loop
-//!     m = a model of J + I (by search if propositional, else by the unit
-//!         cube test, local search or a query), or return unsat
+//!     m = a model of J + I (by search if propositional, else by local
+//!         search or a query), or return unsat
 //!     for each c in G - J false at m:
 //!       c reads only Bools and Ints that J confines to two values, and an
 //!       instance is found: I = I + [instance]
@@ -145,14 +145,11 @@
 //!   with its inputs 0, its divisions computed from them and any other variable
 //!   0. The instance has no alternation of the block and is implied by it; if
 //!   it is false, the instance of the block is `false`.
-//! - The unit cube test (Bromberger and Weidenbach, IJCAR 2016) rounds a point
-//!   of the inequalities of a quantifier-free query, each tightened so that
-//!   rounding keeps it, and returns it if every conjunct holds there.
 //! - Local search with critical moves (Cai et al., CAV 2022) moves one variable
 //!   at a time so that an atom or Bool of a false conjunct flips, and returns
 //!   the point once every conjunct holds. All the searches of a check share one
-//!   budget of evaluated nodes.
-//! - Both are skipped under a [length limit](Options::max_length).
+//!   budget of evaluated nodes. It is skipped under a
+//!   [length limit](Options::max_length).
 //! - A query searches a [shortest](mata_lazy::Options::shortest) witness, so
 //!   the fewest bits, with no [antichain](mata_lazy::Options::antichain) and its
 //!   own [plan](mata_lazy::Options::plan), the
@@ -177,7 +174,6 @@
 
 mod atom;
 mod build;
-mod cube;
 mod define;
 mod expr;
 mod linear;
@@ -1260,11 +1256,10 @@ impl Lia {
 			return Ok(found);
 		}
 
-		// The unit cube test and local search spare the automata, but their
-		// models may be longer than a length limit allows.
+		// Local search spares the automata, but its models may be longer than a
+		// length limit allows.
 		if !options.is_length_limited() {
-			let found = cube::model(&self.nodes, query)
-				.or_else(|| walk::model(&self.nodes, query, &mut self.walk_budget));
+			let found = walk::model(&self.nodes, query, &mut self.walk_budget);
 
 			if let Some(values) = found {
 				return Ok(Some(widened(values)));

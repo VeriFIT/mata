@@ -147,14 +147,6 @@ impl Simplex {
 		defined.expect("i128 coefficients fit i128")
 	}
 
-	/// The value of `col`, within the bounds after a feasible search.
-	pub(crate) fn value(&self, col: Col) -> Ratio<i128> {
-		match &self.tableau {
-			Width::Narrow(tableau, _) => widen(tableau.value(col)),
-			Width::Wide(tableau) => tableau.value(col),
-		}
-	}
-
 	/// Opens a level of bounds.
 	pub(crate) fn push(&mut self) {
 		match &mut self.tableau {
@@ -362,10 +354,6 @@ impl<T: Int> Tableau<T> {
 		self.rows.push(Row { basic, terms });
 
 		Ok(basic)
-	}
-
-	fn value(&self, col: Col) -> Ratio<T> {
-		self.columns[col].value
 	}
 
 	fn push(&mut self) {
@@ -750,6 +738,15 @@ mod tests {
 
 	use super::*;
 
+	impl Simplex {
+		fn value(&self, col: Col) -> Ratio<i128> {
+			match &self.tableau {
+				Width::Narrow(tableau, _) => widen(tableau.columns[col].value),
+				Width::Wide(tableau) => tableau.columns[col].value,
+			}
+		}
+	}
+
 	#[test]
 	fn feasible_and_infeasible() -> Result<(), GaveUp> {
 		let mut simplex = Simplex::default();
@@ -914,7 +911,7 @@ mod tests {
 				}
 
 				for &col in &cols {
-					assert_eq!(simplex.value(col), wide.value(col));
+					assert_eq!(simplex.value(col), wide.columns[col].value);
 				}
 			}
 		}

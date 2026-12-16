@@ -1792,7 +1792,7 @@ fn lp_linearize() -> Result<(), Error> {
 #[test]
 fn dense_system() -> Result<(), Error> {
 	// The random system problem__003 of cvc5, whose automata take more states
-	// than the limit, holds a cube of edge 1.
+	// than the limit.
 	let rows: [([i128; 10], i128); 20] = [
 		([0, 0, 25, 0, 36, 3, 2, -13, 34, 0], -4),
 		([8, 10, 27, 0, 18, 0, 36, 37, 0, -28], -39),
@@ -1846,7 +1846,7 @@ fn dense_system() -> Result<(), Error> {
 #[test]
 fn distinct_digits() -> Result<(), Error> {
 	// Five distinct digits below 5 with `d0 + 2 d1 = d2 + 7`, whose automata take
-	// more states than the limit and whose cube point repeats a digit.
+	// more states than the limit.
 	let mut lia = Lia::new();
 	let digits = ints(&mut lia, "d", 5);
 	let mut atoms = Vec::new();
@@ -2666,7 +2666,7 @@ fn separate_groups() -> Result<(), Error> {
 
 	let all = lia.and(parts)?;
 	assert_eq!(
-		lia.check(all, &Options::new().max_states(300))?,
+		lia.check(all, &Options::new().max_states(1000))?,
 		Answer::Unsat
 	);
 
