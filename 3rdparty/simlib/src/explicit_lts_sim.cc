@@ -119,7 +119,7 @@ struct Block
 			return static_cast<Block*>(ptr) + count;
 		}
 
-		void commit(Block* block)
+		void commit(const Block* block)
 		{
 			auto& count = this->chunks_.back().second;
 			assert(block == static_cast<Block*>(this->chunks_.back().first) + count);
