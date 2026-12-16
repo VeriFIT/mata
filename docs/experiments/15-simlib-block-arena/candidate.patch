@@ -1,0 +1,115 @@
+3rdparty/simlib/src/explicit_lts_sim.cc --- 1/9 --- C++
+ 87  87 
+ 88  88 struct Block
+ 89  89 {
+ ..  90     // Arena chunk holding several Blocks; freed only with the engine, since blocks are never
+ ..  91     // destroyed while the simulation runs.
+ ..  92     struct Arena
+ ..  93     {
+ ..  94         std::vector<std::pair<void*, size_t>> chunks_;
+ ..  95 
+ ..  96         ~Arena()
+ ..  97         {
+ ..  98             for (auto& [ptr, count] : this->chunks_) {
+ ..  99                 Block* blocks = static_cast<Block*>(ptr);
+ .. 100                 for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
+ .. 101                 ::operator delete(ptr);
+ .. 102             }
+ .. 103         }
+ .. 104 
+ .. 105         Block* allocate()
+ .. 106         {
+ .. 107             if (this->chunks_.empty() || this->chunks_.back().second == BLOCKS_PER_CHUNK) {
+ .. 108                 void* ptr = ::operator new(BLOCKS_PER_CHUNK * sizeof(Block));
+ .. 109                 this->chunks_.emplace_back(ptr, 0);
+ .. 110             }
+ .. 111             auto& [ptr, count] = this->chunks_.back();
+ .. 112             Block* block = static_cast<Block*>(ptr) + count;
+ .. 113             ++count;
+ .. 114             return block;
+ .. 115         }
+ .. 116     };
+ .. 117 
+ .. 118     static constexpr size_t BLOCKS_PER_CHUNK = 1024;
+ 90 119     size_t index_;
+ 91 120     StateListElem* states_;
+ 92 121     size_t size_;
+
+3rdparty/simlib/src/explicit_lts_sim.cc --- 2/9 --- C++
+289 318         }
+290 319 
+291 320         this->partition_.push_back(
+292 321             new (this->block_arena_.allocate()) Block(
+293 322                 this->lts_,
+294 323                 blockIndex,
+295 324                 list,
+
+3rdparty/simlib/src/explicit_lts_sim.cc --- 3/9 --- C++
+395 424     template <class T>
+396 425     void fast_split(const T& remove)
+397 426     {
+398 427         std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
+... 428         modifiedBlocks.clear();
+399 429         this->internal_split(modifiedBlocks, remove);
+400 430 
+401 431         for (auto& block : modifiedBlocks)
+
+3rdparty/simlib/src/explicit_lts_sim.cc --- 4/9 --- C++
+409 439                 continue;
+410 440             }
+411 441 
+412 442             auto newBlock = new (this->block_arena_.allocate()) Block(
+413 443                 this->lts_, *block, p.first, p.second, this->partition_.size()
+414 444             );
+415 445 
+
+3rdparty/simlib/src/explicit_lts_sim.cc --- 5/9 --- C++
+424 454         std::vector<size_t>&   removedBlocks,
+425 455         const T&               remove)
+426 456     {
+427 457         std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
+... 458         modifiedBlocks.clear();
+428 459         this->internal_split(modifiedBlocks, remove);
+429 460 
+430 461         for (auto& block : modifiedBlocks)
+
+3rdparty/simlib/src/explicit_lts_sim.cc --- 6/9 --- C++
+441 472                 continue;
+442 473             }
+443 474 
+444 475             auto newBlock = new (this->block_arena_.allocate()) Block(
+445 476                 this->lts_, *block, p.first, p.second, this->partition_.size()
+446 477             );
+447 478 
+
+3rdparty/simlib/src/explicit_lts_sim.cc --- 7/9 --- C++
+673 704     SharedCounter::Allocator counter_allocator_;
+674 705 
+675 706     std::vector<Block*> partition_;
+... 707     Block::Arena block_arena_;
+676 708     SplittingRelation relation_;
+677 709 
+678 710     std::vector<StateListElem> index_;
+
+3rdparty/simlib/src/explicit_lts_sim.cc --- 8/9 --- C++
+688 720     std::vector<bool> remove_mask_;
+689 721     std::vector<Block*> pre_list_;
+690 722     std::vector<size_t> removed_blocks_;
+... 723     std::vector<Block*> modified_blocks_;
+691 724 
+692 725     static size_t get_row_size(size_t states)
+693 726     {
+
+3rdparty/simlib/src/explicit_lts_sim.cc --- 9/9 --- C++
+724                                      757 
+725     ~SimulationEngine()              758     ~SimulationEngine()
+726     {                                759     {
+727         for (auto& block : this->pa  760         // Blocks live in block_are
+... rtition_)                            ... na_, which destroys them.
+728         {                            ... 
+729             delete block;            ... 
+730         }                            ... 
+731     }                                761     }
+732                                      762 
+733     void init(                       763     void init(
+
