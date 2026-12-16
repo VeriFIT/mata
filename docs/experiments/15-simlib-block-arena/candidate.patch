@@ -1,7 +1,7 @@
 From ec3c879ee56df5087099d1644409eec9094cd454 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
 Date: Wed, 16 Dec 2026 07:11:25 +0100
-Subject: [PATCH 1/3] core: +perf Pool simlib Block allocations and reuse split
+Subject: [PATCH 1/4] core: +perf Pool simlib Block allocations and reuse split
  scratch
 
 SimulationEngine created a new Block per split (190k on graphemic) and
@@ -140,7 +140,7 @@ index 94a351ce5..ceac7504a 100644
 From 98f74c5615943b3882def5e5e300991cc20db7e9 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
 Date: Wed, 16 Dec 2026 08:12:26 +0100
-Subject: [PATCH 2/3] core: +fix Exception-safe simlib Block arena; make EXP-15
+Subject: [PATCH 2/4] core: +fix Exception-safe simlib Block arena; make EXP-15
  record reproducible
 
 Review on #1263: Arena::allocate() recorded a slot before the Block constructor ran, so a throwing member allocation double-destroyed it in ~Arena(); also the raw chunk could leak if vector growth threw. The arena now returns a raw slot and records it only after construction succeeds (Arena::commit), and releases the chunk when registration throws.
@@ -252,7 +252,7 @@ index ceac7504a..d4c73a8a0 100644
 From 5f61febdf9d9e1e23fe42a246b5487b02bd00878 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
 Date: Wed, 16 Dec 2026 08:24:07 +0100
-Subject: [PATCH 3/3] core: +fix Make Arena::commit take the block as const
+Subject: [PATCH 3/4] core: +fix Make Arena::commit take the block as const
 
 cppcheck constParameterPointer on the commit() parameter; the address check does not need mutability. Removes the one new Codacy finding introduced by the arena patch; no new cppcheck findings remain against the base.
 
@@ -274,6 +274,48 @@ index d4c73a8a0..248a0a79b 100644
  		{
  			auto& count = this->chunks_.back().second;
  			assert(block == static_cast<Block*>(this->chunks_.back().first) + count);
+-- 
+2.56.1
+
+
+From 6077fc62b78401d631682557b784e244aec464cd Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Wed, 16 Dec 2026 08:46:24 +0100
+Subject: [PATCH 4/4] core: +fix Quiet clang-tidy and cppcheck on the Block
+ arena
+
+clang-tidy flagged the Arena destructor without copy/move members (special-member-functions) and a static_cast where auto suffices; declare Arena non-copyable and use auto in the chunk teardown. commit() takes the block as const (cppcheck constParameterPointer). candidate.patch regenerated to cover the full arena change, including the exception-safety fixes.
+
+No new cppcheck or clang-tidy findings remain against the base. Release tests pass (912 cases, 908 passed, 4 skipped, 6,390,891 assertions).
+
+Part of #803.
+---
+ 3rdparty/simlib/src/explicit_lts_sim.cc | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/3rdparty/simlib/src/explicit_lts_sim.cc b/3rdparty/simlib/src/explicit_lts_sim.cc
+index 248a0a79b..422617d3e 100644
+--- a/3rdparty/simlib/src/explicit_lts_sim.cc
++++ b/3rdparty/simlib/src/explicit_lts_sim.cc
+@@ -93,10 +93,17 @@ struct Block
+ 	{
+ 		std::vector<std::pair<void*, size_t>> chunks_;
+ 
++		Arena() = default;
++
++		Arena(const Arena&) = delete;
++		Arena& operator=(const Arena&) = delete;
++		Arena(Arena&&) = delete;
++		Arena& operator=(Arena&&) = delete;
++
+ 		~Arena()
+ 		{
+ 			for (auto& [ptr, count] : this->chunks_) {
+-				Block* blocks = static_cast<Block*>(ptr);
++				auto* blocks = static_cast<Block*>(ptr);
+ 				for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
+ 				::operator delete(ptr);
+ 			}
 -- 
 2.56.1
 
