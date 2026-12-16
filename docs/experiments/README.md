@@ -26,6 +26,7 @@ Before starting a performance or design change, check here whether it has been t
 | [EXP-13][exp-13]                        | Counting-sort reverted edges by symbol              | rejected |
 | [EXP-14][exp-14]                        | Fast post-synchronization keying                    | rejected |
 | [EXP-15][exp-15]                        | Arena for simlib Block allocations                  | accepted |
+| [EXP-16][exp-16]                        | Byte masks in the simulation engine                 | accepted |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -40,6 +41,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-13]: 13-revert-counting-sort/README.md
 [exp-14]: 14-fast-compose-post-sync-key/README.md
 [exp-15]: 15-simlib-block-arena/README.md
+[exp-16]: 16-simlib-byte-masks/README.md
 
 ## Adding a record
 
