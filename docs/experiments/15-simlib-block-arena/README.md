@@ -35,7 +35,11 @@ pair is pure allocator traffic.
 
 - `Block::Arena`: chunks of 1024 raw `Block` slots; blocks are
   placement-new'd from the chunk the engine owns and destroyed by
-  `~Arena`; the engine destructor no longer walks `partition_`.
+  `~Arena`; the engine destructor no longer walks `partition_`. After
+  review, `Arena::allocate()` returns a raw slot and `Arena::commit()`
+  records it only after the `Block` constructor succeeds, so a throwing
+  member allocation cannot lead to double destruction; the chunk is
+  released if registration into `chunks_` throws.
 - `split()`/`fast_split()` reuse the engine-level scratch
   `modified_blocks_` instead of allocating a vector per call.
 
