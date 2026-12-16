@@ -364,7 +364,7 @@ protected:
 
 	/// Grow `mask` to `size`, never shrink it: a mask reused across the calls of one simulation is
 	///  allocated once and only grows, as the partition it indexes only ever appends blocks.
-	static void ensure_mask_size(std::vector<bool>& mask, size_t size)
+	static void ensure_mask_size(std::vector<char>& mask, size_t size)
 	{
 		if (mask.size() < size)
 		{
@@ -377,7 +377,7 @@ protected:
 		T&               pre,
 		StateListElem*   states,
 		size_t           label,
-		std::vector<bool>& blockMask) const
+		std::vector<char>& blockMask) const
 	{
 		ensure_mask_size(blockMask, this->partition_.size());
 
@@ -410,7 +410,7 @@ protected:
 	template <class T1, class T2>
 	void internal_split(T1& modifiedBlocks, const T2& remove)
 	{
-		std::vector<bool>& blockMask = this->internal_split_mask_;
+		std::vector<char>& blockMask = this->internal_split_mask_;
 		ensure_mask_size(blockMask, this->partition_.size());
 
 		for (auto& q : remove)
@@ -470,7 +470,7 @@ protected:
 
 	template <class T>
 	void split(
-		std::vector<bool>&     removeMask,
+		std::vector<char>&     removeMask,
 		std::vector<size_t>&   removedBlocks,
 		const T&               remove)
 	{
@@ -571,7 +571,7 @@ protected:
 		assert(remove);
 
 		std::vector<Block*>& preList = this->pre_list_;
-		std::vector<bool>& removeMask = this->remove_mask_;
+		std::vector<char>& removeMask = this->remove_mask_;
 		std::vector<size_t>& removedBlocks = this->removed_blocks_;
 		preList.clear();
 		removedBlocks.clear();
@@ -618,7 +618,7 @@ protected:
 		if (columnsSize < rowsSize)
 		{
 			// build_pre() marked exactly the blocks of preList; split() appended blocks after that.
-			std::vector<bool>& preMask = this->build_pre_mask_;
+			std::vector<char>& preMask = this->build_pre_mask_;
 			ensure_mask_size(preMask, this->partition_.size());
 
 			for (auto& b2 : removedBlocks)
@@ -735,9 +735,9 @@ private:
 	// Scratch buffers reused across the calls of one simulation: a call allocates nothing and clears
 	//  only the entries it set, instead of zeroing a vector the size of the automaton or of the
 	//  partition per removal.
-	std::vector<bool> build_pre_mask_;
-	std::vector<bool> internal_split_mask_;
-	std::vector<bool> remove_mask_;
+	std::vector<char> build_pre_mask_;
+	std::vector<char> internal_split_mask_;
+	std::vector<char> remove_mask_;
 	std::vector<Block*> pre_list_;
 	std::vector<size_t> removed_blocks_;
 	std::vector<Block*> modified_blocks_;
