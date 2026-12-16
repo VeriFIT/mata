@@ -11,9 +11,10 @@
 //!
 //! The search starts over at 0 when no move is left, as values that grew past
 //! 128 bits leave none, and after a run of evaluated nodes that doubles with
-//! each such restart. It gives up when it has evaluated a budget of nodes. One
-//! budget serves all the queries of a check, so a formula that the search does
-//! not suit costs one failed search.
+//! each such restart. It gives up when it has evaluated a budget of nodes, or
+//! at once if a conjunct without atoms and Bools is false, since no move
+//! changes it. One budget serves all the queries of a check, so a formula that
+//! the search does not suit costs one failed search.
 
 use std::mem;
 
@@ -49,6 +50,16 @@ pub(crate) fn model(
 	}
 
 	let mut search = Search::new(nodes, query);
+
+	let constant_false = search
+		.conjuncts
+		.iter()
+		.any(|conjunct| !conjunct.holds && conjunct.leaves.is_empty());
+
+	if constant_false {
+		return None;
+	}
+
 	let found = search.run(*budget);
 	*budget = budget.saturating_sub(search.spent);
 
@@ -388,6 +399,7 @@ fn shift<T: PrimInt + Integer + Euclid>(a: T, d: T, m: T) -> Option<T> {
 mod tests {
 	use super::*;
 	use crate::lia::atom::Normal;
+	use crate::lia::expr::at_most;
 	use crate::lia::linear::Linear;
 	use crate::{Logic, Padding};
 
@@ -433,5 +445,18 @@ mod tests {
 
 		let found: Vec<(Var, i128)> = moves.iter().map(|step| (step.var, step.value)).collect();
 		assert_eq!(found, [(y, -2)]);
+	}
+
+	#[test]
+	fn false_conjunct() {
+		let mut logic = Logic::new(Padding::Sign);
+		let x = logic.var("x");
+		let mut nodes = Nodes::default();
+		let below = at_most(&mut nodes, &[(x, 1)], -1);
+		let never = nodes.constant(false);
+		let mut budget = BUDGET;
+
+		assert_eq!(model(&nodes, &[below, never], &mut budget), None);
+		assert_eq!(budget, BUDGET);
 	}
 }
