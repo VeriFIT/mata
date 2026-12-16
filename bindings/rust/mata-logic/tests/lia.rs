@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::io::Write;
+use std::ops::{Add, Mul};
 use std::process::{Command, Stdio};
 
 use itertools::{Itertools, iproduct, izip};
@@ -1869,6 +1870,84 @@ fn distinct_digits() -> Result<(), Error> {
 	assert!(values.iter().all(|value| (0..5).contains(value)), "{found}");
 	assert!(values.iter().all_unique(), "{found}");
 	assert_eq!(values[0] + 2 * values[1] - values[2], 7, "{found}");
+
+	Ok(())
+}
+
+/// The letters of `wash + your = hands`.
+const LETTERS: &str = "washyournd";
+
+/// `text` read as a decimal number whose digits are the `digits` of its letters.
+fn number<T>(text: &str, digits: &[T]) -> T
+where
+	T: Clone + From<i128> + Mul<i128, Output = T> + Add<Output = T>,
+{
+	text.chars().fold(T::from(0), |sum, letter| {
+		let index = LETTERS.find(letter).expect("a letter of the puzzle");
+		sum * 10 + digits[index].clone()
+	})
+}
+
+/// `wash + your = hands` in distinct decimal digits, each letter at most its
+/// entry of `high`, with the letters in the order of [`LETTERS`].
+fn hands(lia: &mut Lia, high: [i128; 10]) -> Result<(Vec<IntVar>, Expr), Error> {
+	let letters: Vec<IntVar> = LETTERS
+		.chars()
+		.map(|letter| lia.int(letter.to_string()))
+		.collect();
+
+	let terms: Vec<IntTerm> = letters.iter().map(|&x| IntTerm::from(x)).collect();
+	let mut atoms = Vec::new();
+
+	for (&x, &top) in letters.iter().zip(&high) {
+		atoms.push(lia.compare(x, Cmp::Ge, 0)?);
+		atoms.push(lia.compare(x, Cmp::Le, top)?);
+	}
+
+	for [&x, &y] in letters.iter().array_combinations() {
+		atoms.push(lia.compare(x - y, Cmp::Ne, 0)?);
+	}
+
+	let sum = number("wash", &terms) + number("your", &terms);
+	atoms.push(lia.compare(sum, Cmp::Eq, number("hands", &terms))?);
+
+	let all = lia.and(atoms)?;
+
+	Ok((letters, all))
+}
+
+#[test]
+fn hands_sum() -> Result<(), Error> {
+	// `wash + your = hands` has 12 solutions in distinct digits. Sat within the
+	// state limit 1.
+	let mut lia = Lia::new();
+	let (letters, all) = hands(&mut lia, [9; 10])?;
+	let found = model(lia.check(all, &Options::new().max_states(1))?);
+	let digits: Vec<i128> = letters.iter().map(|&x| int(&found, x)).collect();
+
+	assert!(
+		digits.iter().all(|digit| (0..=9).contains(digit)),
+		"{found}"
+	);
+	assert!(digits.iter().all_unique(), "{found}");
+	assert_eq!(
+		number("wash", &digits) + number("your", &digits),
+		number("hands", &digits),
+		"{found}"
+	);
+
+	Ok(())
+}
+
+#[test]
+fn hands_small_digits() -> Result<(), Error> {
+	// With w, o and u at most 2, `wash + your = hands` has no solution in
+	// distinct digits. Unsat within this state limit.
+	let mut lia = Lia::new();
+	let (_, all) = hands(&mut lia, [2, 9, 9, 9, 9, 2, 2, 9, 9, 9])?;
+	let answer = lia.check(all, &Options::new().max_states(1_000_000))?;
+
+	assert_eq!(answer, Answer::Unsat);
 
 	Ok(())
 }

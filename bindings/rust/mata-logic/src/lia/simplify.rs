@@ -11,7 +11,10 @@
 //!   becomes that constant.
 //! - Unit. `x + t = 0` or `-x + t = 0`, x bound, replaces x by `-t` or `t`;
 //!   skipped on capture (a quantifier in the other conjuncts binds x or a
-//!   variable of t), on overflow, or if an atom gets too wide.
+//!   variable of t), on overflow, if an atom gets too wide, or, when only
+//!   [light](Units::Light) ones are solved, if the conjuncts it rewrites get
+//!   more heavy atoms. The automata of the equation and the light atoms are
+//!   far smaller than those of the heavy atoms.
 //! - Divisibility. `k_1*b_1 + ... + k_n*b_n + t REL 0` with no other conjunct
 //!   reading the bound `b_j`, `g = gcd(k_1, ..., k_n)`, becomes `t = 0 (mod g)`
 //!   for `=`, `t = 0 (mod gcd(g, m))` for a congruence modulo m, and true
@@ -101,6 +104,15 @@ enum Change {
 	Solved(Recipe),
 }
 
+/// Which unit equations the rules solve.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Units {
+	/// Every one.
+	All,
+	/// Those whose solution gives the conjuncts it rewrites no more heavy atoms.
+	Light,
+}
+
 /// A block `exists vars. conjuncts` under rewriting.
 #[derive(Clone)]
 struct Block {
@@ -137,6 +149,7 @@ struct Rewritten {
 /// Rewrites the blocks of formulas, each node once.
 struct Simplifier<'a> {
 	nodes: &'a mut Nodes,
+	units: Units,
 	done: FxHashMap<NodeId, NodeId>,
 	free: FxHashMap<NodeId, BTreeSet<Var>>,
 	/// The Bool occurrences of the nodes seen so far.
@@ -153,10 +166,19 @@ pub(crate) fn formula(nodes: &mut Nodes, root: NodeId) -> NodeId {
 	Simplifier::new(nodes).node(root)
 }
 
-/// The top block over `vars` and `conjuncts` after the rules, `conjuncts` itself
-/// if nothing changed.
-pub(crate) fn top(nodes: &mut Nodes, conjuncts: &[NodeId], vars: &[Var]) -> Simplified {
-	let mut simplifier = Simplifier::new(nodes);
+/// The top block over `vars` and `conjuncts` after the rules, which solve
+/// `units`, or `conjuncts` itself if nothing changed.
+pub(crate) fn top(
+	nodes: &mut Nodes,
+	conjuncts: &[NodeId],
+	vars: &[Var],
+	units: Units,
+) -> Simplified {
+	let mut simplifier = Simplifier {
+		units,
+		..Simplifier::new(nodes)
+	};
+
 	let rewritten: Vec<NodeId> = conjuncts.iter().map(|&id| simplifier.node(id)).collect();
 	let mut block = Block {
 		vars: vars.iter().copied().collect(),
@@ -388,6 +410,7 @@ impl<'a> Simplifier<'a> {
 	fn new(nodes: &'a mut Nodes) -> Simplifier<'a> {
 		Simplifier {
 			nodes,
+			units: Units::Light,
 			done: FxHashMap::default(),
 			free: FxHashMap::default(),
 			occurrences: FxHashMap::default(),
@@ -642,12 +665,23 @@ impl<'a> Simplifier<'a> {
 
 		let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
 		let mut done = FxHashMap::default();
+		let heavy = |nodes: &Nodes, id| matches!(&nodes[id], Node::Atom(atom) if atom.is_heavy());
+		let mut before = 0;
+		let mut after = 0;
 
 		let conjuncts = self.rewritten(block, Some(index), var, &captured, |nodes, conjunct| {
-			nodes.substitute(conjunct, var, &term, 1, &mut done)
-		});
+			let rewritten = nodes.substitute(conjunct, var, &term, 1, &mut done)?;
+			before += usize::from(heavy(nodes, conjunct));
+			after += usize::from(heavy(nodes, rewritten));
 
-		block.conjuncts = conjuncts?;
+			Some(rewritten)
+		})?;
+
+		if self.units == Units::Light && after > before {
+			return None;
+		}
+
+		block.conjuncts = conjuncts;
 		block.vars.remove(&var);
 
 		Some(Recipe::Term { var, term })
@@ -1095,7 +1129,7 @@ mod tests {
 		conjuncts.extend([low, high, either]);
 
 		let vars: Vec<Var> = xs.iter().copied().chain([z]).collect();
-		let simplified = top(&mut nodes, &conjuncts, &vars);
+		let simplified = top(&mut nodes, &conjuncts, &vars, Units::Light);
 		let read: BTreeSet<Var> = simplified
 			.conjuncts
 			.iter()

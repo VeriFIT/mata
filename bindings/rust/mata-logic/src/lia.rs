@@ -117,15 +117,16 @@
 //! ```
 //!
 //! - Elimination, on the top block and every inner one, by unit equations
-//!   (`x + t = 0`), divisibility (Bezout), on inner existentials the
-//!   congruences that equations imply on the free variables, crossing bounds,
-//!   Fourier-Motzkin where exact, series reduction, the infinite test point,
-//!   each atom conjunct assumed in the others, intervals, bounds by an exact
-//!   simplex over the inequalities and equations among the conjuncts,
-//!   implication between conjuncts, Bool literals and definitions (`b`,
-//!   `not b`, `b <=> f`), Bools of one polarity. Inner blocks also lose the
-//!   disjuncts that all their conjuncts share and their Ints to test points if
-//!   all of them go, and are miniscoped and shared up to renaming.
+//!   (`x + t = 0`) unless one turns light atoms heavy, divisibility (Bezout), on
+//!   inner existentials the congruences that equations imply on the free
+//!   variables, crossing bounds, Fourier-Motzkin where exact, series reduction,
+//!   the infinite test point, each atom conjunct assumed in the others,
+//!   intervals, bounds by an exact simplex over the inequalities and equations
+//!   among the conjuncts, implication between conjuncts, Bool literals and
+//!   definitions (`b`, `not b`, `b <=> f`), Bools of one polarity. Inner blocks
+//!   also lose the disjuncts that all their conjuncts share and their Ints to
+//!   test points if all of them go, and are miniscoped and shared up to
+//!   renaming.
 //! - A quantified disjunction is split so that its operands are queried apart,
 //!   each on its own variables, not as one union over all of them.
 //! - `c` is false at `m` by evaluation, else by a query of `c` with `m`
@@ -147,9 +148,10 @@
 //!   it is false, the instance of the block is `false`.
 //! - Local search with critical moves (Cai et al., CAV 2022) moves one variable
 //!   at a time so that an atom or Bool of a false conjunct flips, and returns
-//!   the point once every conjunct holds. All the searches of a check share one
-//!   budget of evaluated nodes. It is skipped under a
-//!   [length limit](Options::max_length).
+//!   the point once every conjunct holds. It runs with every unit equation
+//!   solved, which helps it where the automata do better with the equation.
+//!   All the searches of a check share one budget of evaluated nodes. It is
+//!   skipped under a [length limit](Options::max_length).
 //! - A query searches a [shortest](mata_lazy::Options::shortest) witness, so
 //!   the fewest bits, with no [antichain](mata_lazy::Options::antichain) and its
 //!   own [plan](mata_lazy::Options::plan), the
@@ -200,7 +202,7 @@ use self::atom::{Modulus, Relation};
 use self::build::{Builder, Props, Top};
 use self::define::{Divisions, Part};
 use self::expr::{Node, NodeId, Nodes, Quantifier};
-use self::simplify::Simplified;
+use self::simplify::{Simplified, Units};
 use crate::{Error, Logic, MAX_DEPTH, Model, Options, Padding, Prop, Var};
 
 /// The most Bools that condition Int atoms in a query for the search to split
@@ -954,7 +956,8 @@ impl Lia {
 		query.extend(symmetry::chains(&mut self.nodes, conjuncts, vars));
 
 		let (mut values, recipes) = loop {
-			let Simplified { conjuncts, recipes } = simplify::top(&mut self.nodes, &query, vars);
+			let Simplified { conjuncts, recipes } =
+				simplify::top(&mut self.nodes, &query, vars, Units::Light);
 
 			// The rules and flattening can deepen the assertion.
 			let assertion = self.nodes.and(conjuncts.iter().copied());
@@ -1258,12 +1261,10 @@ impl Lia {
 
 		// Local search spares the automata, but its models may be longer than a
 		// length limit allows.
-		if !options.is_length_limited() {
-			let found = walk::model(&self.nodes, query, &mut self.walk_budget);
-
-			if let Some(values) = found {
-				return Ok(Some(widened(values)));
-			}
+		if !options.is_length_limited()
+			&& let Some(values) = self.walk(query)?
+		{
+			return Ok(Some(values));
 		}
 
 		let Some(model) = self.query(query, options)? else {
@@ -1285,6 +1286,54 @@ impl Lia {
 				(var, value)
 			})
 			.collect();
+
+		Ok(Some(values))
+	}
+
+	/// A model of the quantifier-free `query` by local search, if it finds one.
+	/// The search runs on `query` with every unit equation solved, which
+	/// helps it, and the eliminated variables are put back afterwards.
+	///
+	/// # Errors
+	///
+	/// [`WrongModel`](Error::WrongModel) if the values put back do not satisfy
+	/// `query`, which is a bug.
+	fn walk(&mut self, query: &[NodeId]) -> Result<Option<FxHashMap<Var, BigInt>>, Error> {
+		let has_unit = query.iter().any(|&id| {
+			matches!(&self.nodes[id], Node::Atom(atom) if atom.relation() == Relation::Eq
+				&& atom.terms().any(|(_, coefficient)| coefficient.unsigned_abs() == 1))
+		});
+
+		if !has_unit {
+			let found = walk::model(&self.nodes, query, &mut self.walk_budget);
+			return Ok(found.map(widened));
+		}
+
+		let vars: Vec<Var> = query
+			.iter()
+			.flat_map(|&id| self.nodes.free_vars_of(id))
+			.sorted_unstable()
+			.dedup()
+			.collect();
+
+		let Simplified { conjuncts, recipes } =
+			simplify::top(&mut self.nodes, query, &vars, Units::All);
+
+		let Some(found) = walk::model(&self.nodes, &conjuncts, &mut self.walk_budget) else {
+			return Ok(None);
+		};
+
+		let mut values: FxHashMap<Var, BigInt> =
+			vars.iter().map(|&var| (var, BigInt::zero())).collect();
+
+		values.extend(widened(found));
+		simplify::reconstruct(&self.nodes, &recipes, &mut values)?;
+
+		let all = self.nodes.and(query.iter().copied());
+
+		if self.nodes.eval_at(all, &values) != Some(true) {
+			return Err(Error::WrongModel);
+		}
 
 		Ok(Some(values))
 	}
