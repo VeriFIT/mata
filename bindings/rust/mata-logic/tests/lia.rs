@@ -48,7 +48,7 @@ fn payable(lia: &mut Lia, n: IntVar) -> Result<Expr, Error> {
 	lia.exists([a, b], body)
 }
 
-/// `forall n. n >= from => payable(n)`, with `n`.
+/// `n >= from => payable(n)`, with `n`.
 fn coins(lia: &mut Lia, from: i128) -> Result<(IntVar, Expr), Error> {
 	let n = lia.int("n");
 	let payable = payable(lia, n)?;
@@ -193,7 +193,7 @@ fn large_values() -> Result<(), Error> {
 		Some(-(1 << 120))
 	);
 
-	// z >= 2y >= 2^127 leaves 128 bits whether a rule or the search finds z.
+	// `z >= 2y >= 2^127` takes z past i128, with or without z even.
 	let y = lia.int("y");
 	let z = lia.int("z");
 	let half = lia.compare(x, Cmp::Ge, 1_i128 << 125)?;
@@ -254,7 +254,7 @@ fn doubling_chain() -> Result<(), Error> {
 
 #[test]
 fn huge_negative() -> Result<(), Error> {
-	// A query finds x below the least i128, which the block then has to read.
+	// x <= -2y - 2z <= -2^127 and x = 0 (mod 3) put x below the least i128.
 	let mut lia = Lia::new();
 	let [x, y, z, threes, fives] = ["x", "y", "z", "threes", "fives"].map(|name| lia.int(name));
 	let low_y = lia.compare(y, Cmp::Ge, 1_i128 << 125)?;
@@ -278,8 +278,7 @@ fn huge_negative() -> Result<(), Error> {
 
 #[test]
 fn large_recipes() -> Result<(), Error> {
-	// At the least y and z, the unit equation gives the sum and the other one a
-	// and b past 128 bits.
+	// With y and z from 2^125 on, `2y + 2z + 1` and `8y` are past i128.
 	let mut lia = Lia::new();
 	let [sum, y, z, a, b] = ["sum", "y", "z", "a", "b"].map(|name| lia.int(name));
 	let low_y = lia.compare(y, Cmp::Ge, 1_i128 << 125)?;
@@ -299,8 +298,7 @@ fn large_recipes() -> Result<(), Error> {
 
 #[test]
 fn far_limit() -> Result<(), Error> {
-	// x goes to infinity, where the disjunction first holds at 2^127, past 128
-	// bits, for y and z at their least.
+	// Either disjunct needs x >= 2^127, past i128.
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
 	let low_y = lia.compare(y, Cmp::Ge, 1_i128 << 125)?;
@@ -320,8 +318,9 @@ fn far_limit() -> Result<(), Error> {
 
 #[test]
 fn large_sums() -> Result<(), Error> {
-	// `4x - 5y` leaves 128 bits at the values of x and y, where it holds. The
-	// block fails for `x - y + 8` in 8 and 9.
+	// At x and y in [2^125, 2^125 + 1], 4x and 5y are past i128 and
+	// `4x - 5y <= 1` holds. So `x - y + 8` is a sum of threes and fives, 8 or 9,
+	// not 7.
 	let mut lia = Lia::new();
 	let [x, y, a, b] = ["x", "y", "a", "b"].map(|name| lia.int(name));
 	let atom = lia.compare(4 * x - 5 * y, Cmp::Le, 1)?;
@@ -344,7 +343,7 @@ fn large_sums() -> Result<(), Error> {
 	let [x, y] = [x, y].map(|var| found.get_i128(var).expect("a free variable"));
 	assert!(matches!(x - y, 0 | 1), "{found}");
 
-	// `2x + y` leaves 128 bits where the recipe of b reads it.
+	// With x and y from 2^126 - 1 on, `2x + y` is past i128 and b is false.
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
 	let b = lia.bool("b");
@@ -378,7 +377,7 @@ fn congruence_bounds() -> Result<(), Error> {
 	};
 
 	assert_eq!(defined_value(&mut lia, b)?, Some(true));
-	// Made after the congruence, c is the other side of its definition.
+	// A Bool made after the congruence gets the same value.
 	let c = lia.bool("c");
 	assert_eq!(defined_value(&mut lia, c)?, Some(true));
 
@@ -409,8 +408,8 @@ fn minimum_difference() -> Result<(), Error> {
 	Ok(())
 }
 
-/// `2x = 2^60 (mod 2^100 + 1)`, whose Bezout coefficient times the target
-/// overflows 128 bits, and random congruences whose variables a recipe solves.
+/// `2x = 2^60 (mod 2^100 + 1)`, solved by x = 2^59, and random congruences over
+/// 1 to 3 variables.
 #[test]
 fn congruence_witnesses() -> Result<(), Error> {
 	let mut lia = Lia::new();
@@ -467,7 +466,7 @@ fn congruence_witnesses() -> Result<(), Error> {
 
 #[test]
 fn equation_witnesses() -> Result<(), Error> {
-	// The Bezout coefficients times the right side overflow 128 bits.
+	// Both equations have models that fit i128.
 	let mut lia = Lia::new();
 	let [a, b, c] = ["a", "b", "c"].map(|name| lia.int(name));
 	let target = 1_i128 << 125;
@@ -513,8 +512,8 @@ fn errors() -> Result<(), Error> {
 	assert_eq!(lia.not(foreign), Err(Error::ForeignExpr));
 	assert_eq!(lia.check(foreign, &Options::new()), Err(Error::ForeignExpr));
 
-	// A long chain of equivalences nests too deep, a long conjunction is a
-	// balanced tree.
+	// 1100 nested equivalences are too deep, a conjunction of 1100 comparisons is
+	// not.
 	let atoms: Vec<Expr> = (0..1100)
 		.map(|bound| lia.compare(x, Cmp::Le, bound))
 		.collect::<Result<_, _>>()?;
@@ -545,7 +544,7 @@ fn closed_extremes() -> Result<(), Error> {
 
 #[test]
 fn compare_extremes() -> Result<(), Error> {
-	// Each difference of the sides, plus 1 for `<` and `>`, leaves i128.
+	// The sides of each comparison differ by at least 2^127 - 1.
 	let mut lia = Lia::new();
 	let x = lia.int("x");
 	let truth = lia.constant(true);
@@ -580,8 +579,7 @@ fn unknown() -> Result<(), Error> {
 		Answer::Unknown(Reason::StateLimit)
 	);
 
-	// Coefficients 2 and 3 and bounds on every variable leave the equation over
-	// 17 variables to the search.
+	// An equation over 17 variables is too wide.
 	let vars = ints(&mut lia, "x", 17);
 	let sum = vars
 		.iter()
@@ -608,7 +606,7 @@ fn unknown() -> Result<(), Error> {
 fn length_limit() -> Result<(), Error> {
 	let mut lia = Lia::new();
 	let x = lia.int("x");
-	// x >= 2^20, x = 1 (mod 3) and x even, which no rule removes, need 22 bits.
+	// x >= 2^20, x = 1 (mod 3) and x even need 22 bits.
 	let low = lia.compare(x, Cmp::Ge, 1_048_576)?;
 	let residue = lia.congruent(x, 1, 3)?;
 	let even = lia.congruent(x, 0, 2)?;
@@ -782,8 +780,8 @@ fn divisor_multiples() -> Result<(), Error> {
 
 #[test]
 fn multiples_overflow() -> Result<(), Error> {
-	// The definition of the quotient alone fits, with the remainder it reaches
-	// `2^126`, so `2q` keeps the quotient.
+	// `2 * ((2^126 - 3)x div 2) <= y`, whose coefficient 2^126 - 3 is just below
+	// the limit 2^126.
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
 	let factor = (1_i128 << 126) - 3;
@@ -853,8 +851,8 @@ fn divisions_under_quantifiers() -> Result<(), Error> {
 
 #[test]
 fn remainder_alone() -> Result<(), Error> {
-	// Both parts of `-x` by `2^125 + 1` fit their definition, but the remainder
-	// alone, which reads the coefficient of x modulo the divisor, does not.
+	// `-x mod (2^125 + 1) <= 5`, with the quotient of the same division made
+	// first.
 	let mut lia = Lia::new();
 	let x = lia.int("x");
 	let n = (1_i128 << 125) + 1;
@@ -865,7 +863,6 @@ fn remainder_alone() -> Result<(), Error> {
 	let value = found.get_i128(x).expect("x is free");
 	assert!((-value).rem_euclid(n) <= 5, "{found}");
 
-	// The rewrite of `n*q` leaves only the remainder read.
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
 	let n = 1_i128 << 125;
 	let quotient = lia.div_euclid(-x - y, n)?;
@@ -878,7 +875,7 @@ fn remainder_alone() -> Result<(), Error> {
 }
 
 /// `not (b mod 968 <= b mod 53 and a mod 533 = a - b) and not (b div 432 <= a div
-/// 492 and 0 < b mod 554)`, from yices2 issue 410.
+/// 492 and 0 < b mod 554)`.
 fn hidden_parts(lia: &mut Lia, a: IntVar, b: IntVar) -> Result<Expr, Error> {
 	let low = lia.rem_euclid(b, -968)?;
 	let high = lia.rem_euclid(b, 53)?;
@@ -945,7 +942,8 @@ fn one_column_models() -> Result<(), Error> {
 	Ok(())
 }
 
-/// `forall x1..x5. exists y. ...`, mixEx4 of the z3 regressions.
+/// `forall x1..x5. exists y.` five comparisons of the `x_i`, y and their
+/// quotients by 2, 3 and 4.
 fn mix_ex4(lia: &mut Lia) -> Result<Expr, Error> {
 	let [x1, x2, x3, x4, x5] = ["x1", "x2", "x3", "x4", "x5"].map(|name| lia.int(name));
 	let y = lia.int("y");
@@ -995,7 +993,7 @@ fn zero_instances() -> Result<(), Error> {
 	let forced = lia.and([set, every])?;
 	assert_eq!(lia.check(forced, &options)?, Answer::Unsat);
 
-	// The flag is free in this block, and x = 0 refutes both of its values.
+	// The flag is free in the forall, and x = 0 refutes both of its values.
 	let other = lia.bool("other");
 	let other_set = lia.holds(other);
 	let one = lia.or([set, other_set])?;
@@ -1006,7 +1004,8 @@ fn zero_instances() -> Result<(), Error> {
 	let either = lia.and([one, every])?;
 	assert_eq!(lia.check(either, &Options::new())?, Answer::Unsat);
 
-	// A valid block whose instance at 0 holds.
+	// `forall x. exists y. y div 4 = x div 2 and y = 0 (mod 3)` holds, as every
+	// four consecutive integers contain a multiple of 3.
 	let mut lia = Lia::new();
 	let x = lia.int("x");
 	let y = lia.int("y");
@@ -1243,8 +1242,7 @@ fn divisibility() -> Result<(), Error> {
 #[test]
 fn implied_congruences() -> Result<(), Error> {
 	// `forall u in 0..=3. exists y in -40..=40. a*u + b*y + z = 0 (mod m)`, with
-	// m = 0 for `=`, against enumeration. Three conjuncts read y, so Bezout keeps
-	// it.
+	// m = 0 for `=`, against enumeration.
 	for (a, b, m) in [
 		(4, 6, 0),
 		(6, 3, 0),
@@ -1282,7 +1280,9 @@ fn implied_congruences() -> Result<(), Error> {
 		}
 	}
 
-	// unprovable/simpleEq10 of Princess, false as 38 does not divide 16.
+	// `exists x3. forall x2. exists x1, x0.` over 3 equations and 8 disequations,
+	// false as `38x1 - 16x2 + .. = 0` has no x1 at some x2, since 38 does not
+	// divide 16.
 	let mut lia = Lia::new();
 	let [x0, x1, x2, x3] = ["x0", "x1", "x2", "x3"].map(|name| lia.int(name));
 	let c = ints(&mut lia, "c", 10);
@@ -1400,8 +1400,7 @@ fn bound_models() -> Result<(), Error> {
 
 #[test]
 fn bound_extremes() -> Result<(), Error> {
-	// At the values of y and z, `y + z - 2` is the least i128, which the bound
-	// of x reaches only after it leaves 128 bits.
+	// y, z <= 1 - 2^126 put `y + z - 2` at or below the least i128.
 	let bound = 1 - (1_i128 << 126);
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
@@ -1421,8 +1420,8 @@ fn bound_extremes() -> Result<(), Error> {
 		);
 	}
 
-	// The upper bound `y <= -g - g*x` of y leaves 128 bits at the value of x,
-	// where the lower bound gives y.
+	// `g*x + y <= -g` with y in [1, 2] and x = 5 (mod 14) needs x <= -9, where
+	// the bound `-g - g*x >= 8g` of y is past i128.
 	let g = (1_i128 << 126) - 2;
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
@@ -1473,15 +1472,14 @@ fn crossing_bounds() -> Result<(), Error> {
 
 #[test]
 fn infinite_test_point() -> Result<(), Error> {
-	// Each k is decided toward an infinity, so the atoms with the coefficient
-	// 2^16 are never built and this limit suffices.
+	// Each formula below is decided within this state limit.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let [x, y, z, k] = ["x", "y", "z", "k"].map(|name| lia.int(name));
 	let large = 65_536;
 
 	// `forall k. k >= 0 => k <= x and (2^16*k <= y or k = 0 (mod 3))` fails at
-	// every k beyond x, though the congruence has no limit.
+	// every k >= 0 above x.
 	let natural = lia.compare(k, Cmp::Ge, 0)?;
 	let below = lia.compare(k, Cmp::Le, x)?;
 	let scaled = lia.compare(large * k, Cmp::Le, y)?;
@@ -1507,7 +1505,8 @@ fn infinite_test_point() -> Result<(), Error> {
 	let equivalence = lia.iff(some, expected)?;
 	assert_eq!(lia.counterexample(equivalence, &options)?, Answer::Unsat);
 
-	// A free x that holds toward plus infinity gets a value far enough out.
+	// `(2^16*x > y or y + z = 3) and (x - z > 7 or 2y < z)` holds at every large
+	// enough x.
 	let over_y = lia.compare(large * x, Cmp::Gt, y)?;
 	let sum = lia.compare(y + z, Cmp::Eq, 3)?;
 	let left = lia.or([over_y, sum])?;
@@ -1556,8 +1555,8 @@ fn limit_blocks() -> Result<(), Error> {
 		Answer::Unsat
 	);
 
-	// Both sides of the ite hold toward plus infinity of the free x, but no
-	// recipe can evaluate its condition.
+	// `ite(forall k. psi, x > y, x > z)`, with the forall `y <= 2`, holds at
+	// every large enough x.
 	let over_y = lia.compare(x, Cmp::Gt, y)?;
 	let over_z = lia.compare(x, Cmp::Gt, z)?;
 	let choice = lia.ite(every, over_y, over_z)?;
@@ -1570,8 +1569,8 @@ fn limit_blocks() -> Result<(), Error> {
 
 #[test]
 fn limit_inner_binders() -> Result<(), Error> {
-	// `exists k. k > x and k <= 2`, with `k <= 2` written as a block over j, is
-	// `x < 2`. The atoms of the inner block read j, so they have no limit in k.
+	// `exists k. k > x and k <= 2`, with `k <= 2` written as a forall over j, is
+	// `x < 2`.
 	let mut lia = Lia::new();
 	let [x, k, j] = ["x", "k", "j"].map(|name| lia.int(name));
 	let nested = multiples_between(&mut lia, j, k, 5)?;
@@ -1590,8 +1589,8 @@ fn limit_inner_binders() -> Result<(), Error> {
 
 #[test]
 fn limit_extremes() -> Result<(), Error> {
-	// x goes to minus infinity, where `x <= -(2^126 - 1)` first holds at `-2^126`
-	// among the powers of two.
+	// `x <= 1 - 2^126 or x - z <= 1 - 2^126`, with constants just below the limit
+	// 2^126.
 	let mut lia = Lia::new();
 	let [x, z] = ["x", "z"].map(|name| lia.int(name));
 	let bound = 1 - (1_i128 << 126);
@@ -1612,8 +1611,7 @@ fn limit_extremes() -> Result<(), Error> {
 
 #[test]
 fn test_points() -> Result<(), Error> {
-	// Each block goes by test points, so the atoms with the coefficient 2^16 are
-	// never built and this limit suffices.
+	// Each formula below is decided within this state limit.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
@@ -1640,7 +1638,7 @@ fn test_points() -> Result<(), Error> {
 	let equivalence = lia.iff(some, multiple)?;
 	assert_eq!(lia.counterexample(equivalence, &options)?, Answer::Unsat);
 
-	// `forall x. x < 2^16*y or x = z` fails toward plus infinity.
+	// `forall x. x < 2^16*y or x = z` fails at large x.
 	let under = lia.compare(x, Cmp::Lt, large * y)?;
 	let equal = lia.compare(x, Cmp::Eq, z)?;
 	let either = lia.or([under, equal])?;
@@ -1666,8 +1664,8 @@ fn test_points() -> Result<(), Error> {
 #[test]
 fn lp_decide() -> Result<(), Error> {
 	// `x - y - 5z <= 0` and `y + 5z <= -13` give `x <= -13`, though they bound
-	// no variable alone. So each branch is false and the atoms with the
-	// coefficient 65537 are never built, which this limit needs.
+	// no variable alone, so the branches with x >= -12 and x >= -5 are false.
+	// Each formula is decided within this state limit.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
@@ -1705,8 +1703,7 @@ fn lp_decide() -> Result<(), Error> {
 #[test]
 fn lp_refute() -> Result<(), Error> {
 	// `3x - 2y <= -1`, `3y - 2z <= -1` and `3z - 2x <= -1` sum to
-	// `x + y + z <= -3`, against `x + y + z >= 0`, so the heavy atom is never
-	// built.
+	// `x + y + z <= -3`, against `x + y + z >= 0`.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
@@ -1725,8 +1722,8 @@ fn lp_refute() -> Result<(), Error> {
 #[test]
 fn lp_fix() -> Result<(), Error> {
 	// `2a + 3b = 9` and `3a - 2b = 7` fix `a = 3` and `b = 1`, though neither
-	// has a coefficient 1. The disequation reads 17 variables, too many for an
-	// atom until the 10 fixed ones are gone.
+	// has a coefficient 1. The disequation is over all 17 variables, 10 of them
+	// fixed.
 	let mut lia = Lia::new();
 	let fixed = ints(&mut lia, "x", 10);
 	let bits = ints(&mut lia, "w", 7);
@@ -1767,8 +1764,8 @@ fn lp_fix() -> Result<(), Error> {
 #[test]
 fn lp_linearize() -> Result<(), Error> {
 	// `x <= z`, `z + 2y <= 10` and `x + 2y >= 0` put `x + 2y` in [0, 10],
-	// though they bound no variable alone. So a congruence of `x + 2y` modulo
-	// 299993 becomes an equation, and its residues are never built.
+	// though they bound no variable alone. So `x + 2y = 299990 (mod 299993)` is
+	// false and `x + 2y = 5 (mod 299993)` is `x + 2y = 5`.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
@@ -1791,8 +1788,8 @@ fn lp_linearize() -> Result<(), Error> {
 
 #[test]
 fn dense_system() -> Result<(), Error> {
-	// The random system problem__003 of cvc5, whose automata take more states
-	// than the limit.
+	// A dense system of 20 inequalities over 10 variables, sat within the state
+	// limit 1.
 	let rows: [([i128; 10], i128); 20] = [
 		([0, 0, 25, 0, 36, 3, 2, -13, 34, 0], -4),
 		([8, 10, 27, 0, 18, 0, 36, 37, 0, -28], -39),
@@ -1845,8 +1842,8 @@ fn dense_system() -> Result<(), Error> {
 
 #[test]
 fn distinct_digits() -> Result<(), Error> {
-	// Five distinct digits below 5 with `d0 + 2 d1 = d2 + 7`, whose automata take
-	// more states than the limit.
+	// Five distinct digits below 5 with `d0 + 2 d1 = d2 + 7`, sat within the
+	// state limit 1.
 	let mut lia = Lia::new();
 	let digits = ints(&mut lia, "d", 5);
 	let mut atoms = Vec::new();
@@ -1879,8 +1876,8 @@ fn distinct_digits() -> Result<(), Error> {
 #[test]
 fn windowed_atoms() -> Result<(), Error> {
 	// `65535x + 65536y + 65537z` is `65536(x + y + z) + z - x`, which misses
-	// `65536*10 + 32768` with x, y and z in [0, 7]. The carries of the equation
-	// without a window take more states than the limit.
+	// `65536*10 + 32768` with x, y and z in [0, 7]. Unsat within this state
+	// limit.
 	let options = Options::new().max_states(100);
 	let mut lia = Lia::new();
 	let vars = ["x", "y", "z"].map(|name| lia.int(name));
@@ -1937,9 +1934,8 @@ fn window_branches() -> Result<(), Error> {
 
 #[test]
 fn disjunction_split() -> Result<(), Error> {
-	// The search splits the disjunction and queries each block on its own
-	// variable, which keeps the queries within this limit. One query of the
-	// disjunction over all three variables passes it.
+	// `x <= 2 or y <= 1 or z <= 1`, each disjunct written as a forall, is false
+	// for x, y and z from 3 on, within this state limit.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let ints = ["x", "y", "z"].map(|name| lia.int(name));
@@ -1957,7 +1953,7 @@ fn disjunction_split() -> Result<(), Error> {
 	let all = lia.and(large.iter().copied().chain([any]))?;
 	assert_eq!(lia.check(all, &options)?, Answer::Unsat);
 
-	// One variable left free gets a value whose block holds.
+	// Without the lower bound of one variable, its own disjunct holds.
 	for (free, largest) in [2, 1, 1].into_iter().enumerate() {
 		let others = large
 			.iter()
@@ -1992,8 +1988,7 @@ fn assumed_literals() -> Result<(), Error> {
 	let both = lia.and([small, large])?;
 	assert_eq!(lia.check(both, &Options::new())?, Answer::Unsat);
 
-	// The inner x is another variable, so the free x <= 3 says nothing about it.
-	// The free x keeps both bounds and a parity, so no rule removes it first.
+	// The inner x is another variable, and no x in [-1, 3] is 5 modulo 7.
 	let floor = lia.compare(x, Cmp::Ge, -20)?;
 	let odd = lia.congruent(x, 1, 2)?;
 	let low = lia.compare(x, Cmp::Ge, -1)?;
@@ -2097,8 +2092,7 @@ fn sorted_search(lia: &mut Lia, xs: &[IntVar], k: IntVar, closed: bool) -> Resul
 
 #[test]
 fn common_disjuncts() -> Result<(), Error> {
-	// The order of the x leaves the block before test points copy it into each
-	// instance, which keeps the query within this limit.
+	// The open gaps are decided within this state limit.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let xs = ints(&mut lia, "x", 10);
@@ -2139,8 +2133,7 @@ fn common_disjuncts() -> Result<(), Error> {
 
 #[test]
 fn large_moduli() -> Result<(), Error> {
-	// A congruence modulo 299993 over unbounded terms keeps more residues than
-	// this limit allows.
+	// Congruences modulo about 300000, decided within this state limit.
 	let options = Options::new().max_states(100_000);
 	let mut lia = Lia::new();
 	let [x, rest, q, m, f] = ["x", "rest", "q", "m", "f"].map(|name| lia.int(name));
@@ -2237,8 +2230,7 @@ fn branch_context() -> Result<(), Error> {
 #[test]
 fn joined_contexts() -> Result<(), Error> {
 	// `x <= 2 or x >= 7 or y = 5` is `x <= 2 or y = 5` in the then branch and
-	// `x >= 7 or y = 5` in the else branch. Its two copies outgrow the formula,
-	// so the branches are rewritten where 0 <= x <= 10 holds.
+	// `x >= 7 or y = 5` in the else branch.
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
 	let p = lia.bool("p");
@@ -2256,7 +2248,7 @@ fn joined_contexts() -> Result<(), Error> {
 	let choice = lia.ite(four, then, otherwise)?;
 	let formula = lia.and([low, high, choice])?;
 
-	// The same formula over other atoms, so that the copies are new nodes.
+	// The simplified branches, written with other comparisons.
 	let one = lia.compare(x, Cmp::Le, 1)?;
 	let two = lia.compare(x, Cmp::Eq, 2)?;
 	let low_part = lia.or([one, two, five])?;
@@ -2281,7 +2273,7 @@ fn joined_contexts() -> Result<(), Error> {
 #[test]
 fn series_chain() -> Result<(), Error> {
 	// Each diamond gives `x_{i+1} <= a_i <= x_i` or `x_{i+1} <= b_i <= x_i`, so
-	// the chain falls. Series reduction collapses it, so this limit suffices.
+	// the chain falls. Decided within this state limit.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let xs = ints(&mut lia, "x", 9);
@@ -2349,8 +2341,7 @@ fn series_directions() -> Result<(), Error> {
 		Answer::Unsat
 	);
 
-	// `exists x. 2x <= y and (x >= z or x >= w)` is `2z <= y or 2w <= y`, as x
-	// cannot rise to y / 2.
+	// `exists x. 2x <= y and (x >= z or x >= w)` is `2z <= y or 2w <= y`.
 	let bound = lia.compare(2 * x, Cmp::Le, y)?;
 	let over_z = lia.compare(x, Cmp::Ge, z)?;
 	let over_w = lia.compare(x, Cmp::Ge, w)?;
@@ -2419,8 +2410,8 @@ fn series_polarities() -> Result<(), Error> {
 
 #[test]
 fn equation_split() -> Result<(), Error> {
-	// `exists y. (y = x or y = x + 1) and y >= 10` splits on its equations and is
-	// x >= 9. Under a negation it stays an inner block.
+	// `exists y. (y = x or y = x + 1) and y >= 10` is `x >= 9`, also under a
+	// negation.
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
 	let equal = lia.compare(y, Cmp::Eq, x)?;
@@ -2450,9 +2441,8 @@ fn equation_split() -> Result<(), Error> {
 
 #[test]
 fn window_bounds() -> Result<(), Error> {
-	// The models with the fewest bits have |x| = 599991, one period of the two
-	// congruences past the bound on x. Two congruences keep Fourier-Motzkin from
-	// removing x.
+	// The models with the fewest bits have |x| = 599991 = 5 + 2 * 299993, the
+	// least odd |x| >= 6 with |x| = 5 (mod 299993).
 	let options = Options::new().max_states(100_000);
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
@@ -2531,8 +2521,7 @@ fn nested_window_bounds() -> Result<(), Error> {
 
 #[test]
 fn lazy_blocks() -> Result<(), Error> {
-	// Above 2, only 4 and 7 are no sum of threes and fives. The bound alone has
-	// the model 3, which the block rules out.
+	// Above 2, only 4 and 7 are no sum of threes and fives.
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
 	let negative_y = lia.compare(y, Cmp::Lt, 0)?;
@@ -2555,8 +2544,8 @@ fn lazy_blocks() -> Result<(), Error> {
 
 #[test]
 fn lazy_blocks_overflow() -> Result<(), Error> {
-	// The least x of the bound alone puts 2^128 into the block, too large to
-	// substitute. Every multiple of 8 from 8 on is a sum of threes and fives.
+	// At x >= 2^125, 8x >= 2^128 is past i128. Every multiple of 8 from 8 on is a
+	// sum of threes and fives.
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
 	let negative_y = lia.compare(y, Cmp::Lt, 0)?;
@@ -2574,7 +2563,7 @@ fn lazy_blocks_overflow() -> Result<(), Error> {
 
 #[test]
 fn wide_instances() -> Result<(), Error> {
-	// The atom of the block reads 18 variables, its instance at the free ones 2.
+	// `3a + 5b != x0 + .. + x15` has 18 variables, the 16 free ones in [0, 3].
 	// Only 1, 2, 4 and 7 are positive and no sum of threes and fives.
 	let mut lia = Lia::new();
 	let xs = ints(&mut lia, "x", 16);
@@ -2605,8 +2594,8 @@ fn wide_instances() -> Result<(), Error> {
 
 #[test]
 fn lazy_blocks_rebinding() -> Result<(), Error> {
-	// The inner x is bound, so it does not take the value of the outer x. Every
-	// window of two holds an even x, so the inner block is false and the block
+	// The inner x is bound, so it does not take the value of the outer x. One of
+	// y + 1 and y + 2 is even, so the inner forall is false and the outer one
 	// says x is no sum of threes and fives.
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
@@ -2632,8 +2621,8 @@ fn lazy_blocks_rebinding() -> Result<(), Error> {
 
 #[test]
 fn separate_groups() -> Result<(), Error> {
-	// x and y share no conjunct, so each part is decided apart. Only 4 and 7 are
-	// above 2 and no sum of threes and fives, and none is above 7.
+	// The free variables share no conjunct. Only 4 and 7 are above 2 and no sum
+	// of threes and fives, and none is above 7.
 	let mut lia = Lia::new();
 	let [x, y, z, w] = ["x", "y", "z", "w"].map(|name| lia.int(name));
 	let negative_y = lia.compare(y, Cmp::Lt, 0)?;
@@ -2675,8 +2664,8 @@ fn separate_groups() -> Result<(), Error> {
 
 #[test]
 fn mutual_bounds() -> Result<(), Error> {
-	// Each disjunction bounds x and y in all its branches, and the block needs
-	// those bounds.
+	// Every branch of both disjunctions has x <= 2, but
+	// `exists above. 100 <= above <= x` needs x >= 100.
 	let mut lia = Lia::new();
 	let [x, y, tag, mark, above] = ["x", "y", "tag", "mark", "above"].map(|name| lia.int(name));
 	let branches = |lia: &mut Lia, var: IntVar| -> Result<Expr, Error> {
@@ -2704,8 +2693,8 @@ fn mutual_bounds() -> Result<(), Error> {
 
 #[test]
 fn narrowing_cycle() -> Result<(), Error> {
-	// Narrowing by x < y and y < x tightens the bounds a little each round and
-	// never ends by itself.
+	// Each branch orders the variables in a cycle, such as x < y < x or
+	// x < y < z < x, within [0, 2^40].
 	let mut lia = Lia::new();
 	let [x, y, tag] = ["x", "y", "tag"].map(|name| lia.int(name));
 	let mut conjuncts = Vec::new();
@@ -2750,8 +2739,7 @@ fn narrowing_cycle() -> Result<(), Error> {
 
 #[test]
 fn forall_remainder() -> Result<(), Error> {
-	// The negated block is split before a congruence is built, and its part
-	// `exists y. y < 0` is true.
+	// `forall y. x = y (mod 299993) and 0 <= y <= 299992` fails at every y < 0.
 	let options = Options::new().max_states(100_000);
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
@@ -2767,8 +2755,6 @@ fn forall_remainder() -> Result<(), Error> {
 
 #[test]
 fn wide_window() -> Result<(), Error> {
-	// A window for x leaves its congruence modulo 299993 and decides nothing, so
-	// it is not added.
 	let options = Options::new().max_states(100_000);
 	let mut lia = Lia::new();
 	let [x, y, z] = ["x", "y", "z"].map(|name| lia.int(name));
@@ -2788,8 +2774,8 @@ fn wide_window() -> Result<(), Error> {
 
 #[test]
 fn window_extremes() -> Result<(), Error> {
-	// The window of y lowers a carry of `(2^126 - 2)w + y <= -(2^126 - 2)` to
-	// near `-2^127`. The block holds for x >= -5.
+	// With y in [1, 3], `(2^126 - 2)w + y > -(2^126 - 2)` fails just at w <= -2,
+	// so the forall is `x >= -5`.
 	let mut lia = Lia::new();
 	let [x, y, w] = ["x", "y", "w"].map(|name| lia.int(name));
 	let g = (1_i128 << 126) - 2;
@@ -3089,7 +3075,7 @@ fn selector(lia: &mut Lia, n: usize) -> Result<(Vec<IntVar>, Expr), Error> {
 
 #[test]
 fn two_valued_instances() -> Result<(), Error> {
-	// Building the forall block would pass this limit.
+	// Only the last `b_i` can be 1. Both answers come within this state limit.
 	let options = Options::new().max_states(1000);
 	let mut lia = Lia::new();
 	let (bs, block) = selector(&mut lia, 6)?;
@@ -3135,8 +3121,6 @@ fn splits() -> Result<(), Error> {
 
 #[test]
 fn implied_window() -> Result<(), Error> {
-	// The window bound x <= 3 follows from the disjunction, so the conjunction
-	// drops it again, and the rule must not count that as a change.
 	let mut lia = Lia::new();
 	let [x, y] = ["x", "y"].map(|name| lia.int(name));
 	let even = lia.congruent(x + y, 0, 2)?;
@@ -3165,7 +3149,7 @@ fn loose_bounds() -> Result<(), Error> {
 	let none = lia.and([loose, tight, above])?;
 	assert_eq!(lia.check(none, &Options::new())?, Answer::Unsat);
 
-	// The search reads the tightest bounds alone.
+	// Every bound also comes in a looser copy. Sat within this state limit.
 	let options = Options::new().max_states(100);
 	let y = lia.int("y");
 	let mut conjuncts = Vec::new();
@@ -4198,8 +4182,7 @@ fn random_implied_conjuncts() -> Result<(), Error> {
 }
 
 /// Random blocks `Q x3. (x0 R c and phi and Q x0. (a*x0 <= x3 <= b*x0 and psi))`
-/// that read x0 both free and bound, against their copy over x1 and x4. The
-/// bounds with `a, b >= 2` keep the inner block from being eliminated.
+/// that read x0 both free and bound, against their copy over x1 and x4.
 #[test]
 fn random_shadowing_blocks() -> Result<(), Error> {
 	let kinds = Kinds {
@@ -4253,7 +4236,7 @@ fn random_shadowing_blocks() -> Result<(), Error> {
 	Ok(())
 }
 
-/// Random formulas shaped like a synthesis query, a constraint on the free
+/// Random formulas shaped like a synthesis problem, a constraint on the free
 /// Bools and universal blocks that read no free Int.
 #[test]
 fn random_bool_games() -> Result<(), Error> {
@@ -4464,7 +4447,7 @@ fn random_point_blocks() -> Result<(), Error> {
 	against_enumeration(16, 40, point_block)
 }
 
-/// Random blocks that test points remove against z3 on `PATH`.
+/// Random universal or negated existential blocks against z3 on `PATH`.
 #[test]
 #[ignore = "needs z3 on PATH"]
 fn random_point_blocks_against_z3() -> Result<(), Error> {
@@ -4573,7 +4556,7 @@ fn random_disjunction_queries() -> Result<(), Error> {
 	against_enumeration(18, 40, disjunction_query)
 }
 
-/// Random queries over a disjunction of blocks against z3 on `PATH`.
+/// Random formulas with a disjunction of blocks against z3 on `PATH`.
 #[test]
 #[ignore = "needs z3 on PATH"]
 fn random_disjunction_queries_against_z3() -> Result<(), Error> {
@@ -4836,8 +4819,8 @@ fn random_series_blocks() -> Result<(), Error> {
 	against_enumeration(22, 60, series_block)
 }
 
-/// Random blocks with a bound on their variable that series reduction may take
-/// against z3 on `PATH`.
+/// Random blocks with a bound on their variable and parts that mostly get truer
+/// one way against z3 on `PATH`.
 #[test]
 #[ignore = "needs z3 on PATH"]
 fn random_series_blocks_against_z3() -> Result<(), Error> {
