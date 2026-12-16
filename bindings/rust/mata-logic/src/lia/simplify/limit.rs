@@ -242,13 +242,7 @@ impl Simplifier<'_> {
 	/// Removes a bound Int of `block` toward an infinity, the top block if
 	/// `top`, with the conjuncts that read it if they hold there, or else with
 	/// its atoms replaced by their limits if it is pure.
-	pub(super) fn limit(
-		&mut self,
-		block: &mut Block,
-		recipes: &mut Vec<Recipe>,
-		top: bool,
-		uses: &Uses,
-	) -> bool {
+	pub(super) fn limit(&mut self, block: &mut Block, top: bool, uses: &Uses) -> Option<Recipe> {
 		let no_binders = BTreeSet::new();
 
 		for var in self.ints(block) {
@@ -306,17 +300,16 @@ impl Simplifier<'_> {
 				}
 
 				block.vars.remove(&var);
-				recipes.push(Recipe::Limit(Limit {
+
+				return Some(Recipe::Limit(Limit {
 					var,
 					toward,
 					conjuncts: readers,
 				}));
-
-				return true;
 			}
 		}
 
-		false
+		None
 	}
 
 	/// `root` with each atom over `var` replaced by its limit toward `toward`.

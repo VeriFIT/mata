@@ -71,7 +71,7 @@ impl Simplifier<'_> {
 		while let Some(copies) = self.test_points(&mut trial, budget) {
 			removed = true;
 			budget /= copies;
-			self.rules(&mut trial, &mut Vec::new(), false);
+			self.rules(&mut trial, false);
 		}
 
 		if !removed || trial.vars.iter().any(|&var| !self.nodes.is_bool(var)) {

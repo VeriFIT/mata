@@ -168,12 +168,7 @@ impl Simplifier<'_> {
 	}
 
 	/// Removes a variable of `block` by Fourier-Motzkin where that is exact.
-	pub(super) fn fourier_motzkin(
-		&mut self,
-		block: &mut Block,
-		recipes: &mut Vec<Recipe>,
-		uses: &Uses,
-	) -> bool {
+	pub(super) fn fourier_motzkin(&mut self, block: &mut Block, uses: &Uses) -> Option<Recipe> {
 		for &var in &block.vars {
 			let Some(readers) = self.readers(block, uses, var) else {
 				continue;
@@ -204,17 +199,15 @@ impl Simplifier<'_> {
 				block.vars.remove(&var);
 			}
 
-			recipes.push(Recipe::Bounds(Bounds {
+			return Some(Recipe::Bounds(Bounds {
 				var,
 				step: readers.modulus.unwrap_or(1),
 				lowers: readers.lowers,
 				uppers: readers.uppers,
 			}));
-
-			return true;
 		}
 
-		false
+		None
 	}
 
 	/// The atoms among the conjuncts of `block` that read `var`, if they are

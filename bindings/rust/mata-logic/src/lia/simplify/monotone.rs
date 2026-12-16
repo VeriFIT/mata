@@ -38,7 +38,7 @@ enum Against {
 impl Simplifier<'_> {
 	/// Removes a variable of `block` at its bound, if each other atom that reads
 	/// it gets no less true as it moves to the bound.
-	pub(super) fn monotone(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+	pub(super) fn monotone(&mut self, block: &mut Block) -> Option<Recipe> {
 		// Found when a `<=` atom first needs it.
 		let mut against = None;
 
@@ -73,13 +73,13 @@ impl Simplifier<'_> {
 				.collect();
 
 			for var in bounds {
-				if self.solve_for(block, recipes, index, var) {
-					return true;
+				if let Some(recipe) = self.solve_for(block, index, var) {
+					return Some(recipe);
 				}
 			}
 		}
 
-		false
+		None
 	}
 
 	/// The atoms among the conjuncts of `block`, at any depth, that may get false

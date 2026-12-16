@@ -93,6 +93,14 @@ pub(crate) struct Simplified {
 	pub(crate) recipes: Vec<Recipe>,
 }
 
+/// What a rule did to a block.
+enum Change {
+	/// It rewrote the conjuncts.
+	Rewrote,
+	/// It made a recipe that gives a variable its value.
+	Solved(Recipe),
+}
+
 /// A block `exists vars. conjuncts` under rewriting.
 #[derive(Clone)]
 struct Block {
@@ -155,14 +163,15 @@ pub(crate) fn top(nodes: &mut Nodes, conjuncts: &[NodeId], vars: &[Var]) -> Simp
 		conjuncts: simplifier.conjuncts(&rewritten),
 	};
 
-	let mut recipes = Vec::new();
-	let fired = simplifier.rules(&mut block, &mut recipes, true);
+	let recipes = simplifier.rules(&mut block, true);
 
-	let conjuncts = if fired || rewritten != conjuncts {
+	let conjuncts = if recipes.is_some() || rewritten != conjuncts {
 		block.conjuncts
 	} else {
 		rewritten
 	};
+
+	let recipes = recipes.unwrap_or_default();
 
 	Simplified { conjuncts, recipes }
 }
@@ -460,13 +469,13 @@ impl<'a> Simplifier<'a> {
 			return Some(factored);
 		}
 
-		let mut fired = self.rules(block, &mut Vec::new(), false);
+		let mut fired = self.rules(block, false).is_some();
 
 		if quantifier == Quantifier::Exists {
 			let mut added = FxHashSet::default();
 			while self.add_congruence(block, &mut added) {
 				fired = true;
-				self.rules(block, &mut Vec::new(), false);
+				self.rules(block, false);
 			}
 		}
 
@@ -537,63 +546,62 @@ impl<'a> Simplifier<'a> {
 	}
 
 	/// Applies the rules to `block`, the top block if `top`, until none applies,
-	/// and whether one did.
-	fn rules(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>, top: bool) -> bool {
+	/// and the recipes they made, or `None` if none applied.
+	fn rules(&mut self, block: &mut Block, top: bool) -> Option<Vec<Recipe>> {
 		let mut fired = false;
+		let mut recipes = Vec::new();
 
-		while self.rule(block, recipes, top) {
+		while let Some(change) = self.rule(block, top) {
 			fired = true;
+
+			if let Change::Solved(recipe) = change {
+				recipes.push(recipe);
+			}
 		}
 
-		fired
+		fired.then_some(recipes)
 	}
 
-	/// Applies the first rule that changes `block`, and whether one did.
-	fn rule(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>, top: bool) -> bool {
-		if self.bools(block, recipes) {
-			return true;
+	/// Applies the first rule that changes `block`, and what it did.
+	fn rule(&mut self, block: &mut Block, top: bool) -> Option<Change> {
+		if let Some(recipe) = self.bools(block) {
+			return Some(Change::Solved(recipe));
 		}
 
-		if self.unit(block, recipes) {
-			return true;
+		if let Some(recipe) = self.unit(block) {
+			return Some(Change::Solved(recipe));
 		}
 
 		// A rule that changes the block returns at once, so `uses` holds below.
 		let uses = self.uses(block);
 
-		if self.divisibility(block, recipes, &uses) {
-			return true;
+		if let Some(recipe) = self.divisibility(block, &uses) {
+			return Some(Change::Solved(recipe));
 		}
 
 		if self.crossing(block) {
-			return true;
+			return Some(Change::Rewrote);
 		}
 
-		if self.fourier_motzkin(block, recipes, &uses) {
-			return true;
+		if let Some(recipe) = self.fourier_motzkin(block, &uses) {
+			return Some(Change::Solved(recipe));
 		}
 
-		if self.monotone(block, recipes) {
-			return true;
+		if let Some(recipe) = self.monotone(block) {
+			return Some(Change::Solved(recipe));
 		}
 
-		if self.limit(block, recipes, top, &uses) {
-			return true;
+		if let Some(recipe) = self.limit(block, top, &uses) {
+			return Some(Change::Solved(recipe));
 		}
 
-		if self.assume(block) {
-			return true;
-		}
+		let rewrote = self.assume(block) || self.intervals(block) || self.lp(block);
 
-		if self.intervals(block) {
-			return true;
-		}
-
-		self.lp(block)
+		rewrote.then_some(Change::Rewrote)
 	}
 
 	/// Removes a variable of `block` with the coefficient 1 or -1 in an equation.
-	fn unit(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+	fn unit(&mut self, block: &mut Block) -> Option<Recipe> {
 		for index in 0..block.conjuncts.len() {
 			let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
 				continue;
@@ -612,33 +620,25 @@ impl<'a> Simplifier<'a> {
 				.collect();
 
 			for var in units {
-				if self.solve_for(block, recipes, index, var) {
-					return true;
+				if let Some(recipe) = self.solve_for(block, index, var) {
+					return Some(recipe);
 				}
 			}
 		}
 
-		false
+		None
 	}
 
 	/// Removes `var` from `block` by the term that the atom at `index`, with the
-	/// coefficient 1 or -1 on `var`, gives it as an equation, and whether it did.
-	fn solve_for(
-		&mut self,
-		block: &mut Block,
-		recipes: &mut Vec<Recipe>,
-		index: usize,
-		var: Var,
-	) -> bool {
+	/// coefficient 1 or -1 on `var`, gives it as an equation, and its recipe.
+	fn solve_for(&mut self, block: &mut Block, index: usize, var: Var) -> Option<Recipe> {
 		let Node::Atom(atom) = &self.nodes[block.conjuncts[index]] else {
 			unreachable!("a variable is solved for in an atom");
 		};
 
 		// `coefficient*var + rest = 0` gives `var = -coefficient*rest`.
 		let coefficient = atom.coefficient(var);
-		let Some(term) = atom.rest(var).checked_mul(-coefficient) else {
-			return false;
-		};
+		let term = atom.rest(var).checked_mul(-coefficient)?;
 
 		let captured: BTreeSet<Var> = term.terms.keys().copied().chain([var]).collect();
 		let mut done = FxHashMap::default();
@@ -647,20 +647,15 @@ impl<'a> Simplifier<'a> {
 			nodes.substitute(conjunct, var, &term, 1, &mut done)
 		});
 
-		let Some(conjuncts) = conjuncts else {
-			return false;
-		};
-
-		block.conjuncts = conjuncts;
+		block.conjuncts = conjuncts?;
 		block.vars.remove(&var);
-		recipes.push(Recipe::Term { var, term });
 
-		true
+		Some(Recipe::Term { var, term })
 	}
 
 	/// Projects away the variables of `block` that only one atom among the
 	/// conjuncts reads.
-	fn divisibility(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>, uses: &Uses) -> bool {
+	fn divisibility(&mut self, block: &mut Block, uses: &Uses) -> Option<Recipe> {
 		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
 			let Node::Atom(atom) = &self.nodes[conjunct] else {
 				continue;
@@ -705,16 +700,15 @@ impl<'a> Simplifier<'a> {
 			}
 
 			block.vars.retain(|var| !own.terms.contains_key(var));
-			recipes.push(Recipe::Solve {
+
+			return Some(Recipe::Solve {
 				own,
 				rest,
 				relation,
 			});
-
-			return true;
 		}
 
-		false
+		None
 	}
 
 	/// Adds to `block` a congruence over its free variables that an equation or
@@ -830,9 +824,9 @@ impl<'a> Simplifier<'a> {
 
 	/// Removes a Bool variable of `block` that a literal or a definition among
 	/// the conjuncts fixes, or that occurs in one polarity only.
-	fn bools(&mut self, block: &mut Block, recipes: &mut Vec<Recipe>) -> bool {
+	fn bools(&mut self, block: &mut Block) -> Option<Recipe> {
 		if !block.vars.iter().any(|&var| self.nodes.is_bool(var)) {
-			return false;
+			return None;
 		}
 
 		for (index, &conjunct) in block.conjuncts.iter().enumerate() {
@@ -843,9 +837,8 @@ impl<'a> Simplifier<'a> {
 			if let Some(conjuncts) = self.replaced(block, Some(index), var, formula) {
 				block.conjuncts = conjuncts;
 				block.vars.remove(&var);
-				recipes.push(Recipe::Bool { var, formula });
 
-				return true;
+				return Some(Recipe::Bool { var, formula });
 			}
 		}
 
@@ -863,9 +856,7 @@ impl<'a> Simplifier<'a> {
 			block.vars.contains(var) && occurrence.positive != occurrence.negative
 		});
 
-		let Some((&var, occurrence)) = pure else {
-			return false;
-		};
+		let (&var, occurrence) = pure?;
 
 		// The polarity it occurs in makes every conjunct that reads it easiest
 		// to satisfy.
@@ -875,9 +866,8 @@ impl<'a> Simplifier<'a> {
 			.expect("a constant captures no variable");
 
 		block.vars.remove(&var);
-		recipes.push(Recipe::Bool { var, formula });
 
-		true
+		Some(Recipe::Bool { var, formula })
 	}
 
 	/// The Bool variable of `block` that `conjunct` defines and the
