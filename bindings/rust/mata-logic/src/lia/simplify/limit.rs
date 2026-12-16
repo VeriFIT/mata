@@ -32,7 +32,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{Block, Recipe, Signed, Simplifier, Uses, eval};
 use crate::Var;
 use crate::lia::atom::{Atom, Relation};
-use crate::lia::expr::{Node, NodeId, Nodes, three_valued};
+use crate::lia::expr::{Node, NodeId, Nodes};
+use crate::lia::holds::Holds;
 
 /// The infinity that a variable goes to.
 #[derive(Clone, Copy)]
@@ -74,7 +75,7 @@ impl Limit {
 
 			self.conjuncts
 				.iter()
-				.all(|&id| nodes.eval(id, value, &FxHashSet::default()) == Some(true))
+				.all(|&id| nodes.eval(id, value, &FxHashSet::default()) == Holds::Yes)
 		};
 
 		let last = self
@@ -108,21 +109,21 @@ impl Limit {
 	}
 }
 
-/// The limit of `atom` as `var` goes to `toward`, or `None` if it has none or
+/// The limit of `atom` as `var` goes to `toward`, unknown if it has none or
 /// does not read `var`.
-fn atom_limit(atom: &Atom, var: Var, toward: Infinity) -> Option<bool> {
+fn atom_limit(atom: &Atom, var: Var, toward: Infinity) -> Holds {
 	let coefficient = atom.coefficient(var);
 	if coefficient == 0 {
-		return None;
+		return Holds::Unknown;
 	}
 
 	let sign = coefficient.signum() * toward.sign();
 
 	match atom.relation() {
-		Relation::Le => Some(sign < 0),
-		Relation::Eq => Some(false),
-		Relation::Ne => Some(true),
-		Relation::Cong(_) | Relation::Incong(_) => None,
+		Relation::Le => Holds::from(sign < 0),
+		Relation::Eq => Holds::No,
+		Relation::Ne => Holds::Yes,
+		Relation::Cong(_) | Relation::Incong(_) => Holds::Unknown,
 	}
 }
 
@@ -132,7 +133,7 @@ struct Walk<'n> {
 	var: Var,
 	toward: Infinity,
 	/// The values at the limit of the nodes under no binder.
-	values: FxHashMap<NodeId, Option<bool>>,
+	values: FxHashMap<NodeId, Holds>,
 	/// The nodes and polarities that the purity walk entered, each entered once
 	/// under no binder.
 	pure: FxHashSet<Signed>,
@@ -140,17 +141,17 @@ struct Walk<'n> {
 
 impl Walk<'_> {
 	/// The limit of `atom` if it reads the variable and none of `binders`.
-	fn limit(&self, atom: &Atom, binders: &BTreeSet<Var>) -> Option<bool> {
+	fn limit(&self, atom: &Atom, binders: &BTreeSet<Var>) -> Holds {
 		if atom.vars().any(|var| binders.contains(&var)) {
-			return None;
+			return Holds::Unknown;
 		}
 
 		atom_limit(atom, self.var, self.toward)
 	}
 
-	/// Whether `id` holds at the limit, or `None` if that is not known, with
-	/// `binders` bound between the block and `id`.
-	fn value(&mut self, id: NodeId, binders: &BTreeSet<Var>) -> Option<bool> {
+	/// Whether `id` holds at the limit, with `binders` bound between the block
+	/// and `id`.
+	fn value(&mut self, id: NodeId, binders: &BTreeSet<Var>) -> Holds {
 		if binders.is_empty()
 			&& let Some(&known) = self.values.get(&id)
 		{
@@ -160,32 +161,34 @@ impl Walk<'_> {
 		let nodes = self.nodes;
 
 		let value = match &nodes[id] {
-			&Node::Const(value) => Some(value),
-			Node::Bool(_) => None,
+			&Node::Const(value) => Holds::from(value),
+			Node::Bool(_) => Holds::Unknown,
 			Node::Atom(atom) => self.limit(atom, binders),
-			&Node::Not(inner) => self.value(inner, binders).map(|value| !value),
-			Node::And(operands) | Node::Or(operands) => three_valued(
-				operands.iter().map(|&operand| self.value(operand, binders)),
-				matches!(nodes[id], Node::Or(_)),
-			),
+			&Node::Not(inner) => !self.value(inner, binders),
+			Node::And(operands) => {
+				Holds::all(operands.iter().map(|&operand| self.value(operand, binders)))
+			}
+			Node::Or(operands) => {
+				Holds::any(operands.iter().map(|&operand| self.value(operand, binders)))
+			}
 			&Node::Iff([lhs, rhs]) => {
 				let lhs = self.value(lhs, binders);
 				let rhs = self.value(rhs, binders);
 
-				lhs.zip(rhs).map(|(lhs, rhs)| lhs == rhs)
+				lhs.iff(rhs)
 			}
 			&Node::Ite([condition, then, otherwise]) => {
 				let then = self.value(then, binders);
 				let otherwise = self.value(otherwise, binders);
 
 				match self.value(condition, binders) {
-					Some(true) => then,
-					Some(false) => otherwise,
-					None if then == otherwise => then,
-					None => None,
+					Holds::Yes => then,
+					Holds::No => otherwise,
+					Holds::Unknown if then == otherwise => then,
+					Holds::Unknown => Holds::Unknown,
 				}
 			}
-			Node::Quant { vars, .. } if vars.contains(&self.var) => None,
+			Node::Quant { vars, .. } if vars.contains(&self.var) => Holds::Unknown,
 			// A block whose body is known at every value of its variables is too.
 			Node::Quant { vars, body, .. } => {
 				let inner: BTreeSet<Var> = binders.iter().chain(vars).copied().collect();
@@ -214,7 +217,8 @@ impl Walk<'_> {
 		match &nodes[id] {
 			Node::Const(_) | Node::Bool(_) => true,
 			Node::Atom(atom) => {
-				atom.coefficient(self.var) == 0 || self.limit(atom, binders) == Some(positive)
+				atom.coefficient(self.var) == 0
+					|| self.limit(atom, binders) == Holds::from(positive)
 			}
 			&Node::Not(inner) => self.is_pure(inner, !positive, binders),
 			Node::And(operands) | Node::Or(operands) => operands
@@ -274,7 +278,7 @@ impl Simplifier<'_> {
 
 				if readers
 					.iter()
-					.all(|&id| walk.value(id, &no_binders) == Some(true))
+					.all(|&id| walk.value(id, &no_binders) == Holds::Yes)
 				{
 					block.conjuncts.retain(|id| !readers.contains(id));
 				} else if readers

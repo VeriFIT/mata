@@ -31,6 +31,7 @@ use rustc_hash::FxHashMap;
 
 use super::atom::{Atom, Normal, Relation};
 use super::expr::{Node, NodeId, Nodes};
+use super::holds::Holds;
 use super::linear::Linear;
 use crate::Var;
 
@@ -165,14 +166,14 @@ impl Formula<'_> {
 
 				for class in &mut classes[start..] {
 					match self.is_symmetric(nodes, [class[0], var], &mut left) {
-						Some(true) => {
+						Holds::Yes => {
 							class.push(var);
 							joined = true;
 
 							break;
 						}
-						Some(false) => {}
-						None => return classes,
+						Holds::No => {}
+						Holds::Unknown => return classes,
 					}
 				}
 
@@ -185,11 +186,11 @@ impl Formula<'_> {
 		classes
 	}
 
-	/// Whether swapping `pair` maps the root to itself, or `None` when the budget
+	/// Whether swapping `pair` maps the root to itself, unknown when the budget
 	/// `left` runs out. The atoms of `pair` go first, where most transpositions
 	/// fail, then the nodes from the first occurrence of `pair` on, each after
 	/// its children.
-	fn is_symmetric(&self, nodes: &Nodes, pair: [Var; 2], left: &mut usize) -> Option<bool> {
+	fn is_symmetric(&self, nodes: &Nodes, pair: [Var; 2], left: &mut usize) -> Holds {
 		let [one, other] = pair.map(|var| &self.candidates[&var]);
 		let start = one
 			.start
@@ -204,9 +205,13 @@ impl Formula<'_> {
 		let mut moved: FxHashMap<NodeId, NodeId> = FxHashMap::default();
 
 		for &id in one.atoms.iter().chain(&other.atoms).chain(others) {
-			*left = left.checked_sub(1)?;
+			if *left == 0 {
+				return Holds::Unknown;
+			}
+
+			*left -= 1;
 			let Some(image) = image(nodes, id, pair, &moved) else {
-				return Some(false);
+				return Holds::No;
 			};
 
 			if image != id {
@@ -216,7 +221,7 @@ impl Formula<'_> {
 
 		let root = self.order.last().expect("a post order holds its root");
 
-		Some(!moved.contains_key(root))
+		Holds::from(!moved.contains_key(root))
 	}
 }
 

@@ -52,6 +52,7 @@ use num_integer::{Integer, gcd};
 use num_traits::{Euclid, PrimInt, Signed, Zero};
 use rustc_hash::FxHashMap;
 
+use super::holds::Holds;
 use super::linear::Linear;
 use crate::{ONE, Var, ZERO};
 
@@ -201,7 +202,10 @@ impl Atom {
 
 		// `0 REL -c` is `c REL 0`, which needs no negation.
 		if terms.is_empty() {
-			let holds = is_satisfied(relation, linear.constant, 0).expect("an i128 modulus");
+			let holds = is_satisfied(relation, linear.constant, 0)
+				.known()
+				.expect("an i128 modulus");
+
 			return Some(Normal::Const(holds));
 		}
 
@@ -349,9 +353,8 @@ impl Atom {
 		}
 	}
 
-	/// Whether the atom holds under `values`, or `None` if a variable has no
-	/// value.
-	pub(crate) fn eval<V>(&self, values: impl Fn(Var) -> Option<V>) -> Option<bool>
+	/// Whether the atom holds under `values`, unknown if a variable has no value.
+	pub(crate) fn eval<V>(&self, values: impl Fn(Var) -> Option<V>) -> Holds
 	where
 		i128: TryFrom<V>,
 		BigInt: Mul<V, Output = BigInt>,
@@ -362,27 +365,31 @@ impl Atom {
 			.or_else(|| self.eval_exact(values))
 	}
 
-	/// Whether the atom holds under `values`, or `None` if a variable has no
-	/// value or the sum overflows. The walk takes it, as there an atom that is not
+	/// Whether the atom holds under `values`, unknown if a variable has no value
+	/// or the sum overflows. The walk takes it, as there an atom that is not
 	/// known only counts as not true.
-	pub(crate) fn checked_eval(&self, values: impl Fn(Var) -> Option<i128>) -> Option<bool> {
+	pub(crate) fn checked_eval(&self, values: impl Fn(Var) -> Option<i128>) -> Holds {
 		// In i64 where nothing leaves it, which gives the same value faster.
 		self.checked_eval_in::<i64>(&values)
 			.or_else(|| self.checked_eval_in::<i128>(&values))
 	}
 
-	/// [`checked_eval`](Atom::checked_eval) in `T`, also `None` if a number
+	/// [`checked_eval`](Atom::checked_eval) in `T`, also unknown if a number
 	/// leaves `T`.
-	fn checked_eval_in<T: PrimInt + Euclid>(
-		&self,
-		values: impl Fn(Var) -> Option<i128>,
-	) -> Option<bool> {
-		let sum = self.checked_sum::<T>(values)?;
-		is_satisfied(self.relation, sum, T::from(self.constant)?)
+	fn checked_eval_in<T: PrimInt + Euclid>(&self, values: impl Fn(Var) -> Option<i128>) -> Holds {
+		let Some(sum) = self.checked_sum::<T>(values) else {
+			return Holds::Unknown;
+		};
+
+		let Some(constant) = T::from(self.constant) else {
+			return Holds::Unknown;
+		};
+
+		is_satisfied(self.relation, sum, constant)
 	}
 
 	/// [`eval`](Atom::eval) in exact arithmetic, for a sum or value beyond i128.
-	fn eval_exact<V>(&self, values: impl Fn(Var) -> Option<V>) -> Option<bool>
+	fn eval_exact<V>(&self, values: impl Fn(Var) -> Option<V>) -> Holds
 	where
 		BigInt: Mul<V, Output = BigInt>,
 	{
@@ -391,7 +398,11 @@ impl Atom {
 			.iter()
 			.try_fold(-BigInt::from(self.constant), |sum, term| {
 				Some(sum + BigInt::from(term.coefficient) * values(term.var)?)
-			})?;
+			});
+
+		let Some(difference) = difference else {
+			return Holds::Unknown;
+		};
 
 		let holds = match self.relation {
 			Relation::Eq => difference.is_zero(),
@@ -401,7 +412,7 @@ impl Atom {
 			Relation::Incong(m) => !difference.is_multiple_of(&m.get().into()),
 		};
 
-		Some(holds)
+		Holds::from(holds)
 	}
 
 	/// The sum of `a_i * x_i` under `values`, or `None` if a variable has no
@@ -426,7 +437,9 @@ impl Atom {
 
 	/// Whether the atom holds where its [sum](Atom::sum) is `sum`.
 	pub(crate) fn is_satisfied_by(&self, sum: i128) -> bool {
-		is_satisfied(self.relation, sum, self.constant).expect("an i128 modulus")
+		is_satisfied(self.relation, sum, self.constant)
+			.known()
+			.expect("an i128 modulus")
 	}
 
 	/// The sum of the absolute coefficients, below `2^126`.
@@ -792,22 +805,25 @@ impl Automaton for Atom {
 	}
 }
 
-/// Whether `sum relation constant`, or `None` if the modulus leaves `T`.
-fn is_satisfied<T: PrimInt + Euclid>(relation: Relation, sum: T, constant: T) -> Option<bool> {
+/// Whether `sum relation constant`, unknown if the modulus leaves `T`.
+fn is_satisfied<T: PrimInt + Euclid>(relation: Relation, sum: T, constant: T) -> Holds {
 	// Residues, since `sum - constant` may overflow.
 	let holds = match relation {
 		Relation::Eq => sum == constant,
 		Relation::Ne => sum != constant,
 		Relation::Le => sum <= constant,
 		Relation::Cong(m) | Relation::Incong(m) => {
-			let m = T::from(m.get())?;
+			let Some(m) = T::from(m.get()) else {
+				return Holds::Unknown;
+			};
+
 			let equal = sum.rem_euclid(&m) == constant.rem_euclid(&m);
 
 			equal == matches!(relation, Relation::Cong(_))
 		}
 	};
 
-	Some(holds)
+	Holds::from(holds)
 }
 
 /// The level from which a window shifted right stays the same, one past the
@@ -956,8 +972,8 @@ mod tests {
 						.map(|tape| values[tape])
 				};
 				assert_eq!(
-					accepted,
-					atom.eval(value_of).expect("small values"),
+					Holds::from(accepted),
+					atom.eval(value_of),
 					"{atom:?} {:?}",
 					prefix.words
 				);
@@ -1144,11 +1160,15 @@ mod tests {
 
 					let values = |var: Var| Some(if var == x { vx } else { vy });
 					let found = match &normal {
-						Normal::Const(holds) => *holds,
-						Normal::Atom(atom) => atom.eval(values).expect("small"),
+						Normal::Const(holds) => Holds::from(*holds),
+						Normal::Atom(atom) => atom.eval(values),
 					};
 
-					assert_eq!(found, expected, "{linear:?} {relation:?} at ({vx}, {vy})");
+					assert_eq!(
+						found,
+						Holds::from(expected),
+						"{linear:?} {relation:?} at ({vx}, {vy})"
+					);
 				}
 			}
 		}

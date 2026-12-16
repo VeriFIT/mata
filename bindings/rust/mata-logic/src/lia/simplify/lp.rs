@@ -30,6 +30,7 @@ use super::{Block, Simplifier};
 use crate::Var;
 use crate::lia::atom::{Atom, Interval, Relation};
 use crate::lia::expr::{Node, NodeId};
+use crate::lia::holds::Holds;
 use crate::lia::simplex::{Col, GaveUp, Simplex};
 
 /// The most pivots of one simplex check.
@@ -82,16 +83,20 @@ impl Lp {
 		col
 	}
 
-	/// The result of `call` on the simplex, or `None` if it gives up.
-	fn run<T>(&mut self, call: impl FnOnce(&mut Simplex) -> Result<T, GaveUp>) -> Option<T> {
+	/// The result of `call` on the simplex, which gives up for good once it
+	/// overflows.
+	fn run<T>(
+		&mut self,
+		call: impl FnOnce(&mut Simplex) -> Result<T, GaveUp>,
+	) -> Result<T, GaveUp> {
 		if self.overflowed {
-			return None;
+			return Err(GaveUp::Overflow);
 		}
 
 		let result = call(&mut self.simplex);
 		self.overflowed = matches!(result, Err(GaveUp::Overflow));
 
-		result.ok()
+		result
 	}
 
 	/// Whether P has no point with `low <= col <= high`, false if the simplex
@@ -110,34 +115,34 @@ impl Lp {
 			within
 		});
 
-		within == Some(false)
+		matches!(within, Ok(false))
 	}
 
-	/// The value of `col <= c` on P, if P decides it.
-	fn at_most(&mut self, col: Col, c: i128) -> Option<bool> {
+	/// The value of `col <= c` on P, unknown if P does not decide it.
+	fn at_most(&mut self, col: Col, c: i128) -> Holds {
 		if let Some(above) = c.checked_add(1)
 			&& self.is_outside(col, Some(above), None)
 		{
-			Some(true)
+			Holds::Yes
 		} else if self.is_outside(col, None, Some(c)) {
-			Some(false)
+			Holds::No
 		} else {
-			None
+			Holds::Unknown
 		}
 	}
 
-	/// The value of `col = c` on P, if P decides it.
-	fn equal(&mut self, col: Col, c: i128) -> Option<bool> {
+	/// The value of `col = c` on P, unknown if P does not decide it.
+	fn equal(&mut self, col: Col, c: i128) -> Holds {
 		if self.is_outside(col, Some(c), Some(c)) {
-			Some(false)
+			Holds::No
 		} else if let Some(below) = c.checked_sub(1)
 			&& let Some(above) = c.checked_add(1)
 			&& self.is_outside(col, None, Some(below))
 			&& self.is_outside(col, Some(above), None)
 		{
-			Some(true)
+			Holds::Yes
 		} else {
-			None
+			Holds::Unknown
 		}
 	}
 
@@ -152,13 +157,15 @@ impl Lp {
 
 	/// The largest integer that `col` takes on P, the least if not `up`.
 	fn end(&mut self, col: Col, up: bool) -> Option<i128> {
-		let optimum = self.run(|simplex| {
-			if simplex.is_feasible(MAX_PIVOTS)? {
-				simplex.optimize(col, up, MAX_PIVOTS)
-			} else {
-				Ok(None)
-			}
-		})??;
+		let optimum = self
+			.run(|simplex| {
+				if simplex.is_feasible(MAX_PIVOTS)? {
+					simplex.optimize(col, up, MAX_PIVOTS)
+				} else {
+					Ok(None)
+				}
+			})
+			.ok()??;
 
 		if up {
 			let bound = div_floor(*optimum.numer(), *optimum.denom());
@@ -232,12 +239,12 @@ impl Simplifier<'_> {
 		});
 
 		match feasible {
-			Some(true) => {}
-			Some(false) => {
+			Ok(true) => {}
+			Ok(false) => {
 				block.conjuncts = vec![self.nodes.constant(false)];
 				return true;
 			}
-			None => return false,
+			Err(_) => return false,
 		}
 
 		let decided = self.lp_decided(&mut lp, &candidates);
@@ -285,12 +292,15 @@ impl Simplifier<'_> {
 			let node = match candidate.relation {
 				Relation::Le => lp
 					.at_most(candidate.col, candidate.constant)
+					.known()
 					.map(|value| self.nodes.constant(value)),
 				Relation::Eq => lp
 					.equal(candidate.col, candidate.constant)
+					.known()
 					.map(|equal| self.nodes.constant(equal)),
 				Relation::Ne => lp
 					.equal(candidate.col, candidate.constant)
+					.known()
 					.map(|equal| self.nodes.constant(!equal)),
 				Relation::Cong(_) | Relation::Incong(_) => {
 					let range = lp.range(candidate.col);

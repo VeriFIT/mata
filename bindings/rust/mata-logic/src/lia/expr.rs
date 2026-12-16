@@ -22,6 +22,7 @@ use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use typed_index_collections::TiVec;
 
 use super::atom::{Atom, Interval, MAX_ATOM_VARS, Normal, Relation};
+use super::holds::Holds;
 use super::linear::Linear;
 use crate::Var;
 
@@ -561,19 +562,22 @@ impl Nodes {
 			.intersects(Below::QUANTIFIER | Below::ATOM)
 	}
 
-	/// `root` with each atom that `known` gives a value replaced by it, except
-	/// under a quantifier that binds one of `vars`, the variables of those atoms.
-	/// The nodes in `done` are rewritten already, with the same `known`.
+	/// `root` with each atom that `assumed` gives a known value replaced by it,
+	/// except under a quantifier that binds one of `vars`, the variables of those
+	/// atoms. The nodes in `done` are rewritten already, with the same `assumed`.
 	pub(crate) fn assume(
 		&mut self,
 		root: NodeId,
-		known: impl Fn(NodeId, &Atom) -> Option<bool>,
+		assumed: impl Fn(NodeId, &Atom) -> Holds,
 		vars: &BTreeSet<Var>,
 		done: &mut FxHashMap<NodeId, NodeId>,
 	) -> NodeId {
 		for id in self.post_order_skipping(root, |id| done.contains_key(&id)) {
 			let node = match &self.arena[id] {
-				Node::Atom(atom) => known(id, atom).map_or(id, |value| self.constant(value)),
+				Node::Atom(atom) => {
+					let value = assumed(id, atom).known();
+					value.map_or(id, |holds| self.constant(holds))
+				}
 				Node::Quant { vars: bound, .. } if bound.iter().any(|var| vars.contains(var)) => id,
 				_ => self.remapped(id, |child| done[&child]),
 			};
@@ -728,14 +732,14 @@ impl Nodes {
 		free.remove(&root).expect("the free variables of the root")
 	}
 
-	/// Whether `root` holds under `values`, or `None` if that is not known. An
-	/// existential in `opened` holds if its body does, as `values` is a witness.
+	/// Whether `root` holds under `values`. An existential in `opened` holds if
+	/// its body does, as `values` is a witness.
 	pub(crate) fn eval<V>(
 		&self,
 		root: NodeId,
 		values: impl Fn(Var) -> Option<V>,
 		opened: &FxHashSet<NodeId>,
-	) -> Option<bool>
+	) -> Holds
 	where
 		i128: TryFrom<V>,
 		BigInt: Mul<V, Output = BigInt>,
@@ -743,19 +747,19 @@ impl Nodes {
 		// Only Bools are read outside atoms, as 0 or 1.
 		let small = |var| i128::try_from(values(var)?).ok();
 
-		let mut known = FxHashMap::default();
+		let mut computed = FxHashMap::default();
 		bottom_up(
 			root,
 			|id| self.evaluated_children(id, opened),
-			&mut known,
+			&mut computed,
 			// Exact for atoms, whose sums may leave 128 bits.
-			|id, known| match &self.arena[id] {
+			|id, computed| match &self.arena[id] {
 				Node::Atom(atom) => atom.eval(&values),
-				_ => self.eval_node(id, |child| known[child], &small, opened),
+				_ => self.eval_node(id, |child| computed[child], &small, opened),
 			},
 		);
 
-		known[&root]
+		computed[&root]
 	}
 
 	/// The nodes that evaluating `root` reads with no existential opened, each
@@ -766,34 +770,33 @@ impl Nodes {
 	}
 
 	/// A slot per node for the values of [`eval_in_order`](Nodes::eval_in_order).
-	pub(crate) fn value_slots(&self) -> TiVec<NodeId, Option<bool>> {
-		self.arena.iter().map(|_| None).collect()
+	pub(crate) fn value_slots(&self) -> TiVec<NodeId, Holds> {
+		self.arena.iter().map(|_| Holds::Unknown).collect()
 	}
 
 	/// Whether the last node of `order`, an
-	/// [evaluation order](Nodes::evaluation_order), holds under `values`, or
-	/// `None` if that is not known. The slots of `known` of the nodes in `order`
-	/// get their values, so one `known` serves any number of evaluations.
+	/// [evaluation order](Nodes::evaluation_order), holds under `values`. The
+	/// `slots` of the nodes in `order` get their values, so one set of slots
+	/// serves any number of evaluations.
 	pub(crate) fn eval_in_order(
 		&self,
 		order: &[NodeId],
 		values: impl Fn(Var) -> Option<i128>,
-		known: &mut TiVec<NodeId, Option<bool>>,
-	) -> Option<bool> {
+		slots: &mut TiVec<NodeId, Holds>,
+	) -> Holds {
 		let opened = FxHashSet::default();
 
 		for &id in order {
-			let value = self.eval_node(id, |child| known[*child], &values, &opened);
-			known[id] = value;
+			let value = self.eval_node(id, |child| slots[*child], &values, &opened);
+			slots[id] = value;
 		}
 
-		known[*order.last().expect("an evaluated root")]
+		slots[*order.last().expect("an evaluated root")]
 	}
 
-	/// Whether `root` holds at `values`, or `None` if that is not known, with no
-	/// existential opened.
+	/// Whether `root` holds at `values`, with no existential opened.
 	#[inline]
-	pub(crate) fn eval_at(&self, root: NodeId, values: &FxHashMap<Var, BigInt>) -> Option<bool> {
+	pub(crate) fn eval_at(&self, root: NodeId, values: &FxHashMap<Var, BigInt>) -> Holds {
 		self.eval(root, |var| values.get(&var), &FxHashSet::default())
 	}
 
@@ -802,27 +805,25 @@ impl Nodes {
 	fn eval_node(
 		&self,
 		id: NodeId,
-		get: impl Fn(&NodeId) -> Option<bool>,
+		get: impl Fn(&NodeId) -> Holds,
 		values: &impl Fn(Var) -> Option<i128>,
 		opened: &FxHashSet<NodeId>,
-	) -> Option<bool> {
+	) -> Holds {
 		match &self.arena[id] {
-			Node::Const(value) => Some(*value),
+			&Node::Const(value) => Holds::from(value),
 			Node::Atom(atom) => atom.checked_eval(values),
-			&Node::Bool(var) => values(var).map(|value| value != 0),
-			Node::Not(inner) => get(inner).map(|value| !value),
-			Node::And(operands) => three_valued(operands.iter().map(get), false),
-			Node::Or(operands) => three_valued(operands.iter().map(get), true),
-			Node::Iff([lhs, rhs]) => Some(get(lhs)? == get(rhs)?),
-			Node::Ite([condition, then, otherwise]) => {
-				if get(condition)? {
-					get(then)
-				} else {
-					get(otherwise)
-				}
-			}
+			&Node::Bool(var) => Holds::from(values(var).map(|value| value != 0)),
+			Node::Not(inner) => !get(inner),
+			Node::And(operands) => Holds::all(operands.iter().map(get)),
+			Node::Or(operands) => Holds::any(operands.iter().map(get)),
+			Node::Iff([lhs, rhs]) => get(lhs).iff(get(rhs)),
+			Node::Ite([condition, then, otherwise]) => match get(condition) {
+				Holds::Yes => get(then),
+				Holds::No => get(otherwise),
+				Holds::Unknown => Holds::Unknown,
+			},
 			Node::Quant { body, .. } if opened.contains(&id) => get(body),
-			Node::Quant { .. } => None,
+			Node::Quant { .. } => Holds::Unknown,
 		}
 	}
 
@@ -1029,24 +1030,6 @@ fn bottom_up<'n, T>(
 		let computed = value(id, values);
 		values.insert(id, computed);
 	}
-}
-
-/// The three-valued conjunction of `values`, or disjunction if `absorbing`.
-pub(crate) fn three_valued(
-	values: impl IntoIterator<Item = Option<bool>>,
-	absorbing: bool,
-) -> Option<bool> {
-	let mut unknown = false;
-
-	for value in values {
-		match value {
-			Some(value) if value == absorbing => return Some(absorbing),
-			Some(_) => {}
-			None => unknown = true,
-		}
-	}
-
-	(!unknown).then_some(!absorbing)
 }
 
 /// The atom `sum a_i * x_i <= constant`, over distinct variables.

@@ -27,6 +27,7 @@ use typed_index_collections::TiVec;
 
 use super::atom::{Atom, Relation};
 use super::expr::{Node, NodeId, Nodes};
+use super::holds::Holds;
 use crate::Var;
 
 /// The nodes that the searches of one check may evaluate.
@@ -103,7 +104,7 @@ struct Search<'a> {
 	false_ones: Vec<usize>,
 	moves: Vec<Move>,
 	/// The value of each node in its latest evaluation.
-	known: TiVec<NodeId, Option<bool>>,
+	slots: TiVec<NodeId, Holds>,
 	spent: usize,
 	rng: Rng,
 }
@@ -151,7 +152,7 @@ impl<'a> Search<'a> {
 			values: vec![0; vars],
 			false_ones: Vec::new(),
 			moves: Vec::new(),
-			known: nodes.value_slots(),
+			slots: nodes.value_slots(),
 			spent: 0,
 			rng: Rng::with_seed(0),
 		};
@@ -198,7 +199,7 @@ impl<'a> Search<'a> {
 			for &index in &self.readers[&var] {
 				let conjunct = &mut self.conjuncts[index];
 				self.spent += conjunct.size;
-				conjunct.holds = is_true(self.nodes, conjunct, &self.values, &mut self.known);
+				conjunct.holds = is_true(self.nodes, conjunct, &self.values, &mut self.slots);
 			}
 		}
 
@@ -211,7 +212,7 @@ impl<'a> Search<'a> {
 
 		for conjunct in &mut self.conjuncts {
 			self.spent += conjunct.size;
-			conjunct.holds = is_true(self.nodes, conjunct, &self.values, &mut self.known);
+			conjunct.holds = is_true(self.nodes, conjunct, &self.values, &mut self.slots);
 		}
 	}
 
@@ -252,7 +253,7 @@ impl<'a> Search<'a> {
 
 				match (
 					conjunct.holds,
-					is_true(self.nodes, conjunct, &self.values, &mut self.known),
+					is_true(self.nodes, conjunct, &self.values, &mut self.slots),
 				) {
 					(true, false) => change += 1,
 					(false, true) => change -= 1,
@@ -279,22 +280,22 @@ impl<'a> Search<'a> {
 }
 
 /// Whether `conjunct` holds at `values`, by variable index, which give every
-/// variable it reads. Its nodes get their values in `known`.
+/// variable it reads. Its nodes get their values in `slots`.
 fn is_true(
 	nodes: &Nodes,
 	conjunct: &Conjunct,
 	values: &[i128],
-	known: &mut TiVec<NodeId, Option<bool>>,
+	slots: &mut TiVec<NodeId, Holds>,
 ) -> bool {
 	let value = |var: Var| Some(values[var.index()]);
 
 	// A bare atom, the common conjunct, skips the bookkeeping of a tree walk.
 	let holds = match &nodes[conjunct.id] {
 		Node::Atom(atom) => atom.checked_eval(value),
-		_ => nodes.eval_in_order(&conjunct.order, value, known),
+		_ => nodes.eval_in_order(&conjunct.order, value, slots),
 	};
 
-	holds == Some(true)
+	holds == Holds::Yes
 }
 
 /// The moves that set one variable of `atom` so that the atom flips. A true

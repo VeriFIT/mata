@@ -68,6 +68,7 @@ use self::bounds::Bounds;
 use self::limit::Limit;
 use super::atom::{Atom, Modulus, Relation, nearest};
 use super::expr::{Node, NodeId, Nodes, Occurrence, Quantifier};
+use super::holds::Holds;
 use super::linear::Linear;
 use crate::{Error, MAX_DEPTH, Var};
 
@@ -233,7 +234,11 @@ pub(crate) fn reconstruct(
 				values.insert(bounds.var, value);
 			}
 			&Recipe::Bool { var, formula } => {
-				let value = nodes.eval_at(formula, values).ok_or(Error::WrongModel)?;
+				let value = nodes
+					.eval_at(formula, values)
+					.known()
+					.ok_or(Error::WrongModel)?;
+
 				values.insert(var, BigInt::from(value));
 			}
 			Recipe::Limit(limit) => {
@@ -820,7 +825,7 @@ impl<'a> Simplifier<'a> {
 			return false;
 		}
 
-		let value = |id, _: &Atom| known.get(&id).copied();
+		let value = |id, _: &Atom| Holds::from(known.get(&id).copied());
 		let mut done = FxHashMap::default();
 		let mut fired = false;
 

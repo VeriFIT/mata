@@ -178,6 +178,7 @@ mod atom;
 mod build;
 mod define;
 mod expr;
+mod holds;
 mod linear;
 mod simplex;
 mod simplify;
@@ -202,6 +203,7 @@ use self::atom::{Modulus, Relation};
 use self::build::{Builder, Props, Top};
 use self::define::{Divisions, Part};
 use self::expr::{Node, NodeId, Nodes, Quantifier};
+use self::holds::Holds;
 use self::simplify::{Simplified, Units};
 use crate::{Error, Logic, MAX_DEPTH, Model, Options, Padding, Prop, Var};
 
@@ -895,7 +897,7 @@ impl Lia {
 
 		let holds = self.nodes.eval(node, |var| values.get(&var), &top.opened);
 
-		if holds == Some(false) {
+		if holds == Holds::No {
 			return Err(Error::WrongModel);
 		}
 
@@ -937,7 +939,7 @@ impl Lia {
 				.nodes
 				.eval(node, |var| values.get(&var).copied(), &top.opened);
 
-			(holds == Some(true)).then(|| widened(values))
+			(holds == Holds::Yes).then(|| widened(values))
 		})
 	}
 
@@ -1019,6 +1021,7 @@ impl Lia {
 				let holds = self
 					.nodes
 					.eval_at(assertion, &FxHashMap::default())
+					.known()
 					.expect("a closed formula");
 
 				holds.then(FxHashMap::default)
@@ -1212,7 +1215,7 @@ impl Lia {
 						let holds = self.nodes.eval_at(instance, &values);
 
 						// So no round finds the same values again.
-						assert_eq!(holds, Some(false), "an instance rules out the values");
+						assert_eq!(holds, Holds::No, "an instance rules out the values");
 						instances.push(instance);
 					}
 					Verdict::Fails => *joined = true,
@@ -1251,7 +1254,7 @@ impl Lia {
 				let all = self.nodes.and(query.iter().copied());
 				let holds = self.nodes.eval_at(all, values);
 
-				if holds != Some(true) {
+				if holds != Holds::Yes {
 					return Err(Error::WrongModel);
 				}
 			}
@@ -1331,7 +1334,7 @@ impl Lia {
 
 		let all = self.nodes.and(query.iter().copied());
 
-		if self.nodes.eval_at(all, &values) != Some(true) {
+		if self.nodes.eval_at(all, &values) != Holds::Yes {
 			return Err(Error::WrongModel);
 		}
 
@@ -1377,6 +1380,7 @@ impl Lia {
 			let holds = self
 				.nodes
 				.eval_at(node, values)
+				.known()
 				.expect("a closed quantifier-free formula");
 
 			let verdict = if holds {
@@ -1514,7 +1518,7 @@ impl Lia {
 		values: &FxHashMap<Var, BigInt>,
 		options: &Options,
 	) -> Result<bool, Error> {
-		if let Some(holds) = self.nodes.eval_at(id, values) {
+		if let Some(holds) = self.nodes.eval_at(id, values).known() {
 			return Ok(holds);
 		}
 
