@@ -93,10 +93,17 @@ struct Block
 	{
 		std::vector<std::pair<void*, size_t>> chunks_;
 
+		Arena() = default;
+
+		Arena(const Arena&) = delete;
+		Arena& operator=(const Arena&) = delete;
+		Arena(Arena&&) = delete;
+		Arena& operator=(Arena&&) = delete;
+
 		~Arena()
 		{
 			for (auto& [ptr, count] : this->chunks_) {
-				Block* blocks = static_cast<Block*>(ptr);
+				auto* blocks = static_cast<Block*>(ptr);
 				for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
 				::operator delete(ptr);
 			}
