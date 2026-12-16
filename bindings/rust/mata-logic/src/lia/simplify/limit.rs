@@ -29,7 +29,7 @@ use itertools::Itertools;
 use num_bigint::BigInt;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{Block, Recipe, Signed, Simplifier, Uses, eval};
+use super::{Block, Level, Recipe, Signed, Simplifier, Uses, eval};
 use crate::Var;
 use crate::lia::atom::{Atom, Relation};
 use crate::lia::expr::{Node, NodeId, Nodes};
@@ -243,10 +243,10 @@ impl Walk<'_> {
 }
 
 impl Simplifier<'_> {
-	/// Removes a bound Int of `block` toward an infinity, the top block if
-	/// `top`, with the conjuncts that read it if they hold there, or else with
-	/// its atoms replaced by their limits if it is pure.
-	pub(super) fn limit(&mut self, block: &mut Block, top: bool, uses: &Uses) -> Option<Recipe> {
+	/// Removes a bound Int of `block`, at `level`, toward an infinity, with the
+	/// conjuncts that read it if they hold there, or else with its atoms
+	/// replaced by their limits if it is pure.
+	pub(super) fn limit(&mut self, block: &mut Block, level: Level, uses: &Uses) -> Option<Recipe> {
 		let no_binders = BTreeSet::new();
 
 		for var in self.ints(block) {
@@ -263,7 +263,7 @@ impl Simplifier<'_> {
 				continue;
 			}
 
-			if top && readers.iter().any(|&id| self.nodes.is_quantified(id)) {
+			if level == Level::Top && readers.iter().any(|&id| self.nodes.is_quantified(id)) {
 				continue;
 			}
 

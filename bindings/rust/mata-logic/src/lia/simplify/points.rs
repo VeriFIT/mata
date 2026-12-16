@@ -37,7 +37,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::bounds::Bound;
 use super::limit::Infinity;
-use super::{Block, Signed, Simplifier};
+use super::{Block, Level, Signed, Simplifier};
 use crate::Var;
 use crate::lia::atom::{Modulus, Relation};
 use crate::lia::expr::{Node, NodeId};
@@ -71,7 +71,7 @@ impl Simplifier<'_> {
 		while let Some(copies) = self.test_points(&mut trial, budget) {
 			removed = true;
 			budget /= copies;
-			self.rules(&mut trial, false);
+			self.rules(&mut trial, Level::Inner);
 		}
 
 		if !removed || trial.vars.iter().any(|&var| !self.nodes.is_bool(var)) {

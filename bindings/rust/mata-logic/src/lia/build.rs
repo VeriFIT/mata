@@ -13,7 +13,7 @@ use mata_lazy::{Annotation, Heuristic, NodeKind, Plan, PlanView, Policy};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::atom::{Atom, MAX_ATOM_VARS, Modulus, Normal, Relation};
-use super::expr::{Node, NodeId, Nodes, Quantifier};
+use super::expr::{Junction, Node, NodeId, Nodes, Quantifier};
 use super::linear::Linear;
 use crate::{Error, Logic, Model, Options, Prop, Var};
 
@@ -112,7 +112,7 @@ impl Builder<'_> {
 			.map(|&id| self.prop(nodes, id))
 			.collect::<Result<_, _>>()?;
 
-		self.balanced(props, true)
+		self.balanced(props, Junction::And)
 	}
 
 	/// The prop of `root`.
@@ -156,13 +156,18 @@ impl Builder<'_> {
 			&Node::Bool(var) => self.atom(&truth(var), polarity),
 			Node::Not(inner) => Ok(self.get(*inner, !polarity)),
 			Node::And(operands) | Node::Or(operands) => {
-				let conjunction = matches!(nodes[id], Node::And(_)) == positive;
+				let junction = if matches!(nodes[id], Node::And(_)) == positive {
+					Junction::And
+				} else {
+					Junction::Or
+				};
+
 				let props = operands
 					.iter()
 					.map(|&operand| self.get(operand, polarity))
 					.collect();
 
-				self.balanced(props, conjunction)
+				self.balanced(props, junction)
 			}
 			// `l <=> r` is `(l and r) or (not l and not r)`, and its negation
 			// swaps the polarity of `r`.
@@ -240,20 +245,19 @@ impl Builder<'_> {
 		}
 	}
 
-	/// The balanced conjunction of `props`, or disjunction if not `conjunction`.
-	fn balanced(&mut self, props: Vec<Prop>, conjunction: bool) -> Result<Prop, Error> {
+	/// The balanced `junction` of `props`.
+	fn balanced(&mut self, props: Vec<Prop>, junction: Junction) -> Result<Prop, Error> {
 		let joined = props.into_iter().map(Ok).tree_reduce(|lhs, rhs| {
 			let lhs = lhs?;
 			let rhs = rhs?;
 
-			if conjunction {
-				self.logic.and(&lhs, &rhs)
-			} else {
-				self.logic.or(&lhs, &rhs)
+			match junction {
+				Junction::And => self.logic.and(&lhs, &rhs),
+				Junction::Or => self.logic.or(&lhs, &rhs),
 			}
 		});
 
-		joined.unwrap_or_else(|| self.logic.constant(conjunction))
+		joined.unwrap_or_else(|| self.logic.constant(junction.unit()))
 	}
 }
 

@@ -75,6 +75,20 @@ impl BitOrAssign for Occurrence {
 	}
 }
 
+/// A connective over any number of operands.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Junction {
+	And,
+	Or,
+}
+
+impl Junction {
+	/// The value of the empty junction, which leaves any other unchanged.
+	pub(crate) fn unit(self) -> bool {
+		self == Junction::And
+	}
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Quantifier {
 	Exists,
@@ -219,11 +233,11 @@ impl Nodes {
 	}
 
 	pub(crate) fn and(&mut self, operands: impl IntoIterator<Item = NodeId>) -> NodeId {
-		self.junction(operands, true)
+		self.junction(operands, Junction::And)
 	}
 
 	pub(crate) fn or(&mut self, operands: impl IntoIterator<Item = NodeId>) -> NodeId {
-		self.junction(operands, false)
+		self.junction(operands, Junction::Or)
 	}
 
 	pub(crate) fn implies(&mut self, lhs: NodeId, rhs: NodeId) -> NodeId {
@@ -852,20 +866,22 @@ impl Nodes {
 		if value { id } else { self.not(id) }
 	}
 
-	/// The conjunction (or disjunction if not `conjunction`) of `operands`.
+	/// The `junction` of `operands`.
 	fn junction(
 		&mut self,
 		operands: impl IntoIterator<Item = NodeId>,
-		conjunction: bool,
+		junction: Junction,
 	) -> NodeId {
+		let unit = junction.unit();
 		let mut flat = Vec::new();
 
 		for operand in operands {
-			match &self.arena[operand] {
-				&Node::Const(value) if value == conjunction => {}
-				Node::Const(_) => return self.constant(!conjunction),
-				Node::And(inner) if conjunction => flat.extend_from_slice(inner),
-				Node::Or(inner) if !conjunction => flat.extend_from_slice(inner),
+			match (&self.arena[operand], junction) {
+				(&Node::Const(value), _) if value == unit => {}
+				(Node::Const(_), _) => return self.constant(!unit),
+				(Node::And(inner), Junction::And) | (Node::Or(inner), Junction::Or) => {
+					flat.extend_from_slice(inner);
+				}
 				_ => flat.push(operand),
 			}
 		}
@@ -876,31 +892,33 @@ impl Nodes {
 
 		if flat
 			.iter()
-			.any(|&id| self.is_complemented(id, &flat, conjunction))
+			.any(|&id| self.is_complemented(id, &flat, junction))
 		{
-			return self.constant(!conjunction);
+			return self.constant(!unit);
 		}
 
-		match flat.len() {
-			0 => self.constant(conjunction),
-			1 => flat[0],
-			_ if conjunction => self.intern(Node::And(flat.into())),
-			_ => self.intern(Node::Or(flat.into())),
+		match (flat.len(), junction) {
+			(0, _) => self.constant(unit),
+			(1, _) => flat[0],
+			(_, Junction::And) => self.intern(Node::And(flat.into())),
+			(_, Junction::Or) => self.intern(Node::Or(flat.into())),
 		}
 	}
 
-	/// Whether operand `id` makes a junction over the sorted `flat` constant.
-	fn is_complemented(&self, id: NodeId, flat: &[NodeId], conjunction: bool) -> bool {
+	/// Whether operand `id` makes a `junction` over the sorted `flat` constant.
+	fn is_complemented(&self, id: NodeId, flat: &[NodeId], junction: Junction) -> bool {
 		let present = |other: &NodeId| flat.binary_search(other).is_ok();
 
 		match &self.arena[id] {
 			Node::Atom(_) => self.negations[id].is_some_and(|negation| present(&negation)),
-			Node::Not(inner) => match &self.arena[*inner] {
+			Node::Not(inner) => match (&self.arena[*inner], junction) {
 				_ if present(inner) => true,
-				Node::And(operands) if conjunction => operands.iter().all(present),
-				Node::And(operands) => operands.iter().any(present),
-				Node::Or(operands) if conjunction => operands.iter().any(present),
-				Node::Or(operands) => operands.iter().all(present),
+				(Node::And(operands), Junction::And) | (Node::Or(operands), Junction::Or) => {
+					operands.iter().all(present)
+				}
+				(Node::And(operands), Junction::Or) | (Node::Or(operands), Junction::And) => {
+					operands.iter().any(present)
+				}
 				_ => false,
 			},
 			_ => false,

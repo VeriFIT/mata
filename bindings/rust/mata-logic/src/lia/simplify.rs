@@ -121,6 +121,15 @@ struct Block {
 	conjuncts: Vec<NodeId>,
 }
 
+/// Where a block sits in the formula.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+	/// The top block, whose variables the model gives values.
+	Top,
+	/// A block under a quantifier.
+	Inner,
+}
+
 /// The positions of the conjuncts of a block that read each of its variables,
 /// ascending.
 #[derive(Default)]
@@ -186,7 +195,7 @@ pub(crate) fn top(
 		conjuncts: simplifier.conjuncts(&rewritten),
 	};
 
-	let recipes = simplifier.rules(&mut block, true);
+	let recipes = simplifier.rules(&mut block, Level::Top);
 
 	let conjuncts = if recipes.is_some() || rewritten != conjuncts {
 		block.conjuncts
@@ -497,13 +506,13 @@ impl<'a> Simplifier<'a> {
 			return Some(factored);
 		}
 
-		let mut fired = self.rules(block, false).is_some();
+		let mut fired = self.rules(block, Level::Inner).is_some();
 
 		if quantifier == Quantifier::Exists {
 			let mut added = FxHashSet::default();
 			while self.add_congruence(block, &mut added) {
 				fired = true;
-				self.rules(block, false);
+				self.rules(block, Level::Inner);
 			}
 		}
 
@@ -573,13 +582,13 @@ impl<'a> Simplifier<'a> {
 		conjuncts
 	}
 
-	/// Applies the rules to `block`, the top block if `top`, until none applies,
-	/// and the recipes they made, or `None` if none applied.
-	fn rules(&mut self, block: &mut Block, top: bool) -> Option<Vec<Recipe>> {
+	/// Applies the rules to `block`, at `level`, until none applies, and the
+	/// recipes they made, or `None` if none applied.
+	fn rules(&mut self, block: &mut Block, level: Level) -> Option<Vec<Recipe>> {
 		let mut fired = false;
 		let mut recipes = Vec::new();
 
-		while let Some(change) = self.rule(block, top) {
+		while let Some(change) = self.rule(block, level) {
 			fired = true;
 
 			if let Change::Solved(recipe) = change {
@@ -591,7 +600,7 @@ impl<'a> Simplifier<'a> {
 	}
 
 	/// Applies the first rule that changes `block`, and what it did.
-	fn rule(&mut self, block: &mut Block, top: bool) -> Option<Change> {
+	fn rule(&mut self, block: &mut Block, level: Level) -> Option<Change> {
 		if let Some(recipe) = self.bools(block) {
 			return Some(Change::Solved(recipe));
 		}
@@ -619,7 +628,7 @@ impl<'a> Simplifier<'a> {
 			return Some(Change::Solved(recipe));
 		}
 
-		if let Some(recipe) = self.limit(block, top, &uses) {
+		if let Some(recipe) = self.limit(block, level, &uses) {
 			return Some(Change::Solved(recipe));
 		}
 
