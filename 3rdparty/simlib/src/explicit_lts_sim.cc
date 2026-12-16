@@ -87,6 +87,35 @@ typedef std::deque<RemoveQueueElement> RemoveQueue;
 
 struct Block
 {
+	// Arena chunk holding several Blocks; freed only with the engine, since blocks are never
+	// destroyed while the simulation runs.
+	struct Arena
+	{
+		std::vector<std::pair<void*, size_t>> chunks_;
+
+		~Arena()
+		{
+			for (auto& [ptr, count] : this->chunks_) {
+				Block* blocks = static_cast<Block*>(ptr);
+				for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
+				::operator delete(ptr);
+			}
+		}
+
+		Block* allocate()
+		{
+			if (this->chunks_.empty() || this->chunks_.back().second == BLOCKS_PER_CHUNK) {
+				void* ptr = ::operator new(BLOCKS_PER_CHUNK * sizeof(Block));
+				this->chunks_.emplace_back(ptr, 0);
+			}
+			auto& [ptr, count] = this->chunks_.back();
+			Block* block = static_cast<Block*>(ptr) + count;
+			++count;
+			return block;
+		}
+	};
+
+	static constexpr size_t BLOCKS_PER_CHUNK = 1024;
 	size_t index_;
 	StateListElem* states_;
 	size_t size_;
@@ -289,7 +318,7 @@ protected:
 		}
 
 		this->partition_.push_back(
-			new Block(
+			new (this->block_arena_.allocate()) Block(
 				this->lts_,
 				blockIndex,
 				list,
@@ -395,7 +424,8 @@ protected:
 	template <class T>
 	void fast_split(const T& remove)
 	{
-		std::vector<Block*> modifiedBlocks;
+		std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
+		modifiedBlocks.clear();
         this->internal_split(modifiedBlocks, remove);
 
 		for (auto& block : modifiedBlocks)
@@ -409,7 +439,7 @@ protected:
 				continue;
 			}
 
-			auto newBlock = new Block(
+			auto newBlock = new (this->block_arena_.allocate()) Block(
 				this->lts_, *block, p.first, p.second, this->partition_.size()
 			);
 
@@ -424,7 +454,8 @@ protected:
 		std::vector<size_t>&   removedBlocks,
 		const T&               remove)
 	{
-		std::vector<Block*> modifiedBlocks;
+		std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
+		modifiedBlocks.clear();
         this->internal_split(modifiedBlocks, remove);
 
 		for (auto& block : modifiedBlocks)
@@ -441,7 +472,7 @@ protected:
 				continue;
 			}
 
-			auto newBlock = new Block(
+			auto newBlock = new (this->block_arena_.allocate()) Block(
 				this->lts_, *block, p.first, p.second, this->partition_.size()
 			);
 
@@ -673,6 +704,7 @@ private:
 	SharedCounter::Allocator counter_allocator_;
 
 	std::vector<Block*> partition_;
+	Block::Arena block_arena_;
 	SplittingRelation relation_;
 
 	std::vector<StateListElem> index_;
@@ -688,6 +720,7 @@ private:
 	std::vector<bool> remove_mask_;
 	std::vector<Block*> pre_list_;
 	std::vector<size_t> removed_blocks_;
+	std::vector<Block*> modified_blocks_;
 
 	static size_t get_row_size(size_t states)
 	{
@@ -724,10 +757,7 @@ public:
 
 	~SimulationEngine()
 	{
-		for (auto& block : this->partition_)
-		{
-			delete block;
-		}
+		// Blocks live in block_arena_, which destroys them.
 	}
 
 	void init(
