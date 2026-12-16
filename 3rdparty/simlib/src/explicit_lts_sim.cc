@@ -102,16 +102,28 @@ struct Block
 			}
 		}
 
+		// Returns the next raw slot without recording it; call @c commit() after the Block
+		// constructor succeeds, so that ~Arena() destroys only fully constructed blocks.
 		Block* allocate()
 		{
 			if (this->chunks_.empty() || this->chunks_.back().second == BLOCKS_PER_CHUNK) {
 				void* ptr = ::operator new(BLOCKS_PER_CHUNK * sizeof(Block));
-				this->chunks_.emplace_back(ptr, 0);
+				try {
+					this->chunks_.emplace_back(ptr, 0);
+				} catch (...) { // the chunk is not registered yet
+					::operator delete(ptr);
+					throw;
+				}
 			}
 			auto& [ptr, count] = this->chunks_.back();
-			Block* block = static_cast<Block*>(ptr) + count;
+			return static_cast<Block*>(ptr) + count;
+		}
+
+		void commit(Block* block)
+		{
+			auto& count = this->chunks_.back().second;
+			assert(block == static_cast<Block*>(this->chunks_.back().first) + count);
 			++count;
-			return block;
 		}
 	};
 
@@ -317,18 +329,19 @@ protected:
 			list->index_ = q;
 		}
 
-		this->partition_.push_back(
-			new (this->block_arena_.allocate()) Block(
-				this->lts_,
-				blockIndex,
-				list,
-				states.size(),
-				this->key_,
-				this->label_map_,
-				this->row_size_,
-				this->counter_allocator_
-			)
+		Block* block = this->block_arena_.allocate();
+		new (block) Block(
+			this->lts_,
+			blockIndex,
+			list,
+			states.size(),
+			this->key_,
+			this->label_map_,
+			this->row_size_,
+			this->counter_allocator_
 		);
+		this->block_arena_.commit(block);
+		this->partition_.push_back(block);
 	}
 
 	void enqueue_to_remove(
@@ -439,9 +452,9 @@ protected:
 				continue;
 			}
 
-			auto newBlock = new (this->block_arena_.allocate()) Block(
-				this->lts_, *block, p.first, p.second, this->partition_.size()
-			);
+			auto newBlock = this->block_arena_.allocate();
+			new (newBlock) Block(this->lts_, *block, p.first, p.second, this->partition_.size());
+			this->block_arena_.commit(newBlock);
 
 			this->partition_.push_back(newBlock);
 			this->relation_.split(block->index_);
@@ -472,9 +485,9 @@ protected:
 				continue;
 			}
 
-			auto newBlock = new (this->block_arena_.allocate()) Block(
-				this->lts_, *block, p.first, p.second, this->partition_.size()
-			);
+			auto newBlock = this->block_arena_.allocate();
+			new (newBlock) Block(this->lts_, *block, p.first, p.second, this->partition_.size());
+			this->block_arena_.commit(newBlock);
 
 			this->partition_.push_back(newBlock);
 			this->relation_.split(block->index_);

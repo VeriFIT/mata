@@ -79,7 +79,7 @@ for i in 1 2 3; do /usr/bin/time -f "%e %M" .tmp/nft-project --keep=1 \
     --then=reduce <ALB-BENCH>/nft/sms2fr/projection/graphemic.mata; done
 ```
 
-`tools/ab.sh <label>` automates rebuild + 2 timed runs;
+`tools/ab.sh <label> [input]` automates rebuild + 2 timed runs (paths via `ALB_ROOT`, default `../automata-lib-bench`);
 `tools/ab-corpus.sh <label> <binary>` runs the 156-instance reduce corpus.
 
 ## Conclusion

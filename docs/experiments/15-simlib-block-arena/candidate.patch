@@ -1,115 +1,138 @@
-3rdparty/simlib/src/explicit_lts_sim.cc --- 1/9 --- C++
- 87  87 
- 88  88 struct Block
- 89  89 {
- ..  90     // Arena chunk holding several Blocks; freed only with the engine, since blocks are never
- ..  91     // destroyed while the simulation runs.
- ..  92     struct Arena
- ..  93     {
- ..  94         std::vector<std::pair<void*, size_t>> chunks_;
- ..  95 
- ..  96         ~Arena()
- ..  97         {
- ..  98             for (auto& [ptr, count] : this->chunks_) {
- ..  99                 Block* blocks = static_cast<Block*>(ptr);
- .. 100                 for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
- .. 101                 ::operator delete(ptr);
- .. 102             }
- .. 103         }
- .. 104 
- .. 105         Block* allocate()
- .. 106         {
- .. 107             if (this->chunks_.empty() || this->chunks_.back().second == BLOCKS_PER_CHUNK) {
- .. 108                 void* ptr = ::operator new(BLOCKS_PER_CHUNK * sizeof(Block));
- .. 109                 this->chunks_.emplace_back(ptr, 0);
- .. 110             }
- .. 111             auto& [ptr, count] = this->chunks_.back();
- .. 112             Block* block = static_cast<Block*>(ptr) + count;
- .. 113             ++count;
- .. 114             return block;
- .. 115         }
- .. 116     };
- .. 117 
- .. 118     static constexpr size_t BLOCKS_PER_CHUNK = 1024;
- 90 119     size_t index_;
- 91 120     StateListElem* states_;
- 92 121     size_t size_;
+From ec3c879ee56df5087099d1644409eec9094cd454 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Wed, 16 Dec 2026 07:11:25 +0100
+Subject: [PATCH] core: +perf Pool simlib Block allocations and reuse split
+ scratch
 
-3rdparty/simlib/src/explicit_lts_sim.cc --- 2/9 --- C++
-289 318         }
-290 319 
-291 320         this->partition_.push_back(
-292 321             new (this->block_arena_.allocate()) Block(
-293 322                 this->lts_,
-294 323                 blockIndex,
-295 324                 list,
+SimulationEngine created a new Block per split (190k on graphemic) and
+allocated a modifiedBlocks vector per split()/fast_split() call. Blocks
+are never destroyed while the simulation runs, so allocate them from a
+chunked arena destroyed with the engine, and reuse a scratch vector for
+modified blocks.
 
-3rdparty/simlib/src/explicit_lts_sim.cc --- 3/9 --- C++
-395 424     template <class T>
-396 425     void fast_split(const T& remove)
-397 426     {
-398 427         std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
-... 428         modifiedBlocks.clear();
-399 429         this->internal_split(modifiedBlocks, remove);
-400 430 
-401 431         for (auto& block : modifiedBlocks)
+nft reduce on graphemic.mata: 148 s -> 131 s median wall (11%); the
+libc malloc/free share of the profile was 23.5%. Noodler reduce corpus
+(156 instances): identical results, total time -2..4%. Release unit
+tests pass (908 passed, 4 skipped). Part of #803
+---
+ 3rdparty/simlib/src/explicit_lts_sim.cc | 48 ++++++++++++++++++++-----
+ 1 file changed, 39 insertions(+), 9 deletions(-)
 
-3rdparty/simlib/src/explicit_lts_sim.cc --- 4/9 --- C++
-409 439                 continue;
-410 440             }
-411 441 
-412 442             auto newBlock = new (this->block_arena_.allocate()) Block(
-413 443                 this->lts_, *block, p.first, p.second, this->partition_.size()
-414 444             );
-415 445 
-
-3rdparty/simlib/src/explicit_lts_sim.cc --- 5/9 --- C++
-424 454         std::vector<size_t>&   removedBlocks,
-425 455         const T&               remove)
-426 456     {
-427 457         std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
-... 458         modifiedBlocks.clear();
-428 459         this->internal_split(modifiedBlocks, remove);
-429 460 
-430 461         for (auto& block : modifiedBlocks)
-
-3rdparty/simlib/src/explicit_lts_sim.cc --- 6/9 --- C++
-441 472                 continue;
-442 473             }
-443 474 
-444 475             auto newBlock = new (this->block_arena_.allocate()) Block(
-445 476                 this->lts_, *block, p.first, p.second, this->partition_.size()
-446 477             );
-447 478 
-
-3rdparty/simlib/src/explicit_lts_sim.cc --- 7/9 --- C++
-673 704     SharedCounter::Allocator counter_allocator_;
-674 705 
-675 706     std::vector<Block*> partition_;
-... 707     Block::Arena block_arena_;
-676 708     SplittingRelation relation_;
-677 709 
-678 710     std::vector<StateListElem> index_;
-
-3rdparty/simlib/src/explicit_lts_sim.cc --- 8/9 --- C++
-688 720     std::vector<bool> remove_mask_;
-689 721     std::vector<Block*> pre_list_;
-690 722     std::vector<size_t> removed_blocks_;
-... 723     std::vector<Block*> modified_blocks_;
-691 724 
-692 725     static size_t get_row_size(size_t states)
-693 726     {
-
-3rdparty/simlib/src/explicit_lts_sim.cc --- 9/9 --- C++
-724                                      757 
-725     ~SimulationEngine()              758     ~SimulationEngine()
-726     {                                759     {
-727         for (auto& block : this->pa  760         // Blocks live in block_are
-... rtition_)                            ... na_, which destroys them.
-728         {                            ... 
-729             delete block;            ... 
-730         }                            ... 
-731     }                                761     }
-732                                      762 
-733     void init(                       763     void init(
+diff --git a/3rdparty/simlib/src/explicit_lts_sim.cc b/3rdparty/simlib/src/explicit_lts_sim.cc
+index 94a351ce5..ceac7504a 100644
+--- a/3rdparty/simlib/src/explicit_lts_sim.cc
++++ b/3rdparty/simlib/src/explicit_lts_sim.cc
+@@ -87,6 +87,35 @@ typedef std::deque<RemoveQueueElement> RemoveQueue;
+ 
+ struct Block
+ {
++	// Arena chunk holding several Blocks; freed only with the engine, since blocks are never
++	// destroyed while the simulation runs.
++	struct Arena
++	{
++		std::vector<std::pair<void*, size_t>> chunks_;
++
++		~Arena()
++		{
++			for (auto& [ptr, count] : this->chunks_) {
++				Block* blocks = static_cast<Block*>(ptr);
++				for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
++				::operator delete(ptr);
++			}
++		}
++
++		Block* allocate()
++		{
++			if (this->chunks_.empty() || this->chunks_.back().second == BLOCKS_PER_CHUNK) {
++				void* ptr = ::operator new(BLOCKS_PER_CHUNK * sizeof(Block));
++				this->chunks_.emplace_back(ptr, 0);
++			}
++			auto& [ptr, count] = this->chunks_.back();
++			Block* block = static_cast<Block*>(ptr) + count;
++			++count;
++			return block;
++		}
++	};
++
++	static constexpr size_t BLOCKS_PER_CHUNK = 1024;
+ 	size_t index_;
+ 	StateListElem* states_;
+ 	size_t size_;
+@@ -289,7 +318,7 @@ protected:
+ 		}
+ 
+ 		this->partition_.push_back(
+-			new Block(
++			new (this->block_arena_.allocate()) Block(
+ 				this->lts_,
+ 				blockIndex,
+ 				list,
+@@ -395,7 +424,8 @@ protected:
+ 	template <class T>
+ 	void fast_split(const T& remove)
+ 	{
+-		std::vector<Block*> modifiedBlocks;
++		std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
++		modifiedBlocks.clear();
+         this->internal_split(modifiedBlocks, remove);
+ 
+ 		for (auto& block : modifiedBlocks)
+@@ -409,7 +439,7 @@ protected:
+ 				continue;
+ 			}
+ 
+-			auto newBlock = new Block(
++			auto newBlock = new (this->block_arena_.allocate()) Block(
+ 				this->lts_, *block, p.first, p.second, this->partition_.size()
+ 			);
+ 
+@@ -424,7 +454,8 @@ protected:
+ 		std::vector<size_t>&   removedBlocks,
+ 		const T&               remove)
+ 	{
+-		std::vector<Block*> modifiedBlocks;
++		std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
++		modifiedBlocks.clear();
+         this->internal_split(modifiedBlocks, remove);
+ 
+ 		for (auto& block : modifiedBlocks)
+@@ -441,7 +472,7 @@ protected:
+ 				continue;
+ 			}
+ 
+-			auto newBlock = new Block(
++			auto newBlock = new (this->block_arena_.allocate()) Block(
+ 				this->lts_, *block, p.first, p.second, this->partition_.size()
+ 			);
+ 
+@@ -673,6 +704,7 @@ private:
+ 	SharedCounter::Allocator counter_allocator_;
+ 
+ 	std::vector<Block*> partition_;
++	Block::Arena block_arena_;
+ 	SplittingRelation relation_;
+ 
+ 	std::vector<StateListElem> index_;
+@@ -688,6 +720,7 @@ private:
+ 	std::vector<bool> remove_mask_;
+ 	std::vector<Block*> pre_list_;
+ 	std::vector<size_t> removed_blocks_;
++	std::vector<Block*> modified_blocks_;
+ 
+ 	static size_t get_row_size(size_t states)
+ 	{
+@@ -724,10 +757,7 @@ public:
+ 
+ 	~SimulationEngine()
+ 	{
+-		for (auto& block : this->partition_)
+-		{
+-			delete block;
+-		}
++		// Blocks live in block_arena_, which destroys them.
+ 	}
+ 
+ 	void init(
+-- 
+2.56.1
 
