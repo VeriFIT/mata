@@ -307,6 +307,16 @@ impl Engine<'_> {
 				accepting.insert(branch as usize);
 			}
 
+			// One state is minimal already.
+			if let [(_, member)] = group {
+				tagged.push(Tagged {
+					branch,
+					state: member.state,
+				});
+
+				continue;
+			}
+
 			// Within the branch only, as a state below one of another branch still decides its own branch.
 			let mut states: Vec<StateId> = group.iter().map(|(_, member)| member.state).collect();
 			self.subsumption.minimize(
