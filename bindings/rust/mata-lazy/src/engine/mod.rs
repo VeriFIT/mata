@@ -786,9 +786,9 @@ impl<'f> Engine<'f> {
 			self.stats.explored += 1;
 			let mut moves = post.moves();
 
-			while let Some((labels, target)) = moves.next_move() {
+			while let Some(target) = moves.next_target() {
 				if target.accepting {
-					search.resolve(labels);
+					search.resolve(moves.labels());
 					let witness =
 						self.witness(&search.reached, &search.tuples, state, &search.tuple);
 
@@ -817,8 +817,8 @@ impl<'f> Engine<'f> {
 					Entry::Occupied(_) => continue,
 				}
 
-				// Labels are resolved only for the steps the search keeps.
-				search.resolve(labels);
+				// Labels are decoded and resolved only for the steps the search keeps.
+				search.resolve(moves.labels());
 				search.tuples.extend_from_slice(&search.tuple);
 				self.enqueue(search, target.state, depth + 1);
 				self.stopped()?;

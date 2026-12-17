@@ -805,15 +805,28 @@ pub(super) struct Moves<'p> {
 
 impl Moves<'_> {
 	pub(super) fn next_move(&mut self) -> Option<(&[TapeLabel], Target)> {
-		let post = self.post;
+		let target = self.next_target()?;
+		Some((self.labels(), target))
+	}
+
+	/// The target of the next move, for callers that need the labels of only some moves.
+	pub(super) fn next_target(&mut self) -> Option<Target> {
 		let index = self.index;
-		if index == post.len() {
+		if index == self.post.len() {
 			return None;
 		}
 
 		self.index += 1;
 
-		let labels = match &post.letters {
+		Some(self.post.target(index))
+	}
+
+	/// The labels of the last move, a cube decoded only now.
+	pub(super) fn labels(&mut self) -> &[TapeLabel] {
+		let post = self.post;
+		let index = self.index - 1;
+
+		match &post.letters {
 			Letters::Labels(labels) => &labels[index * post.arity..(index + 1) * post.arity],
 			Letters::Cubes(cubes, tapes) => {
 				self.decoded.clear();
@@ -821,9 +834,7 @@ impl Moves<'_> {
 
 				&self.decoded
 			}
-		};
-
-		Some((labels, post.target(index)))
+		}
 	}
 }
 
