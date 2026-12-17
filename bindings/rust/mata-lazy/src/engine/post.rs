@@ -1386,7 +1386,13 @@ impl Engine<'_> {
 		product: Product<'_>,
 	) -> Result<Post, Limit> {
 		let pair = self.stores[node].pair(state);
-		let (left, right) = (self.post(lhs, pair.lhs)?, self.post(rhs, pair.rhs)?);
+		let left = self.post(lhs, pair.lhs)?;
+		// A pair steps both operands at once, so it has no moves where its left state has none.
+		if left.len() == 0 {
+			return Ok(Post::new(self.exec.nodes[node].arity));
+		}
+
+		let right = self.post(rhs, pair.rhs)?;
 		self.dead_ends.mark_targets(
 			&self.exec,
 			&self.stores,
