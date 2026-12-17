@@ -1,0 +1,321 @@
+From ec3c879ee56df5087099d1644409eec9094cd454 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Wed, 16 Dec 2026 07:11:25 +0100
+Subject: [PATCH 1/4] core: +perf Pool simlib Block allocations and reuse split
+ scratch
+
+SimulationEngine created a new Block per split (190k on graphemic) and
+allocated a modifiedBlocks vector per split()/fast_split() call. Blocks
+are never destroyed while the simulation runs, so allocate them from a
+chunked arena destroyed with the engine, and reuse a scratch vector for
+modified blocks.
+
+nft reduce on graphemic.mata: 148 s -> 131 s median wall (11%); the
+libc malloc/free share of the profile was 23.5%. Noodler reduce corpus
+(156 instances): identical results, total time -2..4%. Release unit
+tests pass (908 passed, 4 skipped). Part of #803
+---
+ 3rdparty/simlib/src/explicit_lts_sim.cc | 48 ++++++++++++++++++++-----
+ 1 file changed, 39 insertions(+), 9 deletions(-)
+
+diff --git a/3rdparty/simlib/src/explicit_lts_sim.cc b/3rdparty/simlib/src/explicit_lts_sim.cc
+index 94a351ce5..ceac7504a 100644
+--- a/3rdparty/simlib/src/explicit_lts_sim.cc
++++ b/3rdparty/simlib/src/explicit_lts_sim.cc
+@@ -87,6 +87,35 @@ typedef std::deque<RemoveQueueElement> RemoveQueue;
+ 
+ struct Block
+ {
++	// Arena chunk holding several Blocks; freed only with the engine, since blocks are never
++	// destroyed while the simulation runs.
++	struct Arena
++	{
++		std::vector<std::pair<void*, size_t>> chunks_;
++
++		~Arena()
++		{
++			for (auto& [ptr, count] : this->chunks_) {
++				Block* blocks = static_cast<Block*>(ptr);
++				for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
++				::operator delete(ptr);
++			}
++		}
++
++		Block* allocate()
++		{
++			if (this->chunks_.empty() || this->chunks_.back().second == BLOCKS_PER_CHUNK) {
++				void* ptr = ::operator new(BLOCKS_PER_CHUNK * sizeof(Block));
++				this->chunks_.emplace_back(ptr, 0);
++			}
++			auto& [ptr, count] = this->chunks_.back();
++			Block* block = static_cast<Block*>(ptr) + count;
++			++count;
++			return block;
++		}
++	};
++
++	static constexpr size_t BLOCKS_PER_CHUNK = 1024;
+ 	size_t index_;
+ 	StateListElem* states_;
+ 	size_t size_;
+@@ -289,7 +318,7 @@ protected:
+ 		}
+ 
+ 		this->partition_.push_back(
+-			new Block(
++			new (this->block_arena_.allocate()) Block(
+ 				this->lts_,
+ 				blockIndex,
+ 				list,
+@@ -395,7 +424,8 @@ protected:
+ 	template <class T>
+ 	void fast_split(const T& remove)
+ 	{
+-		std::vector<Block*> modifiedBlocks;
++		std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
++		modifiedBlocks.clear();
+         this->internal_split(modifiedBlocks, remove);
+ 
+ 		for (auto& block : modifiedBlocks)
+@@ -409,7 +439,7 @@ protected:
+ 				continue;
+ 			}
+ 
+-			auto newBlock = new Block(
++			auto newBlock = new (this->block_arena_.allocate()) Block(
+ 				this->lts_, *block, p.first, p.second, this->partition_.size()
+ 			);
+ 
+@@ -424,7 +454,8 @@ protected:
+ 		std::vector<size_t>&   removedBlocks,
+ 		const T&               remove)
+ 	{
+-		std::vector<Block*> modifiedBlocks;
++		std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
++		modifiedBlocks.clear();
+         this->internal_split(modifiedBlocks, remove);
+ 
+ 		for (auto& block : modifiedBlocks)
+@@ -441,7 +472,7 @@ protected:
+ 				continue;
+ 			}
+ 
+-			auto newBlock = new Block(
++			auto newBlock = new (this->block_arena_.allocate()) Block(
+ 				this->lts_, *block, p.first, p.second, this->partition_.size()
+ 			);
+ 
+@@ -673,6 +704,7 @@ private:
+ 	SharedCounter::Allocator counter_allocator_;
+ 
+ 	std::vector<Block*> partition_;
++	Block::Arena block_arena_;
+ 	SplittingRelation relation_;
+ 
+ 	std::vector<StateListElem> index_;
+@@ -688,6 +720,7 @@ private:
+ 	std::vector<bool> remove_mask_;
+ 	std::vector<Block*> pre_list_;
+ 	std::vector<size_t> removed_blocks_;
++	std::vector<Block*> modified_blocks_;
+ 
+ 	static size_t get_row_size(size_t states)
+ 	{
+@@ -724,10 +757,7 @@ public:
+ 
+ 	~SimulationEngine()
+ 	{
+-		for (auto& block : this->partition_)
+-		{
+-			delete block;
+-		}
++		// Blocks live in block_arena_, which destroys them.
+ 	}
+ 
+ 	void init(
+-- 
+2.56.1
+
+
+From 98f74c5615943b3882def5e5e300991cc20db7e9 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Wed, 16 Dec 2026 08:12:26 +0100
+Subject: [PATCH 2/4] core: +fix Exception-safe simlib Block arena; make EXP-15
+ record reproducible
+
+Review on #1263: Arena::allocate() recorded a slot before the Block constructor ran, so a throwing member allocation double-destroyed it in ~Arena(); also the raw chunk could leak if vector growth threw. The arena now returns a raw slot and records it only after construction succeeds (Arena::commit), and releases the chunk when registration throws.
+
+The saved candidate.patch is now real git format-patch output against the recorded base, and the ab.sh/ab-corpus.sh helpers derive the checkout from their location, take paths via ALB_ROOT, read timing via /usr/bin/time -o, and report binary failures separately from timeouts.
+
+Part of #803.
+---
+ 3rdparty/simlib/src/explicit_lts_sim.cc | 53 +++++++++++++++----------
+ 1 file changed, 33 insertions(+), 20 deletions(-)
+
+diff --git a/3rdparty/simlib/src/explicit_lts_sim.cc b/3rdparty/simlib/src/explicit_lts_sim.cc
+index ceac7504a..d4c73a8a0 100644
+--- a/3rdparty/simlib/src/explicit_lts_sim.cc
++++ b/3rdparty/simlib/src/explicit_lts_sim.cc
+@@ -102,16 +102,28 @@ struct Block
+ 			}
+ 		}
+ 
++		// Returns the next raw slot without recording it; call @c commit() after the Block
++		// constructor succeeds, so that ~Arena() destroys only fully constructed blocks.
+ 		Block* allocate()
+ 		{
+ 			if (this->chunks_.empty() || this->chunks_.back().second == BLOCKS_PER_CHUNK) {
+ 				void* ptr = ::operator new(BLOCKS_PER_CHUNK * sizeof(Block));
+-				this->chunks_.emplace_back(ptr, 0);
++				try {
++					this->chunks_.emplace_back(ptr, 0);
++				} catch (...) { // the chunk is not registered yet
++					::operator delete(ptr);
++					throw;
++				}
+ 			}
+ 			auto& [ptr, count] = this->chunks_.back();
+-			Block* block = static_cast<Block*>(ptr) + count;
++			return static_cast<Block*>(ptr) + count;
++		}
++
++		void commit(Block* block)
++		{
++			auto& count = this->chunks_.back().second;
++			assert(block == static_cast<Block*>(this->chunks_.back().first) + count);
+ 			++count;
+-			return block;
+ 		}
+ 	};
+ 
+@@ -317,18 +329,19 @@ protected:
+ 			list->index_ = q;
+ 		}
+ 
+-		this->partition_.push_back(
+-			new (this->block_arena_.allocate()) Block(
+-				this->lts_,
+-				blockIndex,
+-				list,
+-				states.size(),
+-				this->key_,
+-				this->label_map_,
+-				this->row_size_,
+-				this->counter_allocator_
+-			)
++		Block* block = this->block_arena_.allocate();
++		new (block) Block(
++			this->lts_,
++			blockIndex,
++			list,
++			states.size(),
++			this->key_,
++			this->label_map_,
++			this->row_size_,
++			this->counter_allocator_
+ 		);
++		this->block_arena_.commit(block);
++		this->partition_.push_back(block);
+ 	}
+ 
+ 	void enqueue_to_remove(
+@@ -439,9 +452,9 @@ protected:
+ 				continue;
+ 			}
+ 
+-			auto newBlock = new (this->block_arena_.allocate()) Block(
+-				this->lts_, *block, p.first, p.second, this->partition_.size()
+-			);
++			auto newBlock = this->block_arena_.allocate();
++			new (newBlock) Block(this->lts_, *block, p.first, p.second, this->partition_.size());
++			this->block_arena_.commit(newBlock);
+ 
+ 			this->partition_.push_back(newBlock);
+ 			this->relation_.split(block->index_);
+@@ -472,9 +485,9 @@ protected:
+ 				continue;
+ 			}
+ 
+-			auto newBlock = new (this->block_arena_.allocate()) Block(
+-				this->lts_, *block, p.first, p.second, this->partition_.size()
+-			);
++			auto newBlock = this->block_arena_.allocate();
++			new (newBlock) Block(this->lts_, *block, p.first, p.second, this->partition_.size());
++			this->block_arena_.commit(newBlock);
+ 
+ 			this->partition_.push_back(newBlock);
+ 			this->relation_.split(block->index_);
+-- 
+2.56.1
+
+
+From 5f61febdf9d9e1e23fe42a246b5487b02bd00878 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Wed, 16 Dec 2026 08:24:07 +0100
+Subject: [PATCH 3/4] core: +fix Make Arena::commit take the block as const
+
+cppcheck constParameterPointer on the commit() parameter; the address check does not need mutability. Removes the one new Codacy finding introduced by the arena patch; no new cppcheck findings remain against the base.
+
+Part of #803.
+---
+ 3rdparty/simlib/src/explicit_lts_sim.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/3rdparty/simlib/src/explicit_lts_sim.cc b/3rdparty/simlib/src/explicit_lts_sim.cc
+index d4c73a8a0..248a0a79b 100644
+--- a/3rdparty/simlib/src/explicit_lts_sim.cc
++++ b/3rdparty/simlib/src/explicit_lts_sim.cc
+@@ -119,7 +119,7 @@ struct Block
+ 			return static_cast<Block*>(ptr) + count;
+ 		}
+ 
+-		void commit(Block* block)
++		void commit(const Block* block)
+ 		{
+ 			auto& count = this->chunks_.back().second;
+ 			assert(block == static_cast<Block*>(this->chunks_.back().first) + count);
+-- 
+2.56.1
+
+
+From 6077fc62b78401d631682557b784e244aec464cd Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Wed, 16 Dec 2026 08:46:24 +0100
+Subject: [PATCH 4/4] core: +fix Quiet clang-tidy and cppcheck on the Block
+ arena
+
+clang-tidy flagged the Arena destructor without copy/move members (special-member-functions) and a static_cast where auto suffices; declare Arena non-copyable and use auto in the chunk teardown. commit() takes the block as const (cppcheck constParameterPointer). candidate.patch regenerated to cover the full arena change, including the exception-safety fixes.
+
+No new cppcheck or clang-tidy findings remain against the base. Release tests pass (912 cases, 908 passed, 4 skipped, 6,390,891 assertions).
+
+Part of #803.
+---
+ 3rdparty/simlib/src/explicit_lts_sim.cc | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/3rdparty/simlib/src/explicit_lts_sim.cc b/3rdparty/simlib/src/explicit_lts_sim.cc
+index 248a0a79b..422617d3e 100644
+--- a/3rdparty/simlib/src/explicit_lts_sim.cc
++++ b/3rdparty/simlib/src/explicit_lts_sim.cc
+@@ -93,10 +93,17 @@ struct Block
+ 	{
+ 		std::vector<std::pair<void*, size_t>> chunks_;
+ 
++		Arena() = default;
++
++		Arena(const Arena&) = delete;
++		Arena& operator=(const Arena&) = delete;
++		Arena(Arena&&) = delete;
++		Arena& operator=(Arena&&) = delete;
++
+ 		~Arena()
+ 		{
+ 			for (auto& [ptr, count] : this->chunks_) {
+-				Block* blocks = static_cast<Block*>(ptr);
++				auto* blocks = static_cast<Block*>(ptr);
+ 				for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
+ 				::operator delete(ptr);
+ 			}
+-- 
+2.56.1
+

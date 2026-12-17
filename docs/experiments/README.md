@@ -25,6 +25,7 @@ Before starting a performance or design change, check here whether it has been t
 | [EXP-12][exp-12]                        | Fused NFA complement via classical determinization  | rejected |
 | [EXP-13][exp-13]                        | Counting-sort reverted edges by symbol              | rejected |
 | [EXP-14][exp-14]                        | Fast post-synchronization keying                    | rejected |
+| [EXP-15][exp-15]                        | Arena for simlib Block allocations                  | accepted |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -38,6 +39,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-12]: 12-fused-determinize-complement/README.md
 [exp-13]: 13-revert-counting-sort/README.md
 [exp-14]: 14-fast-compose-post-sync-key/README.md
+[exp-15]: 15-simlib-block-arena/README.md
 
 ## Adding a record
 

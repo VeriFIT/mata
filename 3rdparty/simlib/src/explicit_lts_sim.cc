@@ -87,6 +87,54 @@ typedef std::deque<RemoveQueueElement> RemoveQueue;
 
 struct Block
 {
+	// Arena chunk holding several Blocks; freed only with the engine, since blocks are never
+	// destroyed while the simulation runs.
+	struct Arena
+	{
+		std::vector<std::pair<void*, size_t>> chunks_;
+
+		Arena() = default;
+
+		Arena(const Arena&) = delete;
+		Arena& operator=(const Arena&) = delete;
+		Arena(Arena&&) = delete;
+		Arena& operator=(Arena&&) = delete;
+
+		~Arena()
+		{
+			for (auto& [ptr, count] : this->chunks_) {
+				auto* blocks = static_cast<Block*>(ptr);
+				for (size_t i = 0; i < count; ++i) { blocks[i].~Block(); }
+				::operator delete(ptr);
+			}
+		}
+
+		// Returns the next raw slot without recording it; call @c commit() after the Block
+		// constructor succeeds, so that ~Arena() destroys only fully constructed blocks.
+		Block* allocate()
+		{
+			if (this->chunks_.empty() || this->chunks_.back().second == BLOCKS_PER_CHUNK) {
+				void* ptr = ::operator new(BLOCKS_PER_CHUNK * sizeof(Block));
+				try {
+					this->chunks_.emplace_back(ptr, 0);
+				} catch (...) { // the chunk is not registered yet
+					::operator delete(ptr);
+					throw;
+				}
+			}
+			auto& [ptr, count] = this->chunks_.back();
+			return static_cast<Block*>(ptr) + count;
+		}
+
+		void commit(const Block* block)
+		{
+			auto& count = this->chunks_.back().second;
+			assert(block == static_cast<Block*>(this->chunks_.back().first) + count);
+			++count;
+		}
+	};
+
+	static constexpr size_t BLOCKS_PER_CHUNK = 1024;
 	size_t index_;
 	StateListElem* states_;
 	size_t size_;
@@ -288,18 +336,19 @@ protected:
 			list->index_ = q;
 		}
 
-		this->partition_.push_back(
-			new Block(
-				this->lts_,
-				blockIndex,
-				list,
-				states.size(),
-				this->key_,
-				this->label_map_,
-				this->row_size_,
-				this->counter_allocator_
-			)
+		Block* block = this->block_arena_.allocate();
+		new (block) Block(
+			this->lts_,
+			blockIndex,
+			list,
+			states.size(),
+			this->key_,
+			this->label_map_,
+			this->row_size_,
+			this->counter_allocator_
 		);
+		this->block_arena_.commit(block);
+		this->partition_.push_back(block);
 	}
 
 	void enqueue_to_remove(
@@ -395,7 +444,8 @@ protected:
 	template <class T>
 	void fast_split(const T& remove)
 	{
-		std::vector<Block*> modifiedBlocks;
+		std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
+		modifiedBlocks.clear();
         this->internal_split(modifiedBlocks, remove);
 
 		for (auto& block : modifiedBlocks)
@@ -409,9 +459,9 @@ protected:
 				continue;
 			}
 
-			auto newBlock = new Block(
-				this->lts_, *block, p.first, p.second, this->partition_.size()
-			);
+			auto newBlock = this->block_arena_.allocate();
+			new (newBlock) Block(this->lts_, *block, p.first, p.second, this->partition_.size());
+			this->block_arena_.commit(newBlock);
 
 			this->partition_.push_back(newBlock);
 			this->relation_.split(block->index_);
@@ -424,7 +474,8 @@ protected:
 		std::vector<size_t>&   removedBlocks,
 		const T&               remove)
 	{
-		std::vector<Block*> modifiedBlocks;
+		std::vector<Block*>& modifiedBlocks = this->modified_blocks_;
+		modifiedBlocks.clear();
         this->internal_split(modifiedBlocks, remove);
 
 		for (auto& block : modifiedBlocks)
@@ -441,9 +492,9 @@ protected:
 				continue;
 			}
 
-			auto newBlock = new Block(
-				this->lts_, *block, p.first, p.second, this->partition_.size()
-			);
+			auto newBlock = this->block_arena_.allocate();
+			new (newBlock) Block(this->lts_, *block, p.first, p.second, this->partition_.size());
+			this->block_arena_.commit(newBlock);
 
 			this->partition_.push_back(newBlock);
 			this->relation_.split(block->index_);
@@ -673,6 +724,7 @@ private:
 	SharedCounter::Allocator counter_allocator_;
 
 	std::vector<Block*> partition_;
+	Block::Arena block_arena_;
 	SplittingRelation relation_;
 
 	std::vector<StateListElem> index_;
@@ -688,6 +740,7 @@ private:
 	std::vector<bool> remove_mask_;
 	std::vector<Block*> pre_list_;
 	std::vector<size_t> removed_blocks_;
+	std::vector<Block*> modified_blocks_;
 
 	static size_t get_row_size(size_t states)
 	{
@@ -724,10 +777,7 @@ public:
 
 	~SimulationEngine()
 	{
-		for (auto& block : this->partition_)
-		{
-			delete block;
-		}
+		// Blocks live in block_arena_, which destroys them.
 	}
 
 	void init(
