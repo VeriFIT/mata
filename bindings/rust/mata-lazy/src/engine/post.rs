@@ -687,6 +687,13 @@ impl Post {
 		let mut targets = Vec::with_capacity(moves.len());
 
 		for run in moves.chunk_by(|lhs, rhs| packed(lhs.1) == packed(rhs.1)) {
+			if let [(cube, target)] = run {
+				cubes.push(*cube);
+				targets.push(packed(*target));
+
+				continue;
+			}
+
 			group.clear();
 			group.extend(run.iter().map(|&(cube, _)| cube));
 			cube::coalesce(group, tapes.len());
