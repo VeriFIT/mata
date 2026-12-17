@@ -1,6 +1,7 @@
 //! The successors of every node, built from those of its children.
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::convert;
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::iter;
@@ -260,11 +261,53 @@ pub(super) fn for_each_concrete(
 	}
 }
 
+/// The cost of a letter's row in [`complement_letters`](Engine::complement_letters), in letter tests of the splitter.
+const ROW_COST: usize = 2;
+
+/// The cost of the part list that the splitter builds per move, in letter tests.
+const MOVE_COST: usize = 8;
+
 /// One child move that overlaps the concrete region being partitioned.
 #[derive(Clone, Copy)]
 struct ActiveMove<'a> {
 	tuple: &'a [TapeLabel],
 	target: Target,
+}
+
+/// Whether grouping the letters of one tape by the moves that cover them takes fewer letter tests than splitting
+/// the `universe` by each move in turn. The splitter binary-searches every letter in each move's set and tests each
+/// move against every part; grouping fills a row per letter and sorts the covered letters by their rows.
+fn is_grouping_cheaper(universe: usize, active: &[ActiveMove]) -> bool {
+	let steps = |len: usize| (usize::BITS - len.leading_zeros()) as usize;
+	let mut tests = 0;
+	let mut incidences = 0;
+
+	for active_move in active {
+		let len = match &active_move.tuple[0] {
+			TapeLabel::Simple(Symbol::ANY) => continue,
+			TapeLabel::Simple(_) => 1,
+			TapeLabel::Set(letters) => letters.len(),
+		};
+
+		tests += universe * steps(len);
+		incidences += len;
+	}
+
+	let parts = universe.min(incidences + 1);
+	let split = (MOVE_COST + parts) * active.len() + tests;
+	let covered = universe.min(incidences);
+	let group = ROW_COST * universe + incidences * steps(universe) + covered * steps(covered);
+
+	group < split
+}
+
+/// The order of the parts that the splitter gives two letters, from the moves covering each in order. At the first
+/// move that covers one of them only, the covered letter comes first.
+fn covered_first(a: &[u32], b: &[u32]) -> Ordering {
+	match a.iter().zip(b).find(|(x, y)| x != y) {
+		Some((x, y)) => x.cmp(y),
+		None => b.len().cmp(&a.len()),
+	}
 }
 
 /// One child move as a cube, in the region of a binary complement being partitioned.
@@ -1670,11 +1713,84 @@ impl Engine<'_> {
 
 		let mut post = Post::new(arity);
 		let start = self.stores[node].len();
-		self.complement_region(node, &mut region, &active, start, &mut post, 0)?;
+		if let [TapeLabel::Set(universe)] = &region[..]
+			&& is_grouping_cheaper(universe.len(), &active)
+		{
+			self.complement_letters(node, universe, &active, start, &mut post);
+		} else {
+			self.complement_region(node, &mut region, &active, start, &mut post, 0)?;
+		}
+
 		self.budget.add(self.stores[node].len() - start);
 		self.merge_labels(node, &mut post);
 
 		Ok(post)
+	}
+
+	/// The moves of [`complement_region`](Engine::complement_region) on one tape, in its order, from the letters
+	/// grouped by the moves that cover them.
+	fn complement_letters(
+		&mut self,
+		node: ExecId,
+		universe: &Rc<[Symbol]>,
+		active: &[ActiveMove],
+		start: usize,
+		post: &mut Post,
+	) {
+		// The moves covering each letter. A wildcard covers all, so it tells no letters apart and joins every group.
+		let mut rows = vec![Vec::new(); universe.len()];
+		let mut wildcards = Vec::new();
+
+		for (index, active_move) in active.iter().enumerate() {
+			let letters = match &active_move.tuple[0] {
+				TapeLabel::Simple(Symbol::ANY) => {
+					wildcards.push(active_move.target);
+					continue;
+				}
+				TapeLabel::Simple(letter) => slice::from_ref(letter),
+				TapeLabel::Set(letters) => letters,
+			};
+
+			// A letter read twice by one move would split its group.
+			debug_assert!(letters.is_sorted_by(|a, b| a < b));
+
+			for letter in letters {
+				if let Ok(position) = universe.binary_search(letter) {
+					rows[position].push(index_u32(index));
+				}
+			}
+		}
+
+		// The letters that no move but a wildcard covers are the last group, so only the others are sorted. The sort
+		// is stable, so that each group lists its letters in order.
+		let (mut covered, uncovered): (Vec<usize>, Vec<usize>) =
+			(0..universe.len()).partition(|&letter| !rows[letter].is_empty());
+		covered.sort_by(|&a, &b| covered_first(&rows[a], &rows[b]));
+		let groups = covered
+			.chunk_by(|&a, &b| rows[a] == rows[b])
+			.chain((!uncovered.is_empty()).then_some(&uncovered[..]));
+
+		let mut targets = Vec::new();
+
+		for group in groups {
+			self.budget.step(self.stores[node].len() - start);
+			if self.budget.passed() {
+				return;
+			}
+
+			let row = &rows[group[0]];
+			targets.clone_from(&wildcards);
+			targets.extend(row.iter().map(|&index| active[index as usize].target));
+			let target = self.complement_target(node, targets.iter().copied());
+
+			let label = match group {
+				[letter] => TapeLabel::Simple(universe[*letter]),
+				_ if group.len() == universe.len() => TapeLabel::Set(Rc::clone(universe)),
+				_ => TapeLabel::Set(group.iter().map(|&letter| universe[letter]).collect()),
+			};
+
+			post.push_labels(slice::from_ref(&label), target);
+		}
 	}
 
 	/// Splits one tape at a time into the minterms of the active moves; no product of tape minterms is built.
@@ -1858,13 +1974,17 @@ impl Engine<'_> {
 #[cfg(test)]
 mod tests {
 	use std::collections::BTreeSet;
+	use std::rc::Rc;
+	use std::slice;
 
 	use rand::rngs::StdRng;
 	use rand::{RngExt, SeedableRng};
 
-	use super::{Budget, ByKey, MergeBuffers, Post, TapeLabel, Target};
+	use super::{ActiveMove, Budget, ByKey, MergeBuffers, Post, TapeLabel, Target};
+	use crate::engine::Engine;
+	use crate::engine::exec::Op;
 	use crate::ids::{Id, StateId};
-	use crate::{Options, Symbol};
+	use crate::{Automaton, Error, Formula, Options, Symbol};
 
 	fn random_label(rng: &mut StdRng, symbols: u32) -> TapeLabel {
 		match rng.random_range(0..8) {
@@ -2012,5 +2132,138 @@ mod tests {
 				}
 			}
 		}
+	}
+
+	/// A one-tape automaton whose states are all initial and whose state 0 is final.
+	struct Nfa {
+		finals: Vec<bool>,
+		moves: Vec<(u32, Symbol, u32)>,
+	}
+
+	impl Automaton for Nfa {
+		type State = u32;
+
+		fn arity(&self) -> usize {
+			1
+		}
+
+		fn initial_states(&self) -> impl IntoIterator<Item = u32> {
+			0..u32::try_from(self.finals.len()).expect("few states")
+		}
+
+		fn is_final(&self, state: u32) -> bool {
+			self.finals[state as usize]
+		}
+
+		fn for_each_move(&self, state: u32, mut visit: impl FnMut(&[Symbol], u32)) {
+			for &(source, symbol, target) in &self.moves {
+				if source == state {
+					visit(&[symbol], target);
+				}
+			}
+		}
+	}
+
+	/// A label over `0..symbols`, often a single letter or a sparse set, as complements of sparse automata read.
+	fn sparse_label(rng: &mut StdRng, symbols: u32) -> TapeLabel {
+		let density = match rng.random_range(0..6) {
+			0 => return TapeLabel::Simple(Symbol::ANY),
+			1 => return TapeLabel::Simple(Symbol::EPSILON),
+			2 | 3 => return TapeLabel::Simple(Symbol::new(rng.random_range(0..symbols))),
+			4 => (2.0 / f64::from(symbols)).min(1.0),
+			_ => rng.random_range(0.0..=1.0),
+		};
+
+		let set = (0..symbols)
+			.filter(|_| rng.random_bool(density))
+			.map(Symbol::new);
+
+		TapeLabel::set(set.collect()).unwrap_or(TapeLabel::Simple(Symbol::new(0)))
+	}
+
+	#[test]
+	fn letter_groups() -> Result<(), Error> {
+		let mut rng = StdRng::seed_from_u64(17);
+
+		for _ in 0..3000 {
+			let symbols = rng.random_range(1..=40);
+			let states = rng.random_range(1..=6);
+			let moves = (0..rng.random_range(0..4 * states))
+				.map(|_| {
+					let source = rng.random_range(0..states);
+					let symbol = Symbol::new(rng.random_range(0..symbols));
+
+					(source, symbol, rng.random_range(0..states))
+				})
+				.collect();
+			let finals = (0..states).map(|state| state == 0 || rng.random_bool(0.5));
+			let nfa = Nfa {
+				finals: finals.collect(),
+				moves,
+			};
+
+			let mut formula = Formula::new();
+			let leaf = formula.leaf(&nfa)?;
+			let complement = formula.complement(leaf)?;
+			let node = formula.node(complement)?;
+			let mut options = Options::new().alphabet(0..symbols);
+			if rng.random_bool(0.2) {
+				options = options.max_states(rng.random_range(0..6));
+			}
+
+			let mut split = Engine::new(&formula, node, &options, None)?;
+			let mut grouped = Engine::new(&formula, node, &options, None)?;
+			let root = split.exec.root;
+			let Op::Complement(child) = split.exec.nodes[root].op else {
+				panic!("the root complements the leaf");
+			};
+
+			let Op::Leaf(leaf) = &split.exec.nodes[child].op else {
+				panic!("the complement reads a leaf");
+			};
+
+			let universe = Rc::clone(split.alphabets.universe(root, 0));
+			let region = TapeLabel::Set(Rc::clone(&universe));
+			// Some letters past the alphabet too, which no part holds.
+			let labels: Vec<TapeLabel> = (0..rng.random_range(0..50))
+				.map(|_| sparse_label(&mut rng, symbols + 2))
+				.filter(|label| label.intersects(&region))
+				.collect();
+
+			let active: Vec<ActiveMove> = labels
+				.iter()
+				.map(|label| {
+					let state = StateId::new(rng.random_range(0..leaf.num_states()));
+
+					ActiveMove {
+						tuple: slice::from_ref(label),
+						target: Target::of_leaf(leaf, state),
+					}
+				})
+				.collect();
+
+			let mut expected = Post::new(1);
+			let mut region = [region];
+			split
+				.complement_region(root, &mut region, &active, 0, &mut expected, 0)
+				.expect("splitting passes limits without an error");
+
+			let mut post = Post::new(1);
+			grouped.complement_letters(root, &universe, &active, 0, &mut post);
+
+			assert_eq!(post.labels(), expected.labels());
+			assert_eq!(post.targets, expected.targets);
+			assert_eq!(grouped.budget.passed(), split.budget.passed());
+
+			let sets = |engine: &Engine<'_>| {
+				let store = &engine.stores[root];
+				let sets = (0..store.len()).map(|state| store.set(StateId::new(state)).to_vec());
+
+				sets.collect::<Vec<_>>()
+			};
+			assert_eq!(sets(&grouped), sets(&split));
+		}
+
+		Ok(())
 	}
 }
