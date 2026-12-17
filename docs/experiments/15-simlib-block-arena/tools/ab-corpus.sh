@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # usage: ab-corpus.sh <label> <binary> [timeout_s] — run the reduce corpus with <binary>,
 # per instance: wall time + result states/transitions. Writes .tmp/corpus-<label>.tsv
-# Environment: ALB_ROOT (automata-lib-bench checkout, default ../../automata-lib-bench next to this repo).
+# Environment: ALB_ROOT (automata-lib-bench checkout with the nfa-bench submodule; default: the first
+# automata-lib-bench directory found next to this repository or above it).
 set -e
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 cd "$repo"
@@ -13,10 +14,16 @@ fi
 label="$1"
 bin="$2"
 tmo="${3:-120}"
+shopt -s nullglob
+inputs=("$ALB_ROOT"/benchmarks/nfa-bench/benchmarks/nft/*/reduce/*.mata)
+if [ "${#inputs[@]}" -eq 0 ]; then
+  echo "no reduce corpus under ALB_ROOT='$ALB_ROOT' (expected benchmarks/nfa-bench/benchmarks/nft/*/reduce/*.mata)" >&2
+  exit 1
+fi
+mkdir -p .tmp
 out=".tmp/corpus-$label.tsv"
 echo -e "instance\ttime_s\tstates\ttransitions" > "$out"
-shopt -s nullglob
-  for f in "$ALB_ROOT"/.workspaces/nft-ab/benchmarks/nfa-bench/benchmarks/nft/*/reduce/*.mata; do
+for f in "${inputs[@]}"; do
   name=$(basename "$f")
   # 124 = timeout; any other failure is recorded as FAIL, not a timeout
   set +e
@@ -35,4 +42,4 @@ shopt -s nullglob
   tr=$(grep -oP 'transitions: \K[0-9]+' .tmp/c.out | head -1)
   echo -e "$name\t$(cat .tmp/c.time)\t$st\t$tr" >> "$out"
 done
-echo "done $label"
+echo "done $label: ${#inputs[@]} instances"

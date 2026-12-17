@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # usage: ab.sh <label> [input.mata] — rebuild libmata + probe, time reduce, append to .tmp/ab-times.txt
-# Environment: ALB_ROOT (automata-lib-bench checkout, default ../../automata-lib-bench next to this repo).
+# Environment: ALB_ROOT (automata-lib-bench checkout with the nfa-bench and automata-program-parser submodules;
+# default: the first automata-lib-bench directory found next to this repository or above it).
+# Expects a configured .tmp/build (see the record's Reproducing section).
 set -e
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 cd "$repo"
@@ -10,7 +12,11 @@ if [ -z "$ALB_ROOT" ]; then
   done
 fi
 label="$1"
-IN="${2:-$ALB_ROOT/.workspaces/nft-ab/benchmarks/nfa-bench/benchmarks/nft/sms2fr/projection/graphemic.mata}"
+IN="${2:-$ALB_ROOT/benchmarks/nfa-bench/benchmarks/nft/sms2fr/projection/graphemic.mata}"
+if [ ! -f "$IN" ]; then
+  echo "input '$IN' not found; set ALB_ROOT or pass the input explicitly" >&2
+  exit 1
+fi
 cmake --build .tmp/build --parallel 8 --target libmata > .tmp/build-ab.log 2>&1
 H="$ALB_ROOT/harnesses/automata-program-parser/src/cpp"
 c++ -std=c++23 -O3 -DNDEBUG -g -fno-omit-frame-pointer -I.tmp/build/include -Iinclude -I"$H" -I"$ALB_ROOT/cc-programs" -c "$ALB_ROOT/cc-programs/nft-project.cc" -o .tmp/nft-project.o
