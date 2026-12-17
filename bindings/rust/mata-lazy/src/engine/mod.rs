@@ -22,7 +22,7 @@
 //! | complement | a minimized set of child states | no member | symbolic Cartesian regions of the alphabets |
 //! | identity, projection | the child's | the child's | the child's moves, relabelled |
 //! | prefix closure | the child's | it reaches an accepting one (`prefixes`) | the child's moves |
-//! | subset (`combinations`, a union of live-deterministic branches) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
+//! | subset (`combinations`, a union of live-deterministic branches that a product multiplies) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
 //!
 //! # Successors
 //!

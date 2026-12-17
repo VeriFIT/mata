@@ -5,7 +5,7 @@
 //! tape where a move reads it. A step that pads every tape is a step like any other.
 //!
 //! The root of `acceptance_combinations` is a subset construction, and so is a union of live-deterministic branches
-//! in a formula. Below the root, a region that no move covers reaches no set.
+//! that a product pairs with another union. Below the root, a region that no move covers reaches no set.
 
 use std::borrow::Cow;
 use std::cmp::Reverse;

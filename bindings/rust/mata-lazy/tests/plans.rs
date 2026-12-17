@@ -1128,17 +1128,24 @@ fn a_long_explicit_chain_is_reduced_in_quasi_linear_time() -> Result<(), Error> 
 #[test]
 fn explicit_union_budget() -> Result<(), Error> {
 	let mut formula = Formula::new();
-	let ten = formula.leaf(&Zeros { length: 10 })?;
-	let eleven = formula.leaf(&Zeros { length: 11 })?;
-	let union = formula.union(ten, eleven)?;
-	let explicit = formula.explicit_with(union, ExplicitOptions::new().max_states(11))?;
+	let mut union = || -> Result<Term, Error> {
+		let ten = formula.leaf(&Zeros { length: 10 })?;
+		let eleven = formula.leaf(&Zeros { length: 11 })?;
+
+		formula.union(ten, eleven)
+	};
+	// Intersected, as only unions whose choices a product multiplies are subset constructions.
+	let lhs = union()?;
+	let rhs = union()?;
+	let both = formula.intersection(lhs, rhs)?;
+	let explicit = formula.explicit_with(both, ExplicitOptions::new().max_states(11))?;
 	let outcome = formula.check(explicit, &Options::new())?;
 
 	let length = outcome.witness.as_ref().map(Witness::len);
 	assert!(matches!(length, Some(10 | 11)), "{outcome:?}");
 	assert!(
 		!outcome.stats.explicit[0].lazy,
-		"the 12 subset states fit four times the budget of 11"
+		"the 12 pairs of subset states fit four times the budget of 11"
 	);
 
 	Ok(())
