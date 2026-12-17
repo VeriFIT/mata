@@ -19,7 +19,7 @@ use rustc_hash::FxHashMap;
 use super::budget::Limit;
 use super::cube::{Cube, bits};
 use super::exec::Op;
-use super::post::{Post, TapeLabel, Target};
+use super::post::{Post, TapeLabel, Target, parts};
 use super::store::Tagged;
 use super::{Engine, deep};
 use crate::Symbol;
@@ -137,25 +137,11 @@ impl Engine<'_> {
 			return Ok(());
 		}
 
-		let universe = Rc::clone(self.alphabets.universe(node, tape));
-		let mut parts: Vec<Rc<[Symbol]>> = Vec::new();
-		if !universe.is_empty() {
-			parts.push(universe);
-		}
-
-		for active_move in active {
-			let mut next = Vec::with_capacity(parts.len() + 1);
-
-			for part in parts {
-				match active_move.tuple[tape].split(&part) {
-					Some(split) => next.extend([split.covered, split.uncovered]),
-					None => next.push(part),
-				}
-			}
-
-			parts = next;
-		}
-
+		let universe = self.alphabets.universe(node, tape);
+		let parts = parts(
+			universe,
+			active.iter().map(|active_move| &active_move.tuple[tape]),
+		);
 		let mut labels: Vec<TapeLabel> = parts.into_iter().map(TapeLabel::Set).collect();
 		let padding = TapeLabel::Simple(Symbol::EPSILON);
 

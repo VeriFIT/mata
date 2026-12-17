@@ -157,9 +157,9 @@ impl TapeLabel {
 
 	/// Splits `part` into the concrete symbols this label covers and those it
 	/// does not, or `None` if it covers all or none of them.
-	pub(super) fn split(&self, part: &[Symbol]) -> Option<Split> {
-		// The wildcard covers every symbol and epsilon none.
-		if matches!(self, TapeLabel::Simple(Symbol::ANY | Symbol::EPSILON)) {
+	fn split(&self, part: &[Symbol]) -> Option<Split> {
+		// The wildcard covers every symbol and epsilon none, and a single symbol does not split.
+		if part.len() < 2 || matches!(self, TapeLabel::Simple(Symbol::ANY | Symbol::EPSILON)) {
 			return None;
 		}
 
@@ -183,9 +183,40 @@ impl TapeLabel {
 }
 
 /// The concrete symbols of a part that a label covers, and those it does not.
-pub(super) struct Split {
-	pub(super) covered: Rc<[Symbol]>,
-	pub(super) uncovered: Rc<[Symbol]>,
+struct Split {
+	covered: Rc<[Symbol]>,
+	uncovered: Rc<[Symbol]>,
+}
+
+/// Splits `set` into parts that each of `labels` covers or misses, in the order the labels split them.
+pub(super) fn parts<'a>(
+	set: &Rc<[Symbol]>,
+	labels: impl IntoIterator<Item = &'a TapeLabel>,
+) -> Vec<Rc<[Symbol]>> {
+	if set.is_empty() {
+		return Vec::new();
+	}
+
+	let mut parts = vec![Rc::clone(set)];
+	let mut next = Vec::new();
+
+	for label in labels {
+		// Parts of one symbol split no further.
+		if parts.len() == set.len() {
+			break;
+		}
+
+		for part in parts.drain(..) {
+			match label.split(&part) {
+				Some(split) => next.extend([split.covered, split.uncovered]),
+				None => next.push(part),
+			}
+		}
+
+		mem::swap(&mut parts, &mut next);
+	}
+
+	parts
 }
 
 /// Calls `visit` for each concrete tuple of `labels`, without collecting their Cartesian product.
@@ -1643,17 +1674,11 @@ impl Engine<'_> {
 				let TapeLabel::Set(current) = &region[tape] else {
 					unreachable!("a complement region is a concrete set on every tape")
 				};
-				let mut parts = vec![Rc::clone(current)];
-				for active_move in active {
-					let mut next = Vec::with_capacity(parts.len() + 1);
-					for part in &parts {
-						match active_move.tuple[tape].split(part) {
-							Some(split) => next.extend([split.covered, split.uncovered]),
-							None => next.push(Rc::clone(part)),
-						}
-					}
-					parts = next;
-				}
+
+				let parts = parts(
+					current,
+					active.iter().map(|active_move| &active_move.tuple[tape]),
+				);
 
 				if parts.len() == 1 {
 					continue;
