@@ -107,17 +107,25 @@ def time_all():
 
 
 def analyze():
+    """Prints the failures, the jobs whose result differs between builds, and the time ratios of each mode.
+
+    Jobs with different results stay in the ratios: a slower different result is part of the candidate's cost.
+    """
     with TIMING_PATH.open() as source:
         rows = [json.loads(line) for line in source]
     failed = [row for row in rows if any(row[v]["status"] != "ok" for v in VARIANTS)]
-    print("failures", len(failed))
-    for row in rows:
-        if row not in failed and len({tuple(row[v]["result"]) for v in VARIANTS}) != 1:
-            results = {v: row[v]["result"] for v in VARIANTS}
-            times = {v: row[v]["time"] for v in VARIANTS}
-            print(f"different result: {row['mode']} {row['args'][0]} {results} {times}")
+    timed = [row for row in rows if row not in failed]
+    different = [row for row in timed if len({tuple(row[v]["result"]) for v in VARIANTS}) != 1]
+    print(f"failures {len(failed)}, different results {len(different)} of {len(timed)} timed jobs")
+    for row in different:
+        results = {v: row[v]["result"] for v in VARIANTS}
+        times = {v: row[v]["time"] for v in VARIANTS}
+        print(f"different result: {row['mode']} {row['args'][0]} {results} {times}")
     for mode in MODES:
-        good = [row for row in rows if row["mode"] == mode and row not in failed]
+        good = [row for row in timed if row["mode"] == mode]
+        if not good:
+            print(f"{mode}: no successful measurements")
+            continue
         for variant, control in [("candidate", "mapbase"), ("mapbase2", "mapbase")]:
             ratios = [row[variant]["time"] / row[control]["time"] for row in good]
             geo = math.exp(sum(math.log(ratio) for ratio in ratios) / len(ratios))
