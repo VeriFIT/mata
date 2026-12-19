@@ -1,0 +1,188 @@
+From 8c7669a145fcf4b366c76eb2124f2ba64ee2e6fc Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Sat, 19 Dec 2026 18:30:25 +0100
+Subject: [PATCH] nfa: +perf Evaluate flat tables in residual-with reduction
+
+Add erasure by index to the flat table and SubsetMap, and use them for
+the active and covered macrostates. The traversal becomes index-based
+because vector erasure invalidates its iterators.
+
+Rejected: the insertion-order traversal is semantically different from
+the old node map, with several hundred percent regressions on larger
+inputs, and residual-after is unchanged.
+---
+ include/mata/subset-map.hh              |  2 +
+ include/mata/utils/detail/flat-table.hh | 17 ++++++++
+ src/nfa/operations.cc                   | 58 ++++++++++++-------------
+ 3 files changed, 48 insertions(+), 29 deletions(-)
+
+diff --git a/include/mata/subset-map.hh b/include/mata/subset-map.hh
+index cb44c96be..8d6f4ee07 100644
+--- a/include/mata/subset-map.hh
++++ b/include/mata/subset-map.hh
+@@ -68,6 +68,8 @@ class SubsetMap {
+ 		return update<true>(std::move(key), value);
+ 	}
+ 
++	value_type erase(const const_iterator entry) { return table_.erase(static_cast<size_t>(entry - begin())); }
++
+ 	bool operator==(const SubsetMap& other) const {
+ 		return size() == other.size() && std::ranges::all_of(*this, [&](const value_type& entry) {
+ 				   const auto found{other.find(entry.first)};
+diff --git a/include/mata/utils/detail/flat-table.hh b/include/mata/utils/detail/flat-table.hh
+index 97deff689..c50821820 100644
+--- a/include/mata/utils/detail/flat-table.hh
++++ b/include/mata/utils/detail/flat-table.hh
+@@ -55,8 +55,17 @@ template <class Entry, class KeyOf, class Hash, class IdType, class KeyEqual = s
+ 	const Entry& operator[](const size_t id) const { return entries_[id]; }
+ 	Entry& operator[](const size_t id) { return entries_[id]; }
+ 	const std::vector<Entry>& entries() const { return entries_; }
++	std::vector<Entry>& entries() { return entries_; }
+ 	size_t size() const { return entries_.size(); }
+ 
++	/// Erase an entry by index and rebuild the index. Valid only for algorithms that can afford O(n) erasure.
++	Entry erase(const size_t id) {
++		Entry removed{std::move(entries_[id])};
++		entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(id));
++		reindex();
++		return removed;
++	}
++
+ 	void clear() {
+ 		entries_.clear();
+ 		slots_.assign(slots_.size(), empty_slot);
+@@ -102,6 +111,14 @@ template <class Entry, class KeyOf, class Hash, class IdType, class KeyEqual = s
+ 		return slot;
+ 	}
+ 
++	void reindex() {
++		slots_.assign(slots_.size(), empty_slot);
++		for (Id id{0}; id < entries_.size(); ++id) {
++			const auto hash{static_cast<uint32_t>(Hash{}(KeyOf{}(entries_[id])))};
++			slots_[empty_slot_for(hash)] = Slot{.id = id, .hash = hash};
++		}
++	}
++
+ 	void rehash(const size_t capacity) {
+ 		std::vector<Slot> old_slots(capacity, empty_slot);
+ 		old_slots.swap(slots_);
+diff --git a/src/nfa/operations.cc b/src/nfa/operations.cc
+index 4b38afe33..cdf3437e3 100644
+--- a/src/nfa/operations.cc
++++ b/src/nfa/operations.cc
+@@ -335,63 +335,63 @@ void remove_covered_state(const StateSet& covering_set, const State remove, Nfa&
+ void check_covered_and_covering(
+ 	std::vector<StateSet>& covering_states, // covering sets for each state
+ 	std::vector<StateSet>& covering_indexes, // indexes of covering states
+-	std::unordered_map<StateSet, State>& covered, // map of covered states
+-	std::unordered_map<StateSet, State>& subset_map, // map of non-covered states
++	mata::SubsetMap& covered, // map of covered states
++	mata::SubsetMap& subset_map, // map of non-covered states
+ 	const State target_res,
+ 	const StateSet& targets_orig, // current state to check
+ 	Nfa& result,
+ 	Predecessors& predecessors
+ ) {
+-	auto it = subset_map.begin();
+-
+ 	// initiate with empty StateSets
+ 	covering_states.emplace_back();
+ 	covering_indexes.emplace_back();
+ 
+-	while (it != subset_map.end()) { // goes through all found states
+-		if (it->first.is_subset_of(targets_orig)) {
++	for (size_t entry{0}; entry < subset_map.size();) {
++		const auto& [macrostate, state]{*(subset_map.begin() + static_cast<std::ptrdiff_t>(entry))};
++		if (macrostate.is_subset_of(targets_orig)) {
+ 			// check if targets_orig is covered
+ 			// if so add covering state to its covering StateSet
+ 
+-			covering_states[target_res].insert(it->first);
+-			covering_indexes[target_res].insert(it->second);
+-		} else if (targets_orig.is_subset_of(it->first)) {
++			covering_states[target_res].insert(macrostate);
++			covering_indexes[target_res].insert(state);
++			++entry;
++		} else if (targets_orig.is_subset_of(macrostate)) {
+ 			// check if state in map is covered
+ 			// if so add covering state to its covering StateSet
+ 
+-			covering_states[it->second].insert(targets_orig);
+-			covering_indexes[it->second].insert(target_res);
++			covering_states[state].insert(targets_orig);
++			covering_indexes[state].insert(target_res);
+ 
+ 			// check is some already existing state that had a new covering state added turned fully covered
+-			if (it->first == covering_states[it->second]) {
++			if (macrostate == covering_states[state]) {
+ 				// if any covered state is in the covering set of newly turned covered state,
+ 				// then it has to be replaced by its covering set
+ 				//
+ 				// same applies for any covered state, if it contains newly turned state in theirs
+ 				// covering set, then it has to be updated
+-				const State erase_state = it->second; // covered state to remove
+-				for (const auto& state : covered | std::views::values) {
+-					if (covering_indexes[state].contains(erase_state)) {
+-						covering_indexes[state].erase(erase_state);
+-						covering_indexes[state].insert(covering_indexes[erase_state]);
++				const State erase_state = state; // covered state to remove
++				for (const auto& covered_state : covered | std::views::values) {
++					if (covering_indexes[covered_state].contains(erase_state)) {
++						covering_indexes[covered_state].erase(erase_state);
++						covering_indexes[covered_state].insert(covering_indexes[erase_state]);
+ 					}
+-					if (covering_indexes[erase_state].contains(state)) {
+-						covering_indexes[erase_state].erase(state);
+-						covering_indexes[erase_state].insert(covering_indexes[state]);
++					if (covering_indexes[erase_state].contains(covered_state)) {
++						covering_indexes[erase_state].erase(covered_state);
++						covering_indexes[erase_state].insert(covering_indexes[covered_state]);
+ 					}
+ 				}
+ 
+ 				// remove covered state from the automaton, replace with covering set
+ 				remove_covered_state(covering_indexes[erase_state], erase_state, result, predecessors);
+ 
+-				auto temp = it++;
+-				// move state from subset_map to covered
+-				auto transfer = subset_map.extract(temp);
+-				covered.insert(std::move(transfer));
+-				continue; // skip increasing map pointer
++				// Move state from subset_map to covered. The same index names the next entry after erasure.
++				covered.insert(subset_map.erase(subset_map.begin() + static_cast<std::ptrdiff_t>(entry)));
++			} else {
++				++entry;
+ 			}
++		} else {
++			++entry;
+ 		}
+-		++it;
+ 	}
+ }
+ 
+@@ -3068,11 +3068,11 @@ Nfa mata::nfa::algorithms::reduce_residual_with(const Nfa& nfa) {
+ 
+ 	// assuming all sets targets are non-empty
+ 	std::vector<std::pair<State, StateSet>> worklist;
+-	std::unordered_map<StateSet, State> subset_map;
++	mata::SubsetMap subset_map;
+ 
+ 	std::vector<StateSet> covering_states; // check covering set
+ 	std::vector<StateSet> covering_indexes; // indexes of covering macrostates
+-	std::unordered_map<StateSet, State> covered; // map of covered states for transferring new transitions
++	mata::SubsetMap covered; // map of covered states for transferring new transitions
+ 	Predecessors predecessors{};
+ 
+ 	result.clear();
+@@ -3159,7 +3159,7 @@ Nfa mata::nfa::algorithms::reduce_residual_with(const Nfa& nfa) {
+ }
+ 
+ Nfa mata::nfa::algorithms::reduce_residual_after(const Nfa& nfa) {
+-	SubsetMap subset_map{};
++	mata::SubsetMap subset_map{};
+ 	Nfa result{determinize(nfa, &subset_map)};
+ 
+ 	// Ordered by size from the largest; equal sizes keep the iteration order of the map.
+-- 
+2.56.1
+

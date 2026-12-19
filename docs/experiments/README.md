@@ -28,6 +28,7 @@ Before starting a performance or design change, check here whether it has been t
 | [EXP-15][exp-15]                        | Arena for simlib Block allocations                   | accepted          |
 | [EXP-16][exp-16]                        | Byte masks in the simulation engine                  | accepted          |
 | [EXP-17][exp-17]                        | Flat hash tables for subset-construction macrostates | partially adopted |
+| [EXP-18][exp-18]                        | Flat maps for residual reduction and NFT composition | rejected          |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -44,6 +45,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-15]: 15-simlib-block-arena/README.md
 [exp-16]: 16-simlib-byte-masks/README.md
 [exp-17]: 17-subset-construction-flat-tables/README.md
+[exp-18]: 18-residual-and-composition-flat-maps/README.md
 
 ## Adding a record
 

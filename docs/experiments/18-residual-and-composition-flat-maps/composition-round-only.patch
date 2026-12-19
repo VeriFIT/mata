@@ -1,0 +1,39 @@
+diff --git a/src/nft/composition.cc b/src/nft/composition.cc
+index 0a69d0ccb..c3606a993 100644
+--- a/src/nft/composition.cc
++++ b/src/nft/composition.cc
+@@ -20,6 +20,7 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "../intern-table.hh"
+ #include "mata/nft/algorithms.hh"
+ #include "mata/nft/nft.hh"
+ #include "mata/utils/assert.hh"
+@@ -1644,7 +1645,8 @@ std::optional<Nft> compose_fast_with(
+ 	struct RoundEndKeyHash {
+ 		size_t operator()(const std::vector<State>& key) const { return hash_range(key.begin(), key.end()); }
+ 	};
+-	std::unordered_map<std::vector<State>, State, RoundEndKeyHash> round_end_states{};
++	InternTable<std::vector<State>, RoundEndKeyHash> round_end_states{};
++	std::vector<State> round_end_representatives{};
+ 	std::vector<std::pair<State, State>> round_end_pairs{};
+ 	std::vector<State> round_end_key{};
+ 	// DONT_CARE and EPSILON sort last in a state post.
+@@ -1734,12 +1736,11 @@ std::optional<Nft> compose_fast_with(
+ 				round_end_key.push_back(lhs_target);
+ 				round_end_key.push_back(rhs_target);
+ 			}
+-			const auto [shared, inserted]{
+-				round_end_states.try_emplace(round_end_key, static_cast<State>(result.num_of_states()))
+-			};
++			const auto [id, inserted]{round_end_states.insert(round_end_key)};
++			if (inserted) { round_end_representatives.push_back(static_cast<State>(result.num_of_states())); }
+ 			if (!inserted) {
+-				storage.insert(lhs_state, rhs_state, shared->second);
+-				return shared->second;
++				storage.insert(lhs_state, rhs_state, round_end_representatives[id]);
++				return round_end_representatives[id];
+ 			}
+ 			return create_composition_state(lhs_state, rhs_state, 1);
+ 		} else {
