@@ -598,7 +598,7 @@ TEST_CASE("mata::nft::is_lang_empty_cex()") {
 TEST_CASE("mata::nft::determinize()") {
 	Nft nft{Nft::with_levels(3)};
 	Nft result;
-	std::unordered_map<StateSet, State> subset_map;
+	SubsetMap subset_map;
 
 	const auto CHECK_SHARED = [&] {
 		CHECK(result.initial.size() <= 1);
@@ -628,8 +628,10 @@ TEST_CASE("mata::nft::determinize()") {
 		nft.final = {1};
 		nft.delta.add(0, 'a', 1);
 		nft.levels.set({0, 0});
+		subset_map = {{{0}, 90}, {{1}, 91}, {{9}, 99}};
 		result = determinize(nft, &subset_map);
 		CHECK_SHARED();
+		CHECK(subset_map == SubsetMap{{{0}, 0}, {{1}, 91}, {{9}, 99}});
 	}
 
 	SECTION("simple automaton with epsilons") {
@@ -801,7 +803,6 @@ TEST_CASE("mata::nft::determinize()") {
 TEST_CASE("mata::nft::minimize() for profiling", "[.profiling],[minimize]") {
 	Nft aut(4);
 	Nft result;
-	std::unordered_map<StateSet, State> subset_map;
 
 	aut.initial.insert(0);
 	aut.final.insert(3);

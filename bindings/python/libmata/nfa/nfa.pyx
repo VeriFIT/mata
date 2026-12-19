@@ -15,7 +15,7 @@ from libcpp.unordered_map cimport unordered_map as umap
 from libcpp.utility cimport pair
 from libcpp.vector cimport vector
 
-from cython.operator import dereference, postincrement as postinc, preincrement as preinc
+from cython.operator import dereference, preincrement as preinc
 
 cdef extern from *:
     """
@@ -1624,7 +1624,7 @@ def determinize_with_subset_map(Nfa lhs, params = None):
     """
     params = params or {"algorithm": "four_russians"}
     cdef Nfa result = Nfa()
-    cdef umap[StateSet, State] subset_map
+    cdef CSubsetMap subset_map
     cdef umap[string, string] c_params = encode_params(params)
     cdef CNfa* c_result = result.thisptr.get()
     cdef CNfa* c_lhs = lhs.thisptr.get()
@@ -1706,7 +1706,7 @@ def determinize_four_russians_with_subset_map(Nfa lhs, unsigned block_size = 0, 
     :return: deterministic finite automaton, subset map (with a reduction, merged states appear as one of them)
     """
     cdef Nfa result = Nfa()
-    cdef umap[StateSet, State] subset_map
+    cdef CSubsetMap subset_map
     cdef mata_nfa.CFourRussiansOptions options = _c_four_russians_options(block_size, reduction)
     cdef CNfa* c_result = result.thisptr.get()
     cdef CNfa* c_lhs = lhs.thisptr.get()
@@ -2131,19 +2131,14 @@ def encode_word(alph.Alphabet alphabet, word):
     )
     return result.word
 
-cdef subset_map_to_dictionary(umap[StateSet, State] subset_map):
-    """Helper function that translates the unordered map to dictionary
-
-    :param umap[StateSet, State]: map of state sets to states
-    :return: subset_map as dictionary
-    """
-    result = {}
-    cdef umap[StateSet, State].iterator it = subset_map.begin()
-    while it != subset_map.end():
-        key = dereference(it).first.to_vector()
-        value = dereference(it).second
-        result[tuple(sorted(key))] = value
-        postinc(it)
+cdef dict subset_map_to_dictionary(const CSubsetMap& subset_map):
+    """Translate a subset map into a dictionary with sorted tuple keys."""
+    cdef dict result = {}
+    cdef CSubsetMap.const_iterator it = subset_map.begin()
+    cdef CSubsetMap.const_iterator end = subset_map.end()
+    while it != end:
+        result[tuple(dereference(it).first.to_vector())] = dereference(it).second
+        preinc(it)
     return result
 
 

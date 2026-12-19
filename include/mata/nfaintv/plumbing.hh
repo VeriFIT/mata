@@ -54,7 +54,7 @@ inline void minimize(NfaIntv* res, const NfaIntv& aut, const ParameterMap& param
 inline void determinize(
 	NfaIntv* result,
 	const NfaIntv& aut,
-	std::unordered_map<StateSet, State>* subset_map = nullptr,
+	SubsetMap* subset_map = nullptr,
 	const ParameterMap& params = {{"algorithm", "four_russians"}}
 ) {
 	*result = determinize(aut, subset_map, std::nullopt, {}, params);
@@ -65,7 +65,7 @@ inline void determinize_four_russians(
 	NfaIntv* result,
 	const NfaIntv& aut,
 	const algorithms::FourRussiansOptions& options = {},
-	std::unordered_map<StateSet, State>* subset_map = nullptr
+	SubsetMap* subset_map = nullptr
 ) {
 	*result = algorithms::determinize_four_russians(aut, options, subset_map);
 }

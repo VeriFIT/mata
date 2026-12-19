@@ -74,7 +74,7 @@ struct FourRussiansOptions {
 Nfa determinize_four_russians(
 	const Nfa& aut,
 	const FourRussiansOptions& options = {},
-	std::unordered_map<StateSet, State>* subset_map = nullptr,
+	SubsetMap* subset_map = nullptr,
 	std::optional<std::function<bool(const Nfa&, State, const StateSet&)>> macrostate_discover = std::nullopt,
 	const utils::OrdVector<Symbol>* restrict_to_symbols = nullptr
 );
@@ -90,7 +90,7 @@ Nfa determinize_four_russians(
  */
 Nfa determinize_classical(
 	const Nfa& aut,
-	std::unordered_map<StateSet, State>* subset_map = nullptr,
+	SubsetMap* subset_map = nullptr,
 	std::optional<std::function<bool(const Nfa&, State, const StateSet&)>> macrostate_discover = std::nullopt,
 	const utils::OrdVector<Symbol>* restrict_to_symbols = nullptr,
 	DeterminizationReduction reduction = DeterminizationReduction::None

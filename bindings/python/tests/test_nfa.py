@@ -271,6 +271,7 @@ def test_determinisation(nfa_two_states_uni, dfa_one_state_uni):
 
 def _check_subset_map(dfa, subset_map, macrostates):
     """Checks that the subset map has the macrostates, one for each state of the DFA, in any numbering."""
+    assert isinstance(subset_map, dict)
     assert set(subset_map) == macrostates
     assert sorted(subset_map.values()) == list(range(dfa.num_of_states()))
 

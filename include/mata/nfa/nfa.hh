@@ -97,6 +97,7 @@
 #include "delta.hh"
 #include "mata/alphabet.hh"
 #include "mata/parser/inter-aut.hh"
+#include "mata/subset-map.hh"
 #include "mata/utils/generator-support.hh"
 #include "mata/utils/ord-vector.hh"
 #include "mata/utils/sparse-set.hh"
@@ -1545,7 +1546,7 @@ Nfa collapse_by_predicates(
  */
 Nfa determinize(
 	const Nfa& aut,
-	std::unordered_map<StateSet, State>* subset_map = nullptr,
+	SubsetMap* subset_map = nullptr,
 	std::optional<std::function<bool(const Nfa&, State, const StateSet&)>> macrostate_discover = std::nullopt,
 	const utils::OrdVector<Symbol>* restrict_to_symbols = nullptr,
 	const ParameterMap& params = {{"algorithm", "four_russians"}}
@@ -1554,7 +1555,7 @@ Nfa determinize(
 /**
  * @brief Determinize automaton by the algorithm of @p params.
  *
- * See @c determinize(const Nfa&, std::unordered_map<StateSet, State>*, std::optional<std::function<bool(const Nfa&,
+ * See @c determinize(const Nfa&, SubsetMap*, std::optional<std::function<bool(const Nfa&,
  *  State, const StateSet&)>>, const utils::OrdVector<Symbol>*, const ParameterMap&).
  */
 inline Nfa determinize(const Nfa& aut, const ParameterMap& params) {

@@ -7,6 +7,7 @@
 
 #include "mata/alphabet.hh"
 #include "mata/nfa/types.hh"
+#include "mata/subset-map.hh"
 #include "mata/utils/utils.hh"
 
 #include <cstddef>
@@ -153,7 +154,7 @@ class Ta {
 
 	/// Reachable subset construction over tuples of child macrostates.
 	/// @param subset_map If non-null, receives each result state indexed by its nonempty input macrostate.
-	Ta determinize(std::unordered_map<StateSet, State>* subset_map = nullptr) const;
+	Ta determinize(SubsetMap* subset_map = nullptr) const;
 
 	/// Retains only productive states reachable backwards from final states, then compacts their numbering.
 	Ta& trim(StateRenaming* state_renaming = nullptr) &;

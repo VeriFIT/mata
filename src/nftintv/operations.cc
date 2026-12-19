@@ -204,7 +204,7 @@ NftIntv complement(const NftIntv& aut, const std::span<const Interval> alphabet,
 	);
 }
 
-NftIntv determinize(const NftIntv& aut, std::unordered_map<StateSet, State>* const subset_map) {
+NftIntv determinize(const NftIntv& aut, SubsetMap* const subset_map) {
 	const AlphabetPartition partition{{aut}};
 	return partition.from_nft(nft::determinize(partition.to_nft(aut), subset_map));
 }

@@ -11,7 +11,7 @@ from libmata.utils cimport CSparseSet, COrdVector, CBoolVector, CBinaryRelation,
 from libmata.alphabets cimport CAlphabet, CConstAlphabet, CAlphabetLevels, CLazyWordGenerator, Symbol, Level
 
 from libmata.nfa.nfa cimport (
-    State, StateSet, StateRenaming, ParameterMap,
+    State, StateSet, StateRenaming, ParameterMap, CSubsetMap,
     CAutomaton, CDelta, CRun, CTrans, CNfa, CSymbolPost, CEPSILON,
     ostream, ofstream, stringstream, _Version,
 )
@@ -207,7 +207,7 @@ cdef extern from "mata/nft/nft.hh" namespace "mata::nft":
     cdef CNft c_concatenate_nth_power "mata::nft::concatenate_nth_power" (CNft, unsigned) except +
     cdef CNft c_complement "mata::nft::complement" (CNft&, CAlphabet&, ParameterMap&) except +
     cdef CNft c_complement_symbols "mata::nft::complement" (CNft&, COrdVector[Symbol]&, ParameterMap&) except +
-    cdef CNft c_determinize "mata::nft::determinize" (CNft&, umap[StateSet, State]*) except +
+    cdef CNft c_determinize "mata::nft::determinize" (CNft&, CSubsetMap*) except +
     cdef CNft c_reduce "mata::nft::reduce" (CNft&, StateRenaming*, ParameterMap&) except +
     cdef bool c_is_included "mata::nft::is_included" (
         CNft&, CNft&, CRun*, CAlphabet*, CJumpMode, ParameterMap&
@@ -245,7 +245,7 @@ cdef extern from "mata/nft/plumbing.hh" namespace "mata::nft::plumbing":
         CNft*, CNft&, CNft&, bool, StateRenaming*, StateRenaming*
     ) except +
     cdef void c_nft_complement "mata::nft::plumbing::complement" (CNft*, CNft&, CAlphabet&, ParameterMap&) except +
-    cdef void c_nft_determinize "mata::nft::plumbing::determinize" (CNft*, CNft&, umap[StateSet, State]*) except +
+    cdef void c_nft_determinize "mata::nft::plumbing::determinize" (CNft*, CNft&, CSubsetMap*) except +
     cdef void c_nft_reduce "mata::nft::plumbing::reduce" (CNft*, CNft&, StateRenaming*, ParameterMap&) except +
     cdef void c_nft_revert "mata::nft::plumbing::revert" (CNft*, CNft&) except +
     cdef void c_nft_remove_epsilon "mata::nft::plumbing::remove_epsilon" (CNft*, CNft&, Symbol) except +

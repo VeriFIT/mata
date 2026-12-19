@@ -6,6 +6,7 @@
 #define MATA_NFTINTV_OPERATIONS_HH
 
 #include "mata/nftintv/nftintv.hh"
+#include "mata/subset-map.hh"
 
 #include <optional>
 #include <ostream>
@@ -135,7 +136,7 @@ NftIntv complement(
 );
 
 /// Subset construction; @p subset_map refers to the unchanged input state numbering. See @c mata::nft::determinize().
-NftIntv determinize(const NftIntv& aut, std::unordered_map<StateSet, State>* subset_map = nullptr);
+NftIntv determinize(const NftIntv& aut, SubsetMap* subset_map = nullptr);
 
 /// Simulation-based reduction with the same parameters and state renaming as @c mata::nft::reduce().
 NftIntv reduce(

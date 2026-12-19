@@ -38,6 +38,45 @@ std::vector<Interval> resolved(const NfaIntv& aut, const std::span<const Interva
  *  returns false. @p macrostate is read before the first call only.
  * @return The lowest symbol of @p alphabet without a transition, if it comes before the stop.
  */
+template <typename F> class AlphabetReader {
+  public:
+	AlphabetReader(
+		internal::MacrostatePost& post,
+		const Delta& delta,
+		const StateSet& macrostate,
+		const std::span<const Interval> alphabet,
+		F& on_successor
+	)
+		: alphabet_{alphabet} {
+		const bool finished{
+			post.for_each_piece(delta, macrostate, [this, &on_successor](const Interval piece, StateSet& targets) {
+				const std::optional<Symbol> symbol{lowest_unread()};
+				if (!symbol.has_value()) { return false; } // The rest of the post is outside of the alphabet.
+				if (*symbol < piece.lo) {
+					missing = symbol;
+					return false;
+				}
+				next_symbol_ = uint64_t{piece.hi} + 1;
+				return *symbol > piece.hi || on_successor(*symbol, targets);
+			})
+		};
+		if (finished) { missing = lowest_unread(); }
+	}
+
+	std::optional<Symbol> missing{};
+
+  private:
+	std::optional<Symbol> lowest_unread() {
+		while (next_interval_ < alphabet_.size() && alphabet_[next_interval_].hi < next_symbol_) { ++next_interval_; }
+		if (next_interval_ == alphabet_.size()) { return std::nullopt; }
+		return static_cast<Symbol>(std::max<uint64_t>(alphabet_[next_interval_].lo, next_symbol_));
+	}
+
+	const std::span<const Interval> alphabet_;
+	size_t next_interval_{0};
+	uint64_t next_symbol_{0}; // The lowest symbol not read yet.
+};
+
 template <typename F>
 std::optional<Symbol> read_post(
 	internal::MacrostatePost& post,
@@ -46,26 +85,7 @@ std::optional<Symbol> read_post(
 	const std::span<const Interval> alphabet,
 	F&& on_successor
 ) {
-	size_t next_interval{0};
-	uint64_t next_symbol{0}; // The lowest symbol not read yet.
-	const auto lowest_unread{[&]() -> std::optional<Symbol> {
-		while (next_interval < alphabet.size() && alphabet[next_interval].hi < next_symbol) { ++next_interval; }
-		if (next_interval == alphabet.size()) { return std::nullopt; }
-		return static_cast<Symbol>(std::max<uint64_t>(alphabet[next_interval].lo, next_symbol));
-	}};
-	std::optional<Symbol> missing{};
-	const bool finished{post.for_each_piece(delta, macrostate, [&](const Interval piece, StateSet& targets) {
-		const std::optional<Symbol> symbol{lowest_unread()};
-		if (!symbol.has_value()) { return false; } // The rest of the post is outside of the alphabet.
-		if (*symbol < piece.lo) {
-			missing = symbol;
-			return false;
-		}
-		next_symbol = uint64_t{piece.hi} + 1;
-		return *symbol > piece.hi || on_successor(*symbol, targets);
-	})};
-	if (finished) { return lowest_unread(); }
-	return missing;
+	return AlphabetReader<F>{post, delta, macrostate, alphabet, std::forward<F>(on_successor)}.missing;
 }
 
 /// Appends to @p word the symbols from the initial node to @p node_idx and then @p symbol.
@@ -165,7 +185,7 @@ bool is_universal_antichains(const NfaIntv& aut, const std::span<const Interval>
 					node.bigger_set = StateSet{};
 				});
 				const size_t succ_idx{nodes.size()};
-				nodes.push_back(Macrostate{std::move(succ_set), succ_signature});
+				nodes.push_back(Macrostate{.bigger_set = std::move(succ_set), .signature = succ_signature});
 				if (cex != nullptr) { steps.push_back(Step{.parent = node_idx, .symbol = symbol}); }
 				processed.insert(nodes, succ_idx);
 				worklist.push_back(succ_idx);

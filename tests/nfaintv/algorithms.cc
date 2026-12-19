@@ -28,6 +28,7 @@ using namespace mata::nfaintv;
 using mata::EnumAlphabet;
 using mata::Level;
 using mata::ParameterMap;
+using mata::SubsetMap;
 using mata::nfa::Nfa;
 using mata::utils::OrdVector;
 
@@ -212,8 +213,8 @@ TEST_CASE("mata::nfaintv::algorithms::determinize_classical() and determinize_fo
 	SECTION("subset construction") {
 		for (const NfaIntv& aut : sample_automata(true)) {
 			const Nfa expanded{aut.to_nfa()};
-			std::unordered_map<StateSet, State> intv_map;
-			std::unordered_map<StateSet, State> nfa_map;
+			SubsetMap intv_map;
+			SubsetMap nfa_map;
 			const NfaIntv classical{intv_alg::determinize_classical(aut, &intv_map)};
 			const Nfa expected{nfa_alg::determinize_classical(expanded, &nfa_map)};
 			CHECK(classical.num_of_states() == expected.num_of_states());
@@ -766,16 +767,18 @@ TEST_CASE("mata::nfaintv::algorithms native subset construction against mata on 
 		const Nfa expanded{aut.to_nfa()};
 
 		SECTION("determinize: identical results, subset maps and discovery order") {
-			std::unordered_map<StateSet, State> intv_map, nfa_map;
+			SubsetMap intv_map, nfa_map;
 			const NfaIntv classical{intv_alg::determinize_classical(aut, &intv_map)};
 			const Nfa expected{nfa_alg::determinize_classical(expanded, &nfa_map)};
 			CHECK(classical.to_nfa().is_identical(expected));
 			CHECK(intv_map == nfa_map);
 			check_invariants(classical);
 
+			intv_map.clear();
 			std::vector<std::tuple<State, size_t, StateSet>> intv_seen, nfa_seen;
 			const NfaIntv traced{intv_alg::determinize_classical(
-				aut, nullptr, [&](const NfaIntv& partial, const State state, const StateSet& macrostate) {
+				aut, &intv_map, [&](const NfaIntv& partial, const State state, const StateSet& macrostate) {
+					CHECK(intv_map.at(macrostate) == state);
 					intv_seen.emplace_back(state, partial.num_of_states(), macrostate);
 					return true;
 				}
@@ -787,6 +790,7 @@ TEST_CASE("mata::nfaintv::algorithms native subset construction against mata on 
 				}
 			);
 			CHECK(intv_seen == nfa_seen);
+			CHECK(intv_map == nfa_map);
 			CHECK(traced.is_identical(classical));
 
 			intv_map.clear();
@@ -910,7 +914,7 @@ TEST_CASE("mata::nfaintv native determinize of deterministic inputs") {
 	for (size_t i{0}; i < samples.size(); i += 4) {
 		const NfaIntv deterministic{intv_alg::determinize_classical(samples[i])};
 		const Nfa expanded{deterministic.to_nfa()};
-		std::unordered_map<StateSet, State> intv_map, nfa_map;
+		SubsetMap intv_map, nfa_map;
 		const NfaIntv result{intv_alg::determinize_classical(deterministic, &intv_map)};
 		CHECK(result.to_nfa().is_identical(nfa_alg::determinize_classical(expanded, &nfa_map)));
 		CHECK(intv_map == nfa_map);

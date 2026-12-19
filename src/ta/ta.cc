@@ -308,7 +308,93 @@ bool Ta::is_deterministic() const {
 	return true;
 }
 
-Ta Ta::determinize(std::unordered_map<StateSet, State>* subset_map) const {
+namespace {
+
+void discover_macrostate(
+	Ta& result,
+	utils::InternTable<StateSet>& macrostates,
+	const StateSet& final_states,
+	SubsetMap* const subset_map,
+	StateSet macrostate,
+	const Symbol symbol,
+	const std::vector<State>& children
+) {
+	const auto [parent_state, inserted]{macrostates.insert(std::move(macrostate))};
+	if (inserted) {
+		result.add_state(parent_state);
+		if (!macrostates[parent_state].is_intersection_empty_with(final_states)) { result.final.insert(parent_state); }
+		if (subset_map != nullptr) { subset_map->emplace(macrostates[parent_state], parent_state); }
+	}
+	result.add_transition(symbol, children, parent_state);
+}
+
+/// Enumerate each tuple of macrostates once, at the first position holding its highest macrostate.
+class TupleEnumerator {
+  public:
+	TupleEnumerator(
+		Ta& result,
+		const StateSet& final_states,
+		utils::InternTable<StateSet>& macrostates,
+		SubsetMap* const subset_map,
+		const Symbol symbol,
+		const std::vector<const Transition*>& rules,
+		const size_t new_position,
+		const size_t next_macrostate
+	)
+		: result_(result),
+		  final_states_(final_states),
+		  macrostates_(macrostates),
+		  subset_map_(subset_map),
+		  symbol_(symbol),
+		  rules_(rules),
+		  arity_(rules.front()->children.size()),
+		  new_position_(new_position),
+		  next_macrostate_(next_macrostate),
+		  enabled_(arity_ + 1),
+		  tuple_(arity_) {}
+
+	void enumerate(const size_t position) {
+		if (position == arity_) {
+			parent_targets_.clear();
+			for (const Transition* rule : enabled_[arity_]) { parent_targets_.push_back(rule->target); }
+			discover_macrostate(
+				result_, macrostates_, final_states_, subset_map_, StateSet{parent_targets_}, symbol_, tuple_
+			);
+			return;
+		}
+		const std::vector<const Transition*>& candidates{position == 0 ? rules_ : enabled_[position]};
+		const size_t first{position == new_position_ ? next_macrostate_ : 0};
+		const size_t last{position < new_position_ ? next_macrostate_ : next_macrostate_ + 1};
+		for (size_t child_macrostate{first}; child_macrostate < last; ++child_macrostate) {
+			std::vector<const Transition*>& matching{enabled_[position + 1]};
+			matching.clear();
+			for (const Transition* rule : candidates) {
+				if (macrostates_[child_macrostate].contains(rule->children[position])) { matching.push_back(rule); }
+			}
+			if (matching.empty()) { continue; }
+			tuple_[position] = nfa::to_state(child_macrostate);
+			enumerate(position + 1);
+		}
+	}
+
+  private:
+	Ta& result_;
+	const StateSet& final_states_;
+	utils::InternTable<StateSet>& macrostates_;
+	SubsetMap* const subset_map_;
+	Symbol symbol_;
+	const std::vector<const Transition*>& rules_;
+	size_t arity_;
+	size_t new_position_;
+	size_t next_macrostate_;
+	std::vector<std::vector<const Transition*>> enabled_{};
+	std::vector<State> tuple_{};
+	std::vector<State> parent_targets_{};
+};
+
+} // namespace
+
+Ta Ta::determinize(SubsetMap* subset_map) const {
 	validate();
 	if (subset_map != nullptr) { subset_map->clear(); }
 	Ta result{delta.alphabet()};
@@ -328,56 +414,18 @@ Ta Ta::determinize(std::unordered_map<StateSet, State>* subset_map) const {
 
 	// Numbered as the states of the result.
 	mata::utils::InternTable<StateSet> macrostates{};
-	const auto discover{[&](StateSet macrostate, const Symbol symbol, const std::vector<State>& children) {
-		const auto [parent_state, inserted]{macrostates.insert(std::move(macrostate))};
-		if (inserted) {
-			result.add_state(parent_state);
-			if (!macrostates[parent_state].is_intersection_empty_with(final)) { result.final.insert(parent_state); }
-			if (subset_map != nullptr) { subset_map->emplace(macrostates[parent_state], parent_state); }
-		}
-		result.add_transition(symbol, children, parent_state);
-	}};
+	for (const auto& [symbol, targets] : nullary_targets) {
+		discover_macrostate(result, macrostates, final, subset_map, targets, symbol, {});
+	}
 
-	for (const auto& [symbol, targets] : nullary_targets) { discover(targets, symbol, {}); }
-
-	// Each tuple of macrostates is built once: while expanding its highest macrostate, at the first position holding
-	// it. Its target is the union over every rule enabled by the whole tuple, so the result stays deterministic.
 	// enabled[p] holds the rules of the symbol whose first p children lie in the chosen macrostates.
-	std::vector<std::vector<const Transition*>> enabled{};
-	std::vector<State> tuple{};
-	std::vector<State> parent_targets{};
 	for (size_t next_macrostate{0}; next_macrostate < macrostates.size(); ++next_macrostate) {
 		for (const auto& symbol_rules : rules_by_symbol) {
 			const Symbol symbol{symbol_rules.first};
 			const std::vector<const Transition*>& rules{symbol_rules.second};
-			const size_t arity{rules.front()->children.size()};
-			enabled.resize(arity + 1);
-			tuple.resize(arity);
-			for (size_t new_position{0}; new_position < arity; ++new_position) {
-				const auto enumerate{[&](auto&& self, const size_t position) -> void {
-					if (position == arity) {
-						parent_targets.clear();
-						for (const Transition* rule : enabled[arity]) { parent_targets.push_back(rule->target); }
-						discover(StateSet{parent_targets}, symbol, tuple);
-						return;
-					}
-					const std::vector<const Transition*>& candidates{position == 0 ? rules : enabled[position]};
-					const size_t first{position == new_position ? next_macrostate : 0};
-					const size_t last{position < new_position ? next_macrostate : next_macrostate + 1};
-					for (size_t child_macrostate{first}; child_macrostate < last; ++child_macrostate) {
-						std::vector<const Transition*>& matching{enabled[position + 1]};
-						matching.clear();
-						for (const Transition* rule : candidates) {
-							if (macrostates[child_macrostate].contains(rule->children[position])) {
-								matching.push_back(rule);
-							}
-						}
-						if (matching.empty()) { continue; }
-						tuple[position] = nfa::to_state(child_macrostate);
-						self(self, position + 1);
-					}
-				}};
-				enumerate(enumerate, 0);
+			for (size_t new_position{0}; new_position < rules.front()->children.size(); ++new_position) {
+				TupleEnumerator{result, final, macrostates, subset_map, symbol, rules, new_position, next_macrostate}
+					.enumerate(0);
 			}
 		}
 	}

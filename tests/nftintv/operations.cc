@@ -654,8 +654,8 @@ TEST_CASE("mata::nftintv::determinize and reduce pass through state maps") {
 	nondet.add_transition(0, {'a', 'b'}, branch);
 	nondet.add_transition(branch, 'x', 2);
 
-	std::unordered_map<StateSet, State> subsets{};
-	std::unordered_map<StateSet, State> expected_subsets{};
+	mata::SubsetMap subsets{};
+	mata::SubsetMap expected_subsets{};
 	const Nft expected{nft::determinize(nondet.to_nft(), &expected_subsets)};
 	CHECK(same_structure(determinize(nondet, &subsets), expected));
 	CHECK(subsets == expected_subsets);
@@ -1049,8 +1049,8 @@ TEST_CASE("mata::nftintv operations on the alphabet partition agree with widenin
 		std::vector<JumpMode> jump_modes{JumpMode::RepeatSymbol, JumpMode::AppendDontCares};
 		if (!jumps) { jump_modes.push_back(JumpMode::NoJump); }
 
-		std::unordered_map<StateSet, State> actual_subsets{};
-		std::unordered_map<StateSet, State> expected_subsets{};
+		mata::SubsetMap actual_subsets{};
+		mata::SubsetMap expected_subsets{};
 		check_identical(
 			[&] { return determinize(lhs, &actual_subsets); },
 			[&] { return NftIntv::from_nft(nft::determinize(lhs_nft, &expected_subsets)); }

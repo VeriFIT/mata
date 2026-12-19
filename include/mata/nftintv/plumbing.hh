@@ -41,8 +41,7 @@ inline void complement(
 }
 
 /// @c determinize() into @p result.
-inline void
-	determinize(NftIntv* result, const NftIntv& aut, std::unordered_map<StateSet, State>* subset_map = nullptr) {
+inline void determinize(NftIntv* result, const NftIntv& aut, SubsetMap* subset_map = nullptr) {
 	*result = determinize(aut, subset_map);
 }
 

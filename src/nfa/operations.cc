@@ -3159,9 +3159,8 @@ Nfa mata::nfa::algorithms::reduce_residual_with(const Nfa& nfa) {
 }
 
 Nfa mata::nfa::algorithms::reduce_residual_after(const Nfa& nfa) {
-	std::unordered_map<StateSet, State> subset_map{};
-	Nfa result;
-	result = determinize(nfa, &subset_map);
+	SubsetMap subset_map{};
+	Nfa result{determinize(nfa, &subset_map)};
 
 	// Ordered by size from the largest; equal sizes keep the iteration order of the map.
 	std::vector<std::pair<const StateSet*, State>> macrostates{};

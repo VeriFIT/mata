@@ -178,7 +178,7 @@ TEST_CASE("mata::ta::Ta determinization recognizes duplicate nullary and ordered
 
 	Tree tree{2, {Tree{1, {Tree{0}, Tree{0}}}, Tree{1, {Tree{0}, Tree{0}}}}};
 	REQUIRE(aut.accepts(tree));
-	std::unordered_map<StateSet, State> subset_map{};
+	mata::SubsetMap subset_map{{{0, 1}, 99}, {{9}, 90}};
 	const Ta deterministic{aut.determinize(&subset_map)};
 	CHECK(deterministic.is_deterministic());
 	CHECK(deterministic.accepts(tree));
@@ -292,7 +292,7 @@ TEST_CASE("mata::ta::Ta determinize unions the rules enabled by one child macros
 	REQUIRE(aut.accepts(unary_leaf));
 	REQUIRE(aut.accepts(Tree{2, {leaf, leaf}}));
 
-	std::unordered_map<StateSet, State> subset_map{};
+	mata::SubsetMap subset_map{};
 	const Ta deterministic{aut.determinize(&subset_map)};
 	CHECK(deterministic.is_deterministic());
 	CHECK(deterministic.delta.size() == 3);

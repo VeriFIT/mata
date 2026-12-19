@@ -2198,7 +2198,7 @@ Nft minimize(
  *  and a concrete-symbol transition overlap but their target sets differ, the result keeps one transition per target
  *  set and @c is_deterministic() reports false for it, although the language is preserved.
  */
-Nft determinize(const Nft& nft, std::unordered_map<StateSet, State>* subset_map = nullptr);
+Nft determinize(const Nft& nft, SubsetMap* subset_map = nullptr);
 
 /**
  * @brief Reduce the size of the automaton.

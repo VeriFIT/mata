@@ -361,7 +361,7 @@ NfaIntv mata::nfaintv::collapse_by_predicates(
 
 NfaIntv mata::nfaintv::determinize(
 	const NfaIntv& aut,
-	std::unordered_map<StateSet, State>* const subset_map,
+	SubsetMap* const subset_map,
 	std::optional<std::function<bool(const NfaIntv&, State, const StateSet&)>> macrostate_discover,
 	const std::vector<Interval>* const restrict_to_symbols,
 	const ParameterMap& params

@@ -43,7 +43,7 @@ using MacrostateDiscover = std::function<bool(const NfaIntv&, State, const State
 NfaIntv determinize_four_russians(
 	const NfaIntv& aut,
 	const FourRussiansOptions& options = {},
-	std::unordered_map<StateSet, State>* subset_map = nullptr,
+	SubsetMap* subset_map = nullptr,
 	std::optional<MacrostateDiscover> macrostate_discover = std::nullopt,
 	const std::vector<Interval>* restrict_to_symbols = nullptr
 );
@@ -55,7 +55,7 @@ NfaIntv determinize_four_russians(
  */
 NfaIntv determinize_classical(
 	const NfaIntv& aut,
-	std::unordered_map<StateSet, State>* subset_map = nullptr,
+	SubsetMap* subset_map = nullptr,
 	std::optional<MacrostateDiscover> macrostate_discover = std::nullopt,
 	const std::vector<Interval>* restrict_to_symbols = nullptr,
 	DeterminizationReduction reduction = DeterminizationReduction::None

@@ -31,6 +31,7 @@
 #include "../intern-table.hh"
 
 using namespace mata::nfa;
+using mata::SubsetMap;
 using mata::Symbol;
 using mata::nfa::algorithms::DeterminizationReduction;
 using mata::nfa::algorithms::FourRussiansOptions;
@@ -39,7 +40,6 @@ using mata::utils::OrdVector;
 
 namespace {
 
-using SubsetMap = std::unordered_map<StateSet, State>;
 using MacrostateDiscover = std::optional<std::function<bool(const Nfa&, State, const StateSet&)>>;
 
 // ===== Sets of states and small helpers.
@@ -1349,7 +1349,7 @@ class FourRussiansDeterminizer {
 		if (subset_map != nullptr) {
 			subset_map->reserve(subset_map->size() + macrostates_.size());
 			for (size_t id = 0; id < macrostates_.size(); ++id) {
-				(*subset_map)[outer_states(id)] = static_cast<State>(id);
+				subset_map->insert_or_assign(outer_states(id), static_cast<State>(id));
 			}
 		}
 		return std::move(result_);
@@ -2382,7 +2382,7 @@ Nfa determinize_reduced(
 
 Nfa mata::nfa::algorithms::determinize_classical(
 	const Nfa& aut,
-	std::unordered_map<StateSet, State>* subset_map,
+	SubsetMap* subset_map,
 	std::optional<std::function<bool(const Nfa&, const State, const StateSet&)>> macrostate_discover,
 	const OrdVector<Symbol>* const restrict_to_symbols,
 	const DeterminizationReduction reduction
@@ -2406,7 +2406,7 @@ Nfa mata::nfa::algorithms::determinize_classical(
 Nfa mata::nfa::algorithms::determinize_four_russians(
 	const Nfa& aut,
 	const FourRussiansOptions& options,
-	std::unordered_map<StateSet, State>* subset_map,
+	SubsetMap* subset_map,
 	std::optional<std::function<bool(const Nfa&, State, const StateSet&)>> macrostate_discover,
 	const mata::utils::OrdVector<Symbol>* const restrict_to_symbols
 ) {
@@ -2442,7 +2442,7 @@ Nfa mata::nfa::algorithms::determinize_four_russians(
 
 Nfa mata::nfa::determinize(
 	const Nfa& aut,
-	std::unordered_map<StateSet, State>* subset_map,
+	SubsetMap* subset_map,
 	std::optional<std::function<bool(const Nfa&, const State, const StateSet&)>> macrostate_discover,
 	const OrdVector<Symbol>* const restrict_to_symbols,
 	const ParameterMap& params

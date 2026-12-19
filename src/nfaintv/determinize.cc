@@ -17,14 +17,15 @@
 #include <tuple>
 
 using namespace mata::nfaintv;
+using mata::SubsetMap;
 
 namespace {
 
 using Entry = IntervalPost::Entry;
-using SubsetMap = std::unordered_map<StateSet, State>;
+using MacrostateTable = mata::utils::InternTable<StateSet>;
 using MacrostateDiscover = std::optional<algorithms::MacrostateDiscover>;
 
-constexpr State unseen{std::numeric_limits<State>::max()};
+constexpr State UNSEEN{std::numeric_limits<State>::max()};
 
 /// The parts of ascending pieces inside an alphabet, which is read forward once.
 class AlphabetClip {
@@ -66,7 +67,7 @@ NfaIntv determinize_deterministic(
 	if (macrostate_discover.has_value() && !(*macrostate_discover)(result, initial_res, StateSet{initial_orig})) {
 		return result;
 	}
-	std::vector<State> renaming(aut.num_of_states(), unseen);
+	std::vector<State> renaming(aut.num_of_states(), UNSEEN);
 	renaming[initial_orig] = initial_res;
 	std::vector<State> worklist{initial_orig};
 	while (!worklist.empty()) {
@@ -78,7 +79,7 @@ NfaIntv determinize_deterministic(
 			const State target_orig{entry.targets.front()};
 			const bool go_on{clip.for_each_part(entry.interval(), [&](const Interval part) {
 				State& target_res{renaming[target_orig]};
-				const bool target_is_new{target_res == unseen};
+				const bool target_is_new{target_res == UNSEEN};
 				if (target_is_new) {
 					target_res = result.add_state();
 					if (subset_map != nullptr) { (*subset_map)[StateSet{target_orig}] = target_res; }
@@ -95,24 +96,31 @@ NfaIntv determinize_deterministic(
 	return result;
 }
 
+/// Publish each new macrostate before the discovery callback can see it.
+std::pair<State, bool> insert_macrostate(
+	NfaIntv& result,
+	MacrostateTable& macrostates,
+	const NfaIntv& aut,
+	SubsetMap* const subset_map,
+	StateSet&& macrostate
+) {
+	const auto [state, inserted]{macrostates.insert(std::move(macrostate))};
+	if (inserted) {
+		result.add_state();
+		if (aut.final.intersects_with(macrostates[state])) { result.final.insert(state); }
+		if (subset_map != nullptr) { subset_map->insert_or_assign(macrostates[state], state); }
+	}
+	return {state, inserted};
+}
+
 /// The subset construction of @p aut, as mata's generic classical one.
 NfaIntv determinize_subsets(
 	const NfaIntv& aut, SubsetMap* const subset_map, const MacrostateDiscover& macrostate_discover, AlphabetClip clip
 ) {
 	NfaIntv result{};
 	// Numbered as the states of the result.
-	mata::utils::InternTable<StateSet> macrostates{};
-	// A requested subset map gets each new macrostate at once, as a discovery callback may read it.
-	const auto insert{[&](StateSet&& macrostate) {
-		const auto found{macrostates.insert(std::move(macrostate))};
-		if (found.second) {
-			result.add_state();
-			if (aut.final.intersects_with(macrostates[found.first])) { result.final.insert(found.first); }
-			if (subset_map != nullptr) { subset_map->insert_or_assign(macrostates[found.first], found.first); }
-		}
-		return found;
-	}};
-	const State initial_res{insert(StateSet{aut.initial}).first};
+	MacrostateTable macrostates{};
+	const State initial_res{insert_macrostate(result, macrostates, aut, subset_map, StateSet{aut.initial}).first};
 	result.initial.insert(initial_res);
 	if (!internal::has_transitions(aut)) { return result; }
 	if (macrostate_discover.has_value() && !(*macrostate_discover)(result, initial_res, macrostates[initial_res])) {
@@ -127,11 +135,12 @@ NfaIntv determinize_subsets(
 		// The macrostate is read before the first piece, so inserting new ones does not disturb the reading.
 		const bool go_on{
 			post.for_each_piece(aut.delta, macrostates[state_res], [&](const Interval piece, StateSet& targets) {
-				State target_res{unseen};
+				State target_res{UNSEEN};
 				return clip.for_each_part(piece, [&](const Interval part) {
 					bool inserted{false};
-					if (target_res == unseen) {
-						std::tie(target_res, inserted) = insert(std::move(targets));
+					if (target_res == UNSEEN) {
+						std::tie(target_res, inserted) =
+							insert_macrostate(result, macrostates, aut, subset_map, std::move(targets));
 						if (inserted) { worklist.push_back(target_res); }
 					}
 					result.delta.mutable_post(state_res).append(part, Targets{target_res});
@@ -200,7 +209,7 @@ void internal::restrict_to(NfaIntv& aut, const std::span<const Interval> alphabe
 
 NfaIntv internal::determinize(
 	const NfaIntv& aut,
-	std::unordered_map<StateSet, State>* const subset_map,
+	SubsetMap* const subset_map,
 	const std::optional<std::function<bool(const NfaIntv&, State, const StateSet&)>>& macrostate_discover,
 	const std::vector<Interval>* const restrict_to_symbols
 ) {

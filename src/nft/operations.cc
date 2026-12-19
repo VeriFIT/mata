@@ -2118,7 +2118,7 @@ Nft mata::nft::reduce(const Nft& aut, StateRenaming* state_renaming, const Param
 	return result;
 }
 
-Nft nft::determinize(const Nft& nft, std::unordered_map<StateSet, State>* subset_map) {
+Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 	Nft result{Nft::with_levels(nft.levels.num_of_levels)};
 	result.alphabets = nft.alphabets;
 	if (nft.initial.empty()) { return result; }
