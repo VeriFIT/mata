@@ -631,7 +631,7 @@ TEST_CASE("mata::nft::determinize()") {
 		subset_map = {{{0}, 90}, {{1}, 91}, {{9}, 99}};
 		result = determinize(nft, &subset_map);
 		CHECK_SHARED();
-		CHECK(subset_map == SubsetMap{{{0}, 0}, {{1}, 91}, {{9}, 99}});
+		CHECK(subset_map == SubsetMap{{{0}, 0}, {{1}, 1}, {{9}, 99}});
 	}
 
 	SECTION("simple automaton with epsilons") {

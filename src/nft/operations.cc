@@ -2217,7 +2217,7 @@ Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 					} else {
 						subsets.insert(StateSet{targets_resolved});
 						states_of.push_back(target_res);
-						if (subset_map != nullptr) { subset_map->emplace(targets_resolved, target_res); }
+						if (subset_map != nullptr) { subset_map->insert_or_assign(targets_resolved, target_res); }
 					}
 					worklist.emplace_back(target_res, targets_resolved);
 					if (next_level == 0) {

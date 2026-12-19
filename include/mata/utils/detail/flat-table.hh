@@ -21,7 +21,12 @@ template <class Entry, class KeyOf, class Hash, class IdType, class KeyEqual = s
 	FlatTable(const FlatTable&) = default;
 	FlatTable(FlatTable&&) noexcept = default;
 	~FlatTable() = default;
-	FlatTable& operator=(const FlatTable&) = default;
+	FlatTable& operator=(const FlatTable& other) {
+		FlatTable copy{other};
+		entries_.swap(copy.entries_);
+		slots_.swap(copy.slots_);
+		return *this;
+	}
 	FlatTable& operator=(FlatTable&&) noexcept = default;
 
 	/// The id of the entry with @p key and whether it is new; construct the entry only on a miss.

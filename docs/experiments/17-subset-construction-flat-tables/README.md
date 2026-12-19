@@ -109,7 +109,7 @@ order, keeps them in a vector and indexes them with 8-byte `(id, hash)` slots. I
 by sets of states in `nfaintv` determinization and `get_word_from_complement()`, `Nfa::get_word_from_complement()`,
 `lang_difference()` (two tables of subsets and one of their id pairs, instead of two `std::unordered_set`s and a map
 of pointer pairs), `nft::determinize()`, the NFT complement's jump-aware determinization and `Ta::determinize()`.
-The public `subset_map` parameters stay `std::unordered_map`s, filled only when requested.
+The public parameters use `mata::SubsetMap`, sharing its flat storage with `InternTable`. Entries not encountered by a construction are retained in a preseeded output map.
 
 [`tools/ops.cc`](tools/ops.cc) times each operation; [`tools/ops_ab.py`](tools/ops_ab.py) screens and times the
 change against its base (base: the classical construction already on the table above). `compl_word` and
@@ -138,8 +138,8 @@ the first, local `MacrostateTable`.
 Not adopted, because no effect: the two `std::unordered_map`s keyed by `std::vector<State>` in NFT composition
 (merging generated states with equal flat posts, and sharing round-end states) on 704 compositions of
 nfa-bench's NFT composition files (`compose`, `compose_nj`: 0.992 and 1.000; control 0.999 and 1.003). Left as
-they were: `reduce_residual_with()` iterates and splices its map, `reduce_residual_after()` reads the public
-`subset_map`, and the marker DFA of `applications::strings::replace` is small.
+they were: `reduce_residual_with()` iterates and splices its map, and the marker DFA of
+`applications::strings::replace` is small.
 
 ## Reproducing
 
@@ -152,12 +152,11 @@ g++ -std=c++23 -O3 -DNDEBUG -DMATA_BENCH_BUILD_TYPE='"Release"' -I. -Iinclude -I
   -Itests-integration/src/utils -I3rdparty/simlib/include -I3rdparty/re2 \
   -isystem <boost-1.91>/include -isystem <unordered_dense-5.4.0>/include \
   docs/experiments/17-subset-construction-flat-tables/tools/harness.cc tests-integration/src/utils/utils.cc \
-  build/src/libmata.a <mimalloc>/lib/libmimalloc.so -o harness-base
-tools/ab.py dump <automata-lib-bench>/benchmarks/nfa-bench/benchmarks/nfa data ./harness-base
-tools/ab.py time data tables.json mata=./harness-base:bench lin=./harness-base:a_lin_buf \
-  boost=./harness-base:a_boost boost1=./harness-base:a_boost1 ankerl=./harness-base:a_ankerl std=./harness-base:a_std
-tools/ab.py time data change.json base=./harness-base:bench base2=./harness-base2:bench \
-  change=./harness-change:bench
+  build/src/libmata.a <mimalloc>/lib/libmimalloc.so -o harness
+tools/ab.py dump <automata-lib-bench>/benchmarks/nfa-bench/benchmarks/nfa data harness-base
+tools/ab.py time data tables.json mata=harness-base:bench lin=harness-base:a_lin_buf \
+  boost=harness-base:a_boost boost1=harness-base:a_boost1 ankerl=harness-base:a_ankerl std=harness-base:a_std
+tools/ab.py time data change.json base=harness-base:bench base2=harness-base2:bench change=harness-change:bench
 ```
 
 `harness-base2` is a byte copy of `harness-base`. The `dfa` mode determinizes each input first and times the DFA
@@ -165,5 +164,4 @@ fast path.
 
 For the follow-up, build [`tools/ops.cc`](tools/ops.cc) the same way against each build of Mata (it also needs
 `utils.cc`) and run
-`tools/ops_ab.py data <automata-lib-bench>/benchmarks/nfa-bench/benchmarks ops.json base=./ops-base base2=./ops-base2
-change=./ops-change`.
+`tools/ops_ab.py data <automata-lib-bench>/benchmarks/nfa-bench/benchmarks ops.json base=ops-base base2=ops-base2 change=ops-change`.

@@ -353,6 +353,12 @@ class TupleEnumerator {
 		  enabled_(arity_ + 1),
 		  tuple_(arity_) {}
 
+	TupleEnumerator(const TupleEnumerator&) = delete;
+	TupleEnumerator& operator=(const TupleEnumerator&) = delete;
+	TupleEnumerator(TupleEnumerator&&) = delete;
+	TupleEnumerator& operator=(TupleEnumerator&&) = delete;
+	~TupleEnumerator() = default;
+
 	void enumerate(const size_t position) {
 		if (position == arity_) {
 			parent_targets_.clear();

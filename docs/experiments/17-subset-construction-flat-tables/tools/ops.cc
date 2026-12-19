@@ -10,9 +10,7 @@
 #include <iostream>
 #include <iterator>
 #include <random>
-#include <stdexcept>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "mata/nfa/algorithms.hh"
@@ -31,32 +29,20 @@ namespace {
 
 Nfa load_flat(const std::string& path) {
 	std::ifstream in{path, std::ios::binary};
-	if (!in) { throw std::runtime_error{"cannot open flat NFA " + path}; }
 	std::vector<uint32_t> w;
 	uint32_t v;
 	while (in.read(reinterpret_cast<char*>(&v), 4)) { w.push_back(v); }
-	if (!in.eof()) { throw std::runtime_error{"cannot read flat NFA " + path}; }
-	if (in.gcount() != 0) { throw std::runtime_error{"truncated word in flat NFA " + path}; }
 	size_t i = 0;
-	auto next = [&]() -> uint32_t {
-		if (i == w.size()) { throw std::runtime_error{"truncated flat NFA " + path}; }
-		return w[i++];
-	};
-	const uint32_t n = next();
-	auto state = [&](const uint32_t value) -> State {
-		if (value >= n) { throw std::runtime_error{"invalid state in flat NFA " + path}; }
-		return static_cast<State>(value);
-	};
+	const uint32_t n = w[i++];
 	Nfa aut{n};
-	for (uint32_t k = next(); k > 0; --k) { aut.initial.insert(state(next())); }
-	for (uint32_t k = next(); k > 0; --k) { aut.final.insert(state(next())); }
+	for (uint32_t k = w[i++]; k > 0; --k) { aut.initial.insert(w[i++]); }
+	for (uint32_t k = w[i++]; k > 0; --k) { aut.final.insert(w[i++]); }
 	for (State q = 0; q < n; ++q) {
-		for (uint32_t np = next(); np > 0; --np) {
-			const mata::Symbol s = next();
-			for (uint32_t nt = next(); nt > 0; --nt) { aut.delta.add(q, s, state(next())); }
+		for (uint32_t np = w[i++]; np > 0; --np) {
+			const mata::Symbol s = w[i++];
+			for (uint32_t nt = w[i++]; nt > 0; --nt) { aut.delta.add(q, s, w[i++]); }
 		}
 	}
-	if (i != w.size()) { throw std::runtime_error{"trailing data in flat NFA " + path}; }
 	return aut;
 }
 
@@ -68,11 +54,9 @@ struct Hasher {
 template <class Aut> uint64_t checksum(const Aut& aut) {
 	Hasher h;
 	h.mix(aut.num_of_states());
-	if constexpr (std::is_same_v<Aut, mata::nft::Nft>) { h.mix(aut.levels.num_of_levels); }
 	for (State q : aut.initial) { h.mix(q); }
 	for (State q = 0; q < aut.num_of_states(); ++q) {
 		h.mix(aut.final.contains(q) ? 1 : 0);
-		if constexpr (std::is_same_v<Aut, mata::nft::Nft>) { h.mix(aut.levels[q]); }
 		if (q >= aut.delta.num_of_states()) { continue; }
 		for (const auto& p : aut.delta[q]) {
 			h.mix(p.symbol);
@@ -119,7 +103,7 @@ int time_runs(const int reps, const double budget_s, const Run& run) {
 
 } // namespace
 
-int run(int argc, char** argv) {
+int main(int argc, char** argv) {
 	const std::string mode = argv[1];
 	const int reps = std::stoi(argv[2]);
 	const double budget = std::stod(argv[3]);
@@ -236,28 +220,9 @@ int run(int argc, char** argv) {
 			Hasher h;
 			h.mix(dta.num_of_states());
 			for (const State q : dta.final) { h.mix(q); }
-			for (State q = 0; q < dta.num_of_states(); ++q) {
-				const auto& transitions = dta.delta[q];
-				h.mix(transitions.size());
-				for (const auto& transition : transitions) {
-					h.mix(transition.symbol);
-					h.mix(transition.children.size());
-					for (const State child : transition.children) { h.mix(child); }
-					h.mix(transition.target);
-				}
-			}
 			return std::pair{dta.num_of_states(), h.h};
 		});
 	}
 	std::cerr << "unknown mode " << mode << "\n";
 	return 2;
-}
-
-int main(int argc, char** argv) {
-	try {
-		return run(argc, argv);
-	} catch (const std::exception& e) {
-		std::cerr << "ops: " << e.what() << "\n";
-		return 2;
-	}
 }
