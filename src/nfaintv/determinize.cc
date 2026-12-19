@@ -9,10 +9,12 @@
 #include "mata/nfaintv/algorithms.hh"
 #include "mata/nfaintv/nfaintv.hh"
 
+#include "../intern-table.hh"
 #include "subset-construction.hh"
 
 #include <limits>
 #include <stdexcept>
+#include <tuple>
 
 using namespace mata::nfaintv;
 
@@ -95,45 +97,49 @@ NfaIntv determinize_deterministic(
 
 /// The subset construction of @p aut, as mata's generic classical one.
 NfaIntv determinize_subsets(
-	const NfaIntv& aut, SubsetMap* subset_map, const MacrostateDiscover& macrostate_discover, AlphabetClip clip
+	const NfaIntv& aut, SubsetMap* const subset_map, const MacrostateDiscover& macrostate_discover, AlphabetClip clip
 ) {
-	SubsetMap subset_map_local{};
-	if (subset_map == nullptr) { subset_map = &subset_map_local; }
 	NfaIntv result{};
-	const State initial_res{result.add_state()};
+	// Numbered as the states of the result.
+	mata::utils::InternTable<StateSet> macrostates{};
+	// A requested subset map gets each new macrostate at once, as a discovery callback may read it.
+	const auto insert{[&](StateSet&& macrostate) {
+		const auto found{macrostates.insert(std::move(macrostate))};
+		if (found.second) {
+			result.add_state();
+			if (aut.final.intersects_with(macrostates[found.first])) { result.final.insert(found.first); }
+			if (subset_map != nullptr) { subset_map->insert_or_assign(macrostates[found.first], found.first); }
+		}
+		return found;
+	}};
+	const State initial_res{insert(StateSet{aut.initial}).first};
 	result.initial.insert(initial_res);
-	const StateSet& initial_orig{subset_map->insert_or_assign(StateSet{aut.initial}, initial_res).first->first};
-	if (aut.final.intersects_with(initial_orig)) { result.final.insert(initial_res); }
 	if (!internal::has_transitions(aut)) { return result; }
-	if (macrostate_discover.has_value() && !(*macrostate_discover)(result, initial_res, initial_orig)) {
+	if (macrostate_discover.has_value() && !(*macrostate_discover)(result, initial_res, macrostates[initial_res])) {
 		return result;
 	}
-	// The subset map owns the macrostates; its nodes never move.
-	std::vector<std::pair<State, const StateSet*>> worklist{{initial_res, &initial_orig}};
+	std::vector<State> worklist{initial_res};
 	internal::MacrostatePost post{};
 	while (!worklist.empty()) {
-		const auto [state_res, states_orig]{worklist.back()};
+		const State state_res{worklist.back()};
 		worklist.pop_back();
 		clip.reset();
-		const bool go_on{post.for_each_piece(aut.delta, *states_orig, [&](const Interval piece, StateSet& targets) {
-			const SubsetMap::value_type* target{nullptr};
-			return clip.for_each_part(piece, [&](const Interval part) {
-				bool inserted{false};
-				if (target == nullptr) {
-					auto [target_it, is_new]{subset_map->try_emplace(std::move(targets), 0)};
-					inserted = is_new;
-					if (inserted) {
-						target_it->second = result.add_state();
-						if (aut.final.intersects_with(target_it->first)) { result.final.insert(target_it->second); }
-						worklist.emplace_back(target_it->second, &target_it->first);
+		// The macrostate is read before the first piece, so inserting new ones does not disturb the reading.
+		const bool go_on{
+			post.for_each_piece(aut.delta, macrostates[state_res], [&](const Interval piece, StateSet& targets) {
+				State target_res{unseen};
+				return clip.for_each_part(piece, [&](const Interval part) {
+					bool inserted{false};
+					if (target_res == unseen) {
+						std::tie(target_res, inserted) = insert(std::move(targets));
+						if (inserted) { worklist.push_back(target_res); }
 					}
-					target = &*target_it;
-				}
-				result.delta.mutable_post(state_res).append(part, Targets{target->second});
-				return !inserted || !macrostate_discover.has_value() ||
-					   (*macrostate_discover)(result, target->second, target->first);
-			});
-		})};
+					result.delta.mutable_post(state_res).append(part, Targets{target_res});
+					return !inserted || !macrostate_discover.has_value() ||
+						   (*macrostate_discover)(result, target_res, macrostates[target_res]);
+				});
+			})
+		};
 		if (!go_on) { return result; }
 	}
 	return result;

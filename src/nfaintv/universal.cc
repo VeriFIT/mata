@@ -11,6 +11,7 @@
 #include "mata/nfaintv/nfaintv.hh"
 #include "mata/utils/utils.hh"
 
+#include "../intern-table.hh"
 #include "../nfa/antichain-inclusion.hh"
 #include "subset-construction.hh"
 
@@ -80,25 +81,27 @@ void write_word(const std::vector<Step>& steps, const size_t node_idx, const Sym
 /// A word over @p alphabet (resolved) that @p aut rejects, by the subset construction stopped at the first one.
 std::optional<Word> rejected_word(const NfaIntv& aut, const std::span<const Interval> alphabet) {
 	if (are_disjoint(aut.initial, aut.final)) { return Word{}; }
-	std::unordered_map<StateSet, size_t> subset_map{};
-	const auto initial_it{subset_map.emplace(StateSet{aut.initial}, 0).first};
+	// Numbered as their steps.
+	mata::utils::InternTable<StateSet> macrostates{};
+	macrostates.insert(StateSet{aut.initial});
 	std::vector<Step> steps{{.parent = 0, .symbol = 0}};
-	std::vector<const std::pair<const StateSet, size_t>*> worklist{&*initial_it};
+	std::vector<size_t> worklist{0};
 	internal::MacrostatePost post{};
 	while (!worklist.empty()) {
-		const auto& [macrostate, node_idx]{*worklist.back()};
+		const size_t node_idx{worklist.back()};
 		worklist.pop_back();
 		std::optional<Word> rejected{};
+		// The macrostate is read before the first successor, so inserting new ones does not disturb the reading.
 		const std::optional<Symbol> missing{
-			read_post(post, aut.delta, macrostate, alphabet, [&](const Symbol symbol, StateSet& targets) {
-				const auto [target_it, inserted]{subset_map.try_emplace(std::move(targets), steps.size())};
+			read_post(post, aut.delta, macrostates[node_idx], alphabet, [&](const Symbol symbol, StateSet& targets) {
+				const auto [target, inserted]{macrostates.insert(std::move(targets))};
 				if (!inserted) { return true; }
 				steps.push_back(Step{.parent = node_idx, .symbol = symbol});
-				if (!aut.final.intersects_with(target_it->first)) {
+				if (!aut.final.intersects_with(macrostates[target])) {
 					write_word(steps, node_idx, symbol, rejected.emplace());
 					return false;
 				}
-				worklist.push_back(&*target_it);
+				worklist.push_back(target);
 				return true;
 			})
 		};
