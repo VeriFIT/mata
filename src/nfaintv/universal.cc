@@ -85,7 +85,7 @@ std::optional<Symbol> read_post(
 	const std::span<const Interval> alphabet,
 	F&& on_successor
 ) {
-	return AlphabetReader<F>{post, delta, macrostate, alphabet, std::forward<F>(on_successor)}.missing;
+	return AlphabetReader<F>{post, delta, macrostate, alphabet, on_successor}.missing;
 }
 
 /// Appends to @p word the symbols from the initial node to @p node_idx and then @p symbol.
