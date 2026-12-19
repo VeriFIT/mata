@@ -42,7 +42,7 @@ inline void complement(
 
 inline void minimize(Nft* res, const Nft& aut) { *res = minimize(aut); }
 
-inline void determinize(Nft* result, const Nft& aut, std::unordered_map<StateSet, State>* subset_map = nullptr) {
+inline void determinize(Nft* result, const Nft& aut, SubsetMap* subset_map = nullptr) {
 	*result = determinize(aut, subset_map);
 }
 

@@ -92,6 +92,16 @@ def test_nft_union_and_determinize():
     assert det.is_deterministic()
     assert det.is_in_lang([1, 2])
 
+    nft = mata_nft.Nft(3, num_of_levels=1)
+    nft.make_initial_state(0)
+    nft.make_final_state(2)
+    nft.delta.add(0, 1, 2)
+    nft.delta.add(0, 1, 1)
+    det, subset_map = mata_nft.determinize_with_subset_map(nft)
+    assert isinstance(subset_map, dict)
+    assert subset_map == {(0,): 0, (1, 2): 1}
+    assert det.is_in_lang([1])
+
 
 def test_nft_intersection_and_concatenate():
     a = _make_word_nft([1, 2])

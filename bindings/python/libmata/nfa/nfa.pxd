@@ -253,6 +253,17 @@ cdef extern from "mata/nfa/algorithms.hh" namespace "mata::nfa::algorithms":
         unsigned block_size
         CDeterminizationReduction reduction
 
+cdef extern from "mata/subset-map.hh" namespace "mata":
+    cdef cppclass CSubsetMap "mata::SubsetMap":
+        cppclass const_iterator:
+            const pair[StateSet, State]& operator*()
+            const_iterator operator++()
+            bint operator!=(const_iterator)
+        const_iterator begin() const
+        const_iterator end() const
+
+cdef dict subset_map_to_dictionary(const CSubsetMap&)
+
 # Translate the C++ exception being handled into a Python one; defined in nfa.pyx.
 cdef void translate_mata_exception() except *
 
@@ -261,8 +272,8 @@ cdef void translate_mata_exception() except *
 # are given, and no other thread may mutate them meanwhile (`OnTheFlyAlphabet::translate_symb` mutates).
 cdef extern from "mata/nfa/plumbing.hh" namespace "mata::nfa::plumbing":
     cdef void get_elements(StateSet*, CBoolVector) except +
-    cdef void c_determinize "mata::nfa::plumbing::determinize" (CNfa*, CNfa&, umap[StateSet, State]*, ParameterMap&) except + nogil
-    cdef void c_determinize_four_russians "mata::nfa::plumbing::determinize_four_russians" (CNfa*, CNfa&, CFourRussiansOptions&, umap[StateSet, State]*) except + nogil
+    cdef void c_determinize "mata::nfa::plumbing::determinize" (CNfa*, CNfa&, CSubsetMap*, ParameterMap&) except + nogil
+    cdef void c_determinize_four_russians "mata::nfa::plumbing::determinize_four_russians" (CNfa*, CNfa&, CFourRussiansOptions&, CSubsetMap*) except + nogil
     cdef void c_union_nondet "mata::nfa::plumbing::union_nondet" (CNfa*, CNfa&, CNfa&) except + nogil
     cdef void c_intersection "mata::nfa::plumbing::intersection" (CNfa*, CNfa&, CNfa&, Symbol, umap[pair[State, State], State, CPairHash[State, State]]*) except + nogil
     cdef void c_concatenate "mata::nfa::plumbing::concatenate" (CNfa*, CNfa&, CNfa&, bool, StateRenaming*, StateRenaming*) except + nogil

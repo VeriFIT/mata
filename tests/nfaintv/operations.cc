@@ -572,8 +572,8 @@ TEST_CASE("mata::nfaintv::determinize") {
 		const NfaIntv aut{random_aut(rng, false)};
 		const Nfa aut_nfa{aut.to_nfa()};
 
-		std::unordered_map<StateSet, State> subset_map{};
-		std::unordered_map<StateSet, State> expected_subset_map{};
+		mata::SubsetMap subset_map{};
+		mata::SubsetMap expected_subset_map{};
 		const NfaIntv result{determinize(aut, &subset_map)};
 		CHECK(same_language(result, nfa::determinize(aut_nfa, &expected_subset_map)));
 		CHECK(result.to_nfa().is_deterministic());

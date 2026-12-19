@@ -172,7 +172,7 @@ NfaIntv concatenate_eps_consuming(
 NfaIntv algorithms::determinize_four_russians(
 	const NfaIntv& aut,
 	const FourRussiansOptions& options,
-	std::unordered_map<StateSet, State>* const subset_map,
+	SubsetMap* const subset_map,
 	std::optional<MacrostateDiscover> macrostate_discover,
 	const std::vector<Interval>* const restrict_to_symbols
 ) {
@@ -192,7 +192,7 @@ NfaIntv algorithms::determinize_four_russians(
 
 NfaIntv algorithms::determinize_classical(
 	const NfaIntv& aut,
-	std::unordered_map<StateSet, State>* const subset_map,
+	SubsetMap* const subset_map,
 	std::optional<MacrostateDiscover> macrostate_discover,
 	const std::vector<Interval>* const restrict_to_symbols,
 	const DeterminizationReduction reduction

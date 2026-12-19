@@ -534,7 +534,7 @@ NfaIntv collapse_by_predicates(
  */
 NfaIntv determinize(
 	const NfaIntv& aut,
-	std::unordered_map<StateSet, State>* subset_map = nullptr,
+	SubsetMap* subset_map = nullptr,
 	std::optional<std::function<bool(const NfaIntv&, State, const StateSet&)>> macrostate_discover = std::nullopt,
 	const std::vector<Interval>* restrict_to_symbols = nullptr,
 	const ParameterMap& params = {{"algorithm", "four_russians"}}

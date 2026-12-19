@@ -50,7 +50,7 @@ std::vector<Word> short_words() {
 	std::vector<Word> words{Word{}};
 	for (size_t begin{0}, end{1}; end < 15; begin = end, end = words.size()) {
 		for (size_t index{begin}; index < end; ++index) {
-			for (const mata::Symbol symbol : {0, 1}) {
+			for (const mata::Symbol symbol : std::initializer_list<mata::Symbol>{0, 1}) {
 				Word word{words[index]};
 				word.push_back(symbol);
 				words.push_back(std::move(word));
@@ -64,11 +64,15 @@ std::vector<Word> short_words() {
 ///  2^n macrostates.
 Nft nth_from_end_identity(const size_t n) {
 	Nft nft{Nft::with_levels(2, 1, {0}, {})};
-	for (const mata::Symbol symbol : {'a', 'b'}) { nft.insert_word(0, {symbol, symbol}, 0); }
+	for (const mata::Symbol symbol : std::initializer_list<mata::Symbol>{'a', 'b'}) {
+		nft.insert_word(0, {symbol, symbol}, 0);
+	}
 	State last{nft.insert_word(0, {'a', 'a'})};
 	for (size_t index{1}; index < n; ++index) {
 		const State next{nft.add_state_with_level(0)};
-		for (const mata::Symbol symbol : {'a', 'b'}) { nft.insert_word(last, {symbol, symbol}, next); }
+		for (const mata::Symbol symbol : std::initializer_list<mata::Symbol>{'a', 'b'}) {
+			nft.insert_word(last, {symbol, symbol}, next);
+		}
 		last = next;
 	}
 	nft.final.insert(last);

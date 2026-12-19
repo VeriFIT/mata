@@ -33,10 +33,10 @@
 *.out
 *.app
 
-# the build directory
+# the build directories
 build/
+build-*/
 Testing/
-build-wasm/
 
 # Nix
 result

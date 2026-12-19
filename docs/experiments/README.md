@@ -8,25 +8,26 @@ Before starting a performance or design change, check here whether it has been t
 
 ## Index
 
-| id                                      | title                                               | status   |
-| --------------------------------------- | --------------------------------------------------- | -------- |
-| [EXP-1](1-ordvector-flat-set/README.md) | Replace `OrdVector` with `std::flat_set`            | rejected |
-| [EXP-1](1-ordvector-flat-set/README.md) | Change `OrdVector` merge, search, and storage       | rejected |
-| [EXP-2](2-nft-bdd-automata/README.md)   | Use NFT levels as BDDs on automaton transitions     | rejected |
-| [EXP-3][exp-3]                          | Adaptive merging and universality through inclusion | rejected |
-| [EXP-4][exp-4]                          | Index residual-after subset candidates              | rejected |
-| [EXP-5][exp-5]                          | Shared SCC-based epsilon closure                    | rejected |
-| [EXP-6][exp-6]                          | Scan for already-contained OrdVector ranges         | rejected |
-| [EXP-7][exp-7]                          | Build composition posts by appending and sorting    | rejected |
-| [EXP-8][exp-8]                          | NFT quotient renaming with a state-indexed vector   | rejected |
-| [EXP-9][exp-9]                          | Lazy and early-exit backtracking in ARMC            | rejected |
-| [EXP-10][exp-10]                        | Linear search in small sorted vectors               | rejected |
-| [EXP-11][exp-11]                        | Fuse ordered interval-post construction checks      | rejected |
-| [EXP-12][exp-12]                        | Fused NFA complement via classical determinization  | rejected |
-| [EXP-13][exp-13]                        | Counting-sort reverted edges by symbol              | rejected |
-| [EXP-14][exp-14]                        | Fast post-synchronization keying                    | rejected |
-| [EXP-15][exp-15]                        | Arena for simlib Block allocations                  | accepted |
-| [EXP-16][exp-16]                        | Byte masks in the simulation engine                 | accepted |
+| id                                      | title                                                | status            |
+| --------------------------------------- | ---------------------------------------------------- | ----------------- |
+| [EXP-1](1-ordvector-flat-set/README.md) | Replace `OrdVector` with `std::flat_set`             | rejected          |
+| [EXP-1](1-ordvector-flat-set/README.md) | Change `OrdVector` merge, search, and storage        | rejected          |
+| [EXP-2](2-nft-bdd-automata/README.md)   | Use NFT levels as BDDs on automaton transitions      | rejected          |
+| [EXP-3][exp-3]                          | Adaptive merging and universality through inclusion  | rejected          |
+| [EXP-4][exp-4]                          | Index residual-after subset candidates               | rejected          |
+| [EXP-5][exp-5]                          | Shared SCC-based epsilon closure                     | rejected          |
+| [EXP-6][exp-6]                          | Scan for already-contained OrdVector ranges          | rejected          |
+| [EXP-7][exp-7]                          | Build composition posts by appending and sorting     | rejected          |
+| [EXP-8][exp-8]                          | NFT quotient renaming with a state-indexed vector    | rejected          |
+| [EXP-9][exp-9]                          | Lazy and early-exit backtracking in ARMC             | rejected          |
+| [EXP-10][exp-10]                        | Linear search in small sorted vectors                | rejected          |
+| [EXP-11][exp-11]                        | Fuse ordered interval-post construction checks       | rejected          |
+| [EXP-12][exp-12]                        | Fused NFA complement via classical determinization   | rejected          |
+| [EXP-13][exp-13]                        | Counting-sort reverted edges by symbol               | rejected          |
+| [EXP-14][exp-14]                        | Fast post-synchronization keying                     | rejected          |
+| [EXP-15][exp-15]                        | Arena for simlib Block allocations                   | accepted          |
+| [EXP-16][exp-16]                        | Byte masks in the simulation engine                  | accepted          |
+| [EXP-17][exp-17]                        | Flat hash tables for subset-construction macrostates | partially adopted |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -42,6 +43,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-14]: 14-fast-compose-post-sync-key/README.md
 [exp-15]: 15-simlib-block-arena/README.md
 [exp-16]: 16-simlib-byte-masks/README.md
+[exp-17]: 17-subset-construction-flat-tables/README.md
 
 ## Adding a record
 

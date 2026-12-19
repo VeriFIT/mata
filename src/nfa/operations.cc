@@ -23,6 +23,7 @@
 #include <ranges>
 #include <span>
 
+#include "../intern-table.hh"
 #include "../simulation-bit-row.hh"
 #include "epsilon-internal.hh"
 #include "mata/nfa/algorithms.hh"
@@ -2540,16 +2541,15 @@ std::optional<mata::Word> Nfa::get_shortest_word(const std::optional<Symbol> fir
 std::optional<mata::Word> Nfa::get_word_from_complement(const Alphabet* alphabet) const {
 	if (are_disjoint(initial, final)) { return Word{}; }
 
-	std::vector<std::unordered_map<StateSet, State>::const_pointer> worklist{};
-	std::unordered_map<StateSet, State> subset_map{};
-
+	// Macrostate i is state i + 1 of the complement; state 0 is the sink.
+	utils::InternTable<StateSet> macrostates{};
 	Nfa nfa_complete{};
 	const State sink_state{nfa_complete.add_state()};
 	nfa_complete.final.insert(sink_state);
 	const State new_initial{nfa_complete.add_state()};
 	nfa_complete.initial.insert(new_initial);
-	auto subset_map_it{subset_map.emplace(initial, new_initial).first};
-	worklist.emplace_back(subset_map_it.operator->());
+	macrostates.insert(StateSet{initial});
+	std::vector<State> worklist{new_initial};
 
 	using Iterator = StatePost::const_iterator;
 	SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
@@ -2560,10 +2560,10 @@ std::optional<mata::Word> Nfa::get_word_from_complement(const Alphabet* alphabet
 	const auto symbols_end{symbols.end()};
 	bool continue_complementation{true};
 	while (continue_complementation && !worklist.empty()) {
-		const auto* const curr_state_set_it{worklist.back()};
-		const State macrostate{curr_state_set_it->second};
-		const StateSet& curr_state_set{curr_state_set_it->first};
+		const State macrostate{worklist.back()};
 		worklist.pop_back();
+		// Read before any insertion, which invalidates it.
+		const StateSet& curr_state_set{macrostates[macrostate - 1]};
 
 		synchronized_iterator.reset();
 		for (const State orig_state : curr_state_set) {
@@ -2587,19 +2587,16 @@ std::optional<mata::Word> Nfa::get_word_from_complement(const Alphabet* alphabet
 			StateSet orig_targets{synchronized_iterator.unify_targets()};
 
 			if (symbols_it != symbols_end && symbol_advanced_to == *symbols_it) {
-				State target_macrostate;
-				// Continue with the determinization of the NFA.
-				if (const auto target_macrostate_it = subset_map.find(orig_targets);
-					target_macrostate_it != subset_map.end()) {
-					target_macrostate = target_macrostate_it->second;
-				} else {
-					target_macrostate = nfa_complete.add_state();
-					if (!final.intersects_with(orig_targets)) {
+				const auto [target, inserted]{macrostates.insert(std::move(orig_targets))};
+				const State target_macrostate{target + 1};
+				if (inserted) {
+					[[maybe_unused]] const State added{nfa_complete.add_state()};
+					MATA_ASSERT(added == target_macrostate);
+					if (!final.intersects_with(macrostates[target])) {
 						nfa_complete.final.insert(target_macrostate);
 						continue_complementation = false;
 					}
-					subset_map_it = subset_map.emplace(std::move(orig_targets), target_macrostate).first;
-					worklist.emplace_back(subset_map_it.operator->());
+					worklist.push_back(target_macrostate);
 				}
 				nfa_complete.delta.add(macrostate, symbol_advanced_to, target_macrostate);
 				if (!continue_complementation) { break; }
@@ -2728,19 +2725,19 @@ Nfa mata::nfa::lang_difference(
 		return lang_difference_dfa(nfa_included, nfa_excluded, macrostate_discover);
 	}
 
-	std::unordered_set<StateSet> subset_set_included{};
-	std::unordered_set<StateSet> subset_set_excluded{};
-	using SubsetMacrostatePair =
-		std::pair<std::unordered_set<StateSet>::const_pointer, std::unordered_set<StateSet>::const_pointer>;
-	using SubsetMacrostateMap = std::unordered_map<
-		SubsetMacrostatePair, State,
-		mata::utils::PairHash<
-			std::unordered_set<StateSet>::const_pointer, std::unordered_set<StateSet>::const_pointer>>;
-	SubsetMacrostateMap subset_macrostate_map{};
-	std::vector<SubsetMacrostateMap::const_pointer> worklist{};
+	// The subsets of states of either automaton, and their pairs, numbered as the states of the difference.
+	utils::InternTable<StateSet> subsets_included{};
+	utils::InternTable<StateSet> subsets_excluded{};
+	struct PairKeyHash {
+		size_t operator()(const uint64_t key) const { return utils::hash_mix(key); }
+	};
+	utils::InternTable<uint64_t, PairKeyHash> macrostates{};
+	const auto pair_key{[](const uint64_t included, const uint64_t excluded) { return (included << 32) | excluded; }};
+	std::vector<State> worklist{};
 
 	// '{}' represents a sink state that is always final in the complement.
-	const auto* const subset_set_excluded_sink_ptr{subset_set_excluded.insert(StateSet{}).first.operator->()};
+	constexpr uint32_t excluded_sink{0};
+	subsets_excluded.insert(StateSet{});
 
 	Nfa nfa_lang_difference{};
 	const State new_initial{nfa_lang_difference.add_state()};
@@ -2749,16 +2746,13 @@ Nfa mata::nfa::lang_difference(
 		!nfa_excluded.final.intersects_with(nfa_excluded.initial)) {
 		nfa_lang_difference.final.insert(new_initial);
 	}
-	const auto* subset_set_included_ptr{subset_set_included.emplace(nfa_included.initial).first.operator->()};
-	const auto* subset_set_excluded_ptr{subset_set_excluded.emplace(nfa_excluded.initial).first.operator->()};
-	auto* subset_macrostate_map_ptr{
-		subset_macrostate_map.emplace(std::make_pair(subset_set_included_ptr, subset_set_excluded_ptr), new_initial)
-			.first.operator->()
-	};
-	worklist.emplace_back(subset_macrostate_map_ptr);
+	const uint32_t initial_included{subsets_included.insert(StateSet{nfa_included.initial}).first};
+	const uint32_t initial_excluded{subsets_excluded.insert(StateSet{nfa_excluded.initial}).first};
+	macrostates.insert(pair_key(initial_included, initial_excluded));
+	worklist.push_back(new_initial);
 	if (macrostate_discover.has_value() && !(*macrostate_discover)(
-											   nfa_included, nfa_excluded, *subset_set_included_ptr,
-											   *subset_set_excluded_ptr, new_initial, nfa_lang_difference
+											   nfa_included, nfa_excluded, subsets_included[initial_included],
+											   subsets_excluded[initial_excluded], new_initial, nfa_lang_difference
 										   )) {
 		return nfa_lang_difference;
 	}
@@ -2768,13 +2762,11 @@ Nfa mata::nfa::lang_difference(
 	SynchronizedExistentialSymbolPostIterator synchronized_iterator_excluded{};
 
 	while (!worklist.empty()) {
-		const auto* const curr_macrostate_ptr{worklist.back()};
+		const State macrostate{worklist.back()};
 		worklist.pop_back();
-		const auto* const curr_state_set_included_ptr{curr_macrostate_ptr->first.first};
-		const auto* const curr_state_set_excluded_ptr{curr_macrostate_ptr->first.second};
-		const StateSet& curr_state_set_included{*curr_state_set_included_ptr};
-		const StateSet& curr_state_set_excluded{*curr_state_set_excluded_ptr};
-		const State macrostate{curr_macrostate_ptr->second};
+		// Read before any insertion, which invalidates them.
+		const StateSet& curr_state_set_included{subsets_included[macrostates[macrostate] >> 32]};
+		const StateSet& curr_state_set_excluded{subsets_excluded[macrostates[macrostate] & 0xFF'FF'FF'FFU]};
 
 		synchronized_iterator_included.reset();
 		synchronized_iterator_excluded.reset();
@@ -2796,13 +2788,10 @@ Nfa mata::nfa::lang_difference(
 			};
 			const bool final_included_intersects_targets{nfa_included.final.intersects_with(orig_targets_included)};
 			const bool final_excluded_intersects_targets{nfa_excluded.final.intersects_with(orig_targets_excluded)};
-			subset_set_included_ptr = subset_set_included.insert(std::move(orig_targets_included)).first.operator->();
-			subset_set_excluded_ptr = subset_set_excluded.insert(std::move(orig_targets_excluded)).first.operator->();
-			const auto [target_macrostate_it, macrostate_inserted]{subset_macrostate_map.emplace(
-				std::make_pair(subset_set_included_ptr, subset_set_excluded_ptr), nfa_lang_difference.num_of_states()
-			)};
-			subset_macrostate_map_ptr = target_macrostate_it.operator->();
-			const State target_macrostate{target_macrostate_it->second};
+			const uint32_t included{subsets_included.insert(std::move(orig_targets_included)).first};
+			const uint32_t excluded{subsets_excluded.insert(std::move(orig_targets_excluded)).first};
+			// A new pair gets the next state, which the transition to it creates.
+			const auto [target_macrostate, macrostate_inserted]{macrostates.insert(pair_key(included, excluded))};
 			nfa_lang_difference.delta.add(macrostate, symbol_advanced_to, target_macrostate);
 			if (macrostate_inserted) {
 				// 'sync_it_excluded_advanced' is true iff there is a transition in the excluded NFA over the symbol
@@ -2810,20 +2799,20 @@ Nfa mata::nfa::lang_difference(
 				//  have a transition over 'symbol_advanced_to' to a "sink state" which is a final state in the
 				//  complement, and therefore must always be final in the language difference.
 				if (final_included_intersects_targets) {
-					if (subset_set_excluded_ptr == subset_set_excluded_sink_ptr ||
+					if (excluded == excluded_sink ||
 						(sync_it_excluded_advanced && !final_excluded_intersects_targets)) {
 						nfa_lang_difference.final.insert(target_macrostate);
 					}
 				}
 				if (macrostate_discover.has_value() &&
 					!(*macrostate_discover)(
-						nfa_included, nfa_excluded, *subset_set_included_ptr, *subset_set_excluded_ptr,
+						nfa_included, nfa_excluded, subsets_included[included], subsets_excluded[excluded],
 						target_macrostate, nfa_lang_difference
 					)) {
 					return nfa_lang_difference;
 				}
 
-				worklist.emplace_back(subset_macrostate_map_ptr);
+				worklist.push_back(target_macrostate);
 			}
 			sync_it_included_advanced = synchronized_iterator_included.advance();
 		}
@@ -3170,9 +3159,8 @@ Nfa mata::nfa::algorithms::reduce_residual_with(const Nfa& nfa) {
 }
 
 Nfa mata::nfa::algorithms::reduce_residual_after(const Nfa& nfa) {
-	std::unordered_map<StateSet, State> subset_map{};
-	Nfa result;
-	result = determinize(nfa, &subset_map);
+	SubsetMap subset_map{};
+	Nfa result{determinize(nfa, &subset_map)};
 
 	// Ordered by size from the largest; equal sizes keep the iteration order of the map.
 	std::vector<std::pair<const StateSet*, State>> macrostates{};

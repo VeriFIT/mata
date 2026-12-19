@@ -148,10 +148,7 @@ std::vector<State> sorted_states(const mata::utils::SparseSet<State>& states) {
 /// Checks that the DFA @p dfa with the subset map @p dfa_map is @p expected with the subset map @p expected_map, up to
 ///  the numbering of the states.
 void check_same_dfa(
-	const Nfa& dfa,
-	const std::unordered_map<StateSet, State>& dfa_map,
-	const Nfa& expected,
-	const std::unordered_map<StateSet, State>& expected_map
+	const Nfa& dfa, const mata::SubsetMap& dfa_map, const Nfa& expected, const mata::SubsetMap& expected_map
 ) {
 	REQUIRE(dfa.num_of_states() == expected.num_of_states());
 	REQUIRE(dfa_map.size() == expected_map.size());
@@ -192,7 +189,7 @@ void check_same_dfa(
 
 /// Checks that every state of @p dfa has a macrostate in @p subset_map, and that every macrostate, a set of states of
 ///  @p aut, has the language of its state.
-void check_subset_map_languages(const Nfa& aut, const Nfa& dfa, const std::unordered_map<StateSet, State>& subset_map) {
+void check_subset_map_languages(const Nfa& aut, const Nfa& dfa, const mata::SubsetMap& subset_map) {
 	std::vector<bool> has_macrostate(dfa.num_of_states(), false);
 	for (const auto& [macrostate, state] : subset_map) {
 		REQUIRE(state < dfa.num_of_states());
@@ -214,10 +211,10 @@ void check_same_subset_construction(
 	const Nfa& aut,
 	const unsigned block_size,
 	const Nfa& classic,
-	const std::unordered_map<StateSet, State>& classic_map,
+	const mata::SubsetMap& classic_map,
 	const DeterminizationReduction reduction = DeterminizationReduction::None
 ) {
-	std::unordered_map<StateSet, State> four_russians_map;
+	mata::SubsetMap four_russians_map;
 	const Nfa four_russians =
 		determinize_four_russians(aut, {.block_size = block_size, .reduction = reduction}, &four_russians_map);
 	CHECK(four_russians.initial.size() == 1);
@@ -236,14 +233,14 @@ void check_same_subset_construction(
 /// Checks that determinize_four_russians() with @p block_size gives the DFA and the subset map of
 ///  determinize_classical(), up to the numbering of the states.
 void check_same_subset_construction(const Nfa& aut, const unsigned block_size) {
-	std::unordered_map<StateSet, State> classic_map;
+	mata::SubsetMap classic_map;
 	const Nfa classic = determinize_classical(aut, &classic_map);
 	check_same_subset_construction(aut, block_size, classic, classic_map);
 }
 
 /// Checks check_same_subset_construction() for every block size.
 void check_same_subset_construction_for_all_block_sizes(const Nfa& aut) {
-	std::unordered_map<StateSet, State> classic_map;
+	mata::SubsetMap classic_map;
 	const Nfa classic = determinize_classical(aut, &classic_map);
 	for (const unsigned block_size : BLOCK_SIZES) {
 		check_same_subset_construction(aut, block_size, classic, classic_map);
@@ -303,7 +300,7 @@ const std::vector<Nfa>& adaptive_automata() {
 TEST_CASE("mata::nfa::algorithms::determinize_four_russians()") {
 	Nfa aut(3);
 	Nfa result;
-	std::unordered_map<StateSet, State> subset_map;
+	mata::SubsetMap subset_map;
 
 	SECTION("empty automaton") {
 		for (const unsigned block_size : BLOCK_SIZES) {
@@ -531,8 +528,8 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians()") {
 			REQUIRE(nfa.is_deterministic());
 			check_same_subset_construction_for_all_block_sizes(nfa);
 
-			std::unordered_map<StateSet, State> map;
-			std::unordered_map<StateSet, State> constructed_map;
+			mata::SubsetMap map;
+			mata::SubsetMap constructed_map;
 			result = determinize_four_russians(nfa, {}, &map);
 			const Nfa constructed =
 				determinize_four_russians(nfa, {}, &constructed_map, [](const Nfa&, const State, const StateSet&) {
@@ -583,11 +580,11 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() numbers the states
 	automata.push_back(padded_exponential_nfa(8, 100));
 	const auto keep_going = [](const Nfa&, const State, const StateSet&) { return true; };
 	for (const Nfa& aut : automata) {
-		std::unordered_map<StateSet, State> expected_map;
+		mata::SubsetMap expected_map;
 		const Nfa expected = determinize_four_russians(aut, {}, &expected_map);
 		for (const unsigned block_size : BLOCK_SIZES) {
 			for (const bool with_callback : {false, true}) {
-				std::unordered_map<StateSet, State> map;
+				mata::SubsetMap map;
 				const Nfa dfa = with_callback
 									? determinize_four_russians(aut, {.block_size = block_size}, &map, keep_going)
 									: determinize_four_russians(aut, {.block_size = block_size}, &map);
@@ -598,19 +595,52 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() numbers the states
 	}
 }
 
+TEST_CASE("mata::nfa::algorithms::determinize_classical() fills the subset map with and without a callback") {
+	std::mt19937 rng(23);
+	std::vector<Nfa> automata;
+	for (const size_t num_of_states : std::initializer_list<size_t>{6, 40, 150}) {
+		for (size_t round = 0; round < 3; ++round) {
+			automata.push_back(random_grouped_nfa(rng, num_of_states, 3, 3, num_of_states + (num_of_states / 2)));
+		}
+	}
+	automata.push_back(exponential_nfa(8));
+	for (const Nfa& aut : automata) {
+		mata::SubsetMap expected_map;
+		const Nfa expected = determinize_classical(aut, &expected_map);
+		REQUIRE(expected_map.size() == expected.num_of_states());
+
+		mata::SubsetMap map;
+		const Nfa with_callback =
+			determinize_classical(aut, &map, [](const Nfa&, const State, const StateSet&) { return true; });
+		CHECK(with_callback.is_identical(expected));
+		CHECK(map == expected_map);
+
+		// Stopped early, the map still has the macrostate of every state constructed so far.
+		const size_t stop_after = (expected.num_of_states() / 2) + 1;
+		map.clear();
+		size_t calls = 0;
+		const Nfa partial = determinize_classical(aut, &map, [&](const Nfa&, const State, const StateSet& macrostate) {
+			CHECK(expected_map.contains(macrostate));
+			return ++calls < stop_after;
+		});
+		REQUIRE(map.size() == partial.num_of_states());
+		for (const auto& [macrostate, state] : map) { CHECK(expected_map.at(macrostate) == state); }
+	}
+}
+
 TEST_CASE("mata::nfa::algorithms::determinize_four_russians() with a language-preserving reduction") {
 	using Reduction = DeterminizationReduction;
 	const auto determinize_reduced = [](const Nfa& aut, const Reduction reduction, const unsigned block_size = 0,
-										std::unordered_map<StateSet, State>* subset_map = nullptr) {
+										mata::SubsetMap* subset_map = nullptr) {
 		return determinize_four_russians(aut, {.block_size = block_size, .reduction = reduction}, subset_map);
 	};
 	const auto classical_reduced = [](const Nfa& aut, const Reduction reduction,
-									  std::unordered_map<StateSet, State>* subset_map = nullptr) {
+									  mata::SubsetMap* subset_map = nullptr) {
 		return determinize_classical(aut, subset_map, std::nullopt, nullptr, reduction);
 	};
 	// Checks that the classical construction with the reduction gives the DFA of the Four Russians one.
 	const auto check_classical_reduced = [&](const Nfa& aut, const Reduction reduction) {
-		std::unordered_map<StateSet, State> classic_map;
+		mata::SubsetMap classic_map;
 		const Nfa classic = classical_reduced(aut, reduction, &classic_map);
 		check_same_subset_construction(aut, 0, classic, classic_map, reduction);
 		if (classic_map.size() <= 200) { check_subset_map_languages(aut, classic, classic_map); }
@@ -642,7 +672,7 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() with a language-pr
 	SECTION("a universal state is the whole macrostate") {
 		// State 2 accepts all words over {a, b}: Reduction::Bisimulation finds it without the simulation.
 		for (const Reduction reduction : REDUCTIONS) {
-			std::unordered_map<StateSet, State> subset_map;
+			mata::SubsetMap subset_map;
 			const Nfa result = determinize_reduced(aut, reduction, 0, &subset_map);
 			CHECK(result.num_of_states() == 3);
 			CHECK(are_equivalent(result, aut));
@@ -662,7 +692,7 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() with a language-pr
 		CHECK(classical_reduced(aut, Reduction::Simulation).num_of_states() == 3);
 		CHECK(classical_reduced(aut, Reduction::Adaptive).num_of_states() == 4);
 		for (const Reduction reduction : REDUCTIONS) { check_classical_reduced(aut, reduction); }
-		std::unordered_map<StateSet, State> subset_map;
+		mata::SubsetMap subset_map;
 		const Nfa result = determinize_reduced(aut, Reduction::Simulation, 0, &subset_map);
 		CHECK(result.num_of_states() == 3);
 		CHECK(result.is_deterministic());
@@ -684,7 +714,7 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() with a language-pr
 		twice.final.insert(last - (k + 1));
 		REQUIRE(determinize_classical(twice).num_of_states() == (size_t{1} << (k + 1)));
 		for (const Reduction reduction : REDUCTIONS) {
-			std::unordered_map<StateSet, State> subset_map;
+			mata::SubsetMap subset_map;
 			const Nfa result = determinize_reduced(twice, reduction, 0, &subset_map);
 			CHECK(result.num_of_states() == (size_t{1} << (k + 1)));
 			CHECK(are_equivalent(result, copy));
@@ -768,7 +798,7 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() with a language-pr
 					if (num_of_macrostates > 3'000) { continue; }
 					// The classical construction with each reduction gives the DFA of the Four Russians one.
 					for (const Reduction reduction : REDUCTIONS) {
-						std::unordered_map<StateSet, State> classic_map;
+						mata::SubsetMap classic_map;
 						const Nfa reduced_classic = classical_reduced(nfa, reduction, &classic_map);
 						for (const unsigned block_size : {0U, 1U, 8U}) {
 							check_same_subset_construction(nfa, block_size, reduced_classic, classic_map, reduction);
@@ -781,7 +811,7 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() with a language-pr
 						size_t num_of_bisimulation_states = 0;
 						size_t num_of_simulation_states = 0;
 						for (const Reduction reduction : REDUCTIONS) {
-							std::unordered_map<StateSet, State> subset_map;
+							mata::SubsetMap subset_map;
 							const Nfa result = determinize_reduced(nfa, reduction, block_size, &subset_map);
 							CHECK(result.is_deterministic());
 							CHECK(result.num_of_states() <= classic.num_of_states());
@@ -860,8 +890,8 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() over restricted sy
 	const auto keep_going = [](const Nfa&, const State, const StateSet&) { return true; };
 
 	for (const bool with_callback : {false, true}) {
-		std::unordered_map<StateSet, State> map;
-		std::unordered_map<StateSet, State> expected_map;
+		mata::SubsetMap map;
+		mata::SubsetMap expected_map;
 		const Nfa dfa = with_callback ? determinize_four_russians(aut, {}, &map, keep_going, &symbols)
 									  : determinize_four_russians(aut, {}, &map, std::nullopt, &symbols);
 		const Nfa expected = with_callback ? determinize_four_russians(without_c, {}, &expected_map, keep_going)
@@ -870,7 +900,7 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() over restricted sy
 		CHECK(map == expected_map);
 	}
 	// The DFA of the classical construction over the same symbols.
-	std::unordered_map<StateSet, State> classic_map;
+	mata::SubsetMap classic_map;
 	const Nfa classic = determinize_classical(aut, &classic_map, std::nullopt, &symbols);
 	check_same_subset_construction(without_c, 0, classic, classic_map);
 
@@ -883,14 +913,14 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() over restricted sy
 		 {DeterminizationReduction::Bisimulation, DeterminizationReduction::Simulation,
 		  DeterminizationReduction::Adaptive}) {
 		REQUIRE(determinize_four_russians(small_c, {.reduction = reduction}).num_of_states() == 4);
-		std::unordered_map<StateSet, State> map;
-		std::unordered_map<StateSet, State> expected_map;
+		mata::SubsetMap map;
+		mata::SubsetMap expected_map;
 		const Nfa dfa = determinize_four_russians(small_c, {.reduction = reduction}, &map, std::nullopt, &symbols);
 		const Nfa expected = determinize_four_russians(small, {.reduction = reduction}, &expected_map);
 		CHECK(expected.num_of_states() == 3);
 		CHECK(dfa.is_identical(expected));
 		CHECK(map == expected_map);
-		std::unordered_map<StateSet, State> reduced_map;
+		mata::SubsetMap reduced_map;
 		const Nfa reduced = determinize_classical(small_c, &reduced_map, std::nullopt, &symbols, reduction);
 		CHECK(reduced.num_of_states() == 3);
 		check_same_subset_construction(small, 0, reduced, reduced_map, reduction);
@@ -936,8 +966,8 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() over restricted sy
 
 TEST_CASE("mata::nfa::determinize() with the \"algorithm\" and \"reduction\" keys") {
 	const Nfa aut = padded_exponential_nfa(4, 10);
-	std::unordered_map<StateSet, State> map;
-	std::unordered_map<StateSet, State> expected_map;
+	mata::SubsetMap map;
+	mata::SubsetMap expected_map;
 
 	SECTION("four_russians, the default") {
 		const Nfa expected = determinize_four_russians(aut, {}, &expected_map);
@@ -988,8 +1018,8 @@ TEST_CASE("mata::nfa::determinize() with the \"algorithm\" and \"reduction\" key
 		};
 		for (const auto& [name, reduction, num_of_states] : reductions) {
 			for (const std::string algorithm : {"four_russians", "classical"}) {
-				std::unordered_map<StateSet, State> reduced_map;
-				std::unordered_map<StateSet, State> expected_reduced_map;
+				mata::SubsetMap reduced_map;
+				mata::SubsetMap expected_reduced_map;
 				const Nfa expected =
 					algorithm == "four_russians"
 						? determinize_four_russians(pruned, {.reduction = reduction}, &expected_reduced_map)

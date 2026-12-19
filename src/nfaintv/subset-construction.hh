@@ -39,7 +39,7 @@ void restrict_to(NfaIntv& aut, std::span<const Interval> alphabet);
  */
 NfaIntv determinize(
 	const NfaIntv& aut,
-	std::unordered_map<StateSet, State>* subset_map,
+	SubsetMap* subset_map,
 	const std::optional<std::function<bool(const NfaIntv&, State, const StateSet&)>>& macrostate_discover,
 	const std::vector<Interval>* restrict_to_symbols
 );

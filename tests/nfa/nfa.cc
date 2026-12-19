@@ -551,6 +551,31 @@ TEST_CASE("mata::nfa::Nfa queries on a delta with an empty prefix") {
 	}
 }
 
+TEST_CASE("mata::SubsetMap") {
+	SubsetMap map;
+	for (State q{0}; q < 40; ++q) { REQUIRE(map.emplace({q, q + 1}, q + 1).second); }
+	CHECK_FALSE(map.emplace({0, 1}, 99).second);
+	CHECK(map.at({0, 1}) == 1);
+	const auto [entry, inserted]{map.insert_or_assign({0, 1}, 71)};
+	CHECK_FALSE(inserted);
+	CHECK(entry->second == 71);
+	CHECK(map[{95}] == 0);
+
+	SubsetMap reverse{{{95}, 0}};
+	for (State q{40}; q > 0; --q) { reverse.insert({{q - 1, q}, q == 1 ? State{71} : q}); }
+	CHECK(map == reverse);
+	map.reserve(100);
+	CHECK(map == reverse);
+	reverse.at({95}) = 1;
+	CHECK(map != reverse);
+	CHECK_THROWS_AS(map.at({94}), std::out_of_range);
+
+	map.clear();
+	CHECK(map.find({0, 1}) == map.end());
+	CHECK(map.emplace({}, 15).second);
+	CHECK(map.at({}) == 15);
+}
+
 TEST_CASE("mata::nfa::determinize()") {
 	// Both algorithms; they give the same DFA up to the numbering of its states, and the same numbering here.
 	const std::string algorithm = GENERATE("four_russians", "classical");
@@ -558,7 +583,7 @@ TEST_CASE("mata::nfa::determinize()") {
 	const ParameterMap params{{"algorithm", algorithm}};
 	Nfa aut(3);
 	Nfa result;
-	std::unordered_map<StateSet, State> subset_map;
+	SubsetMap subset_map;
 
 	SECTION("empty automaton") {
 		result = determinize(aut, params);
@@ -618,6 +643,7 @@ TEST_CASE("mata::nfa::determinize()") {
 		nfa.delta.add(2, 'b', 3);
 		nfa.delta.add(3, 'a', 1);
 		nfa.delta.add(3, 'a', 2);
+		subset_map = {{{1, 2}, 99}, {{9}, 90}};
 		std::vector<StateSet> discovered;
 		result = determinize(
 			nfa, &subset_map,
@@ -629,7 +655,7 @@ TEST_CASE("mata::nfa::determinize()") {
 			nullptr, params
 		);
 		CHECK(result.num_of_states() == 3);
-		CHECK(subset_map == std::unordered_map<StateSet, State>{{{0}, 0}, {{1, 2}, 1}, {{3}, 2}});
+		CHECK(subset_map == SubsetMap{{{9}, 90}, {{0}, 0}, {{1, 2}, 1}, {{3}, 2}});
 		CHECK(discovered == std::vector<StateSet>{{0}, {1, 2}, {3}});
 		CHECK(result.delta.contains(subset_map[{3}], 'a', subset_map[{1, 2}]));
 
@@ -717,7 +743,7 @@ TEST_CASE("mata::nfa::determinize()") {
 		CHECK(result.delta.contains(0, 'b', 2));
 		CHECK(result.delta.contains(1, 'a', 1));
 		CHECK(result.delta.contains(2, 'b', 1));
-		CHECK(subset_map == std::unordered_map<StateSet, State>{{StateSet{1}, 0}, {StateSet{2}, 1}, {StateSet{3}, 2}});
+		CHECK(subset_map == SubsetMap{{{1}, 0}, {{2}, 1}, {{3}, 2}});
 		CHECK(discovered == std::vector<StateSet>{StateSet{1}, StateSet{2}, StateSet{3}});
 	}
 
@@ -849,7 +875,6 @@ TEST_CASE("mata::nfa::Nfa::is_in_lang() unique-run fast path") {
 TEST_CASE("mata::nfa::Nfa::get_word_from_complement()") {
 	Nfa aut{};
 	std::optional<mata::Word> result;
-	std::unordered_map<StateSet, State> subset_map;
 	auto alphabet = std::make_shared<EnumAlphabet>(EnumAlphabet{'a', 'b', 'c'});
 
 	SECTION("empty automaton") {
@@ -1675,7 +1700,6 @@ TEST_CASE("mata::nfa::Nfa::get_word_from_lang_difference()") {
 TEST_CASE("mata::nfa::minimize() for profiling", "[.profiling],[minimize]") {
 	Nfa aut(4);
 	Nfa result;
-	std::unordered_map<StateSet, State> subset_map;
 
 	aut.initial.insert(0);
 	aut.final.insert(3);

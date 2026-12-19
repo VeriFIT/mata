@@ -10,7 +10,7 @@ from libcpp.unordered_map cimport unordered_map as umap
 from libcpp.utility cimport pair
 from libcpp.vector cimport vector
 
-from cython.operator import dereference, postincrement as postinc, preincrement as preinc
+from cython.operator import dereference, preincrement as preinc
 
 cimport libmata.nft.nft as mata_nft
 cimport libmata.nfa.nfa as mata_nfa
@@ -22,7 +22,7 @@ from libmata.nft.nft cimport (
     CAutomaton, CDelta, CRun, CTrans, CSymbolPost, CNfa,
     CAlphabet, CConstAlphabet, CAlphabetLevels,
 )
-from libmata.nfa.nfa cimport CSparseSet, CBoolVector, CBinaryRelation
+from libmata.nfa.nfa cimport CSparseSet, CBoolVector, CBinaryRelation, CSubsetMap, subset_map_to_dictionary
 from libmata.nfa.nfa cimport Transition
 from libmata.nfa.nfa cimport ostream, ofstream, stringstream
 from libmata.utils cimport COrdVector, BinaryRelation, CPairHash
@@ -34,17 +34,6 @@ cdef Symbol EPSILON = mata_nft.CNFT_EPSILON
 cdef Symbol DONT_CARE = mata_nft.CDONT_CARE
 cdef size_t DEFAULT_NUM_OF_LEVELS = mata_nft.CDEFAULT_NUM_OF_LEVELS
 cdef State LIMITS_MAX_STATE = mata_nft.CLIMITS_MAX_STATE
-
-
-cdef subset_map_to_dictionary(umap[StateSet, State] subset_map):
-    result = {}
-    cdef umap[StateSet, State].iterator it = subset_map.begin()
-    while it != subset_map.end():
-        key = dereference(it).first.to_vector()
-        value = dereference(it).second
-        result[tuple(sorted(key))] = value
-        postinc(it)
-    return result
 
 
 def epsilon():
@@ -966,7 +955,7 @@ def determinize_with_subset_map(Nft lhs):
     :return: Deterministic NFT, subset map of sets of states to determinized states.
     """
     result = Nft()
-    cdef umap[StateSet, State] subset_map
+    cdef CSubsetMap subset_map
     mata_nft.c_nft_determinize(result.thisptr.get(), dereference(lhs.thisptr.get()), &subset_map)
     return result, subset_map_to_dictionary(subset_map)
 
