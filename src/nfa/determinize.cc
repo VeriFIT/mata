@@ -1694,8 +1694,8 @@ Nfa determinize_classical_with(
 		if (macrostate_discover.has_value() && !(*macrostate_discover)(result, initial_res, StateSet{initial_orig})) {
 			return result;
 		}
-		constexpr State kUnseen{std::numeric_limits<State>::max()};
-		std::vector<State> renaming(aut.num_of_states(), kUnseen);
+		constexpr State unseen{std::numeric_limits<State>::max()};
+		std::vector<State> renaming(aut.num_of_states(), unseen);
 		renaming[initial_orig] = initial_res;
 		std::vector<State> worklist{initial_orig};
 		while (!worklist.empty()) {
@@ -1707,7 +1707,7 @@ Nfa determinize_classical_with(
 				if (restrict_to_symbols != nullptr && !haskey(*restrict_to_symbols, symbol_post.symbol)) { continue; }
 				const State target_orig{symbol_post.targets.front()};
 				State target_res{renaming[target_orig]};
-				const bool target_is_new{target_res == kUnseen};
+				const bool target_is_new{target_res == unseen};
 				if (target_is_new) {
 					target_res = result.add_state();
 					renaming[target_orig] = target_res;
@@ -1767,12 +1767,12 @@ Nfa determinize_classical_with(
 
 		// add moves of S to the sync ex iterator
 		synchronized_iterator.reset();
-		for (State q : states_orig) { push_back(synchronized_iterator, aut.delta[q]); }
+		for (const State q : states_orig) { push_back(synchronized_iterator, aut.delta[q]); }
 
 		while (synchronized_iterator.advance()) {
 			// extract post from the synchronized_iterator iterator
 			const std::vector<Iterator>& symbol_posts = synchronized_iterator.get_current();
-			Symbol current_symbol = (*symbol_posts.begin())->symbol;
+			const Symbol current_symbol = (*symbol_posts.begin())->symbol;
 			// Skipping before the targets are unified keeps the macrostates reachable only over a foreign symbol
 			//  from ever being constructed.
 			if (restrict_to_symbols != nullptr && !haskey(*restrict_to_symbols, current_symbol)) { continue; }
