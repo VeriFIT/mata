@@ -4,6 +4,7 @@
 
 #include "mata/ta/ta.hh"
 
+#include "../intern-table.hh"
 #include "printer.hh"
 
 #include <algorithm>
@@ -325,19 +326,14 @@ Ta Ta::determinize(std::unordered_map<StateSet, State>* subset_map) const {
 		}
 	}
 
-	std::vector<StateSet> macrostates{};
-	std::unordered_map<StateSet, State> macrostate_indices{};
+	// Numbered as the states of the result.
+	mata::utils::InternTable<StateSet> macrostates{};
 	const auto discover{[&](StateSet macrostate, const Symbol symbol, const std::vector<State>& children) {
-		State parent_state{};
-		if (const auto it{macrostate_indices.find(macrostate)}; it != macrostate_indices.end()) {
-			parent_state = it->second;
-		} else {
-			parent_state = nfa::to_state(macrostates.size());
+		const auto [parent_state, inserted]{macrostates.insert(std::move(macrostate))};
+		if (inserted) {
 			result.add_state(parent_state);
-			if (!macrostate.is_intersection_empty_with(final)) { result.final.insert(parent_state); }
-			if (subset_map != nullptr) { subset_map->emplace(macrostate, parent_state); }
-			macrostate_indices.emplace(macrostate, parent_state);
-			macrostates.push_back(std::move(macrostate));
+			if (!macrostates[parent_state].is_intersection_empty_with(final)) { result.final.insert(parent_state); }
+			if (subset_map != nullptr) { subset_map->emplace(macrostates[parent_state], parent_state); }
 		}
 		result.add_transition(symbol, children, parent_state);
 	}};
