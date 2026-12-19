@@ -104,9 +104,7 @@ constexpr auto unite_chunks = [](const Chunk& lhs, const Chunk& rhs) { return Ch
 
 /// Convert @p index to a 32-bit id; throws on overflow.
 inline uint32_t to_id(const size_t index) {
-	if (index >= size_t{NO_ID}) {
-		throw std::length_error("determinize_four_russians: too many sets of states or memoized entries");
-	}
+	if (index >= size_t{NO_ID}) { throw std::length_error("determinize: too many sets of states or memoized entries"); }
 	return static_cast<uint32_t>(index);
 }
 
@@ -1626,12 +1624,58 @@ std::optional<Nfa> without_other_symbols(const Nfa& aut, const mata::utils::OrdV
 
 // ===== The classical subset construction.
 
+/// The macrostates of the classical subset construction, numbered as the states of the result: an arena, and an
+///  open-addressing table over it (linear probing, at most half full). A slot keeps the hash, so that most probes need
+///  not read the macrostates.
+class MacrostateTable {
+  public:
+	/// Number of @p macrostate, and whether it is new; a new one gets number @c size() before the call.
+	std::pair<State, bool> find_or_insert(StateSet&& macrostate) {
+		const auto hash{static_cast<uint32_t>(std::hash<StateSet>{}(macrostate))};
+		const size_t slot_mask{slots_.size() - 1};
+		size_t slot{hash & slot_mask};
+		for (; slots_[slot].id != NO_ID; slot = (slot + 1) & slot_mask) {
+			const Slot found{slots_[slot]};
+			if (found.hash == hash && macrostates_[found.id] == macrostate) { return {found.id, false}; }
+		}
+		const uint32_t id{to_id(macrostates_.size())};
+		macrostates_.push_back(std::move(macrostate));
+		slots_[slot] = Slot{.id = id, .hash = hash};
+		if (2 * macrostates_.size() > slots_.size()) { rehash(2 * slots_.size()); }
+		return {id, true};
+	}
+
+	/// The macrostate numbered @p state. The reference is invalidated by the next insertion.
+	const StateSet& operator[](const State state) const { return macrostates_[state]; }
+
+  private:
+	struct Slot {
+		uint32_t id; ///< NO_ID if the slot is empty.
+		uint32_t hash;
+	};
+
+	void rehash(const size_t num_of_slots) {
+		std::vector<Slot> old_slots(num_of_slots, Slot{.id = NO_ID, .hash = 0});
+		old_slots.swap(slots_);
+		const size_t slot_mask{slots_.size() - 1};
+		for (const Slot old_slot : old_slots) {
+			if (old_slot.id == NO_ID) { continue; }
+			size_t slot{old_slot.hash & slot_mask};
+			while (slots_[slot].id != NO_ID) { slot = (slot + 1) & slot_mask; }
+			slots_[slot] = old_slot;
+		}
+	}
+
+	std::vector<StateSet> macrostates_{};
+	std::vector<Slot> slots_ = std::vector<Slot>(64, Slot{.id = NO_ID, .hash = 0});
+};
+
 /// The classical subset construction, with every macrostate passed through @p prune before its lookup in the subset
 ///  map.
 template <typename Prune>
 Nfa determinize_classical_with(
 	const Nfa& aut,
-	std::unordered_map<StateSet, State>* subset_map,
+	SubsetMap* subset_map,
 	std::optional<std::function<bool(const Nfa&, const State, const StateSet&)>> macrostate_discover,
 	const OrdVector<Symbol>* const restrict_to_symbols,
 	const Prune prune
@@ -1640,14 +1684,12 @@ Nfa determinize_classical_with(
 	//  construction below exactly (same stack discipline, same increasing-symbol visit order) without
 	//  hashing one-element macrostates. A macrostate of one state has nothing to prune.
 	if (aut.is_deterministic()) {
-		std::unordered_map<StateSet, State> subset_map_local{};
-		if (subset_map == nullptr) { subset_map = &subset_map_local; }
 		Nfa result{};
 		const State initial_res{result.add_state()};
 		result.initial.insert(initial_res);
 		const State initial_orig{*aut.initial.begin()};
 		if (aut.final.contains(initial_orig)) { result.final.insert(initial_res); }
-		(*subset_map)[StateSet{initial_orig}] = initial_res;
+		if (subset_map != nullptr) { (*subset_map)[StateSet{initial_orig}] = initial_res; }
 		if (aut.delta.empty()) { return result; }
 		if (macrostate_discover.has_value() && !(*macrostate_discover)(result, initial_res, StateSet{initial_orig})) {
 			return result;
@@ -1669,7 +1711,7 @@ Nfa determinize_classical_with(
 				if (target_is_new) {
 					target_res = result.add_state();
 					renaming[target_orig] = target_res;
-					(*subset_map)[StateSet{target_orig}] = target_res;
+					if (subset_map != nullptr) { (*subset_map)[StateSet{target_orig}] = target_res; }
 					if (aut.final.contains(target_orig)) { result.final.insert(target_res); }
 					worklist.push_back(target_orig);
 				}
@@ -1684,34 +1726,40 @@ Nfa determinize_classical_with(
 		}
 		return result;
 	}
-
 	Nfa result{};
 	// assuming all sets targets are non-empty
-	// Macrostates are owned by the subset map; its nodes never move, so the worklist points to their keys.
-	std::vector<std::pair<State, const StateSet*>> worklist{};
-	std::unordered_map<StateSet, State> subset_map_local{};
-	if (subset_map == nullptr) { subset_map = &subset_map_local; }
+	MacrostateTable macrostates{};
+	// A requested subset map gets each new macrostate at once, as a discovery callback may read it.
+	const auto find_or_insert = [&](StateSet&& macrostate) {
+		const auto found{macrostates.find_or_insert(std::move(macrostate))};
+		if (found.second && subset_map != nullptr) {
+			subset_map->insert_or_assign(macrostates[found.first], found.first);
+		}
+		return found;
+	};
 
 	const State initial_state_res{result.add_state()};
 	result.initial.insert(initial_state_res);
-	const StateSet& initial_states_orig{
-		subset_map->insert_or_assign(prune(StateSet{aut.initial}), initial_state_res).first->first
-	};
-
-	if (aut.final.intersects_with(initial_states_orig)) { result.final.insert(initial_state_res); }
-	worklist.emplace_back(initial_state_res, &initial_states_orig);
+	find_or_insert(prune(StateSet{aut.initial}));
+	if (aut.final.intersects_with(macrostates[initial_state_res])) { result.final.insert(initial_state_res); }
+	std::vector<State> worklist{initial_state_res};
 	if (aut.delta.empty()) { return result; }
-	if (macrostate_discover.has_value() && !(*macrostate_discover)(result, initial_state_res, initial_states_orig)) {
+	if (macrostate_discover.has_value() &&
+		!(*macrostate_discover)(result, initial_state_res, macrostates[initial_state_res])) {
 		return result;
 	}
 
 	using Iterator = StatePost::const_iterator;
 	SynchronizedExistentialSymbolPostIterator synchronized_iterator;
+	// The transitions of the macrostate being expanded, moved into the result once it is done. A discovery callback
+	//  may read the result, so with one the transitions go into the result right away.
+	StatePost buffered_post{};
 
 	while (!worklist.empty()) {
-		const auto [state_res, states_orig_ptr]{worklist.back()};
+		const State state_res{worklist.back()};
 		worklist.pop_back();
-		const StateSet& states_orig{*states_orig_ptr};
+		// Not kept: inserting a macrostate invalidates it.
+		const StateSet& states_orig{macrostates[state_res]};
 		if (states_orig.empty()) {
 			// This should not happen assuming all sets targets are non-empty.
 			break;
@@ -1729,21 +1777,26 @@ Nfa determinize_classical_with(
 			//  from ever being constructed.
 			if (restrict_to_symbols != nullptr && !haskey(*restrict_to_symbols, current_symbol)) { continue; }
 
-			// One hash per macrostate; an existing key is left untouched, so a known macrostate is not copied.
-			const auto [target_it, inserted]{subset_map->try_emplace(prune(synchronized_iterator.unify_targets()), 0)};
+			const auto [target_res, inserted]{find_or_insert(prune(synchronized_iterator.unify_targets()))};
 			if (inserted) {
-				target_it->second = result.add_state();
-				if (aut.final.intersects_with(target_it->first)) { result.final.insert(target_it->second); }
-				worklist.emplace_back(target_it->second, &target_it->first);
+				[[maybe_unused]] const State added{result.add_state()};
+				MATA_ASSERT(added == target_res);
+				if (aut.final.intersects_with(macrostates[target_res])) { result.final.insert(target_res); }
+				worklist.push_back(target_res);
 			}
-			const State target_res{target_it->second};
-			StatePost& state_post{result.delta.mutable_state_post(state_res)};
+			StatePost& state_post{
+				macrostate_discover.has_value() ? result.delta.mutable_state_post(state_res) : buffered_post
+			};
 			MATA_ASSERT(state_post.empty() || state_post.back().symbol < current_symbol);
 			state_post.emplace_back(current_symbol, target_res);
 			if (inserted && macrostate_discover.has_value() &&
-				!(*macrostate_discover)(result, target_res, target_it->first)) {
+				!(*macrostate_discover)(result, target_res, macrostates[target_res])) {
 				return result;
 			}
+		}
+		if (!buffered_post.empty()) {
+			result.delta.mutable_state_post(state_res) = std::move(buffered_post);
+			buffered_post = StatePost{};
 		}
 	}
 	return result;

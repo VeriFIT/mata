@@ -598,6 +598,39 @@ TEST_CASE("mata::nfa::algorithms::determinize_four_russians() numbers the states
 	}
 }
 
+TEST_CASE("mata::nfa::algorithms::determinize_classical() fills the subset map with and without a callback") {
+	std::mt19937 rng(23);
+	std::vector<Nfa> automata;
+	for (const size_t num_of_states : std::initializer_list<size_t>{6, 40, 150}) {
+		for (size_t round = 0; round < 3; ++round) {
+			automata.push_back(random_grouped_nfa(rng, num_of_states, 3, 3, num_of_states + (num_of_states / 2)));
+		}
+	}
+	automata.push_back(exponential_nfa(8));
+	for (const Nfa& aut : automata) {
+		std::unordered_map<StateSet, State> expected_map;
+		const Nfa expected = determinize_classical(aut, &expected_map);
+		REQUIRE(expected_map.size() == expected.num_of_states());
+
+		std::unordered_map<StateSet, State> map;
+		const Nfa with_callback =
+			determinize_classical(aut, &map, [](const Nfa&, const State, const StateSet&) { return true; });
+		CHECK(with_callback.is_identical(expected));
+		CHECK(map == expected_map);
+
+		// Stopped early, the map still has the macrostate of every state constructed so far.
+		const size_t stop_after = (expected.num_of_states() / 2) + 1;
+		map.clear();
+		size_t calls = 0;
+		const Nfa partial = determinize_classical(aut, &map, [&](const Nfa&, const State, const StateSet& macrostate) {
+			CHECK(expected_map.contains(macrostate));
+			return ++calls < stop_after;
+		});
+		REQUIRE(map.size() == partial.num_of_states());
+		for (const auto& [macrostate, state] : map) { CHECK(expected_map.at(macrostate) == state); }
+	}
+}
+
 TEST_CASE("mata::nfa::algorithms::determinize_four_russians() with a language-preserving reduction") {
 	using Reduction = DeterminizationReduction;
 	const auto determinize_reduced = [](const Nfa& aut, const Reduction reduction, const unsigned block_size = 0,
