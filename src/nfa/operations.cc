@@ -2729,7 +2729,12 @@ Nfa mata::nfa::lang_difference(
 	utils::InternTable<StateSet> subsets_included{};
 	utils::InternTable<StateSet> subsets_excluded{};
 	struct PairKeyHash {
-		size_t operator()(const uint64_t key) const { return utils::hash_mix(key); }
+		size_t operator()(const uint64_t key) const {
+			// PairHash retains both key halves on 32-bit targets, where hash_mix(key) would discard the upper half.
+			return utils::PairHash<uint32_t, uint32_t>{}(
+				{static_cast<uint32_t>(key >> 32), static_cast<uint32_t>(key)}
+			);
+		}
 	};
 	utils::InternTable<uint64_t, PairKeyHash> macrostates{};
 	const auto pair_key{[](const uint64_t included, const uint64_t excluded) { return (included << 32) | excluded; }};

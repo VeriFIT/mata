@@ -33,6 +33,10 @@ int dump(const std::string& in, const std::string& out_path) {
 		return 0;
 	}
 	std::ofstream out{out_path, std::ios::binary};
+	if (!out) {
+		std::cerr << "cannot open output file " << out_path << "\n";
+		return 2;
+	}
 	const uint32_t n = static_cast<uint32_t>(aut.num_of_states());
 	put(out, n);
 	std::vector<State> init(aut.initial.begin(), aut.initial.end());
@@ -55,6 +59,15 @@ int dump(const std::string& in, const std::string& out_path) {
 			put(out, static_cast<uint32_t>(p.targets.size()));
 			for (State t : p.targets) { put(out, t); }
 		}
+	}
+	if (!out) {
+		std::cerr << "cannot write output file " << out_path << "\n";
+		return 2;
+	}
+	out.close();
+	if (!out) {
+		std::cerr << "cannot close output file " << out_path << "\n";
+		return 2;
 	}
 	std::cout << "RESULT ok " << n << " " << aut.delta.num_of_transitions() << "\n";
 	return 0;

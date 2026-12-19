@@ -152,11 +152,12 @@ g++ -std=c++23 -O3 -DNDEBUG -DMATA_BENCH_BUILD_TYPE='"Release"' -I. -Iinclude -I
   -Itests-integration/src/utils -I3rdparty/simlib/include -I3rdparty/re2 \
   -isystem <boost-1.91>/include -isystem <unordered_dense-5.4.0>/include \
   docs/experiments/17-subset-construction-flat-tables/tools/harness.cc tests-integration/src/utils/utils.cc \
-  build/src/libmata.a <mimalloc>/lib/libmimalloc.so -o harness
-tools/ab.py dump <automata-lib-bench>/benchmarks/nfa-bench/benchmarks/nfa data harness-base
-tools/ab.py time data tables.json mata=harness-base:bench lin=harness-base:a_lin_buf \
-  boost=harness-base:a_boost boost1=harness-base:a_boost1 ankerl=harness-base:a_ankerl std=harness-base:a_std
-tools/ab.py time data change.json base=harness-base:bench base2=harness-base2:bench change=harness-change:bench
+  build/src/libmata.a <mimalloc>/lib/libmimalloc.so -o harness-base
+tools/ab.py dump <automata-lib-bench>/benchmarks/nfa-bench/benchmarks/nfa data ./harness-base
+tools/ab.py time data tables.json mata=./harness-base:bench lin=./harness-base:a_lin_buf \
+  boost=./harness-base:a_boost boost1=./harness-base:a_boost1 ankerl=./harness-base:a_ankerl std=./harness-base:a_std
+tools/ab.py time data change.json base=./harness-base:bench base2=./harness-base2:bench \
+  change=./harness-change:bench
 ```
 
 `harness-base2` is a byte copy of `harness-base`. The `dfa` mode determinizes each input first and times the DFA
@@ -164,4 +165,5 @@ fast path.
 
 For the follow-up, build [`tools/ops.cc`](tools/ops.cc) the same way against each build of Mata (it also needs
 `utils.cc`) and run
-`tools/ops_ab.py data <automata-lib-bench>/benchmarks/nfa-bench/benchmarks ops.json base=ops-base base2=ops-base2 change=ops-change`.
+`tools/ops_ab.py data <automata-lib-bench>/benchmarks/nfa-bench/benchmarks ops.json base=./ops-base base2=./ops-base2
+change=./ops-change`.

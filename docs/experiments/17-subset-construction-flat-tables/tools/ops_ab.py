@@ -24,21 +24,39 @@ import threading
 CPUS = [0, 2, 5, 8, 10, 12, 13, 14, 15, 20, 21, 27, 28, 29, 30, 31]
 
 
-def run(binary: str, mode: str, args: list[str], reps: int, budget: float, cpu: int) -> list[str] | None:
+def run(
+    binary: str,
+    mode: str,
+    args: list[str],
+    reps: int,
+    budget: float,
+    cpu: int,
+    timeout: float = 120,
+    allow_timeout: bool = False,
+) -> list[str] | None:
     cmd = ["taskset", "-c", str(cpu), binary, mode, str(reps), str(budget), *args]
     try:
-        out = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=120).stdout
-    except subprocess.TimeoutExpired:
-        return None
-    lines = [line.split() for line in out.splitlines() if line.startswith("RESULT")]
-    return lines[0] if lines else None
+        completed = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        if allow_timeout:
+            return None
+        raise RuntimeError(f"timed out after {timeout}s: {cmd}") from exc
+    except OSError as exc:
+        raise RuntimeError(f"could not run {cmd}: {exc}") from exc
+    if completed.returncode != 0:
+        raise RuntimeError(f"{cmd} exited {completed.returncode}: {completed.stderr.strip()}")
+    lines = [line.split() for line in completed.stdout.splitlines() if line.startswith("RESULT")]
+    if not lines:
+        raise RuntimeError(f"{cmd} produced no RESULT: {completed.stderr.strip()}")
+    return lines[0]
 
 
-def parallel(jobs: list, work) -> list:
+def parallel(jobs: list, work) -> tuple[list, list]:
     todo: queue.Queue = queue.Queue()
     for item in enumerate(jobs):
         todo.put(item)
     done: list = []
+    failures: list = []
 
     def worker(cpu: int) -> None:
         while True:
@@ -46,16 +64,21 @@ def parallel(jobs: list, work) -> list:
                 index, job = todo.get_nowait()
             except queue.Empty:
                 return
-            row = work(index, job, cpu)
-            if row is not None:
-                done.append(row)
+            try:
+                row = work(index, job, cpu)
+                if row is not None:
+                    done.append(row)
+            except Exception as exc:
+                failures.append({"index": index, "job": job, "error": str(exc)})
+                print(f"job failed: {job}: {exc}", file=sys.stderr)
+                raise
 
     threads = [threading.Thread(target=worker, args=(cpu,)) for cpu in CPUS]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
-    return done
+    return done, failures
 
 
 def jobs_of(flat_dir: str, corpus: str) -> list[tuple[str, list[str], float]]:
@@ -67,13 +90,13 @@ def jobs_of(flat_dir: str, corpus: str) -> list[tuple[str, list[str], float]]:
         (lhs, lhs[: -len("-lhs.mata")] + "-rhs.mata")
         for lhs in glob.glob(f"{corpus}/nfa/automata_inclusion/*-lhs.mata")
     ]
-    pairs = random.sample([p for p in pairs if os.path.exists(p[1])], 200)
+    pairs = random.sample(sorted(p for p in pairs if os.path.exists(p[1])), 200)
     nfts = [
         f
         for d in ("reduce", "projection", "apply_language", "apply_literal")
         for f in glob.glob(f"{corpus}/nft/non-incremental-QF_SLIA-2023*/{d}/**/*.mata", recursive=True)
     ]
-    nfts = random.sample(nfts, 400)
+    nfts = random.sample(sorted(nfts), 400)
     random.seed(11)
     compositions = random.sample(sorted(glob.glob(f"{corpus}/nft/**/composition/**/*.mata", recursive=True)), 500)
     jobs = [(m, [f], 2e-5) for f in nfas for m in ("det", "intv_det", "compl_word", "intv_word")]
@@ -84,36 +107,41 @@ def jobs_of(flat_dir: str, corpus: str) -> list[tuple[str, list[str], float]]:
     return jobs
 
 
-def main() -> None:
+def main() -> int:
     flat_dir, corpus, out_json = sys.argv[1:4]
     variants = [v.split("=", 1) for v in sys.argv[4:]]
 
+    def write_rows(rows: list, failures: list) -> None:
+        with open(out_json, "w") as f:
+            json.dump({"rows": rows, "failures": failures} if failures else rows, f, indent=0)
+
     def screen(_: int, job: tuple, cpu: int) -> tuple | None:
         mode, args, threshold = job
-        fields = run(variants[0][1], mode, args, 1, 0, cpu)
+        fields = run(variants[0][1], mode, args, 1, 0, cpu, timeout=10, allow_timeout=True)
         return (mode, args) if fields is not None and float(fields[4]) >= threshold else None
 
-    kept = parallel(jobs_of(flat_dir, corpus), screen)
+    kept, failures = parallel(jobs_of(flat_dir, corpus), screen)
+    if failures:
+        write_rows([], failures)
+        return 1
 
-    def time(index: int, job: tuple, cpu: int) -> dict | None:
+    def time(index: int, job: tuple, cpu: int) -> dict:
         mode, args = job
         shift = index % len(variants)
         row: dict = {"mode": mode, "args": args}
         sums = set()
         for name, binary in variants[shift:] + variants[:shift]:
             fields = run(binary, mode, args, 100, 0.3, cpu)
-            if fields is None:
-                return None
             row[name], row["size"] = float(fields[4]), int(fields[1])
             sums.add(fields[2])
         if len(sums) != 1:
-            print("results differ:", mode, args, file=sys.stderr)
-            return None
+            raise RuntimeError(f"results differ: {mode} {args}")
         return row
 
-    rows = parallel(kept, time)
-    with open(out_json, "w") as f:
-        json.dump(rows, f, indent=0)
+    rows, failures = parallel(kept, time)
+    write_rows(rows, failures)
+    if failures:
+        return 1
     base = variants[0][0]
     for mode in sorted({row["mode"] for row in rows}):
         of_mode = [row for row in rows if row["mode"] == mode]
@@ -124,7 +152,8 @@ def main() -> None:
             total = sum(row[name] for row in of_mode) / sum(row[base] for row in of_mode)
             cells.append(f"{name}/{base} {geomean:.3f} (sum {total:.3f})")
         print(f"{mode:11} {len(of_mode):5}  " + "  ".join(cells))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
