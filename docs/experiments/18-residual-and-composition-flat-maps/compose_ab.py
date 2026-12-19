@@ -1,22 +1,29 @@
 #!/usr/bin/env python3
-"""Full-corpus, rotated A/B/A-control timing for the two NFT composition jump modes."""
+"""Full-corpus, rotated A/B/A-control timing for the two NFT composition jump modes.
+
+usage: compose_ab.py discover|screen [all|length|timeouts]|time|analyze
+
+Environment: ``$COMPOSE_CORPUS`` is nfa-bench's ``benchmarks/nft``; ``$COMPOSE_TRMORPH`` is a ``trmorph`` directory
+with ``composition/`` (optional); ``$COMPOSE_WORK`` holds the ``ops-<variant>`` binaries (``ops.cc`` linked against
+each libmata build) and all outputs (default: the current directory); ``$COMPOSE_CPUS`` lists the CPUs, one worker per
+CPU.
+"""
 
 import concurrent.futures
 import json
 import math
 import os
+import queue
 import statistics
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-ROOT = Path("/home/ichocholaty/projects/mata/.tmp/map-evaluation")
-CORPUS = Path("/home/ichocholaty/projects/automata-lib-bench/benchmarks/nfa-bench/benchmarks/nft")
-TRMORPH = Path(
-    "/home/ichocholaty/projects/automata-lib-bench/.workspaces/nft-ab/benchmarks/nfa-bench/benchmarks/nft/trmorph"
-)
-CPUS = [0, 2, 5, 8, 10, 12, 13, 14]
+ROOT = Path(os.environ.get("COMPOSE_WORK", ".")).resolve()
+CORPUS = Path(os.environ.get("COMPOSE_CORPUS", "benchmarks/nft")).resolve()
+TRMORPH = Path(os.environ["COMPOSE_TRMORPH"]).resolve() if "COMPOSE_TRMORPH" in os.environ else None
+CPUS = [int(cpu) for cpu in os.environ.get("COMPOSE_CPUS", "0,2,5,8,10,12,13,14").split(",")]
 VARIANT_NAMES = os.environ.get("COMPOSE_VARIANTS", "base,candidate,control").split(",")
 VARIANTS = [(name, str(ROOT / f"ops-{name}")) for name in VARIANT_NAMES]
 TIMING_PATH = ROOT / os.environ.get("COMPOSE_TIMING", "timing.jsonl")
@@ -67,14 +74,23 @@ def invoke(binary, job, reps, budget, cpu, timeout):
 
 
 def execute(jobs, work, output):
+    """Runs work(index, job, cpu) for every job, with each CPU held by one job at a time."""
+    free = queue.Queue()
+    for cpu in CPUS:
+        free.put(cpu)
+
+    def pinned(index, job):
+        cpu = free.get()
+        try:
+            return work(index, job, cpu)
+        finally:
+            free.put(cpu)
+
     with (
         open(output, "w") as sink,
         concurrent.futures.ThreadPoolExecutor(max_workers=len(CPUS)) as pool,
     ):
-        futures = {}
-        for index, job in enumerate(jobs):
-            cpu = CPUS[index % len(CPUS)]
-            futures[pool.submit(work, index, job, cpu)] = job
+        futures = [pool.submit(pinned, index, job) for index, job in enumerate(jobs)]
         for completed, future in enumerate(concurrent.futures.as_completed(futures), 1):
             row = future.result()
             sink.write(json.dumps(row) + "\n")
@@ -85,7 +101,7 @@ def execute(jobs, work, output):
 
 def discover():
     paths = sorted(CORPUS.glob("**/composition/**/*.mata"))
-    trmorph = sorted(TRMORPH.glob("composition/**/*.mata"))
+    trmorph = sorted(TRMORPH.glob("composition/**/*.mata")) if TRMORPH else []
     jobs = []
     for path in paths + trmorph:
         family, kind = metadata(path)
@@ -102,16 +118,12 @@ def discover():
 
 
 def screen(selection="all"):
+    """Screens every job on the first variant; ``timeouts`` re-screens the timed-out ones with a longer limit."""
     with open(ROOT / "inputs.json") as source:
         jobs = json.load(source)
     output = ROOT / "screen.jsonl"
-    if selection == "length":
-        jobs = [job for job in jobs if job["kind"] == "length_formula"]
-        output = ROOT / "screen-length.jsonl"
-    elif selection == "timeouts":
-        with open(ROOT / "screen.jsonl") as source:
-            previous = [json.loads(line) for line in source]
-        timed_out = {(row["path"], row["mode"]) for row in previous if row["screen"]["status"] == "timeout"}
+    if selection == "timeouts":
+        timed_out = {key for key, status in load_screen().items() if status == "timeout"}
         jobs = [job for job in jobs if (job["path"], job["mode"]) in timed_out]
         output = ROOT / "screen-timeouts.jsonl"
     elif selection != "all":
@@ -125,14 +137,22 @@ def screen(selection="all"):
     execute(jobs, work, output)
 
 
+def load_screen():
+    """Screen status of each (path, mode), with the re-screen of the timed-out jobs taking precedence."""
+    statuses = {}
+    for name in ("screen.jsonl", "screen-timeouts.jsonl"):
+        if (ROOT / name).exists():
+            with open(ROOT / name) as source:
+                for line in source:
+                    row = json.loads(line)
+                    statuses[(row["path"], row["mode"])] = row["screen"]["status"]
+    return statuses
+
+
 def time_all():
-    jobs = []
-    screen_path = ROOT / ("screen-final.jsonl" if (ROOT / "screen-final.jsonl").exists() else "screen.jsonl")
-    with open(screen_path) as source:
-        for line in source:
-            row = json.loads(line)
-            if row["screen"]["status"] == "ok":
-                jobs.append({key: row[key] for key in ("path", "mode", "family", "kind")})
+    with open(ROOT / "inputs.json") as source:
+        statuses = load_screen()
+        jobs = [job for job in json.load(source) if statuses.get((job["path"], job["mode"])) == "ok"]
     jobs.sort(key=lambda job: (job["path"], job["mode"]))
 
     def work(index, job, cpu):
