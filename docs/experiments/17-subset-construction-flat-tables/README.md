@@ -1,7 +1,7 @@
 ---
 id: EXP-17
 title: Flat hash tables for the macrostates of the classical subset construction
-status: partially adopted # the arena with Mata's own linear-probing table; no external library
+status: partially adopted # Mata's own linear-probing table in every subset construction; no external library
 date: 2026-12-19
 base: 0f13cd0daf8f (devel)
 related: []
@@ -26,15 +26,15 @@ moved into the result at once) explained half of that.
 All variants keep the macrostates in an arena `std::vector<StateSet>` indexed by the result state, store
 `(id, hash)` entries in the table and look keys up in the arena ([`tools/harness.cc`](tools/harness.cc)):
 
-| variant     | table                                                                  |
-| ----------- | ---------------------------------------------------------------------- |
-| `a_std`     | `std::unordered_set` with transparent hash and equality                |
-| `a_lin_buf` | linear probing, at most half full (Mata's pattern), 16-byte slots      |
-| `a_boost`   | `boost::unordered_flat_set` 1.91, `find()` then `insert()`             |
-| `a_boost1`  | the same with its heterogeneous `insert()`: one probe for hit and miss |
-| `a_ankerl`  | `ankerl::unordered_dense::set` 5.4.0, `find()` then `insert()`         |
-| `a_lin`     | `a_lin_buf` without collecting the transitions of a macrostate         |
-| Mata change | `MacrostateTable` in `determinize.cc`: linear probing, 8-byte slots    |
+| variant     | table                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `a_std`     | `std::unordered_set` with transparent hash and equality                                        |
+| `a_lin_buf` | linear probing, at most half full (Mata's pattern), 16-byte slots                              |
+| `a_boost`   | `boost::unordered_flat_set` 1.91, `find()` then `insert()`                                     |
+| `a_boost1`  | the same with its heterogeneous `insert()`: one probe for hit and miss                         |
+| `a_ankerl`  | `ankerl::unordered_dense::set` 5.4.0, `find()` then `insert()`                                 |
+| `a_lin`     | `a_lin_buf` without collecting the transitions of a macrostate                                 |
+| Mata change | `MacrostateTable` in `determinize.cc` (now `utils::InternTable`): linear probing, 8-byte slots |
 
 The hash is Mata's `std::hash<StateSet>`, which ends in `hash_mix()`, so the libraries are told it avalanches.
 
@@ -100,9 +100,46 @@ On the inputs with at least 100k macrostates, seconds (median of 5–15 runs; `b
   (`a_std`/Mata 0.948 with the node-based table). The "design" half of the Rust port's lead was mostly this
   difference in code generation, not the table or the result buffering: compare variants within one binary.
 
-Worth revisiting if Mata adopts Boost (or a flat map) for other reasons: other subset constructions still key an
-`std::unordered_map` by `StateSet` (`nft::determinize()`, `nfaintv` determinization, `Ta::determinize()`, the
-minimizations in `operations.cc`, `nft` complement).
+Worth revisiting if Mata adopts Boost (or a flat map) for other reasons.
+
+## Follow-up: the other subset constructions
+
+The table became `mata::utils::InternTable` (`src/intern-table.hh`): it numbers distinct keys densely in insertion
+order, keeps them in a vector and indexes them with 8-byte `(id, hash)` slots. It replaced the node-based maps keyed
+by sets of states in `nfaintv` determinization and `get_word_from_complement()`, `Nfa::get_word_from_complement()`,
+`lang_difference()` (two tables of subsets and one of their id pairs, instead of two `std::unordered_set`s and a map
+of pointer pairs), `nft::determinize()`, the NFT complement's jump-aware determinization and `Ta::determinize()`.
+The public `subset_map` parameters stay `std::unordered_map`s, filled only when requested.
+
+[`tools/ops.cc`](tools/ops.cc) times each operation; [`tools/ops_ab.py`](tools/ops_ab.py) screens and times the
+change against its base (base: the classical construction already on the table above). `compl_word` and
+`intv_word` make every state final and complete the automaton with a final sink, so that the search for a rejected
+word explores the whole subset construction; `ta_det` determinizes random tree automata, as there is no tree
+automata corpus. The run recorded here also took the 44 inputs with at least 10k macrostates for the first four
+modes. Results identical (checksum) on every job; 1,311 jobs:
+
+| operation (`ops` mode)                            | jobs | change/base | control | sum   |
+| ------------------------------------------------- | ---- | ----------- | ------- | ----- |
+| `nfa::algorithms::determinize_classical` (`det`)  | 241  | 0.966       | 1.001   | 0.980 |
+| `nfaintv::determinize` (`intv_det`)               | 238  | 1.000       | 0.998   | 1.000 |
+| `Nfa::get_word_from_complement` (`compl_word`)    | 220  | 0.949       | 1.001   | 0.976 |
+| `NfaIntv::get_word_from_complement` (`intv_word`) | 216  | 0.970       | 1.002   | 0.979 |
+| `nfa::lang_difference` (`lang_diff`)              | 115  | 0.943       | 0.995   | 0.957 |
+| `nft::determinize` (`nft_det`)                    | 114  | 0.934       | 1.006   | 0.914 |
+| `nft::complement` (`nft_compl`)                   | 136  | 0.989       | 0.998   | 0.986 |
+| `ta::Ta::determinize` (`ta_det`)                  | 31   | 0.996       | 0.999   | 0.983 |
+
+The first build of `InternTable` was 17% slower than `std::unordered_map` on one `compl_word` input, which looks up
+far more often than it inserts (583k lookups, 4.5k macrostates): GCC called `insert()` out of line (callgrind: 35 M
+more instructions of 596 M). Moving the insertion out of line left it 12% slower; forcing the lookup inline
+(`[[gnu::always_inline]]`) made it equal, and the table above is of that build. It also made `det` 3.4% faster than
+the first, local `MacrostateTable`.
+
+Not adopted, because no effect: the two `std::unordered_map`s keyed by `std::vector<State>` in NFT composition
+(merging generated states with equal flat posts, and sharing round-end states) on 704 compositions of
+nfa-bench's NFT composition files (`compose`, `compose_nj`: 0.992 and 1.000; control 0.999 and 1.003). Left as
+they were: `reduce_residual_with()` iterates and splices its map, `reduce_residual_after()` reads the public
+`subset_map`, and the marker DFA of `applications::strings::replace` is small.
 
 ## Reproducing
 
@@ -124,3 +161,7 @@ tools/ab.py time data change.json base=harness-base:bench base2=harness-base2:be
 
 `harness-base2` is a byte copy of `harness-base`. The `dfa` mode determinizes each input first and times the DFA
 fast path.
+
+For the follow-up, build [`tools/ops.cc`](tools/ops.cc) the same way against each build of Mata (it also needs
+`utils.cc`) and run
+`tools/ops_ab.py data <automata-lib-bench>/benchmarks/nfa-bench/benchmarks ops.json base=ops-base base2=ops-base2 change=ops-change`.
