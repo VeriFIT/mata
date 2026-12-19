@@ -1,0 +1,80 @@
+From 07bac3946df6c8a00d503e8fbc8898f136b5eeae Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?David=20Chocholat=C3=BD?= <chocholaty.david@protonmail.com>
+Date: Sat, 19 Dec 2026 18:31:47 +0100
+Subject: [PATCH] nft: +perf Intern composition state-key tables
+
+---
+ src/nft/composition.cc | 21 +++++++++++++--------
+ 1 file changed, 13 insertions(+), 8 deletions(-)
+
+diff --git a/src/nft/composition.cc b/src/nft/composition.cc
+index 0a69d0ccb..4e1735e76 100644
+--- a/src/nft/composition.cc
++++ b/src/nft/composition.cc
+@@ -20,6 +20,7 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "../intern-table.hh"
+ #include "mata/nft/algorithms.hh"
+ #include "mata/nft/nft.hh"
+ #include "mata/utils/assert.hh"
+@@ -1011,7 +1012,8 @@ class GeneratedStatesNormalizer {
+ 			auto operator<=>(const SingleTransition&) const = default;
+ 		};
+ 		std::vector<SingleTransition> single_transitions{};
+-		std::unordered_map<std::vector<State>, State, FlatPostHash> by_flat_post{};
++		InternTable<std::vector<State>, FlatPostHash> by_flat_post{};
++		std::vector<State> flat_post_states{};
+ 		std::vector<State> flat_post{};
+ 		const auto merge{[&](const State state, const State representative) {
+ 			if (representative == state) { return; }
+@@ -1028,6 +1030,7 @@ class GeneratedStatesNormalizer {
+ 			).base()};
+ 			single_transitions.clear();
+ 			by_flat_post.clear();
++			flat_post_states.clear();
+ 			for (auto state_it{level_begin}; state_it != level_end; ++state_it) {
+ 				const State state{*state_it};
+ 				MATA_ASSERT(!result_.initial.contains(state) && !result_.final.contains(state));
+@@ -1047,7 +1050,9 @@ class GeneratedStatesNormalizer {
+ 					std::sort(flat_post.begin() + static_cast<std::ptrdiff_t>(targets_begin), flat_post.end());
+ 				}
+ 				// Targets merged into one representative are counted twice, which only misses a merge.
+-				merge(state, by_flat_post.try_emplace(flat_post, state).first->second);
++				const auto [id, inserted]{by_flat_post.insert(flat_post)};
++				if (inserted) { flat_post_states.push_back(state); }
++				merge(state, flat_post_states[id]);
+ 			}
+ 			// The smallest state of a group represents it.
+ 			std::ranges::sort(single_transitions);
+@@ -1644,7 +1649,8 @@ std::optional<Nft> compose_fast_with(
+ 	struct RoundEndKeyHash {
+ 		size_t operator()(const std::vector<State>& key) const { return hash_range(key.begin(), key.end()); }
+ 	};
+-	std::unordered_map<std::vector<State>, State, RoundEndKeyHash> round_end_states{};
++	InternTable<std::vector<State>, RoundEndKeyHash> round_end_states{};
++	std::vector<State> round_end_representatives{};
+ 	std::vector<std::pair<State, State>> round_end_pairs{};
+ 	std::vector<State> round_end_key{};
+ 	// DONT_CARE and EPSILON sort last in a state post.
+@@ -1734,12 +1740,11 @@ std::optional<Nft> compose_fast_with(
+ 				round_end_key.push_back(lhs_target);
+ 				round_end_key.push_back(rhs_target);
+ 			}
+-			const auto [shared, inserted]{
+-				round_end_states.try_emplace(round_end_key, static_cast<State>(result.num_of_states()))
+-			};
++			const auto [id, inserted]{round_end_states.insert(round_end_key)};
++			if (inserted) { round_end_representatives.push_back(static_cast<State>(result.num_of_states())); }
+ 			if (!inserted) {
+-				storage.insert(lhs_state, rhs_state, shared->second);
+-				return shared->second;
++				storage.insert(lhs_state, rhs_state, round_end_representatives[id]);
++				return round_end_representatives[id];
+ 			}
+ 			return create_composition_state(lhs_state, rhs_state, 1);
+ 		} else {
+-- 
+2.56.1
+
