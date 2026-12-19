@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "../intern-table.hh"
 #include "jump-subsets.hh"
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/nft.hh"
@@ -56,26 +57,28 @@ Nft determinize_jumps(const Nft& aut, const OrdVector<Symbol>& symbols) {
 
 	const auto num_of_levels{static_cast<Level>(aut.levels.num_of_levels)};
 	internal::JumpSubsets subsets{aut, symbols};
-	std::vector<std::unordered_map<StateSet, State>> subset_maps(num_of_levels);
-	// The subsets stay at their place in the map, which is node-based.
-	std::vector<std::pair<State, const StateSet*>> worklist{};
+	// Per level, the subsets and the states of the result they are.
+	std::vector<mata::utils::InternTable<StateSet>> subset_tables(num_of_levels);
+	std::vector<std::vector<State>> states_of(num_of_levels);
+	std::vector<std::pair<State, uint32_t>> worklist{};
 	const auto state_of = [&](const Level level, StateSet&& places) {
-		const auto [it, inserted]{subset_maps[level].try_emplace(std::move(places), Limits::max_state)};
-		if (inserted) {
-			it->second = result.add_state_with_level(level);
-			if (level == 0 && subsets.has_final(it->first)) { result.final.insert(it->second); }
-			worklist.emplace_back(it->second, &it->first);
-		}
-		return it->second;
+		const auto [id, inserted]{subset_tables[level].insert(std::move(places))};
+		if (!inserted) { return states_of[level][id]; }
+		const State state{result.add_state_with_level(level)};
+		states_of[level].push_back(state);
+		if (level == 0 && subsets.has_final(subset_tables[level][id])) { result.final.insert(state); }
+		worklist.emplace_back(state, id);
+		return state;
 	};
 	result.initial.insert(state_of(0, StateSet{aut.initial}));
 
 	internal::JumpSubsets::Successors successors{};
 	while (!worklist.empty()) {
-		const auto [source, places]{worklist.back()};
+		const auto [source, id]{worklist.back()};
 		worklist.pop_back();
 		const Level level{result.levels[source]};
-		subsets.successors(*places, level, false, successors);
+		// Read before any insertion, which invalidates it.
+		subsets.successors(subset_tables[level][id], level, false, successors);
 		StatePost post{};
 		post.reserve(successors.size());
 		for (auto& [letter, targets] : successors) {

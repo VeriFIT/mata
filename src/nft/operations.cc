@@ -16,6 +16,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "../intern-table.hh"
 #include "../nfa/epsilon-internal.hh"
 #include "../simulation-bit-row.hh"
 #include "mata/nfa/algorithms.hh"
@@ -2124,8 +2125,9 @@ Nft nft::determinize(const Nft& nft, std::unordered_map<StateSet, State>* subset
 
 	// Assuming all sets targets are non-empty.
 	std::vector<std::pair<State, StateSet>> worklist{};
-	std::unordered_map<StateSet, State> subset_map_local{};
-	if (subset_map == nullptr) { subset_map = &subset_map_local; }
+	// The single-level sets of targets, and the states of the result they are.
+	mata::utils::InternTable<StateSet> subsets{};
+	std::vector<State> states_of{};
 
 	const StateSet sources_init{nft.initial};
 	const State source_init_res{result.add_state()};
@@ -2136,7 +2138,9 @@ Nft nft::determinize(const Nft& nft, std::unordered_map<StateSet, State>* subset
 
 	if (nft.delta.empty()) { return result; }
 
-	(*subset_map)[sources_init] = source_init_res;
+	subsets.insert(StateSet{sources_init});
+	states_of.push_back(source_init_res);
+	if (subset_map != nullptr) { (*subset_map)[sources_init] = source_init_res; }
 
 	using Iterator = StatePost::const_iterator;
 	SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
@@ -2192,10 +2196,10 @@ Nft nft::determinize(const Nft& nft, std::unordered_map<StateSet, State>* subset
 					}
 				}
 			} else {
-				const auto existing_targets_it{subset_map->find(targets)};
-				target_res_exists = existing_targets_it != subset_map->end();
+				const uint32_t found{subsets.find(targets)};
+				target_res_exists = found != mata::utils::InternTable<StateSet>::no_id;
 				if (target_res_exists) {
-					target_res = existing_targets_it->second;
+					target_res = states_of[found];
 				} else {
 					targets_resolved = std::move(targets);
 				}
@@ -2211,7 +2215,9 @@ Nft nft::determinize(const Nft& nft, std::unordered_map<StateSet, State>* subset
 						// Some targets were not resolved at this step, so we need to store them for further processing.
 						wip_jumps.emplace(target_res, StatePost{{current_symbol, targets_partial}});
 					} else {
-						subset_map->emplace(targets_resolved, target_res);
+						subsets.insert(StateSet{targets_resolved});
+						states_of.push_back(target_res);
+						if (subset_map != nullptr) { subset_map->emplace(targets_resolved, target_res); }
 					}
 					worklist.emplace_back(target_res, targets_resolved);
 					if (next_level == 0) {
