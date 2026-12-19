@@ -16,7 +16,7 @@ var nft_8hh =
     [ "mata::nft::concatenate", "namespacemata_1_1nft.html#a5c4178afaa5db4de1ebde8c61cf4a485", null ],
     [ "mata::nft::concatenate_nth_power", "namespacemata_1_1nft.html#aa5c7803191bd1258a7ece5b7526cc40a", null ],
     [ "mata::nft::create_alphabet", "namespacemata_1_1nft.html#a217f285accdf8a8d3d8cfe361e052286", null ],
-    [ "mata::nft::determinize", "namespacemata_1_1nft.html#adabdd0a384939748c48d8cb6aef76270", null ],
+    [ "mata::nft::determinize", "namespacemata_1_1nft.html#a9e615e9ae20728e7b6704fe5752e9f1a", null ],
     [ "mata::nft::encode_word", "namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0", null ],
     [ "mata::nft::fragile_revert", "namespacemata_1_1nft.html#a8f6a891dbd3c6eb1f90a7a3e3ef3c003", null ],
     [ "mata::nft::get_symbols_to_work_with", "namespacemata_1_1nft.html#a7c3a3b8253735ab8f1fce18a11ed4c04", null ],

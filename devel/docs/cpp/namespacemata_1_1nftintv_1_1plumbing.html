@@ -100,8 +100,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:aef50003ae1db2b344e28a7b625b70ab2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The states set in <code class="param">bool_vec</code>.  <br /></td></tr>
 <tr class="memitem:a30570c75ce0ad11b783c44598428782a" id="r_a30570c75ce0ad11b783c44598428782a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a30570c75ce0ad11b783c44598428782a">complement</a> (<a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> *result, const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut, const std::span&lt; const <a class="el" href="namespacemata_1_1nftintv.html#aece6908266edfa5461bb68a6d41efb32">Interval</a> &gt; alphabet, const <a class="el" href="namespacemata.html#a2dc6b883a0650f7159821d20202ee559">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;classical&quot;}, {&quot;minimize&quot;, &quot;false&quot;}})</td></tr>
 <tr class="memdesc:a30570c75ce0ad11b783c44598428782a"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="#a30570c75ce0ad11b783c44598428782a" title="complement() into result; an empty alphabet means the intervals used by aut.">complement()</a></code> into <code class="param">result</code>; an empty <code class="param">alphabet</code> means the intervals used by <code class="param">aut</code>.  <br /></td></tr>
-<tr class="memitem:ac6cba5af49a0cd952b54774f08988a24" id="r_ac6cba5af49a0cd952b54774f08988a24"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac6cba5af49a0cd952b54774f08988a24">determinize</a> (<a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> *result, const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut, std::unordered_map&lt; <a class="el" href="namespacemata_1_1nftintv.html#a2b674258659c42ed9fe1723f095187b0">StateSet</a>, <a class="el" href="namespacemata_1_1nftintv.html#a32ea0c5968e5e31e3f30b456f99d06af">State</a> &gt; *subset_map=nullptr)</td></tr>
-<tr class="memdesc:ac6cba5af49a0cd952b54774f08988a24"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="#ac6cba5af49a0cd952b54774f08988a24" title="determinize() into result.">determinize()</a></code> into <code class="param">result</code>.  <br /></td></tr>
+<tr class="memitem:a20efa8c5d7c3ed283f2c7f1f5f8c7148" id="r_a20efa8c5d7c3ed283f2c7f1f5f8c7148"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a20efa8c5d7c3ed283f2c7f1f5f8c7148">determinize</a> (<a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> *result, const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut, <a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *subset_map=nullptr)</td></tr>
+<tr class="memdesc:a20efa8c5d7c3ed283f2c7f1f5f8c7148"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="#a20efa8c5d7c3ed283f2c7f1f5f8c7148" title="determinize() into result.">determinize()</a></code> into <code class="param">result</code>.  <br /></td></tr>
 <tr class="memitem:a25b4802c2b142eb2b4557e7106e5eaa8" id="r_a25b4802c2b142eb2b4557e7106e5eaa8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a25b4802c2b142eb2b4557e7106e5eaa8">reduce</a> (<a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> *result, const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut, <a class="el" href="namespacemata_1_1nftintv.html#acdc4ce55b989e1c01fccd0c634d4f2af">StateRenaming</a> *state_renaming=nullptr, const <a class="el" href="namespacemata.html#a2dc6b883a0650f7159821d20202ee559">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;simulation&quot;}})</td></tr>
 <tr class="memdesc:a25b4802c2b142eb2b4557e7106e5eaa8"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="#a25b4802c2b142eb2b4557e7106e5eaa8" title="reduce() into result.">reduce()</a></code> into <code class="param">result</code>.  <br /></td></tr>
 <tr class="memitem:a4a4b16dd2a07fc8b41bf911a8bb0887a" id="r_a4a4b16dd2a07fc8b41bf911a8bb0887a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4a4b16dd2a07fc8b41bf911a8bb0887a">revert</a> (<a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> *result, const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut)</td></tr>
@@ -221,7 +221,7 @@ Functions</h2></td></tr>
 
 <p><code><a class="el" href="#a565f5b79abe1f5b43e4b6a768c6b5ea6" title="concatenate() into res.">concatenate()</a></code> into <code class="param">res</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00114">114</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00113">113</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -274,7 +274,7 @@ Functions</h2></td></tr>
 
 <p><code><a class="el" href="#a565f5b79abe1f5b43e4b6a768c6b5ea6" title="concatenate() into res.">concatenate()</a></code> into <code class="param">res</code>, consuming <code class="param">lhs</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00130">130</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00129">129</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -327,7 +327,7 @@ Functions</h2></td></tr>
 
 <p><code><a class="el" href="#a565f5b79abe1f5b43e4b6a768c6b5ea6" title="concatenate() into res.">concatenate()</a></code> into <code class="param">res</code>, consuming both operands. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00142">142</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00141">141</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -359,12 +359,12 @@ template&lt;class ParsedObject&gt; </div>
 
 <p><code><a class="el" href="namespacemata_1_1nftintv_1_1builder.html#a0e8dae35a1d7ceda579988f180d14b06" title="Loads a verbatim parsed @NFT-intervals section.">builder::construct()</a></code> of <code class="param">parsed</code> into <code class="param">result</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00069">69</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00068">68</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
-<a id="ac6cba5af49a0cd952b54774f08988a24" name="ac6cba5af49a0cd952b54774f08988a24"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac6cba5af49a0cd952b54774f08988a24">&#9670;&#160;</a></span>determinize()</h2>
+<a id="a20efa8c5d7c3ed283f2c7f1f5f8c7148" name="a20efa8c5d7c3ed283f2c7f1f5f8c7148"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a20efa8c5d7c3ed283f2c7f1f5f8c7148">&#9670;&#160;</a></span>determinize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -385,7 +385,7 @@ template&lt;class ParsedObject&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::unordered_map&lt; <a class="el" href="namespacemata_1_1nftintv.html#a2b674258659c42ed9fe1723f095187b0">StateSet</a>, <a class="el" href="namespacemata_1_1nftintv.html#a32ea0c5968e5e31e3f30b456f99d06af">State</a> &gt; *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -395,9 +395,11 @@ template&lt;class ParsedObject&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p><code><a class="el" href="#ac6cba5af49a0cd952b54774f08988a24" title="determinize() into result.">determinize()</a></code> into <code class="param">result</code>. </p>
+<p><code><a class="el" href="#a20efa8c5d7c3ed283f2c7f1f5f8c7148" title="determinize() into result.">determinize()</a></code> into <code class="param">result</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00045">45</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00044">44</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="namespacemata_1_1nftintv.html#aa690118c15c55d077d5d0aa477809d28">mata::nftintv::determinize()</a>.</p>
 
 </div>
 </div>
@@ -481,7 +483,7 @@ template&lt;class ParsedObject&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00159">159</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00158">158</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -539,7 +541,7 @@ template&lt;class ParsedObject&gt; </div>
 
 <p><code><a class="el" href="#ae13433c4e2f2138719620cce820904cb" title="intersection() into res.">intersection()</a></code> into <code class="param">res</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00101">101</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00100">100</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -582,7 +584,7 @@ template&lt;class ParsedObject&gt; </div>
 
 <p><code><a class="el" href="#a25b4802c2b142eb2b4557e7106e5eaa8" title="reduce() into result.">reduce()</a></code> into <code class="param">result</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00050">50</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00049">49</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -620,7 +622,7 @@ template&lt;class ParsedObject&gt; </div>
 
 <p><code><a class="el" href="#a53e8945049169717a5a9e56ade2c27f2" title="remove_epsilon() into result.">remove_epsilon()</a></code> into <code class="param">result</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00063">63</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00062">62</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>
@@ -653,7 +655,7 @@ template&lt;class ParsedObject&gt; </div>
 
 <p><code><a class="el" href="#a4a4b16dd2a07fc8b41bf911a8bb0887a" title="revert() into result.">revert()</a></code> into <code class="param">result</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00060">60</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00059">59</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="namespacemata_1_1nftintv.html#a8076724689f68e654e0db5b9a5f93c53">mata::nftintv::revert()</a>.</p>
 
@@ -693,7 +695,7 @@ template&lt;class ParsedObject&gt; </div>
 
 <p><code><a class="el" href="#a14f0f90bdf1df99a279cd09680b002f3" title="union_nondet() into union_automaton.">union_nondet()</a></code> into <code class="param">union_automaton</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00074">74</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00073">73</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="namespacemata_1_1nftintv.html#afc1829c034c0eebc68c0117d7ed73bbc">mata::nftintv::union_nondet()</a>, and <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html#a0dbf6a4810d965f91d25291651d7edf1">NftIntv::unite_nondet_with()</a>.</p>
 
@@ -733,7 +735,7 @@ template&lt;class ParsedObject&gt; </div>
 
 <p><code><a class="el" href="#a14f0f90bdf1df99a279cd09680b002f3" title="union_nondet() into union_automaton.">union_nondet()</a></code> into <code class="param">union_automaton</code>, consuming <code class="param">lhs</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00083">83</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00082">82</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 <p class="reference">References <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html#a0dbf6a4810d965f91d25291651d7edf1">NftIntv::unite_nondet_with()</a>.</p>
 
@@ -773,7 +775,7 @@ template&lt;class ParsedObject&gt; </div>
 
 <p><code><a class="el" href="#a14f0f90bdf1df99a279cd09680b002f3" title="union_nondet() into union_automaton.">union_nondet()</a></code> into <code class="param">union_automaton</code>, consuming both operands. </p>
 
-<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00092">92</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nftintv_2plumbing_8hh_source.html#l00091">91</a> of file <a class="el" href="nftintv_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
 
 </div>
 </div>

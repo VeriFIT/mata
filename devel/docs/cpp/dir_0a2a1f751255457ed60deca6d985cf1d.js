@@ -11,6 +11,7 @@ var dir_0a2a1f751255457ed60deca6d985cf1d =
     [ "utils", "dir_040d966aabe0e2806331dd800437e339.html", "dir_040d966aabe0e2806331dd800437e339" ],
     [ "alphabet.hh", "alphabet_8hh.html", "alphabet_8hh" ],
     [ "relation.hh", "relation_8hh.html", "relation_8hh" ],
+    [ "subset-map.hh", "subset-map_8hh.html", "subset-map_8hh" ],
     [ "synchronized-symbol-post-iterator.hh", "synchronized-symbol-post-iterator_8hh.html", "synchronized-symbol-post-iterator_8hh" ],
     [ "types.hh", "types_8hh.html", "types_8hh" ]
 ];

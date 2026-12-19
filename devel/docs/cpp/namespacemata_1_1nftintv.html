@@ -176,8 +176,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a40fd8cb10ec0dc91f61b9ce221e90d95"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <code class="param">power-fold</code> concatenation of <code class="param">nft_to_concatenate</code>. It inherits concatenation's jump restriction.  <br /></td></tr>
 <tr class="memitem:a0e70ca057c6fb60b71318b699e217c07" id="r_a0e70ca057c6fb60b71318b699e217c07"><td class="memItemLeft"><a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#a0e70ca057c6fb60b71318b699e217c07">complement</a> (const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut, std::span&lt; const <a class="el" href="#aece6908266edfa5461bb68a6d41efb32">Interval</a> &gt; alphabet={}, const <a class="el" href="namespacemata.html#a2dc6b883a0650f7159821d20202ee559">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;classical&quot;}, {&quot;minimize&quot;, &quot;false&quot;}})</td></tr>
 <tr class="memdesc:a0e70ca057c6fb60b71318b699e217c07"><td class="mdescLeft">&#160;</td><td class="mdescRight">Complement over <code class="param">alphabet</code>, or over the ordinary used symbols when it is empty.  <br /></td></tr>
-<tr class="memitem:a8683e38c954d28b2111345c1def3e2e7" id="r_a8683e38c954d28b2111345c1def3e2e7"><td class="memItemLeft"><a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#a8683e38c954d28b2111345c1def3e2e7">determinize</a> (const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut, std::unordered_map&lt; <a class="el" href="#a2b674258659c42ed9fe1723f095187b0">StateSet</a>, <a class="el" href="#a32ea0c5968e5e31e3f30b456f99d06af">State</a> &gt; *subset_map=nullptr)</td></tr>
-<tr class="memdesc:a8683e38c954d28b2111345c1def3e2e7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Subset construction; <code class="param">subset_map</code> refers to the unchanged input state numbering. See <code><a class="el" href="namespacemata_1_1nft.html#adabdd0a384939748c48d8cb6aef76270" title="Determinize automaton.">mata::nft::determinize()</a></code>.  <br /></td></tr>
+<tr class="memitem:aa690118c15c55d077d5d0aa477809d28" id="r_aa690118c15c55d077d5d0aa477809d28"><td class="memItemLeft"><a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa690118c15c55d077d5d0aa477809d28">determinize</a> (const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut, <a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *subset_map=nullptr)</td></tr>
+<tr class="memdesc:aa690118c15c55d077d5d0aa477809d28"><td class="mdescLeft">&#160;</td><td class="mdescRight">Subset construction; <code class="param">subset_map</code> refers to the unchanged input state numbering. See <code><a class="el" href="namespacemata_1_1nft.html#a9e615e9ae20728e7b6704fe5752e9f1a" title="Determinize automaton.">mata::nft::determinize()</a></code>.  <br /></td></tr>
 <tr class="memitem:a6fc90a22cf740221d41581c317f8cff4" id="r_a6fc90a22cf740221d41581c317f8cff4"><td class="memItemLeft"><a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#a6fc90a22cf740221d41581c317f8cff4">reduce</a> (const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;aut, <a class="el" href="#acdc4ce55b989e1c01fccd0c634d4f2af">StateRenaming</a> *state_renaming=nullptr, const <a class="el" href="namespacemata.html#a2dc6b883a0650f7159821d20202ee559">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;simulation&quot;}})</td></tr>
 <tr class="memdesc:a6fc90a22cf740221d41581c317f8cff4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Simulation-based reduction with the same parameters and state renaming as <code><a class="el" href="namespacemata_1_1nft.html#a1e0a7c53b3ba99003ba9c4487dffde4b" title="Reduce the size of the automaton.">mata::nft::reduce()</a></code>.  <br /></td></tr>
 <tr class="memitem:abc09f1fe21dab8b3218bd2f335e3abd6" id="r_abc09f1fe21dab8b3218bd2f335e3abd6"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#abc09f1fe21dab8b3218bd2f335e3abd6">is_included</a> (const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;smaller, const <a class="el" href="classmata_1_1nftintv_1_1NftIntv.html">NftIntv</a> &amp;bigger, <a class="el" href="#adbb5ffbc5045dad53d2ff66aabdaafce">Run</a> *cex, std::span&lt; const <a class="el" href="#aece6908266edfa5461bb68a6d41efb32">Interval</a> &gt; alphabet={}, <a class="el" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode=JumpMode::RepeatSymbol, const <a class="el" href="namespacemata.html#a2dc6b883a0650f7159821d20202ee559">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;antichains&quot;}})</td></tr>
@@ -742,7 +742,7 @@ Variables</h2></td></tr>
 
 <p>Single-synchronization-level convenience overload of <code><a class="el" href="#aae2c9f53e4481766ad23b7285773c9f5" title="Compose lhs and rhs on the supplied synchronization levels.">compose()</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="operations_8hh_source.html#l00076">76</a> of file <a class="el" href="operations_8hh_source.html">operations.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="operations_8hh_source.html#l00077">77</a> of file <a class="el" href="operations_8hh_source.html">operations.hh</a>.</p>
 
 </div>
 </div>
@@ -939,8 +939,8 @@ Variables</h2></td></tr>
 
 </div>
 </div>
-<a id="a8683e38c954d28b2111345c1def3e2e7" name="a8683e38c954d28b2111345c1def3e2e7"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8683e38c954d28b2111345c1def3e2e7">&#9670;&#160;</a></span>determinize()</h2>
+<a id="aa690118c15c55d077d5d0aa477809d28" name="aa690118c15c55d077d5d0aa477809d28"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa690118c15c55d077d5d0aa477809d28">&#9670;&#160;</a></span>determinize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -953,12 +953,14 @@ Variables</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::unordered_map&lt; <a class="el" href="#a2b674258659c42ed9fe1723f095187b0">StateSet</a>, <a class="el" href="#a32ea0c5968e5e31e3f30b456f99d06af">State</a> &gt; *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Subset construction; <code class="param">subset_map</code> refers to the unchanged input state numbering. See <code><a class="el" href="namespacemata_1_1nft.html#adabdd0a384939748c48d8cb6aef76270" title="Determinize automaton.">mata::nft::determinize()</a></code>. </p>
+<p>Subset construction; <code class="param">subset_map</code> refers to the unchanged input state numbering. See <code><a class="el" href="namespacemata_1_1nft.html#a9e615e9ae20728e7b6704fe5752e9f1a" title="Determinize automaton.">mata::nft::determinize()</a></code>. </p>
+
+<p class="reference">Referenced by <a class="el" href="nftintv_2plumbing_8hh_source.html#l00044">mata::nftintv::plumbing::determinize()</a>.</p>
 
 </div>
 </div>
@@ -1184,7 +1186,7 @@ Variables</h2></td></tr>
 
 <p>Language inclusion without requesting a counterexample. </p>
 
-<p class="definition">Definition at line <a class="el" href="operations_8hh_source.html#l00157">157</a> of file <a class="el" href="operations_8hh_source.html">operations.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="operations_8hh_source.html#l00158">158</a> of file <a class="el" href="operations_8hh_source.html">operations.hh</a>.</p>
 
 </div>
 </div>
@@ -1478,7 +1480,7 @@ Variables</h2></td></tr>
 
 <p>Reverse every transition and swap initial and final states, preserving the NFT level mapping of <code><a class="el" href="namespacemata_1_1nft.html">mata::nft</a></code>. </p>
 
-<p class="reference">Referenced by <a class="el" href="nftintv_2plumbing_8hh_source.html#l00060">mata::nftintv::plumbing::revert()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nftintv_2plumbing_8hh_source.html#l00059">mata::nftintv::plumbing::revert()</a>.</p>
 
 </div>
 </div>
@@ -1503,7 +1505,7 @@ Variables</h2></td></tr>
 
 <p>Nondeterministic union, without adding epsilon transitions. See <code><a class="el" href="namespacemata_1_1nft.html#aea1a46dad5bffc1ce72e174a798774b1" title="Compute non-deterministic union.">mata::nft::union_nondet()</a></code>. Symbol-blind: the relations are shifted and appended without widening. </p>
 
-<p class="reference">Referenced by <a class="el" href="nftintv_2plumbing_8hh_source.html#l00074">mata::nftintv::plumbing::union_nondet()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nftintv_2plumbing_8hh_source.html#l00073">mata::nftintv::plumbing::union_nondet()</a>.</p>
 
 </div>
 </div>

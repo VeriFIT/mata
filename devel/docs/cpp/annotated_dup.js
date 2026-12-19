@@ -150,6 +150,9 @@ var annotated_dup =
         [ "TreeTransducer", "classmata_1_1ta_1_1TreeTransducer.html", "classmata_1_1ta_1_1TreeTransducer" ]
       ] ],
       [ "utils", "namespacemata_1_1utils.html", [
+        [ "detail", "namespacemata_1_1utils_1_1detail.html", [
+          [ "FlatTable", "classmata_1_1utils_1_1detail_1_1FlatTable.html", "classmata_1_1utils_1_1detail_1_1FlatTable" ]
+        ] ],
         [ "DeltaAllocator", "structmata_1_1utils_1_1DeltaAllocator.html", "structmata_1_1utils_1_1DeltaAllocator" ],
         [ "LazyGenerator", "classmata_1_1utils_1_1LazyGenerator.html", "classmata_1_1utils_1_1LazyGenerator" ],
         [ "OrdVector", "classmata_1_1utils_1_1OrdVector.html", "classmata_1_1utils_1_1OrdVector" ],
@@ -193,6 +196,7 @@ var annotated_dup =
       [ "SymbolPost", "classmata_1_1SymbolPost.html", "classmata_1_1SymbolPost" ],
       [ "StatePost", "classmata_1_1StatePost.html", "classmata_1_1StatePost" ],
       [ "Delta", "classmata_1_1Delta.html", "classmata_1_1Delta" ],
+      [ "SubsetMap", "classmata_1_1SubsetMap.html", "classmata_1_1SubsetMap" ],
       [ "SynchronizedExistentialSymbolPostIterator", "classmata_1_1SynchronizedExistentialSymbolPostIterator.html", "classmata_1_1SynchronizedExistentialSymbolPostIterator" ],
       [ "Run", "structmata_1_1Run.html", "structmata_1_1Run" ],
       [ "Limits", "structmata_1_1Limits.html", "structmata_1_1Limits" ],

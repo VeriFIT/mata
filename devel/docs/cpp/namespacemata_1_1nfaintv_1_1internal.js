@@ -5,7 +5,7 @@ var namespacemata_1_1nfaintv_1_1internal =
     [ "complement_classical", "namespacemata_1_1nfaintv_1_1internal.html#adfb77c5699b7a5aeff776d7c33222eb5", null ],
     [ "complement_classical", "namespacemata_1_1nfaintv_1_1internal.html#aa88b5a335645322f854b93691e69fed8", null ],
     [ "connect_concatenation", "namespacemata_1_1nfaintv_1_1internal.html#abda20f0a9265e57fc99eac374ad1daef", null ],
-    [ "determinize", "namespacemata_1_1nfaintv_1_1internal.html#ae49080a6724d1f61eceef950741aaad0", null ],
+    [ "determinize", "namespacemata_1_1nfaintv_1_1internal.html#a35cefff040a7c9f5c4475e7447240b5c", null ],
     [ "has_transitions", "namespacemata_1_1nfaintv_1_1internal.html#ab75a748aee5f4cbd49490987ae191004", null ],
     [ "normalized", "namespacemata_1_1nfaintv_1_1internal.html#af4877b4a366b7333fb7478a1bf827262", null ],
     [ "restrict_to", "namespacemata_1_1nfaintv_1_1internal.html#a21337d640583d1c6879b2004174e2e29", null ],

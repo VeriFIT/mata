@@ -100,7 +100,7 @@ $(function(){initNavTree('namespacemata_1_1nfa_1_1algorithms.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
 <tr class="memitem:FourRussiansOptions" id="r_FourRussiansOptions"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html">FourRussiansOptions</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Options of <code><a class="el" href="#acaf5a649ccc03a2458fd3812b38f699d" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">determinize_four_russians()</a></code>.  <a href="structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Options of <code><a class="el" href="#a8f7ba875dd52724898d3db43d1cb9c8c" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">determinize_four_russians()</a></code>.  <a href="structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ExternalSolverNotFound" id="r_ExternalSolverNotFound"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nfa_1_1algorithms_1_1ExternalSolverNotFound.html">ExternalSolverNotFound</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Exception thrown by <code><a class="el" href="#a9549f1bc3d9b7dedd91f362a361e2656" title="Reduce NFA to an automaton with the minimum number of states using an external SAT solver.">reduce_sat()</a></code> and <code><a class="el" href="#a3382185ffaafefb93606c99eb5ca5223" title="Reduce NFA to an NFA with the minimum number of states using an external QBF solver.">reduce_qbf()</a></code> when no external solver can be run.  <a href="classmata_1_1nfa_1_1algorithms_1_1ExternalSolverNotFound.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
@@ -116,14 +116,14 @@ Enumerations</h2></td></tr>
 &#160;&#160;<a class="el" href="#adcb1146524a3f9f4a614e30b3f484ec1a1244cba6ca79bfda45de46141d32ea7b">Adaptive</a>
 <br />
  }</td></tr>
-<tr class="memdesc:adcb1146524a3f9f4a614e30b3f484ec1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reduction of the DFA of <code><a class="el" href="#acaf5a649ccc03a2458fd3812b38f699d" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">determinize_four_russians()</a></code> and <code><a class="el" href="#a6f467abfafe5ac888f195fed5c9d332b" title="Determinize automaton by the classical subset construction.">determinize_classical()</a></code> to a smaller DFA for the same language, not always minimal. There is no real winner, but based on benchmarks, <code>Adaptive</code> is the best choice for general use.  <a href="#adcb1146524a3f9f4a614e30b3f484ec1">More...</a><br /></td></tr>
+<tr class="memdesc:adcb1146524a3f9f4a614e30b3f484ec1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reduction of the DFA of <code><a class="el" href="#a8f7ba875dd52724898d3db43d1cb9c8c" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">determinize_four_russians()</a></code> and <code><a class="el" href="#a810fc9db60fc82103b90a480a167668a" title="Determinize automaton by the classical subset construction.">determinize_classical()</a></code> to a smaller DFA for the same language, not always minimal. There is no real winner, but based on benchmarks, <code>Adaptive</code> is the best choice for general use.  <a href="#adcb1146524a3f9f4a614e30b3f484ec1">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:acaf5a649ccc03a2458fd3812b38f699d" id="r_acaf5a649ccc03a2458fd3812b38f699d"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#acaf5a649ccc03a2458fd3812b38f699d">determinize_four_russians</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const <a class="el" href="structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html">FourRussiansOptions</a> &amp;options={}, std::unordered_map&lt; <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; macrostate_discover=std::nullopt, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; *restrict_to_symbols=nullptr)</td></tr>
-<tr class="memdesc:acaf5a649ccc03a2458fd3812b38f699d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton by the "Four Russians" subset construction.  <br /></td></tr>
-<tr class="memitem:a6f467abfafe5ac888f195fed5c9d332b" id="r_a6f467abfafe5ac888f195fed5c9d332b"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a6f467abfafe5ac888f195fed5c9d332b">determinize_classical</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, std::unordered_map&lt; <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; macrostate_discover=std::nullopt, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; *restrict_to_symbols=nullptr, <a class="el" href="#adcb1146524a3f9f4a614e30b3f484ec1">DeterminizationReduction</a> reduction=<a class="el" href="#adcb1146524a3f9f4a614e30b3f484ec1a6adf97f83acf6453d4a6a4b1070f3754">DeterminizationReduction::None</a>)</td></tr>
-<tr class="memdesc:a6f467abfafe5ac888f195fed5c9d332b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton by the classical subset construction.  <br /></td></tr>
+<tr class="memitem:a8f7ba875dd52724898d3db43d1cb9c8c" id="r_a8f7ba875dd52724898d3db43d1cb9c8c"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a8f7ba875dd52724898d3db43d1cb9c8c">determinize_four_russians</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const <a class="el" href="structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html">FourRussiansOptions</a> &amp;options={}, <a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; macrostate_discover=std::nullopt, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; *restrict_to_symbols=nullptr)</td></tr>
+<tr class="memdesc:a8f7ba875dd52724898d3db43d1cb9c8c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton by the "Four Russians" subset construction.  <br /></td></tr>
+<tr class="memitem:a810fc9db60fc82103b90a480a167668a" id="r_a810fc9db60fc82103b90a480a167668a"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a810fc9db60fc82103b90a480a167668a">determinize_classical</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, <a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; macrostate_discover=std::nullopt, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; *restrict_to_symbols=nullptr, <a class="el" href="#adcb1146524a3f9f4a614e30b3f484ec1">DeterminizationReduction</a> reduction=<a class="el" href="#adcb1146524a3f9f4a614e30b3f484ec1a6adf97f83acf6453d4a6a4b1070f3754">DeterminizationReduction::None</a>)</td></tr>
+<tr class="memdesc:a810fc9db60fc82103b90a480a167668a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton by the classical subset construction.  <br /></td></tr>
 <tr class="memitem:a8e534484d9292c9ba9f1ccdfa6a47365" id="r_a8e534484d9292c9ba9f1ccdfa6a47365"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a8e534484d9292c9ba9f1ccdfa6a47365">minimize_brzozowski</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut)</td></tr>
 <tr class="memdesc:a8e534484d9292c9ba9f1ccdfa6a47365"><td class="mdescLeft">&#160;</td><td class="mdescRight">Brzozowski minimization of automata (revert -&gt; determinize -&gt; revert -&gt; determinize).  <br /></td></tr>
 <tr class="memitem:acc66615ab17a8cb808a1a4df93bb101b" id="r_acc66615ab17a8cb808a1a4df93bb101b"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#acc66615ab17a8cb808a1a4df93bb101b">minimize_hopcroft</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;dfa_trimmed)</td></tr>
@@ -203,7 +203,7 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Reduction of the DFA of <code><a class="el" href="#acaf5a649ccc03a2458fd3812b38f699d" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">determinize_four_russians()</a></code> and <code><a class="el" href="#a6f467abfafe5ac888f195fed5c9d332b" title="Determinize automaton by the classical subset construction.">determinize_classical()</a></code> to a smaller DFA for the same language, not always minimal. There is no real winner, but based on benchmarks, <code>Adaptive</code> is the best choice for general use. </p>
+<p>Reduction of the DFA of <code><a class="el" href="#a8f7ba875dd52724898d3db43d1cb9c8c" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">determinize_four_russians()</a></code> and <code><a class="el" href="#a810fc9db60fc82103b90a480a167668a" title="Determinize automaton by the classical subset construction.">determinize_classical()</a></code> to a smaller DFA for the same language, not always minimal. There is no real winner, but based on benchmarks, <code>Adaptive</code> is the best choice for general use. </p>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="adcb1146524a3f9f4a614e30b3f484ec1a6adf97f83acf6453d4a6a4b1070f3754" name="adcb1146524a3f9f4a614e30b3f484ec1a6adf97f83acf6453d4a6a4b1070f3754"></a>None&#160;</td><td class="fielddoc"><p>No reduction. </p>
 </td></tr>
@@ -520,8 +520,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a6f467abfafe5ac888f195fed5c9d332b" name="a6f467abfafe5ac888f195fed5c9d332b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a6f467abfafe5ac888f195fed5c9d332b">&#9670;&#160;</a></span>determinize_classical()</h2>
+<a id="a810fc9db60fc82103b90a480a167668a" name="a810fc9db60fc82103b90a480a167668a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a810fc9db60fc82103b90a480a167668a">&#9670;&#160;</a></span>determinize_classical()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -534,7 +534,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::unordered_map&lt; <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
+          <td class="paramtype"><a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -555,9 +555,9 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Determinize automaton by the classical subset construction. </p>
-<p>The other parameters are those of <code><a class="el" href="namespacemata_1_1nfa.html#a13e51c6e5d75a5f6fd6703ed52b9e4ac" title="Determinize automaton.">determinize()</a></code>. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>The other parameters are those of <code><a class="el" href="namespacemata_1_1nfa.html#ab5fe72063ce5464f7f92218dc836d943" title="Determinize automaton.">determinize()</a></code>. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramdir">[in]</td><td class="paramname">reduction</td><td>Reduction of the result, as in <code><a class="el" href="#acaf5a649ccc03a2458fd3812b38f699d" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">determinize_four_russians()</a></code>, which then gives the same DFA up to the numbering of the states. Not allowed with <code class="param">macrostate_discover</code>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">reduction</td><td>Reduction of the result, as in <code><a class="el" href="#a8f7ba875dd52724898d3db43d1cb9c8c" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">determinize_four_russians()</a></code>, which then gives the same DFA up to the numbering of the states. Not allowed with <code class="param">macrostate_discover</code>. </td></tr>
   </table>
   </dd>
 </dl>
@@ -571,8 +571,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="acaf5a649ccc03a2458fd3812b38f699d" name="acaf5a649ccc03a2458fd3812b38f699d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#acaf5a649ccc03a2458fd3812b38f699d">&#9670;&#160;</a></span>determinize_four_russians()</h2>
+<a id="a8f7ba875dd52724898d3db43d1cb9c8c" name="a8f7ba875dd52724898d3db43d1cb9c8c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f7ba875dd52724898d3db43d1cb9c8c">&#9670;&#160;</a></span>determinize_four_russians()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -590,7 +590,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::unordered_map&lt; <a class="el" href="namespacemata_1_1nfa.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
+          <td class="paramtype"><a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -607,20 +607,20 @@ Functions</h2></td></tr>
 
 <p>Determinize automaton by the "Four Russians" subset construction. </p>
 <p>This is the "Four Russians" technique of Arlazarov, Dinic, Kronrod and Faradzev (1970), applied lazily.</p>
-<p>Gives the DFA of <code><a class="el" href="#a6f467abfafe5ac888f195fed5c9d332b" title="Determinize automaton by the classical subset construction.">determinize_classical()</a></code> up to the numbering of the states, usually much faster on large automata. The default algorithm of <code><a class="el" href="namespacemata_1_1nfa.html#a13e51c6e5d75a5f6fd6703ed52b9e4ac" title="Determinize automaton.">determinize()</a></code>. The NFA states are cut into blocks, and the post of each combination of states of a block is computed once, when it first occurs, and kept in a table. The post of a macrostate is then a union over its blocks instead of its states.</p>
+<p>Gives the DFA of <code><a class="el" href="#a810fc9db60fc82103b90a480a167668a" title="Determinize automaton by the classical subset construction.">determinize_classical()</a></code> up to the numbering of the states, usually much faster on large automata. The default algorithm of <code><a class="el" href="namespacemata_1_1nfa.html#ab5fe72063ce5464f7f92218dc836d943" title="Determinize automaton.">determinize()</a></code>. The NFA states are cut into blocks, and the post of each combination of states of a block is computed once, when it first occurs, and kept in a table. The post of a macrostate is then a union over its blocks instead of its states.</p>
 <p>With a reduction, it gives a smaller DFA for the same language, not always minimal. A reduction usually lowers the memory usage. Its effect on the time varies: inputs whose DFA shrinks a lot are much faster, others may be slower.</p>
-<div class="fragment"><div class="line"><span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> dfa = <a class="code hl_function" href="#acaf5a649ccc03a2458fd3812b38f699d">algorithms::determinize_four_russians</a>(aut);</div>
-<div class="line"><span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> smaller = <a class="code hl_function" href="#acaf5a649ccc03a2458fd3812b38f699d">algorithms::determinize_four_russians</a>(aut, {.reduction = <a class="code hl_enumvalue" href="#adcb1146524a3f9f4a614e30b3f484ec1a1244cba6ca79bfda45de46141d32ea7b">DeterminizationReduction::Adaptive</a>});</div>
-<div class="ttc" id="aclassmata_1_1nfa_1_1Nfa_html"><div class="ttname"><a href="classmata_1_1nfa_1_1Nfa.html">mata::nfa::Nfa</a></div><div class="ttdoc">A class representing an NFA.</div><div class="ttdef"><b>Definition</b> <a href="nfa_8hh_source.html#l00116">nfa.hh:116</a></div></div>
-<div class="ttc" id="anamespacemata_1_1nfa_1_1algorithms_html_acaf5a649ccc03a2458fd3812b38f699d"><div class="ttname"><a href="#acaf5a649ccc03a2458fd3812b38f699d">mata::nfa::algorithms::determinize_four_russians</a></div><div class="ttdeci">Nfa determinize_four_russians(const Nfa &amp;aut, const FourRussiansOptions &amp;options={}, std::unordered_map&lt; StateSet, State &gt; *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const Nfa &amp;, State, const StateSet &amp;)&gt; &gt; macrostate_discover=std::nullopt, const utils::OrdVector&lt; Symbol &gt; *restrict_to_symbols=nullptr)</div><div class="ttdoc">Determinize automaton by the &quot;Four Russians&quot; subset construction.</div></div>
+<div class="fragment"><div class="line"><span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> dfa = <a class="code hl_function" href="#a8f7ba875dd52724898d3db43d1cb9c8c">algorithms::determinize_four_russians</a>(aut);</div>
+<div class="line"><span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> smaller = <a class="code hl_function" href="#a8f7ba875dd52724898d3db43d1cb9c8c">algorithms::determinize_four_russians</a>(aut, {.reduction = <a class="code hl_enumvalue" href="#adcb1146524a3f9f4a614e30b3f484ec1a1244cba6ca79bfda45de46141d32ea7b">DeterminizationReduction::Adaptive</a>});</div>
+<div class="ttc" id="aclassmata_1_1nfa_1_1Nfa_html"><div class="ttname"><a href="classmata_1_1nfa_1_1Nfa.html">mata::nfa::Nfa</a></div><div class="ttdoc">A class representing an NFA.</div><div class="ttdef"><b>Definition</b> <a href="nfa_8hh_source.html#l00117">nfa.hh:117</a></div></div>
+<div class="ttc" id="anamespacemata_1_1nfa_1_1algorithms_html_a8f7ba875dd52724898d3db43d1cb9c8c"><div class="ttname"><a href="#a8f7ba875dd52724898d3db43d1cb9c8c">mata::nfa::algorithms::determinize_four_russians</a></div><div class="ttdeci">Nfa determinize_four_russians(const Nfa &amp;aut, const FourRussiansOptions &amp;options={}, SubsetMap *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const Nfa &amp;, State, const StateSet &amp;)&gt; &gt; macrostate_discover=std::nullopt, const utils::OrdVector&lt; Symbol &gt; *restrict_to_symbols=nullptr)</div><div class="ttdoc">Determinize automaton by the &quot;Four Russians&quot; subset construction.</div></div>
 <div class="ttc" id="anamespacemata_1_1nfa_1_1algorithms_html_adcb1146524a3f9f4a614e30b3f484ec1a1244cba6ca79bfda45de46141d32ea7b"><div class="ttname"><a href="#adcb1146524a3f9f4a614e30b3f484ec1a1244cba6ca79bfda45de46141d32ea7b">mata::nfa::algorithms::DeterminizationReduction::Adaptive</a></div><div class="ttdeci">@ Adaptive</div><div class="ttdoc">Start with Bisimulation, and switch to Simulation if the DFA turns out large.</div><div class="ttdef"><b>Definition</b> <a href="nfa_2algorithms_8hh_source.html#l00036">algorithms.hh:36</a></div></div>
 </div><!-- fragment --><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="namespacemata_1_1nfa.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFA derives from.">Automaton</a> to determinize. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>Block size and reduction. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">subset_map</td><td>Map that maps sets of states of input automaton to states of determinized automaton (with a reduction, merged states appear as one of them). </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">macrostate_discover</td><td>Callback event handler for discovering a new macrostate for the first time, as in <code><a class="el" href="namespacemata_1_1nfa.html#a13e51c6e5d75a5f6fd6703ed52b9e4ac" title="Determinize automaton.">determinize()</a></code>. Not allowed with a reduction. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">restrict_to_symbols</td><td>When not <code>nullptr</code>, determinize over these symbols only, as in <code><a class="el" href="namespacemata_1_1nfa.html#a13e51c6e5d75a5f6fd6703ed52b9e4ac" title="Determinize automaton.">determinize()</a></code>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">macrostate_discover</td><td>Callback event handler for discovering a new macrostate for the first time, as in <code><a class="el" href="namespacemata_1_1nfa.html#ab5fe72063ce5464f7f92218dc836d943" title="Determinize automaton.">determinize()</a></code>. Not allowed with a reduction. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">restrict_to_symbols</td><td>When not <code>nullptr</code>, determinize over these symbols only, as in <code><a class="el" href="namespacemata_1_1nfa.html#ab5fe72063ce5464f7f92218dc836d943" title="Determinize automaton.">determinize()</a></code>. </td></tr>
   </table>
   </dd>
 </dl>
@@ -1262,7 +1262,7 @@ Functions</h2></td></tr>
 <p>The residual construction of the residual automaton and the removal of the covering states is done after the final determinization.</p>
 <p>Similar performance to <span class="tt"><a class="el" href="#a3c35109d318e1e2194102a746faa4d5b" title="Reduce NFA using residual construction.">reduce_residual_with()</a></span>. The output is almost the same except the transitions: transitions may slightly differ, but the number of states is the same for both algorithm types. </p>
 
-<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00228">mata::nfa::plumbing::reduce_residual_after()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00225">mata::nfa::plumbing::reduce_residual_after()</a>.</p>
 
 </div>
 </div>
@@ -1285,7 +1285,7 @@ Functions</h2></td></tr>
 <p>The residual construction of the residual automaton and the removal of the covering states is done during the last determinization.</p>
 <p>Similar performance to <span class="tt"><a class="el" href="#a1e399dd04a892660bc4a0c528bbb62d8" title="Reduce NFA using residual construction.">reduce_residual_after()</a></span>. The output is almost the same except the transitions: transitions may slightly differ, but the number of states is the same for both algorithm types. </p>
 
-<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00215">mata::nfa::plumbing::reduce_residual_with()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00212">mata::nfa::plumbing::reduce_residual_with()</a>.</p>
 
 </div>
 </div>

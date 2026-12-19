@@ -9,7 +9,7 @@ var classmata_1_1ta_1_1Ta =
     [ "add_transition", "classmata_1_1ta_1_1Ta.html#ae41eba2dc86e3069c08eb953b8b08606", null ],
     [ "add_transition", "classmata_1_1ta_1_1Ta.html#aee6b0c62bd07d46ae6c72dbdbc2302bc", null ],
     [ "add_transition", "classmata_1_1ta_1_1Ta.html#a26bcaa74e7f5977bf9fa613f2273fc7a", null ],
-    [ "determinize", "classmata_1_1ta_1_1Ta.html#a58775c157aed39badfa61ed0d26c83b8", null ],
+    [ "determinize", "classmata_1_1ta_1_1Ta.html#aee000be4607efceab1aec9271a0ed631", null ],
     [ "evaluate", "classmata_1_1ta_1_1Ta.html#aeffd82c41b7b8e9083a549534c076670", null ],
     [ "is_deterministic", "classmata_1_1ta_1_1Ta.html#a348b02bf70019c0ef2251f63c47f65da", null ],
     [ "is_lang_empty", "classmata_1_1ta_1_1Ta.html#afbbe0924a9c2e792fe85e47339bdf798", null ],

@@ -15,7 +15,7 @@ var searchData=
   ['keyedtransition_3c_20state_2c_20keysof_3c_20p_20_3e_2c_20target_5fof_3c_20p_20_3e_20_3e_12',['KeyedTransition&lt; State, KeysOf&lt; P &gt;, target_of&lt; P &gt; &gt;',['../structmata_1_1posts_1_1KeyedTransition.html',1,'mata::posts']]],
   ['keyedtransitiontraits_13',['KeyedTransitionTraits',['../structmata_1_1posts_1_1KeyedTransitionTraits.html',1,'mata::posts']]],
   ['keyliststore_14',['KeyListStore',['../namespacemata_1_1parser.html#a7706a1ac4fb15b46aed5e92cabe4f620',1,'mata::parser']]],
-  ['keyof_15',['KeyOf',['../namespacemata_1_1posts.html#a812691603c2858de4c0b39f804bb77a8',1,'mata::posts']]],
+  ['keyof_15',['KeyOf',['../structmata_1_1SubsetMap_1_1KeyOf.html',1,'SubsetMap::KeyOf'],['../namespacemata_1_1posts.html#a812691603c2858de4c0b39f804bb77a8',1,'mata::posts::KeyOf']]],
   ['keys_16',['keys',['../structmata_1_1posts_1_1KeyedTransition.html#ac505b93e37ab646a872b39c8862dbc94',1,'mata::posts::KeyedTransition::keys'],['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html#aed7e621db0a28c1887e54f528e2e8d15',1,'mata::posts::SuccessorCursor::const_iterator::keys() const'],['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html#ad3acce7c753319f332fe511191cd822b',1,'mata::posts::SuccessorCursor::const_iterator::keys(std::index_sequence&lt; KeyIdx... &gt;) const']]],
   ['keys_5fof_17',['keys_of',['../namespacemata_1_1posts_1_1internal.html#a441d84e2d096bae268b74623525d15f9',1,'mata::posts::internal']]],
   ['keysof_18',['KeysOf',['../namespacemata_1_1posts.html#a1663b67c59369135b48f6fb1c01fde1e',1,'mata::posts']]],

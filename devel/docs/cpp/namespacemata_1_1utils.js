@@ -1,5 +1,6 @@
 var namespacemata_1_1utils =
 [
+    [ "detail", "namespacemata_1_1utils_1_1detail.html", "namespacemata_1_1utils_1_1detail" ],
     [ "DeltaAllocator", "structmata_1_1utils_1_1DeltaAllocator.html", "structmata_1_1utils_1_1DeltaAllocator" ],
     [ "LazyGenerator", "classmata_1_1utils_1_1LazyGenerator.html", "classmata_1_1utils_1_1LazyGenerator" ],
     [ "OrdVector", "classmata_1_1utils_1_1OrdVector.html", "classmata_1_1utils_1_1OrdVector" ],
@@ -19,6 +20,7 @@ var namespacemata_1_1utils =
     [ "Iterable", "conceptmata_1_1utils_1_1Iterable.html", null ],
     [ "AllOfType", "conceptmata_1_1utils_1_1AllOfType.html", null ],
     [ "ArgOf", "namespacemata_1_1utils.html#aa1869630a63c23f026e2077f25d706c9", null ],
+    [ "InternTable", "namespacemata_1_1utils.html#a01ffd69d70d91b0dec2bd9c952b0cb13", null ],
     [ "LazyWordGenerator", "namespacemata_1_1utils.html#abf41697b488d27b989837c80f8489835", null ],
     [ "StringMap", "namespacemata_1_1utils.html#a860d7c17d306a35d6df79523866717ca", null ],
     [ "are_disjoint", "namespacemata_1_1utils.html#ad9a2445b70fdc1c692b657b4d7d0ceb0", null ],

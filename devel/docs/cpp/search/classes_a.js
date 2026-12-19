@@ -6,5 +6,6 @@ var searchData=
   ['keyedaccess_3c_20deltabase_3c_20p_2c_20defaulttransitiontraits_3c_20p_20_3e_20_3e_2c_20p_20_3e_3',['KeyedAccess&lt; DeltaBase&lt; P, DefaultTransitionTraits&lt; P &gt; &gt;, P &gt;',['../classmata_1_1posts_1_1KeyedAccess.html',1,'mata::posts']]],
   ['keyedtransition_4',['KeyedTransition',['../structmata_1_1posts_1_1KeyedTransition.html',1,'mata::posts']]],
   ['keyedtransition_3c_20state_2c_20keysof_3c_20p_20_3e_2c_20target_5fof_3c_20p_20_3e_20_3e_5',['KeyedTransition&lt; State, KeysOf&lt; P &gt;, target_of&lt; P &gt; &gt;',['../structmata_1_1posts_1_1KeyedTransition.html',1,'mata::posts']]],
-  ['keyedtransitiontraits_6',['KeyedTransitionTraits',['../structmata_1_1posts_1_1KeyedTransitionTraits.html',1,'mata::posts']]]
+  ['keyedtransitiontraits_6',['KeyedTransitionTraits',['../structmata_1_1posts_1_1KeyedTransitionTraits.html',1,'mata::posts']]],
+  ['keyof_7',['KeyOf',['../structmata_1_1SubsetMap_1_1KeyOf.html',1,'mata::SubsetMap']]]
 ];

@@ -17,7 +17,7 @@ var nfaintv_8hh =
     [ "mata::nfaintv::concatenate", "namespacemata_1_1nfaintv.html#a00ca456f7b4266d385c23475e6222a9c", null ],
     [ "mata::nfaintv::concatenate_nth_power", "namespacemata_1_1nfaintv.html#a1a0fea228524593220a0e5e356478fad", null ],
     [ "mata::nfaintv::determinize", "namespacemata_1_1nfaintv.html#a1484885147e63b325c12e8aeb4424adc", null ],
-    [ "mata::nfaintv::determinize", "namespacemata_1_1nfaintv.html#a83ca4b39b953d6d0fe8d2c1de0885333", null ],
+    [ "mata::nfaintv::determinize", "namespacemata_1_1nfaintv.html#a10e212b1e983356d2f5a3018fc254e6d", null ],
     [ "mata::nfaintv::get_word_from_lang_difference", "namespacemata_1_1nfaintv.html#acb3d039cab544ac974315737ab751c06", null ],
     [ "mata::nfaintv::intersection", "namespacemata_1_1nfaintv.html#a4e55bf95ea1a73b607d58d5003515430", null ],
     [ "mata::nfaintv::is_included", "namespacemata_1_1nfaintv.html#af60171aa2cd3adf51d8675ff35b727b5", null ],

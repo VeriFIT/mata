@@ -1,5 +1,6 @@
 var dir_040d966aabe0e2806331dd800437e339 =
 [
+    [ "detail", "dir_69c81d52739376e7e6a0f0d921a3c088.html", "dir_69c81d52739376e7e6a0f0d921a3c088" ],
     [ "arg-of.hh", "arg-of_8hh.html", "arg-of_8hh" ],
     [ "assert.hh", "assert_8hh.html", "assert_8hh" ],
     [ "bdd.hh", "bdd_8hh.html", "bdd_8hh" ],

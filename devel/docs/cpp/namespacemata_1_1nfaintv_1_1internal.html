@@ -111,8 +111,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ab75a748aee5f4cbd49490987ae191004"><td class="mdescLeft">&#160;</td><td class="mdescRight">Does <code class="param">aut</code> have a transition?  <br /></td></tr>
 <tr class="memitem:a21337d640583d1c6879b2004174e2e29" id="r_a21337d640583d1c6879b2004174e2e29"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a21337d640583d1c6879b2004174e2e29">restrict_to</a> (<a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;aut, std::span&lt; const <a class="el" href="structmata_1_1nfaintv_1_1Interval.html">Interval</a> &gt; alphabet)</td></tr>
 <tr class="memdesc:a21337d640583d1c6879b2004174e2e29"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the transitions of <code class="param">aut</code> outside of <code class="param">alphabet</code>, a <code><a class="el" href="#af4877b4a366b7333fb7478a1bf827262" title="intervals sorted, with overlapping and touching ones joined; [EPSILON, EPSILON] is never joined.">normalized()</a></code> one.  <br /></td></tr>
-<tr class="memitem:ae49080a6724d1f61eceef950741aaad0" id="r_ae49080a6724d1f61eceef950741aaad0"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae49080a6724d1f61eceef950741aaad0">determinize</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;aut, std::unordered_map&lt; <a class="el" href="namespacemata_1_1nfaintv.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nfaintv.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map, const std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;, <a class="el" href="namespacemata_1_1nfaintv.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="namespacemata_1_1nfaintv.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; &amp;macrostate_discover, const std::vector&lt; <a class="el" href="structmata_1_1nfaintv_1_1Interval.html">Interval</a> &gt; *restrict_to_symbols)</td></tr>
-<tr class="memdesc:ae49080a6724d1f61eceef950741aaad0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The classical subset construction over the symbols of <code class="param">restrict_to_symbols</code>, all of them if <code>nullptr</code>.  <br /></td></tr>
+<tr class="memitem:a35cefff040a7c9f5c4475e7447240b5c" id="r_a35cefff040a7c9f5c4475e7447240b5c"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#a35cefff040a7c9f5c4475e7447240b5c">determinize</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;aut, <a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *subset_map, const std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;, <a class="el" href="namespacemata_1_1nfaintv.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="namespacemata_1_1nfaintv.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; &amp;macrostate_discover, const std::vector&lt; <a class="el" href="structmata_1_1nfaintv_1_1Interval.html">Interval</a> &gt; *restrict_to_symbols)</td></tr>
+<tr class="memdesc:a35cefff040a7c9f5c4475e7447240b5c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The classical subset construction over the symbols of <code class="param">restrict_to_symbols</code>, all of them if <code>nullptr</code>.  <br /></td></tr>
 <tr class="memitem:adfb77c5699b7a5aeff776d7c33222eb5" id="r_adfb77c5699b7a5aeff776d7c33222eb5"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#adfb77c5699b7a5aeff776d7c33222eb5">complement_classical</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;aut, std::span&lt; const <a class="el" href="structmata_1_1nfaintv_1_1Interval.html">Interval</a> &gt; alphabet)</td></tr>
 <tr class="memdesc:adfb77c5699b7a5aeff776d7c33222eb5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The classical complement over <code class="param">alphabet</code>, a <code><a class="el" href="#af4877b4a366b7333fb7478a1bf827262" title="intervals sorted, with overlapping and touching ones joined; [EPSILON, EPSILON] is never joined.">normalized()</a></code> one; empty means no symbols.  <br /></td></tr>
 <tr class="memitem:aa88b5a335645322f854b93691e69fed8" id="r_aa88b5a335645322f854b93691e69fed8"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa88b5a335645322f854b93691e69fed8">complement_classical</a> (<a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;&amp;aut, std::span&lt; const <a class="el" href="structmata_1_1nfaintv_1_1Interval.html">Interval</a> &gt; alphabet)</td></tr>
@@ -252,8 +252,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="ae49080a6724d1f61eceef950741aaad0" name="ae49080a6724d1f61eceef950741aaad0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae49080a6724d1f61eceef950741aaad0">&#9670;&#160;</a></span>determinize()</h2>
+<a id="a35cefff040a7c9f5c4475e7447240b5c" name="a35cefff040a7c9f5c4475e7447240b5c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a35cefff040a7c9f5c4475e7447240b5c">&#9670;&#160;</a></span>determinize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -266,7 +266,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::unordered_map&lt; <a class="el" href="namespacemata_1_1nfaintv.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nfaintv.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span>, </td>
+          <td class="paramtype"><a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -282,7 +282,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The classical subset construction over the symbols of <code class="param">restrict_to_symbols</code>, all of them if <code>nullptr</code>. </p>
-<p>Gives <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a6f467abfafe5ac888f195fed5c9d332b" title="Determinize automaton by the classical subset construction.">mata::nfa::algorithms::determinize_classical()</a></code> on the expanded automaton: the same states, numbering, subset map and calls of <code class="param">macrostate_discover</code>, with touching transitions to the same state merged. </p>
+<p>Gives <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a810fc9db60fc82103b90a480a167668a" title="Determinize automaton by the classical subset construction.">mata::nfa::algorithms::determinize_classical()</a></code> on the expanded automaton: the same states, numbering, subset map and calls of <code class="param">macrostate_discover</code>, with touching transitions to the same state merged. </p>
 
 </div>
 </div>

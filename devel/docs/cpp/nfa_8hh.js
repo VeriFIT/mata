@@ -34,7 +34,7 @@ var nfa_8hh =
     [ "mata::nfa::create_alphabet", "namespacemata_1_1nfa.html#ac68f84f5e510aa4b244481cf4e2be707", null ],
     [ "mata::nfa::create_alphabet", "namespacemata_1_1nfa.html#aaffcef94a7fbd0298bdc853db99bac89", null ],
     [ "mata::nfa::determinize", "namespacemata_1_1nfa.html#a747a26bac24b8b466581b5f0f0ef7a50", null ],
-    [ "mata::nfa::determinize", "namespacemata_1_1nfa.html#a13e51c6e5d75a5f6fd6703ed52b9e4ac", null ],
+    [ "mata::nfa::determinize", "namespacemata_1_1nfa.html#ab5fe72063ce5464f7f92218dc836d943", null ],
     [ "mata::nfa::encode_word", "namespacemata_1_1nfa.html#abc96a1fa1b3cba4949016107d35d50d0", null ],
     [ "mata::nfa::fragile_revert", "namespacemata_1_1nfa.html#a68f6a4eb09ae17989ee1a10fe6f0a68e", null ],
     [ "mata::nfa::get_symbols_to_work_with", "namespacemata_1_1nfa.html#ac67a52bcf8df328553126f9b90e30e0f", null ],

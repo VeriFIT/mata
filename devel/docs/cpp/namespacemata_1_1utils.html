@@ -97,6 +97,10 @@ $(function(){initNavTree('namespacemata_1_1utils.html','',''); });
 <p>SparseSet.h Implements a class template of a sparse set of unsigned integers.  
 <a href="#details">More...</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-namespaces" class="groupheader"><a id="namespaces" name="namespaces"></a>
+Namespaces</h2></td></tr>
+<tr class="memitem:detail" id="r_detail"><td class="memItemLeft">namespace &#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1utils_1_1detail.html">detail</a></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
 <tr class="memitem:DeltaAllocator" id="r_DeltaAllocator"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1utils_1_1DeltaAllocator.html">DeltaAllocator</a></td></tr>
@@ -142,6 +146,9 @@ Typedefs</h2></td></tr>
 <tr class="memitem:a860d7c17d306a35d6df79523866717ca" id="r_a860d7c17d306a35d6df79523866717ca"><td class="memTemplParams" colspan="2">template&lt;class T&gt; </td></tr>
 <tr class="memitem:a860d7c17d306a35d6df79523866717ca template"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a860d7c17d306a35d6df79523866717ca">StringMap</a> = std::unordered_map&lt;std::string, T, <a class="el" href="structmata_1_1utils_1_1StringHash.html">StringHash</a>, std::equal_to&lt;&gt;&gt;</td></tr>
 <tr class="memdesc:a860d7c17d306a35d6df79523866717ca"><td class="mdescLeft">&#160;</td><td class="mdescRight">A map from strings that <code>find()</code>, <code>contains()</code> and <code>count()</code> a <code>std::string_view</code> without copying it.  <br /></td></tr>
+<tr class="memitem:a01ffd69d70d91b0dec2bd9c952b0cb13" id="r_a01ffd69d70d91b0dec2bd9c952b0cb13"><td class="memTemplParams" colspan="2">template&lt;class Key, class Hash = std::hash&lt;Key&gt;, class KeyEqual = std::equal_to&lt;&gt;&gt; </td></tr>
+<tr class="memitem:a01ffd69d70d91b0dec2bd9c952b0cb13 template"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a01ffd69d70d91b0dec2bd9c952b0cb13">InternTable</a> = <a class="el" href="classmata_1_1utils_1_1detail_1_1FlatTable.html">detail::FlatTable</a>&lt;Key, std::identity, Hash, uint32_t, KeyEqual&gt;</td></tr>
+<tr class="memdesc:a01ffd69d70d91b0dec2bd9c952b0cb13"><td class="mdescLeft">&#160;</td><td class="mdescRight">Numbers distinct keys densely in insertion order. <code class="param">Hash</code> must mix into the low 32 bits.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -279,6 +286,26 @@ template&lt;typename X&gt; </div>
 </dl>
 
 <p class="definition">Definition at line <a class="el" href="arg-of_8hh_source.html#l00020">20</a> of file <a class="el" href="arg-of_8hh_source.html">arg-of.hh</a>.</p>
+
+</div>
+</div>
+<a id="a01ffd69d70d91b0dec2bd9c952b0cb13" name="a01ffd69d70d91b0dec2bd9c952b0cb13"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a01ffd69d70d91b0dec2bd9c952b0cb13">&#9670;&#160;</a></span>InternTable</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;class Key, class Hash = std::hash&lt;Key&gt;, class KeyEqual = std::equal_to&lt;&gt;&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#a01ffd69d70d91b0dec2bd9c952b0cb13">InternTable</a> = <a class="el" href="classmata_1_1utils_1_1detail_1_1FlatTable.html">detail::FlatTable</a>&lt;Key, std::identity, Hash, uint32_t, KeyEqual&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Numbers distinct keys densely in insertion order. <code class="param">Hash</code> must mix into the low 32 bits. </p>
+
+<p class="definition">Definition at line <a class="el" href="intern-table_8hh_source.html#l00019">19</a> of file <a class="el" href="intern-table_8hh_source.html">intern-table.hh</a>.</p>
 
 </div>
 </div>

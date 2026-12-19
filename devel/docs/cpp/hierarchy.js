@@ -155,6 +155,8 @@ var hierarchy =
     [ "ReservedKeys&lt; K, MinEpsilon, MaxOrdinary, EpsilonIsGreatest &gt;", "structmata_1_1ReservedKeys.html", null ],
     [ "Run", "structmata_1_1Run.html", null ],
     [ "BitRowRelation", "classmata_1_1simulation_1_1BitRowRelation.html", null ],
+    [ "SubsetMap", "classmata_1_1SubsetMap.html", null ],
+    [ "SubsetMap::KeyOf", "structmata_1_1SubsetMap_1_1KeyOf.html", null ],
     [ "Delta", "classmata_1_1ta_1_1Delta.html", null ],
     [ "ProductRule", "structmata_1_1ta_1_1detail_1_1ProductRule.html", null ],
     [ "ProductState", "structmata_1_1ta_1_1detail_1_1ProductState.html", null ],
@@ -176,6 +178,8 @@ var hierarchy =
     [ "Transition", "structmata_1_1Transition.html", null ],
     [ "TransitionTraits", "structmata_1_1TransitionTraits.html", null ],
     [ "DeltaAllocator&lt; T &gt;", "structmata_1_1utils_1_1DeltaAllocator.html", null ],
+    [ "FlatTable&lt; Entry, KeyOf, Hash, IdType, KeyEqual &gt;", "classmata_1_1utils_1_1detail_1_1FlatTable.html", null ],
+    [ "FlatTable&lt; Entry, KeyOf, Hash, IdType, KeyEqual &gt;::Slot", "structmata_1_1utils_1_1detail_1_1FlatTable_1_1Slot.html", null ],
     [ "LazyGenerator&lt; T &gt;", "classmata_1_1utils_1_1LazyGenerator.html", null ],
     [ "OrdVector&lt; Key, Allocator &gt;", "classmata_1_1utils_1_1OrdVector.html", [
       [ "Post< SymbolPost, ReservedKeys< Symbol >, utils::DeltaAllocator< SymbolPost > >", "classmata_1_1posts_1_1Post.html", [

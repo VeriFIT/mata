@@ -226,8 +226,8 @@ Functions</h2></td></tr>
 <tr class="memitem:a4fae9c3f7b7742f3077306bc846f05a8" id="r_a4fae9c3f7b7742f3077306bc846f05a8"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4fae9c3f7b7742f3077306bc846f05a8">collapse_by_predicates</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const std::vector&lt; <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &gt; &amp;predicates, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;granularity&quot;, &quot;states&quot;}, {&quot;direction&quot;, &quot;forward&quot;}})</td></tr>
 <tr class="memitem:acda1e61d581be66cb8843a8b3809b66a" id="r_acda1e61d581be66cb8843a8b3809b66a"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#acda1e61d581be66cb8843a8b3809b66a">collapse_by_predicates</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, std::span&lt; const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> *const &gt; predicates, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;granularity&quot;, &quot;states&quot;}, {&quot;direction&quot;, &quot;forward&quot;}})</td></tr>
 <tr class="memdesc:acda1e61d581be66cb8843a8b3809b66a"><td class="mdescLeft">&#160;</td><td class="mdescRight">This is an overloaded member function, provided for convenience. It differs from the above function only in what argument(s) it accepts.  <br /></td></tr>
-<tr class="memitem:a13e51c6e5d75a5f6fd6703ed52b9e4ac" id="r_a13e51c6e5d75a5f6fd6703ed52b9e4ac"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a13e51c6e5d75a5f6fd6703ed52b9e4ac">determinize</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, std::unordered_map&lt; <a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;, <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; macrostate_discover=std::nullopt, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; *restrict_to_symbols=nullptr, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;four_russians&quot;}})</td></tr>
-<tr class="memdesc:a13e51c6e5d75a5f6fd6703ed52b9e4ac"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton.  <br /></td></tr>
+<tr class="memitem:ab5fe72063ce5464f7f92218dc836d943" id="r_ab5fe72063ce5464f7f92218dc836d943"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab5fe72063ce5464f7f92218dc836d943">determinize</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, <a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *subset_map=nullptr, std::optional&lt; std::function&lt; bool(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;, <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, const <a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;)&gt; &gt; macrostate_discover=std::nullopt, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; *restrict_to_symbols=nullptr, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;four_russians&quot;}})</td></tr>
+<tr class="memdesc:ab5fe72063ce5464f7f92218dc836d943"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton.  <br /></td></tr>
 <tr class="memitem:a747a26bac24b8b466581b5f0f0ef7a50" id="r_a747a26bac24b8b466581b5f0f0ef7a50"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a747a26bac24b8b466581b5f0f0ef7a50">determinize</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params)</td></tr>
 <tr class="memdesc:a747a26bac24b8b466581b5f0f0ef7a50"><td class="mdescLeft">&#160;</td><td class="mdescRight">Determinize automaton by the algorithm of <code class="param">params</code>.  <br /></td></tr>
 <tr class="memitem:a1180375ecdf645bf842da4bc80f727d9" id="r_a1180375ecdf645bf842da4bc80f727d9"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a1180375ecdf645bf842da4bc80f727d9">as_dfa</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut)</td></tr>
@@ -299,7 +299,7 @@ template&lt;typename T, typename... Ts&gt; </div>
 
 <p>Check that all types in a sequence of parameters <code class="param">Ts</code> are of type <code class="param">T</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01070">1070</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01071">1071</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -337,7 +337,7 @@ template&lt;typename... Ts&gt; </div>
 
 <p>Check that for all values in a pack <code class="param">Ts</code> are 'true'. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01068">1068</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01069">1069</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -661,7 +661,7 @@ template&lt;typename... Ts&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01607">1607</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01608">1608</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -693,7 +693,7 @@ template&lt;typename... Ts&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01614">1614</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01615">1615</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1428,7 +1428,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Created alphabet. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01079">1079</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01080">1080</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1612,15 +1612,15 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 </div><div class="memdoc">
 
 <p>Determinize automaton by the algorithm of <code class="param">params</code>. </p>
-<p>See <code>determinize</code>(const <a class="el" href="classmata_1_1nfa_1_1Nfa.html" title="A class representing an NFA.">Nfa</a>&amp;, std::unordered_map&lt;StateSet, State&gt;<em>, std::optional&lt;std::function&lt;bool(const Nfa&amp;,
- State, const StateSet&amp;)&gt;&gt;, const <a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector&lt;Symbol&gt;</a></em>, const <a class="el" href="#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a>&amp;). </p>
+<p>See <code><a class="el" href="#ab5fe72063ce5464f7f92218dc836d943" title="Determinize automaton.">determinize(const Nfa&amp;, SubsetMap*, std::optional&lt;std::function&lt;bool(const Nfa&amp;,
+ State, const StateSet&amp;)&gt;&gt;, const utils::OrdVector&lt;Symbol&gt;*, const ParameterMap&amp;)</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01560">1560</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01561">1561</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
-<a id="a13e51c6e5d75a5f6fd6703ed52b9e4ac" name="a13e51c6e5d75a5f6fd6703ed52b9e4ac"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a13e51c6e5d75a5f6fd6703ed52b9e4ac">&#9670;&#160;</a></span>determinize() <span class="overload">[2/2]</span></h2>
+<a id="ab5fe72063ce5464f7f92218dc836d943" name="ab5fe72063ce5464f7f92218dc836d943"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab5fe72063ce5464f7f92218dc836d943">&#9670;&#160;</a></span>determinize() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1633,7 +1633,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::unordered_map&lt; <a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
+          <td class="paramtype"><a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -1662,8 +1662,8 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
     <tr><td class="paramdir">[in]</td><td class="paramname">restrict_to_symbols</td><td>When not <code>nullptr</code>, determinize over these symbols only. Transitions over any other symbol are ignored, so the macrostates reachable only over such a transition are never constructed. The caller gets the determinization of <code class="param">aut</code> with its transitions restricted to <code class="param">restrict_to_symbols</code>. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the determinization algorithm:<ul>
 <li>"algorithm" (required in <code class="param">params</code>, which is {"algorithm": "four_russians"} by default):<ul>
-<li>"four_russians": The "Four Russians" subset construction, see <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#acaf5a649ccc03a2458fd3812b38f699d" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">algorithms::determinize_four_russians()</a></code>.</li>
-<li>"classical": The classical subset construction, see <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a6f467abfafe5ac888f195fed5c9d332b" title="Determinize automaton by the classical subset construction.">algorithms::determinize_classical()</a></code>.</li>
+<li>"four_russians": The "Four Russians" subset construction, see <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a8f7ba875dd52724898d3db43d1cb9c8c" title="Determinize automaton by the &quot;Four Russians&quot; subset construction.">algorithms::determinize_four_russians()</a></code>.</li>
+<li>"classical": The classical subset construction, see <code><a class="el" href="namespacemata_1_1nfa_1_1algorithms.html#a810fc9db60fc82103b90a480a167668a" title="Determinize automaton by the classical subset construction.">algorithms::determinize_classical()</a></code>.</li>
 </ul>
 </li>
 <li>"reduction":<ul>
@@ -1885,7 +1885,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 <dl class="section return"><dt>Returns</dt><dd>True if <code class="param">smaller</code> is included in <code class="param">bigger</code>, false otherwise.</dd></dl>
 <p>Epsilon transitions are removed from copies of the operands that have them, and <code>EPSILON</code> in <code class="param">alphabet</code> is ignored. </p>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01678">1678</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01679">1679</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -2376,7 +2376,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 
 <p>Reverting the automaton by a counting sort (see <code><a class="el" href="classmata_1_1Delta.html#aaabe753ed5b1a6d04ba7331f4c55bcb8" title="The reverted relation over (at least) num_of_states states.">Delta::reverted()</a></code>). </p>
 
-<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00088">mata::nfa::plumbing::revert()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00085">mata::nfa::plumbing::revert()</a>.</p>
 
 </div>
 </div>
@@ -2638,7 +2638,7 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
 <p>Compute non-deterministic union. </p>
 <p>Does not add epsilon transitions, just unites initial and final states. </p><dl class="section return"><dt>Returns</dt><dd>Non-deterministic union of <code class="param">lhs</code> and <code class="param">rhs</code>. </dd></dl>
 
-<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00104">mata::nfa::plumbing::union_nondet()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="nfa_2plumbing_8hh_source.html#l00101">mata::nfa::plumbing::union_nondet()</a>.</p>
 
 </div>
 </div>

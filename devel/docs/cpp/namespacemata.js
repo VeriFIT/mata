@@ -34,6 +34,7 @@ var namespacemata =
     [ "SymbolPost", "classmata_1_1SymbolPost.html", "classmata_1_1SymbolPost" ],
     [ "StatePost", "classmata_1_1StatePost.html", "classmata_1_1StatePost" ],
     [ "Delta", "classmata_1_1Delta.html", "classmata_1_1Delta" ],
+    [ "SubsetMap", "classmata_1_1SubsetMap.html", "classmata_1_1SubsetMap" ],
     [ "SynchronizedExistentialSymbolPostIterator", "classmata_1_1SynchronizedExistentialSymbolPostIterator.html", "classmata_1_1SynchronizedExistentialSymbolPostIterator" ],
     [ "Run", "structmata_1_1Run.html", "structmata_1_1Run" ],
     [ "Limits", "structmata_1_1Limits.html", "structmata_1_1Limits" ],

@@ -102,7 +102,7 @@ Functions</h2></td></tr>
 <tr class="memitem:aef50003ae1db2b344e28a7b625b70ab2" id="r_aef50003ae1db2b344e28a7b625b70ab2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aef50003ae1db2b344e28a7b625b70ab2">get_elements</a> (<a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> *element_set, const <a class="el" href="classmata_1_1BoolVector.html">BoolVector</a> &amp;bool_vec)</td></tr>
 <tr class="memitem:a1c757987b3b31a77861ddfdd1c0addc2" id="r_a1c757987b3b31a77861ddfdd1c0addc2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1c757987b3b31a77861ddfdd1c0addc2">complement</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> *result, const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut, const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> &amp;alphabet, const <a class="el" href="namespacemata_1_1nft.html#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;classical&quot;}, {&quot;minimize&quot;, &quot;false&quot;}})</td></tr>
 <tr class="memitem:a4e2e9af6ad07d073651c9736c6d5d9a9" id="r_a4e2e9af6ad07d073651c9736c6d5d9a9"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4e2e9af6ad07d073651c9736c6d5d9a9">minimize</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> *res, const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut)</td></tr>
-<tr class="memitem:a238320f80e1fdbd8453d1df46bd7a49e" id="r_a238320f80e1fdbd8453d1df46bd7a49e"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a238320f80e1fdbd8453d1df46bd7a49e">determinize</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> *result, const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut, std::unordered_map&lt; <a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nft.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *subset_map=nullptr)</td></tr>
+<tr class="memitem:af9d72e0545473ecb308ae42ac3c5e1a2" id="r_af9d72e0545473ecb308ae42ac3c5e1a2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af9d72e0545473ecb308ae42ac3c5e1a2">determinize</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> *result, const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut, <a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *subset_map=nullptr)</td></tr>
 <tr class="memitem:a202f6779fe3f1e6b5e624a98dcb81ffb" id="r_a202f6779fe3f1e6b5e624a98dcb81ffb"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a202f6779fe3f1e6b5e624a98dcb81ffb">reduce</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> *result, const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut, <a class="el" href="namespacemata_1_1nft.html#a3882cd05e9224d76c083d1e62ccd8a61">StateRenaming</a> *state_renaming=nullptr, const <a class="el" href="namespacemata_1_1nft.html#a9d863235d966c3713a5d0df5d1bae43f">ParameterMap</a> &amp;params={{&quot;algorithm&quot;, &quot;simulation&quot;}})</td></tr>
 <tr class="memitem:a37853ae62402f3c7e2868241cee56d93" id="r_a37853ae62402f3c7e2868241cee56d93"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a37853ae62402f3c7e2868241cee56d93">revert</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> *result, const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut)</td></tr>
 <tr class="memitem:ae095d0bb1ec241938615260a0093af12" id="r_ae095d0bb1ec241938615260a0093af12"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae095d0bb1ec241938615260a0093af12">remove_epsilon</a> (<a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> *result, const <a class="el" href="classmata_1_1nft_1_1Nft.html">Nft</a> &amp;aut, const <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon=<a class="el" href="namespacemata_1_1nft.html#a7ab819e148ca173289b95c321befc27e">EPSILON</a>)</td></tr>
@@ -369,8 +369,8 @@ template&lt;class ParsedObject&gt; </div>
 
 </div>
 </div>
-<a id="a238320f80e1fdbd8453d1df46bd7a49e" name="a238320f80e1fdbd8453d1df46bd7a49e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a238320f80e1fdbd8453d1df46bd7a49e">&#9670;&#160;</a></span>determinize()</h2>
+<a id="af9d72e0545473ecb308ae42ac3c5e1a2" name="af9d72e0545473ecb308ae42ac3c5e1a2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af9d72e0545473ecb308ae42ac3c5e1a2">&#9670;&#160;</a></span>determinize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -391,7 +391,7 @@ template&lt;class ParsedObject&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::unordered_map&lt; <a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>, <a class="el" href="namespacemata_1_1nft.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="classmata_1_1SubsetMap.html">SubsetMap</a> *</td>          <td class="paramname"><span class="paramname"><em>subset_map</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -402,6 +402,8 @@ template&lt;class ParsedObject&gt; </div>
 </div><div class="memdoc">
 
 <p class="definition">Definition at line <a class="el" href="nft_2plumbing_8hh_source.html#l00045">45</a> of file <a class="el" href="nft_2plumbing_8hh_source.html">plumbing.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="namespacemata_1_1nft.html#a9e615e9ae20728e7b6704fe5752e9f1a">mata::nft::determinize()</a>, and <a class="el" href="classmata_1_1nft_1_1Nft.html#a145620f01a932df73d609bd421db4c59">Nft::operator=()</a>.</p>
 
 </div>
 </div>

@@ -11,7 +11,7 @@ var operations_8hh =
     [ "mata::nftintv::concatenate", "namespacemata_1_1nftintv.html#a514304fe3a6bc76cc31932fb2d04d890", null ],
     [ "mata::nftintv::concatenate", "namespacemata_1_1nftintv.html#a31a180f8ecac2ff30c1a8274c3d9caf5", null ],
     [ "mata::nftintv::concatenate_nth_power", "namespacemata_1_1nftintv.html#a40fd8cb10ec0dc91f61b9ce221e90d95", null ],
-    [ "mata::nftintv::determinize", "namespacemata_1_1nftintv.html#a8683e38c954d28b2111345c1def3e2e7", null ],
+    [ "mata::nftintv::determinize", "namespacemata_1_1nftintv.html#aa690118c15c55d077d5d0aa477809d28", null ],
     [ "mata::nftintv::get_used_intervals", "namespacemata_1_1nftintv.html#a4c61717f4f7cc1178ea77330c3b82be8", null ],
     [ "mata::nftintv::has_epsilon_cycle", "namespacemata_1_1nftintv.html#a256e8978c994048a75bc70833f174305", null ],
     [ "mata::nftintv::insert_level", "namespacemata_1_1nftintv.html#afbd279b1265b3abb671eedb0f4a53c5a", null ],

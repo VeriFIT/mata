@@ -36,5 +36,6 @@ var searchData=
   ['mata_3a_3ata_3a_3abuilder_33',['builder',['../namespacemata_1_1ta_1_1builder.html',1,'mata::ta']]],
   ['mata_3a_3ata_3a_3adetail_34',['detail',['../namespacemata_1_1ta_1_1detail.html',1,'mata::ta']]],
   ['mata_3a_3ata_3a_3atransducer_5fbuilder_35',['transducer_builder',['../namespacemata_1_1ta_1_1transducer__builder.html',1,'mata::ta']]],
-  ['mata_3a_3autils_36',['utils',['../namespacemata_1_1utils.html',1,'mata']]]
+  ['mata_3a_3autils_36',['utils',['../namespacemata_1_1utils.html',1,'mata']]],
+  ['mata_3a_3autils_3a_3adetail_37',['detail',['../namespacemata_1_1utils_1_1detail.html',1,'mata::utils']]]
 ];
