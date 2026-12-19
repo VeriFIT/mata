@@ -68,6 +68,8 @@ class SubsetMap {
 		return update<true>(std::move(key), value);
 	}
 
+	value_type erase(const const_iterator entry) { return table_.erase(static_cast<size_t>(entry - begin())); }
+
 	bool operator==(const SubsetMap& other) const {
 		return size() == other.size() && std::ranges::all_of(*this, [&](const value_type& entry) {
 				   const auto found{other.find(entry.first)};

@@ -55,7 +55,16 @@ template <class Entry, class KeyOf, class Hash, class IdType, class KeyEqual = s
 	const Entry& operator[](const size_t id) const { return entries_[id]; }
 	Entry& operator[](const size_t id) { return entries_[id]; }
 	const std::vector<Entry>& entries() const { return entries_; }
+	std::vector<Entry>& entries() { return entries_; }
 	size_t size() const { return entries_.size(); }
+
+	/// Erase an entry by index and rebuild the index. Valid only for algorithms that can afford O(n) erasure.
+	Entry erase(const size_t id) {
+		Entry removed{std::move(entries_[id])};
+		entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(id));
+		reindex();
+		return removed;
+	}
 
 	void clear() {
 		entries_.clear();
@@ -100,6 +109,14 @@ template <class Entry, class KeyOf, class Hash, class IdType, class KeyEqual = s
 		size_t slot{hash & slot_mask()};
 		while (slots_[slot].id != no_id) { slot = (slot + 1) & slot_mask(); }
 		return slot;
+	}
+
+	void reindex() {
+		slots_.assign(slots_.size(), empty_slot);
+		for (Id id{0}; id < entries_.size(); ++id) {
+			const auto hash{static_cast<uint32_t>(Hash{}(KeyOf{}(entries_[id])))};
+			slots_[empty_slot_for(hash)] = Slot{.id = id, .hash = hash};
+		}
 	}
 
 	void rehash(const size_t capacity) {
