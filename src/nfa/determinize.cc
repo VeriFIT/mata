@@ -28,6 +28,8 @@
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/nfa.hh"
 
+#include "../intern-table.hh"
+
 using namespace mata::nfa;
 using mata::Symbol;
 using mata::nfa::algorithms::DeterminizationReduction;
@@ -1624,52 +1626,6 @@ std::optional<Nfa> without_other_symbols(const Nfa& aut, const mata::utils::OrdV
 
 // ===== The classical subset construction.
 
-/// The macrostates of the classical subset construction, numbered as the states of the result: an arena, and an
-///  open-addressing table over it (linear probing, at most half full). A slot keeps the hash, so that most probes need
-///  not read the macrostates.
-class MacrostateTable {
-  public:
-	/// Number of @p macrostate, and whether it is new; a new one gets number @c size() before the call.
-	std::pair<State, bool> find_or_insert(StateSet&& macrostate) {
-		const auto hash{static_cast<uint32_t>(std::hash<StateSet>{}(macrostate))};
-		const size_t slot_mask{slots_.size() - 1};
-		size_t slot{hash & slot_mask};
-		for (; slots_[slot].id != NO_ID; slot = (slot + 1) & slot_mask) {
-			const Slot found{slots_[slot]};
-			if (found.hash == hash && macrostates_[found.id] == macrostate) { return {found.id, false}; }
-		}
-		const uint32_t id{to_id(macrostates_.size())};
-		macrostates_.push_back(std::move(macrostate));
-		slots_[slot] = Slot{.id = id, .hash = hash};
-		if (2 * macrostates_.size() > slots_.size()) { rehash(2 * slots_.size()); }
-		return {id, true};
-	}
-
-	/// The macrostate numbered @p state. The reference is invalidated by the next insertion.
-	const StateSet& operator[](const State state) const { return macrostates_[state]; }
-
-  private:
-	struct Slot {
-		uint32_t id; ///< NO_ID if the slot is empty.
-		uint32_t hash;
-	};
-
-	void rehash(const size_t num_of_slots) {
-		std::vector<Slot> old_slots(num_of_slots, Slot{.id = NO_ID, .hash = 0});
-		old_slots.swap(slots_);
-		const size_t slot_mask{slots_.size() - 1};
-		for (const Slot old_slot : old_slots) {
-			if (old_slot.id == NO_ID) { continue; }
-			size_t slot{old_slot.hash & slot_mask};
-			while (slots_[slot].id != NO_ID) { slot = (slot + 1) & slot_mask; }
-			slots_[slot] = old_slot;
-		}
-	}
-
-	std::vector<StateSet> macrostates_{};
-	std::vector<Slot> slots_ = std::vector<Slot>(64, Slot{.id = NO_ID, .hash = 0});
-};
-
 /// The classical subset construction, with every macrostate passed through @p prune before its lookup in the subset
 ///  map.
 template <typename Prune>
@@ -1728,10 +1684,10 @@ Nfa determinize_classical_with(
 	}
 	Nfa result{};
 	// assuming all sets targets are non-empty
-	MacrostateTable macrostates{};
+	mata::utils::InternTable<StateSet> macrostates{};
 	// A requested subset map gets each new macrostate at once, as a discovery callback may read it.
 	const auto find_or_insert = [&](StateSet&& macrostate) {
-		const auto found{macrostates.find_or_insert(std::move(macrostate))};
+		const auto found{macrostates.insert(std::move(macrostate))};
 		if (found.second && subset_map != nullptr) {
 			subset_map->insert_or_assign(macrostates[found.first], found.first);
 		}
