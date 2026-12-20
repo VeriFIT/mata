@@ -22,7 +22,7 @@
 <a href=#22 id=22 data-nosnippet>22</a>//! | complement | a minimized set of child states | no member | symbolic Cartesian regions of the alphabets |
 <a href=#23 id=23 data-nosnippet>23</a>//! | identity, projection | the child's | the child's | the child's moves, relabelled |
 <a href=#24 id=24 data-nosnippet>24</a>//! | prefix closure | the child's | it reaches an accepting one (`prefixes`) | the child's moves |
-<a href=#25 id=25 data-nosnippet>25</a>//! | subset (`combinations`, a union of live-deterministic branches) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
+<a href=#25 id=25 data-nosnippet>25</a>//! | subset (`combinations`, a union of live-deterministic branches that a product multiplies) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
 <a href=#26 id=26 data-nosnippet>26</a>//!
 <a href=#27 id=27 data-nosnippet>27</a>//! # Successors
 <a href=#28 id=28 data-nosnippet>28</a>//!
@@ -786,9 +786,9 @@
 <a href=#786 id=786 data-nosnippet>786</a>			<span class="self">self</span>.stats.explored += <span class="number">1</span>;
 <a href=#787 id=787 data-nosnippet>787</a>			<span class="kw">let </span><span class="kw-2">mut </span>moves = post.moves();
 <a href=#788 id=788 data-nosnippet>788</a>
-<a href=#789 id=789 data-nosnippet>789</a>			<span class="kw">while let </span><span class="prelude-val">Some</span>((labels, target)) = moves.next_move() {
+<a href=#789 id=789 data-nosnippet>789</a>			<span class="kw">while let </span><span class="prelude-val">Some</span>(target) = moves.next_target() {
 <a href=#790 id=790 data-nosnippet>790</a>				<span class="kw">if </span>target.accepting {
-<a href=#791 id=791 data-nosnippet>791</a>					search.resolve(labels);
+<a href=#791 id=791 data-nosnippet>791</a>					search.resolve(moves.labels());
 <a href=#792 id=792 data-nosnippet>792</a>					<span class="kw">let </span>witness =
 <a href=#793 id=793 data-nosnippet>793</a>						<span class="self">self</span>.witness(<span class="kw-2">&amp;</span>search.reached, <span class="kw-2">&amp;</span>search.tuples, state, <span class="kw-2">&amp;</span>search.tuple);
 <a href=#794 id=794 data-nosnippet>794</a>
@@ -817,8 +817,8 @@
 <a href=#817 id=817 data-nosnippet>817</a>					Entry::Occupied(<span class="kw">_</span>) =&gt; <span class="kw">continue</span>,
 <a href=#818 id=818 data-nosnippet>818</a>				}
 <a href=#819 id=819 data-nosnippet>819</a>
-<a href=#820 id=820 data-nosnippet>820</a>				<span class="comment">// Labels are resolved only for the steps the search keeps.
-<a href=#821 id=821 data-nosnippet>821</a>				</span>search.resolve(labels);
+<a href=#820 id=820 data-nosnippet>820</a>				<span class="comment">// Labels are decoded and resolved only for the steps the search keeps.
+<a href=#821 id=821 data-nosnippet>821</a>				</span>search.resolve(moves.labels());
 <a href=#822 id=822 data-nosnippet>822</a>				search.tuples.extend_from_slice(<span class="kw-2">&amp;</span>search.tuple);
 <a href=#823 id=823 data-nosnippet>823</a>				<span class="self">self</span>.enqueue(search, target.state, depth + <span class="number">1</span>);
 <a href=#824 id=824 data-nosnippet>824</a>				<span class="self">self</span>.stopped()<span class="question-mark">?</span>;

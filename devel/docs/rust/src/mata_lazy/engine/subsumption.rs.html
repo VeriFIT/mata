@@ -653,59 +653,60 @@
 <a href=#653 id=653 data-nosnippet>653</a>		}
 <a href=#654 id=654 data-nosnippet>654</a>
 <a href=#655 id=655 data-nosnippet>655</a>		<span class="kw">if let </span><span class="prelude-val">Some</span>(downward) = simulation.downward(group) {
-<a href=#656 id=656 data-nosnippet>656</a>			<span class="self">self</span>.below.extend(downward);
-<a href=#657 id=657 data-nosnippet>657</a>			<span class="kw">if </span><span class="self">self</span>.below.len() &lt;= <span class="self">self</span>.buckets.len() {
-<a href=#658 id=658 data-nosnippet>658</a>				<span class="kw">return</span>;
-<a href=#659 id=659 data-nosnippet>659</a>			}
-<a href=#660 id=660 data-nosnippet>660</a>
-<a href=#661 id=661 data-nosnippet>661</a>			<span class="self">self</span>.below.clear();
-<a href=#662 id=662 data-nosnippet>662</a>		}
-<a href=#663 id=663 data-nosnippet>663</a>
-<a href=#664 id=664 data-nosnippet>664</a>		<span class="self">self</span>.below
-<a href=#665 id=665 data-nosnippet>665</a>			.extend(groups().filter(|<span class="kw-2">&amp;</span>other| simulation.le(other, group)));
-<a href=#666 id=666 data-nosnippet>666</a>	}
-<a href=#667 id=667 data-nosnippet>667</a>
-<a href=#668 id=668 data-nosnippet>668</a>	<span class="kw">fn </span>fingerprint(<span class="kw-2">&amp;</span><span class="self">self</span>, stores: <span class="kw-2">&amp;</span>TiVec&lt;ExecId, Store&gt;, state: StateId) -&gt; Fingerprint {
-<a href=#669 id=669 data-nosnippet>669</a>		<span class="kw">let </span>size = |members: <span class="kw-2">&amp;</span>[StateId]| u32::try_from(members.len()).unwrap_or(u32::MAX);
-<a href=#670 id=670 data-nosnippet>670</a>
-<a href=#671 id=671 data-nosnippet>671</a>		<span class="kw">match </span><span class="self">self</span>.shape {
-<a href=#672 id=672 data-nosnippet>672</a>			Shape::All =&gt; Fingerprint {
-<a href=#673 id=673 data-nosnippet>673</a>				group: StateId::new(<span class="number">0</span>),
-<a href=#674 id=674 data-nosnippet>674</a>				size: <span class="number">0</span>,
-<a href=#675 id=675 data-nosnippet>675</a>			},
-<a href=#676 id=676 data-nosnippet>676</a>			Shape::Branch { owner } =&gt; Fingerprint {
-<a href=#677 id=677 data-nosnippet>677</a>				group: StateId::new(<span class="number">0</span>),
-<a href=#678 id=678 data-nosnippet>678</a>				size: stores[owner].tagged(state).branch,
-<a href=#679 id=679 data-nosnippet>679</a>			},
-<a href=#680 id=680 data-nosnippet>680</a>			Shape::Size { owner } =&gt; Fingerprint {
-<a href=#681 id=681 data-nosnippet>681</a>				group: StateId::new(<span class="number">0</span>),
-<a href=#682 id=682 data-nosnippet>682</a>				size: size(stores[owner].set(state)),
-<a href=#683 id=683 data-nosnippet>683</a>			},
-<a href=#684 id=684 data-nosnippet>684</a>			Shape::Pair {
-<a href=#685 id=685 data-nosnippet>685</a>				owner,
-<a href=#686 id=686 data-nosnippet>686</a>				complement,
-<a href=#687 id=687 data-nosnippet>687</a>				rhs,
-<a href=#688 id=688 data-nosnippet>688</a>				..
-<a href=#689 id=689 data-nosnippet>689</a>			} =&gt; {
-<a href=#690 id=690 data-nosnippet>690</a>				<span class="kw">let </span>pair = stores[owner].pair(state);
-<a href=#691 id=691 data-nosnippet>691</a>				<span class="kw">let </span>(group, complement_state) = <span class="kw">if </span>rhs {
-<a href=#692 id=692 data-nosnippet>692</a>					(pair.lhs, pair.rhs)
-<a href=#693 id=693 data-nosnippet>693</a>				} <span class="kw">else </span>{
-<a href=#694 id=694 data-nosnippet>694</a>					(pair.rhs, pair.lhs)
-<a href=#695 id=695 data-nosnippet>695</a>				};
-<a href=#696 id=696 data-nosnippet>696</a>
-<a href=#697 id=697 data-nosnippet>697</a>				Fingerprint {
-<a href=#698 id=698 data-nosnippet>698</a>					group,
-<a href=#699 id=699 data-nosnippet>699</a>					size: size(stores[complement].set(complement_state)),
-<a href=#700 id=700 data-nosnippet>700</a>				}
-<a href=#701 id=701 data-nosnippet>701</a>			}
-<a href=#702 id=702 data-nosnippet>702</a>			Shape::Leftmost { <span class="kw-2">ref </span>spine, .. } =&gt; Fingerprint {
-<a href=#703 id=703 data-nosnippet>703</a>				group: spine
-<a href=#704 id=704 data-nosnippet>704</a>					.iter()
-<a href=#705 id=705 data-nosnippet>705</a>					.fold(state, |state, <span class="kw-2">&amp;</span>node| stores[node].pair(state).lhs),
-<a href=#706 id=706 data-nosnippet>706</a>				size: <span class="number">0</span>,
-<a href=#707 id=707 data-nosnippet>707</a>			},
-<a href=#708 id=708 data-nosnippet>708</a>		}
-<a href=#709 id=709 data-nosnippet>709</a>	}
-<a href=#710 id=710 data-nosnippet>710</a>}
+<a href=#656 id=656 data-nosnippet>656</a>			<span class="comment">// One more state than there are groups is enough to choose the groups.
+<a href=#657 id=657 data-nosnippet>657</a>			</span><span class="self">self</span>.below.extend(downward.take(<span class="self">self</span>.buckets.len() + <span class="number">1</span>));
+<a href=#658 id=658 data-nosnippet>658</a>			<span class="kw">if </span><span class="self">self</span>.below.len() &lt;= <span class="self">self</span>.buckets.len() {
+<a href=#659 id=659 data-nosnippet>659</a>				<span class="kw">return</span>;
+<a href=#660 id=660 data-nosnippet>660</a>			}
+<a href=#661 id=661 data-nosnippet>661</a>
+<a href=#662 id=662 data-nosnippet>662</a>			<span class="self">self</span>.below.clear();
+<a href=#663 id=663 data-nosnippet>663</a>		}
+<a href=#664 id=664 data-nosnippet>664</a>
+<a href=#665 id=665 data-nosnippet>665</a>		<span class="self">self</span>.below
+<a href=#666 id=666 data-nosnippet>666</a>			.extend(groups().filter(|<span class="kw-2">&amp;</span>other| simulation.le(other, group)));
+<a href=#667 id=667 data-nosnippet>667</a>	}
+<a href=#668 id=668 data-nosnippet>668</a>
+<a href=#669 id=669 data-nosnippet>669</a>	<span class="kw">fn </span>fingerprint(<span class="kw-2">&amp;</span><span class="self">self</span>, stores: <span class="kw-2">&amp;</span>TiVec&lt;ExecId, Store&gt;, state: StateId) -&gt; Fingerprint {
+<a href=#670 id=670 data-nosnippet>670</a>		<span class="kw">let </span>size = |members: <span class="kw-2">&amp;</span>[StateId]| u32::try_from(members.len()).unwrap_or(u32::MAX);
+<a href=#671 id=671 data-nosnippet>671</a>
+<a href=#672 id=672 data-nosnippet>672</a>		<span class="kw">match </span><span class="self">self</span>.shape {
+<a href=#673 id=673 data-nosnippet>673</a>			Shape::All =&gt; Fingerprint {
+<a href=#674 id=674 data-nosnippet>674</a>				group: StateId::new(<span class="number">0</span>),
+<a href=#675 id=675 data-nosnippet>675</a>				size: <span class="number">0</span>,
+<a href=#676 id=676 data-nosnippet>676</a>			},
+<a href=#677 id=677 data-nosnippet>677</a>			Shape::Branch { owner } =&gt; Fingerprint {
+<a href=#678 id=678 data-nosnippet>678</a>				group: StateId::new(<span class="number">0</span>),
+<a href=#679 id=679 data-nosnippet>679</a>				size: stores[owner].tagged(state).branch,
+<a href=#680 id=680 data-nosnippet>680</a>			},
+<a href=#681 id=681 data-nosnippet>681</a>			Shape::Size { owner } =&gt; Fingerprint {
+<a href=#682 id=682 data-nosnippet>682</a>				group: StateId::new(<span class="number">0</span>),
+<a href=#683 id=683 data-nosnippet>683</a>				size: size(stores[owner].set(state)),
+<a href=#684 id=684 data-nosnippet>684</a>			},
+<a href=#685 id=685 data-nosnippet>685</a>			Shape::Pair {
+<a href=#686 id=686 data-nosnippet>686</a>				owner,
+<a href=#687 id=687 data-nosnippet>687</a>				complement,
+<a href=#688 id=688 data-nosnippet>688</a>				rhs,
+<a href=#689 id=689 data-nosnippet>689</a>				..
+<a href=#690 id=690 data-nosnippet>690</a>			} =&gt; {
+<a href=#691 id=691 data-nosnippet>691</a>				<span class="kw">let </span>pair = stores[owner].pair(state);
+<a href=#692 id=692 data-nosnippet>692</a>				<span class="kw">let </span>(group, complement_state) = <span class="kw">if </span>rhs {
+<a href=#693 id=693 data-nosnippet>693</a>					(pair.lhs, pair.rhs)
+<a href=#694 id=694 data-nosnippet>694</a>				} <span class="kw">else </span>{
+<a href=#695 id=695 data-nosnippet>695</a>					(pair.rhs, pair.lhs)
+<a href=#696 id=696 data-nosnippet>696</a>				};
+<a href=#697 id=697 data-nosnippet>697</a>
+<a href=#698 id=698 data-nosnippet>698</a>				Fingerprint {
+<a href=#699 id=699 data-nosnippet>699</a>					group,
+<a href=#700 id=700 data-nosnippet>700</a>					size: size(stores[complement].set(complement_state)),
+<a href=#701 id=701 data-nosnippet>701</a>				}
+<a href=#702 id=702 data-nosnippet>702</a>			}
+<a href=#703 id=703 data-nosnippet>703</a>			Shape::Leftmost { <span class="kw-2">ref </span>spine, .. } =&gt; Fingerprint {
+<a href=#704 id=704 data-nosnippet>704</a>				group: spine
+<a href=#705 id=705 data-nosnippet>705</a>					.iter()
+<a href=#706 id=706 data-nosnippet>706</a>					.fold(state, |state, <span class="kw-2">&amp;</span>node| stores[node].pair(state).lhs),
+<a href=#707 id=707 data-nosnippet>707</a>				size: <span class="number">0</span>,
+<a href=#708 id=708 data-nosnippet>708</a>			},
+<a href=#709 id=709 data-nosnippet>709</a>		}
+<a href=#710 id=710 data-nosnippet>710</a>	}
+<a href=#711 id=711 data-nosnippet>711</a>}
 </code></pre></div></section></main></body></html>
