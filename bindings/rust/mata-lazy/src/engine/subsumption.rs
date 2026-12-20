@@ -653,7 +653,8 @@ impl<'f> Antichain<'f> {
 		}
 
 		if let Some(downward) = simulation.downward(group) {
-			self.below.extend(downward);
+			// One more state than there are groups is enough to choose the groups.
+			self.below.extend(downward.take(self.buckets.len() + 1));
 			if self.below.len() <= self.buckets.len() {
 				return;
 			}

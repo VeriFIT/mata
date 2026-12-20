@@ -5,7 +5,7 @@
 //! tape where a move reads it. A step that pads every tape is a step like any other.
 //!
 //! The root of `acceptance_combinations` is a subset construction, and so is a union of live-deterministic branches
-//! in a formula. Below the root, a region that no move covers reaches no set.
+//! that a product pairs with another union. Below the root, a region that no move covers reaches no set.
 
 use std::borrow::Cow;
 use std::cmp::Reverse;
@@ -19,7 +19,7 @@ use rustc_hash::FxHashMap;
 use super::budget::Limit;
 use super::cube::{Cube, bits};
 use super::exec::Op;
-use super::post::{Post, TapeLabel, Target};
+use super::post::{Post, TapeLabel, Target, parts};
 use super::store::Tagged;
 use super::{Engine, deep};
 use crate::Symbol;
@@ -137,25 +137,11 @@ impl Engine<'_> {
 			return Ok(());
 		}
 
-		let universe = Rc::clone(self.alphabets.universe(node, tape));
-		let mut parts: Vec<Rc<[Symbol]>> = Vec::new();
-		if !universe.is_empty() {
-			parts.push(universe);
-		}
-
-		for active_move in active {
-			let mut next = Vec::with_capacity(parts.len() + 1);
-
-			for part in parts {
-				match active_move.tuple[tape].split(&part) {
-					Some(split) => next.extend([split.covered, split.uncovered]),
-					None => next.push(part),
-				}
-			}
-
-			parts = next;
-		}
-
+		let universe = self.alphabets.universe(node, tape);
+		let parts = parts(
+			universe,
+			active.iter().map(|active_move| &active_move.tuple[tape]),
+		);
 		let mut labels: Vec<TapeLabel> = parts.into_iter().map(TapeLabel::Set).collect();
 		let padding = TapeLabel::Simple(Symbol::EPSILON);
 
@@ -319,6 +305,16 @@ impl Engine<'_> {
 			let branch = group[0].0;
 			if group.iter().any(|(_, member)| member.accepting) {
 				accepting.insert(branch as usize);
+			}
+
+			// One state is minimal already.
+			if let [(_, member)] = group {
+				tagged.push(Tagged {
+					branch,
+					state: member.state,
+				});
+
+				continue;
 			}
 
 			// Within the branch only, as a state below one of another branch still decides its own branch.

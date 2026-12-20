@@ -13,11 +13,12 @@
 //!   `(A ∩ B) ∩ C` becoming the cheapest of the three pairwise shapes;
 //! - a composition chain is re-associated to minimize its estimated intermediate macrostate bounds, without
 //!   changing the order of the relations;
-//! - a union whose branches are all live-deterministic becomes a subset construction, whose sets then hold at most
-//!   one state with moves per branch, so a product above it does not multiply its branches. A node is
-//!   live-deterministic when a word keeps at most one run in it that can go on. Such nodes are the leaves that pass
-//!   `is_live_deterministic`, complements, subset constructions, identities of such nodes, and intersections,
-//!   diagonals and sync products that keep every tape of two such nodes;
+//! - a union whose branches are all live-deterministic, and whose choice of a branch a product above pairs with
+//!   another union's, becomes a subset construction, whose sets then hold at most one state with moves per branch,
+//!   so the product does not multiply their branches. A node is live-deterministic when a word keeps at most one
+//!   run in it that can go on. Such nodes are the leaves that pass `is_live_deterministic`, complements, subset
+//!   constructions, identities of such nodes, and intersections, diagonals and sync products that keep every tape of
+//!   two such nodes;
 //! - a tree of sync products that keep every tape of their operands (natural joins) is flattened from the top, to at
 //!   most 16 operands, and joined again pairwise. Each step joins the two parts that share a tape, where two do, whose
 //!   join reads the fewest tapes, then synchronizes the most, then has the smallest bound.
@@ -91,7 +92,7 @@ pub(crate) enum Op<'f> {
 	Prefixes(ExecId),
 	/// The subset construction over the branches, each state tagged with its branch. The root of
 	/// [`acceptance_combinations`](crate::Formula::acceptance_combinations) is one, and so is a union of
-	/// live-deterministic branches.
+	/// live-deterministic branches that a product multiplies.
 	Subset(Arc<[ExecId]>),
 }
 
@@ -666,14 +667,17 @@ impl<'f> Emitter<'f> {
 		formula: &'f Formula,
 		built: &FxHashMap<Src, ExecId>,
 		decision: &Decision,
+		multiplied: bool,
 	) -> ExecId {
 		match decision {
 			Decision::Alias(src) => built[src],
 			Decision::Leaf(index) => self.leaf(*index, &formula.leaves[*index]),
 			Decision::Complement(src) => self.complement(built[src]),
-			Decision::Boolean(op, a, b, fixed) => self.boolean(*op, built[a], built[b], *fixed),
+			Decision::Boolean(op, a, b, fixed) => {
+				self.boolean(*op, built[a], built[b], *fixed, multiplied)
+			}
 			Decision::IdentityOf(op, lhs, rhs, fixed) => {
-				let inner = self.boolean(*op, built[lhs], built[rhs], *fixed);
+				let inner = self.boolean(*op, built[lhs], built[rhs], *fixed, multiplied);
 
 				self.identity(inner)
 			}
@@ -726,9 +730,17 @@ impl<'f> Emitter<'f> {
 
 	/// `fixed` keeps the order of the operands of an intersection. An automatic one reassociates over an
 	/// intersection on the left, `(A ∩ B) ∩ C` becoming the cheapest of the three pairwise shapes, below.
-	fn boolean(&mut self, op: Boolean, a: ExecId, b: ExecId, fixed: bool) -> ExecId {
+	/// `multiplied` is for a union, see [`union_of`](Emitter::union_of).
+	fn boolean(
+		&mut self,
+		op: Boolean,
+		a: ExecId,
+		b: ExecId,
+		fixed: bool,
+		multiplied: bool,
+	) -> ExecId {
 		match op {
-			Boolean::Union => self.union(a, b),
+			Boolean::Union => self.union(a, b, multiplied),
 			Boolean::Intersection if fixed => self.intersection(a, b, true),
 			Boolean::Intersection => self.associative_intersection(a, b),
 		}
@@ -821,17 +833,20 @@ impl<'f> Emitter<'f> {
 		}
 	}
 
-	fn union(&mut self, a: ExecId, b: ExecId) -> ExecId {
+	fn union(&mut self, a: ExecId, b: ExecId, multiplied: bool) -> ExecId {
 		let mut branches = Vec::new();
 		self.push_branches(a, &mut branches);
 		self.push_branches(b, &mut branches);
 
-		self.union_of(branches)
+		self.union_of(branches, multiplied)
 	}
 
 	/// One union node over `branches`, as a chain of binary unions would copy every macrostate into each union
-	/// above it. Over live-deterministic branches it is a subset construction.
-	fn union_of(&mut self, mut branches: Vec<ExecId>) -> ExecId {
+	/// above it. Over live-deterministic branches that a product multiplies (`multiplied`) it is a subset
+	/// construction, as tagged branches there would meet each branch of the other union. Elsewhere it stays tagged,
+	/// with at most one macrostate per member of each set that the subset construction would reach, whose sets
+	/// can be exponentially many.
+	fn union_of(&mut self, mut branches: Vec<ExecId>, multiplied: bool) -> ExecId {
 		branches.sort_unstable();
 		branches.dedup();
 		if let [only] = branches[..] {
@@ -842,7 +857,7 @@ impl<'f> Emitter<'f> {
 		let depth = costs.clone().map(|cost| cost.depth).max().unwrap_or(0) + 1;
 		let arity = self.nodes[branches[0]].arity;
 
-		if branches.iter().all(|&branch| self.is_deterministic(branch)) {
+		if multiplied && branches.iter().all(|&branch| self.is_deterministic(branch)) {
 			// Up to one macrostate per choice of a state in each branch.
 			let cost = Cost {
 				depth,
@@ -1201,6 +1216,7 @@ fn emit<'f>(
 	let resolve = |src: Src| aliases.get(&src).copied().unwrap_or(src);
 	let roots: Vec<Src> = roots.iter().map(|&root| resolve(plain(root))).collect();
 	let inner_unions = inner_unions(&decisions, &aliases, &roots);
+	let multiplied = multiplied_unions(&decisions);
 	let mut emitter = Emitter::default();
 	let mut built = FxHashMap::default();
 	// The branches of the unions that only one union above uses, which get no node of their own.
@@ -1209,7 +1225,8 @@ fn emit<'f>(
 		let Decision::Boolean(Boolean::Union, a, b, _) = decision else {
 			// The union above an alias of a pending union takes its branches.
 			if !(matches!(decision, Decision::Alias(_)) && inner_unions.contains(&resolve(src))) {
-				let id = emitter.emit_decision(formula, &built, decision);
+				let id =
+					emitter.emit_decision(formula, &built, decision, multiplied.contains(&src));
 				built.insert(src, id);
 			}
 
@@ -1236,7 +1253,7 @@ fn emit<'f>(
 		if inner_unions.contains(&src) {
 			pending.insert(src, branches);
 		} else {
-			built.insert(src, emitter.union_of(branches));
+			built.insert(src, emitter.union_of(branches, multiplied.contains(&src)));
 		}
 	}
 
@@ -1308,6 +1325,74 @@ fn inner_unions(
 		.collect()
 }
 
+/// The source nodes whose initial macrostates a product above pairs with those of a union, through the nodes that
+/// keep their child's initial macrostates. A tagged union among them would pair each of its branches with each
+/// branch of the other union.
+fn multiplied_unions(decisions: &BTreeMap<Src, Decision>) -> FxHashSet<Src> {
+	let is_union = |decision: &Decision| {
+		matches!(
+			decision,
+			Decision::Boolean(Boolean::Union, ..) | Decision::IdentityOf(Boolean::Union, ..)
+		)
+	};
+	if !decisions.values().any(is_union) {
+		return FxHashSet::default();
+	}
+
+	// The nodes whose initial macrostates hold a union's choice of a branch, children first.
+	let mut choosing = FxHashSet::default();
+
+	for (&src, decision) in decisions {
+		// A complement has one initial set of its child's states.
+		let chooses = is_union(decision)
+			|| (!matches!(decision, Decision::Complement(_))
+				&& decision.deps().iter().any(|dep| choosing.contains(dep)));
+
+		if chooses {
+			choosing.insert(src);
+		}
+	}
+
+	// Parents first.
+	let mut multiplied = FxHashSet::default();
+
+	for (&src, decision) in decisions.iter().rev() {
+		let product = match decision {
+			Decision::Leaf(_) | Decision::Complement(_) => continue,
+			Decision::Boolean(op, ..) | Decision::IdentityOf(op, ..) => {
+				matches!(op, Boolean::Intersection)
+			}
+			Decision::Diagonal(..)
+			| Decision::DiagonalSync(..)
+			| Decision::Sync(..)
+			| Decision::CompositionChain(..)
+			| Decision::Join(_) => true,
+			_ => false,
+		};
+
+		let above = multiplied.contains(&src);
+		let mut deps = decision.deps();
+		// An intersection of a node with itself is that node.
+		if matches!(decision, Decision::Boolean(..) | Decision::IdentityOf(..)) {
+			deps.dedup();
+		}
+
+		for (index, &dep) in deps.iter().enumerate() {
+			// The same node twice, as in a composition of a relation with itself, pairs its choices as well.
+			let paired = product
+				&& deps
+					.iter()
+					.enumerate()
+					.any(|(other, src)| other != index && choosing.contains(src));
+			if above || paired {
+				multiplied.insert(dep);
+			}
+		}
+	}
+
+	multiplied
+}
+
 /// Whether `from` reaches each of `nodes[..=from]`, where children come before their parents.
 pub(crate) fn reachable(nodes: &TiVec<ExecId, ExecNode<'_>>, from: ExecId) -> TiVec<ExecId, bool> {
 	let mut reachable = TiVec::from(vec![false; from.index() + 1]);
@@ -1331,7 +1416,7 @@ mod tests {
 	use super::{Choice, Cost, Exec, Op, associate_chain, build};
 	use crate::ids::{ExecId, NodeId};
 	use crate::plan::Annotations;
-	use crate::{Annotation, Automaton, Formula, Options, Order, Plan, Symbol, Tape, Term};
+	use crate::{Annotation, Automaton, Error, Formula, Options, Order, Plan, Symbol, Tape, Term};
 
 	/// The empty word.
 	struct Epsilon;
@@ -1388,22 +1473,10 @@ mod tests {
 		subsets: usize,
 	}
 
-	/// The branches of a chain of unions of `LEAVES` copies of `leaf`, each union under a projection that is
-	/// dropped.
-	fn chain_branches(leaf: &impl Automaton) -> Branches {
-		let mut formula = Formula::new();
-		let mut root = formula.leaf(leaf).expect("a unary leaf");
-
-		for _ in 1..LEAVES {
-			let leaf = formula.leaf(leaf).expect("a unary leaf");
-			let union = formula.union(root, leaf).expect("unary operands");
-			root = formula
-				.project(union, &[0])
-				.expect("tape 0 of a unary term");
-		}
-
+	/// The branches that the union nodes of the DAG of `root` hold, and those that its subset nodes hold.
+	fn branches(formula: &Formula, root: Term) -> Branches {
 		let root = formula.node(root).expect("a term of the formula");
-		let exec = build(&formula, root, &Annotations::default());
+		let exec = build(formula, root, &Annotations::default());
 		let mut branches = Branches::default();
 
 		for node in &exec.nodes {
@@ -1417,19 +1490,85 @@ mod tests {
 		branches
 	}
 
+	/// The branches of a chain of unions of `LEAVES` copies of `leaf`, each union under a projection that is
+	/// dropped, and intersected with a union of two more copies when `multiplied`.
+	fn chain_branches(leaf: &impl Automaton, multiplied: bool) -> Branches {
+		let mut formula = Formula::new();
+		let mut root = formula.leaf(leaf).expect("a unary leaf");
+
+		for _ in 1..LEAVES {
+			let leaf = formula.leaf(leaf).expect("a unary leaf");
+			let union = formula.union(root, leaf).expect("unary operands");
+			root = formula
+				.project(union, &[0])
+				.expect("tape 0 of a unary term");
+		}
+
+		if multiplied {
+			let lhs = formula.leaf(leaf).expect("a unary leaf");
+			let rhs = formula.leaf(leaf).expect("a unary leaf");
+			let other = formula.union(lhs, rhs).expect("unary operands");
+			root = formula.intersection(root, other).expect("unary operands");
+		}
+
+		branches(&formula, root)
+	}
+
+	fn tagged(unions: usize) -> Branches {
+		Branches { unions, subsets: 0 }
+	}
+
+	fn subsets(subsets: usize) -> Branches {
+		Branches { unions: 0, subsets }
+	}
+
 	#[test]
 	fn a_chain_of_unions_through_dropped_projections_holds_each_branch_once() {
-		let nondeterministic = Branches {
-			unions: LEAVES,
-			subsets: 0,
-		};
-		let deterministic = Branches {
-			unions: 0,
-			subsets: LEAVES,
-		};
+		assert_eq!(chain_branches(&TwoStarts, false), tagged(LEAVES));
+		assert_eq!(chain_branches(&TwoStarts, true), tagged(LEAVES + 2));
+		assert_eq!(chain_branches(&Epsilon, false), tagged(LEAVES));
+		assert_eq!(chain_branches(&Epsilon, true), subsets(LEAVES + 2));
+	}
 
-		assert_eq!(chain_branches(&TwoStarts), nondeterministic);
-		assert_eq!(chain_branches(&Epsilon), deterministic);
+	#[test]
+	fn multiplied_subsets() -> Result<(), Error> {
+		let mut formula = Formula::new();
+		let leaves = (0..6)
+			.map(|_| formula.leaf(&Epsilon))
+			.collect::<Result<Vec<Term>, Error>>()?;
+
+		let u = formula.union(leaves[0], leaves[1])?;
+		let v = formula.union(leaves[2], leaves[3])?;
+
+		let lone = formula.intersection(u, leaves[4])?;
+		assert_eq!(branches(&formula, lone), tagged(2));
+
+		// An intersection of a union with itself is that union.
+		let itself = formula.intersection(u, u)?;
+		assert_eq!(branches(&formula, itself), tagged(2));
+
+		let paired = formula.intersection(lone, v)?;
+		assert_eq!(branches(&formula, paired), subsets(4));
+
+		// A complement takes one set of its child's states, so it chooses no branch.
+		let prefixes = formula.prefixes(u)?;
+		let complement = formula.complement(prefixes)?;
+		let apart = formula.intersection(complement, v)?;
+		assert_eq!(branches(&formula, apart), tagged(4));
+
+		// A union in a branch of a multiplied union is multiplied as well.
+		let branch = formula.union(lone, leaves[5])?;
+		let nested = formula.intersection(branch, v)?;
+		assert_eq!(branches(&formula, nested), subsets(6));
+
+		// A composition of a relation with itself pairs its choices as well.
+		let lhs = formula.leaf(&Relation { states: 1 })?;
+		let rhs = formula.leaf(&Relation { states: 1 })?;
+		let relation = formula.union(lhs, rhs)?;
+		let twice = formula.compose(relation, relation)?;
+		assert_eq!(branches(&formula, twice), subsets(2));
+
+		Ok(())
 	}
 
 	struct Relation {

@@ -22,7 +22,7 @@
 //! | complement | a minimized set of child states | no member | symbolic Cartesian regions of the alphabets |
 //! | identity, projection | the child's | the child's | the child's moves, relabelled |
 //! | prefix closure | the child's | it reaches an accepting one (`prefixes`) | the child's moves |
-//! | subset (`combinations`, a union of live-deterministic branches) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
+//! | subset (`combinations`, a union of live-deterministic branches that a product multiplies) | a set of (branch, state), minimized per branch | a member | regions as for a complement, padding one of its own |
 //!
 //! # Successors
 //!
@@ -786,9 +786,9 @@ impl<'f> Engine<'f> {
 			self.stats.explored += 1;
 			let mut moves = post.moves();
 
-			while let Some((labels, target)) = moves.next_move() {
+			while let Some(target) = moves.next_target() {
 				if target.accepting {
-					search.resolve(labels);
+					search.resolve(moves.labels());
 					let witness =
 						self.witness(&search.reached, &search.tuples, state, &search.tuple);
 
@@ -817,8 +817,8 @@ impl<'f> Engine<'f> {
 					Entry::Occupied(_) => continue,
 				}
 
-				// Labels are resolved only for the steps the search keeps.
-				search.resolve(labels);
+				// Labels are decoded and resolved only for the steps the search keeps.
+				search.resolve(moves.labels());
 				search.tuples.extend_from_slice(&search.tuple);
 				self.enqueue(search, target.state, depth + 1);
 				self.stopped()?;
