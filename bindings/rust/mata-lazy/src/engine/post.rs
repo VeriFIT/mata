@@ -12,7 +12,7 @@ use std::slice;
 use std::time::Instant;
 
 use hashbrown::HashTable;
-use rustc_hash::{FxBuildHasher, FxHasher};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHasher};
 
 use super::budget::{Budget, Limit};
 use super::cube::{self, BinaryTapes, Cube, Side, bits, low_bits};
@@ -1737,18 +1737,29 @@ impl Engine<'_> {
 		start: usize,
 		post: &mut Post,
 	) {
-		// The moves covering each letter. A wildcard covers all, so it tells no letters apart and joins every group.
+		// The moves covering each letter. A move that reads the same set as an earlier one tells no letters apart from
+		// it, so it only follows that one in `next`, and the rows take no more room than the moves and their distinct
+		// sets. A wildcard covers all, so it tells no letters apart and joins every group.
 		let mut rows = vec![Vec::new(); universe.len()];
+		let mut last: FxHashMap<&[Symbol], u32> = FxHashMap::default();
+		let mut next: Vec<Option<u32>> = vec![None; active.len()];
 		let mut wildcards = Vec::new();
 
 		for (index, active_move) in active.iter().enumerate() {
+			let index = index_u32(index);
 			let letters = match &active_move.tuple[0] {
 				TapeLabel::Simple(Symbol::ANY) => {
 					wildcards.push(active_move.target);
 					continue;
 				}
 				TapeLabel::Simple(letter) => slice::from_ref(letter),
-				TapeLabel::Set(letters) => letters,
+				TapeLabel::Set(letters) => match last.insert(letters, index) {
+					Some(tail) => {
+						next[tail as usize] = Some(index);
+						continue;
+					}
+					None => letters,
+				},
 			};
 
 			// A letter read twice by one move would split its group.
@@ -1756,7 +1767,7 @@ impl Engine<'_> {
 
 			for letter in letters {
 				if let Ok(position) = universe.binary_search(letter) {
-					rows[position].push(index_u32(index));
+					rows[position].push(index);
 				}
 			}
 		}
@@ -1779,8 +1790,12 @@ impl Engine<'_> {
 			}
 
 			let row = &rows[group[0]];
+			let moves = row
+				.iter()
+				.flat_map(|&first| iter::successors(Some(first), |&index| next[index as usize]));
+
 			targets.clone_from(&wildcards);
-			targets.extend(row.iter().map(|&index| active[index as usize].target));
+			targets.extend(moves.map(|index| active[index as usize].target));
 			let target = self.complement_target(node, targets.iter().copied());
 
 			let label = match group {
@@ -2230,9 +2245,10 @@ mod tests {
 				.filter(|label| label.intersects(&region))
 				.collect();
 
-			let active: Vec<ActiveMove> = labels
-				.iter()
-				.map(|label| {
+			// Moves pick their labels from the pool, so that some read the same letters.
+			let active: Vec<ActiveMove> = (0..rng.random_range(0..=2 * labels.len()))
+				.map(|_| {
+					let label = &labels[rng.random_range(0..labels.len())];
 					let state = StateId::new(rng.random_range(0..leaf.num_states()));
 
 					ActiveMove {
