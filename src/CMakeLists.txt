@@ -34,6 +34,10 @@ add_library (mata::libmata ALIAS libmata)
 add_dependencies (libmata mata-config-cc)
 
 target_compile_features (libmata PUBLIC cxx_std_23)
+# Public assertion macros use __VA_OPT__, which MSVC's legacy preprocessor does not implement.
+if (MSVC)
+	target_compile_options (libmata INTERFACE /Zc:preprocessor)
+endif ()
 
 set_target_properties (libmata PROPERTIES OUTPUT_NAME mata)
 
