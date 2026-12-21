@@ -32,8 +32,8 @@ alias u := update
 alias c := clean
 alias h := help
 
+# 'tests-cpp::check' runs through the root justfile, as a dependency would join ARGS into a single argument.
 # Run the whole test suite: C++ unit tests in debug and release mode, Python and Rust bindings, and notebooks.
-# Through the root justfile, as a dependency would join ARGS into a single argument.
 [default]
 [positional-arguments]
 test *ARGS:
