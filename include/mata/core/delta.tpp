@@ -334,6 +334,7 @@ template <typename P, typename TT>
 		return true;
 	}};
 	switch_to_bitmap();
+	bool bitmap_traversal{false};
 	while (true) {
 		if (bitmap.empty()) {
 			while (!worklist.empty()) {
@@ -355,10 +356,12 @@ template <typename P, typename TT>
 								rebuild_table(2 * visited.size());
 								if (visited.size() > EPSILON_SPARSE_SLOT_LIMIT && switch_to_bitmap()) {
 									worklist.push_back(source);
-									goto bitmap_traversal;
+									bitmap_traversal = true;
+									break;
 								}
 							}
 						}
+						if (bitmap_traversal) { break; }
 					} else {
 						visit_targets(symbol_post_it->nested(), [&](const Target& target) {
 							const State state{delta.state_of(target)};
@@ -371,6 +374,7 @@ template <typename P, typename TT>
 						});
 					}
 				}
+				if (bitmap_traversal) { break; }
 				if constexpr (DeltaBase<P, TT>::key_arity != 1) {
 					if (visited.size() > EPSILON_SPARSE_SLOT_LIMIT && switch_to_bitmap()) {
 						worklist.push_back(source);
@@ -380,7 +384,6 @@ template <typename P, typename TT>
 			}
 			if (bitmap.empty()) { break; }
 		}
-	bitmap_traversal:
 		bool switch_to_sparse{false};
 		while (!worklist.empty() && !switch_to_sparse) {
 			const State source{worklist.back()};
@@ -413,6 +416,7 @@ template <typename P, typename TT>
 		if (!switch_to_sparse) { break; }
 		bitmap.clear();
 		rebuild_table(std::bit_ceil(std::max<size_t>(16, 2 * closure.size())));
+		bitmap_traversal = false;
 	}
 }
 
