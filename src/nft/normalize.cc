@@ -133,17 +133,22 @@ size_t lcp_with_arc(const Prefix& current, const bool token_on_arc, const Symbol
 	return matched;
 }
 
-/// One finite accepting path per state, used as the initial upper bound on every common prefix.
-std::vector<Prefix> initial_prefixes(const Nft& nft, const Graph& graph, const Level tape) {
-	const size_t num_of_states{nft.num_of_states()};
-	const State no_state{Limits::max_state};
-	std::vector<State> witness_target(num_of_states, no_state);
-	std::vector<Symbol> witness_symbol(num_of_states, EPSILON);
+/// One finite accepting path per state, independent of the tape being normalized.
+struct WitnessPaths {
+	std::vector<State> targets{};
+	std::vector<Symbol> symbols{};
 	std::vector<State> order{};
+};
+
+WitnessPaths witness_paths(const Nft& nft, const Graph& graph) {
+	const size_t num_of_states{nft.num_of_states()};
+	WitnessPaths paths{};
+	paths.targets.resize(num_of_states, Limits::max_state);
+	paths.symbols.resize(num_of_states, EPSILON);
 	std::deque<State> worklist{};
 	for (const State state : nft.final) {
-		witness_target[state] = state;
-		order.push_back(state);
+		paths.targets[state] = state;
+		paths.order.push_back(state);
 		worklist.push_back(state);
 	}
 	while (!worklist.empty()) {
@@ -152,32 +157,37 @@ std::vector<Prefix> initial_prefixes(const Nft& nft, const Graph& graph, const L
 		for (const size_t arc_index : graph.arcs_to(target)) {
 			const Transition& arc{graph.arcs[arc_index]};
 			const State source{arc.source};
-			if (witness_target[source] != no_state) { continue; }
-			witness_target[source] = target;
-			witness_symbol[source] = arc.symbol;
-			order.push_back(source);
+			if (paths.targets[source] != Limits::max_state) { continue; }
+			paths.targets[source] = target;
+			paths.symbols[source] = arc.symbol;
+			paths.order.push_back(source);
 			worklist.push_back(source);
 		}
 	}
+	return paths;
+}
 
-	std::vector<Prefix> prefixes(num_of_states);
-	for (const State state : order) {
+/// One finite accepting path per state, used as the initial upper bound on every common prefix.
+std::vector<Prefix> initial_prefixes(const Nft& nft, const WitnessPaths& paths, const Level tape) {
+	std::vector<Prefix> prefixes(nft.num_of_states());
+	for (const State state : paths.order) {
 		if (nft.final[state]) { continue; }
-		MATA_ASSERT(witness_target[state] != no_state);
-		const Prefix& suffix{prefixes[witness_target[state]]};
-		prefixes[state] = nft.levels[state] == tape && witness_symbol[state] != EPSILON
-							  ? append_token(witness_symbol[state], suffix)
+		MATA_ASSERT(paths.targets[state] != Limits::max_state);
+		const Prefix& suffix{prefixes[paths.targets[state]]};
+		prefixes[state] = nft.levels[state] == tape && paths.symbols[state] != EPSILON
+							  ? append_token(paths.symbols[state], suffix)
 							  : suffix;
 	}
 	return prefixes;
 }
 
-std::vector<Prefix> common_prefixes(const Nft& nft, const Graph& graph, const Level tape) {
-	std::vector<Prefix> prefixes{initial_prefixes(nft, graph, tape)};
+std::vector<Prefix> common_prefixes(const Nft& nft, const Graph& graph, const WitnessPaths& paths, const Level tape) {
+	std::vector<Prefix> prefixes{initial_prefixes(nft, paths, tape)};
 	std::deque<State> worklist{};
 	BoolVector queued(nft.num_of_states(), false);
+	// A zero length cannot shrink; only states that can still lose tokens need refinement.
 	for (State state{0}; state < nft.num_of_states(); ++state) {
-		if (!nft.final[state]) {
+		if (!nft.final[state] && prefixes[state].length != 0) {
 			worklist.push_back(state);
 			queued[state] = true;
 		}
@@ -200,7 +210,7 @@ std::vector<Prefix> common_prefixes(const Nft& nft, const Graph& graph, const Le
 		current.length = refined;
 		for (const size_t arc_index : graph.arcs_to(source)) {
 			const State predecessor{graph.arcs[arc_index].source};
-			if (!nft.final[predecessor] && !queued[predecessor]) {
+			if (!nft.final[predecessor] && prefixes[predecessor].length != 0 && !queued[predecessor]) {
 				queued[predecessor] = true;
 				worklist.push_back(predecessor);
 			}
@@ -214,10 +224,13 @@ std::vector<size_t>
 	maximal_shifts(const Nft& nft, const Graph& graph, const Level tape, const std::vector<Prefix>& prefixes) {
 	std::vector<size_t> shifts(nft.num_of_states());
 	std::deque<State> worklist{};
-	BoolVector queued(nft.num_of_states(), true);
+	BoolVector queued(nft.num_of_states(), false);
 	for (State state{0}; state < nft.num_of_states(); ++state) {
 		shifts[state] = nft.initial[state] || nft.final[state] ? 0 : prefixes[state].length;
-		worklist.push_back(state);
+		if (shifts[state] != 0) {
+			worklist.push_back(state);
+			queued[state] = true;
+		}
 	}
 	const auto relax = [&](const State state, std::vector<size_t>& values) {
 		if (nft.initial[state] || nft.final[state]) { return false; }
@@ -248,14 +261,14 @@ std::vector<size_t>
 		if (!relax(state, shifts)) { continue; }
 		for (const size_t arc_index : graph.arcs_to(state)) {
 			const State predecessor{graph.arcs[arc_index].source};
-			if (!queued[predecessor]) {
+			if (shifts[predecessor] != 0 && !queued[predecessor]) {
 				queued[predecessor] = true;
 				worklist.push_back(predecessor);
 			}
 		}
 		for (const SymbolPost& post : nft.delta[state]) {
 			for (const State target : post.targets) {
-				if (!queued[target]) {
+				if (shifts[target] != 0 && !queued[target]) {
 					queued[target] = true;
 					worklist.push_back(target);
 				}
@@ -300,21 +313,33 @@ void rebuild_post(Nft& nft, const State source, std::vector<Transition>& moves) 
 	nft.delta.mutable_state_post(source) = std::move(post);
 }
 
-void push_tape(Nft& result, const Nft& original, const Graph& graph, const Level tape) {
-	const std::vector<Prefix> prefixes{common_prefixes(original, graph, tape)};
+void push_tape(Nft& result, const Nft& original, const Graph& graph, const WitnessPaths& paths, const Level tape) {
+	const std::vector<Prefix> prefixes{common_prefixes(original, graph, paths, tape)};
+	if (std::ranges::all_of(prefixes, [](const Prefix& prefix) { return prefix.length == 0; })) {
+		// Every shift is zero, so every symbol already has its rewritten value.
+		return;
+	}
 	const std::vector<size_t> shifts{maximal_shifts(original, graph, tape, prefixes)};
+	if (std::ranges::all_of(shifts, [](const size_t shift) { return shift == 0; })) { return; }
 	std::vector<Transition> moves{};
 	for (State source{0}; source < result.delta.num_of_states(); ++source) {
+		if (result.levels[source] != tape) { continue; }
+		const StatePost& source_post{result.delta[source]};
+		if (source_post.empty()) { continue; }
+		// StatePost is sorted by symbol and each target set is sorted and duplicate-free. The first arc whose symbol
+		// changes is therefore also where the canonical output can diverge; arcs before it remain a prefix.
+		const auto first_changed{std::ranges::find_if(source_post, [&](const SymbolPost& post) {
+			return std::ranges::any_of(post.targets, [&](const State target) {
+				return rewritten_symbol(post.symbol, prefixes[target], shifts[source], shifts[target]) != post.symbol;
+			});
+		})};
+		if (first_changed == source_post.end()) { continue; }
 		moves.clear();
-		for (const SymbolPost& post : result.delta[source]) {
+		for (const SymbolPost& post : source_post) {
 			for (const State target : post.targets) {
-				Symbol symbol{post.symbol};
-				if (result.levels[source] == tape) {
-					symbol = rewritten_symbol(symbol, prefixes[target], shifts[source], shifts[target]);
-				} else {
-					MATA_ASSERT(shifts[source] == shifts[target]);
-				}
-				moves.emplace_back(source, symbol, target);
+				moves.emplace_back(
+					source, rewritten_symbol(post.symbol, prefixes[target], shifts[source], shifts[target]), target
+				);
 			}
 		}
 		rebuild_post(result, source, moves);
@@ -426,7 +451,10 @@ Nft mata::nft::normalize_prefixes(
 	original.trim();
 	Nft result{original};
 	const Graph graph{make_graph(original)};
-	for (Level tape{0}; tape < original.levels.num_of_levels; ++tape) { push_tape(result, original, graph, tape); }
+	const WitnessPaths paths{witness_paths(original, graph)};
+	for (Level tape{0}; tape < original.levels.num_of_levels; ++tape) {
+		push_tape(result, original, graph, paths, tape);
+	}
 	sort_marker_corridors(result, epsilon_markers);
 	result.remove_epsilon();
 	result.trim();
