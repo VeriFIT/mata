@@ -50,11 +50,15 @@ class RuleIndex {
 		constexpr size_t min_indexed_rules{16};
 		if (rules.size() < min_indexed_rules) { return; }
 		const RuleKey first_key{rules.front().symbol, rules.front().children.size()};
-		if (std::all_of(rules.begin(), rules.end(), [&first_key](const Transition& rule) {
-				return first_key == RuleKey{rule.symbol, rule.children.size()};
-			})) {
-			return;
+		bool uniform{true};
+		for (size_t sample{1}; sample < min_indexed_rules; ++sample) {
+			const Transition& rule{rules[sample * rules.size() / min_indexed_rules]};
+			if (first_key != RuleKey{rule.symbol, rule.children.size()}) {
+				uniform = false;
+				break;
+			}
 		}
+		if (uniform) { return; }
 
 		sorted_rules_.reserve(rules.size());
 		for (const Transition& rule : rules) { sorted_rules_.push_back(&rule); }
