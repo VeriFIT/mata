@@ -1680,6 +1680,30 @@ TEST_CASE("mata::nft::is_universal() over long jumps") {
 	}
 }
 
+TEST_CASE("mata::nft::is_universal() bounds level indexes and queued history") {
+	const EnumAlphabet alphabet{'a'};
+	const ParameterMap params{{"algorithm", "antichains"}};
+
+	SECTION("only reached levels allocate antichains") {
+		Nft aut{Nft::with_levels(100'000, 1, {0}, {0})};
+		aut.delta.add(0, 'a', 0);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+
+	SECTION("completed suffixes leave the pending index") {
+		constexpr State last{63};
+		Nft aut{Nft::with_levels(1, last + 1)};
+		for (State state{0}; state <= last; ++state) {
+			aut.initial.insert(state);
+			aut.final.insert(state);
+			if (state < last) { aut.delta.add(state, 'a', state + 1); }
+		}
+		aut.delta.add(last, 'a', last);
+		aut.delta.add(last, DONT_CARE, last);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+}
+
 TEST_CASE("mata::nft::is_included()") { // {{{
 	Nft smaller(10);
 	Nft bigger(16);

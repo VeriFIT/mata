@@ -67,15 +67,25 @@ class UniversalAntichain {
 		return true;
 	}
 
-	template <class Remove> void prune(const StateSet& succ, Remove remove) const {
+	template <class Remove> void prune(const StateSet& succ, Remove remove) {
 		const uint64_t succ_signature{signature(succ)};
 		DenseQuery query{};
-		for (const Entry& entry : entries_) {
+		const size_t old_size{entries_.size()};
+		std::erase_if(entries_, [&](const Entry& entry) {
 			if (entry.states.size() > succ.size() && (succ_signature & ~entry.signature) == 0 &&
 				is_subset<false>(succ, entry.states, entry, query)) {
 				remove(entry.states);
+				return true;
 			}
-		}
+			return false;
+		});
+		if (entries_.size() != old_size) { ++generation_; }
+	}
+
+	void untrack(const StateSet& states) {
+		const size_t old_size{entries_.size()};
+		std::erase_if(entries_, [&](const Entry& entry) { return entry.states == states; });
+		if (entries_.size() != old_size) { ++generation_; }
 	}
 
 	/// Add a macrostate to the pruning index without discarding entries needed to prune the worklist later.
@@ -162,8 +172,8 @@ bool is_universal_jumps(const Nft& nft, const OrdVector<Symbol>& symbols, Run* c
 	internal::JumpSubsets subsets{nft, symbols};
 	const Node initial{0, StateSet{nft.initial}};
 	std::list<Node> worklist{initial};
-	std::vector<UniversalAntichain> processed(num_of_levels);
-	std::vector<UniversalAntichain> pending(num_of_levels);
+	std::map<Level, UniversalAntichain> processed{};
+	std::map<Level, UniversalAntichain> pending{};
 	processed[0].insert(initial.second);
 	pending[0].track(initial.second);
 	// 'paths[n] == {m, w}' denotes that the node 'n' was reached from the node 'm' over the word 'w',
@@ -175,6 +185,7 @@ bool is_universal_jumps(const Nft& nft, const OrdVector<Symbol>& symbols, Run* c
 		const Node node{std::move(worklist.back())};
 		worklist.pop_back();
 		const auto& [level, places]{node};
+		pending[level].untrack(places);
 
 		steps.clear();
 		const Level event_level{subsets.next_event_level(places, level)};
