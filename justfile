@@ -1,8 +1,8 @@
 #!/usr/bin/env -S just --justfile
 
 # Root justfile of the Mata library. Every subdirectory owns its recipes in '<dir>/<dir>.just' and is
-# imported here as a submodule. Run a module recipe as 'just tests run release', a module default
-# recipe as 'just docs', and list the recipes of a single module as 'just --list tests'.
+# imported here as a submodule. Run a module recipe as 'just tests-cpp run release', a module default
+# recipe as 'just docs', and list the recipes of a single module as 'just --list tests-cpp'.
 
 import 'just/common.just'
 
