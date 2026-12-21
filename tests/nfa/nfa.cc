@@ -4800,7 +4800,7 @@ TEST_CASE("mata::nfa::reduce_size_by_simulation()") {
 
 	SECTION("dense class targets preserve the exact quotient and renaming") {
 		constexpr State padding{80};
-		for (const size_t fanout : {31, 32, 33, 65, 128}) {
+		for (const State fanout : {State{31}, State{32}, State{33}, State{65}, State{128}}) {
 			Nfa nfa{padding + fanout + 2};
 			for (State q{0}; q < padding; ++q) { nfa.delta.add(q, 1'000 + q, q); }
 			for (State q{padding}; q < padding + fanout; ++q) {
