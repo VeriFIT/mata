@@ -20,7 +20,7 @@ build MODE=BUILD_MODE:
 		echo "Build mode '{{ MODE }}' builds only the library and disables the examples. Use '{{ trim_end_match(MODE, "-lib") }}' instead." >&2
 		exit 1
 	fi
-	make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
 
 # Build and run a single C++ example, 'example01-simple' by default.
 run EXAMPLE="example01-simple" MODE=BUILD_MODE: (build MODE)
