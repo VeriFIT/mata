@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <numeric>
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
@@ -547,6 +548,52 @@ TEST_CASE("mata::posts::PostEntry - structured bindings at arity 1") {
 		std::vector<std::pair<Symbol, StateSet>> seen{};
 		for (const auto& [symbol, targets] : delta.state_post(0)) { seen.emplace_back(symbol, targets); }
 		CHECK(seen == std::vector<std::pair<Symbol, StateSet>>{{1, StateSet{5}}, {2, StateSet{6}}});
+	}
+}
+
+TEST_CASE("mata::posts::DeltaBase::epsilon_closure - generic arities across the dense switch") {
+	const auto make_chain{[](auto& delta) {
+		for (State state{0}; state < 9'000; ++state) {
+			if constexpr (std::remove_cvref_t<decltype(delta)>::key_arity == 1) {
+				delta.add(state, EPSILON, state + 1);
+			} else if constexpr (std::remove_cvref_t<decltype(delta)>::key_arity == 2) {
+				delta.add(state, EPSILON, 71, StateSet{state + 1});
+			} else {
+				delta.add(state, EPSILON, 71, 72, StateSet{state + 1});
+			}
+		}
+	}};
+	const auto check{[](auto& delta) {
+		PostWorkspace workspace{};
+		std::vector<State> expected(9'001);
+		std::iota(expected.begin(), expected.end(), 0);
+		CHECK(delta.epsilon_closure({0}, {}, workspace) == expected);
+		CHECK(delta.epsilon_closure({0}, {EPSILON - 1}, workspace) == std::vector<State>{0});
+		CHECK(delta.epsilon_closure({0}, {EPSILON, EPSILON - 1, EPSILON}, workspace) == expected);
+	}};
+
+	SECTION("one key") {
+		D1 delta{};
+		make_chain(delta);
+		check(delta);
+	}
+
+	SECTION("two keys, multiple epsilons, and a late out-of-domain target") {
+		D2 delta{};
+		make_chain(delta);
+		delta.add(0, EPSILON - 1, 71, StateSet{8'999});
+		delta.mutable_state_post(8'999).find(EPSILON)->nested().find(71)->insert(100'000);
+		PostWorkspace workspace{};
+		std::vector<State> expected(9'001);
+		std::iota(expected.begin(), expected.end(), 0);
+		expected.push_back(100'000);
+		CHECK(delta.epsilon_closure({0}, {EPSILON, EPSILON - 1, EPSILON}, workspace) == expected);
+	}
+
+	SECTION("three keys") {
+		D3 delta{};
+		make_chain(delta);
+		check(delta);
 	}
 }
 

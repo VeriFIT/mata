@@ -289,12 +289,20 @@ template <typename State> size_t slot_of(const std::vector<State>& table, const 
 	return slot;
 }
 
+// Keep initialization and resizing out of the small-closure traversal's instruction footprint.
+template <typename State>
+[[gnu::noinline]] void
+	rebuild_visited(std::vector<State>& visited, const size_t num_of_slots, const std::vector<State>& closure) {
+	visited.assign(num_of_slots, NO_STATE<State>);
+	for (const State state : closure) { visited[slot_of(visited, state)] = state; }
+}
+
 constexpr size_t EPSILON_BITMAP_MAX_WORDS{1'024};
 constexpr size_t EPSILON_SPARSE_SLOT_LIMIT{16 * EPSILON_BITMAP_MAX_WORDS};
 
 /// Resume a sparse closure whose table reached the switch threshold, using bounded-bitmap membership when possible.
 template <typename P, typename TT>
-void close_over_epsilons_adaptive(
+[[gnu::noinline]] void close_over_epsilons_adaptive(
 	const DeltaBase<P, TT>& delta,
 	const std::span<const typename DeltaBase<P, TT>::template Key<0>> epsilons,
 	std::vector<typename DeltaBase<P, TT>::State>& closure,
@@ -304,14 +312,9 @@ void close_over_epsilons_adaptive(
 	using Key = typename DeltaBase<P, TT>::template Key<0>;
 	using Target = typename DeltaBase<P, TT>::Target;
 	using Word = uint64_t;
-	// A 16K-state closure needs 256 words (2 KiB), versus a 128 KiB state-typed hash table.
-	//  Sparse closures below 512 states retain the 16-slot table and no bitmap allocation.
 	std::vector<State>& visited{workspace.visited};
 	std::vector<State>& worklist{workspace.worklist};
-	const auto rebuild_visited{[&](const size_t num_of_slots) {
-		visited.assign(num_of_slots, NO_STATE<State>);
-		for (const State state : closure) { visited[slot_of(visited, state)] = state; }
-	}};
+	const auto rebuild_table{[&](const size_t num_of_slots) { rebuild_visited(visited, num_of_slots, closure); }};
 	const std::span<const Key> effective_epsilons{epsilons};
 	std::vector<Word> bitmap{};
 	bool bitmap_allowed{true};
@@ -349,7 +352,7 @@ void close_over_epsilons_adaptive(
 							closure.push_back(state);
 							worklist.push_back(state);
 							if (2 * closure.size() > visited.size()) {
-								rebuild_visited(2 * visited.size());
+								rebuild_table(2 * visited.size());
 								if (visited.size() > EPSILON_SPARSE_SLOT_LIMIT && switch_to_bitmap()) {
 									worklist.push_back(source);
 									goto bitmap_traversal;
@@ -364,7 +367,7 @@ void close_over_epsilons_adaptive(
 							visited[slot] = state;
 							closure.push_back(state);
 							worklist.push_back(state);
-							if (2 * closure.size() > visited.size()) { rebuild_visited(2 * visited.size()); }
+							if (2 * closure.size() > visited.size()) { rebuild_table(2 * visited.size()); }
 						});
 					}
 				}
@@ -409,7 +412,7 @@ void close_over_epsilons_adaptive(
 		}
 		if (!switch_to_sparse) { break; }
 		bitmap.clear();
-		rebuild_visited(std::bit_ceil(std::max<size_t>(16, 2 * closure.size())));
+		rebuild_table(std::bit_ceil(std::max<size_t>(16, 2 * closure.size())));
 	}
 }
 
@@ -430,11 +433,8 @@ void close_over_epsilons(
 	using Target = typename DeltaBase<P, TT>::Target;
 	std::vector<State>& visited{workspace.visited};
 	std::vector<State>& worklist{workspace.worklist};
-	const auto rebuild_visited{[&](const size_t num_of_slots) {
-		visited.assign(num_of_slots, NO_STATE<State>);
-		for (const State state : closure) { visited[slot_of(visited, state)] = state; }
-	}};
-	rebuild_visited(std::bit_ceil(std::max<size_t>(16, 2 * closure.size())));
+	const auto rebuild_table{[&](const size_t num_of_slots) { rebuild_visited(visited, num_of_slots, closure); }};
+	rebuild_table(std::bit_ceil(std::max<size_t>(16, 2 * closure.size())));
 	worklist.assign(closure.begin(), closure.end());
 	// An empty @p epsilons means the relation's own smallest epsilon, as at the default argument of
 	//  @c epsilon_symbol_posts().
@@ -462,7 +462,7 @@ void close_over_epsilons(
 							worklist.push_back(source);
 							throw LargeEpsilonClosure{};
 						}
-						rebuild_visited(2 * visited.size());
+						rebuild_table(2 * visited.size());
 					}
 				});
 			}
