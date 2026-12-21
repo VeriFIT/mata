@@ -478,6 +478,27 @@ TEST_CASE("mata::nfa::is_intersection_empty()") {
 		CHECK(is_intersection_empty(lhs, rhs));
 	}
 
+	SECTION("an out-of-domain rhs pair cannot alias an accepting bitmap pair") {
+		for (const State width : {State{4}, State{8}}) {
+			DYNAMIC_SECTION("initial branching width " << width) {
+				lhs = Nfa{10, {0}, {9}};
+				rhs = Nfa{8, {0}, {0}};
+				for (State target{0}; target < width; ++target) {
+					lhs.delta.add(0, 'a', target);
+					rhs.delta.add(0, 'a', target);
+				}
+				lhs.delta.add(width - 1, 'b', 8);
+				lhs.delta.add(width - 1, 'b', 9);
+				rhs.delta.add(width - 1, 'b', 0);
+				// (8, 8) aliases (9, 0) in the row-major bitmap; (9, 0) is reachable and accepting.
+				rhs.delta.add(width - 1, 'b', 8);
+				Run witness{};
+				CHECK(!is_intersection_empty(lhs, rhs, &witness));
+				CHECK(witness.word == mata::Word{'a', 'b'});
+			}
+		}
+	}
+
 	SECTION("agreement with the materialized product on branching automata") {
 		FILL_WITH_AUT_A(lhs);
 		FILL_WITH_AUT_B(rhs);
