@@ -334,6 +334,7 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphab
 				return false;
 			}
 
+			antichain.prune(succ, [&](const StateSet& states) { worklist.remove(states); });
 			if (!antichain.insert(succ)) { continue; }
 			worklist.push_back(succ);
 
