@@ -106,20 +106,19 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 	const size_t num_of_states = aut.num_of_states();
 
 	// map each state q of aut to the state of the reduced automaton representing the simulation class of q
+	constexpr State no_state{std::numeric_limits<State>::max()};
+	std::vector<State> reduced(num_of_states, no_state);
 	for (State q = 0; q < num_of_states; ++q) {
-		if (const auto q_repr_state{static_cast<State>(quot_proj[q])}; !state_renaming.contains(q_repr_state)) {
-			// we need to map q's class to a new state in reducedAut
+		const State q_repr_state{static_cast<State>(quot_proj[q])};
+		if (reduced[q_repr_state] == no_state) {
 			MATA_ASSERT(aut.levels[q] == aut.levels[q_repr_state]);
-			const State q_class = result.add_state_with_level(aut.levels[q_repr_state]);
-			state_renaming[q_repr_state] = q_class;
-			state_renaming[q] = q_class;
-		} else {
-			state_renaming[q] = state_renaming[q_repr_state];
+			reduced[q_repr_state] = result.add_state_with_level(aut.levels[q_repr_state]);
 		}
+		reduced[q] = reduced[q_repr_state];
 	}
 
 	for (State q = 0; q < num_of_states; ++q) {
-		const State q_class_state = state_renaming.at(q);
+		const State q_class_state = reduced[q];
 
 		if (aut.initial[q]) { // if a symmetric class contains initial state, then the whole class should be initial
 			result.initial.insert(q_class_state);
@@ -132,6 +131,12 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 			StatePost& q_class_post{result.delta.mutable_state_post(q_class_state)};
 			q_class_post.reserve(q_post.size());
 			for (const auto& q_trans : q_post) {
+				if (q_trans.targets.size() == 1) {
+					q_class_post.push_back(
+						SymbolPost{q_trans.symbol, SmallStateSet{reduced[quot_proj[q_trans.targets.front()]]}}
+					);
+					continue;
+				}
 				// Small sets, as the targets they come from: singletons stay inline and the result moves into the post.
 				const SmallStateSet representatives_of_states_to = [&] {
 					SmallStateSet state_set;
@@ -142,17 +147,21 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 				// get the class states of those representatives that are not simulated by another representative in
 				// representatives_of_states_to
 				SmallStateSet representatives_class_states;
-				for (const State s : representatives_of_states_to) {
-					bool is_state_important = true; // if true, we need to keep the transition from q to s
-					for (const State p : representatives_of_states_to) {
-						if (s != p && sim_relation.get(s, p)) { // if p (different from s) simulates s
-							is_state_important = false;
-							// as p simulates s, the transition from q to s is not important to keep, as it is subsumed
-							// in transition from q to p
-							break;
+				if (representatives_of_states_to.size() == 1) {
+					representatives_class_states.insert(reduced[representatives_of_states_to.front()]);
+				} else {
+					for (const State s : representatives_of_states_to) {
+						bool is_state_important = true; // if true, we need to keep the transition from q to s
+						for (const State p : representatives_of_states_to) {
+							if (s != p && sim_relation.get(s, p)) { // if p (different from s) simulates s
+								is_state_important = false;
+								// as p simulates s, the transition from q to s is not important to keep, as it is
+								// subsumed in transition from q to p
+								break;
+							}
 						}
+						if (is_state_important) { representatives_class_states.insert(reduced[s]); }
 					}
-					if (is_state_important) { representatives_class_states.insert(state_renaming.at(s)); }
 				}
 
 				// q_trans.symbol is larger than the symbols added so far, as the state post of q is ordered.
@@ -166,6 +175,9 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 		}
 	}
 
+	state_renaming.clear();
+	state_renaming.reserve(num_of_states);
+	for (State q = 0; q < num_of_states; ++q) { state_renaming.emplace(q, reduced[q]); }
 	return result;
 }
 
