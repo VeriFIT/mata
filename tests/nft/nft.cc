@@ -1702,6 +1702,18 @@ TEST_CASE("mata::nft::is_universal() bounds level indexes and queued history") {
 		aut.delta.add(last, DONT_CARE, last);
 		CHECK(aut.is_universal(alphabet, params));
 	}
+
+	SECTION("non-jump completed suffixes leave the worklist") {
+		constexpr State last{63};
+		Nft aut{Nft::with_levels(1, last + 1)};
+		for (State state{0}; state <= last; ++state) {
+			aut.initial.insert(state);
+			aut.final.insert(state);
+			if (state < last) { aut.delta.add(state, 'a', state + 1); }
+		}
+		aut.delta.add(last, 'a', last);
+		CHECK(aut.is_universal(alphabet, params));
+	}
 }
 
 TEST_CASE("mata::nft::is_included()") { // {{{
@@ -3720,9 +3732,9 @@ TEST_CASE("mata::nft::reduce_size_by_simulation()") {
 	}
 
 	SECTION("mapped targets deduplicate exactly at the bitmap boundaries") {
-		for (const size_t padding : {0, 60, 61, 64, 65, 2'100}) {
+		for (const State padding : {State{0}, State{60}, State{61}, State{64}, State{65}, State{2'100}}) {
 			CAPTURE(padding);
-			for (const size_t fanout : {31, 32, 33, 64, 65, 128}) {
+			for (const State fanout : {State{31}, State{32}, State{33}, State{64}, State{65}, State{128}}) {
 				CAPTURE(fanout);
 				Nft nft{Nft::with_levels(1, padding + fanout + 1)};
 				for (State q{0}; q < padding; ++q) {
