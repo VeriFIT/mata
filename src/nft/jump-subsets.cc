@@ -178,8 +178,8 @@ void internal::JumpSubsets::group_many_letter_moves() {
 	}
 	const size_t first_word{min / WORD_BITS};
 	const size_t num_of_words{max / WORD_BITS - first_word + 1};
-	const size_t num_of_bitmap_words{used_letters_.size() * num_of_words};
-	if (num_of_bitmap_words > MAX_WORDS_PER_TARGET * letter_moves_.size()) {
+	const size_t max_words_per_letter{MAX_WORDS_PER_TARGET * letter_moves_.size() / used_letters_.size()};
+	if (num_of_words > max_words_per_letter) {
 		// The ranks order as their labels do.
 		std::ranges::sort(letter_moves_);
 		letter_moves_.erase(std::ranges::unique(letter_moves_).begin(), letter_moves_.end());
@@ -187,6 +187,7 @@ void internal::JumpSubsets::group_many_letter_moves() {
 		for (const uint32_t letter : used_letters_) { letter_rows_[letter] = 0; }
 		return;
 	}
+	const size_t num_of_bitmap_words{used_letters_.size() * num_of_words};
 	if (bits_.size() < num_of_bitmap_words) { bits_.resize(num_of_bitmap_words); }
 	for (const auto& [letter, target] : letter_moves_) {
 		bits_[(letter_rows_[letter] - 1) * num_of_words + target / WORD_BITS - first_word] |= uint64_t{1}

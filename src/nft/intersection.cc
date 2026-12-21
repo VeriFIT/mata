@@ -205,9 +205,10 @@ static Nft product_impl(
 		if (product_targets.size() == bitmap_min_targets && pending_symbol.has_value() &&
 			product_target_bitmap.empty()) {
 			utils::sort_and_rmdupl(product_targets);
-			const size_t bitmap_words{
-				std::min<size_t>(bitmap_state_limit, std::max<size_t>(product.num_of_states(), 64)) / 64
+			const size_t bounded_states{
+				std::min<size_t>(bitmap_state_limit, std::max<size_t>(product.num_of_states(), 64))
 			};
+			const size_t bitmap_words{(bounded_states + 63) / 64};
 			product_target_bitmap.resize(bitmap_words, 0);
 			for (const State target : product_targets) {
 				if (target < bitmap_state_limit) {
