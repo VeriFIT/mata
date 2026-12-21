@@ -283,7 +283,11 @@ bool is_intersection_empty(const Nfa& lhs, const Nfa& rhs, Run* const witness, c
 
 	std::unordered_set<StatePair, utils::PairHash<State, State>> visited{};
 	std::vector<uint64_t> visited_bitmap{};
+	size_t bitmap_lhs_num_of_states{};
 	size_t bitmap_rhs_num_of_states{};
+	const auto in_bitmap_domain = [&](const StatePair& pair) {
+		return pair.first < bitmap_lhs_num_of_states && pair.second < bitmap_rhs_num_of_states;
+	};
 	// Predecessor (source pair, symbol) for every non-initial visited pair; allocated only when a witness is
 	//  requested.
 	std::unordered_map<StatePair, std::pair<StatePair, Symbol>, utils::PairHash<State, State>> predecessor{};
@@ -299,17 +303,21 @@ bool is_intersection_empty(const Nfa& lhs, const Nfa& rhs, Run* const witness, c
 			is_new = visited.insert(pair).second;
 			if (is_new && visited.size() == 64) {
 				constexpr size_t max_bitmap_words{8'192};
+				bitmap_lhs_num_of_states = lhs.num_of_states();
 				bitmap_rhs_num_of_states = rhs.num_of_states();
 				if (bitmap_rhs_num_of_states != 0 &&
-					lhs.num_of_states() <= max_bitmap_words * 64 / bitmap_rhs_num_of_states) {
-					const size_t num_of_pairs{lhs.num_of_states() * bitmap_rhs_num_of_states};
+					bitmap_lhs_num_of_states <= max_bitmap_words * 64 / bitmap_rhs_num_of_states) {
+					const size_t num_of_pairs{bitmap_lhs_num_of_states * bitmap_rhs_num_of_states};
 					visited_bitmap.assign((num_of_pairs + 63) / 64, 0);
 					for (const StatePair& visited_pair : visited) {
+						if (!in_bitmap_domain(visited_pair)) { continue; }
 						const size_t index{visited_pair.first * bitmap_rhs_num_of_states + visited_pair.second};
 						visited_bitmap[index / 64] |= uint64_t{1} << (index % 64);
 					}
 				}
 			}
+		} else if (!in_bitmap_domain(pair)) {
+			is_new = visited.insert(pair).second;
 		} else {
 			const size_t index{pair.first * bitmap_rhs_num_of_states + pair.second};
 			uint64_t& word{visited_bitmap[index / 64]};

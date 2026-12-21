@@ -15,6 +15,7 @@
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -1492,14 +1493,19 @@ bool Nft::is_complete(const OrdVector<Symbol>& symbols) const {
 	constexpr size_t max_bitmap_states{1U << 14};
 	if (states <= max_bitmap_states) {
 		std::vector<bool> visited(states);
-		std::vector<State> worklist(initial.begin(), initial.end());
-		for (const State state : worklist) { visited[state] = true; }
+		std::unordered_set<State> visited_out_of_domain{};
+		std::vector<State> worklist{};
 		const auto discover = [&](const State state) {
+			if (state >= states) {
+				if (visited_out_of_domain.insert(state).second) { worklist.push_back(state); }
+				return;
+			}
 			if (!visited[state]) {
 				visited[state] = true;
 				worklist.push_back(state);
 			}
 		};
+		for (const State state : initial) { discover(state); }
 		// Breadth-first order is observable: the first offending state may return false or throw.
 		for (size_t next{0}; next < worklist.size(); ++next) {
 			if (!visit(worklist[next], discover)) { return false; }

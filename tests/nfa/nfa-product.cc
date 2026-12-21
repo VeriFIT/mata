@@ -460,6 +460,24 @@ TEST_CASE("mata::nfa::is_intersection_empty()") {
 		CHECK(witness.word == mata::Word{'a'});
 	}
 
+	SECTION("targets beyond the delta size use the sparse visitation fallback") {
+		lhs = Nfa{9, {0}, {}};
+		rhs = Nfa{9, {0}, {}};
+		lhs.delta.mutable_state_post(0).insert(SymbolPost{'a', StateSet{0, 1, 2, 3, 4, 5, 6, 7, 8, 15}});
+		for (State target{0}; target < 9; ++target) { rhs.delta.add(0, 'a', target); }
+		CHECK(is_intersection_empty(lhs, rhs));
+	}
+
+	SECTION("out-of-domain pairs are present during bitmap promotion") {
+		lhs = Nfa{4, {0}, {}};
+		rhs = Nfa{4, {0}, {0}};
+		StateSet targets{};
+		for (State target{0}; target < 16; ++target) { targets.insert(target); }
+		lhs.delta.mutable_state_post(0).insert(SymbolPost{'a', std::move(targets)});
+		for (State target{0}; target < 4; ++target) { rhs.delta.add(0, 'a', target); }
+		CHECK(is_intersection_empty(lhs, rhs));
+	}
+
 	SECTION("agreement with the materialized product on branching automata") {
 		FILL_WITH_AUT_A(lhs);
 		FILL_WITH_AUT_B(rhs);

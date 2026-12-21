@@ -3162,6 +3162,22 @@ TEST_CASE("mata::nft::Nft::is_complete() with DONT_CARE") {
 	}
 }
 
+TEST_CASE("mata::nft::Nft::is_complete() with states beyond the delta size") {
+	const OrdVector<Symbol> alphabet{'a'};
+	Nft aut{Nft::with_levels(1, 1, {0})};
+
+	SECTION("transition target") {
+		aut.delta.add(0, 'a', 0);
+		aut.delta.mutable_state_post(0).find('a')->targets.insert(1);
+		CHECK_FALSE(aut.is_complete(alphabet));
+	}
+
+	SECTION("initial state") {
+		aut.initial = {1};
+		CHECK_FALSE(aut.is_complete(alphabet));
+	}
+}
+
 TEST_CASE("mata::nft::Nft::is_in_lang[_prefix][_by_levels]()") {
 	Nft nft{Nft::with_levels(3)};
 	auto alphabet = std::make_shared<EnumAlphabet>(EnumAlphabet{'a', 'b', 'c', 'd', 'e'});
