@@ -1173,11 +1173,8 @@ class GeneratedStatesNormalizer {
 };
 
 /// The generic part of @c CompositionNormalization::Full, run after the composer's own normalization.
-void normalize_fully(Nft& result, const JumpMode jump_mode) {
+void normalize_fully(Nft& result) {
 	std::shared_ptr<AlphabetLevels> alphabets{result.alphabets};
-	// `remove_epsilon()` takes every transition for one level long.
-	if (jump_mode == JumpMode::NoJump) { result.remove_epsilon(); }
-	result.trim();
 	result = reduce(result);
 	result.alphabets = std::move(alphabets);
 }
@@ -2735,7 +2732,6 @@ Nft compose_fast_checked(
 		);
 	};
 	Nft result{};
-	bool may_have_jumps{false};
 	if (jump_mode == JumpMode::NoJump) {
 		if (check_operands) {
 			check_no_jump_shape(caller, "lhs", lhs);
@@ -2752,7 +2748,6 @@ Nft compose_fast_checked(
 		if (!lhs_operand.has_jumps() && !rhs_operand.has_jumps()) {
 			result = compose_plain();
 		} else {
-			may_have_jumps = true;
 			result = compose_fast_at_once(
 				lhs_operand, rhs_operand, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated
 			);
@@ -2762,10 +2757,7 @@ Nft compose_fast_checked(
 	result.alphabets = compose_alphabets(
 		lhs, rhs, OrdVector<Level>{lhs_sync_level}, OrdVector<Level>{rhs_sync_level}, project_out_sync_levels
 	);
-	// A result with jumps reads them in the jump mode of the operands, unlike remove_epsilon().
-	if (normalization == CompositionNormalization::Full) {
-		normalize_fully(result, may_have_jumps && result.contains_jump_transitions() ? jump_mode : JumpMode::NoJump);
-	}
+	if (normalization == CompositionNormalization::Full) { normalize_fully(result); }
 	return result;
 }
 } // namespace
@@ -4215,7 +4207,7 @@ std::optional<Nft> compose_directly(
 	// A projected result is trimmed, as the pipeline one is.
 	if (project_out_sync_levels || normalization == CompositionNormalization::Trim) { result.trim(); }
 	result.alphabets = compose_alphabets(lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
-	if (normalization == CompositionNormalization::Full) { normalize_fully(result, jump_mode); }
+	if (normalization == CompositionNormalization::Full) { normalize_fully(result); }
 	return result;
 }
 } // namespace
@@ -4334,7 +4326,7 @@ Nft algorithms::compose_general_reference(
 	result.alphabets = compose_alphabets(lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
 	// The general composer generates no states of its own, so only `Full` and `Trim` have anything to do.
 	if (normalization == CompositionNormalization::Full) {
-		normalize_fully(result, jump_mode);
+		normalize_fully(result);
 	} else if (normalization == CompositionNormalization::Trim && !project_out_sync_levels) {
 		result.trim();
 	}
