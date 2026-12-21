@@ -4,6 +4,7 @@
 
 #include "mata/ta/simulation.hh"
 
+#include <algorithm>
 #include <deque>
 #include <stdexcept>
 
@@ -11,6 +12,7 @@ namespace mata::ta {
 namespace {
 
 using Simlib::Util::BinaryRelation;
+using RuleKey = std::pair<Symbol, size_t>;
 
 bool rule_covered(const Transition& source, const Delta::TransitionList& candidates, const BinaryRelation& downward) {
 	for (const Transition& candidate : candidates) {
@@ -27,8 +29,83 @@ bool rule_covered(const Transition& source, const Delta::TransitionList& candida
 	return false;
 }
 
+class RuleIndex {
+	struct Bucket {
+		RuleKey key;
+		size_t begin;
+		size_t end;
+	};
+
+	const Delta::TransitionList* rules_;
+	std::vector<const Transition*> sorted_rules_{};
+	std::vector<Bucket> buckets_{};
+
+  public:
+	RuleIndex(const RuleIndex&) = delete;
+	RuleIndex& operator=(const RuleIndex&) = delete;
+	RuleIndex(RuleIndex&&) noexcept = default;
+	RuleIndex& operator=(RuleIndex&&) noexcept = default;
+
+	explicit RuleIndex(const Delta::TransitionList& rules) : rules_{&rules} {
+		constexpr size_t min_indexed_rules{16};
+		if (rules.size() < min_indexed_rules) { return; }
+		const RuleKey first_key{rules.front().symbol, rules.front().children.size()};
+		if (std::all_of(rules.begin(), rules.end(), [&first_key](const Transition& rule) {
+				return first_key == RuleKey{rule.symbol, rule.children.size()};
+			})) {
+			return;
+		}
+
+		sorted_rules_.reserve(rules.size());
+		for (const Transition& rule : rules) { sorted_rules_.push_back(&rule); }
+		const auto key_less = [](const Transition* lhs, const Transition* rhs) {
+			return RuleKey{lhs->symbol, lhs->children.size()} < RuleKey{rhs->symbol, rhs->children.size()};
+		};
+		if (!std::is_sorted(sorted_rules_.begin(), sorted_rules_.end(), key_less)) {
+			std::sort(sorted_rules_.begin(), sorted_rules_.end(), key_less);
+		}
+		for (size_t begin{0}; begin < sorted_rules_.size();) {
+			const Transition& rule{*sorted_rules_[begin]};
+			const RuleKey key{rule.symbol, rule.children.size()};
+			size_t end{begin + 1};
+			while (end < sorted_rules_.size() &&
+				   key == RuleKey{sorted_rules_[end]->symbol, sorted_rules_[end]->children.size()}) {
+				++end;
+			}
+			buckets_.push_back(Bucket{key, begin, end});
+			begin = end;
+		}
+	}
+
+	bool covers(const Transition& source, const BinaryRelation& downward) const {
+		if (buckets_.empty()) { return rule_covered(source, *rules_, downward); }
+		const RuleKey key{source.symbol, source.children.size()};
+		const auto bucket{
+			std::lower_bound(buckets_.begin(), buckets_.end(), key, [](const Bucket& bucket, const RuleKey& key) {
+				return bucket.key < key;
+			})
+		};
+		if (bucket == buckets_.end() || bucket->key != key) { return false; }
+		for (size_t i{bucket->begin}; i < bucket->end; ++i) {
+			const Transition& candidate{*sorted_rules_[i]};
+			bool covered{true};
+			for (size_t j{0}; j < source.children.size(); ++j) {
+				if (!downward.get(source.children[j], candidate.children[j])) {
+					covered = false;
+					break;
+				}
+			}
+			if (covered) { return true; }
+		}
+		return false;
+	}
+};
+
 BinaryRelation downward_simulation(const Ta& aut) {
 	const size_t num_of_states{aut.num_of_states()};
+	std::vector<RuleIndex> rule_indexes;
+	rule_indexes.reserve(num_of_states);
+	for (State state{0}; state < num_of_states; ++state) { rule_indexes.emplace_back(aut.delta[state]); }
 	BinaryRelation relation{num_of_states, true};
 	bool changed{true};
 	while (changed) {
@@ -37,7 +114,7 @@ BinaryRelation downward_simulation(const Ta& aut) {
 			for (State r{0}; r < num_of_states; ++r) {
 				if (!relation.get(q, r)) { continue; }
 				for (const Transition& source : aut.delta[q]) {
-					if (!rule_covered(source, aut.delta[r], relation)) {
+					if (!rule_indexes[r].covers(source, relation)) {
 						relation.set(q, r, false);
 						changed = true;
 						break;

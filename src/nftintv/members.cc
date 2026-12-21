@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <deque>
 #include <fstream>
@@ -486,6 +487,300 @@ IntervalPost unite_posts(const Delta& delta, const auto& states) {
 	return internal::post_of(labelled_targets);
 }
 
+constexpr size_t SMALL_BITMAP_STATES{1'024}; // 128 B of bits, kept inline.
+constexpr size_t STATE_BITMAP_MAX_STATES{64 * 1'024}; // 8 KiB of bits.
+constexpr size_t BITMAP_MIN_STATES{64};
+constexpr size_t SMALL_POST_STATES{16};
+
+/// A set of states below a bounded domain, kept as bits; small domains need no allocation.
+class StateBitmap {
+	using Word = uint64_t;
+	static constexpr size_t WORD_BITS{std::numeric_limits<Word>::digits};
+	static constexpr size_t INLINE_WORDS{SMALL_BITMAP_STATES / WORD_BITS};
+
+	std::array<Word, INLINE_WORDS> inline_words_{};
+	std::vector<Word> heap_words_{};
+	size_t num_of_words_;
+	Word* words_;
+
+  public:
+	explicit StateBitmap(const size_t domain)
+		: num_of_words_{(domain + WORD_BITS - 1) / WORD_BITS},
+		  words_{inline_words_.data()} {
+		if (num_of_words_ > INLINE_WORDS) {
+			heap_words_.assign(num_of_words_, 0);
+			words_ = heap_words_.data();
+		}
+	}
+	StateBitmap(const StateBitmap&) = delete;
+	StateBitmap& operator=(const StateBitmap&) = delete;
+
+	bool insert(const State state) {
+		Word& word{words_[state / WORD_BITS]};
+		const Word bit{Word{1} << (state % WORD_BITS)};
+		if ((word & bit) != 0) { return false; }
+		word |= bit;
+		return true;
+	}
+
+	/// The states, sorted.
+	std::vector<State> states() const {
+		std::vector<State> result{};
+		for (size_t index{0}; index < num_of_words_; ++index) {
+			for (Word bits{words_[index]}; bits != 0; bits &= bits - 1) {
+				result.push_back(static_cast<State>(index * WORD_BITS + static_cast<size_t>(std::countr_zero(bits))));
+			}
+		}
+		return result;
+	}
+
+	StateSet take() const { return StateSet{mata::utils::sorted_unique, states()}; }
+};
+
+[[gnu::always_inline]] inline bool insert_state(StateSet& states, const State state) {
+	return states.insert(state).second;
+}
+[[gnu::always_inline]] inline bool insert_state(StateBitmap& states, const State state) { return states.insert(state); }
+
+/// Extends @p closure by the states reachable from @p worklist over @p inner_post.
+template <class InnerPost>
+void close_bitmap(StateBitmap& closure, std::vector<State>& worklist, const InnerPost& inner_post) {
+	while (!worklist.empty()) {
+		const State state{worklist.back()};
+		worklist.pop_back();
+		for (const State target : inner_post(state)) {
+			if (closure.insert(target)) { worklist.push_back(target); }
+		}
+	}
+}
+
+/// Resumes @c sorted_jump_closure() over a bitmap.
+template <class InnerPost>
+[[gnu::noinline]] StateSet finish_closure_densely(
+	const StateSet& closure, std::vector<State>& worklist, const size_t domain, const InnerPost& inner_post
+) {
+	StateBitmap dense{domain};
+	for (const State state : closure) { dense.insert(state); }
+	close_bitmap(dense, worklist, inner_post);
+	return dense.take();
+}
+
+/// The epsilon closure of the jump-aware post over sorted sets; with @p CanSwitch it moves to a bitmap once it has
+///  added @p limit states to @p sources.
+template <bool CanSwitch, class InnerPost>
+StateSet
+	sorted_jump_closure(const StateSet& sources, const size_t domain, const size_t limit, const InnerPost& inner_post) {
+	StateSet closure{sources};
+	std::vector<State> worklist{sources.begin(), sources.end()};
+	while (!worklist.empty()) {
+		const State state{worklist.back()};
+		worklist.pop_back();
+		for (const State target : inner_post(state)) {
+			if (closure.insert(target).second) { worklist.push_back(target); }
+		}
+		if constexpr (CanSwitch) {
+			if (closure.size() - sources.size() >= limit) [[unlikely]] {
+				return finish_closure_densely(closure, worklist, domain, inner_post);
+			}
+		}
+	}
+	return closure;
+}
+
+/**
+ * @brief The worklist of the jump-aware post.
+ *
+ * With @p CanSwitch it returns @c false, with every popped state fully expanded, once the expanded states had
+ *  @p limit targets, so that the caller resumes it over bitmaps.
+ */
+template <bool CanSwitch, class Set>
+bool expand_jump_post(
+	const NftIntv& aut,
+	const Symbol symbol,
+	const Level symbol_level,
+	const JumpMode jump_mode,
+	std::vector<State>& stack,
+	Set& result,
+	Set& used_nonzero_states,
+	const size_t limit
+) {
+	size_t num_of_targets{0};
+	const auto enqueue = [&](const State target) {
+		if (insert_state(used_nonzero_states, target)) { stack.push_back(target); }
+	};
+	const auto add_to_result_or_enqueue = [&](const State target) {
+		if (aut.levels[target] == 0) {
+			insert_state(result, target);
+		} else {
+			enqueue(target);
+		}
+	};
+	while (!stack.empty()) {
+		if constexpr (CanSwitch) {
+			if (num_of_targets >= limit) [[unlikely]] { return false; }
+		}
+		const State current_state{stack.back()};
+		stack.pop_back();
+		const Level current_level{aut.levels[current_state]};
+		for (const auto& entry : aut.delta[current_state]) {
+			if constexpr (CanSwitch) { num_of_targets += entry.targets.size(); }
+			const bool is_symbol_match{entry_matches(entry, symbol)};
+			if (current_level > symbol_level || (current_level == symbol_level && is_symbol_match)) {
+				// The symbol level is behind, or it reads the symbol now.
+				for (const State target : entry.targets) { add_to_result_or_enqueue(target); }
+			} else if (current_level < symbol_level) {
+				for (const State target : entry.targets) {
+					const Level target_level{aut.levels[target]};
+					if (target_level <= symbol_level && target_level != 0) {
+						enqueue(target);
+					} else if (entry.interval().is_epsilon() || jump_mode == JumpMode::RepeatSymbol
+								   ? is_symbol_match
+								   : symbol != EPSILON) {
+						// The jump crosses the symbol level, reading it as its mode says.
+						add_to_result_or_enqueue(target);
+					}
+				}
+			}
+		}
+	}
+	return true;
+}
+
+/// Resumes @c expand_jump_post() over bitmaps.
+[[gnu::noinline]] StateSet finish_jump_post_densely(
+	const NftIntv& aut,
+	const Symbol symbol,
+	const Level symbol_level,
+	const JumpMode jump_mode,
+	std::vector<State>& stack,
+	const StateSet& result,
+	const StateSet& used_nonzero_states,
+	const size_t domain
+) {
+	StateBitmap dense_result{domain};
+	for (const State state : result) { dense_result.insert(state); }
+	StateBitmap dense_used{domain};
+	for (const State state : used_nonzero_states) { dense_used.insert(state); }
+	expand_jump_post<false>(aut, symbol, symbol_level, jump_mode, stack, dense_result, dense_used, 0);
+	return dense_result.take();
+}
+
+/// The jump-aware post over sorted sets; with @p CanSwitch, sets that grow large move to bitmaps over @p domain.
+template <bool CanSwitch>
+StateSet sorted_jump_post(
+	const NftIntv& aut,
+	const StateSet& states,
+	const Symbol symbol,
+	const Level symbol_level,
+	const EpsilonClosureOpt epsilon_closure_opt,
+	const JumpMode jump_mode,
+	const size_t domain
+) {
+	const size_t limit{std::max(BITMAP_MIN_STATES, domain / 8)};
+	// The closure steps stay sorted, as the closure itself is the set that grows.
+	const auto inner_post = [&](const State state) {
+		return sorted_jump_post<false>(
+			aut, StateSet{state}, EPSILON, symbol_level, EpsilonClosureOpt::None, jump_mode, domain
+		);
+	};
+	StateSet result{};
+	// Reading EPSILON with a closure may stay in the same zero-level states.
+	if (symbol == EPSILON && (closes_before(epsilon_closure_opt) || closes_after(epsilon_closure_opt))) {
+		result = states;
+	}
+	StateSet closure{};
+	if (epsilon_closure_opt == EpsilonClosureOpt::Before) {
+		closure = sorted_jump_closure<CanSwitch>(states, domain, limit, inner_post);
+	}
+	const StateSet& from_states{epsilon_closure_opt == EpsilonClosureOpt::Before ? closure : states};
+	StateSet used_nonzero_states{}; // To avoid cycling.
+	std::vector<State> stack{from_states.begin(), from_states.end()};
+	if (!expand_jump_post<CanSwitch>(aut, symbol, symbol_level, jump_mode, stack, result, used_nonzero_states, limit))
+		[[unlikely]] {
+		result =
+			finish_jump_post_densely(aut, symbol, symbol_level, jump_mode, stack, result, used_nonzero_states, domain);
+	}
+	if (epsilon_closure_opt == EpsilonClosureOpt::After) {
+		return sorted_jump_closure<CanSwitch>(result, domain, limit, inner_post);
+	}
+	return result;
+}
+
+/// Words of both bit matrices of @c close_epsilon_runs_densely() at most: 4 MiB.
+constexpr size_t EPSILON_MATRIX_MAX_WORDS{256 * 1'024};
+constexpr size_t EPSILON_MATRIX_MIN_ROWS{128};
+
+/**
+ * @brief Finishes the transitive closure of @p eps_delta, from the pivot @p first_state on, over bit matrices.
+ *
+ * @p eps_delta_inverse is the transpose of @p eps_delta. Only the @p num_of_rows states in some pair get a row,
+ *  numbered in state order, so rows are converted back sorted. The matrices must fit @c EPSILON_MATRIX_MAX_WORDS.
+ */
+void close_epsilon_runs_densely(
+	std::vector<StateSet>& eps_delta,
+	const std::vector<StateSet>& eps_delta_inverse,
+	const State first_state,
+	const size_t num_of_rows
+) {
+	using Word = uint64_t;
+	constexpr size_t word_bits{std::numeric_limits<Word>::digits};
+	const size_t num_of_states{eps_delta.size()};
+	constexpr State no_row{std::numeric_limits<State>::max()};
+	std::vector<State> row_of(num_of_states, no_row);
+	const size_t row_words{(num_of_rows + word_bits - 1) / word_bits};
+	std::vector<State> state_of_row{};
+	state_of_row.reserve(num_of_rows);
+	for (State state{0}; state < num_of_states; ++state) {
+		if (!eps_delta[state].empty() || !eps_delta_inverse[state].empty()) {
+			row_of[state] = static_cast<State>(state_of_row.size());
+			state_of_row.push_back(state);
+		}
+	}
+	MATA_ASSERT(state_of_row.size() == num_of_rows);
+	std::vector<Word> after(num_of_rows * row_words, 0);
+	std::vector<Word> before(num_of_rows * row_words, 0);
+	const auto set_bit = [&](std::vector<Word>& matrix, const size_t row, const size_t column) {
+		matrix[row * row_words + column / word_bits] |= Word{1} << (column % word_bits);
+	};
+	for (size_t row{0}; row < num_of_rows; ++row) {
+		for (const State target : eps_delta[state_of_row[row]]) { set_bit(after, row, row_of[target]); }
+		for (const State source : eps_delta_inverse[state_of_row[row]]) { set_bit(before, row, row_of[source]); }
+	}
+	const auto unite_rows = [&](std::vector<Word>& matrix, const size_t into, const size_t from) {
+		Word* const into_words{matrix.data() + into * row_words};
+		const Word* const from_words{matrix.data() + from * row_words};
+		for (size_t word{0}; word < row_words; ++word) { into_words[word] |= from_words[word]; }
+	};
+	const auto for_each_column = [&](const std::vector<Word>& matrix, const size_t row, const auto& function) {
+		const Word* const words{matrix.data() + row * row_words};
+		for (size_t word{0}; word < row_words; ++word) {
+			for (Word bits{words[word]}; bits != 0; bits &= bits - 1) {
+				function(word * word_bits + static_cast<size_t>(std::countr_zero(bits)));
+			}
+		}
+	};
+	const auto is_empty_row = [&](const std::vector<Word>& matrix, const size_t row) {
+		const Word* const words{matrix.data() + row * row_words};
+		return std::all_of(words, words + row_words, [](const Word word) { return word == 0; });
+	};
+	for (State state{first_state}; state < num_of_states; ++state) {
+		const State pivot{row_of[state]};
+		if (pivot == no_row || is_empty_row(after, pivot) || is_empty_row(before, pivot)) { continue; }
+		for_each_column(before, pivot, [&](const size_t row) {
+			if (row != pivot) { unite_rows(after, row, pivot); }
+		});
+		for_each_column(after, pivot, [&](const size_t row) {
+			if (row != pivot) { unite_rows(before, row, pivot); }
+		});
+	}
+	for (size_t row{0}; row < num_of_rows; ++row) {
+		std::vector<State> targets{};
+		for_each_column(after, row, [&](const size_t column) { targets.push_back(state_of_row[column]); });
+		eps_delta[state_of_row[row]] = StateSet{mata::utils::sorted_unique, std::move(targets)};
+	}
+	// The caller reads only eps_delta afterwards, so eps_delta_inverse stays as it is.
+}
+
 } // namespace
 
 IntervalPost internal::post_of(const std::span<const LabelledTarget> labelled_targets) {
@@ -912,6 +1207,8 @@ NftIntv& NftIntv::remove_epsilon(const Symbol epsilon) & {
 	std::vector<size_t> safe_epsilon_runs{};
 	std::vector<StateSet> eps_delta(num_of_states);
 	std::vector<StateSet> eps_delta_inverse(num_of_states);
+	// The states in some pair of eps_delta, which number the rows of close_epsilon_runs_densely().
+	size_t num_of_rows{0};
 
 	for (State state{0}; state != num_of_states; ++state) {
 		if (levels[state] == DEFAULT_LEVEL) {
@@ -937,7 +1234,10 @@ NftIntv& NftIntv::remove_epsilon(const Symbol epsilon) & {
 							MATA_ASSERT(levels[target] == DEFAULT_LEVEL);
 							epsilon_runs.push_back({safe_epsilon_run_index, target});
 							safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
+							// Closure unions only fill rows of states already in some pair.
+							num_of_rows += eps_delta[state].empty() && eps_delta_inverse[state].empty();
 							eps_delta[state].insert(target);
+							num_of_rows += eps_delta[target].empty() && eps_delta_inverse[target].empty();
 							eps_delta_inverse[target].insert(state);
 						} else if (levels[target] == cur_level + 1 && in_degree[target] == 1) {
 							epsilon_runs.push_back({safe_epsilon_run_index, target});
@@ -952,15 +1252,43 @@ NftIntv& NftIntv::remove_epsilon(const Symbol epsilon) & {
 	}
 
 	// Transitive closure of the epsilon delta by the simplified Floyd-Warshall algorithm.
-	for (State state{0}; state < num_of_states; ++state) {
-		const StateSet& after_states{eps_delta[state]};
-		const StateSet& before_states{eps_delta_inverse[state]};
-		if (after_states.empty() || before_states.empty()) { continue; }
+	const auto close_from = [&](const State pivot) {
+		const StateSet& after_states{eps_delta[pivot]};
+		const StateSet& before_states{eps_delta_inverse[pivot]};
 		for (const State before_state : before_states) {
-			if (before_state != state) { eps_delta[before_state].insert(after_states); }
+			if (before_state != pivot) { eps_delta[before_state].insert(after_states); }
 		}
 		for (const State after_state : after_states) {
-			if (after_state != state) { eps_delta_inverse[after_state].insert(before_states); }
+			if (after_state != pivot) { eps_delta_inverse[after_state].insert(before_states); }
+		}
+	};
+	const size_t row_words{(num_of_rows + 63) / 64};
+	if (num_of_rows < EPSILON_MATRIX_MIN_ROWS || 2 * num_of_rows * row_words > EPSILON_MATRIX_MAX_WORDS) {
+		// Few rows keep the sorted unions, which are short then; too many rows exceed the matrix bound.
+		for (State state{0}; state < num_of_states; ++state) {
+			if (!eps_delta[state].empty() && !eps_delta_inverse[state].empty()) { close_from(state); }
+		}
+	} else {
+		// Once the sorted unions have read several times the words of the bit matrices, the matrices finish it.
+		const size_t matrix_words{8 * num_of_rows * row_words + num_of_states / 8};
+		size_t union_work{0};
+		for (State state{0}; state < num_of_states; ++state) {
+			const StateSet& after_states{eps_delta[state]};
+			const StateSet& before_states{eps_delta_inverse[state]};
+			if (after_states.empty() || before_states.empty()) { continue; }
+			if (union_work > matrix_words) {
+				close_epsilon_runs_densely(eps_delta, eps_delta_inverse, state, num_of_rows);
+				break;
+			}
+			for (const State before_state : before_states) {
+				if (before_state != state) { union_work += eps_delta[before_state].size() + after_states.size(); }
+			}
+			for (const State after_state : after_states) {
+				if (after_state != state) {
+					union_work += eps_delta_inverse[after_state].size() + before_states.size();
+				}
+			}
+			close_from(state);
 		}
 	}
 
@@ -1272,71 +1600,22 @@ StateSet NftIntv::post(
 ) const {
 	MATA_ASSERT(std::ranges::all_of(states, [&](const State state) { return levels[state] == 0; }));
 
-	const auto get_epsilon_closure = [&](const StateSet& sources) {
-		StateSet closure{sources};
-		std::vector<State> worklist{sources.begin(), sources.end()};
-		while (!worklist.empty()) {
-			const State state{worklist.back()};
-			worklist.pop_back();
-			for (const State target : post(state, EPSILON, symbol_level, EpsilonClosureOpt::None, jump_mode)) {
-				if (!closure.contains(target)) {
-					closure.insert(target);
-					worklist.push_back(target);
-				}
-			}
+	// Every visited state indexes levels, so its size bounds the states.
+	const size_t domain{levels.size()};
+	// A post of a few states with few targets and no closure, such as each step of a closure, stays sorted.
+	if (epsilon_closure_opt == EpsilonClosureOpt::None && states.size() < SMALL_POST_STATES) {
+		size_t num_of_targets{0};
+		for (const State state : states) {
+			for (const auto& entry : delta[state]) { num_of_targets += entry.targets.size(); }
 		}
-		return closure;
-	};
-
-	StateSet result{};
-	// Reading EPSILON with a closure may stay in the same zero-level states.
-	if (symbol == EPSILON && (closes_before(epsilon_closure_opt) || closes_after(epsilon_closure_opt))) {
-		result = states;
-	}
-	const StateSet from_states{epsilon_closure_opt == EpsilonClosureOpt::Before ? get_epsilon_closure(states) : states};
-
-	StateSet used_nonzero_states{}; // To avoid cycling.
-	std::vector<State> stack{from_states.begin(), from_states.end()};
-	const auto enqueue = [&](const State target) {
-		if (!used_nonzero_states.contains(target)) {
-			used_nonzero_states.insert(target);
-			stack.push_back(target);
-		}
-	};
-	const auto add_to_result_or_enqueue = [&](const State target) {
-		if (levels[target] == 0) {
-			result.insert(target);
-		} else {
-			enqueue(target);
-		}
-	};
-	while (!stack.empty()) {
-		const State current_state{stack.back()};
-		stack.pop_back();
-		const Level current_level{levels[current_state]};
-		for (const auto& entry : delta[current_state]) {
-			const bool is_symbol_match{entry_matches(entry, symbol)};
-			if (current_level > symbol_level || (current_level == symbol_level && is_symbol_match)) {
-				// The symbol level is behind, or it reads the symbol now.
-				for (const State target : entry.targets) { add_to_result_or_enqueue(target); }
-			} else if (current_level < symbol_level) {
-				for (const State target : entry.targets) {
-					const Level target_level{levels[target]};
-					if (target_level <= symbol_level && target_level != 0) {
-						enqueue(target);
-					} else if (entry.interval().is_epsilon() || jump_mode == JumpMode::RepeatSymbol
-								   ? is_symbol_match
-								   : symbol != EPSILON) {
-						// The jump crosses the symbol level, reading it as its mode says.
-						add_to_result_or_enqueue(target);
-					}
-				}
-			}
+		if (num_of_targets < BITMAP_MIN_STATES) {
+			return sorted_jump_post<false>(*this, states, symbol, symbol_level, epsilon_closure_opt, jump_mode, domain);
 		}
 	}
-
-	if (epsilon_closure_opt == EpsilonClosureOpt::After) { return get_epsilon_closure(result); }
-	return result;
+	if (domain > STATE_BITMAP_MAX_STATES) {
+		return sorted_jump_post<false>(*this, states, symbol, symbol_level, epsilon_closure_opt, jump_mode, domain);
+	}
+	return sorted_jump_post<true>(*this, states, symbol, symbol_level, epsilon_closure_opt, jump_mode, domain);
 }
 
 StateSet NftIntv::post(

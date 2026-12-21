@@ -26,13 +26,42 @@ using nft::Nft;
 using nft::State;
 
 namespace {
-template <class Sequence> bool is_subsequence(const Sequence& subsequence, const Sequence& sequence) {
-	MATA_ASSERT(subsequence.size() <= sequence.size());
-	for (size_t i{0}; const Symbol symbol : subsequence) {
-		if (symbol != sequence[i]) { return false; }
-		++i;
+constexpr size_t KMP_ROWS_MIN_LITERAL_SIZE{32};
+
+/// The length of the longest prefix of @p literal that is a suffix of `literal[0, i) c`, at most @p i.
+size_t literal_border(const Word& literal, const size_t i, const Symbol c) {
+	for (size_t k{i}; k > 0; --k) {
+		if (literal[k - 1] == c && std::equal(
+									   literal.begin(), literal.begin() + static_cast<std::ptrdiff_t>(k - 1),
+									   literal.begin() + static_cast<std::ptrdiff_t>(i + 1 - k)
+								   )) {
+			return k;
+		}
 	}
-	return true;
+	return 0;
+}
+
+/// Row i, column j is the longest literal prefix ending after reading symbols[j] in state i.
+std::vector<size_t> kmp_transition_rows(const Word& literal, const std::vector<Symbol>& symbols) {
+	std::vector<size_t> failure(literal.size());
+	for (size_t i{1}; i < literal.size(); ++i) {
+		size_t matched{failure[i - 1]};
+		while (matched > 0 && literal[i] != literal[matched]) { matched = failure[matched - 1]; }
+		if (literal[i] == literal[matched]) { ++matched; }
+		failure[i] = matched;
+	}
+
+	std::vector<size_t> rows(literal.size() * symbols.size());
+	for (size_t i{0}; i < literal.size(); ++i) {
+		for (size_t j{0}; j < symbols.size(); ++j) {
+			if (literal[i] == symbols[j]) {
+				rows[i * symbols.size() + j] = i + 1;
+			} else if (i > 0) {
+				rows[i * symbols.size() + j] = rows[failure[i - 1] * symbols.size() + j];
+			}
+		}
+	}
+	return rows;
 }
 
 void add_end_marker_transitions_from_literal_states(
@@ -159,46 +188,41 @@ void add_generic_literal_transitions(
 	const utils::OrdVector<Symbol>& alphabet_symbols
 ) {
 	const size_t literal_size{literal.size()};
+	const std::vector<Symbol>& symbols{alphabet_symbols.to_vector()};
+	const bool use_transition_rows{
+		literal_size >= KMP_ROWS_MIN_LITERAL_SIZE && !symbols.empty() &&
+		literal_size <= std::vector<size_t>{}.max_size() / symbols.size()
+	};
+	const std::vector<size_t> transition_rows{
+		use_transition_rows ? kmp_transition_rows(literal, symbols) : std::vector<size_t>{}
+	};
 	for (size_t i{0}; i < literal_size; ++i) {
 		const Symbol literal_symbol = literal[i];
-		const auto& [word_state, subword] = state_word_pairs[i];
-		for (Symbol symbol : alphabet_symbols) {
+		const State word_state{state_word_pairs[i].first};
+		for (size_t j{0}; j < symbols.size(); ++j) {
+			Symbol symbol{symbols[j]};
 			if (symbol == literal_symbol) { // Handle transition to next subword init_state.
 				const State middle{nft.add_state_with_level(1)};
 				nft.delta.add(word_state, literal_symbol, middle);
 				nft.delta.add(middle, EPSILON, state_word_pairs[i + 1].first);
 			} else {
-				State target_state{0};
-				// Add back transitions.
-				Word subword_next_symbol = subword;
-				subword_next_symbol.push_back(symbol);
-				const auto subword_next_symbol_begin{subword_next_symbol.begin()};
-				const auto subword_next_symbol_end{subword_next_symbol.end()};
-				auto subword_next_symbol_it{subword_next_symbol_begin};
-				while (subword_next_symbol_it != subword_next_symbol_end) {
-					if (const Word subsubword{subword_next_symbol_it, subword_next_symbol_end};
-						is_subsequence(subsubword, literal)) {
-						// it...end is a valid literal subvector. Transition should therefore lead to the corresponding
-						//  subvector init_state.
-						target_state = static_cast<State>(subsubword.size());
-						break;
-					}
-					++subword_next_symbol_it;
-				}
-
-				// Output all buffered symbols up until the new buffered content (subsubword).
-				auto subword_next_symbol_it_from_begin = subword_next_symbol.begin();
+				const State target_state{static_cast<State>(
+					use_transition_rows ? transition_rows[i * symbols.size() + j] : literal_border(literal, i, symbol)
+				)};
+				// Output the buffered prefix that is not retained in the KMP fallback state.
+				const size_t output_size{i + 1 - target_state};
+				const Symbol input_symbol{symbol};
 				State state_lvl0{word_state};
-				for (; subword_next_symbol_it_from_begin < subword_next_symbol_it;
-					 ++subword_next_symbol_it_from_begin) {
+				for (size_t output_pos{0}; output_pos < output_size; ++output_pos) {
 					const State state_lvl1 = nft.add_state_with_level(1);
 					nft.delta.add(state_lvl0, symbol, state_lvl1);
 					symbol = EPSILON;
-					if (subword_next_symbol_it_from_begin + 1 == subword_next_symbol_it) {
-						nft.delta.add(state_lvl1, *subword_next_symbol_it_from_begin, target_state);
+					const Symbol output_symbol{output_pos == i ? input_symbol : literal[output_pos]};
+					if (output_pos + 1 == output_size) {
+						nft.delta.add(state_lvl1, output_symbol, target_state);
 					} else {
 						state_lvl0 = nft.add_state_with_level(0);
-						nft.delta.add(state_lvl1, *subword_next_symbol_it_from_begin, state_lvl0);
+						nft.delta.add(state_lvl1, output_symbol, state_lvl0);
 					}
 				}
 			}

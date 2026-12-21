@@ -9,6 +9,7 @@
 #include <bit>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -288,10 +289,135 @@ template <typename State> size_t slot_of(const std::vector<State>& table, const 
 	return slot;
 }
 
+constexpr size_t EPSILON_BITMAP_MAX_WORDS{1'024};
+constexpr size_t EPSILON_SPARSE_SLOT_LIMIT{16 * EPSILON_BITMAP_MAX_WORDS};
+
+/// Resume a sparse closure whose table reached the switch threshold, using bounded-bitmap membership when possible.
+template <typename P, typename TT>
+void close_over_epsilons_adaptive(
+	const DeltaBase<P, TT>& delta,
+	const std::span<const typename DeltaBase<P, TT>::template Key<0>> epsilons,
+	std::vector<typename DeltaBase<P, TT>::State>& closure,
+	PostWorkspace& workspace
+) {
+	using State = typename DeltaBase<P, TT>::State;
+	using Key = typename DeltaBase<P, TT>::template Key<0>;
+	using Target = typename DeltaBase<P, TT>::Target;
+	using Word = uint64_t;
+	// A 16K-state closure needs 256 words (2 KiB), versus a 128 KiB state-typed hash table.
+	//  Sparse closures below 512 states retain the 16-slot table and no bitmap allocation.
+	std::vector<State>& visited{workspace.visited};
+	std::vector<State>& worklist{workspace.worklist};
+	const auto rebuild_visited{[&](const size_t num_of_slots) {
+		visited.assign(num_of_slots, NO_STATE<State>);
+		for (const State state : closure) { visited[slot_of(visited, state)] = state; }
+	}};
+	const std::span<const Key> effective_epsilons{epsilons};
+	std::vector<Word> bitmap{};
+	bool bitmap_allowed{true};
+	const auto switch_to_bitmap{[&] {
+		if (!bitmap_allowed || visited.size() < EPSILON_SPARSE_SLOT_LIMIT) { return false; }
+		if (delta.num_of_states() > 64 * EPSILON_BITMAP_MAX_WORDS) {
+			bitmap_allowed = false;
+			return false;
+		}
+		if (std::ranges::any_of(closure, [&](const State state) { return state >= delta.num_of_states(); })) {
+			bitmap_allowed = false;
+			return false;
+		}
+		bitmap.assign((delta.num_of_states() + 63) / 64, 0);
+		for (const State state : closure) { bitmap[state / 64] |= Word{1} << (state % 64); }
+		visited.clear();
+		return true;
+	}};
+	switch_to_bitmap();
+	while (true) {
+		if (bitmap.empty()) {
+			while (!worklist.empty()) {
+				const State source{worklist.back()};
+				worklist.pop_back();
+				const typename DeltaBase<P, TT>::PostType& state_post{delta.state_post(source)};
+				for (const Key epsilon : effective_epsilons) {
+					const auto symbol_post_it{DeltaBase<P, TT>::epsilon_symbol_posts(state_post, epsilon)};
+					if (symbol_post_it == state_post.end()) { continue; }
+					if constexpr (DeltaBase<P, TT>::key_arity == 1) {
+						for (const Target& target : symbol_post_it->nested()) {
+							const State state{delta.state_of(target)};
+							const size_t slot{slot_of(visited, state)};
+							if (visited[slot] == state) { continue; }
+							visited[slot] = state;
+							closure.push_back(state);
+							worklist.push_back(state);
+							if (2 * closure.size() > visited.size()) {
+								rebuild_visited(2 * visited.size());
+								if (visited.size() > EPSILON_SPARSE_SLOT_LIMIT && switch_to_bitmap()) {
+									worklist.push_back(source);
+									goto bitmap_traversal;
+								}
+							}
+						}
+					} else {
+						visit_targets(symbol_post_it->nested(), [&](const Target& target) {
+							const State state{delta.state_of(target)};
+							const size_t slot{slot_of(visited, state)};
+							if (visited[slot] == state) { return; }
+							visited[slot] = state;
+							closure.push_back(state);
+							worklist.push_back(state);
+							if (2 * closure.size() > visited.size()) { rebuild_visited(2 * visited.size()); }
+						});
+					}
+				}
+				if constexpr (DeltaBase<P, TT>::key_arity != 1) {
+					if (visited.size() > EPSILON_SPARSE_SLOT_LIMIT && switch_to_bitmap()) {
+						worklist.push_back(source);
+						break;
+					}
+				}
+			}
+			if (bitmap.empty()) { break; }
+		}
+	bitmap_traversal:
+		bool switch_to_sparse{false};
+		while (!worklist.empty() && !switch_to_sparse) {
+			const State source{worklist.back()};
+			worklist.pop_back();
+			const typename DeltaBase<P, TT>::PostType& state_post{delta.state_post(source)};
+			for (const Key epsilon : effective_epsilons) {
+				const auto symbol_post_it{DeltaBase<P, TT>::epsilon_symbol_posts(state_post, epsilon)};
+				if (symbol_post_it == state_post.end()) { continue; }
+				visit_targets(symbol_post_it->nested(), [&](const Target& target) {
+					if (switch_to_sparse) { return; }
+					const State state{delta.state_of(target)};
+					const size_t word{state / 64};
+					if (word >= bitmap.size()) [[unlikely]] {
+						// Raw posts can carry targets outside the allocated state-post range. Requeue the
+						//  source so the sparse path also returns this target and any remaining keys.
+						worklist.push_back(source);
+						bitmap_allowed = false;
+						switch_to_sparse = true;
+						return;
+					}
+					const Word bit{Word{1} << (state % 64)};
+					if (bitmap[word] & bit) { return; }
+					bitmap[word] |= bit;
+					closure.push_back(state);
+					worklist.push_back(state);
+				});
+				if (switch_to_sparse) { break; }
+			}
+		}
+		if (!switch_to_sparse) { break; }
+		bitmap.clear();
+		rebuild_visited(std::bit_ceil(std::max<size_t>(16, 2 * closure.size())));
+	}
+}
+
+/// Non-local exit from recursively nested target visitation when the bounded bitmap becomes worthwhile.
+struct LargeEpsilonClosure {};
+
 /// Appends to @p closure every state reachable from it over @p epsilons that it does not hold yet. Visited states
-/// are
-///  kept in a hash table sized to the closure, so the cost follows the closure, not the number of states of the
-///  delta.
+///  are kept in a hash table sized to the closure unless the closure can grow large enough for a bounded bitmap.
 template <typename P, typename TT>
 void close_over_epsilons(
 	const DeltaBase<P, TT>& delta,
@@ -312,26 +438,37 @@ void close_over_epsilons(
 	worklist.assign(closure.begin(), closure.end());
 	// An empty @p epsilons means the relation's own smallest epsilon, as at the default argument of
 	//  @c epsilon_symbol_posts().
-	std::vector<Key> effective_epsilons{epsilons};
 	constexpr auto default_epsilon{posts::PostAt<P, 0>::type::Reserved::min_epsilon};
-	if (effective_epsilons.empty()) { effective_epsilons.push_back(default_epsilon); }
-	while (!worklist.empty()) {
-		const State state{worklist.back()};
-		worklist.pop_back();
-		const typename DeltaBase<P, TT>::PostType& state_post{delta.state_post(state)};
-		for (const Key epsilon : effective_epsilons) {
-			const auto symbol_post_it{DeltaBase<P, TT>::epsilon_symbol_posts(state_post, epsilon)};
-			if (symbol_post_it == state_post.end()) { continue; }
-			visit_targets(symbol_post_it->nested(), [&](const Target& target) {
-				const State state{delta.state_of(target)};
-				const size_t slot{slot_of(visited, state)};
-				if (visited[slot] == state) { return; }
-				visited[slot] = state;
-				closure.push_back(state);
-				worklist.push_back(state);
-				if (2 * closure.size() > visited.size()) { rebuild_visited(2 * visited.size()); }
-			});
+	const std::span<const Key> effective_epsilons{
+		epsilons.empty() ? std::span<const Key>{&default_epsilon, 1} : std::span<const Key>{epsilons}
+	};
+	try {
+		while (!worklist.empty()) {
+			const State source{worklist.back()};
+			worklist.pop_back();
+			const typename DeltaBase<P, TT>::PostType& state_post{delta.state_post(source)};
+			for (const Key epsilon : effective_epsilons) {
+				const auto symbol_post_it{DeltaBase<P, TT>::epsilon_symbol_posts(state_post, epsilon)};
+				if (symbol_post_it == state_post.end()) { continue; }
+				visit_targets(symbol_post_it->nested(), [&](const Target& target) {
+					const State state{delta.state_of(target)};
+					const size_t slot{slot_of(visited, state)};
+					if (visited[slot] == state) { return; }
+					visited[slot] = state;
+					closure.push_back(state);
+					worklist.push_back(state);
+					if (2 * closure.size() > visited.size()) {
+						if (2 * visited.size() > EPSILON_SPARSE_SLOT_LIMIT) [[unlikely]] {
+							worklist.push_back(source);
+							throw LargeEpsilonClosure{};
+						}
+						rebuild_visited(2 * visited.size());
+					}
+				});
+			}
 		}
+	} catch (const LargeEpsilonClosure&) {
+		close_over_epsilons_adaptive(delta, effective_epsilons, closure, workspace);
 	}
 }
 

@@ -239,9 +239,13 @@ class Segmentation {
 	 */
 	const std::vector<Nfa>& get_untrimmed_segments();
 
-	const VisitedEpsMap& get_visited_eps() const { return this->visited_eps_; }
+	/// Legacy map view of the ε-counters, built on first use.
+	const VisitedEpsMap& get_visited_eps() const;
 
   private:
+	friend class NoodleEnumerator;
+	VisitedEpsilonsCounterVector visited_eps_vector(State state) const;
+
 	std::set<Symbol> epsilons_; ///< Symbol for which to execute segmentation.
 	/// Automaton to execute segmentation for. Must be a segment automaton (can be split into @p segments).
 	// A one-shot, stack-allocated algorithm helper which only borrows the input automaton for its lifetime; it is
@@ -280,7 +284,7 @@ class Segmentation {
 	LazyView<EpsilonDepthTransitionMap> eps_depth_trans_map_{}; ///< View for @c get_epsilon_depth_trans_map().
 	std::vector<SegNfa> segments_{}; ///< Segments for @p automaton.
 	std::vector<SegNfa> segments_raw_{}; ///< Raw segments for @p automaton.
-	VisitedEpsMap visited_eps_{}; /// number of visited eps for each state
+	LazyView<VisitedEpsMap> visited_eps_{};
 
 	/// One epsilon-counter vector per ε-head, indexed by @c epsilon_ranks_; every target of the head shares it.
 	std::vector<std::vector<unsigned>> epsilon_counts_{};

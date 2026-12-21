@@ -1615,6 +1615,51 @@ void check_jump_complement(
 
 } // namespace
 
+TEST_CASE("mata::nft differential: dense universality antichains preserve subset decisions", "[differential]") {
+	for (const State shift : {State{0}, State{512}}) {
+		for (const bool rejected : {false, true}) {
+			constexpr Symbol choices{24};
+			const State stop{shift + 257};
+			const State start{stop + 1};
+			Nft nft{Nft::with_levels(1, start + 1)};
+			nft.initial.insert(start);
+			for (State state{0}; state <= start; ++state) { nft.final.insert(state); }
+			EnumAlphabet alphabet{};
+			for (Symbol symbol{0}; symbol < choices + 2; ++symbol) {
+				alphabet.add_new_symbol(symbol);
+				nft.delta.add(stop, symbol, stop);
+			}
+			auto add_macrostate = [&](const Symbol symbol, const unsigned id, const unsigned extra,
+									  const bool missing) {
+				auto add_state = [&](const State state, const bool anchor = false) {
+					nft.delta.add(start, symbol, shift + state);
+					if (anchor) {
+						for (Symbol letter{0}; letter < choices + 2; ++letter) {
+							if (!missing || letter != 0) { nft.delta.add(shift + state, letter, stop); }
+						}
+					}
+				};
+				for (State state{0}; state < 64; ++state) { add_state(state); }
+				add_state(255);
+				add_state(missing ? 160 : 64 + id % 16, true);
+				add_state(80 + id / 16);
+				for (unsigned i{0}; i < extra; ++i) { add_state(128 + i); }
+			};
+			for (Symbol id{0}; id < choices; ++id) {
+				add_macrostate(id, rejected && id == choices - 1 ? 95 : id, id % 3 + 1, rejected && id == choices - 1);
+			}
+			add_macrostate(choices, 7, 5, false); // Strict superset: exercise pruning.
+			add_macrostate(choices + 1, 5, 0, false); // Strict subset: subsumes earlier macrostates.
+			Run cex{};
+			CHECK(nft.is_universal(alphabet, &cex, {{"algorithm", "antichains"}}) == !rejected);
+			if (rejected) {
+				CHECK(cex.word == Word{choices - 1, 0});
+				CHECK(!nft.is_in_lang(cex.word));
+			}
+		}
+	}
+}
+
 TEST_CASE("mata::nft differential: complement and universality read jumps as unwinding does", "[differential]") {
 	JumpComplementStats stats{};
 	for (unsigned seed{0}; seed < 1'500; ++seed) { check_jump_complement(seed, 4, 4, stats); }
@@ -1632,6 +1677,75 @@ TEST_CASE("mata::nft differential: complement and universality over long jumps",
 	CHECK(stats.not_universal > 300);
 	CHECK(stats.with_jumps > 300);
 	CHECK(stats.membership_checked > 50);
+}
+
+TEST_CASE("mata::nft differential: complement and universality of dense overlapping jumps", "[differential]") {
+	// Many places read each label, so the successors group and deduplicate their moves by counting and bitmaps, also
+	//  over wildcards, cursors numbered past the states, and states numbered far apart.
+	size_t universal_count{0};
+	size_t not_universal_count{0};
+	for (unsigned seed{0}; seed < 16; ++seed) {
+		std::mt19937 rng{seed};
+		const size_t num_of_levels{2 + seed % 3};
+		const size_t num_of_symbols{1 + seed % 3};
+		const size_t num_of_states_per_level{40 + 8 * (seed % 4)};
+		const size_t spread{seed % 4 == 1 ? 200U : 0U};
+		const bool level_0_jumps_only{seed % 4 == 3};
+		Nft nft{Nft::with_levels(num_of_levels)};
+		for (size_t unused{0}; unused < (seed % 2 == 0 ? 0U : 300U); ++unused) { nft.add_state_with_level(0); }
+		std::vector<std::vector<State>> states_by_level(num_of_levels);
+		for (size_t level{0}; level < num_of_levels; ++level) {
+			for (size_t index{0}; index < num_of_states_per_level; ++index) {
+				states_by_level[level].push_back(nft.add_state_with_level(static_cast<Level>(level)));
+				for (size_t unused{0}; unused < spread; ++unused) { nft.add_state_with_level(0); }
+			}
+		}
+		for (size_t initial{0}; initial < 3; ++initial) {
+			nft.initial.insert(states_by_level[0][draw(rng, num_of_states_per_level)]);
+		}
+		for (const State state : states_by_level[0]) {
+			if (draw(rng, seed % 3 == 0 ? 40 : 2) == 0) { nft.final.insert(state); }
+		}
+		for (size_t level{0}; level < num_of_levels; ++level) {
+			for (const State source : states_by_level[level]) {
+				for (size_t transition{0}; transition < 24; ++transition) {
+					const Symbol symbol{draw(rng, 4) == 0 ? DONT_CARE : static_cast<Symbol>(draw(rng, num_of_symbols))};
+					const size_t target_level{
+						level == 0 && level_0_jumps_only
+							? (2 + draw(rng, num_of_levels - 1)) % num_of_levels
+							: (level + 1 + draw(rng, num_of_levels - level)) % num_of_levels
+					};
+					nft.delta.add(source, symbol, states_by_level[target_level][draw(rng, num_of_states_per_level)]);
+				}
+			}
+		}
+		OrdVector<Symbol> symbols{};
+		for (Symbol symbol{0}; symbol < num_of_symbols; ++symbol) { symbols.insert(symbol); }
+		const EnumAlphabet alphabet{symbols};
+		INFO("seed " << seed);
+
+		const Nft complemented{complement(nft, symbols)};
+		const Nft reference{unwound_complement(nft, symbols)};
+		CHECK(complemented.num_of_states() <= reference.num_of_states());
+		CHECK(are_equivalent(complemented, reference, &alphabet, JumpMode::RepeatSymbol));
+		for (const Word& word : run_words(rng, num_of_symbols, num_of_levels, 64)) {
+			CHECK(nft.is_in_lang(word) != complemented.is_in_lang(word));
+		}
+
+		Run cex{};
+		const bool universal{nft.is_universal(alphabet, &cex, {{"algorithm", "antichains"}})};
+		// The reference reads the symbols only, so it is empty exactly when the transducer is universal.
+		CHECK(universal == reference.is_lang_empty());
+		if (universal) {
+			++universal_count;
+		} else {
+			++not_universal_count;
+			CHECK(cex.word.size() % num_of_levels == 0);
+			CHECK(dfa_accepts(reference, cex.word));
+		}
+	}
+	CHECK(universal_count > 0);
+	CHECK(not_universal_count > 0);
 }
 
 // A hidden sweep over more seeds; the default run stays fast.
@@ -1661,8 +1775,8 @@ size_t longest_transition(const Nft& nft) {
 }
 
 /// Composes the transducers of @p seed, of up to @p max_levels levels with transitions of every length, by
-///  compose_fast() in both jump modes and every normalization. The result read in the jump mode is the composition of
-///  the operands with their jumps unwound, EPSILON placement included where the normalization keeps it, and the
+///  compose_fast() in both jump modes and every normalization. The result read in the jump mode is the composition
+///  of the operands with their jumps unwound, EPSILON placement included where the normalization keeps it, and the
 ///  general reference composition wherever the general composition reads the operands alike.
 void check_fast_composition_of_long_jumps(
 	const unsigned seed, const size_t max_levels, LongJumpCompositionStats& stats
@@ -1742,7 +1856,8 @@ void check_fast_composition_of_long_jumps(
 
 } // namespace
 
-// compose_fast() reads a jump in one step wherever it does not synchronize inside it, and copies it into one jump of
+// compose_fast() reads a jump in one step wherever it does not synchronize inside it, and copies it into one jump
+// of
 //  the result: operands of up to 12 levels, with jumps of up to 12 levels and of different lengths into one target.
 TEST_CASE("mata::nft differential: the fast composition over long jumps", "[differential]") {
 	LongJumpCompositionStats stats{};

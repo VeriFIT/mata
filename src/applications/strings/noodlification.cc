@@ -274,7 +274,7 @@ void seg_nfa::segs_one_initial_final(
 	}
 }
 
-namespace {
+namespace mata::applications::strings::seg_nfa {
 using mata::Symbol;
 using mata::nfa::Limits;
 
@@ -316,11 +316,8 @@ class NoodleEnumerator {
 		  order_{order},
 		  mode_{mode},
 		  rng_{order.seed},
-		  unused_state_{static_cast<State>(aut.num_of_states())} {
-		seg_nfa::VisitedEpsilonsCounterMap def_eps_map;
-		for (const Symbol eps : epsilons) { def_eps_map[eps] = 0; }
-		def_eps_vector_ = seg_nfa::process_eps_map(def_eps_map);
-
+		  unused_state_{static_cast<State>(aut.num_of_states())},
+		  def_eps_vector_(epsilons.size(), 0) {
 		if (segments_.size() == 1) {
 			if (auto whole{make_whole_segment(trim(segments_[0]), include_empty_)}) {
 				noodle_.emplace_back(std::move(*whole), def_eps_vector_);
@@ -694,12 +691,7 @@ class NoodleEnumerator {
 				++num_of_left_out_;
 				return true;
 			}
-			if (seg_id == 0) {
-				counters = def_eps_vector_;
-			} else if (const auto visited{segmentation_.get_visited_eps().find(init)};
-					   visited != segmentation_.get_visited_eps().end()) {
-				counters = seg_nfa::process_eps_map(visited->second);
-			}
+			counters = seg_id == 0 ? def_eps_vector_ : segmentation_.visited_eps_vector(init);
 		}
 		noodle_.emplace_back(std::move(seg), std::move(counters));
 		keys_.emplace_back(init, fin);
@@ -717,6 +709,9 @@ class NoodleEnumerator {
 		kept_.pop_back();
 	}
 };
+} // namespace mata::applications::strings::seg_nfa
+
+namespace {
 
 #if MATA_HAS_GENERATOR_SUPPORT
 MATA_GENERATOR_COROUTINE_BEGIN

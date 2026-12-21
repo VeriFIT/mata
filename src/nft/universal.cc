@@ -3,6 +3,7 @@
  */
 
 #include <algorithm>
+#include <bitset>
 #include <list>
 #include <map>
 #include <ranges>
@@ -20,6 +21,117 @@ using namespace mata::utils;
 using mata::Symbol;
 
 namespace {
+
+/// Exact subset tests for dense universality macrostates. Small and widely numbered sets retain sorted merges.
+class UniversalAntichain {
+	struct Entry {
+		StateSet states;
+		uint64_t signature;
+	};
+
+  public:
+	static uint64_t signature(const StateSet& states) {
+		uint64_t result{0};
+		for (const State state : states) { result |= uint64_t{1} << (state & 63); }
+		return result;
+	}
+
+	bool subsumes(const StateSet& succ) const {
+		const uint64_t succ_signature{signature(succ)};
+		DenseQuery query{};
+		for (const Entry& entry : entries_) {
+			const StateSet& stored{entry.states};
+			if (stored.size() > succ.size()) { continue; }
+			if (stored.size() == succ.size()) {
+				if (entry.signature == succ_signature && stored == succ) { return true; }
+				continue;
+			}
+			if ((entry.signature & ~succ_signature) == 0 && is_subset<true>(stored, succ, entry, query)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// Insert @p succ unless subsumed; return whether it was inserted.
+	bool insert(StateSet succ) {
+		if (subsumes(succ)) { return false; }
+		const uint64_t succ_signature{signature(succ)};
+		DenseQuery query{};
+		std::erase_if(entries_, [&](const Entry& entry) {
+			return entry.states.size() > succ.size() && (succ_signature & ~entry.signature) == 0 &&
+				   is_subset<false>(succ, entry.states, entry, query);
+		});
+		entries_.push_back(Entry{std::move(succ), succ_signature});
+		++generation_;
+		return true;
+	}
+
+	template <class Remove> void prune(const StateSet& succ, Remove remove) const {
+		const uint64_t succ_signature{signature(succ)};
+		DenseQuery query{};
+		for (const Entry& entry : entries_) {
+			if (entry.states.size() > succ.size() && (succ_signature & ~entry.signature) == 0 &&
+				is_subset<false>(succ, entry.states, entry, query)) {
+				remove(entry.states);
+			}
+		}
+	}
+
+	/// Add a macrostate to the pruning index without discarding entries needed to prune the worklist later.
+	void track(StateSet states) {
+		const uint64_t state_signature{signature(states)};
+		entries_.push_back(Entry{std::move(states), state_signature});
+		++generation_;
+	}
+
+  private:
+	static constexpr size_t min_dense_cardinality{24};
+	static constexpr size_t dense_state_limit{256};
+	using ExactMask = std::bitset<dense_state_limit>;
+	struct DenseQuery {
+		std::optional<ExactMask> mask{};
+		size_t eligible_checks{0};
+	};
+	struct CachedMask {
+		const Entry* entry{nullptr};
+		size_t generation{0};
+		ExactMask mask{};
+	};
+	using DenseCache = std::array<CachedMask, 32>;
+
+	static ExactMask encode(const StateSet& states) {
+		ExactMask mask{};
+		for (const State state : states) { mask[state] = true; }
+		return mask;
+	}
+
+	template <bool StoredIsSubset>
+	bool is_subset(const StateSet& subset, const StateSet& superset, const Entry& entry, DenseQuery& query) const {
+		if (subset.size() < min_dense_cardinality) { return subset.is_subset_of(superset); }
+		if (subset.front() < superset.front() || subset.back() > superset.back()) { return false; }
+		if (superset.back() < 64) { return true; }
+		if (superset.back() >= dense_state_limit) { return subset.is_subset_of(superset); }
+		const StateSet& candidate{StoredIsSubset ? superset : subset};
+		const StateSet& stored{StoredIsSubset ? subset : superset};
+		if (!query.mask.has_value()) {
+			if (++query.eligible_checks < 3) { return subset.is_subset_of(superset); }
+			query.mask.emplace(encode(candidate));
+		}
+		CachedMask& cached{cache_[reinterpret_cast<uintptr_t>(&entry) / sizeof(Entry) % cache_.size()]};
+		if (cached.entry != &entry || cached.generation != generation_) {
+			cached.mask = encode(stored);
+			cached.entry = &entry;
+			cached.generation = generation_;
+		}
+		if constexpr (StoredIsSubset) { return (cached.mask & ~*query.mask).none(); }
+		return (*query.mask & ~cached.mask).none();
+	}
+
+	std::vector<Entry> entries_{};
+	mutable DenseCache cache_{};
+	size_t generation_{0};
+};
 
 /// A word read from one subset to the next: @c first, then @c rest on each of the other @c length - 1 levels.
 struct Segment {
@@ -40,10 +152,6 @@ struct Segment {
 bool is_universal_jumps(const Nft& nft, const OrdVector<Symbol>& symbols, Run* const cex) {
 	// A subset of places together with the level they all lie on.
 	using Node = std::pair<Level, StateSet>;
-	const auto subsumes = [](const Node& lhs, const Node& rhs) {
-		return lhs.first == rhs.first && lhs.second.size() <= rhs.second.size() &&
-			   std::ranges::includes(rhs.second, lhs.second);
-	};
 
 	if (are_disjoint(nft.initial, nft.final)) {
 		if (nullptr != cex) { cex->word.clear(); }
@@ -54,7 +162,10 @@ bool is_universal_jumps(const Nft& nft, const OrdVector<Symbol>& symbols, Run* c
 	internal::JumpSubsets subsets{nft, symbols};
 	const Node initial{0, StateSet{nft.initial}};
 	std::list<Node> worklist{initial};
-	std::list<Node> processed{initial};
+	std::vector<UniversalAntichain> processed(num_of_levels);
+	std::vector<UniversalAntichain> pending(num_of_levels);
+	processed[0].insert(initial.second);
+	pending[0].track(initial.second);
 	// 'paths[n] == {m, w}' denotes that the node 'n' was reached from the node 'm' over the word 'w',
 	//  'paths[n].first == n' means that 'n' is the initial node.
 	std::map<Node, std::pair<Node, Segment>> paths{{initial, {initial, Segment{}}}};
@@ -106,14 +217,14 @@ bool is_universal_jumps(const Nft& nft, const OrdVector<Symbol>& symbols, Run* c
 				return false;
 			}
 
-			if (std::ranges::any_of(processed, [&](const Node& anti_node) { return subsumes(anti_node, succ); })) {
-				continue;
-			}
-			// Prune the data structures and insert succ inside.
-			for (std::list<Node>* nodes : {&processed, &worklist}) {
-				nodes->remove_if([&](const Node& other) { return subsumes(succ, other); });
-				nodes->push_back(succ);
-			}
+			UniversalAntichain& antichain{processed[succ.first]};
+			if (antichain.subsumes(succ.second)) { continue; }
+			antichain.insert(succ.second);
+			pending[succ.first].prune(succ.second, [&](const StateSet& states) {
+				worklist.remove(Node{succ.first, states});
+			});
+			pending[succ.first].track(succ.second);
+			worklist.push_back(succ);
 			paths.insert_or_assign(succ, std::pair{node, segment});
 		}
 	}
@@ -140,15 +251,6 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphab
 													Run* cex) { // {{{
 
 	using WorklistType = std::list<StateSet>;
-	using ProcessedType = std::list<StateSet>;
-
-	auto subsumes = [](const StateSet& lhs, const StateSet& rhs) {
-		if (lhs.size() > rhs.size()) { // bigger set cannot be subset
-			return false;
-		}
-
-		return std::ranges::includes(rhs, lhs);
-	};
 
 	// A DONT_CARE next to other symbols is no letter.
 	const mata::utils::OrdVector<Symbol> alph_symbols{internal::letters_of(alphabet.get_alphabet_symbols())};
@@ -174,7 +276,8 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphab
 
 	// initialize
 	WorklistType worklist = {StateSet(aut.initial)};
-	ProcessedType processed = {StateSet(aut.initial)};
+	UniversalAntichain antichain{};
+	antichain.insert(StateSet(aut.initial));
 	// Reused across every post() of the loop below; a per-call workspace would allocate on each step.
 	PostWorkspace workspace{};
 	// 'paths[s] == t' denotes that state 's' was accessed from state 't',
@@ -220,33 +323,8 @@ bool mata::nft::algorithms::is_universal_antichains(const Nft& nft, const Alphab
 				return false;
 			}
 
-			bool is_subsumed = false;
-			for (const auto& anti_state : processed) {
-				// trying to find a smaller state in processed
-				if (subsumes(anti_state, succ)) {
-					is_subsumed = true;
-					break;
-				}
-			}
-
-			if (is_subsumed) { continue; }
-
-			// prune data structures and insert succ inside
-			for (std::list<StateSet>* ds : {&processed, &worklist}) {
-				auto it = ds->begin();
-				while (it != ds->end()) {
-					if (subsumes(succ, *it)) {
-						auto to_remove = it;
-						++it;
-						ds->erase(to_remove);
-					} else {
-						++it;
-					}
-				}
-
-				// TODO: set pushing strategy
-				ds->push_back(succ);
-			}
+			if (!antichain.insert(succ)) { continue; }
+			worklist.push_back(succ);
 
 			// also set that succ was accessed from state
 			paths[succ] = {state, symb};

@@ -9,13 +9,13 @@
 #include <span>
 #include <stdexcept>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "chain-internal.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nft/chain.hh"
+#include "mata/utils/detail/flat-table.hh"
 #include "mata/utils/utils.hh"
 #include "nft-internal.hh"
 
@@ -201,28 +201,65 @@ class LazyEmptiness {
 	/// Pair arcs taken in all: one move propagates through every operand, so a few tuples can already branch into
 	///  exponentially many combinations (bakery and take-away sequences of autosat-liveness and lstar-psynth-games).
 	static constexpr size_t step_cap{4'000'000};
+	static constexpr size_t bitmap_cap{64 * 1'024 * 8};
 	size_t steps_{0};
 	std::vector<Nft> chain_{};
 	size_t length_;
 	/// The tuples found so far, @c length_ states each, numbered by their order.
 	std::vector<State> tuples_{};
+	struct TupleEntry {
+		const LazyEmptiness* owner;
+		size_t offset;
+
+		TupleEntry(const std::span<const State> states, LazyEmptiness& search)
+			: owner{&search},
+			  offset{search.tuples_.size()} {
+			search.tuples_.insert(search.tuples_.end(), states.begin(), states.end());
+		}
+	};
+	struct TupleKey {
+		std::span<const State> operator()(const TupleEntry& entry) const {
+			return std::span{entry.owner->tuples_}.subspan(entry.offset, entry.owner->length_);
+		}
+	};
 	struct TupleHash {
-		const LazyEmptiness* self;
-		size_t operator()(const size_t tuple) const {
+		size_t operator()(const std::span<const State> states) const {
 			size_t hash{0};
-			for (const State state : self->tuple(tuple)) { hash = utils::hash_combine(hash, state); }
+			for (const State state : states) { hash = utils::hash_combine(hash, state); }
 			return hash;
 		}
 	};
 	struct TupleEqual {
-		const LazyEmptiness* self;
-		bool operator()(const size_t lhs, const size_t rhs) const {
-			return std::ranges::equal(self->tuple(lhs), self->tuple(rhs));
+		bool operator()(const std::span<const State> lhs, const std::span<const State> rhs) const {
+			return std::ranges::equal(lhs, rhs);
 		}
 	};
-	std::unordered_set<size_t, TupleHash, TupleEqual> ids_{0, TupleHash{this}, TupleEqual{this}};
+	utils::detail::FlatTable<TupleEntry, TupleKey, TupleHash, uint32_t, TupleEqual> ids_{};
 	std::vector<size_t> work_{};
 	std::vector<State> current_{};
+	std::vector<size_t> radices_{};
+	std::vector<bool> visited_{};
+
+	void initialize_bitmap() {
+		size_t domain{1};
+		for (const Nft& nft : chain_) {
+			const size_t states{nft.num_of_states()};
+			if (states == 0 || domain > bitmap_cap / states) { return; }
+			domain *= states;
+		}
+		if (domain < 64) { return; }
+		radices_.reserve(length_);
+		for (const Nft& nft : chain_) { radices_.push_back(nft.num_of_states()); }
+		visited_.resize(domain);
+	}
+
+	bool claim_compact_tuple() {
+		size_t key{0};
+		for (size_t i{0}; i < length_; ++i) { key = key * radices_[i] + current_[i]; }
+		if (visited_[key]) { return false; }
+		visited_[key] = true;
+		return true;
+	}
 
 	std::span<const State> tuple(const size_t number) const {
 		return std::span{tuples_}.subspan(number * length_, length_);
@@ -230,11 +267,15 @@ class LazyEmptiness {
 
 	/// Record @c current_; whether every component is final.
 	bool visit() {
-		const size_t number{tuples_.size() / length_};
-		tuples_.insert(tuples_.end(), current_.begin(), current_.end());
-		if (!ids_.insert(number).second) {
-			tuples_.resize(tuples_.size() - length_);
-			return false;
+		size_t number;
+		if (visited_.empty()) {
+			const auto [id, fresh]{ids_.insert(std::span<const State>{current_}, *this)};
+			if (!fresh) { return false; }
+			number = id;
+		} else {
+			if (!claim_compact_tuple()) { return false; }
+			number = tuples_.size() / length_;
+			tuples_.insert(tuples_.end(), current_.begin(), current_.end());
 		}
 		work_.push_back(number);
 		bool accepting{true};
@@ -245,7 +286,7 @@ class LazyEmptiness {
 		// A large product of a dead chain can have few useful states; a Kleenex sequence or an autosat-liveness
 		//  operand exhausts the search, and one move can already find many tuples. Do not duplicate that search: let
 		//  the pairwise fold finish it.
-		if (ids_.size() > search_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+		if (number >= search_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 		return false;
 	}
 
@@ -302,6 +343,7 @@ class LazyEmptiness {
 	explicit LazyEmptiness(const std::span<const Nft> chain) : length_{chain.size()}, current_(chain.size()) {
 		chain_.reserve(length_);
 		for (const Nft& nft : chain) { chain_.push_back(Nft{nft}.trim()); }
+		initialize_bitmap();
 	}
 	LazyEmptiness(const LazyEmptiness&) = delete;
 	LazyEmptiness& operator=(const LazyEmptiness&) = delete;

@@ -5,6 +5,7 @@
 #ifndef MATA_SRC_NFT_JUMP_SUBSETS_HH_
 #define MATA_SRC_NFT_JUMP_SUBSETS_HH_
 
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -93,6 +94,10 @@ class JumpSubsets {
 	/// The level an original @p state is reached on, the number of levels for the end of the round.
 	Level reached_level(const State state) const { return levels_[state] == 0 ? num_of_levels_ : levels_[state]; }
 	template <typename Predicate> StateSet follow_if(const StateSet& places, Level event_level, Predicate keep) const;
+	/// Sorts the many letter moves by label and target, without duplicates, through a bitmap row per label when dense.
+	void group_many_letter_moves();
+	/// Sorts the many wildcard targets without duplicates, through a bitmap when they are dense.
+	void deduplicate_many_wildcard_targets();
 
 	const Nft& nft_;
 	const utils::OrdVector<Symbol>& symbols_;
@@ -111,6 +116,13 @@ class JumpSubsets {
 	std::vector<Move> letter_moves_{};
 	std::vector<State> wildcard_targets_{};
 	std::vector<State> targets_{};
+	/// The labels of the moves but the wildcard, sorted, once many letter moves are grouped; the bitmap row of each
+	///  label in use plus one, zero between the calls; the labels in use.
+	std::vector<Symbol> letters_{};
+	std::vector<uint32_t> letter_rows_{};
+	std::vector<uint32_t> used_letters_{};
+	/// Bitmaps over a window of places, zero between the calls.
+	std::vector<uint64_t> bits_{};
 };
 
 } // namespace mata::nft::internal

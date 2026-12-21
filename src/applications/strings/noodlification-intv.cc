@@ -87,7 +87,7 @@ class Segmentation {
 		if (state >= last_eps_count_index_.size() || last_eps_count_index_[state] == no_eps_count) {
 			return std::nullopt;
 		}
-		const std::vector<unsigned>& counts{epsilon_counts_[last_eps_count_index_[state]]};
+		const auto counts{std::span{epsilon_counts_}.subspan(last_eps_count_index_[state], epsilons_.size())};
 		return VisitedEpsilonsCounterVector{counts.rbegin(), counts.rend()};
 	}
 
@@ -123,15 +123,15 @@ class Segmentation {
 	std::vector<EpsilonTransitionSpan> epsilon_transitions_of_state_{};
 	std::vector<NfaIntv> segments_raw_{};
 	std::map<Symbol, size_t> epsilon_ranks_{};
-	/// One ε-counter vector per ε-head, by the rank of the ε-symbol; the first is the one of the initial states.
-	std::vector<std::vector<unsigned>> epsilon_counts_{};
-	/// Index into epsilon_counts_ last written to each state, the last write winning as in seg_nfa.
+	/// Counter rows packed by ε-head, starting with the all-zero row of the initial states.
+	std::vector<unsigned> epsilon_counts_{};
+	/// Offset of the row last written to each state, with the last write winning as in seg_nfa.
 	std::vector<size_t> last_eps_count_index_{};
 
 	void compute_epsilon_depths() {
 		size_t rank{0};
 		for (const Symbol epsilon : epsilons_) { epsilon_ranks_.emplace(epsilon, rank++); }
-		epsilon_counts_.emplace_back(epsilons_.size(), 0);
+		epsilon_counts_.resize(epsilons_.size());
 		const size_t num_of_states{automaton_.num_of_states()};
 		last_eps_count_index_.assign(num_of_states, no_eps_count);
 		epsilon_transitions_of_state_.resize(num_of_states);
@@ -170,10 +170,11 @@ class Segmentation {
 		MATA_ASSERT(span.depth == tuple.depth);
 		MATA_ASSERT(span.end == depth_transitions.size());
 
-		std::vector<unsigned> visited_eps{epsilon_counts_[tuple.eps_index]};
-		++visited_eps[epsilon_ranks_.at(epsilon)];
-		epsilon_counts_.push_back(std::move(visited_eps));
-		const size_t eps_index{epsilon_counts_.size() - 1};
+		const size_t eps_index{epsilon_counts_.size()};
+		const size_t width{epsilons_.size()};
+		epsilon_counts_.resize(eps_index + width);
+		std::copy_n(epsilon_counts_.data() + tuple.eps_index, width, epsilon_counts_.data() + eps_index);
+		++epsilon_counts_[eps_index + epsilon_ranks_.at(epsilon)];
 
 		for (const State target : targets) {
 			depth_transitions.emplace_back(tuple.state, epsilon, target);

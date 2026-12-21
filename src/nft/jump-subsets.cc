@@ -5,6 +5,7 @@
 #include "jump-subsets.hh"
 
 #include <algorithm>
+#include <bit>
 
 using namespace mata::nft;
 using mata::utils::OrdVector;
@@ -22,6 +23,12 @@ StateSet to_set(std::vector<State>&& targets) {
 	targets.erase(std::ranges::unique(targets).begin(), targets.end());
 	return StateSet{mata::utils::sorted_unique, std::move(targets)};
 }
+
+/// Below this many targets, sorting them beats a bitmap; letter moves need twice as many.
+constexpr size_t MIN_DENSE_TARGETS{32};
+/// A bitmap may span at most this many words per target it deduplicates.
+constexpr size_t MAX_WORDS_PER_TARGET{2};
+constexpr size_t WORD_BITS{64};
 
 } // namespace
 
@@ -112,6 +119,96 @@ Level internal::JumpSubsets::next_event_level(const StateSet& places, const Leve
 	return event_level;
 }
 
+void internal::JumpSubsets::deduplicate_many_wildcard_targets() {
+	const auto [min, max]{std::ranges::minmax_element(wildcard_targets_)};
+	const size_t first_word{*min / WORD_BITS};
+	const size_t num_of_words{*max / WORD_BITS - first_word + 1};
+	if (num_of_words > MAX_WORDS_PER_TARGET * wildcard_targets_.size()) {
+		std::ranges::sort(wildcard_targets_);
+		wildcard_targets_.erase(std::ranges::unique(wildcard_targets_).begin(), wildcard_targets_.end());
+		return;
+	}
+	if (bits_.size() < num_of_words) { bits_.resize(num_of_words); }
+	for (const State target : wildcard_targets_) {
+		bits_[target / WORD_BITS - first_word] |= uint64_t{1} << (target % WORD_BITS);
+	}
+	targets_.clear();
+	for (size_t word{0}; word < num_of_words; ++word) {
+		for (uint64_t bits{bits_[word]}; bits != 0; bits &= bits - 1) {
+			targets_.push_back(
+				static_cast<State>((first_word + word) * WORD_BITS + static_cast<size_t>(std::countr_zero(bits)))
+			);
+		}
+		bits_[word] = 0;
+	}
+	std::swap(targets_, wildcard_targets_);
+}
+
+void internal::JumpSubsets::group_many_letter_moves() {
+	if (letters_.empty()) {
+		// The moves of a state come grouped by their labels, and so do most of the cursors.
+		const auto add_letter = [&](const Symbol label) {
+			if (!is_wildcard(label) && (letters_.empty() || letters_.back() != label)) { letters_.push_back(label); }
+		};
+		for (const Move& move : moves_) { add_letter(move.first); }
+		for (const Cursor& cursor : cursors_) { add_letter(cursor.second); }
+		std::ranges::sort(letters_);
+		letters_.erase(std::ranges::unique(letters_).begin(), letters_.end());
+		letter_rows_.assign(letters_.size(), 0);
+	}
+	// The rank of its label replaces the label of each move until the moves are rebuilt; each label in use gets a
+	//  bitmap row over the window of all the targets.
+	used_letters_.clear();
+	Symbol last_label{letter_moves_.front().first};
+	auto rank{static_cast<uint32_t>(std::ranges::lower_bound(letters_, last_label) - letters_.begin())};
+	State min{letter_moves_.front().second};
+	State max{min};
+	for (auto& [label, target] : letter_moves_) {
+		if (label != last_label) {
+			last_label = label;
+			rank = static_cast<uint32_t>(std::ranges::lower_bound(letters_, label) - letters_.begin());
+		}
+		label = rank;
+		if (letter_rows_[rank] == 0) {
+			used_letters_.push_back(rank);
+			letter_rows_[rank] = static_cast<uint32_t>(used_letters_.size());
+		}
+		min = std::min(min, target);
+		max = std::max(max, target);
+	}
+	const size_t first_word{min / WORD_BITS};
+	const size_t num_of_words{max / WORD_BITS - first_word + 1};
+	const size_t num_of_bitmap_words{used_letters_.size() * num_of_words};
+	if (num_of_bitmap_words > MAX_WORDS_PER_TARGET * letter_moves_.size()) {
+		// The ranks order as their labels do.
+		std::ranges::sort(letter_moves_);
+		letter_moves_.erase(std::ranges::unique(letter_moves_).begin(), letter_moves_.end());
+		for (auto& [label, target] : letter_moves_) { label = letters_[label]; }
+		for (const uint32_t letter : used_letters_) { letter_rows_[letter] = 0; }
+		return;
+	}
+	if (bits_.size() < num_of_bitmap_words) { bits_.resize(num_of_bitmap_words); }
+	for (const auto& [letter, target] : letter_moves_) {
+		bits_[(letter_rows_[letter] - 1) * num_of_words + target / WORD_BITS - first_word] |= uint64_t{1}
+																							  << (target % WORD_BITS);
+	}
+	std::ranges::sort(used_letters_);
+	letter_moves_.clear();
+	for (const uint32_t letter : used_letters_) {
+		uint64_t* const row{bits_.data() + (letter_rows_[letter] - 1) * num_of_words};
+		letter_rows_[letter] = 0;
+		for (size_t word{0}; word < num_of_words; ++word) {
+			for (uint64_t bits{row[word]}; bits != 0; bits &= bits - 1) {
+				letter_moves_.emplace_back(
+					letters_[letter],
+					static_cast<State>((first_word + word) * WORD_BITS + static_cast<size_t>(std::countr_zero(bits)))
+				);
+			}
+			row[word] = 0;
+		}
+	}
+}
+
 void internal::JumpSubsets::successors(
 	const StateSet& places, const Level level, const bool only_symbols, Successors& successors
 ) {
@@ -135,10 +232,18 @@ void internal::JumpSubsets::successors(
 			}
 		}
 	}
-	std::ranges::sort(letter_moves_);
-	letter_moves_.erase(std::ranges::unique(letter_moves_).begin(), letter_moves_.end());
-	std::ranges::sort(wildcard_targets_);
-	wildcard_targets_.erase(std::ranges::unique(wildcard_targets_).begin(), wildcard_targets_.end());
+	if (letter_moves_.size() < 2 * MIN_DENSE_TARGETS) {
+		std::ranges::sort(letter_moves_);
+		letter_moves_.erase(std::ranges::unique(letter_moves_).begin(), letter_moves_.end());
+	} else {
+		group_many_letter_moves();
+	}
+	if (wildcard_targets_.size() < MIN_DENSE_TARGETS) {
+		std::ranges::sort(wildcard_targets_);
+		wildcard_targets_.erase(std::ranges::unique(wildcard_targets_).begin(), wildcard_targets_.end());
+	} else {
+		deduplicate_many_wildcard_targets();
+	}
 
 	// The letters are the symbols merged with the letters of the moves.
 	auto symbol{symbols_.begin()};

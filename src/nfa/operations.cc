@@ -22,6 +22,7 @@
 // MATA headers
 #include <ranges>
 #include <span>
+#include <variant>
 
 #include "../intern-table.hh"
 #include "../simulation-bit-row.hh"
@@ -30,6 +31,7 @@
 #include "mata/nfa/delta.hh"
 #include "mata/nfa/nfa.hh"
 #include "mata/utils/sparse-set.hh"
+#include "residual-bits.hh"
 #include <mata/simlib/explicit_lts.hh>
 #include <mata/utils/assert.hh>
 
@@ -194,6 +196,10 @@ std::vector<State> mata::nfa::algorithms::identical_successor_classes(
 	//  in the worklist; it then names an absorbed class, so it never equals a fresh one.
 	std::vector<std::vector<State>> signature(num_of_classes);
 	std::vector<State> targets;
+	constexpr size_t min_bitmap_targets{32};
+	constexpr size_t max_bitmap_words{1'024};
+	const size_t num_bitmap_words{(num_of_classes + 63) / 64};
+	std::vector<uint64_t> class_bitmap;
 	const auto compute_signature = [&](const State cls) {
 		std::vector<State>& sig{signature[cls]};
 		sig.clear();
@@ -202,9 +208,26 @@ std::vector<State> mata::nfa::algorithms::identical_successor_classes(
 		sig.push_back(static_cast<State>(level_of(q)));
 		for (const SymbolPost& symbol_post : aut.delta[q]) {
 			targets.clear();
-			for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
-			std::ranges::sort(targets);
-			targets.erase(std::ranges::unique(targets).begin(), targets.end());
+			// Dense class IDs are deduplicated in a bounded bitmap instead of sorted; sparse posts keep the old path.
+			if (symbol_post.targets.size() >= min_bitmap_targets && num_bitmap_words <= max_bitmap_words &&
+				num_bitmap_words <= symbol_post.targets.size()) {
+				if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
+				for (const State target : symbol_post.targets) {
+					const State target_class{class_of[target]};
+					class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
+				}
+				for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
+					for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
+						targets.push_back(
+							static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits)))
+						);
+					}
+				}
+			} else {
+				for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
+				std::ranges::sort(targets);
+				targets.erase(std::ranges::unique(targets).begin(), targets.end());
+			}
 			sig.push_back(symbol_post.symbol);
 			sig.push_back(static_cast<State>(targets.size()));
 			sig.insert(sig.end(), targets.begin(), targets.end());
@@ -332,38 +355,65 @@ void remove_covered_state(const StateSet& covering_set, const State remove, Nfa&
 	}
 }
 
+using mata::nfa::internal::ResidualBits;
+
+struct ResidualCover {
+	explicit ResidualCover(const StateSet& states) : bits{states} {
+		if (!bits.empty()) { united.emplace<ResidualBits>(); }
+	}
+
+	void add_subset(const StateSet& subset, const ResidualBits& subset_bits) {
+		if (bits.empty()) {
+			std::get<StateSet>(united).insert(subset);
+		} else {
+			std::get<ResidualBits>(united).add_subset(bits, subset, subset_bits);
+		}
+	}
+
+	bool is_covered(const StateSet& macrostate) const {
+		return bits.empty() ? std::get<StateSet>(united) == macrostate : std::get<ResidualBits>(united) == bits;
+	}
+
+	bool contains(const StateSet& own, const StateSet& subset, const ResidualBits& subset_bits) const {
+		return bits.empty() ? subset.is_subset_of(own) : bits.contains(subset, subset_bits);
+	}
+
+	ResidualBits bits;
+	std::variant<StateSet, ResidualBits> united{};
+};
+
 void check_covered_and_covering(
-	std::vector<StateSet>& covering_states, // covering sets for each state
+	std::vector<ResidualCover>& covering_states,
 	std::vector<StateSet>& covering_indexes, // indexes of covering states
 	std::unordered_map<StateSet, State>& covered, // map of covered states
 	std::unordered_map<StateSet, State>& subset_map, // map of non-covered states
 	const State target_res,
-	const StateSet& targets_orig, // current state to check
+	const StateSet& targets,
 	Nfa& result,
 	Predecessors& predecessors
 ) {
-	auto it = subset_map.begin();
-
-	// initiate with empty StateSets
-	covering_states.emplace_back();
+	ResidualCover& target_cover{covering_states[target_res]};
 	covering_indexes.emplace_back();
-
-	while (it != subset_map.end()) { // goes through all found states
-		if (it->first.is_subset_of(targets_orig)) {
-			// check if targets_orig is covered
-			// if so add covering state to its covering StateSet
-
-			covering_states[target_res].insert(it->first);
-			covering_indexes[target_res].insert(it->second);
-		} else if (targets_orig.is_subset_of(it->first)) {
-			// check if state in map is covered
-			// if so add covering state to its covering StateSet
-
-			covering_states[it->second].insert(targets_orig);
+	auto it = subset_map.begin();
+	const size_t num_targets{targets.size()};
+	while (it != subset_map.end()) {
+		const StateSet& macrostate{it->first};
+		// Macrostates in the map are distinct from targets, so equally sized sets cannot cover one another.
+		const size_t num_states{macrostate.size()};
+		if (num_states == num_targets) {
+			++it;
+			continue;
+		}
+		ResidualCover& cover{covering_states[it->second]};
+		if (num_states < num_targets) {
+			if (target_cover.contains(targets, macrostate, cover.bits)) {
+				target_cover.add_subset(macrostate, cover.bits);
+				covering_indexes[target_res].insert(it->second);
+			}
+		} else if (cover.contains(macrostate, targets, target_cover.bits)) {
+			cover.add_subset(targets, target_cover.bits);
 			covering_indexes[it->second].insert(target_res);
-
-			// check is some already existing state that had a new covering state added turned fully covered
-			if (it->first == covering_states[it->second]) {
+			if (cover.is_covered(macrostate)) {
 				// if any covered state is in the covering set of newly turned covered state,
 				// then it has to be replaced by its covering set
 				//
@@ -464,40 +514,41 @@ void redirect_covered_states(const CoveredStates& covered_states, Nfa& nfa) {
 /**
  * Coverage analysis of residual reduction "after" over the macrostates ordered from the largest.
  *
- * A macrostate is covered when it is the union of the uncovered smaller macrostates it contains. Membership in the
- *  tested macrostate and in the union so far is marked by stamps over the states of the determinized NFA, so a
- *  subset test costs at most the size of the candidate and a union test the total size of the candidates.
+ * A macrostate is covered when it is the union of the uncovered smaller macrostates it contains.
+ * Dense macrostates use bitwise subset and union operations; sparse ones use stamped membership.
  */
 class ResidualCoverage {
   public:
-	ResidualCoverage(
-		std::vector<const StateSet*> macrostates, std::vector<State> result_states, const size_t num_of_nfa_states
-	)
-		: macrostates_{std::move(macrostates)},
-		  result_states_{std::move(result_states)},
-		  covered_(macrostates_.size(), false),
-		  visited_(macrostates_.size(), false),
-		  member_stamp_(num_of_nfa_states),
-		  union_stamp_(num_of_nfa_states) {}
+	/// @p macrostates: pairs (macrostate, result state) ordered by size from the largest.
+	ResidualCoverage(const std::vector<std::pair<const StateSet*, State>>& macrostates, const size_t num_states)
+		: macrostates_{macrostates},
+		  num_states_{num_states},
+		  covered_(macrostates.size(), false),
+		  visited_(macrostates.size(), false) {
+		if (macrostates.empty() || macrostates.front().first->size() < ResidualBits::MIN_SIZE) { return; }
+		bits_.reserve(macrostates.size());
+		for (const auto& macrostate : macrostates) { bits_.emplace_back(*macrostate.first); }
+	}
 
 	CoveredStates run() {
-		const size_t num_of_macrostates{macrostates_.size()};
-		for (size_t i{0}; i < num_of_macrostates - 1; ++i) {
-			if (macrostates_[i]->size() == 1) { break; } // Singletons are never covered.
+		for (size_t i{0}; i + 1 < macrostates_.size(); ++i) {
+			if (macrostates_[i].first->size() == 1) { break; } // Singletons are never covered.
 			if (visited_[i]) { continue; }
 			visited_[i] = true;
-			try_cover(i, std::views::iota(i + 1, num_of_macrostates));
+			try_cover(i, std::views::iota(i + 1, macrostates_.size()));
 		}
 		return std::move(covered_states_);
 	}
 
   private:
-	std::vector<const StateSet*> macrostates_;
-	std::vector<State> result_states_;
+	const std::vector<std::pair<const StateSet*, State>>& macrostates_;
+	size_t num_states_;
+	std::vector<ResidualBits> bits_{};
 	std::vector<bool> covered_;
 	std::vector<bool> visited_;
-	std::vector<size_t> member_stamp_;
-	std::vector<size_t> union_stamp_;
+	ResidualBits united_{};
+	std::vector<size_t> member_stamp_{};
+	std::vector<size_t> union_stamp_{};
 	size_t stamp_{0};
 	CoveredStates covered_states_{};
 
@@ -506,10 +557,9 @@ class ResidualCoverage {
 	template <class Candidates> void try_cover(const size_t index, const Candidates& candidates) {
 		std::vector<size_t> covering_indexes{};
 		if (!find_covering(index, candidates, covering_indexes)) { return; }
-		const size_t covering_size{covering_indexes.size() - 1};
-		for (size_t k{0}; k < covering_size; ++k) {
+		for (size_t k{0}; k + 1 < covering_indexes.size(); ++k) {
 			const size_t candidate{covering_indexes[k]};
-			if (macrostates_[candidate]->size() == 1) { break; }
+			if (macrostates_[candidate].first->size() == 1) { break; }
 			if (visited_[candidate]) { continue; }
 			visited_[candidate] = true;
 			try_cover(candidate, std::span<const size_t>{covering_indexes}.subspan(k + 1));
@@ -517,9 +567,9 @@ class ResidualCoverage {
 
 		StateSet covering_set{};
 		for (const size_t covering_index : covering_indexes) {
-			if (!covered_[covering_index]) { covering_set.insert(result_states_[covering_index]); }
+			if (!covered_[covering_index]) { covering_set.insert(macrostates_[covering_index].second); }
 		}
-		covered_states_.order.push_back(result_states_[index]);
+		covered_states_.order.push_back(macrostates_[index].second);
 		covered_states_.covering_sets.push_back(std::move(covering_set));
 		covered_[index] = true;
 	}
@@ -528,27 +578,49 @@ class ResidualCoverage {
 	///  return whether their union is the macrostate.
 	template <class Candidates>
 	bool find_covering(const size_t index, const Candidates& candidates, std::vector<size_t>& covering_indexes) {
-		++stamp_;
-		const StateSet& macrostate{*macrostates_[index]};
-		for (const State state : macrostate) { member_stamp_[state] = stamp_; }
-		size_t num_of_united{0};
+		if (bits_.empty()) { return find_sparse_covering(index, candidates, covering_indexes); }
+		const ResidualBits& macrostate{bits_[index]};
+		if (macrostate.empty()) { return find_sparse_covering(index, candidates, covering_indexes); }
+		united_.clear();
+		const size_t size{macrostates_[index].first->size()};
 		for (const size_t candidate : candidates) {
 			if (covered_[candidate]) { continue; }
-			const StateSet& candidate_macrostate{*macrostates_[candidate]};
-			if (!std::ranges::all_of(candidate_macrostate, [&](const State state) {
-					return member_stamp_[state] == stamp_;
-				})) {
+			const StateSet& states{*macrostates_[candidate].first};
+			const ResidualBits& bits{bits_[candidate]};
+			if (states.size() == size || !macrostate.contains(states, bits)) { continue; }
+			covering_indexes.push_back(candidate);
+			united_.add_subset(macrostate, states, bits);
+		}
+		return united_ == macrostate;
+	}
+
+	template <class Candidates>
+	bool find_sparse_covering(const size_t index, const Candidates& candidates, std::vector<size_t>& covering_indexes) {
+		if (stamp_ == 0) {
+			member_stamp_.resize(num_states_);
+			union_stamp_.resize(num_states_);
+		}
+		++stamp_;
+		const StateSet& macrostate{*macrostates_[index].first};
+		const size_t size{macrostate.size()};
+		for (const State state : macrostate) { member_stamp_[state] = stamp_; }
+		size_t num_united{0};
+		for (const size_t candidate : candidates) {
+			if (covered_[candidate]) { continue; }
+			const StateSet& states{*macrostates_[candidate].first};
+			if (states.size() == size ||
+				!std::ranges::all_of(states, [&](const State state) { return member_stamp_[state] == stamp_; })) {
 				continue;
 			}
 			covering_indexes.push_back(candidate);
-			for (const State state : candidate_macrostate) {
+			for (const State state : states) {
 				if (union_stamp_[state] != stamp_) {
 					union_stamp_[state] = stamp_;
-					++num_of_united;
+					++num_united;
 				}
 			}
 		}
-		return num_of_united == macrostate.size();
+		return num_united == macrostate.size();
 	}
 };
 } // namespace
@@ -1119,6 +1191,7 @@ bool Nfa::is_in_lang(const Run& run, const bool use_epsilon, const bool match_pr
 			current_post = post(current_post, run.word[prefix_len], EpsilonClosureOpt::None, workspace);
 			if (current_post.empty()) { return false; }
 		}
+		return final.intersects_with(current_post);
 	}
 	if (match_prefix) {
 		StateSet current_post(this->initial);
@@ -1200,6 +1273,97 @@ Nfa mata::nfa::minimize(const Nfa& aut, const ParameterMap& params) {
 	return algo(aut);
 }
 
+namespace {
+
+/// Numbers equal Moore signatures densely, in order of first occurrence.
+/// The arena holds only unique signatures; a duplicate is rolled back before returning its existing id.
+class RoundSignatureTable {
+  public:
+	explicit RoundSignatureTable(const size_t num_of_entries) { arena_.reserve(num_of_entries); }
+
+	size_t size() const { return entries_.size(); }
+	size_t arena_size() const { return arena_.size(); }
+	void append(const Symbol symbol, const State block) { arena_.emplace_back(symbol, block); }
+
+	State intern(const State previous_block, const size_t signature_begin) {
+		using SignatureEntry = std::pair<Symbol, State>;
+		const std::span<const SignatureEntry> signature{
+			arena_.data() + signature_begin, arena_.size() - signature_begin
+		};
+		const auto hash_step = [](const size_t accum, const size_t value) {
+			constexpr size_t multiplier{
+				sizeof(size_t) == 8 ? static_cast<size_t>(0x9e'37'79'b9'7f'4a'7c'15ULL)
+									: static_cast<size_t>(0x9e'37'79'b9UL)
+			};
+			return (accum ^ value) * multiplier;
+		};
+		size_t accum{hash_step(HASH_SEED, previous_block)};
+		for (const auto& [symbol, block] : signature) {
+			accum = hash_step(accum, symbol);
+			accum = hash_step(accum, block);
+		}
+		const auto hash{static_cast<uint32_t>(hash_mix(accum))};
+		if (table_.empty()) { table_.assign(INITIAL_SLOTS, EMPTY_SLOT); }
+		const size_t slot_mask{table_.size() - 1};
+		size_t slot{hash & slot_mask};
+		for (; table_[slot].id != NO_ID; slot = (slot + 1) & slot_mask) {
+			const Slot found{table_[slot]};
+			const Entry& entry{entries_[found.id]};
+			if (found.hash == hash && entry.previous_block == previous_block && entry.size == signature.size() &&
+				std::equal(
+					arena_.begin() + static_cast<std::ptrdiff_t>(entry.begin),
+					arena_.begin() + static_cast<std::ptrdiff_t>(entry.begin + entry.size), signature.begin()
+				)) {
+				arena_.resize(signature_begin);
+				return found.id;
+			}
+		}
+
+		if (2 * entries_.size() >= table_.size()) {
+			rehash(2 * table_.size());
+			slot = hash & (table_.size() - 1);
+			while (table_[slot].id != NO_ID) { slot = (slot + 1) & (table_.size() - 1); }
+		}
+		const State id{static_cast<State>(entries_.size())};
+		entries_.push_back(Entry{previous_block, signature_begin, signature.size()});
+		table_[slot] = Slot{id, hash};
+		return id;
+	}
+
+  private:
+	struct Entry {
+		State previous_block;
+		size_t begin;
+		size_t size;
+	};
+	struct Slot {
+		State id;
+		uint32_t hash;
+	};
+
+	static constexpr State NO_ID{std::numeric_limits<State>::max()};
+	static constexpr size_t INITIAL_SLOTS{16};
+	static constexpr Slot EMPTY_SLOT{NO_ID, 0};
+
+	std::vector<std::pair<Symbol, State>> arena_{};
+	std::vector<Entry> entries_{};
+	std::vector<Slot> table_{};
+
+	void rehash(const size_t num_of_slots) {
+		const std::vector<Slot> old_table{std::move(table_)};
+		table_.assign(num_of_slots, EMPTY_SLOT);
+		const size_t slot_mask{table_.size() - 1};
+		for (const Slot& entry : old_table) {
+			if (entry.id == NO_ID) { continue; }
+			size_t slot{entry.hash & slot_mask};
+			while (table_[slot].id != NO_ID) { slot = (slot + 1) & slot_mask; }
+			table_[slot] = entry;
+		}
+	}
+};
+
+} // namespace
+
 Nfa mata::nfa::collapse_by_length(const Nfa& aut, const size_t length, const ParameterMap& params) {
 	const std::string languages{haskey(params, "languages") ? params.at("languages") : "words"};
 	const std::string direction{haskey(params, "direction") ? params.at("direction") : "forward"};
@@ -1237,17 +1401,15 @@ Nfa mata::nfa::collapse_by_length(const Nfa& aut, const size_t length, const Par
 		for (const State state : dfa.final) { block[state] = 1; }
 	}
 	size_t num_of_blocks{split_by_finality ? 2U : 1U};
-	using Signature = std::vector<std::pair<Symbol, State>>;
 	for (size_t round{0}; round < length; ++round) {
-		std::map<std::pair<State, Signature>, State> renumbering{};
+		RoundSignatureTable renumbering{dfa.delta.num_of_transitions()};
 		std::vector<State> refined(num_of_states);
 		for (State state{0}; state < num_of_states; ++state) {
-			Signature signature{};
+			const size_t signature_begin{renumbering.arena_size()};
 			for (const SymbolPost& symbol_post : dfa.delta[state]) {
-				signature.emplace_back(symbol_post.symbol, block[symbol_post.targets.front()]);
+				renumbering.append(symbol_post.symbol, block[symbol_post.targets.front()]);
 			}
-			const auto next_block{static_cast<State>(renumbering.size())};
-			refined[state] = renumbering.try_emplace({block[state], std::move(signature)}, next_block).first->second;
+			refined[state] = renumbering.intern(block[state], signature_begin);
 		}
 		block = std::move(refined);
 		if (renumbering.size() == num_of_blocks) { break; } // Stable: more rounds split nothing.
@@ -3070,7 +3232,7 @@ Nfa mata::nfa::algorithms::reduce_residual_with(const Nfa& nfa) {
 	std::vector<std::pair<State, StateSet>> worklist;
 	std::unordered_map<StateSet, State> subset_map;
 
-	std::vector<StateSet> covering_states; // check covering set
+	std::vector<ResidualCover> covering_states;
 	std::vector<StateSet> covering_indexes; // indexes of covering macrostates
 	std::unordered_map<StateSet, State> covered; // map of covered states for transferring new transitions
 	Predecessors predecessors{};
@@ -3084,7 +3246,7 @@ Nfa mata::nfa::algorithms::reduce_residual_with(const Nfa& nfa) {
 	worklist.emplace_back(initial_res, initials_orig);
 
 	(subset_map)[mata::utils::OrdVector<State>(initials_orig)] = initial_res;
-	covering_states.emplace_back();
+	covering_states.emplace_back(initials_orig);
 	covering_indexes.emplace_back();
 
 	if (nfa.delta.empty()) { return result; }
@@ -3121,11 +3283,13 @@ Nfa mata::nfa::algorithms::reduce_residual_with(const Nfa& nfa) {
 				target_res = existing_target_res->second;
 			} else { // add new state
 				target_res = result.add_state();
+				covering_states.emplace_back(targets);
 				check_covered_and_covering(
 					covering_states, covering_indexes, covered, subset_map, target_res, targets, result, predecessors
 				);
 
-				if (targets != covering_states[target_res]) { // new state is not covered, replace transitions
+				// new state is not covered, replace transitions
+				if (!covering_states[target_res].is_covered(targets)) {
 					subset_map[mata::utils::OrdVector<State>(targets)] = target_res; // add to map
 
 					if (nfa.final.intersects_with(targets)) { // add to final
@@ -3169,18 +3333,8 @@ Nfa mata::nfa::algorithms::reduce_residual_after(const Nfa& nfa) {
 	std::ranges::stable_sort(macrostates, std::ranges::greater{}, [](const auto& macrostate) {
 		return macrostate.first->size();
 	});
-	std::vector<const StateSet*> macrostate_sets{};
-	std::vector<State> result_states{};
-	macrostate_sets.reserve(macrostates.size());
-	result_states.reserve(macrostates.size());
-	for (const auto& [state_set, state] : macrostates) {
-		macrostate_sets.push_back(state_set);
-		result_states.push_back(state);
-	}
 
 	// Coverage depends only on the macrostates; redirect all transitions in one pass at the end.
-	redirect_covered_states(
-		ResidualCoverage{std::move(macrostate_sets), std::move(result_states), nfa.num_of_states()}.run(), result
-	);
+	redirect_covered_states(ResidualCoverage{macrostates, nfa.num_of_states()}.run(), result);
 	return result;
 }

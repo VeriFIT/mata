@@ -854,6 +854,60 @@ TEST_CASE("mata::nfa differential: equal antichain signatures never prove a subs
 	}
 }
 
+TEST_CASE("mata::nfa differential: dense antichain comparisons preserve a rejected branch", "[differential]") {
+	constexpr Symbol rejected_symbol{5};
+	constexpr Symbol last_symbol{6};
+	EnumAlphabet alphabet{};
+	Nfa sigma_star{1};
+	sigma_star.initial.insert(0);
+	sigma_star.final.insert(0);
+	for (Symbol symbol{0}; symbol <= last_symbol; ++symbol) {
+		alphabet.add_new_symbol(symbol);
+		sigma_star.delta.add(0, symbol, 0);
+	}
+
+	for (const State highest : {255U, 256U}) {
+		for (const bool prune : {false, true}) {
+			INFO("highest state " << highest << ", exercising " << (prune ? "pruning" : "subsumption"));
+			const State initial{highest + 1};
+			const State accepting{highest + 2};
+			Nfa bigger{static_cast<size_t>(accepting) + 1};
+			bigger.initial.insert(initial);
+			bigger.final.insert(initial);
+			bigger.final.insert(accepting);
+			for (Symbol symbol{0}; symbol <= last_symbol; ++symbol) {
+				bigger.delta.add(accepting, symbol, accepting);
+				const auto add_target = [&](const State target) {
+					bigger.delta.add(initial, symbol, target);
+					bigger.final.insert(target);
+				};
+				for (State state{0}; state < 32; ++state) { add_target(state); }
+				add_target(highest);
+				// The private state of each macrostate aliases a common state in the folded signature.
+				const State private_state{64 + static_cast<State>(symbol)};
+				add_target(private_state);
+				if ((prune || symbol == rejected_symbol) && symbol != last_symbol) { add_target(128); }
+				for (Symbol next{0}; next <= last_symbol; ++next) {
+					if (symbol != rejected_symbol || next != 0) { bigger.delta.add(private_state, next, accepting); }
+				}
+			}
+
+			const Word expected{rejected_symbol, 0};
+			for (const ParameterMap& params : {ANTICHAINS, ParameterMap{{"algorithm", "hkc"}}}) {
+				Run cex{};
+				REQUIRE_FALSE(is_included(sigma_star, bigger, &cex, &alphabet, params));
+				CHECK(cex.word == expected);
+				CHECK(is_accepting_run(sigma_star, cex));
+				CHECK_FALSE(reference_accepts(bigger, cex.word));
+			}
+			Run cex{};
+			REQUIRE_FALSE(bigger.is_universal(alphabet, &cex, ANTICHAINS));
+			CHECK(cex.word == expected);
+			CHECK_FALSE(reference_accepts(bigger, cex.word));
+		}
+	}
+}
+
 TEST_CASE("mata::nfa differential: antichain inclusion on dense automata with more than 64 states", "[differential]") {
 	// Dense automata keep the processed antichains deep, which is where the cardinality buckets and the signature
 	//  filter of the subsumption test actually decide something. Complementing them is out of reach, so the
