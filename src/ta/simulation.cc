@@ -37,6 +37,7 @@ class RuleIndex {
 	};
 
 	const Delta::TransitionList* rules_;
+	bool homogeneous_{false};
 	std::vector<const Transition*> sorted_rules_{};
 	std::vector<Bucket> buckets_{};
 
@@ -58,7 +59,10 @@ class RuleIndex {
 				break;
 			}
 		}
-		if (uniform) { return; }
+		if (uniform) {
+			homogeneous_ = true;
+			return;
+		}
 
 		sorted_rules_.reserve(rules.size());
 		for (const Transition& rule : rules) { sorted_rules_.push_back(&rule); }
@@ -82,6 +86,21 @@ class RuleIndex {
 	}
 
 	bool covers(const Transition& source, const BinaryRelation& downward) const {
+		if (homogeneous_) {
+			const RuleKey key{source.symbol, source.children.size()};
+			if (key != RuleKey{rules_->front().symbol, rules_->front().children.size()}) { return false; }
+			for (const Transition& candidate : *rules_) {
+				bool covered{true};
+				for (size_t i{0}; i < source.children.size(); ++i) {
+					if (!downward.get(source.children[i], candidate.children[i])) {
+						covered = false;
+						break;
+					}
+				}
+				if (covered) { return true; }
+			}
+			return false;
+		}
 		if (buckets_.empty()) { return rule_covered(source, *rules_, downward); }
 		const RuleKey key{source.symbol, source.children.size()};
 		const auto bucket{
