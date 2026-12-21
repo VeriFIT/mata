@@ -761,6 +761,19 @@ class Nft : public Automaton {
 	 * @return @c this after trimming.
 	 */
 	Nft& trim(StateRenaming* state_renaming = nullptr) &;
+
+	/**
+	 * @brief @c trim() using a precomputed useful-state vector, without recomputing reachability.
+	 *
+	 * @param[in] useful_states Vector whose @c i-th value is true iff state @c i is useful, as returned by
+	 *  @c get_useful_states().
+	 * @param[out] state_renaming Mapping of trimmed states to new states.
+	 * @return @c this after trimming.
+	 */
+	Nft& trim(const BoolVector& useful_states, StateRenaming* state_renaming = nullptr) & {
+		return remove_useless_states(useful_states, state_renaming);
+	}
+
 	/**
 	 * @brief Trim an rvalue transducer in place and return the trimmed transducer by value.
 	 *

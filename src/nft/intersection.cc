@@ -124,7 +124,9 @@ static Nft product_impl(
 	constexpr size_t bitmap_min_targets{128};
 	std::vector<std::uint64_t> product_target_bitmap{};
 	auto finalize_product_targets = [&] {
-		utils::sort_and_rmdupl(product_targets);
+		// Most posts have at most one target: skip the call that would find them sorted and unique.
+		if (product_targets.size() > 1) { utils::sort_and_rmdupl(product_targets); }
+		if (product_target_bitmap.empty()) { return; }
 		for (const State target : product_targets) {
 			if (target < bitmap_state_limit && target / 64 < product_target_bitmap.size()) {
 				product_target_bitmap[target / 64] &= ~(std::uint64_t{1} << (target % 64));
@@ -202,7 +204,7 @@ static Nft product_impl(
 		// The caller finalizes @c product_targets once the symbol post is complete: inserting targets in sorted
 		//  order here would shift O(|targets|) elements per target, since ids do not arrive in increasing order.
 		product_targets.push_back(product_target);
-		if (product_targets.size() == bitmap_min_targets && pending_symbol.has_value() &&
+		if (pending_symbol.has_value() && product_targets.size() == bitmap_min_targets &&
 			product_target_bitmap.empty()) {
 			utils::sort_and_rmdupl(product_targets);
 			const size_t bounded_states{

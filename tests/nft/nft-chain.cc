@@ -349,6 +349,30 @@ TEST_CASE("Mata::nft::is_compose_chain_lang_empty agrees with composition on ran
 	CHECK(num_nonempty > 20);
 }
 
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty agrees with composition on chains it searches deeply") {
+	// Larger operands with a single final state let the search find many tuples before it ends, so the visited
+	//  tuples move to the bitmap during the search.
+	size_t num_nonempty{0};
+	size_t num_empty{0};
+	for (unsigned seed{0}; seed < 60; ++seed) {
+		std::mt19937 rng{seed};
+		std::vector<Nft> chain{};
+		for (size_t index{0}, length{2 + seed % 2}; index < length; ++index) {
+			Nft operand{random_operand(rng, 8 + draw(rng, 17))};
+			const State final{operand.final.empty() ? State{0} : *operand.final.begin()};
+			operand.final.clear();
+			if (index + 1 < length || draw(rng, 4) != 0) { operand.final.insert(final); }
+			chain.push_back(std::move(operand));
+		}
+		CAPTURE(seed);
+		const bool empty{is_compose_chain_lang_empty(chain)};
+		CHECK(empty == compose_chain(chain).is_lang_empty());
+		(empty ? ++num_empty : ++num_nonempty);
+	}
+	CHECK(num_empty > 5);
+	CHECK(num_nonempty > 5);
+}
+
 TEST_CASE("Mata::nft::is_compose_chain_lang_empty handles epsilon tapes and singleton chains") {
 	Nft first{Nft::with_levels(2, 2, {0}, {1})};
 	Nft second{Nft::with_levels(2, 2, {0}, {1})};
