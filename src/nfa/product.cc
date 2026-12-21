@@ -297,48 +297,47 @@ bool is_intersection_empty(const Nfa& lhs, const Nfa& rhs, Run* const witness, c
 
 	// Insert @p pair into the visit table. Returns false when the traversal should stop (a pair final in both
 	//  automata was just discovered and recorded in @c accepting_pair).
-	auto visit_pair =
-		[&] [[gnu::always_inline]] (const StatePair& pair, const StatePair& source_pair, const Symbol via_symbol) {
-			bool is_new{};
-			if (visited_bitmap.empty()) {
-				is_new = visited.insert(pair).second;
-				if (is_new && visited.size() == 64) {
-					constexpr size_t max_bitmap_words{8'192};
-					bitmap_lhs_num_of_states = lhs.num_of_states();
-					bitmap_rhs_num_of_states = rhs.num_of_states();
-					if (bitmap_rhs_num_of_states != 0 &&
-						bitmap_lhs_num_of_states <= max_bitmap_words * 64 / bitmap_rhs_num_of_states) {
-						const size_t num_of_pairs{bitmap_lhs_num_of_states * bitmap_rhs_num_of_states};
-						visited_bitmap.assign((num_of_pairs + 63) / 64, 0);
-						for (const StatePair& visited_pair : visited) {
-							if (!in_bitmap_domain(visited_pair)) { continue; }
-							const size_t index{visited_pair.first * bitmap_rhs_num_of_states + visited_pair.second};
-							visited_bitmap[index / 64] |= uint64_t{1} << (index % 64);
-						}
+	auto visit_pair = [&](const StatePair& pair, const StatePair& source_pair, const Symbol via_symbol) {
+		bool is_new{};
+		if (visited_bitmap.empty()) {
+			is_new = visited.insert(pair).second;
+			if (is_new && visited.size() == 64) {
+				constexpr size_t max_bitmap_words{8'192};
+				bitmap_lhs_num_of_states = lhs.num_of_states();
+				bitmap_rhs_num_of_states = rhs.num_of_states();
+				if (bitmap_rhs_num_of_states != 0 &&
+					bitmap_lhs_num_of_states <= max_bitmap_words * 64 / bitmap_rhs_num_of_states) {
+					const size_t num_of_pairs{bitmap_lhs_num_of_states * bitmap_rhs_num_of_states};
+					visited_bitmap.assign((num_of_pairs + 63) / 64, 0);
+					for (const StatePair& visited_pair : visited) {
+						if (!in_bitmap_domain(visited_pair)) { continue; }
+						const size_t index{visited_pair.first * bitmap_rhs_num_of_states + visited_pair.second};
+						visited_bitmap[index / 64] |= uint64_t{1} << (index % 64);
 					}
 				}
-			} else if (!in_bitmap_domain(pair)) {
-				is_new = visited.insert(pair).second;
-			} else {
-				const size_t index{pair.first * bitmap_rhs_num_of_states + pair.second};
-				uint64_t& word{visited_bitmap[index / 64]};
-				const uint64_t mask{uint64_t{1} << (index % 64)};
-				is_new = (word & mask) == 0;
-				word |= mask;
 			}
-			if (!is_new) { return true; }
-			// Initial pairs pass source_pair == pair and get no predecessor, so witness reconstruction stops at
-			//  an initial pair.
-			if (witness != nullptr && pair != source_pair) {
-				predecessor.emplace(pair, std::make_pair(source_pair, via_symbol));
-			}
-			if (lhs.final.contains(pair.first) && rhs.final.contains(pair.second)) {
-				accepting_pair = pair;
-				return false;
-			}
-			worklist.push_back(pair);
-			return true;
-		};
+		} else if (!in_bitmap_domain(pair)) {
+			is_new = visited.insert(pair).second;
+		} else {
+			const size_t index{pair.first * bitmap_rhs_num_of_states + pair.second};
+			uint64_t& word{visited_bitmap[index / 64]};
+			const uint64_t mask{uint64_t{1} << (index % 64)};
+			is_new = (word & mask) == 0;
+			word |= mask;
+		}
+		if (!is_new) { return true; }
+		// Initial pairs pass source_pair == pair and get no predecessor, so witness reconstruction stops at
+		//  an initial pair.
+		if (witness != nullptr && pair != source_pair) {
+			predecessor.emplace(pair, std::make_pair(source_pair, via_symbol));
+		}
+		if (lhs.final.contains(pair.first) && rhs.final.contains(pair.second)) {
+			accepting_pair = pair;
+			return false;
+		}
+		worklist.push_back(pair);
+		return true;
+	};
 
 	for (const State lhs_initial_state : lhs.initial) {
 		for (const State rhs_initial_state : rhs.initial) {
