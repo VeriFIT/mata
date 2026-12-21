@@ -129,14 +129,14 @@ static bool is_included_antichains(
 	//  makes the macrostates smaller and the subsumption more frequent. Final states have distance 0, so neither
 	//  hides a counterexample.
 	auto drop_useless_bigger_states = [&](StateSet& set) {
-		set.erase_if([&](const State state) { return distances_bigger[state] == Limits::max_state; });
-	};
-
-	auto min_dst = [&](const StateSet& set) {
-		if (set.empty()) { return Limits::max_state; }
-		return distances_bigger[*std::ranges::min_element(set, [&](const State a, const State b) {
-			return distances_bigger[a] < distances_bigger[b];
-		})];
+		State min_distance{Limits::max_state};
+		set.erase_if([&](const State state) {
+			const State distance{distances_bigger[state]};
+			if (distance == Limits::max_state) { return true; }
+			min_distance = std::min(min_distance, distance);
+			return false;
+		});
+		return min_distance;
 	};
 
 	// check initial states first // TODO: this would be done in the main loop as the first thing anyway?
@@ -180,18 +180,25 @@ static bool is_included_antichains(
 		// Read by value: new nodes are appended below and may move the node.
 		const State smaller_state{nodes[node_idx].smaller_state};
 
-		sync_iterator.reset();
-		for (const State q : nodes[node_idx].bigger_set) { mata::utils::push_back(sync_iterator, bigger.delta[q]); }
+		const StateSet& bigger_set{nodes[node_idx].bigger_set};
+		const StatePost* single_bigger_post{bigger_set.size() == 1 ? &bigger.delta[bigger_set.front()] : nullptr};
+		if (single_bigger_post == nullptr) {
+			sync_iterator.reset();
+			for (const State q : bigger_set) { mata::utils::push_back(sync_iterator, bigger.delta[q]); }
+		}
 
 		// process transitions leaving smaller_state
 		for (const auto& smaller_move : smaller.delta[smaller_state]) {
 			const Symbol& smaller_symbol = smaller_move.symbol;
 
 			StateSet bigger_succ = {};
-			if (sync_iterator.synchronize_with(smaller_move)) { bigger_succ = sync_iterator.unify_targets(); }
-			drop_useless_bigger_states(bigger_succ);
+			if (single_bigger_post != nullptr) {
+				bigger_succ = StateSet{single_bigger_post->get_successors(smaller_symbol).span()};
+			} else if (sync_iterator.synchronize_with(smaller_move)) {
+				bigger_succ = sync_iterator.unify_targets();
+			}
 			// Functions of `bigger_succ`, which all the targets of this move share.
-			const size_t bigger_succ_min_dst{min_dst(bigger_succ)};
+			const size_t bigger_succ_min_dst{drop_useless_bigger_states(bigger_succ)};
 			const uint64_t bigger_succ_signature{algorithms::macrostate_signature(bigger_succ)};
 
 			const auto& smaller_targets{smaller_move.targets};
