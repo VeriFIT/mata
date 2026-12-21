@@ -499,6 +499,26 @@ TEST_CASE("mata::nfa::is_intersection_empty()") {
 		}
 	}
 
+#if MATA_STATE_BITS == 64
+	SECTION("a wide-state pair cannot wrap its bitmap index") {
+		const State wrapped{(State{1} << 61) + 9};
+		lhs = Nfa{10, {0}, {9}};
+		rhs = Nfa{8, {0}, {0}};
+		for (State target{0}; target < 8; ++target) {
+			lhs.delta.add(0, 'a', target);
+			rhs.delta.add(0, 'a', target);
+		}
+		lhs.delta.add(7, 'b', 0);
+		lhs.delta.mutable_state_post(7).find('b')->targets.insert(wrapped);
+		rhs.delta.add(7, 'b', 0);
+		lhs.delta.add(7, 'c', 9);
+		rhs.delta.add(7, 'c', 0);
+		Run witness{};
+		CHECK(!is_intersection_empty(lhs, rhs, &witness));
+		CHECK(witness.word == mata::Word{'a', 'c'});
+	}
+#endif
+
 	SECTION("agreement with the materialized product on branching automata") {
 		FILL_WITH_AUT_A(lhs);
 		FILL_WITH_AUT_B(rhs);
