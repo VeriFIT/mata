@@ -3719,6 +3719,42 @@ TEST_CASE("mata::nft::reduce_size_by_simulation()") {
 		CHECK(are_equivalent(nft, reduced));
 	}
 
+	SECTION("mapped targets deduplicate exactly at the bitmap boundaries") {
+		for (const size_t padding : {0, 60, 61, 64, 65, 2'100}) {
+			CAPTURE(padding);
+			for (const size_t fanout : {31, 32, 33, 64, 65, 128}) {
+				CAPTURE(fanout);
+				Nft nft{Nft::with_levels(1, padding + fanout + 1)};
+				for (State q{0}; q < padding; ++q) {
+					nft.final.insert(q);
+					nft.delta.add(q, 2'000 + q, q);
+				}
+				for (State q{static_cast<State>(padding)}; q < padding + fanout; ++q) { nft.final.insert(q); }
+				nft.initial.insert(padding + fanout);
+				for (State q{static_cast<State>(padding)}; q < padding + fanout; ++q) {
+					nft.delta.add(padding + fanout, 1, q);
+				}
+
+				const Nft reduced{reduce(nft, &state_renaming)};
+				Nft expected{Nft::with_levels(Levels{1, std::vector<Level>(padding + 2, 0)}, padding + 2)};
+				for (State q{0}; q < padding; ++q) {
+					expected.final.insert(q);
+					expected.delta.add(q, 2'000 + q, q);
+				}
+				expected.initial.insert(padding + 1);
+				expected.final.insert(padding);
+				expected.delta.add(padding + 1, 1, padding);
+
+				CHECK(reduced.is_identical(expected));
+				for (State q{0}; q < padding; ++q) { CHECK(state_renaming.at(q) == q); }
+				for (State q{static_cast<State>(padding)}; q < padding + fanout; ++q) {
+					CHECK(state_renaming.at(q) == padding);
+				}
+				CHECK(state_renaming.at(padding + fanout) == padding + 1);
+			}
+		}
+	}
+
 	// The marker self-loops that encoded "final" and "level" were derived from the largest used symbol
 	//  in `Symbol` arithmetic. EPSILON is the largest `Symbol`, so an NFT using it wrapped the final
 	//  marker onto symbol 0 and the level markers onto 1 + level; with DONT_CARE (EPSILON - 1) as the

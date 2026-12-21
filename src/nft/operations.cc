@@ -186,6 +186,26 @@ Nft reduce_size_by_simulation(const Nft& aut, StateRenaming& state_renaming) {
  *  and successors are simulation equivalent and numbered by their smallest states, so the quotient by the
  *  simulation of the merged transducer is the quotient of @p aut itself.
  */
+/// Deduplicate mapped targets in class order, clearing the zero-filled @p class_bitmap.
+[[gnu::noinline]] void map_targets_with_class_bitmap(
+	const SymbolPost& symbol_post,
+	const std::vector<State>& class_of,
+	const size_t num_bitmap_words,
+	std::vector<uint64_t>& class_bitmap,
+	std::vector<State>& targets
+) {
+	if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
+	for (const State target : symbol_post.targets) {
+		const State target_class{class_of[target]};
+		class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
+	}
+	for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
+		for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
+			targets.push_back(static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits))));
+		}
+	}
+}
+
 Nft reduce_by_merge_and_simulation(const Nft& aut, StateRenaming& state_renaming) {
 	const size_t num_of_states{aut.num_of_states()};
 	const std::vector<State> class_of{nfa::algorithms::identical_successor_classes(
@@ -216,18 +236,7 @@ Nft reduce_by_merge_and_simulation(const Nft& aut, StateRenaming& state_renaming
 			// Dense class IDs are deduplicated in a bounded bitmap instead of sorted; sparse posts keep the old path.
 			if (symbol_post.targets.size() >= min_bitmap_targets && num_bitmap_words <= max_bitmap_words &&
 				num_bitmap_words <= symbol_post.targets.size()) {
-				if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
-				for (const State target : symbol_post.targets) {
-					const State target_class{class_of[target]};
-					class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
-				}
-				for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
-					for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
-						targets.push_back(
-							static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits)))
-						);
-					}
-				}
+				map_targets_with_class_bitmap(symbol_post, class_of, num_bitmap_words, class_bitmap, targets);
 			} else {
 				for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
 				std::ranges::sort(targets);
