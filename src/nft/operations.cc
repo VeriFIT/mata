@@ -430,7 +430,12 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 			signatures.erase(std::unique(signature, signatures.end()), signatures.end());
 			size_t hash{signatures.size() - begin};
 			for (size_t i{begin}; i < signatures.size(); ++i) {
-				hash = hash_combine(hash_combine(hash, signatures[i].first), signatures[i].second);
+				if constexpr (sizeof(Symbol) == 4 && sizeof(State) == 4) {
+					const uint64_t packed{(uint64_t{signatures[i].first} << 32) | signatures[i].second};
+					hash = hash_combine(hash, packed);
+				} else {
+					hash = hash_combine(hash_combine(hash, signatures[i].first), signatures[i].second);
+				}
 			}
 			hashed.push_back(Dirty{.hash = hash, .state = state, .begin = begin, .end = signatures.size()});
 		}
@@ -485,11 +490,20 @@ Nft quotient_by_bisimulation(const Nft& aut, const Blocks& blocks, const Bisimul
 	std::vector<std::pair<Symbol, State>> moves{};
 	std::vector<State> targets{};
 	for (State block{0}; block < blocks.num_of_blocks; ++block) {
-		const size_t end{
-			direction == BisimulationDirection::Forward ? member_offsets[block] + 1 : member_offsets[block + 1]
-		};
+		StatePost& post{result.delta.mutable_state_post(block)};
+		if (direction == BisimulationDirection::Forward) {
+			// The representative's posts are already sorted by symbol; only mapped targets need deduplication.
+			for (const SymbolPost& symbol_post : aut.delta[members[member_offsets[block]]]) {
+				targets.clear();
+				for (const State target : symbol_post.targets) { targets.push_back(blocks.block_of[target]); }
+				std::ranges::sort(targets);
+				targets.erase(std::ranges::unique(targets).begin(), targets.end());
+				post.push_back(SymbolPost{symbol_post.symbol, std::span<const State>{targets}});
+			}
+			continue;
+		}
 		moves.clear();
-		for (size_t member{member_offsets[block]}; member < end; ++member) {
+		for (size_t member{member_offsets[block]}; member < member_offsets[block + 1]; ++member) {
 			for (const SymbolPost& symbol_post : aut.delta[members[member]]) {
 				for (const State target : symbol_post.targets) {
 					moves.emplace_back(symbol_post.symbol, blocks.block_of[target]);
@@ -498,7 +512,6 @@ Nft quotient_by_bisimulation(const Nft& aut, const Blocks& blocks, const Bisimul
 		}
 		std::ranges::sort(moves);
 		moves.erase(std::ranges::unique(moves).begin(), moves.end());
-		StatePost& post{result.delta.mutable_state_post(block)};
 		for (auto move{moves.begin()}; move != moves.end();) {
 			const Symbol symbol{move->first};
 			targets.clear();
