@@ -5,9 +5,11 @@
 # submodule. Recipes of a submodule are, on the other hand, run with the working directory set to
 # the directory of the submodule.
 #
-# Set CXX, BUILD_MODE and JOBS through the environment ('JOBS=2 just test'). A command-line override
-# ('just JOBS=2 test') changes only the root justfile's copy: module recipes, including module
-# dependencies of root recipes, and nested '{{ JUST }}' calls still read the environment.
+# CXX, BUILD_MODE and JOBS can be set through the environment ('JOBS=2 just test') or on the command
+# line ('just JOBS=2 test'). A command-line override sets only the root justfile's copy, so they are
+# exported and read through a backtick: unlike env(), a backtick in a module sees the exports of the
+# root justfile, and the exports reach nested '{{ JUST }}' calls. '--dry-run' prints the backticks
+# unevaluated.
 
 # Repository root.
 ROOT := justfile_directory()
@@ -16,14 +18,14 @@ ROOT := justfile_directory()
 BUILD_ROOT := justfile_directory() / "build"
 
 # Compiler to use. Options: "g++", "clang++", ...
-CXX := env("CXX", "g++")
+export CXX := `printf '%s' "${CXX:-g++}"`
 
 # Build mode used by recipes which do not take one explicitly.
 # Options: "debug", "release", "release-debuginfo", "coverage", ...
-BUILD_MODE := env("BUILD_MODE", "debug")
+export BUILD_MODE := `printf '%s' "${BUILD_MODE:-debug}"`
 
 # Number of cores for parallel compilation.
-JOBS := env("JOBS", "6")
+export JOBS := `printf '%s' "${JOBS:-6}"`
 
 # Invocation of the root justfile. A module sees only its own submodules, so recipes of sibling
 # modules (such as 'src::build') have to be called through the root justfile.
