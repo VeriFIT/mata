@@ -51,14 +51,9 @@ class RuleIndex {
 		constexpr size_t min_indexed_rules{16};
 		if (rules.size() < min_indexed_rules) { return; }
 		const RuleKey first_key{rules.front().symbol, rules.front().children.size()};
-		bool uniform{true};
-		for (size_t sample{1}; sample < min_indexed_rules; ++sample) {
-			const Transition& rule{rules[sample * rules.size() / min_indexed_rules]};
-			if (first_key != RuleKey{rule.symbol, rule.children.size()}) {
-				uniform = false;
-				break;
-			}
-		}
+		const bool uniform{std::ranges::all_of(rules, [&](const Transition& rule) {
+			return first_key == RuleKey{rule.symbol, rule.children.size()};
+		})};
 		if (uniform) {
 			homogeneous_ = true;
 			return;

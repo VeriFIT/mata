@@ -170,3 +170,12 @@ TEST_CASE("mata::ta composed reduction combines directions in a protocol automat
 	check_language(aut, downward, language_probe);
 	check_language(aut, composed, language_probe);
 }
+
+TEST_CASE("mata::ta simulation checks every rule for homogeneity") {
+	Ta aut{};
+	const State state{aut.add_state()};
+	for (Symbol symbol{1}; symbol <= 16; ++symbol) { aut.add_transition(symbol, {state}, state); }
+	aut.add_transition(0, state);
+	const auto relation{compute_simulation(aut, SimulationDirection::Downward)};
+	CHECK(relation.get(state, state));
+}
