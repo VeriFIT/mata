@@ -12,6 +12,8 @@
 # private names keep e.g. CXX=g++ out of builds that pick their own compiler (cc-rs for Emscripten).
 # MATA_JUST_ENV_<NAME> records the environment value each run saw, so a nested call that sets the
 # variable afresh ('JOBS=2 {{ JUST }} ...' in a recipe) wins over the inherited MATA_JUST_<NAME>.
+# A prefix equal to the outer run's environment value looks unchanged and loses; a nested call
+# that must win in every case passes the value as an override: '{{ JUST }} JOBS=2 ...'.
 # '--dry-run' prints the backticks unevaluated.
 
 # Repository root.
