@@ -4,6 +4,10 @@
 # `justfile_directory()` always refer to the *root* justfile, even when this file is imported from a
 # submodule. Recipes of a submodule are, on the other hand, run with the working directory set to
 # the directory of the submodule.
+#
+# Set CXX, BUILD_MODE and JOBS through the environment ('JOBS=2 just test'). A command-line override
+# ('just JOBS=2 test') changes only the root justfile's copy: module recipes, including module
+# dependencies of root recipes, and nested '{{ JUST }}' calls still read the environment.
 
 # Repository root.
 ROOT := justfile_directory()
