@@ -4797,6 +4797,53 @@ TEST_CASE("mata::nfa::reduce_size_by_simulation()") {
 			CHECK(state_renaming == expected_renaming);
 		}
 	}
+
+	SECTION("dense class targets preserve the exact quotient and renaming") {
+		constexpr State padding{80};
+		for (const size_t fanout : {31, 32, 33, 65, 128}) {
+			Nfa nfa{padding + fanout + 2};
+			for (State q{0}; q < padding; ++q) { nfa.delta.add(q, 1'000 + q, q); }
+			for (State q{padding}; q < padding + fanout; ++q) {
+				nfa.delta.add(q, 2'000 + (q - padding), padding + fanout);
+			}
+			nfa.final = {padding + fanout, padding + fanout + 1};
+			nfa.initial.insert(padding);
+			for (State q{padding}; q < padding + fanout; ++q) { nfa.delta.add(padding, 1, q); }
+
+			StateRenaming renaming;
+			const Nfa reduced{algorithms::reduce_simulation(nfa, renaming)};
+			INFO("fanout " << fanout);
+			CHECK(reduced.num_of_states() == padding + fanout + 1);
+			CHECK(reduced.delta.num_of_transitions() == padding + (2 * fanout));
+			for (State q{0}; q < padding + fanout; ++q) { CHECK(renaming.at(q) == q); }
+			CHECK(renaming.at(padding + fanout + 1) == padding + fanout);
+			for (State q{0}; q < padding; ++q) { CHECK(reduced.delta.contains(q, 1'000 + q, q)); }
+			for (State q{padding}; q < padding + fanout; ++q) {
+				CHECK(reduced.delta.contains(q, 2'000 + (q - padding), padding + fanout));
+				CHECK(reduced.delta.contains(padding, 1, q));
+			}
+			CHECK(are_equivalent(reduced, nfa));
+		}
+	}
+
+	SECTION("words exceeding the target count preserve the sparse quotient") {
+		constexpr State padding{80};
+		constexpr State fanout{32};
+		Nfa nfa{padding + fanout + 1};
+		for (State q{0}; q < padding; ++q) { nfa.delta.add(q, 1'000 + q, q); }
+		for (State q{padding}; q < padding + fanout; ++q) { nfa.final.insert(q); }
+		nfa.initial.insert(padding + fanout);
+		for (State q{padding}; q < padding + fanout; ++q) { nfa.delta.add(padding + fanout, 1, q); }
+
+		StateRenaming renaming;
+		const Nfa reduced{algorithms::reduce_simulation(nfa, renaming)};
+		CHECK(reduced.num_of_states() == padding + 2);
+		CHECK(reduced.delta.num_of_transitions() == padding + 1);
+		for (State q{0}; q < padding; ++q) { CHECK(renaming.at(q) == q); }
+		for (State q{padding}; q < padding + fanout; ++q) { CHECK(renaming.at(q) == padding); }
+		CHECK(renaming.at(padding + fanout) == padding + 1);
+		CHECK(are_equivalent(reduced, nfa));
+	}
 }
 
 TEST_CASE("mata::nfa::algorithms::minimize_hopcroft()") {

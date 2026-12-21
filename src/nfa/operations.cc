@@ -3044,6 +3044,10 @@ Nfa mata::nfa::algorithms::reduce_simulation(
 	Nfa merged{num_of_classes};
 	std::vector<bool> is_built(num_of_classes, false);
 	std::vector<State> targets;
+	constexpr size_t min_bitmap_targets{32};
+	constexpr size_t max_bitmap_words{1'024};
+	const size_t num_bitmap_words{(num_of_classes + 63) / 64};
+	std::vector<uint64_t> class_bitmap;
 	for (State q{0}; q < num_of_states; ++q) {
 		const State merged_q{class_of[q]};
 		if (aut.initial[q]) { merged.initial.insert(merged_q); }
@@ -3053,9 +3057,26 @@ Nfa mata::nfa::algorithms::reduce_simulation(
 		StatePost& merged_post{merged.delta.mutable_state_post(merged_q)};
 		for (const SymbolPost& symbol_post : aut.delta[q]) {
 			targets.clear();
-			for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
-			std::ranges::sort(targets);
-			targets.erase(std::ranges::unique(targets).begin(), targets.end());
+			// Dense class IDs are deduplicated in a bounded bitmap instead of sorted; sparse posts keep the old path.
+			if (symbol_post.targets.size() >= min_bitmap_targets && num_bitmap_words <= max_bitmap_words &&
+				num_bitmap_words <= symbol_post.targets.size()) {
+				if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
+				for (const State target : symbol_post.targets) {
+					const State target_class{class_of[target]};
+					class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
+				}
+				for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
+					for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
+						targets.push_back(
+							static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits)))
+						);
+					}
+				}
+			} else {
+				for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
+				std::ranges::sort(targets);
+				targets.erase(std::ranges::unique(targets).begin(), targets.end());
+			}
 			merged_post.push_back(SymbolPost{symbol_post.symbol, std::span<const State>{targets}});
 		}
 	}
