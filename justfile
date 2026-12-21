@@ -33,8 +33,13 @@ alias c := clean
 alias h := help
 
 # Run the whole test suite: C++ unit tests in debug and release mode, Python and Rust bindings, and notebooks.
+# Through the root justfile, as a dependency would join ARGS into a single argument.
 [default]
-test *ARGS: (tests-cpp::check ARGS) bindings::test examples::notebooks::run
+[positional-arguments]
+test *ARGS:
+	{{ JUST }} tests-cpp::check "$@"
+	{{ JUST }} bindings::test
+	{{ JUST }} examples::notebooks::run
 
 # Build everything: the C++ project, all language bindings, and the documentation. MODE is 'debug', 'release', or 'release-debuginfo'.
 build MODE=BUILD_MODE: (cpp::build MODE) bindings::build docs::build
