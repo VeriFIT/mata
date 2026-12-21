@@ -420,10 +420,8 @@ template <typename P, typename TT>
 	}
 }
 
-/// Non-local exit from recursively nested target visitation when the bounded bitmap becomes worthwhile.
-struct LargeEpsilonClosure {};
-
 /// Appends to @p closure every state reachable from it over @p epsilons that it does not hold yet. Visited states
+
 ///  are kept in a hash table sized to the closure unless the closure can grow large enough for a bounded bitmap.
 template <typename P, typename TT>
 void close_over_epsilons(
@@ -446,34 +444,35 @@ void close_over_epsilons(
 	const std::span<const Key> effective_epsilons{
 		epsilons.empty() ? std::span<const Key>{&default_epsilon, 1} : std::span<const Key>{epsilons}
 	};
-	try {
-		while (!worklist.empty()) {
-			const State source{worklist.back()};
-			worklist.pop_back();
-			const typename DeltaBase<P, TT>::PostType& state_post{delta.state_post(source)};
-			for (const Key epsilon : effective_epsilons) {
-				const auto symbol_post_it{DeltaBase<P, TT>::epsilon_symbol_posts(state_post, epsilon)};
-				if (symbol_post_it == state_post.end()) { continue; }
-				visit_targets(symbol_post_it->nested(), [&](const Target& target) {
-					const State state{delta.state_of(target)};
-					const size_t slot{slot_of(visited, state)};
-					if (visited[slot] == state) { return; }
-					visited[slot] = state;
-					closure.push_back(state);
-					worklist.push_back(state);
-					if (2 * closure.size() > visited.size()) {
-						if (2 * visited.size() > EPSILON_SPARSE_SLOT_LIMIT) [[unlikely]] {
-							worklist.push_back(source);
-							throw LargeEpsilonClosure{};
-						}
-						rebuild_table(2 * visited.size());
+	bool adaptive_traversal{false};
+	while (!worklist.empty() && !adaptive_traversal) {
+		const State source{worklist.back()};
+		worklist.pop_back();
+		const typename DeltaBase<P, TT>::PostType& state_post{delta.state_post(source)};
+		for (const Key epsilon : effective_epsilons) {
+			const auto symbol_post_it{DeltaBase<P, TT>::epsilon_symbol_posts(state_post, epsilon)};
+			if (symbol_post_it == state_post.end()) { continue; }
+			visit_targets(symbol_post_it->nested(), [&](const Target& target) {
+				if (adaptive_traversal) { return; }
+				const State state{delta.state_of(target)};
+				const size_t slot{slot_of(visited, state)};
+				if (visited[slot] == state) { return; }
+				visited[slot] = state;
+				closure.push_back(state);
+				worklist.push_back(state);
+				if (2 * closure.size() > visited.size()) {
+					if (2 * visited.size() > EPSILON_SPARSE_SLOT_LIMIT) [[unlikely]] {
+						worklist.push_back(source);
+						adaptive_traversal = true;
+						return;
 					}
-				});
-			}
+					rebuild_table(2 * visited.size());
+				}
+			});
+			if (adaptive_traversal) { break; }
 		}
-	} catch (const LargeEpsilonClosure&) {
-		close_over_epsilons_adaptive(delta, effective_epsilons, closure, workspace);
 	}
+	if (adaptive_traversal) { close_over_epsilons_adaptive(delta, effective_epsilons, closure, workspace); }
 }
 
 template <typename P, typename TT>
