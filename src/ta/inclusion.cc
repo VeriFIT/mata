@@ -134,7 +134,15 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 
 		// Pruning clears only search data. Steps and smaller states stay intact because live descendants may
 		// still refer to the pruned nodes while reconstructing a tree.
-		processed[smaller_state].prune(nodes, bigger_set, signature);
+		processed[smaller_state].prune(nodes, bigger_set, signature, [&](Node& node) {
+			node.dominated = true;
+			node.bigger_set = StateSet{};
+			if (use_bitmaps) {
+				const size_t node_idx{static_cast<size_t>(&node - nodes.data())};
+				bigger_membership_bitmaps[node_idx].clear();
+				bigger_membership_bitmaps[node_idx].shrink_to_fit();
+			}
+		});
 		const size_t node_idx{nodes.size()};
 		nodes.push_back(
 			Node{

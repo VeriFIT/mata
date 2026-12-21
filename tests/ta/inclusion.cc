@@ -456,3 +456,24 @@ TEST_CASE("mata::ta::is_included prunes a selected child before expanding the tu
 
 	CHECK(is_included(smaller, bigger));
 }
+
+TEST_CASE("mata::ta::is_included releases bitmap membership of pruned suffixes") {
+	constexpr State last{511};
+	Ta smaller{last + 1};
+	for (State state{0}; state <= last; ++state) {
+		if (state == 0) {
+			smaller.add_transition(0, state);
+		} else {
+			smaller.add_transition(1, {state - 1}, state);
+		}
+	}
+	smaller.final.insert(last);
+
+	Ta bigger{last + 1};
+	for (State state{0}; state <= last; ++state) {
+		bigger.add_transition(0, state);
+		bigger.add_transition(1, {state}, state == last ? last : state + 1);
+	}
+	bigger.final.insert(last);
+	CHECK(is_included(smaller, bigger));
+}
