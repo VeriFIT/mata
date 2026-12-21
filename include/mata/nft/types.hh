@@ -83,8 +83,7 @@ enum class CompositionNormalization : std::uint8_t {
 	///  merge generated states of the same level with the same outgoing transitions. Near-linear in the generated
 	///  states and their transitions. The general composition generates no such states and is left as constructed.
 	GeneratedOnly,
-	/// @c GeneratedOnly, then the generic @c remove_epsilon() (with @c JumpMode::NoJump only, as it reads every
-	///  transition as one level long), @c Nft::trim() and simulation-based @c reduce(). Far more expensive than the
+	/// @c GeneratedOnly, then @c normalize_prefixes() and simulation-based @c reduce(). Far more expensive than the
 	///  composition itself; only for callers who want the smallest result.
 	Full,
 	/// @c None: @c GeneratedOnly costs more in the composition than it saves in a following composition on the
