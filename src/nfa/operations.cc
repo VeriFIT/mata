@@ -102,6 +102,38 @@ const OrdVector<Symbol>& borrow_symbols(const mata::Alphabet& alphabet, OrdVecto
 	return storage;
 }
 
+/// The least number of targets of a symbol post whose classes are deduplicated in a bitmap of @p num_of_classes bits:
+///  posts of at least 32 targets and no fewer targets than bitmap words, while the bitmap takes at most 8 KiB.
+size_t min_class_bitmap_targets(const size_t num_of_classes) {
+	constexpr size_t max_bitmap_words{1'024};
+	const size_t num_bitmap_words{(num_of_classes + 63) / 64};
+	if (num_bitmap_words > max_bitmap_words) { return std::numeric_limits<size_t>::max(); }
+	return std::max(size_t{32}, num_bitmap_words);
+}
+
+/// Deduplicate the classes of the targets of @p symbol_post in class order into @p targets, using @p class_bitmap of
+///  @p num_of_classes bits, which is zero-filled (or empty) on entry and exit. Kept out of line, so that it does not
+///  change the code of the ordinary sorting path around it.
+[[gnu::noinline]] void map_targets_with_class_bitmap(
+	const SymbolPost& symbol_post,
+	const std::vector<State>& class_of,
+	const size_t num_of_classes,
+	std::vector<uint64_t>& class_bitmap,
+	std::vector<State>& targets
+) {
+	const size_t num_bitmap_words{(num_of_classes + 63) / 64};
+	if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
+	for (const State target : symbol_post.targets) {
+		const State target_class{class_of[target]};
+		class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
+	}
+	for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
+		for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
+			targets.push_back(static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits))));
+		}
+	}
+}
+
 } // namespace
 
 std::vector<State> mata::nfa::algorithms::identical_successor_classes(
@@ -196,9 +228,7 @@ std::vector<State> mata::nfa::algorithms::identical_successor_classes(
 	//  in the worklist; it then names an absorbed class, so it never equals a fresh one.
 	std::vector<std::vector<State>> signature(num_of_classes);
 	std::vector<State> targets;
-	constexpr size_t min_bitmap_targets{32};
-	constexpr size_t max_bitmap_words{1'024};
-	const size_t num_bitmap_words{(num_of_classes + 63) / 64};
+	const size_t min_bitmap_targets{min_class_bitmap_targets(num_of_classes)};
 	std::vector<uint64_t> class_bitmap;
 	const auto compute_signature = [&](const State cls) {
 		std::vector<State>& sig{signature[cls]};
@@ -207,28 +237,22 @@ std::vector<State> mata::nfa::algorithms::identical_successor_classes(
 		sig.push_back(aut.final[q] ? 1 : 0);
 		sig.push_back(static_cast<State>(level_of(q)));
 		for (const SymbolPost& symbol_post : aut.delta[q]) {
+			sig.push_back(symbol_post.symbol);
+			// Most posts have a single target, whose class needs no deduplication.
+			if (symbol_post.targets.size() == 1) {
+				sig.push_back(1);
+				sig.push_back(class_of[symbol_post.targets.front()]);
+				continue;
+			}
 			targets.clear();
 			// Dense class IDs are deduplicated in a bounded bitmap instead of sorted; sparse posts keep the old path.
-			if (symbol_post.targets.size() >= min_bitmap_targets && num_bitmap_words <= max_bitmap_words &&
-				num_bitmap_words <= symbol_post.targets.size()) {
-				if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
-				for (const State target : symbol_post.targets) {
-					const State target_class{class_of[target]};
-					class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
-				}
-				for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
-					for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
-						targets.push_back(
-							static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits)))
-						);
-					}
-				}
+			if (symbol_post.targets.size() >= min_bitmap_targets) {
+				map_targets_with_class_bitmap(symbol_post, class_of, num_of_classes, class_bitmap, targets);
 			} else {
 				for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
 				std::ranges::sort(targets);
 				targets.erase(std::ranges::unique(targets).begin(), targets.end());
 			}
-			sig.push_back(symbol_post.symbol);
 			sig.push_back(static_cast<State>(targets.size()));
 			sig.insert(sig.end(), targets.begin(), targets.end());
 		}
@@ -3056,9 +3080,7 @@ Nfa mata::nfa::algorithms::reduce_simulation(
 	Nfa merged{num_of_classes};
 	std::vector<bool> is_built(num_of_classes, false);
 	std::vector<State> targets;
-	constexpr size_t min_bitmap_targets{32};
-	constexpr size_t max_bitmap_words{1'024};
-	const size_t num_bitmap_words{(num_of_classes + 63) / 64};
+	const size_t min_bitmap_targets{min_class_bitmap_targets(num_of_classes)};
 	std::vector<uint64_t> class_bitmap;
 	for (State q{0}; q < num_of_states; ++q) {
 		const State merged_q{class_of[q]};
@@ -3068,22 +3090,14 @@ Nfa mata::nfa::algorithms::reduce_simulation(
 		if (aut.final[q]) { merged.final.insert(merged_q); }
 		StatePost& merged_post{merged.delta.mutable_state_post(merged_q)};
 		for (const SymbolPost& symbol_post : aut.delta[q]) {
+			if (symbol_post.targets.size() == 1) {
+				merged_post.push_back(SymbolPost{symbol_post.symbol, class_of[symbol_post.targets.front()]});
+				continue;
+			}
 			targets.clear();
 			// Dense class IDs are deduplicated in a bounded bitmap instead of sorted; sparse posts keep the old path.
-			if (symbol_post.targets.size() >= min_bitmap_targets && num_bitmap_words <= max_bitmap_words &&
-				num_bitmap_words <= symbol_post.targets.size()) {
-				if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
-				for (const State target : symbol_post.targets) {
-					const State target_class{class_of[target]};
-					class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
-				}
-				for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
-					for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
-						targets.push_back(
-							static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits)))
-						);
-					}
-				}
+			if (symbol_post.targets.size() >= min_bitmap_targets) {
+				map_targets_with_class_bitmap(symbol_post, class_of, num_of_classes, class_bitmap, targets);
 			} else {
 				for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
 				std::ranges::sort(targets);
