@@ -3853,6 +3853,57 @@ TEST_CASE("mata::nft::reduce_size_by_simulation()") {
 	}
 }
 
+TEST_CASE("mata::nft::reduce() by bisimulation") {
+	StateRenaming state_renaming;
+
+	SECTION("states with the same predecessors merge, which simulation cannot do") {
+		// States 1 and 2 are entered the same way but continue differently: neither simulates the other.
+		Nft nft{Nft::with_levels(Levels{1, {0, 0, 0, 0}}, 4, {0}, {3})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(0, 'a', 2);
+		nft.delta.add(1, 'b', 3);
+		nft.delta.add(2, 'c', 3);
+		REQUIRE(reduce(nft).num_of_states() == 4);
+
+		const Nft reduced{reduce(nft, &state_renaming, {{"algorithm", "bisimulation"}})};
+		CHECK(reduced.num_of_states() == 3);
+		CHECK(state_renaming.at(1) == state_renaming.at(2));
+		CHECK(are_equivalent(reduced, nft));
+	}
+
+	SECTION("states with the same predecessors on different levels stay apart") {
+		// State 1 reads the second tape; state 2 is a zero-level state reached by a jump over both tapes.
+		Nft nft{Nft::with_levels(Levels{2, {0, 1, 0, 0}}, 4, {0}, {3})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(0, 'a', 2);
+		nft.delta.add(1, 'b', 3);
+		nft.delta.add(2, 'b', 3);
+
+		const Nft reduced{reduce(nft, &state_renaming, {{"algorithm", "bisimulation"}})};
+		CHECK(state_renaming.at(1) != state_renaming.at(2));
+		CHECK(reduced.levels[state_renaming.at(1)] == 1);
+		CHECK(reduced.levels[state_renaming.at(2)] == 0);
+		CHECK(are_equivalent(reduced, nft));
+	}
+
+	SECTION("an initial and a non-initial state with the same predecessors stay apart") {
+		Nft nft{Nft::with_levels(Levels{1, {0, 0, 0}}, 3, {0, 1}, {2})};
+		nft.delta.add(0, 'a', 1);
+		nft.delta.add(0, 'a', 2);
+		nft.delta.add(1, 'b', 2);
+
+		const Nft reduced{reduce(nft, &state_renaming, {{"algorithm", "bisimulation"}})};
+		CHECK(are_equivalent(reduced, nft));
+		CHECK(!reduced.is_in_lang(Word{'a', 'a'}));
+	}
+
+	SECTION("empty automaton") {
+		const Nft reduced{reduce(Nft{}, &state_renaming, {{"algorithm", "bisimulation"}})};
+		CHECK(reduced.num_of_states() == 0);
+		CHECK(state_renaming.empty());
+	}
+}
+
 TEST_CASE("mata::nft::union_nondet() minimal") {
 	Run one{{1, 1}, {}};
 	Run zero{{0, 0}, {}};
