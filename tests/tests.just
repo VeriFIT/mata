@@ -2,8 +2,8 @@
 
 import '../just/common.just'
 
-# Build and run the unit tests in both debug and release mode.
 # ARGS reach the test binary unsplit, so Catch2 filters may contain spaces, '*' or '()'.
+# Build and run the unit tests in both debug and release mode.
 [default]
 [positional-arguments]
 check *ARGS:

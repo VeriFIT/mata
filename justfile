@@ -1,8 +1,8 @@
 #!/usr/bin/env -S just --justfile
 
 # Root justfile of the Mata library. Every subdirectory owns its recipes in '<dir>/<dir>.just' and is
-# imported here as a submodule. Run a module recipe as 'just tests run release', a module default
-# recipe as 'just docs', and list the recipes of a single module as 'just --list tests'.
+# imported here as a submodule. Run a module recipe as 'just tests-cpp run release', a module default
+# recipe as 'just docs', and list the recipes of a single module as 'just --list tests-cpp'.
 
 import 'just/common.just'
 
@@ -32,8 +32,8 @@ alias u := update
 alias c := clean
 alias h := help
 
+# 'tests-cpp::check' runs through the root justfile, as a dependency would join ARGS into a single argument.
 # Run the whole test suite: C++ unit tests in debug and release mode, Python and Rust bindings, and notebooks.
-# Through the root justfile, as a dependency would join ARGS into a single argument.
 [default]
 [positional-arguments]
 test *ARGS:
