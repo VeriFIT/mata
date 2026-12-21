@@ -19,17 +19,17 @@ run MODE=BUILD_MODE *ARGS:
 
 # Run all tests registered in the build (unit tests and integration binaries) through CTest.
 ctest MODE=BUILD_MODE:
-	make -C '{{ ROOT }}' test BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' test BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
 
 # Build with coverage instrumentation, run the tests, and generate a coverage report.
 coverage:
-	make -C '{{ ROOT }}' coverage BUILD_DIR='{{ BUILD_ROOT }}/coverage/{{ CXX }}' JOBS='{{ JOBS }}'
-	make -C '{{ ROOT }}' test-coverage BUILD_DIR='{{ BUILD_ROOT }}/coverage/{{ CXX }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' coverage BUILD_DIR='{{ BUILD_ROOT }}/coverage/{{ CXX }}' JOBS='{{ JOBS }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' test-coverage BUILD_DIR='{{ BUILD_ROOT }}/coverage/{{ CXX }}'
 
 # Build and run the unit tests in a scratch build directory 'build/<DIR>/<CXX>'.
 [positional-arguments]
 wip DIR MODE=BUILD_MODE *ARGS:
-	make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR='{{ BUILD_ROOT }}/{{ DIR }}/{{ CXX }}' JOBS='{{ JOBS }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR='{{ BUILD_ROOT }}/{{ DIR }}/{{ CXX }}' JOBS='{{ JOBS }}'
 	shift 2; '{{ BUILD_ROOT }}/{{ DIR }}/{{ CXX }}/tests/tests' "$@"
 
 # Run a command under Valgrind Callgrind.

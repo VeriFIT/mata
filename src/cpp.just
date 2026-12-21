@@ -23,19 +23,19 @@ compile-db MODE=BUILD_MODE:
 # Build the whole project (library, unit tests, integration tests, examples). MODE is any build target of the root Makefile, e.g. 'release' or 'debug-werror'.
 [default]
 build MODE=BUILD_MODE: && (compile-db MODE)
-	make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
 
 # Build only the library, without tests and examples.
 build-lib MODE=BUILD_MODE: && (compile-db MODE)
-	make -C '{{ ROOT }}' '{{ MODE }}-lib' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' '{{ MODE }}-lib' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
 
 # Build the whole project with compiler warnings treated as errors.
 build-werror MODE=BUILD_MODE: && (compile-db MODE)
-	make -C '{{ ROOT }}' '{{ MODE }}-werror' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' '{{ MODE }}-werror' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
 
 # Run cppcheck over the compilation database of the build.
 check MODE=BUILD_MODE:
-	make -C '{{ ROOT }}' check BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' check BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
 
 # Run clang-tidy over the compilation database of the build, which is rebuilt first so that the
 # database matches the current sources. Extra ARGS go to run-clang-tidy, e.g. '-fix' to apply the fixes, '-checks=...' to override the '.clang-tidy' set, or regexes on source paths to lint only the matching files of 'src/'.
@@ -79,7 +79,7 @@ pgo MODE='release' TRAIN='./tests/tests':
 	rm -rf "$profile"
 	mkdir -p "$profile"
 	echo "=== PGO stage 1/3: instrumented build in $build"
-	make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR="$build" JOBS='{{ JOBS }}' \
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR="$build" JOBS='{{ JOBS }}' \
 		MATA_PGO=generate
 	echo "=== PGO stage 2/3: training with '{{ TRAIN }}'"
 	( cd "$build" && {{ TRAIN }} )
@@ -112,17 +112,17 @@ pgo MODE='release' TRAIN='./tests/tests':
 			;;
 	esac
 	echo "=== PGO stage 3/3: rebuilding with the recorded profile"
-	make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR="$build" JOBS='{{ JOBS }}' \
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' '{{ MODE }}' BUILD_DIR="$build" JOBS='{{ JOBS }}' \
 		MATA_PGO=use
 	echo "=== PGO build ready in $build"
 
 # Install the built library, headers, and CMake package files.
 install MODE=BUILD_MODE:
-	make -C '{{ ROOT }}' install BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' install BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
 
 # Uninstall a previously installed library.
 uninstall MODE=BUILD_MODE:
-	make -C '{{ ROOT }}' uninstall BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' uninstall BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
 
 # Remove all build directories.
 clean:

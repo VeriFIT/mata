@@ -9,7 +9,7 @@ BENCH_DIR := BUILD_ROOT / BUILD_MODE / CXX
 # Run the correctness benchmarking jobs and process their results into CSV files.
 [default]
 performance MODE=BUILD_MODE:
-	make -C '{{ ROOT }}' test-performance BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
+	CXX='{{ CXX }}' make -C '{{ ROOT }}' test-performance BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
 
 # Run a single benchmark binary built in BUILD_MODE, e.g. 'just bench run bench-automata-inclusion aut1.mata aut2.mata'.
 run BENCH *ARGS:
