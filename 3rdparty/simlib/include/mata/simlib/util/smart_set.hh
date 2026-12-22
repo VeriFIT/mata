@@ -152,6 +152,11 @@ protected:
 
 			index_[prev->next->key] = prev;
 		}
+		else
+		{
+			// The erased element was the tail: later inserts link after its predecessor.
+			last_ = prev;
+		}
 
 		delete el;
 		prev = nullptr;
