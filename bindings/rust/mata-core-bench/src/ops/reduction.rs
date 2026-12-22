@@ -344,3 +344,52 @@ pub(super) fn specs() -> Vec<OpSpec> {
 	]
 	.concat()
 }
+
+#[cfg(test)]
+mod tests {
+	use mata_core::Nfa;
+	use mata_core::ops::residual;
+
+	use crate::cpp::{CppNfa, nfa1};
+
+	/// Equal-sized macrostates of this automaton are covered in a different order under libmata's insertion-ordered
+	/// `SubsetMap` than under `std::unordered_map`, which reorders the final states of the result.
+	#[test]
+	fn residual_after_keeps_libmatas_order_of_final_states() {
+		let mut aut = Nfa::with_states(8);
+		for (source, symbol, target) in [
+			(0, 1, 0),
+			(1, 0, 2),
+			(1, 0, 3),
+			(1, 1, 3),
+			(1, 1, 5),
+			(2, 0, 2),
+			(2, 0, 3),
+			(2, 1, 0),
+			(4, 0, 0),
+			(4, 0, 2),
+			(4, 0, 5),
+			(4, 0, 6),
+			(5, 0, 4),
+			(5, 1, 2),
+			(5, 1, 7),
+			(6, 0, 0),
+			(6, 0, 1),
+			(6, 0, 6),
+			(6, 1, 1),
+			(6, 1, 3),
+			(6, 1, 5),
+			(7, 0, 1),
+		] {
+			aut.add_transition(source, symbol, target);
+		}
+		aut.initial = [7, 1].into_iter().collect();
+		aut.final_ = [0, 1, 2].into_iter().collect();
+		let cpp = CppNfa::from_flat(&mata_core::flat::encode(&aut)).expect("valid automaton");
+		// The flat encoding keeps the order of the final states, which printing exposes.
+		assert_eq!(
+			mata_core::flat::encode(&residual::reduce_residual_after(&aut)),
+			nfa1(super::mcb_reduce_residual_after, &cpp).to_flat()
+		);
+	}
+}

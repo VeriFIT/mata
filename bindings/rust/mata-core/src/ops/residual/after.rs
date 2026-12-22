@@ -1,7 +1,6 @@
 //! libmata's `algorithms::reduce_residual_after`: the subset construction first, then the removal of the
 //! macrostates that are unions of smaller ones, with `ResidualCoverage` and `redirect_covered_states`.
 
-use super::StdSubsetMap;
 use crate::ops::four_russians::determinize_four_russians_with_subset_map;
 use crate::{Nfa, SmallStateSet, State};
 
@@ -10,30 +9,16 @@ use crate::{Nfa, SmallStateSet, State};
 #[must_use]
 pub fn reduce_residual_after(nfa: &Nfa) -> Nfa {
 	let (mut result, macrostates) = determinize_four_russians_with_subset_map(nfa);
-	// libmata fills its `std::unordered_map`; equal sizes keep the order of that map, so it is replayed.
-	let num_macrostates = macrostates.len();
-	let mut subset_map = StdSubsetMap::new();
-	// Only the copy of a deterministic automaton fills the map without reserving it first.
-	if !nfa.is_deterministic() {
-		subset_map.reserve(num_macrostates);
-	}
-	for (id, macrostate) in macrostates.into_iter().enumerate() {
-		let hash = crate::hash::hash_range(&macrostate);
-		subset_map.insert_new(macrostate, hash, id as State);
-	}
+	// Ordered by size from the largest; equal sizes keep the order of libmata's `SubsetMap`, its insertion order,
+	// which is the order of the DFA states.
+	let mut order: Vec<State> = (0..macrostates.len() as State).collect();
+	order.sort_by_key(|&state| std::cmp::Reverse(macrostates[state as usize].len()));
+	let macrostate_sets: Vec<&[State]> = order
+		.iter()
+		.map(|&state| macrostates[state as usize].as_slice())
+		.collect();
 
-	// Ordered by size from the largest; equal sizes keep the iteration order of the map.
-	let mut order: Vec<u32> = Vec::with_capacity(num_macrostates);
-	let mut node = subset_map.first();
-	while let Some(current) = node {
-		order.push(current);
-		node = subset_map.after(current);
-	}
-	order.sort_by_key(|&node| std::cmp::Reverse(subset_map.key(node).len()));
-	let macrostate_sets: Vec<&[State]> = order.iter().map(|&node| subset_map.key(node)).collect();
-	let result_states: Vec<State> = order.iter().map(|&node| subset_map.value(node)).collect();
-
-	let covered = ResidualCoverage::new(&macrostate_sets, &result_states, nfa.num_states()).run();
+	let covered = ResidualCoverage::new(&macrostate_sets, &order, nfa.num_states()).run();
 	redirect_covered_states(&covered, &mut result);
 	result
 }

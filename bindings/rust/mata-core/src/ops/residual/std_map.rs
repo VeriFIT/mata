@@ -465,17 +465,6 @@ impl StdSubsetMap {
 		)
 	}
 
-	/// Makes room for `n` entries (`reserve(n)`, that is `rehash(n)` at the load factor 1).
-	pub(super) fn reserve(&mut self, n: usize) {
-		let saved = self.next_resize;
-		let bucket_count = self.next_bucket((self.len + 1).max(n));
-		if bucket_count == self.buckets.len() {
-			self.next_resize = saved;
-		} else {
-			self.rehash_to(bucket_count);
-		}
-	}
-
 	/// `_M_insert_bucket_begin`.
 	fn insert_bucket_begin(&mut self, bucket: usize, node: u32) {
 		let before = self.buckets[bucket];

@@ -2,8 +2,9 @@
 //! `algorithms::reduce_residual_with` (covering states removed during the subset construction) and
 //! `algorithms::reduce_residual_after` (removed after it), from `src/nfa/operations.cc`.
 //!
-//! Both iterate libmata's `std::unordered_map`s, whose order decides which states cover which, so the maps are
-//! `StdSubsetMap`s that reproduce libstdc++'s iteration order.
+//! `reduce_residual_with` iterates libmata's `std::unordered_map`s, whose order decides which states cover which, so
+//! its maps are `StdSubsetMap`s that reproduce libstdc++'s iteration order. `reduce_residual_after` reads libmata's
+//! `SubsetMap`, which iterates in insertion order.
 
 mod after;
 mod std_map;
