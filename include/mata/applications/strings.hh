@@ -512,7 +512,8 @@ std::vector<Noodle> noodlify_for_equation(
  *     - "reduce": "false", "forward", "backward", "bidirectional"; Execute forward, backward or bidirectional
  * simulation minimization before noodlification.
  *     - "order_delimiters": "true" keeps one order of the delimiters of the two sides met at one position
- *       (order_adjacent_markers()) before the minimization, which leaves fewer noodles with the same solutions.
+ *       (order_adjacent_markers()) before the minimization, the left side's first or the right side's first, or both
+ *       orders, whichever leaves the fewest noodles; the solutions are the same.
  *     - "merge_noodles": "true" drops the noodles subsumed by another one that differs in one segment only
  *       (merge_noodles()).
  * @return A list of all (non-empty) noodles together with the positions reached from the beginning of left/right side.
