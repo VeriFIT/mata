@@ -136,7 +136,7 @@ Build `libmata.a` at the recorded base (`cmake -B build/release/g++ -DCMAKE_BUIL
 
 ```sh
 export MATA_ROOT=$PWD MIMALLOC=<path to libmimalloc.a>
-D=docs/experiments/19-chain-auto-variants
+D=$PWD/docs/experiments/19-chain-auto-variants
 W=$PWD/.tmp/exp-19; mkdir -p "$W/bin"
 "$D/build.sh" base "$W/bin/base"
 cp "$W/bin/base" "$W/bin/control"
@@ -144,7 +144,7 @@ for p in "$D"/*.patch; do
   n=$(basename "$p" .patch)
   "$D/build.sh" "$n" "$W/bin/$n"
 done
-export CHAIN_CORPUS=<nfa-bench>/benchmarks/nft CHAIN_WORK="$W"
+export CHAIN_CORPUS=<nfa-bench>/benchmarks/nft CHAIN_WORK="$W" CHAIN_CPU=<cpu to pin to>
 python3 "$D/chain_variants.py" screen
 cd <automata-lib-bench>
 python3 scripts/cpu_slots.py --cpus 1 --memory 8 -- \
@@ -153,9 +153,9 @@ python3 scripts/cpu_slots.py --cpus 1 --memory 8 -- \
 python3 "$D/chain_variants.py" analyze
 ```
 
-`screen` rewrites the input lists from the corpus, so no hand-merged file list is needed. `analyze` prints the tables
-above. The raw TSVs of the quoted run are in `.tmp/chain-auto/exp-work/out/` of the measurement checkout, one file
-per sample, binary and round.
+`screen` rewrites the input lists from the corpus, so no hand-merged file list is needed. `time` starts from an empty
+`out/` directory, so rerunning it cannot mix timings of two runs. `analyze` prints the tables above. The raw TSVs of the
+quoted run are in `.tmp/chain-auto/exp-work/out/` of the measurement checkout, one file per sample, binary and round.
 
 ## Conclusion
 

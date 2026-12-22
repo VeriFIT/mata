@@ -8,15 +8,16 @@ Subcommands:
   time     Run every binary of $CHAIN_WORK/bin/ (chain-timing built per variant by build.sh, plus base and control,
            an identical copy of base) on every listed file, one process per file and binary with a limit of
            $CHAIN_FILE_LIMIT seconds (default 20). Binaries are interleaved per file, in an order rotated per file.
-           Appends to $CHAIN_WORK/out/<sample>.<binary>.<round>.tsv; a file over the limit, or one the harness fails
-           on (e.g. out of memory), gets a TIMEOUT row.
+           Writes $CHAIN_WORK/out/<sample>.<binary>.<round>.tsv from scratch; a file over the limit, or one the
+           harness fails on (e.g. out of memory), gets a TIMEOUT row.
   analyze  Per sample and binary: ratios to base of the total and the geomean, median and p90 of per-file ratios,
            over files both finished. Timeouts are counted. Files whose emptiness answer differs from base are counted
            and left out of the ratios; files whose state count differs are counted and stay in (minimizing other
            operands may change the size of an equivalent result).
 
-Run `time` on one CPU of its own, e.g. under automata-lib-bench's scripts/cpu_slots.py, which exports ALB_CPUS.
-Environment: CHAIN_CORPUS, CHAIN_WORK, CHAIN_CPU (one CPU to pin to; default $ALB_CPUS), CHAIN_ROUNDS (default 2).
+Run `screen` and `time` on one CPU of its own, e.g. under automata-lib-bench's scripts/cpu_slots.py, which exports
+ALB_CPUS. Environment: CHAIN_CORPUS, CHAIN_WORK, CHAIN_CPU (one CPU to pin to; default $ALB_CPUS),
+CHAIN_ROUNDS (default 2).
 """
 
 import collections
@@ -24,6 +25,7 @@ import math
 import os
 import pathlib
 import random
+import shutil
 import statistics
 import subprocess
 import sys
@@ -74,7 +76,10 @@ def time_all() -> None:
     rounds = int(os.environ.get("CHAIN_ROUNDS", "2"))
     limit = float(os.environ.get("CHAIN_FILE_LIMIT", "20"))
     binaries = sorted((work() / "bin").iterdir())
-    (work() / "out").mkdir(exist_ok=True)
+    out = work() / "out"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir()
     for round_ in range(1, rounds + 1):
         for sample in SAMPLES:
             files = (work() / "lists" / f"{sample}.list").read_text().split()
