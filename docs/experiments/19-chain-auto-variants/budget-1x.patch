@@ -1,0 +1,12 @@
+diff --git a/src/nft/chain.cc b/src/nft/chain.cc
+--- a/src/nft/chain.cc
++++ b/src/nft/chain.cc
+@@ -556,7 +556,7 @@
+ 		const size_t size{nft.num_of_states()};
+ 		if (operand ? size > operand_cap : size > (retry_ ? large_cap : small_cap)) { return std::nullopt; }
+ 		if (!operand && size < 4 * failed_size_) { return std::nullopt; }
+-		std::optional<Nft> minimized{minimize_within(nft, 4 * size)};
++		std::optional<Nft> minimized{minimize_within(nft, size)};
+ 		if (minimized && minimized->num_of_states() < size) { retry_ = true; }
+ 		if (minimized && 4 * minimized->num_of_states() < 3 * size) { return minimized; }
+ 		if (!operand) { failed_size_ = size; }

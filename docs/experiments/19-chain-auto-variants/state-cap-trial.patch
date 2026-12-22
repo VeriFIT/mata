@@ -1,0 +1,41 @@
+diff --git a/src/nft/chain.cc b/src/nft/chain.cc
+--- a/src/nft/chain.cc
++++ b/src/nft/chain.cc
+@@ -125,6 +125,7 @@
+ 	std::vector<std::pair<Key, State>> work_{};
+ 	size_t arcs_{0};
+ 	size_t max_arcs_{std::numeric_limits<size_t>::max()};
++	size_t max_states_{std::numeric_limits<size_t>::max()};
+ 	struct TooManyArcs {};
+ 
+ 	State intern(const Key key) {
+@@ -201,6 +202,7 @@
+ 		while (!work_.empty()) {
+ 			const auto [key, id]{work_.back()};
+ 			work_.pop_back();
++			if (result_.num_of_states() > max_states_) { throw TooManyArcs{}; }
+ 			expand(key, id);
+ 		}
+ 	}
+@@ -216,9 +218,9 @@
+ 		return std::move(result_);
+ 	}
+ 
+-	/// The untrimmed product if it has at most @p max_arcs pair arcs.
+-	std::optional<Nft> build_within(const size_t max_arcs) {
+-		max_arcs_ = max_arcs;
++	/// The untrimmed product if it has at most @p max_states states when a key is expanded.
++	std::optional<Nft> build_within(const size_t max_states) {
++		max_states_ = max_states;
+ 		try {
+ 			run();
+ 		} catch (const TooManyArcs&) { return std::nullopt; }
+@@ -568,7 +570,7 @@
+ ///  have transitions.
+ std::optional<Nft> compose_pair_within(const Nft& lhs, const Nft& rhs) {
+ 	std::optional<Nft> result{
+-		Product<false>{lhs, rhs}.build_within(lhs.delta.num_of_transitions() + rhs.delta.num_of_transitions())
++		Product<false>{lhs, rhs}.build_within(4 * (lhs.num_of_states() + rhs.num_of_states()))
+ 	};
+ 	if (!result) { return std::nullopt; }
+ 	result->alphabets = compose_alphabets(lhs, rhs, lhs_sync, rhs_sync);
