@@ -201,7 +201,7 @@ pub fn parse_from_mata_with_state_map(
 	input: &str,
 	state_map: Option<&mut NameStateMap>,
 ) -> Option<NftIntv> {
-	let joined = input.replace("\\\r\n", "").replace("\\\n", "");
+	let joined = crate::ops::nft_parser::join_continued_lines(input);
 	let mut lines = joined.lines().filter_map(|line| {
 		let line = line.trim();
 		(!line.is_empty() && !line.starts_with('#')).then_some(line)

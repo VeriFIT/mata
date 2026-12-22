@@ -1,24 +1,50 @@
 //! The numeric-symbol explicit `.mata` reader (libmata's `nft::builder::parse_explicit_from_mata`).
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasher;
 
 use super::mata_parser::NewStates;
 use crate::{DONT_CARE, EPSILON, Level, Nft, State, Symbol};
 
-pub(crate) fn tokenize(line: &str) -> Option<Vec<String>> {
-	let mut tokens = Vec::new();
-	let mut chars = line.char_indices().peekable();
-	while chars.peek().is_some() {
-		while chars.peek().is_some_and(|(_, ch)| ch.is_whitespace()) {
-			chars.next();
+/// `input` with backslash-newline continuations removed; borrowed when there is no backslash.
+pub(crate) fn join_continued_lines(input: &str) -> Cow<'_, str> {
+	if input.contains('\\') {
+		Cow::Owned(input.replace("\\\r\n", "").replace("\\\n", ""))
+	} else {
+		Cow::Borrowed(input)
+	}
+}
+
+/// Splits `line` into `tokens` (cleared first) at white space. Quotes group a name with white space, where
+/// `\"` and `\\` escape; outside quotes, `&|!()@` are rejected. Only tokens with quotes are copied.
+pub(crate) fn tokenize<'a>(line: &'a str, tokens: &mut Vec<Cow<'a, str>>) -> Option<()> {
+	const FORBIDDEN: [char; 6] = ['&', '|', '!', '(', ')', '@'];
+	tokens.clear();
+	let mut rest = line;
+	loop {
+		rest = rest.trim_start();
+		if rest.is_empty() {
+			return Some(());
 		}
-		if chars.peek().is_none() {
-			break;
+		let end = rest
+			.find(|ch: char| ch.is_whitespace() || ch == '"')
+			.unwrap_or(rest.len());
+		let plain = &rest[..end];
+		if plain.contains(FORBIDDEN) {
+			return None;
 		}
-		let mut token = String::new();
+		if !rest[end..].starts_with('"') {
+			tokens.push(Cow::Borrowed(plain));
+			rest = &rest[end..];
+			continue;
+		}
+		let mut token = String::from(plain);
+		let quoted_part = &rest[end..];
+		let mut consumed = quoted_part.len();
 		let mut quoted = false;
-		while let Some((_, ch)) = chars.next() {
+		let mut chars = quoted_part.char_indices();
+		while let Some((at, ch)) = chars.next() {
 			if quoted {
 				match ch {
 					'"' => quoted = false,
@@ -32,11 +58,12 @@ pub(crate) fn tokenize(line: &str) -> Option<Vec<String>> {
 					_ => token.push(ch),
 				}
 			} else if ch.is_whitespace() {
+				consumed = at;
 				break;
 			} else if ch == '"' {
 				quoted = true;
 			} else {
-				if "&|!()@".contains(ch) {
+				if FORBIDDEN.contains(&ch) {
 					return None;
 				}
 				token.push(ch);
@@ -45,9 +72,9 @@ pub(crate) fn tokenize(line: &str) -> Option<Vec<String>> {
 		if quoted {
 			return None;
 		}
-		tokens.push(token);
+		tokens.push(Cow::Owned(token));
+		rest = &quoted_part[consumed..];
 	}
-	Some(tokens)
 }
 
 fn plain_level(text: &str) -> Option<Level> {
@@ -116,7 +143,7 @@ fn parse_explicit_with_map<S: BuildHasher>(
 	input: &str,
 	names: &mut HashMap<String, State, S>,
 ) -> Option<Nft> {
-	let joined = input.replace("\\\r\n", "").replace("\\\n", "");
+	let joined = join_continued_lines(input);
 	let mut lines = joined.lines();
 	let section = next_content_line(&mut lines)?;
 	if section != "@NFT" && section != "@NFT-explicit" {
@@ -125,11 +152,12 @@ fn parse_explicit_with_map<S: BuildHasher>(
 	let mut initial = Vec::new();
 	let mut final_ = Vec::new();
 	let mut levels = Vec::new();
-	let mut num_levels: Option<Vec<String>> = None;
+	let mut num_levels: Option<Vec<Cow<'_, str>>> = None;
 	let mut transitions = Vec::new();
 	let mut in_body = false;
+	let mut tokens = Vec::new();
 	while let Some(line) = next_content_line(&mut lines) {
-		let tokens = tokenize(line)?;
+		tokenize(line, &mut tokens)?;
 		let Some(first) = tokens.first() else {
 			continue;
 		};
@@ -171,12 +199,12 @@ fn parse_explicit_with_map<S: BuildHasher>(
 		return None;
 	}
 	let mut parsed_levels = Vec::with_capacity(levels.len());
-	for entry in levels {
+	for entry in &levels {
 		let (name, level) = entry.split_once(':')?;
 		if level.contains(':') {
 			return None;
 		}
-		parsed_levels.push((name.to_owned(), plain_level(level)?));
+		parsed_levels.push((name, plain_level(level)?));
 	}
 
 	let mut aut = Nft::new(num_levels);
@@ -192,7 +220,7 @@ fn parse_explicit_with_map<S: BuildHasher>(
 	}
 	let mut assigned_levels = HashSet::<State>::new();
 	for (name, level) in parsed_levels {
-		let state = get_state(&mut aut, names, &mut new_states, &mut inserted, &name);
+		let state = get_state(&mut aut, names, &mut new_states, &mut inserted, name);
 		if !assigned_levels.insert(state) {
 			for name in inserted {
 				names.remove(&name);
@@ -253,5 +281,33 @@ mod tests {
 		assert!(parse_explicit_from_mata("@NFT\nq0 1 q0\n%Initial q0\n").is_none());
 		assert!(parse_explicit_from_mata("@NFT\nq0 1 & 2 q0\n").is_none());
 		assert!(parse_explicit_from_mata("@NFA-explicit\n").is_none());
+	}
+
+	#[test]
+	fn tokens_join_quoted_parts_and_reject_operators_outside_quotes() {
+		let tokens = |line: &str| {
+			let mut out = Vec::new();
+			tokenize(line, &mut out)
+				.map(|()| out.iter().map(ToString::to_string).collect::<Vec<_>>())
+		};
+		assert_eq!(
+			tokens("  q0\t<eps>\u{3000}q1 "),
+			Some(vec!["q0".into(), "<eps>".into(), "q1".into()])
+		);
+		assert_eq!(
+			tokens(r#"ab"c d"e "" "x\"y\\z" "a&b""#),
+			Some(vec![
+				"abc de".into(),
+				String::new(),
+				r#"x"y\z"#.into(),
+				"a&b".into()
+			])
+		);
+		assert_eq!(tokens("a b|c"), None);
+		assert_eq!(tokens(r#"q"(" )"#), None);
+		assert_eq!(tokens(r#""open"#), None);
+		assert_eq!(tokens(r#""bad\n""#), None);
+		assert_eq!(tokens(r#""dangling\"#), None);
+		assert_eq!(tokens(""), Some(Vec::new()));
 	}
 }

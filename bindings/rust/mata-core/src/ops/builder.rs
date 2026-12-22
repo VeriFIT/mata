@@ -28,9 +28,9 @@ fn get_state(aut: &mut Nfa, names: &mut HashMap<String, State>, name: &str) -> S
 /// Returns `None` for input outside that subset or malformed input.
 #[must_use]
 pub fn parse_explicit_from_mata(input: &str) -> Option<Nfa> {
-	use super::nft_parser::{next_content_line, tokenize};
+	use super::nft_parser::{join_continued_lines, next_content_line, tokenize};
 
-	let joined = input.replace("\\\r\n", "").replace("\\\n", "");
+	let joined = join_continued_lines(input);
 	let mut lines = joined.lines();
 	let section = next_content_line(&mut lines)?;
 	if section != "@NFA" && section != "@NFA-explicit" {
@@ -40,8 +40,9 @@ pub fn parse_explicit_from_mata(input: &str) -> Option<Nfa> {
 	let mut final_ = Vec::new();
 	let mut transitions = Vec::new();
 	let mut in_body = false;
+	let mut tokens = Vec::new();
 	while let Some(line) = next_content_line(&mut lines) {
-		let tokens = tokenize(line)?;
+		tokenize(line, &mut tokens)?;
 		let Some(first) = tokens.first() else {
 			continue;
 		};
