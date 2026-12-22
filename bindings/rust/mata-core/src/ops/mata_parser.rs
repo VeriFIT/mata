@@ -5,8 +5,9 @@ mod bitvector;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::hash::BuildHasher;
+use std::hash::{BuildHasher, BuildHasherDefault};
 
+use super::nft_alphabet::NameHasher;
 use crate::{DONT_CARE, EPSILON, Nfa, Nft, State, Symbol, delta::Transition};
 use bitvector::state_selection;
 
@@ -348,9 +349,10 @@ fn plain_bit_transition(line: &str) -> Option<[Token<'_>; 3]> {
 	])
 }
 
-fn sections(text: &str) -> Result<Vec<Section<'_>>, ParseError> {
+fn sections_impl<const COLLECT: bool>(text: &str) -> Result<Vec<Section<'_>>, ParseError> {
 	let mut result = Vec::<Section<'_>>::new();
 	let mut tokens = Vec::new();
+	let mut in_section = false;
 	for (number, line) in text.lines().enumerate() {
 		let line = line.trim_start_matches(|ch: char| ch.is_ascii() && space(ch as u8));
 		if line.is_empty() || line.starts_with('#') {
@@ -373,10 +375,32 @@ fn sections(text: &str) -> Result<Vec<Section<'_>>, ParseError> {
 					number + 1
 				)));
 			}
-			result.push(Section {
-				kind,
-				..Section::default()
-			});
+			if COLLECT {
+				result.push(Section {
+					kind,
+					..Section::default()
+				});
+			} else {
+				in_section = true;
+			}
+			continue;
+		}
+		if !COLLECT {
+			if !in_section {
+				return Err(ParseError::new("expected an @TYPE section"));
+			}
+			let continued = line.strip_suffix('\\');
+			tokenize(continued.unwrap_or(line), &mut tokens)
+				.map_err(|error| ParseError::new(format!("line {}: {error}", number + 1)))?;
+			if continued.is_some() || tokens.is_empty() {
+				continue;
+			}
+			if let Some(Token::Name(Cow::Borrowed(key), false)) = tokens.first()
+				&& key.strip_prefix('%') == Some("")
+			{
+				return Err(ParseError::new("missing %KEY name"));
+			}
+			tokens.clear();
 			continue;
 		}
 		let Some(section) = result.last_mut() else {
@@ -418,6 +442,14 @@ fn sections(text: &str) -> Result<Vec<Section<'_>>, ParseError> {
 		return Err(ParseError::new("unfinished continuation"));
 	}
 	Ok(result)
+}
+
+fn sections(text: &str) -> Result<Vec<Section<'_>>, ParseError> {
+	sections_impl::<true>(text)
+}
+
+fn validate_sections(text: &str) -> Result<(), ParseError> {
+	sections_impl::<false>(text).map(|_| ())
 }
 
 #[derive(Debug)]
@@ -517,7 +549,7 @@ impl<'a> Namings<'a> {
 /// Gives dense decimal names a bounded table without letting an isolated large number allocate it.
 struct StateNames<'a> {
 	numeric: Vec<State>,
-	other: HashMap<&'a str, State>,
+	other: HashMap<&'a str, State, BuildHasherDefault<NameHasher>>,
 	limit: usize,
 	len: State,
 }
@@ -526,7 +558,7 @@ impl<'a> StateNames<'a> {
 	fn new(transitions: usize) -> Self {
 		Self {
 			numeric: Vec::new(),
-			other: HashMap::new(),
+			other: HashMap::default(),
 			limit: transitions.saturating_mul(4).max(64),
 			len: 0,
 		}
@@ -1087,7 +1119,7 @@ fn parse_nfa_sections(
 pub(super) fn parse_nft_staged(
 	text: &str,
 ) -> Result<super::nft_parser_stages::ParsedInput, ParseError> {
-	sections(text)?;
+	validate_sections(text)?;
 	Ok(super::nft_parser_stages::ParsedInput {
 		text: text.to_owned(),
 	})
