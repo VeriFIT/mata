@@ -1,6 +1,5 @@
 var NAVTREEINDEX28 =
 {
-"structmata_1_1nfaintv_1_1Interval.html#a09f7723b5fa83aa1edd9094e2cc28d36":[14,0,0,4,8,2],
 "structmata_1_1nfaintv_1_1Interval.html#a17419112c4e93698bb8f20ccab31953f":[12,0,0,4,10,1],
 "structmata_1_1nfaintv_1_1Interval.html#a17419112c4e93698bb8f20ccab31953f":[14,0,0,4,8,1],
 "structmata_1_1nfaintv_1_1Interval.html#a47892cc0eac840d73e45d3877daf63b1":[12,0,0,4,10,0],
@@ -249,5 +248,6 @@ var NAVTREEINDEX28 =
 "structmata_1_1posts_1_1KeyedTransition.html#ac505b93e37ab646a872b39c8862dbc94":[14,0,0,1,16,3],
 "structmata_1_1posts_1_1KeyedTransition.html#aed546c3c8b2d1ebc5ce82f7c06406b6e":[12,0,0,1,16,4],
 "structmata_1_1posts_1_1KeyedTransition.html#aed546c3c8b2d1ebc5ce82f7c06406b6e":[14,0,0,1,16,4],
-"structmata_1_1posts_1_1KeyedTransitionTraits.html":[12,0,0,1,18]
+"structmata_1_1posts_1_1KeyedTransitionTraits.html":[12,0,0,1,18],
+"structmata_1_1posts_1_1KeyedTransitionTraits.html":[14,0,0,1,18]
 };

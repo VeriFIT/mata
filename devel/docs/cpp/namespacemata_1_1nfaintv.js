@@ -96,6 +96,5 @@ var namespacemata_1_1nfaintv =
     [ "union_nondet", "namespacemata_1_1nfaintv.html#a75b70f70769fd9e6419ba75e002b7aec", null ],
     [ "union_nondet", "namespacemata_1_1nfaintv.html#a5baf4c0bfcf8f91de7c8d0db91d4b286", null ],
     [ "DONT_CARE", "namespacemata_1_1nfaintv.html#ac28dae8f2bcd2bd24bc5d81acd703a12", null ],
-    [ "empty_post", "namespacemata_1_1nfaintv.html#a746865c47fc6fc070d16de8e7a4aa9ce", null ],
     [ "EPSILON", "namespacemata_1_1nfaintv.html#a7ab819e148ca173289b95c321befc27e", null ]
 ];

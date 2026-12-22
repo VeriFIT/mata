@@ -1,6 +1,5 @@
 var NAVTREEINDEX30 =
 {
-"structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseSlot.html#a8e97d4d84f7c25d2ba6644ddae86eea6":[14,0,0,9,10,0,0],
 "structmata_1_1utils_1_1VectorHash.html":[12,0,0,9,12],
 "structmata_1_1utils_1_1VectorHash.html":[14,0,0,9,12],
 "structmata_1_1utils_1_1VectorHash.html#ad7b04e327c3e03b9f763f0d9a3602679":[12,0,0,9,12,0],
