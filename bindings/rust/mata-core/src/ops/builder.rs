@@ -2,7 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::hash::BuildHasherDefault;
 
+use super::nft_alphabet::NameHasher;
 use crate::{EPSILON, Nfa, State, Symbol};
 
 fn parse_symbol(text: &str) -> Option<Symbol> {
@@ -15,13 +17,10 @@ fn parse_symbol(text: &str) -> Option<Symbol> {
 	text.parse().ok()
 }
 
-fn get_state(aut: &mut Nfa, names: &mut HashMap<String, State>, name: &str) -> State {
-	if let Some(&state) = names.get(name) {
-		return state;
-	}
-	let state = aut.add_state();
-	names.insert(name.to_owned(), state);
-	state
+type StateNames<'a> = HashMap<&'a str, State, BuildHasherDefault<NameHasher>>;
+
+fn get_state<'a>(aut: &mut Nfa, names: &mut StateNames<'a>, name: &'a str) -> State {
+	*names.entry(name).or_insert_with(|| aut.add_state())
 }
 
 /// Reads one `@NFA` or `@NFA-explicit` section with numeric symbols and plain state/symbol names.
@@ -66,18 +65,18 @@ pub fn parse_explicit_from_mata(input: &str) -> Option<Nfa> {
 	}
 
 	let mut aut = Nfa::new();
-	let mut names = HashMap::new();
-	for name in initial {
-		let state = get_state(&mut aut, &mut names, &name);
+	let mut names = StateNames::default();
+	for name in &initial {
+		let state = get_state(&mut aut, &mut names, name);
 		aut.initial.insert(state);
 	}
-	for (source, label, target) in transitions {
-		let source = get_state(&mut aut, &mut names, &source);
-		let target = get_state(&mut aut, &mut names, &target);
-		aut.add_transition(source, parse_symbol(&label)?, target);
+	for (source, label, target) in &transitions {
+		let source = get_state(&mut aut, &mut names, source);
+		let target = get_state(&mut aut, &mut names, target);
+		aut.add_transition(source, parse_symbol(label)?, target);
 	}
-	for name in final_ {
-		let state = get_state(&mut aut, &mut names, &name);
+	for name in &final_ {
+		let state = get_state(&mut aut, &mut names, name);
 		aut.final_.insert(state);
 	}
 	Some(aut)

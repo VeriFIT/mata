@@ -613,6 +613,11 @@ impl NewStates {
 		}
 		num_states
 	}
+
+	/// Whether a prebound name occupies `state`; a new name never gets such a state.
+	pub(super) fn is_mapped(&self, state: State) -> bool {
+		self.mapped.binary_search(&state).is_ok()
+	}
 }
 
 /// Renames a locally numbered automaton through the caller's map, as `builder::construct` does.

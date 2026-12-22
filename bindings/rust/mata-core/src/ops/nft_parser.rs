@@ -2,9 +2,10 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::hash::BuildHasher;
+use std::hash::{BuildHasher, BuildHasherDefault};
 
 use super::mata_parser::NewStates;
+use super::nft_alphabet::NameHasher;
 use crate::{DONT_CARE, EPSILON, Level, Nft, State, Symbol};
 
 /// `input` with backslash-newline continuations removed; borrowed when there is no backslash.
@@ -100,7 +101,6 @@ fn get_state<S: BuildHasher>(
 	aut: &mut Nft,
 	names: &mut HashMap<String, State, S>,
 	new_states: &mut NewStates,
-	inserted: &mut Vec<String>,
 	name: &str,
 ) -> State {
 	if let Some(&state) = names.get(name) {
@@ -109,7 +109,6 @@ fn get_state<S: BuildHasher>(
 	let state = new_states.next(aut.num_states() as State);
 	aut.add_state_at(state);
 	names.insert(name.to_owned(), state);
-	inserted.push(name.to_owned());
 	state
 }
 
@@ -124,7 +123,10 @@ pub(crate) fn next_content_line<'a>(lines: &mut impl Iterator<Item = &'a str>) -
 /// Returns `None` for input outside that subset or malformed input.
 #[must_use]
 pub fn parse_explicit_from_mata(input: &str) -> Option<Nft> {
-	parse_explicit_with_map(input, &mut HashMap::new())
+	parse_explicit_with_map(
+		input,
+		&mut HashMap::<String, State, BuildHasherDefault<NameHasher>>::default(),
+	)
 }
 
 /// Reads one explicit numeric NFT section through the caller's state-name map.
@@ -209,22 +211,20 @@ fn parse_explicit_with_map<S: BuildHasher>(
 
 	let mut aut = Nft::new(num_levels);
 	let mut new_states = NewStates::new(names);
-	let mut inserted = Vec::new();
 	for name in initial {
-		let state = get_state(&mut aut, names, &mut new_states, &mut inserted, &name);
+		let state = get_state(&mut aut, names, &mut new_states, &name);
 		aut.aut.initial.insert(state);
 	}
 	for name in final_ {
-		let state = get_state(&mut aut, names, &mut new_states, &mut inserted, &name);
+		let state = get_state(&mut aut, names, &mut new_states, &name);
 		aut.aut.final_.insert(state);
 	}
 	let mut assigned_levels = HashSet::<State>::new();
 	for (name, level) in parsed_levels {
-		let state = get_state(&mut aut, names, &mut new_states, &mut inserted, name);
+		let state = get_state(&mut aut, names, &mut new_states, name);
 		if !assigned_levels.insert(state) {
-			for name in inserted {
-				names.remove(&name);
-			}
+			// New names never get a prebound state, so these are exactly the names added here.
+			names.retain(|_, state| new_states.is_mapped(*state));
 			return None;
 		}
 		if state as usize >= aut.levels.levels.len() {
@@ -233,8 +233,8 @@ fn parse_explicit_with_map<S: BuildHasher>(
 		aut.levels.levels[state as usize] = level;
 	}
 	for (source, label, target) in transitions {
-		let source = get_state(&mut aut, names, &mut new_states, &mut inserted, &source);
-		let target = get_state(&mut aut, names, &mut new_states, &mut inserted, &target);
+		let source = get_state(&mut aut, names, &mut new_states, &source);
+		let target = get_state(&mut aut, names, &mut new_states, &target);
 		aut.aut.add_transition(source, label, target);
 	}
 	Some(aut)
@@ -309,5 +309,20 @@ mod tests {
 		assert_eq!(tokens(r#""bad\n""#), None);
 		assert_eq!(tokens(r#""dangling\"#), None);
 		assert_eq!(tokens(""), Some(Vec::new()));
+	}
+
+	#[test]
+	fn conflicting_levels_leave_the_callers_map_unchanged() {
+		let input = "@NFT\n%Initial begin\n%Final end\n%Levels begin:0 end:0 mid:1\nbegin 1 mid\n";
+		let original = HashMap::from([("end".to_owned(), 7), ("mid".to_owned(), 7)]);
+		let mut map = original.clone();
+		assert!(parse_explicit_from_mata_with_map(input, &mut map).is_none());
+		assert_eq!(map, original);
+
+		let mut map = HashMap::from([("end".to_owned(), 7)]);
+		let parsed = parse_explicit_from_mata_with_map(input, &mut map).expect("distinct states");
+		assert_eq!(map["end"], 7);
+		assert_eq!(map.len(), 3);
+		assert!(parsed.aut.final_.contains(7));
 	}
 }

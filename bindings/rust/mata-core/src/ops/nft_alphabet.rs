@@ -254,9 +254,9 @@ impl EnumAlphabet {
 	}
 }
 
-/// The names of an on-the-fly alphabet, with the cheap non-cryptographic hash used for parser-style names.
+/// The cheap non-cryptographic (FNV-1a) hash of parser-style names: alphabet and state names.
 #[derive(Default)]
-struct NameHasher(u64);
+pub(crate) struct NameHasher(u64);
 
 impl Hasher for NameHasher {
 	fn write(&mut self, bytes: &[u8]) {
