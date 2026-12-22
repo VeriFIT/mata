@@ -136,9 +136,9 @@ class StatePost : public posts::Post<SymbolPost, ReservedKeys<Symbol>, utils::De
 	 * @return The successors over every symbol.
 	 */
 	StateSet get_successors() const {
-		StateSet successors{};
-		for (const SymbolPost& symbol_post : *this) { successors.insert(symbol_post.targets.span()); }
-		return successors;
+		std::vector<State> successors{};
+		utils::unite_sorted(*this, successors, &SymbolPost::targets);
+		return StateSet{std::move(successors)};
 	}
 };
 ///@}

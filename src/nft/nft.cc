@@ -458,20 +458,23 @@ void Nft::print_to_mata(const std::string& filename) const {
 
 Nft Nft::get_one_letter_aut(const std::set<Level>& levels_to_keep, const Symbol abstract_symbol) const {
 	Nft one_symbol_transducer{with_levels(levels, num_of_states(), initial, final)};
+	std::vector<State> targets{};
 	for (State source_state = 0; source_state < delta.num_of_states(); ++source_state) {
 		StatePost& state_post_of_new_source_state = one_symbol_transducer.delta.mutable_state_post(source_state);
 		if (levels_to_keep.contains(levels[source_state])) {
 			state_post_of_new_source_state = delta[source_state];
 		} else {
-			SymbolPost new_transition{abstract_symbol};
-			for (const SymbolPost& symbol_post : delta[source_state]) {
-				if (symbol_post.symbol == EPSILON) {
-					state_post_of_new_source_state.insert(symbol_post);
-				} else {
-					new_transition.targets.insert(symbol_post.targets);
-				}
+			const StatePost& post{delta[source_state]};
+			// EPSILON is the largest symbol, so its symbol post, which is kept, is the last one.
+			const bool has_epsilon{!post.empty() && post.back().symbol == EPSILON};
+			if (has_epsilon) { state_post_of_new_source_state.insert(post.back()); }
+			utils::unite_sorted(
+				std::ranges::subrange{post.begin(), has_epsilon ? std::prev(post.end()) : post.end()}, targets,
+				&SymbolPost::targets
+			);
+			if (!targets.empty()) {
+				state_post_of_new_source_state.insert(SymbolPost{abstract_symbol, std::span<const State>{targets}});
 			}
-			if (!new_transition.targets.empty()) { state_post_of_new_source_state.insert(new_transition); }
 		}
 	}
 	return one_symbol_transducer;

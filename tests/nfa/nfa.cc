@@ -6229,6 +6229,25 @@ TEST_CASE("mata::nfa::get_one_letter_aut()") {
 	REQUIRE(!digraph.delta.contains(10, 'c', 7));
 }
 
+TEST_CASE("mata::nfa::get_one_letter_aut() unites the targets of all symbols") {
+	Nfa aut{6};
+	aut.delta.add(0, 'a', 3);
+	aut.delta.add(0, 'a', 5);
+	aut.delta.add(0, 'b', 1);
+	aut.delta.add(0, 'b', 3);
+	aut.delta.add(0, 'c', 2);
+	aut.delta.add(0, 'c', 5);
+	aut.delta.add(0, EPSILON, 4);
+	aut.delta.add(2, 'a', 2);
+	const Nfa digraph{aut.get_one_letter_aut('x')};
+	REQUIRE(digraph.delta[0].size() == 1);
+	CHECK(digraph.delta[0].front().symbol == 'x');
+	CHECK(digraph.delta[0].front().targets == SmallStateSet{1, 2, 3, 4, 5});
+	CHECK(digraph.delta[1].empty());
+	CHECK(digraph.delta[2].get_successors('x') == SmallStateSet{2});
+	CHECK(digraph.delta.num_of_transitions() == 6);
+}
+
 TEST_CASE("mata::nfa::get_reachable_states()") {
 	Nfa aut{20};
 

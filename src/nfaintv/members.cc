@@ -578,10 +578,13 @@ NfaIntv NfaIntv::get_one_letter_aut(const Symbol abstract_symbol) const {
 NfaIntv NfaIntv::get_one_letter_aut(const Interval abstract_interval) const {
 	check_interval(abstract_interval);
 	NfaIntv digraph{num_of_states(), initial, final};
+	// The targets of all entries of a state united at once, instead of merged into the union entry by entry.
+	std::vector<State> targets{};
 	for (State source{0}; source < delta.num_of_states(); ++source) {
-		Targets targets;
-		for (const auto& entry : delta[source]) { targets.insert(entry.targets.span()); }
-		if (!targets.empty()) { digraph.delta.mutable_post(source).append(abstract_interval, std::move(targets)); }
+		utils::unite_sorted(delta[source], targets, [](const auto& entry) -> const Targets& { return entry.targets; });
+		if (!targets.empty()) {
+			digraph.delta.mutable_post(source).append(abstract_interval, Targets{std::span<const State>{targets}});
+		}
 	}
 	return digraph;
 }

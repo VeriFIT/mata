@@ -1410,19 +1410,24 @@ NftIntv NftIntv::get_one_letter_aut(const std::set<Level>& levels_to_keep, const
 
 NftIntv NftIntv::get_one_letter_aut(const std::set<Level>& levels_to_keep, const Interval abstract_interval) const {
 	NftIntv result{with_levels(levels, num_of_states(), initial, final)};
+	std::vector<State> targets{};
 	for (State source{0}; source < delta.num_of_states(); ++source) {
 		if (levels_to_keep.contains(levels[source])) {
 			result.delta.mutable_post(source) = delta[source];
 			continue;
 		}
-		Targets targets;
-		for (const auto& entry : delta[source]) {
-			if (entry.interval().is_epsilon()) {
-				for (const State target : entry.targets) { result.delta.add(source, entry.interval(), target); }
-			} else {
-				targets.insert(entry.targets.span());
-			}
+		const auto& post{delta[source]};
+		// The epsilon interval is the largest one, so its entry is the last one.
+		const bool has_epsilon{!post.empty() && std::prev(post.end())->interval().is_epsilon()};
+		if (has_epsilon) {
+			const auto& entry{*std::prev(post.end())};
+			for (const State target : entry.targets) { result.delta.add(source, entry.interval(), target); }
 		}
+		// The targets of all other entries united at once, instead of merged into the union entry by entry.
+		utils::unite_sorted(
+			std::ranges::subrange{post.begin(), has_epsilon ? std::prev(post.end()) : post.end()}, targets,
+			[](const auto& entry) -> const Targets& { return entry.targets; }
+		);
 		for (const State target : targets) { result.delta.add(source, abstract_interval, target); }
 	}
 	return result;

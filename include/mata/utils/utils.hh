@@ -7,6 +7,7 @@
 #include "assert.hh"
 
 #include <algorithm>
+#include <bit>
 #include <concepts>
 #include <cstdint>
 #include <format>
@@ -21,6 +22,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 /// Macro for debug outputs. A macro, not a function: the arguments must stay unevaluated unless the verbosity level
@@ -378,6 +380,57 @@ template <class Vector> void inline sort_and_rmdupl(Vector& vec) {
 	if (!std::is_sorted(vec.begin(), vec.end())) { std::sort(vec.begin(), vec.end()); }
 	const auto it = std::unique(vec.begin(), vec.end());
 	vec.resize(static_cast<size_t>(it - vec.begin()));
+}
+
+/**
+ * @brief Replace @p result with the union of the sorted, duplicate-free sets `proj(set)` of @p sets, sorted and without
+ *  duplicates.
+ *
+ * A few sets are merged one by one in place, many are gathered and sorted once; inserting the sets into a set one by
+ *  one instead allocates and copies the whole union for every set.
+ */
+template <std::ranges::forward_range Sets, typename Key, typename Proj = std::identity>
+void unite_sorted(const Sets& sets, std::vector<Key>& result, Proj proj = {}) {
+	result.clear();
+	size_t num_of_keys{0};
+	size_t num_of_sets{0};
+	for (const auto& set : sets) {
+		num_of_keys += std::ranges::size(std::invoke(proj, set));
+		++num_of_sets;
+	}
+	result.reserve(num_of_keys);
+	// Merging the sets in one by one moves about half of the keys per set, while sorting them costs about log2 of
+	//  their number per key: few sets are merged, many are sorted.
+	if (std::cmp_greater(num_of_sets, std::bit_width(num_of_keys))) {
+		for (const auto& set : sets) {
+			const auto& keys{std::invoke(proj, set)};
+			result.insert(result.end(), std::ranges::begin(keys), std::ranges::end(keys));
+		}
+		std::ranges::sort(result);
+		result.erase(std::ranges::unique(result).begin(), result.end());
+		return;
+	}
+	for (const auto& set : sets) {
+		// Merged from the back into the grown buffer, which needs no second buffer.
+		const auto& keys{std::invoke(proj, set)};
+		const auto num_of_merged{static_cast<std::ptrdiff_t>(result.size())};
+		result.resize(result.size() + std::ranges::size(keys));
+		const auto lhs_begin{result.begin()};
+		const auto rhs_begin{std::ranges::begin(keys)};
+		auto lhs_end{lhs_begin + num_of_merged};
+		auto rhs_end{std::ranges::end(keys)};
+		auto out{result.end()};
+		while (lhs_end != lhs_begin && rhs_end != rhs_begin) {
+			const Key lhs{*std::prev(lhs_end)};
+			const Key rhs{*std::prev(rhs_end)};
+			*--out = std::max(lhs, rhs);
+			if (!(rhs < lhs)) { --rhs_end; }
+			if (!(lhs < rhs)) { --lhs_end; }
+		}
+		out = std::copy_backward(rhs_begin, rhs_end, out);
+		// What is left of the merged keys is in place already; a duplicate written once leaves a gap after it.
+		result.erase(lhs_end, out);
+	}
 }
 
 // CLOSING NAMESPACES AND GUARDS
