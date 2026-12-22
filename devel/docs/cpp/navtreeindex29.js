@@ -1,5 +1,6 @@
 var NAVTREEINDEX29 =
 {
+"structmata_1_1posts_1_1KeyedTransitionTraits.html":[14,0,0,1,18],
 "structmata_1_1posts_1_1KeyedTransitionTraits.html#a2ec147f88a5d72be019cd12ff1f29a7e":[12,0,0,1,18,3],
 "structmata_1_1posts_1_1KeyedTransitionTraits.html#a2ec147f88a5d72be019cd12ff1f29a7e":[14,0,0,1,18,3],
 "structmata_1_1posts_1_1KeyedTransitionTraits.html#a9938fc72aa704cb0ed9f7af6e2fb08af":[12,0,0,1,18,2],
@@ -248,6 +249,5 @@ var NAVTREEINDEX29 =
 "structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseSlot.html":[14,0,0,9,10,0],
 "structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseSlot.html#a4fc7f59e3113e19697159919a5aad095":[12,0,0,9,10,0,1],
 "structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseSlot.html#a4fc7f59e3113e19697159919a5aad095":[14,0,0,9,10,0,1],
-"structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseSlot.html#a8e97d4d84f7c25d2ba6644ddae86eea6":[12,0,0,9,10,0,0],
-"structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseSlot.html#a8e97d4d84f7c25d2ba6644ddae86eea6":[14,0,0,9,10,0,0]
+"structmata_1_1utils_1_1TwoDimensionalMap_1_1SparseSlot.html#a8e97d4d84f7c25d2ba6644ddae86eea6":[12,0,0,9,10,0,0]
 };

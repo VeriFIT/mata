@@ -1,5 +1,6 @@
 var NAVTREEINDEX24 =
 {
+"namespacemata_1_1nft.html#a8f6a891dbd3c6eb1f90a7a3e3ef3c003":[12,0,0,5,51],
 "namespacemata_1_1nft.html#a97aecfb9b258182c8667d88fe93f9d4f":[12,0,0,5,14],
 "namespacemata_1_1nft.html#a9d863235d966c3713a5d0df5d1bae43f":[12,0,0,5,17],
 "namespacemata_1_1nft.html#a9e615e9ae20728e7b6704fe5752e9f1a":[12,0,0,5,49],
@@ -248,6 +249,5 @@ var NAVTREEINDEX24 =
 "namespacemata_1_1posts.html#a21352e61401f3238e8d4b79fb50d5bce":[12,0,0,1,50],
 "namespacemata_1_1posts.html#a2bbe7ca0bfb0b70e04c20de7f1a0dda0":[12,0,0,1,37],
 "namespacemata_1_1posts.html#a2ce92eb8959d3eb9722e47c11d7b61ab":[12,0,0,1,31],
-"namespacemata_1_1posts.html#a37d53f095603df7090992c8c29ef80c4":[12,0,0,1,54],
-"namespacemata_1_1posts.html#a3ef2c4a522dc2110e3c40d80a878927a":[12,0,0,1,42]
+"namespacemata_1_1posts.html#a37d53f095603df7090992c8c29ef80c4":[12,0,0,1,54]
 };

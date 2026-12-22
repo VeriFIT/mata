@@ -132,6 +132,11 @@ Namespaces</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:abc85d86a240b37648953e7b0de15d0ac" id="r_abc85d86a240b37648953e7b0de15d0ac"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1nfaintv_1_1internal.html#abc85d86a240b37648953e7b0de15d0ac">touches</a> (const <a class="el" href="namespacemata_1_1nfaintv.html#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a> hi, const uint64_t lo)</td></tr>
 <tr class="memdesc:abc85d86a240b37648953e7b0de15d0ac"><td class="mdescLeft">&#160;</td><td class="mdescRight">Can an entry ending at <code class="param">hi</code> absorb one starting at <code class="param">lo</code>? Only if they touch and <code class="param">lo</code> is not an explicit special label (<code>EPSILON</code> or <code>DONT_CARE</code>), which must not be swallowed by an ordinary neighbouring interval.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a746865c47fc6fc070d16de8e7a4aa9ce" id="r_a746865c47fc6fc070d16de8e7a4aa9ce"><td class="memItemLeft">const <a class="el" href="classmata_1_1nfaintv_1_1IntervalPost.html">IntervalPost</a>&#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1nfaintv.html#a746865c47fc6fc070d16de8e7a4aa9ce">empty_post</a> {}</td></tr>
+<tr class="memdesc:a746865c47fc6fc070d16de8e7a4aa9ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">The empty post returned for states beyond the allocated range; namespace-scope so there is no per-call guard.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The transition relation of interval NFAs: per state, disjoint, sorted and maximal symbol intervals. </p>
