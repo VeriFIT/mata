@@ -183,8 +183,11 @@ var hierarchy =
     [ "Transition", "structmata_1_1Transition.html", null ],
     [ "TransitionTraits", "structmata_1_1TransitionTraits.html", null ],
     [ "DeltaAllocator&lt; T &gt;", "structmata_1_1utils_1_1DeltaAllocator.html", null ],
+    [ "BitmapWindow&lt; Word &gt;", "structmata_1_1utils_1_1detail_1_1BitmapWindow.html", null ],
+    [ "BitSpan&lt; Word &gt;", "classmata_1_1utils_1_1detail_1_1BitSpan.html", null ],
     [ "FlatTable&lt; Entry, KeyOf, Hash, IdType, KeyEqual &gt;", "classmata_1_1utils_1_1detail_1_1FlatTable.html", null ],
     [ "FlatTable&lt; Entry, KeyOf, Hash, IdType, KeyEqual &gt;::Slot", "structmata_1_1utils_1_1detail_1_1FlatTable_1_1Slot.html", null ],
+    [ "PairGrid", "classmata_1_1utils_1_1detail_1_1PairGrid.html", null ],
     [ "LazyGenerator&lt; T &gt;", "classmata_1_1utils_1_1LazyGenerator.html", null ],
     [ "OrdVector&lt; Key, Allocator &gt;", "classmata_1_1utils_1_1OrdVector.html", [
       [ "Post< SymbolPost, ReservedKeys< Symbol >, utils::DeltaAllocator< SymbolPost > >", "classmata_1_1posts_1_1Post.html", [

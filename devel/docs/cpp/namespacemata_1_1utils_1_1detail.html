@@ -96,9 +96,95 @@ $(function(){initNavTree('namespacemata_1_1utils_1_1detail.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
+<tr class="memitem:BitmapWindow" id="r_BitmapWindow"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1utils_1_1detail_1_1BitmapWindow.html">BitmapWindow</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The words of a bitmap over the bits [<code class="param">min_bit</code>, <code class="param">max_bit</code>], with the first word aligned to the word size.  <a href="structmata_1_1utils_1_1detail_1_1BitmapWindow.html#details">More...</a><br /></td></tr>
+<tr class="memitem:BitSpan" id="r_BitSpan"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1utils_1_1detail_1_1BitSpan.html">BitSpan</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bits stored in caller-owned words; it neither allocates nor owns them.  <a href="classmata_1_1utils_1_1detail_1_1BitSpan.html#details">More...</a><br /></td></tr>
+<tr class="memitem:PairGrid" id="r_PairGrid"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1utils_1_1detail_1_1PairGrid.html">PairGrid</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Row-major numbering of the pairs in [0, num_of_rows) × [0, num_of_columns).  <a href="classmata_1_1utils_1_1detail_1_1PairGrid.html#details">More...</a><br /></td></tr>
 <tr class="memitem:FlatTable" id="r_FlatTable"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1utils_1_1detail_1_1FlatTable.html">FlatTable</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Entries in insertion order, indexed by a linear-probing table at most half full. Hash must mix into the low 32 bits.  <a href="classmata_1_1utils_1_1detail_1_1FlatTable.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
+Functions</h2></td></tr>
+<tr class="memitem:a9fda173404fbc5e2edfaefed25c92d59" id="r_a9fda173404fbc5e2edfaefed25c92d59"><td class="memTemplParams" colspan="2">template&lt;std::unsigned_integral Word = uint64_t&gt; </td></tr>
+<tr class="memitem:a9fda173404fbc5e2edfaefed25c92d59 template"><td class="memItemLeft">constexpr size_t&#160;</td><td class="memItemRight"><a class="el" href="#a9fda173404fbc5e2edfaefed25c92d59">bitmap_words</a> (const size_t num_of_bits) noexcept</td></tr>
+<tr class="memdesc:a9fda173404fbc5e2edfaefed25c92d59"><td class="mdescLeft">&#160;</td><td class="mdescRight">Number of <code class="param"><a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14" title="A finite-length word over Symbol.">Word</a></code> words that hold the bits [0, <code class="param">num_of_bits</code>), rounded up. Cannot overflow.  <br /></td></tr>
+<tr class="memitem:a5d38d1639cfc8fd661ac19b78c9fa585" id="r_a5d38d1639cfc8fd661ac19b78c9fa585"><td class="memTemplParams" colspan="2">template&lt;std::unsigned_integral Word&gt; </td></tr>
+<tr class="memitem:a5d38d1639cfc8fd661ac19b78c9fa585 template"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a5d38d1639cfc8fd661ac19b78c9fa585">BitSpan</a> (std::vector&lt; <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt; &amp;) -&gt; BitSpan&lt; <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt;</td></tr>
+<tr class="memitem:a78f4d44d133d4865ed513cf4f39cb1b6" id="r_a78f4d44d133d4865ed513cf4f39cb1b6"><td class="memTemplParams" colspan="2">template&lt;std::unsigned_integral Word&gt; </td></tr>
+<tr class="memitem:a78f4d44d133d4865ed513cf4f39cb1b6 template"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a78f4d44d133d4865ed513cf4f39cb1b6">BitSpan</a> (const std::vector&lt; <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt; &amp;) -&gt; BitSpan&lt; const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt;</td></tr>
 </table>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a9fda173404fbc5e2edfaefed25c92d59" name="a9fda173404fbc5e2edfaefed25c92d59"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9fda173404fbc5e2edfaefed25c92d59">&#9670;&#160;</a></span>bitmap_words()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;std::unsigned_integral Word = uint64_t&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">size_t bitmap_words </td>
+          <td>(</td>
+          <td class="paramtype">const size_t</td>          <td class="paramname"><span class="paramname"><em>num_of_bits</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Number of <code class="param"><a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14" title="A finite-length word over Symbol.">Word</a></code> words that hold the bits [0, <code class="param">num_of_bits</code>), rounded up. Cannot overflow. </p>
+
+<p class="definition">Definition at line <a class="el" href="bitmap_8hh_source.html#l00025">25</a> of file <a class="el" href="bitmap_8hh_source.html">bitmap.hh</a>.</p>
+
+</div>
+</div>
+<a id="a78f4d44d133d4865ed513cf4f39cb1b6" name="a78f4d44d133d4865ed513cf4f39cb1b6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a78f4d44d133d4865ed513cf4f39cb1b6">&#9670;&#160;</a></span>BitSpan() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;std::unsigned_integral Word&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">BitSpan </td>
+          <td>(</td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> -&gt;  BitSpan&lt; const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5d38d1639cfc8fd661ac19b78c9fa585" name="a5d38d1639cfc8fd661ac19b78c9fa585"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5d38d1639cfc8fd661ac19b78c9fa585">&#9670;&#160;</a></span>BitSpan() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;std::unsigned_integral Word&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">BitSpan </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> -&gt;  BitSpan&lt; <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 </div><!-- contents -->
 </div><!-- doc-content -->
 <div id="page-nav" class="page-nav-panel">

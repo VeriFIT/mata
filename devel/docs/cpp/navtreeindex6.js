@@ -1,5 +1,7 @@
 var NAVTREEINDEX6 =
 {
+"classmata_1_1StatePost.html#af873f6885ef4ae63edfdfb4e039d768a":[14,0,0,32,94],
+"classmata_1_1StatePost.html#af88695ae873ce71519e7727f0c964181":[12,0,0,32,7],
 "classmata_1_1StatePost.html#af88695ae873ce71519e7727f0c964181":[14,0,0,32,7],
 "classmata_1_1StatePost.html#afbb68505896b56ea9445e95e6d23d947":[12,0,0,32,103],
 "classmata_1_1StatePost.html#afbb68505896b56ea9445e95e6d23d947":[14,0,0,32,103],
@@ -247,7 +249,5 @@ var NAVTREEINDEX6 =
 "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a6164ce9a6688bc4674af44f3a701d96b":[14,0,0,0,0,0,0,21],
 "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a61d3f2203f0067a51667aef000695bd6":[12,0,0,0,0,0,0,17],
 "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a61d3f2203f0067a51667aef000695bd6":[14,0,0,0,0,0,0,17],
-"classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a683c8d37ecb13ca93f83e1a4fbc2fd07":[12,0,0,0,0,0,0,30],
-"classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a683c8d37ecb13ca93f83e1a4fbc2fd07":[14,0,0,0,0,0,0,30],
-"classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a6b3c85a4b6ba03f54a7c3b44694bed66":[12,0,0,0,0,0,0,13]
+"classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a683c8d37ecb13ca93f83e1a4fbc2fd07":[12,0,0,0,0,0,0,30]
 };

@@ -1,5 +1,7 @@
 var NAVTREEINDEX15 =
 {
+"classmata_1_1posts_1_1DeltaTransitions.html#a7d3ccd82917a38a8f8cd79196db897d1":[14,0,0,1,19,8],
+"classmata_1_1posts_1_1DeltaTransitions.html#aac1a8dda33e5e55a260db157886d0c3f":[12,0,0,1,19,2],
 "classmata_1_1posts_1_1DeltaTransitions.html#aac1a8dda33e5e55a260db157886d0c3f":[14,0,0,1,19,2],
 "classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html":[12,0,0,1,19,0],
 "classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html":[14,0,0,1,19,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX15 =
 "classmata_1_1posts_1_1Post.html#aad4ffe329d82e5a424b9742a20c7221d":[14,0,0,1,11,86],
 "classmata_1_1posts_1_1Post.html#ab6e7105cb44e31343be9491cfabca92c":[12,0,0,1,11,56],
 "classmata_1_1posts_1_1Post.html#ab6e7105cb44e31343be9491cfabca92c":[14,0,0,1,11,56],
-"classmata_1_1posts_1_1Post.html#ab8a98082736cddf3b18453a97278f25e":[12,0,0,1,11,19],
-"classmata_1_1posts_1_1Post.html#ab8a98082736cddf3b18453a97278f25e":[14,0,0,1,11,19],
-"classmata_1_1posts_1_1Post.html#ab8b180930da0f0a7506c27e5ae735e2a":[12,0,0,1,11,4]
+"classmata_1_1posts_1_1Post.html#ab8a98082736cddf3b18453a97278f25e":[12,0,0,1,11,19]
 };
