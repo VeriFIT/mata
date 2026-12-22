@@ -136,6 +136,9 @@ struct IntervalTransition {
 	auto operator<=>(const IntervalTransition&) const = default;
 };
 
+/// The empty post returned for states beyond the allocated range; namespace-scope so there is no per-call guard.
+inline const IntervalPost empty_post{};
+
 /**
  * @brief The transition relation of @c NfaIntv: an @c IntervalPost per state. Satisfies @c mata::DeltaLike.
  *
@@ -159,7 +162,7 @@ class Delta {
 	}
 	void clear() { posts_.clear(); }
 
-	const IntervalPost& operator[](State source) const;
+	const IntervalPost& operator[](State source) const { return source < posts_.size() ? posts_[source] : empty_post; }
 	IntervalPost& mutable_post(const State source) {
 		allocate(size_t{source} + 1);
 		return posts_[source];

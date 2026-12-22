@@ -268,11 +268,6 @@ void IntervalPostBuilder::sweep(IntervalPost& post) {
 	}
 }
 
-const IntervalPost& Delta::operator[](const State source) const {
-	static const IntervalPost empty{};
-	return source < posts_.size() ? posts_[source] : empty;
-}
-
 void Delta::remove(const State source, const Interval interval, const State target) {
 	if (source < posts_.size()) { posts_[source].remove(interval, target); }
 }
