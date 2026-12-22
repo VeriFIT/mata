@@ -15,6 +15,7 @@
 #include "mata/nftintv/operations.hh"
 #include "mata/nftintv/partition.hh"
 #include "mata/utils/assert.hh"
+#include "mata/utils/detail/bitmap.hh"
 #include "nftintv-internal.hh"
 
 #include <algorithm>
@@ -496,8 +497,7 @@ constexpr size_t SMALL_POST_STATES{16};
 /// A set of states below a bounded domain, kept as bits; small domains need no allocation.
 class StateBitmap {
 	using Word = uint64_t;
-	static constexpr size_t WORD_BITS{std::numeric_limits<Word>::digits};
-	static constexpr size_t INLINE_WORDS{SMALL_BITMAP_STATES / WORD_BITS};
+	static constexpr size_t INLINE_WORDS{mata::utils::detail::bitmap_words<Word>(SMALL_BITMAP_STATES)};
 
 	std::array<Word, INLINE_WORDS> inline_words_{};
 	std::vector<Word> heap_words_{};
@@ -506,7 +506,7 @@ class StateBitmap {
 
   public:
 	explicit StateBitmap(const size_t domain)
-		: num_of_words_{(domain + WORD_BITS - 1) / WORD_BITS},
+		: num_of_words_{mata::utils::detail::bitmap_words<Word>(domain)},
 		  words_{inline_words_.data()} {
 		if (num_of_words_ > INLINE_WORDS) {
 			heap_words_.assign(num_of_words_, 0);
@@ -516,22 +516,14 @@ class StateBitmap {
 	StateBitmap(const StateBitmap&) = delete;
 	StateBitmap& operator=(const StateBitmap&) = delete;
 
-	bool insert(const State state) {
-		Word& word{words_[state / WORD_BITS]};
-		const Word bit{Word{1} << (state % WORD_BITS)};
-		if ((word & bit) != 0) { return false; }
-		word |= bit;
-		return true;
-	}
+	bool insert(const State state) { return mata::utils::detail::BitSpan<Word>{words_, num_of_words_}.claim(state); }
 
 	/// The states, sorted.
 	std::vector<State> states() const {
 		std::vector<State> result{};
-		for (size_t index{0}; index < num_of_words_; ++index) {
-			for (Word bits{words_[index]}; bits != 0; bits &= bits - 1) {
-				result.push_back(static_cast<State>(index * WORD_BITS + static_cast<size_t>(std::countr_zero(bits))));
-			}
-		}
+		mata::utils::detail::BitSpan<const Word>{words_, num_of_words_}.for_each([&](const size_t state) {
+			result.push_back(static_cast<State>(state));
+		});
 		return result;
 	}
 
