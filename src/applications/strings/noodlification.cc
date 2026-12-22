@@ -22,6 +22,7 @@
 #include "mata/utils/utils.hh"
 
 #include "merge-noodles.hh"
+#include "reachability.hh"
 
 using namespace mata::applications::strings;
 
@@ -336,9 +337,9 @@ class NoodleEnumerator {
 		is_target_.assign(unused_state_, false);
 
 		Frame first{.segment = 0};
-		const mata::BoolVector reached{reached_states(segments_[0], segments_[0].initial)};
+		reach_from(segments_[0], segments_[0].initial);
 		for (const State fin : segments_[0].final) {
-			if (include_empty_ || reached[fin]) { first.children.emplace_back(unused_state_, fin); }
+			if (include_empty_ || reached_.contains(fin)) { first.children.emplace_back(unused_state_, fin); }
 		}
 		order_children(first);
 		frames_.push_back(std::move(first));
@@ -542,47 +543,30 @@ class NoodleEnumerator {
 	/// The number of states of a shared automaton reachable from a state of it, for the orders by size.
 	std::map<std::pair<const Nfa*, State>, size_t> segment_sizes_{};
 
-	static mata::BoolVector reached_states(const Nfa& segment, const mata::utils::SparseSet<State>& from) {
-		mata::BoolVector reached(segment.num_of_states(), false);
-		std::vector<State> stack{};
-		for (const State state : from) {
-			if (!reached[state]) {
-				reached[state] = true;
-				stack.push_back(state);
-			}
-		}
-		while (!stack.empty()) {
-			const State state{stack.back()};
-			stack.pop_back();
-			for (const SymbolPost& symbol_post : segment.delta[state]) {
-				for (const State target : symbol_post.targets) {
-					if (!reached[target]) {
-						reached[target] = true;
-						stack.push_back(target);
-					}
-				}
-			}
-		}
-		return reached;
+	internal::Reachability reached_{};
+	size_t num_of_reached_{0};
+
+	void reach_from(const Nfa& segment, const State init) { num_of_reached_ = reached_.walk(segment, init); }
+
+	void reach_from(const Nfa& segment, const mata::utils::SparseSet<State>& initial) {
+		num_of_reached_ = reached_.walk(segment, initial);
 	}
 
 	const std::vector<State>& finals_reached_from(const size_t seg_id, const State init) {
 		const auto [iter, inserted]{reached_finals_.try_emplace(init)};
 		if (!inserted) { return iter->second; }
 		const Nfa& segment{segments_[seg_id]};
-		const mata::BoolVector reached{
-			include_empty_ ? mata::BoolVector{} : reached_states(segment, mata::utils::SparseSet<State>{init})
-		};
-		const auto is_reached = [&](const State fin) { return include_empty_ || reached[fin]; };
+		if (!include_empty_) { reach_from(segment, init); }
+		const auto reached = [this](const State fin) { return include_empty_ || reached_.contains(fin); };
 		if (seg_id + 1 == segments_.size()) {
 			// One child per initial state: the pairs of the last segment reach a final state or, with include_empty,
 			//  hold the empty last segment even when the segment has no final state at all.
-			if (include_empty_ || std::ranges::any_of(segment.final, is_reached)) {
+			if (include_empty_ || std::ranges::any_of(segment.final, reached)) {
 				iter->second.push_back(unused_state_);
 			}
 		} else {
 			for (const State fin : segment.final) {
-				if (is_reached(fin)) { iter->second.push_back(fin); }
+				if (reached(fin)) { iter->second.push_back(fin); }
 			}
 		}
 		return iter->second;
@@ -608,8 +592,8 @@ class NoodleEnumerator {
 	size_t segment_size(const seg_nfa::NoodleSegment& seg) {
 		const auto [iter, inserted]{segment_sizes_.try_emplace({seg.automaton.get(), seg.initial})};
 		if (inserted) {
-			const mata::BoolVector reached{reached_states(*seg.automaton, mata::utils::SparseSet<State>{seg.initial})};
-			iter->second = static_cast<size_t>(std::ranges::count(reached, true));
+			reach_from(*seg.automaton, seg.initial);
+			iter->second = num_of_reached_;
 		}
 		return iter->second;
 	}

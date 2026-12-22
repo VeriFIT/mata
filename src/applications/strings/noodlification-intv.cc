@@ -15,6 +15,7 @@
 #include "mata/utils/assert.hh"
 
 #include "merge-noodles.hh"
+#include "reachability.hh"
 
 #include <algorithm>
 #include <deque>
@@ -399,9 +400,9 @@ class NoodleEnumerator {
 			return;
 		}
 		Frame first{.segment = 0};
-		const BoolVector reached{reached_states(segments_[0], segments_[0].initial)};
+		reached_.walk(segments_[0], segments_[0].initial);
 		for (const State fin : segments_[0].final) {
-			if (include_empty_ || reached[fin]) { first.children.emplace_back(unused_state_, fin); }
+			if (include_empty_ || reached_.contains(fin)) { first.children.emplace_back(unused_state_, fin); }
 		}
 		frames_.push_back(std::move(first));
 	}
@@ -594,38 +595,14 @@ class NoodleEnumerator {
 		return depth != 0 || segment(0, unused_state_, transition.source).automaton != empty_automaton_;
 	}
 
-	static BoolVector reached_states(const NfaIntv& segment, const utils::SparseSet<State>& from) {
-		BoolVector reached(segment.num_of_states(), false);
-		std::vector<State> stack{};
-		for (const State state : from) {
-			if (!reached[state]) {
-				reached[state] = true;
-				stack.push_back(state);
-			}
-		}
-		while (!stack.empty()) {
-			const State state{stack.back()};
-			stack.pop_back();
-			for (const IntervalPost::Entry& entry : segment.delta[state]) {
-				for (const State target : entry.targets) {
-					if (!reached[target]) {
-						reached[target] = true;
-						stack.push_back(target);
-					}
-				}
-			}
-		}
-		return reached;
-	}
+	internal::Reachability reached_{};
 
 	const std::vector<State>& finals_reached_from(const size_t seg_id, const State init) {
 		const auto [iter, inserted]{reached_finals_.try_emplace(init)};
 		if (!inserted) { return iter->second; }
 		const NfaIntv& segment{segments_[seg_id]};
-		const BoolVector reached{
-			include_empty_ ? BoolVector{} : reached_states(segment, utils::SparseSet<State>{init})
-		};
-		const auto is_reached = [&](const State fin) { return include_empty_ || reached[fin]; };
+		if (!include_empty_) { reached_.walk(segment, init); }
+		const auto is_reached = [this](const State fin) { return include_empty_ || reached_.contains(fin); };
 		if (seg_id + 1 == segments_.size()) {
 			// One child per initial state: the pairs of the last segment reach a final state or, with include_empty,
 			//  hold the empty last segment even when the segment has no final state at all.
