@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "mata/utils/detail/bitmap.hh"
+
 namespace mata::posts {
 
 template <typename P, typename TT>
@@ -320,7 +322,7 @@ template <typename P, typename TT>
 	bool bitmap_allowed{true};
 	const auto switch_to_bitmap{[&] {
 		if (!bitmap_allowed || visited.size() < EPSILON_SPARSE_SLOT_LIMIT) { return false; }
-		if (delta.num_of_states() > 64 * EPSILON_BITMAP_MAX_WORDS) {
+		if (delta.num_of_states() > utils::detail::BitSpan<Word>::word_bits * EPSILON_BITMAP_MAX_WORDS) {
 			bitmap_allowed = false;
 			return false;
 		}
@@ -328,8 +330,9 @@ template <typename P, typename TT>
 			bitmap_allowed = false;
 			return false;
 		}
-		bitmap.assign((delta.num_of_states() + 63) / 64, 0);
-		for (const State state : closure) { bitmap[state / 64] |= Word{1} << (state % 64); }
+		bitmap.assign(utils::detail::bitmap_words<Word>(delta.num_of_states()), 0);
+		const utils::detail::BitSpan bits{bitmap};
+		for (const State state : closure) { bits.set(state); }
 		visited.clear();
 		return true;
 	}};
@@ -385,6 +388,7 @@ template <typename P, typename TT>
 			if (bitmap.empty()) { break; }
 		}
 		bool switch_to_sparse{false};
+		const utils::detail::BitSpan bits{bitmap};
 		while (!worklist.empty() && !switch_to_sparse) {
 			const State source{worklist.back()};
 			worklist.pop_back();
@@ -395,8 +399,7 @@ template <typename P, typename TT>
 				visit_targets(symbol_post_it->nested(), [&](const Target& target) {
 					if (switch_to_sparse) { return; }
 					const State state{delta.state_of(target)};
-					const size_t word{state / 64};
-					if (word >= bitmap.size()) [[unlikely]] {
+					if (!bits.holds(state)) [[unlikely]] {
 						// Raw posts can carry targets outside the allocated state-post range. Requeue the
 						//  source so the sparse path also returns this target and any remaining keys.
 						worklist.push_back(source);
@@ -404,9 +407,7 @@ template <typename P, typename TT>
 						switch_to_sparse = true;
 						return;
 					}
-					const Word bit{Word{1} << (state % 64)};
-					if (bitmap[word] & bit) { return; }
-					bitmap[word] |= bit;
+					if (!bits.claim(state)) { return; }
 					closure.push_back(state);
 					worklist.push_back(state);
 				});
