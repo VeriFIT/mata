@@ -1172,7 +1172,7 @@ class GeneratedStatesNormalizer {
 	}
 };
 
-/// The generic part of @c CompositionNormalization::Full, run after the composer's own normalization.
+/// The generic part of @c CompositionNormalization::Full, run after composition.
 void normalize_fully(Nft& result) {
 	std::shared_ptr<AlphabetLevels> alphabets{result.alphabets};
 	result = reduce(result, nullptr, {{"algorithm", "bisimulation"}});
@@ -2718,9 +2718,7 @@ Nft compose_fast_checked(
 	check_sync_level_in_range(caller, "lhs", lhs, lhs_sync_level);
 	check_sync_level_in_range(caller, "rhs", rhs, rhs_sync_level);
 	check_result_num_of_levels(caller, lhs, rhs, 1, project_out_sync_levels);
-	const bool normalize_generated{
-		normalization == CompositionNormalization::GeneratedOnly || normalization == CompositionNormalization::Full
-	};
+	const bool normalize_generated{normalization == CompositionNormalization::GeneratedOnly};
 	// Operands that read as they are race both directions only when the caller asks for the trimmed result: on most
 	//  compositions the forward one is the cheaper, and the turns of the reverted one are wasted there.
 	const auto compose_plain = [&]() {
