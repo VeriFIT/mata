@@ -5,6 +5,7 @@
  *  are symbol-blind; operations reading symbol values, and the local structural ones, work on the intervals directly.
  */
 
+#include "../epsilon-components.hh"
 #include "concatenation-internal.hh"
 #include "mata/alphabet.hh"
 #include "mata/core/tarjan.hh"
@@ -40,88 +41,17 @@ std::vector<Interval> intervals_to_work_with(const NfaIntv& aut, const std::span
 	return normalized({alphabet.begin(), alphabet.end()});
 }
 
-/// Marks a state that is in no epsilon component.
-constexpr uint32_t NO_COMPONENT{std::numeric_limits<uint32_t>::max()};
-
-/// The strongly connected components of the epsilon graph over the states with a transition over the epsilon.
-struct EpsilonComponents {
-	std::vector<State> members{}; ///< States grouped by component.
-	std::vector<size_t> ends{}; ///< End of each component in @c members.
-	std::vector<uint32_t> component_of{}; ///< Component of each state with an epsilon transition, else NO_COMPONENT.
-
-	size_t size() const { return ends.size(); }
-	std::span<const State> members_of(const size_t component) const {
-		const size_t begin{component == 0 ? 0 : ends[component - 1]};
-		return {members.data() + begin, ends[component] - begin};
-	}
-};
-
-/// The epsilon components by iterative Tarjan's algorithm, as in @c mata::nfa: a component comes after every
-///  component it reaches.
-EpsilonComponents find_epsilon_components(const Delta& delta, const Symbol epsilon) {
-	constexpr uint32_t unvisited{std::numeric_limits<uint32_t>::max()};
+/// The targets of the transition over @p epsilon of every state, @c nullptr for none; empty when no state has one.
+std::vector<const Targets*> epsilon_successors(const Delta& delta, const Symbol epsilon) {
 	const size_t num_of_states{delta.num_of_states()};
-	std::vector<const Targets*> epsilon_targets;
+	std::vector<const Targets*> successors;
 	for (State state{0}; state < num_of_states; ++state) {
 		const Targets* const targets{delta[state].find(epsilon)};
 		if (targets == nullptr || targets->empty()) { continue; }
-		if (epsilon_targets.empty()) { epsilon_targets.resize(num_of_states, nullptr); }
-		epsilon_targets[state] = targets;
+		if (successors.empty()) { successors.resize(num_of_states, nullptr); }
+		successors[state] = targets;
 	}
-	if (epsilon_targets.empty()) { return {}; }
-
-	EpsilonComponents components;
-	components.component_of.assign(num_of_states, NO_COMPONENT);
-	std::vector<uint32_t> index(num_of_states, unvisited);
-	std::vector<uint32_t> low(num_of_states, 0);
-	std::vector<State> stack;
-	struct Frame {
-		State state;
-		size_t next_target;
-	};
-	std::vector<Frame> frames;
-	uint32_t next_index{0};
-	const auto visit{[&](const State state) {
-		index[state] = next_index;
-		low[state] = next_index;
-		++next_index;
-		stack.push_back(state);
-		frames.push_back({.state = state, .next_target = 0});
-	}};
-
-	for (State root{0}; root < num_of_states; ++root) {
-		if (epsilon_targets[root] == nullptr || index[root] != unvisited) { continue; }
-		visit(root);
-		while (!frames.empty()) {
-			Frame& frame{frames.back()};
-			const Targets& targets{*epsilon_targets[frame.state]};
-			if (frame.next_target < targets.size()) {
-				const State target{targets[frame.next_target]};
-				++frame.next_target;
-				if (target >= num_of_states || epsilon_targets[target] == nullptr) { continue; }
-				if (index[target] == unvisited) {
-					visit(target);
-				} else if (components.component_of[target] == NO_COMPONENT) {
-					low[frame.state] = std::min(low[frame.state], index[target]);
-				}
-				continue;
-			}
-			const State state{frame.state};
-			frames.pop_back();
-			if (!frames.empty()) { low[frames.back().state] = std::min(low[frames.back().state], low[state]); }
-			if (low[state] != index[state]) { continue; }
-			const auto component{static_cast<uint32_t>(components.size())};
-			State member{};
-			do {
-				member = stack.back();
-				stack.pop_back();
-				components.component_of[member] = component;
-				components.members.push_back(member);
-			} while (member != state);
-			components.ends.push_back(components.members.size());
-		}
-	}
-	return components;
+	return successors;
 }
 
 /// Adds the transitions of @p post except those over @p epsilon to @p builder.
@@ -470,51 +400,18 @@ Run NfaIntv::get_shortest_accepting_run_from_state(State state, const std::vecto
 NfaIntv& NfaIntv::remove_epsilon(const Symbol epsilon) & {
 	// As mata::nfa::Nfa::remove_epsilon(): all states of an epsilon component have the same closure, whose post unites
 	//  the posts of its members and the closure posts of the components it reaches, which are written before it.
-	const EpsilonComponents components{find_epsilon_components(delta, epsilon)};
-	if (components.size() == 0) {
-		delta.shrink_to_used();
-		return *this;
-	}
-	BoolVector is_final(components.size(), false);
-	std::vector<uint32_t> merged_into(delta.num_of_states(), NO_COMPONENT);
+	const std::vector<const Targets*> successors{epsilon_successors(delta, epsilon)};
 	IntervalPostBuilder builder;
-	for (size_t component{0}; component < components.size(); ++component) {
-		const auto marker{static_cast<uint32_t>(component)};
-		const std::span<const State> members{components.members_of(component)};
-		bool closure_is_final{false};
-		for (const State member : members) {
-			closure_is_final = closure_is_final || final.contains(member);
-			const IntervalPost& post{delta[member]};
-			add_without(builder, post, epsilon);
-			for (const State target : *post.find(epsilon)) {
-				if (target >= components.component_of.size()) {
-					// The target has no post, but its finality is part of the closure.
-					closure_is_final = closure_is_final || final.contains(target);
-					continue;
-				}
-				const uint32_t target_component{components.component_of[target]};
-				if (target_component == marker) { continue; }
-				// A component is marked by its first member, which already holds the closure post.
-				const bool in_component{target_component != NO_COMPONENT};
-				const State marked{in_component ? components.members_of(target_component).front() : target};
-				if (merged_into[marked] == marker) { continue; }
-				merged_into[marked] = marker;
-				builder.add(delta[marked]);
-				closure_is_final =
-					closure_is_final || (in_component ? is_final[target_component] != 0 : final.contains(target));
-			}
+	mata::internal::unite_epsilon_closures(
+		std::span<const Targets* const>{successors}, final,
+		[&](const State member) { add_without(builder, delta[member], epsilon); },
+		[&](const State state, bool /*is_closure*/) { builder.add(delta[state]); },
+		[&](const std::span<const State> members) {
+			IntervalPost closure{builder.build()};
+			for (const State member : members.first(members.size() - 1)) { delta.mutable_post(member) = closure; }
+			delta.mutable_post(members.back()) = std::move(closure);
 		}
-		is_final[component] = closure_is_final;
-		IntervalPost closure{builder.build()};
-		for (const State member : members.first(members.size() - 1)) { delta.mutable_post(member) = closure; }
-		delta.mutable_post(members.back()) = std::move(closure);
-	}
-	for (State state{0}; state < components.component_of.size(); ++state) {
-		if (const uint32_t component{components.component_of[state]};
-			component != NO_COMPONENT && is_final[component] != 0) {
-			final.insert(state);
-		}
-	}
+	);
 	delta.shrink_to_used();
 	return *this;
 }

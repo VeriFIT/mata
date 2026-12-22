@@ -576,7 +576,11 @@ Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 	// post holds one entry per incoming symbol: a state with several epsilon predecessors looked like it had a single
 	// one, so its only outgoing epsilon transition was deleted from under the other predecessors.
 	std::vector<size_t> in_degree(num_of_states, 0);
-	for (const Transition& transition : aut.delta.transitions()) { ++in_degree[transition.target]; }
+	for (const StatePost& post : aut.delta) {
+		for (const SymbolPost& symbol_post : post) {
+			for (const State target : symbol_post.targets) { ++in_degree[target]; }
+		}
+	}
 
 	// These nodes represent epsilon runs from level 0 states to level 0 states. All intermediate states have only one
 	// incoming and one outgoing transition, both epsilon. Runs share their prefix nodes, and node 0 terminates
@@ -584,32 +588,34 @@ Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 	struct EpsilonRun {
 		size_t predecessor;
 		State target;
+		bool removed{false}; ///< Whether the transition into @c target has been removed.
 	};
 	std::vector<EpsilonRun> epsilon_runs{{0, 0}}; // Node 0 marks the end of epsilon-run reconstruction.
 	std::vector<size_t> safe_epsilon_runs;
 
-	// Keep StateSet storage proportional to the states with safe runs; the indices retain constant-time state lookup.
+	// The level-0 states each safe run leads to, kept only for the states with a safe run; the indices retain
+	//  constant-time state lookup.
 	constexpr State no_index{std::numeric_limits<State>::max()};
-	std::vector<StateSet> eps_delta;
+	std::vector<SmallStateSet> eps_delta;
 	std::vector<State> eps_delta_index(num_of_states, no_index);
-	std::vector<StateSet> eps_delta_inverse;
-	std::vector<State> eps_delta_inverse_index(num_of_states, no_index);
-	auto entry_for = [&](const State state, auto& entries, auto& indices) -> StateSet& {
-		State& index{indices[state]};
+	auto entry_for = [&](const State state) -> SmallStateSet& {
+		State& index{eps_delta_index[state]};
 		if (index == no_index) {
-			MATA_ASSERT(entries.size() < no_index);
-			index = static_cast<State>(entries.size());
-			entries.emplace_back();
+			MATA_ASSERT(eps_delta.size() < no_index);
+			index = static_cast<State>(eps_delta.size());
+			eps_delta.emplace_back();
 		}
-		return entries[index];
+		return eps_delta[index];
 	};
 
+	std::vector<size_t> state_safe_epsilon_runs;
+	std::vector<size_t> new_state_safe_epsilon_runs;
 	for (State state = 0; state != num_of_states; ++state) {
 		if (aut.levels[state] == DEFAULT_LEVEL) {
 			epsilon_runs.push_back({0, state});
-			std::vector<size_t> state_safe_epsilon_runs{epsilon_runs.size() - 1};
+			state_safe_epsilon_runs.assign(1, epsilon_runs.size() - 1);
 			for (Level cur_level = 0; cur_level < aut.levels.num_of_levels; ++cur_level) {
-				std::vector<size_t> new_state_safe_epsilon_runs;
+				new_state_safe_epsilon_runs.clear();
 				for (const size_t safe_epsilon_run_index : state_safe_epsilon_runs) {
 					const State state_s = epsilon_runs[safe_epsilon_run_index].target;
 					const StatePost& post_s{aut.delta[state_s]};
@@ -634,8 +640,7 @@ Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 								// we finish with generating this safe epsilon run and push it to safe_epsilon_runs
 								// directly
 								safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
-								entry_for(state, eps_delta, eps_delta_index).insert(target);
-								entry_for(target, eps_delta_inverse, eps_delta_inverse_index).insert(state);
+								entry_for(state).insert(target);
 							} else if (aut.levels[target] == cur_level + 1 && in_degree[target] == 1) {
 								// A jump is not a link of a safe all-levels epsilon run.
 								epsilon_runs.push_back({safe_epsilon_run_index, target});
@@ -647,69 +652,36 @@ Nft mata::nft::internal::remove_epsilon_consuming(Nft&& aut, Symbol epsilon) {
 					}
 				}
 				if (new_state_safe_epsilon_runs.empty()) { break; }
-				state_safe_epsilon_runs = std::move(new_state_safe_epsilon_runs);
+				std::swap(state_safe_epsilon_runs, new_state_safe_epsilon_runs);
 			}
 		}
 	}
-
-	// compute the transition closure of the epsilon delta
-	// by using simplified Floyd-Warshall algorithm, see
-	// https://stackoverflow.com/a/76173280
-	for (State state{0}; state < num_of_states; ++state) {
-		if (eps_delta_index[state] == no_index || eps_delta_inverse_index[state] == no_index) { continue; }
-		// for every pair of transitions
-		//       before_state -epsilon-> state -epsilon-> after_state
-		// we add transition
-		//       before_state -epsilon-> after_state
-		StateSet& after_states{eps_delta[eps_delta_index[state]]};
-		const StateSet& before_states{eps_delta_inverse[eps_delta_inverse_index[state]]};
-
-		for (const State before_state : before_states) {
-			if (before_state != state) { eps_delta[eps_delta_index[before_state]].insert(after_states); }
-		}
-		for (const State after_state : after_states) {
-			if (after_state != state) { eps_delta_inverse[eps_delta_inverse_index[after_state]].insert(before_states); }
-		}
-	}
-
-	// At this point eps_delta represents epsilon closure of level 0 states, but it might not be reflexive
 
 	// Construct the automaton without epsilon transitions.
 	Nft result{std::move(aut)};
 	result.delta.allocate(num_of_states); // just to be safe
 
-	// we first remove all epsilon transitions
-	std::set<Transition> safe_epsilon_runs_transitions;
+	// Remove the transitions of the safe runs. Runs share their prefixes, which are removed once. A run starts at a
+	//  node whose predecessor is node 0, and holds no transition.
 	for (const size_t safe_epsilon_run_index : safe_epsilon_runs) {
-		std::vector<State> safe_epsilon_run;
-		safe_epsilon_run.reserve(result.levels.num_of_levels + 1);
-		for (size_t node_index = safe_epsilon_run_index; node_index != 0;
-			 node_index = epsilon_runs[node_index].predecessor) {
-			safe_epsilon_run.push_back(epsilon_runs[node_index].target);
-		}
-		std::ranges::reverse(safe_epsilon_run);
-		for (size_t i = 0; i < safe_epsilon_run.size() - 1; ++i) {
-			if (const Transition safe_epsilon_run_transition{safe_epsilon_run[i], epsilon, safe_epsilon_run[i + 1]};
-				!safe_epsilon_runs_transitions.contains(safe_epsilon_run_transition)) {
-				result.delta.remove(safe_epsilon_run_transition);
-				safe_epsilon_runs_transitions.insert(safe_epsilon_run_transition);
-			}
+		for (size_t node_index = safe_epsilon_run_index; epsilon_runs[node_index].predecessor != 0;) {
+			EpsilonRun& node{epsilon_runs[node_index]};
+			if (node.removed) { break; }
+			node.removed = true;
+			node_index = node.predecessor;
+			result.delta.remove(epsilon_runs[node_index].target, epsilon, node.target);
 		}
 	}
 
-	// we add new transitions using epsilon closure
-	for (State state{0}; state < num_of_states; ++state) {
-		if (eps_delta_index[state] == no_index) { continue; }
-		for (const State eps_cl_state : eps_delta[eps_delta_index[state]]) { // For every state in its epsilon closure.
-			if (eps_cl_state != state) { // transitions from state are already in result
-				if (result.final[eps_cl_state]) { result.final.insert(state); }
-				// we only need to add the first transition to level 1 state
-				for (const SymbolPost& move : result.delta[eps_cl_state]) {
-					result.delta.add(state, move.symbol, move.targets);
-				}
-			}
+	// Every state with a safe run takes the transitions of the states its runs reach, which may be reached in turn.
+	std::vector<const SmallStateSet*> successors;
+	if (!eps_delta.empty()) {
+		successors.resize(num_of_states, nullptr);
+		for (State state{0}; state < num_of_states; ++state) {
+			if (eps_delta_index[state] != no_index) { successors[state] = &eps_delta[eps_delta_index[state]]; }
 		}
 	}
+	nfa::internal::write_epsilon_closures(result.delta, result.delta, result.final, successors, std::nullopt);
 	return result;
 }
 
