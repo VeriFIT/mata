@@ -162,10 +162,15 @@ struct Product<'a, const IMAGE: bool> {
 
 impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
 	fn new(lhs: &'a Nft, rhs: &'a Nft) -> Self {
+		let states = lhs.num_states().max(rhs.num_states());
+		let mut result = Nft::new(if IMAGE { 1 } else { 2 });
+		// Usually at least the larger operand survives; avoid repeatedly moving the per-state vectors as it grows.
+		result.aut.delta.posts_mut().reserve(states);
+		result.levels.levels.reserve(states);
 		Product {
 			lhs,
 			rhs,
-			result: Nft::new(if IMAGE { 1 } else { 2 }),
+			result,
 			ids: HashTable::new(),
 			work: Vec::new(),
 			arcs: 0,
@@ -173,6 +178,7 @@ impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
 		}
 	}
 
+	#[inline]
 	fn intern(&mut self, key: Key) -> State {
 		match self
 			.ids
