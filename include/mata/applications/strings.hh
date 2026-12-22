@@ -513,7 +513,8 @@ std::vector<Noodle> noodlify_for_equation(
  * simulation minimization before noodlification.
  *     - "order_delimiters": "true" keeps one order of the delimiters of the two sides met at one position
  *       (order_adjacent_markers()) before the minimization, which leaves fewer noodles with the same solutions.
- *     - "merge_noodles": "true" merges the noodles that differ in one segment only (merge_noodles()).
+ *     - "merge_noodles": "true" drops the noodles subsumed by another one that differs in one segment only
+ *       (merge_noodles()).
  * @return A list of all (non-empty) noodles together with the positions reached from the beginning of left/right side.
  * @note Modifies the automata of both sides: their initial and final states are unified in place (unify_initial(),
  *  unify_final()), each automaton once even if it occurs several times.
@@ -526,13 +527,13 @@ std::vector<NoodleWithEpsilonsCounter> noodlify_for_equation(
 );
 
 /**
- * @brief Merge the noodles with equal counters that share every segment but one into one noodle whose segment there is
- *  the union of theirs.
+ * @brief Drop the noodles subsumed by another noodle with equal counters that shares every segment but one, in which
+ *  the language of the dropped noodle is included.
  *
- * The merged noodles admit the same tuples of segment words, so the noodles keep the solutions of the equation.
- *  Segments are compared as objects (automaton and initial state), which noodlification shares between noodles, so
- *  no languages are compared: noodles with equal but separately built segments stay apart.
- * @return The merged noodles, grouped by their counters in the order of their first noodles.
+ * The kept noodles admit all tuples of segment words of the given ones, so they keep the solutions of the equation, and
+ *  no segment gets a new language. Segments are compared as objects (automaton and initial state), which
+ *  noodlification shares between noodles; only the segments at the differing position are compared by language.
+ * @return The kept noodles, grouped by their counters in the order of their first noodles.
  */
 std::vector<NoodleWithEpsilonsCounter> merge_noodles(std::vector<NoodleWithEpsilonsCounter> noodles);
 

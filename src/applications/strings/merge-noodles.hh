@@ -5,6 +5,7 @@
 #ifndef MATA_APPLICATIONS_STRINGS_MERGE_NOODLES_HH_
 #define MATA_APPLICATIONS_STRINGS_MERGE_NOODLES_HH_
 
+#include <algorithm>
 #include <map>
 #include <utility>
 #include <vector>
@@ -14,16 +15,19 @@
 namespace mata::applications::strings::internal {
 
 /**
- * @brief Merge the noodles with equal counters that share every segment but one into one noodle whose segment there is
- *  the union of theirs, position by position.
+ * @brief Drop the noodles subsumed by another noodle with equal counters that shares every segment but one, in which
+ *  the language of the dropped noodle is included, position by position.
  *
- * Segments are compared as objects (automaton and initial state), which noodlification shares between noodles, so no
- *  language is compared. Each merge keeps the tuples of segment words of the merged noodles exactly.
- * @param unite The segment of the union of the languages of the given segments.
+ * Segments are compared as objects (automaton and initial state), which noodlification shares between noodles; only
+ *  the segments at the one differing position are compared by language. The kept noodles have the tuples of segment
+ *  words of all noodles, and no segment gets a new language (a union instead would make the later noodlifications of
+ *  the variables of a noodle multiply their noodles).
+ * @param included Whether the language of the first segment is included in that of the second.
  */
-template <typename Segment, typename Unite>
+template <typename Segment, typename Included>
 std::vector<std::vector<std::pair<Segment, seg_nfa::VisitedEpsilonsCounterVector>>> merge_noodles(
-	std::vector<std::vector<std::pair<Segment, seg_nfa::VisitedEpsilonsCounterVector>>>&& noodles, const Unite& unite
+	std::vector<std::vector<std::pair<Segment, seg_nfa::VisitedEpsilonsCounterVector>>>&& noodles,
+	const Included& included
 ) {
 	using Counters = std::vector<seg_nfa::VisitedEpsilonsCounterVector>;
 	// Segments by their number, and the noodles as numbers of segments, grouped by their counters in order of
@@ -55,7 +59,13 @@ std::vector<std::vector<std::pair<Segment, seg_nfa::VisitedEpsilonsCounterVector
 	}
 	noodles.clear();
 
-	std::vector<Segment> united{};
+	std::map<std::pair<size_t, size_t>, bool> inclusion_of{};
+	const auto is_included = [&](const size_t lhs, const size_t rhs) {
+		if (lhs == rhs) { return true; }
+		const auto [it, inserted]{inclusion_of.try_emplace({lhs, rhs}, false)};
+		if (inserted) { it->second = included(segments[lhs], segments[rhs]); }
+		return it->second;
+	};
 	for (size_t group{0}; group < groups.size(); ++group) {
 		std::vector<std::vector<size_t>>& members{groups[group]};
 		const size_t length{counters[group].size()};
@@ -72,16 +82,24 @@ std::vector<std::vector<std::pair<Segment, seg_nfa::VisitedEpsilonsCounterVector
 			}
 			std::vector<std::vector<size_t>> merged{};
 			merged.reserve(classes.size());
+			std::vector<size_t> kept{};
 			for (const std::vector<size_t>& same : classes) {
-				merged.push_back(std::move(members[same.front()]));
-				if (same.size() == 1) { continue; }
-				united.clear();
-				united.push_back(segments[merged.back()[position]]);
-				for (size_t other{1}; other < same.size(); ++other) {
-					united.push_back(segments[members[same[other]][position]]);
+				// The members whose segment at the position is not included in that of another kept member.
+				kept.clear();
+				for (const size_t member : same) {
+					const size_t segment{members[member][position]};
+					if (std::ranges::any_of(kept, [&](const size_t other) {
+							return is_included(segment, members[other][position]);
+						})) {
+						continue;
+					}
+					std::erase_if(kept, [&](const size_t other) {
+						return is_included(members[other][position], segment);
+					});
+					kept.push_back(member);
 				}
-				merged.back()[position] = segments.size();
-				segments.push_back(unite(united));
+				std::ranges::sort(kept);
+				for (const size_t member : kept) { merged.push_back(std::move(members[member])); }
 			}
 			members = std::move(merged);
 		}

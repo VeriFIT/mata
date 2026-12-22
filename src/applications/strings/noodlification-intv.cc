@@ -1393,14 +1393,8 @@ std::vector<NoodleWithEpsilonsCounter> noodlify_for_equation(
 }
 
 std::vector<NoodleWithEpsilonsCounter> merge_noodles(std::vector<NoodleWithEpsilonsCounter> noodles) {
-	return internal::merge_noodles(std::move(noodles), [](const std::vector<NoodleSegment>& segments) {
-		NfaIntv united{segments.front().to_nfa()};
-		for (auto segment{segments.begin() + 1}; segment != segments.end(); ++segment) {
-			united = nfaintv::union_nondet(std::move(united), segment->to_nfa());
-		}
-		united.unify_initial();
-		const State initial{*united.initial.begin()};
-		return NoodleSegment{std::make_shared<const NfaIntv>(std::move(united)), initial};
+	return internal::merge_noodles(std::move(noodles), [](const NoodleSegment& lhs, const NoodleSegment& rhs) {
+		return nfaintv::is_included(lhs.to_nfa(), rhs.to_nfa());
 	});
 }
 

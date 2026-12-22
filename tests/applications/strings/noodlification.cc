@@ -831,27 +831,38 @@ TEST_CASE("mata::nfa::SegNfa::noodlify_for_equation() keeps the solutions with o
 	CHECK(noodlify(lhs, rhs_of_equations.front(), {{"reduce", "forward"}, {"order_delimiters", "true"}}).size() == 2);
 }
 
-TEST_CASE("mata::nfa::seg_nfa::merge_noodles() unites the segment in which two noodles differ") {
-	// Two paths a and b to the one EPSILON, then a: noodles {a}{a} and {b}{a} sharing their second segment.
-	Nfa aut{5};
+TEST_CASE("mata::nfa::seg_nfa::merge_noodles() drops a noodle subsumed in the segment in which two noodles differ") {
+	// Paths a and a b* to the one EPSILON, then a: noodles {a}{a} and {a b*}{a} sharing their second segment; paths
+	//  c and d give the noodles {c}{a} and {d}{a}, neither of which includes the other.
+	Nfa aut{7};
 	aut.initial.insert(0);
 	aut.final.insert(4);
 	aut.delta.add(0, 'a', 1);
-	aut.delta.add(0, 'b', 2);
-	aut.delta.add(1, EPSILON, 3);
-	aut.delta.add(2, EPSILON, 3);
+	aut.delta.add(0, 'a', 2);
+	aut.delta.add(2, 'b', 2);
+	aut.delta.add(0, 'c', 5);
+	aut.delta.add(0, 'd', 6);
+	for (const State before_epsilon : std::vector<State>{1, 2, 5, 6}) { aut.delta.add(before_epsilon, EPSILON, 3); }
 	aut.delta.add(3, 'a', 4);
 	const std::vector<seg_nfa::NoodleWithEpsilonsCounter> noodles{
 		seg_nfa::noodlify_mult_eps(aut, {EPSILON, EPSILON - 1}, false)
 	};
-	REQUIRE(noodles.size() == 2);
-	const std::vector<seg_nfa::NoodleWithEpsilonsCounter> merged{seg_nfa::merge_noodles(noodles)};
-	REQUIRE(merged.size() == 1);
-	REQUIRE(merged.front().size() == 2);
-	CHECK(are_equivalent(merged.front()[0].first.to_nfa(), create_from_regex("a|b")));
-	CHECK(are_equivalent(merged.front()[1].first.to_nfa(), create_from_regex("a")));
-	CHECK(merged.front()[0].second == noodles.front()[0].second);
-	CHECK(merged.front()[1].second == noodles.front()[1].second);
+	REQUIRE(noodles.size() == 4);
+	const std::vector<seg_nfa::NoodleWithEpsilonsCounter> kept{seg_nfa::merge_noodles(noodles)};
+	REQUIRE(kept.size() == 3);
+	std::vector<std::string> first_segments{};
+	for (const auto& noodle : kept) {
+		REQUIRE(noodle.size() == 2);
+		CHECK(are_equivalent(noodle[1].first.to_nfa(), create_from_regex("a")));
+		CHECK(noodle[1].second == noodles.front()[1].second);
+		for (const char* const regex : {"ab*", "c", "d"}) {
+			if (are_equivalent(noodle[0].first.to_nfa(), create_from_regex(regex))) {
+				first_segments.emplace_back(regex);
+			}
+		}
+	}
+	std::ranges::sort(first_segments);
+	CHECK(first_segments == std::vector<std::string>{"ab*", "c", "d"});
 }
 
 TEST_CASE("mata::nfa::SegNfa::noodlify_mult_eps() reports each noodle once") {
