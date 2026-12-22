@@ -66,7 +66,8 @@ void check_append_shifted_range(const State offset, const size_t other_num_of_st
 	}
 }
 
-StateSet gather_post_without_closure(
+// Outlined, so the short posts that skip it do not pay for its frame in post_adopt_buffer().
+[[gnu::noinline]] StateSet gather_post_without_closure(
 	const Delta& delta, const StateSet& states, const Symbol symbol, PostWorkspace& workspace
 ) {
 	constexpr size_t word_bits{std::numeric_limits<State>::digits};
