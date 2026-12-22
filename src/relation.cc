@@ -370,7 +370,13 @@ Delta Delta::reverted(const size_t num_of_states) const {
 		const auto slice_end{edges.begin() + static_cast<std::ptrdiff_t>(offsets[target + 1])};
 		std::sort(slice_first, slice_end);
 		const auto slice_last{std::unique(slice_first, slice_end)};
+		// Sized exactly, one symbol post per run of a symbol, so the post never grows and moves its symbol posts.
+		size_t num_of_symbols{0};
+		for (auto edge_it{slice_first}; edge_it != slice_last; ++edge_it) {
+			if (edge_it == slice_first || edge_it->symbol != std::prev(edge_it)->symbol) { ++num_of_symbols; }
+		}
 		StatePost state_post{};
+		state_post.reserve(num_of_symbols);
 		for (auto run_first{slice_first}; run_first != slice_last;) {
 			auto run_last{run_first};
 			while (run_last != slice_last && run_last->symbol == run_first->symbol) { ++run_last; }
