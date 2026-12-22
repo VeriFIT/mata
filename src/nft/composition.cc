@@ -2352,6 +2352,10 @@ std::optional<Nft> compose_fast_with(
 		}
 	};
 
+	// The one-sided fast EPSILON moves of one expansion; reused to avoid allocating per expanded state.
+	std::vector<State> lhs_only_targets;
+	std::vector<std::pair<State, EpsilonFilterMode>> rhs_only_targets;
+
 	/**
 	 * @brief Process potential fast EPSILON transitions (transitions over EPSILON,
 	 * between two zero-level states).
@@ -2383,45 +2387,30 @@ std::optional<Nft> compose_fast_with(
 		// Without an EPSILON post on either side there is no fast EPSILON transition, and nothing to allocate for.
 		if (!lhs_eps_exists && !rhs_eps_exists) { return; }
 
-		StateSet filtered_lhs_fast_eps_targets{lhs_src};
-		StateSet filtered_rhs_fast_eps_targets{rhs_src};
-		if (lhs_eps_exists && lhs.levels.num_of_levels != 1) {
-			std::copy_if(
-				lhs_eps_post_it->targets.cbegin(), lhs_eps_post_it->targets.cend(),
-				std::back_inserter(filtered_lhs_fast_eps_targets), [&](State s) { return lhs.levels[s] == 0; }
-			);
-		}
-		if (rhs_eps_exists && rhs.levels.num_of_levels != 1) {
-			std::copy_if(
-				rhs_eps_post_it->targets.cbegin(), rhs_eps_post_it->targets.cend(),
-				std::back_inserter(filtered_rhs_fast_eps_targets), [&](State s) { return rhs.levels[s] == 0; }
-			);
-		}
-
-		if (filtered_lhs_fast_eps_targets.size() == 1 && filtered_rhs_fast_eps_targets.size() == 1) {
-			// There are no fast EPSILON transitions to process.
-			return;
-		}
-
-		// The one-sided fast EPSILON moves the filter allows, with the filter mode of their targets.
-		std::vector<State> lhs_only_targets;
-		std::vector<std::pair<State, EpsilonFilterMode>> rhs_only_targets;
-		if (epsilon_filter_mode == EpsilonFilterMode::LhsMayMoveAlone) {
-			for (const State lhs_target : filtered_lhs_fast_eps_targets) {
-				if (lhs_target != lhs_src) { lhs_only_targets.push_back(lhs_target); }
+		// The one-sided fast EPSILON moves the filter allows, with the filter mode of their targets. A fast move goes
+		//  to another zero-level state; one-level operands have none.
+		lhs_only_targets.clear();
+		rhs_only_targets.clear();
+		if (lhs_eps_exists && lhs.levels.num_of_levels != 1 &&
+			epsilon_filter_mode == EpsilonFilterMode::LhsMayMoveAlone) {
+			for (const State lhs_target : lhs_eps_post_it->targets) {
+				if (lhs_target != lhs_src && lhs.levels[lhs_target] == 0) { lhs_only_targets.push_back(lhs_target); }
 			}
 		}
-		for (const State rhs_target : filtered_rhs_fast_eps_targets) {
-			if (rhs_target == rhs_src) { continue; }
+		if (rhs_eps_exists && rhs.levels.num_of_levels != 1) {
 			if (const std::optional<EpsilonFilterMode> next_mode = epsilon_filter_step(
 					epsilon_filter_mode, EpsilonFilterAction::SilentRhsOnlyMove, lhs_has_a_silent_lhs_only_move,
 					lhs_gets_stuck_without_moving
 				)) {
-				rhs_only_targets.emplace_back(rhs_target, *next_mode);
+				for (const State rhs_target : rhs_eps_post_it->targets) {
+					if (rhs_target != rhs_src && rhs.levels[rhs_target] == 0) {
+						rhs_only_targets.emplace_back(rhs_target, *next_mode);
+					}
+				}
 			}
 		}
 		if (lhs_only_targets.empty() && rhs_only_targets.empty()) {
-			// The filter refused every fast EPSILON move.
+			// No fast EPSILON transition, or the filter refused every one.
 			return;
 		}
 
