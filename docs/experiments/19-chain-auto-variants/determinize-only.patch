@@ -1,0 +1,12 @@
+diff --git a/src/nft/chain.cc b/src/nft/chain.cc
+--- a/src/nft/chain.cc
++++ b/src/nft/chain.cc
+@@ -528,7 +528,7 @@
+ 		if (discovered > budget) { return std::nullopt; }
+ 		flat.trim();
+ 	}
+-	Nft result{internal::from_flat_by_distance(nfa::algorithms::minimize_hopcroft(flat), 2)};
++	Nft result{internal::from_flat_by_distance(std::move(flat), 2)};
+ 	result.alphabets = nft.alphabets;
+ 	return result;
+ }

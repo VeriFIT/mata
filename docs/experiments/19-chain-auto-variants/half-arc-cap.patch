@@ -1,0 +1,12 @@
+diff --git a/src/nft/chain.cc b/src/nft/chain.cc
+--- a/src/nft/chain.cc
++++ b/src/nft/chain.cc
+@@ -568,7 +568,7 @@
+ ///  have transitions.
+ std::optional<Nft> compose_pair_within(const Nft& lhs, const Nft& rhs) {
+ 	std::optional<Nft> result{
+-		Product<false>{lhs, rhs}.build_within(lhs.delta.num_of_transitions() + rhs.delta.num_of_transitions())
++		Product<false>{lhs, rhs}.build_within((lhs.delta.num_of_transitions() + rhs.delta.num_of_transitions()) / 2)
+ 	};
+ 	if (!result) { return std::nullopt; }
+ 	result->alphabets = compose_alphabets(lhs, rhs, lhs_sync, rhs_sync);

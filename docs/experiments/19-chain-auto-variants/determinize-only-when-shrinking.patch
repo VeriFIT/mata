@@ -1,0 +1,21 @@
+diff --git a/src/nft/chain.cc b/src/nft/chain.cc
+--- a/src/nft/chain.cc
++++ b/src/nft/chain.cc
+@@ -519,6 +519,7 @@
+ 	// Operands of a chain have no jumps or DONT_CARE, so the flat automaton reads the relation as it is.
+ 	nfa::Nfa flat{nft.to_nfa_copy()};
+ 	flat.trim();
++	const size_t flat_size{flat.num_of_states()};
+ 	if (flat.num_of_states() == 0) { return std::nullopt; }
+ 	if (!flat.is_deterministic()) {
+ 		size_t discovered{0};
+@@ -528,7 +529,8 @@
+ 		if (discovered > budget) { return std::nullopt; }
+ 		flat.trim();
+ 	}
+-	Nft result{internal::from_flat_by_distance(nfa::algorithms::minimize_hopcroft(flat), 2)};
++	const bool shrunk{4 * flat.num_of_states() <= 3 * flat_size};
++	Nft result{internal::from_flat_by_distance(shrunk ? flat : nfa::algorithms::minimize_hopcroft(flat), 2)};
+ 	result.alphabets = nft.alphabets;
+ 	return result;
+ }

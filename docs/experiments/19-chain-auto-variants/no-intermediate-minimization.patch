@@ -1,0 +1,14 @@
+diff --git a/src/nft/chain.cc b/src/nft/chain.cc
+--- a/src/nft/chain.cc
++++ b/src/nft/chain.cc
+@@ -612,7 +612,9 @@
+ 	};
+ 	Nft result{step(operands[0], operands[1], true)};
+ 	for (const Nft& nft : operands.subspan(2)) {
+-		if (std::optional<Nft> smaller{shrinker.shrink(result, minimization, false)}) { result = std::move(*smaller); }
++		if (minimization != ChainMinimization::Auto) {
++			if (std::optional<Nft> smaller{shrinker.shrink(result, minimization, false)}) { result = std::move(*smaller); }
++		}
+ 		result = step(result, nft, false);
+ 	}
+ 	return result;
