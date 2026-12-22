@@ -87,6 +87,84 @@ TEST_CASE("mata::nfaintv::IntervalPost add and remove keep the invariants") {
 		CHECK(post.check_invariants());
 	}
 
+	SECTION("removing a single symbol coalesces touching neighbours") {
+		// [1, 2] -> {0}, [3, 3] -> {0, 1}, [4, 5] -> {0}.
+		const auto three_entries{[] {
+			IntervalPost post;
+			post.add({1, 5}, 0);
+			post.add(Interval{3}, 1);
+			REQUIRE(post.size() == 3);
+			return post;
+		}};
+		IntervalPost post{three_entries()};
+		post.remove(Interval{3}, 1);
+		REQUIRE(post.size() == 1);
+		CHECK(post.entries()[0].interval() == Interval{1, 5});
+		CHECK(post.entries()[0].targets == Targets{0});
+		CHECK(post.check_invariants());
+
+		// Only the right neighbour: [3, 3] -> {0, 1}, [4, 5] -> {0}.
+		post = three_entries();
+		post.remove({1, 2}, 0);
+		post.remove(Interval{3}, 1);
+		REQUIRE(post.size() == 1);
+		CHECK(post.entries()[0].interval() == Interval{3, 5});
+		CHECK(post.entries()[0].targets == Targets{0});
+		CHECK(post.check_invariants());
+
+		// Only the left neighbour: [1, 2] -> {0}, [3, 3] -> {0, 1}.
+		post = three_entries();
+		post.remove({4, 5}, 0);
+		post.remove(Interval{3}, 1);
+		REQUIRE(post.size() == 1);
+		CHECK(post.entries()[0].interval() == Interval{1, 3});
+		CHECK(post.entries()[0].targets == Targets{0});
+		CHECK(post.check_invariants());
+
+		// The remaining targets differ from both neighbours: nothing to merge.
+		post = three_entries();
+		post.add(Interval{3}, 2);
+		post.remove(Interval{3}, 1);
+		REQUIRE(post.size() == 3);
+		CHECK(post.entries()[1].interval() == Interval{3});
+		CHECK(post.entries()[1].targets == (Targets{0, 2}));
+		CHECK(post.check_invariants());
+
+		// Emptying the entry leaves a gap, so its neighbours stay apart even with equal targets.
+		post = three_entries();
+		post.remove(Interval{3}, 0);
+		post.remove(Interval{3}, 1);
+		REQUIRE(post.size() == 2);
+		CHECK(post.entries()[0].interval() == Interval{1, 2});
+		CHECK(post.entries()[1].interval() == Interval{4, 5});
+		CHECK(post.find(3) == nullptr);
+		CHECK(post.check_invariants());
+
+		// A symbol inside a wider entry and an absent target take the general path.
+		post = three_entries();
+		post.remove(Interval{2}, 0);
+		post.remove(Interval{4}, 1);
+		REQUIRE(post.size() == 3);
+		CHECK(post.entries()[0].interval() == Interval{1});
+		CHECK(post.entries()[1].interval() == Interval{3});
+		CHECK(post.entries()[2].interval() == Interval{4, 5});
+		CHECK(post.check_invariants());
+
+		// DONT_CARE is not coalesced with a touching ordinary neighbour, in either direction.
+		IntervalPost top;
+		top.add({EPSILON - 3, EPSILON - 2}, 3);
+		top.add(Interval{DONT_CARE}, 3);
+		top.add(Interval{DONT_CARE}, 4);
+		top.add(Interval{EPSILON - 2}, 4);
+		REQUIRE(top.size() == 3);
+		top.remove(Interval{DONT_CARE}, 4);
+		top.remove(Interval{EPSILON - 2}, 4);
+		REQUIRE(top.size() == 2);
+		CHECK(top.entries()[0].interval() == Interval{EPSILON - 3, EPSILON - 2});
+		CHECK(top.entries()[1].interval() == Interval{DONT_CARE});
+		CHECK(top.check_invariants());
+	}
+
 	SECTION("random operations against a per-symbol oracle") {
 		std::mt19937 rng{20'261'203};
 		for (int trial{0}; trial < 300; ++trial) {
