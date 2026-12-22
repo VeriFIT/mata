@@ -2167,23 +2167,29 @@ Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 	if (nft.initial.empty()) { return result; }
 
 	// Assuming all sets targets are non-empty.
-	std::vector<std::pair<State, StateSet>> worklist{};
+	// A state of the result to expand: its macrostate is entry `set` of `subsets`, or of `mixed_sets` for a mixed one.
+	struct Pending {
+		State state;
+		uint32_t set;
+		bool mixed;
+	};
+	std::vector<Pending> worklist{};
 	// The single-level sets of targets, and the states of the result they are.
 	mata::utils::InternTable<StateSet> subsets{};
 	std::vector<State> states_of{};
+	// The targets on the nearest level of the mixed states, which only their own expansion reads.
+	std::vector<StateSet> mixed_sets{};
 
-	const StateSet sources_init{nft.initial};
+	StateSet sources_init{nft.initial};
 	const State source_init_res{result.add_state()};
 	result.initial.insert(source_init_res);
 
 	if (nft.final.intersects_with(sources_init)) { result.final.insert(source_init_res); }
-	worklist.emplace_back(source_init_res, sources_init);
-
 	if (nft.delta.empty()) { return result; }
 
-	subsets.insert(StateSet{sources_init});
-	states_of.push_back(source_init_res);
 	if (subset_map != nullptr) { (*subset_map)[sources_init] = source_init_res; }
+	worklist.push_back({source_init_res, subsets.insert(std::move(sources_init)).first, false});
+	states_of.push_back(source_init_res);
 
 	using Iterator = StatePost::const_iterator;
 	SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
@@ -2196,13 +2202,17 @@ Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 	//  resolved part, which would inherit the pending jump. `*subset_map` holds only single-level sets.
 	std::map<std::pair<StateSet, Symbol>, State> mixed_map{};
 	while (!worklist.empty()) {
-		auto [source_res, sources] = std::move(worklist.back());
+		const auto [source_res, set, mixed]{worklist.back()};
 		worklist.pop_back();
-		if (sources.empty()) { break; } // This should not happen assuming all sets targets are non-empty.
-
-		// Add moves of `sources` to the synchronized existential iterator.
 		synchronized_iterator.reset();
-		for (const State source_orig : sources) { push_back(synchronized_iterator, nft.delta[source_orig]); }
+		{
+			// Only until the expansion below adds macrostates, which may move it.
+			const StateSet& sources{mixed ? mixed_sets[set] : subsets[set]};
+			if (sources.empty()) { break; } // This should not happen assuming all sets targets are non-empty.
+			// Add moves of `sources` to the synchronized existential iterator.
+			for (const State source_orig : sources) { push_back(synchronized_iterator, nft.delta[source_orig]); }
+		}
+		if (mixed) { mixed_sets[set] = {}; }
 
 		// Add partially processed jumps from `source_res` to the synchronized iterator.
 		// ReSharper disable once CppTooWideScope
@@ -2217,60 +2227,58 @@ Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 			const std::vector<Iterator>& moves = synchronized_iterator.get_current();
 			const Symbol current_symbol{(*moves.begin())->symbol};
 			StateSet targets{synchronized_iterator.unify_targets()};
-			// The created target has the minimal level between all the original targets.
-			const Level next_level{*nft.levels.get_minimal_next_level_of(targets)};
-			const bool is_mixed{next_level != 0 && std::ranges::any_of(targets, [&](const State state) {
-									return nft.levels[state] != next_level;
-								})};
+			// The created target has the minimal level between all the original targets, in the order
+			//  1 < 2 < ... < 0. It is mixed when another target lies on a different level.
+			Level next_level{nft.levels[targets.front()]};
+			bool one_level{true};
+			for (const State state : targets) {
+				const Level level{nft.levels[state]};
+				if (level == next_level) { continue; }
+				one_level = false;
+				if (level != 0 && (next_level == 0 || level < next_level)) { next_level = level; }
+			}
+			const bool is_mixed{next_level != 0 && !one_level};
 
-			State target_res{Limits::max_state};
-			// Targets that need further processing because they were not reached yet at this step.
-			StateSet targets_partial{};
-			StateSet targets_resolved{};
-			bool target_res_exists;
+			State target_res;
 			if (is_mixed) {
-				const auto existing_targets_it{mixed_map.find({targets, current_symbol})};
-				target_res_exists = existing_targets_it != mixed_map.end();
-				if (target_res_exists) {
-					target_res = existing_targets_it->second;
-				} else {
-					for (const State state : targets) {
+				const auto [existing, fresh]{mixed_map.try_emplace(std::pair{std::move(targets), current_symbol})};
+				if (fresh) {
+					// Targets that need further processing because they were not reached yet at this step.
+					StateSet targets_partial{};
+					StateSet targets_resolved{};
+					for (const State state : existing->first.first) {
 						(nft.levels[state] == next_level ? targets_resolved : targets_partial).push_back(state);
 					}
+					existing->second = result.add_state_with_level(next_level);
+					// Some targets were not resolved at this step, so we need to store them for further processing.
+					wip_jumps.emplace(existing->second, StatePost{{current_symbol, targets_partial}});
+					worklist.push_back({existing->second, static_cast<uint32_t>(mixed_sets.size()), true});
+					mixed_sets.push_back(std::move(targets_resolved));
 				}
+				target_res = existing->second;
 			} else {
-				const uint32_t found{subsets.find(targets)};
-				target_res_exists = found != mata::utils::InternTable<StateSet>::no_id;
-				if (target_res_exists) {
-					target_res = states_of[found];
+				// Hashed once: the set is moved in only when it is new.
+				const auto [found, fresh]{subsets.insert(std::move(targets))};
+				if (fresh) {
+					target_res = result.add_state_with_level(next_level);
+					states_of.push_back(target_res);
+					const StateSet& targets_resolved{subsets[found]};
+					if (subset_map != nullptr) { subset_map->insert_or_assign(targets_resolved, target_res); }
+					// `Nft` transition cannot jump beyond level 0, so we stop unwinding the targets_resolved by
+					//   level here.
+					if (next_level == 0 && nft.final.intersects_with(targets_resolved)) {
+						result.final.insert(target_res);
+					}
+					worklist.push_back({target_res, found, false});
 				} else {
-					targets_resolved = std::move(targets);
+					target_res = states_of[found];
 				}
 			}
 
-			// Try to add the transition to the result. If the target state does not exist yet, create it.
-			if (auto [it, inserted]{result.delta.mutable_state_post(source_res).insert(SymbolPost{current_symbol})};
-				inserted) {
-				if (!target_res_exists) {
-					target_res = result.add_state_with_level(next_level);
-					if (is_mixed) {
-						mixed_map.emplace(std::pair{std::move(targets), current_symbol}, target_res);
-						// Some targets were not resolved at this step, so we need to store them for further processing.
-						wip_jumps.emplace(target_res, StatePost{{current_symbol, targets_partial}});
-					} else {
-						subsets.insert(StateSet{targets_resolved});
-						states_of.push_back(target_res);
-						if (subset_map != nullptr) { subset_map->insert_or_assign(targets_resolved, target_res); }
-					}
-					worklist.emplace_back(target_res, targets_resolved);
-					if (next_level == 0) {
-						// `Nft` transition cannot jump beyond level 0, so we stop unwinding the targets_resolved by
-						//   level here.
-						if (nft.final.intersects_with(targets_resolved)) { result.final.insert(target_res); }
-					}
-				}
-				it->push_back(target_res);
-			}
+			// Each state is expanded once, and the synchronized iterator gives each symbol once, in increasing order.
+			StatePost& post{result.delta.mutable_state_post(source_res)};
+			MATA_ASSERT(post.empty() || post.back().symbol < current_symbol);
+			post.emplace_back(current_symbol, target_res);
 		}
 	}
 
