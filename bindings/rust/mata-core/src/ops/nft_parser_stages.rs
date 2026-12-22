@@ -15,13 +15,15 @@ pub struct ParsedInput {
 	pub(super) text: String,
 }
 
-/// Parses `.mata` text without constructing its NFTs or changing the alphabet.
+/// Parses `.mata` text without constructing its NFTs: only the syntax is checked, as by libmata's `parse_mf`.
+/// Section kinds, symbols and levels are checked by [`construct`], as by libmata's `construct`. The alphabet is
+/// not needed until construction.
 ///
 /// # Errors
 ///
-/// As [`mata_parser::parse_nfts`].
-pub fn parse_sections(text: &str, alphabet: Option<&Alphabet>) -> Result<ParsedInput, ParseError> {
-	mata_parser::parse_nft_staged(text, alphabet)
+/// On invalid syntax.
+pub fn parse_sections(text: &str, _alphabet: Option<&Alphabet>) -> Result<ParsedInput, ParseError> {
+	mata_parser::parse_nft_staged(text)
 }
 
 /// NFTs constructed from a parsed input and their state-name maps.
@@ -54,7 +56,7 @@ pub fn construct<S: BuildHasher>(
 ///
 /// # Errors
 ///
-/// As [`parse_sections`].
+/// As [`mata_parser::parse_nfts`].
 pub fn parse_nfts_with_maps<S: BuildHasher>(
 	text: &str,
 	alphabet: Option<&mut Alphabet>,
@@ -97,5 +99,28 @@ mod tests {
 		assert!(construct(&parsed, Some(&mut alphabet), Some(&mut maps)).is_err());
 		assert_eq!(maps[0], original);
 		assert_eq!(alphabet, Alphabet::default());
+	}
+
+	#[test]
+	fn parsing_checks_syntax_and_construction_checks_sections() {
+		assert!(parse_sections("@NFT\n%Initial \"open\nq0 a q1\n", None).is_err());
+		for text in [
+			"@NFT\n%Levels q0:0:1\nq0 1 q0\n",
+			"@NFA-explicit\n%Initial q0\n",
+			"@NFT\nq0 a & b q1\n",
+		] {
+			let parsed = parse_sections(text, None).expect("the syntax is valid");
+			let mut alphabet = Alphabet::default();
+			assert!(
+				construct(
+					&parsed,
+					Some(&mut alphabet),
+					None::<&mut [HashMap<String, State>]>
+				)
+				.is_err(),
+				"{text}"
+			);
+			assert!(mata_parser::parse_nfts(text, None).is_err(), "{text}");
+		}
 	}
 }

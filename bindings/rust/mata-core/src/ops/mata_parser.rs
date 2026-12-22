@@ -1077,17 +1077,12 @@ fn parse_nfa_sections(
 	})
 }
 
-/// Parses `.mata` text for the staged NFT reader, keeping the alphabet numeric when none was given.
+/// Checks the syntax of `.mata` text for the staged NFT reader, as libmata's `parse_mf`. Construction checks the
+/// sections, as libmata's `construct` does, so the stages together accept what [`parse_nfts`] accepts.
 pub(super) fn parse_nft_staged(
 	text: &str,
-	alphabet: Option<&Alphabet>,
 ) -> Result<super::nft_parser_stages::ParsedInput, ParseError> {
-	let mut owned = alphabet.cloned();
-	let mut scratch = owned.as_mut();
-	if alphabet.is_none() {
-		scratch = None;
-	}
-	let _ = parse_nfts(text, scratch)?;
+	sections(text)?;
 	Ok(super::nft_parser_stages::ParsedInput {
 		text: text.to_owned(),
 	})
