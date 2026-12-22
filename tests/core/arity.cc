@@ -71,6 +71,19 @@ template <typename D> std::vector<State> all_targets(const D& delta) {
 	return targets;
 }
 
+// The epsilon closure of @p states over epsilons stored in the output buffer itself. With 64-bit states the buffer
+//  cannot hold keys, so the call falls back to a separate list of the same values.
+template <typename D>
+std::vector<State>
+	closure_over_epsilons_in_output(const D& delta, const std::vector<State>& states, PostWorkspace& workspace) {
+	if constexpr (std::is_same_v<typename D::State, typename D::template Key<0>>) {
+		return delta.epsilon_closure(states, workspace.gathered, workspace);
+	} else {
+		const std::vector<typename D::template Key<0>> epsilons(workspace.gathered.begin(), workspace.gathered.end());
+		return delta.epsilon_closure(states, epsilons, workspace);
+	}
+}
+
 } // anonymous namespace.
 
 // A module with its own transition type over the same chain as the shipped relation.
@@ -724,9 +737,8 @@ TEST_CASE("mata::posts::DeltaBase::epsilon_closure / gather_post - generic in th
 		for (State state{0}; state < 32; ++state) { delta.add(state, EPSILON, 1, StateSet{state + 1}); }
 		const std::vector<State> states{0};
 		workspace.gathered.assign(8, EPSILON);
-		const std::vector<D2::Key<0>> epsilons{workspace.gathered.begin(), workspace.gathered.end()};
 		std::vector<State> expected(33);
 		std::iota(expected.begin(), expected.end(), 0);
-		CHECK(delta.epsilon_closure(states, epsilons, workspace) == expected);
+		CHECK(closure_over_epsilons_in_output(delta, states, workspace) == expected);
 	}
 }
