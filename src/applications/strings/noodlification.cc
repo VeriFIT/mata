@@ -21,6 +21,8 @@
 #include "mata/utils/assert.hh"
 #include "mata/utils/utils.hh"
 
+#include "merge-noodles.hh"
+
 using namespace mata::applications::strings;
 
 namespace {
@@ -766,6 +768,11 @@ void reduce_as_params_say(Nfa& product, const mata::nfa::ParameterMap& params) {
 	}
 }
 
+/// Whether @p params sets @p key to "true".
+bool is_enabled(const mata::nfa::ParameterMap& params, const std::string& key) {
+	return mata::utils::haskey(params, key) && params.at(key) == "true";
+}
+
 void unify_left_side(const std::vector<std::reference_wrapper<Nfa>>& lhs_automata, const mata::nfa::ParameterMap&) {
 	for (Nfa& lhs_aut : lhs_automata) {
 		lhs_aut.unify_initial();
@@ -856,6 +863,10 @@ std::optional<Nfa> equation_product(
 
 	// After `trim()` every state lies on an accepting path, so the language is empty iff nothing is left.
 	if (product_pres_eps_trans.initial.empty()) { return std::nullopt; }
+	if (is_enabled(params, "order_delimiters")) {
+		product_pres_eps_trans =
+			order_adjacent_markers(product_pres_eps_trans, {mata::nfa::EPSILON, mata::nfa::EPSILON - 1});
+	}
 	reduce_as_params_say(product_pres_eps_trans, params);
 	return product_pres_eps_trans;
 }
@@ -869,7 +880,17 @@ std::vector<seg_nfa::NoodleWithEpsilonsCounter> seg_nfa::noodlify_for_equation(
 ) {
 	const std::optional<Nfa> product{equation_product(lhs_automata, rhs_automata, params)};
 	if (!product) { return {}; }
-	return noodlify_mult_eps(*product, {mata::nfa::EPSILON, mata::nfa::EPSILON - 1}, include_empty);
+	std::vector<NoodleWithEpsilonsCounter> noodles{
+		noodlify_mult_eps(*product, {mata::nfa::EPSILON, mata::nfa::EPSILON - 1}, include_empty)
+	};
+	if (is_enabled(params, "merge_noodles")) { return merge_noodles(std::move(noodles)); }
+	return noodles;
+}
+
+std::vector<seg_nfa::NoodleWithEpsilonsCounter> seg_nfa::merge_noodles(std::vector<NoodleWithEpsilonsCounter> noodles) {
+	return internal::merge_noodles(std::move(noodles), [](const NoodleSegment& lhs, const NoodleSegment& rhs) {
+		return is_included(lhs.to_nfa(), rhs.to_nfa());
+	});
 }
 
 #if MATA_HAS_GENERATOR_SUPPORT

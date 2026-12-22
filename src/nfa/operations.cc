@@ -947,6 +947,66 @@ Nfa mata::nfa::remove_epsilon(const Nfa& aut, const Symbol epsilon) {
 	return result;
 }
 
+Nfa mata::nfa::order_adjacent_markers(const Nfa& aut, const std::vector<Symbol>& markers) {
+	MATA_ASSERT([&] {
+		std::vector<Symbol> sorted{markers};
+		std::ranges::sort(sorted);
+		return std::ranges::adjacent_find(sorted) == sorted.end();
+	}());
+	// A state of the result is a state of @p aut with the rank of the last marker of the current block, the index of
+	//  the marker in @p markers, or `none` outside a block.
+	const size_t none{markers.size()};
+	const size_t num_of_ranks{markers.size() + 1};
+	const auto rank_of = [&](const Symbol symbol) {
+		const auto marker{std::ranges::find(markers, symbol)};
+		return marker == markers.end() ? none : static_cast<size_t>(marker - markers.begin());
+	};
+	// A state none of whose markers ranks below the last one read cannot refuse any, so it needs no copy per rank.
+	const size_t num_of_states{aut.num_of_states()};
+	std::vector<size_t> lowest_rank(num_of_states, none);
+	for (State state{0}; state < num_of_states; ++state) {
+		for (const SymbolPost& symbol_post : aut.delta[state]) {
+			lowest_rank[state] = std::min(lowest_rank[state], rank_of(symbol_post.symbol));
+		}
+	}
+
+	Nfa result{};
+	result.alphabet = aut.alphabet;
+	std::vector<State> copy_of(num_of_states * num_of_ranks, Limits::max_state);
+	std::vector<std::pair<State, size_t>> worklist{};
+	const auto copy = [&](const State state, const size_t rank) {
+		State& copied{copy_of[state * num_of_ranks + rank]};
+		if (copied == Limits::max_state) {
+			copied = result.add_state();
+			worklist.emplace_back(state, rank);
+			if (aut.final.contains(state)) { result.final.insert(copied); }
+		}
+		return copied;
+	};
+	for (const State state : aut.initial) { result.initial.insert(copy(state, none)); }
+	std::vector<State> targets{};
+	while (!worklist.empty()) {
+		const auto [state, last_rank]{worklist.back()};
+		worklist.pop_back();
+		const State source{copy_of[state * num_of_ranks + last_rank]};
+		for (const SymbolPost& symbol_post : aut.delta[state]) {
+			const size_t rank{rank_of(symbol_post.symbol)};
+			if (rank != none && last_rank != none && rank < last_rank) { continue; }
+			targets.clear();
+			for (const State target : symbol_post.targets) {
+				targets.push_back(copy(target, lowest_rank[target] < rank ? rank : none));
+			}
+			// Distinct targets have distinct copies; only their order needs restoring.
+			std::ranges::sort(targets);
+			result.delta.mutable_state_post(source).push_back(
+				SymbolPost{symbol_post.symbol, std::span<const State>{targets}}
+			);
+		}
+	}
+	result.trim();
+	return result;
+}
+
 Nfa mata::nfa::revert(const Nfa& aut) {
 	Nfa result{};
 	result.delta = aut.delta.reverted(aut.num_of_states());

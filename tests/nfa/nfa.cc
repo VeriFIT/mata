@@ -6207,6 +6207,98 @@ TEST_CASE("Profile mata::nfa::remove_epsilon()", "[.profiling]") {
 	}
 }
 
+TEST_CASE("mata::nfa::order_adjacent_markers()") {
+	constexpr Symbol first{10};
+	constexpr Symbol second{11};
+	constexpr Symbol letter{'a'};
+	const std::vector<Symbol> markers{first, second};
+
+	SECTION("one order of a block of different markers is kept") {
+		Nfa aut{4};
+		aut.initial.insert(0);
+		aut.final.insert(3);
+		aut.delta.add(0, first, 1);
+		aut.delta.add(1, second, 3);
+		aut.delta.add(0, second, 2);
+		aut.delta.add(2, first, 3);
+		const Nfa result{order_adjacent_markers(aut, markers)};
+		CHECK(result.is_in_lang(Word{first, second}));
+		CHECK(!result.is_in_lang(Word{second, first}));
+		CHECK(result.num_of_states() == 3);
+	}
+
+	SECTION("another symbol ends a block, a marker may repeat in one") {
+		Nfa aut{3};
+		aut.initial.insert(0);
+		aut.final.insert(0);
+		aut.delta.add(0, first, 0);
+		aut.delta.add(0, second, 0);
+		aut.delta.add(0, letter, 0);
+		const Nfa result{order_adjacent_markers(aut, markers)};
+		CHECK(result.is_in_lang(Word{second, letter, first}));
+		CHECK(result.is_in_lang(Word{first, first, second, second}));
+		CHECK(!result.is_in_lang(Word{first, second, first}));
+		CHECK(!result.is_in_lang(Word{letter, second, first, letter}));
+	}
+
+	SECTION("a state that cannot refuse a marker is not copied") {
+		// State 1 is reached by both markers, but only the second leaves it.
+		Nfa aut{3};
+		aut.initial.insert(0);
+		aut.final.insert(2);
+		aut.delta.add(0, first, 1);
+		aut.delta.add(0, second, 1);
+		aut.delta.add(1, second, 2);
+		aut.delta.add(1, letter, 2);
+		const Nfa result{order_adjacent_markers(aut, markers)};
+		CHECK(result.num_of_states() == 3);
+		CHECK(result.delta.num_of_transitions() == 4);
+		CHECK(are_equivalent(result, aut));
+	}
+
+	SECTION("an equation product keeps the canonical word of every word") {
+		// The noodlification product of `x y = u v` with every variable a*: each side moves its delimiter alone.
+		const auto side{[&](const Symbol delimiter) {
+			Nfa concatenation{2};
+			concatenation.initial.insert(0);
+			concatenation.final.insert(1);
+			concatenation.delta.add(0, letter, 0);
+			concatenation.delta.add(0, delimiter, 1);
+			concatenation.delta.add(1, letter, 1);
+			return concatenation;
+		}};
+		const Nfa product{intersection(side(EPSILON), side(EPSILON - 1), EPSILON - 1)};
+		const Nfa result{order_adjacent_markers(product, {EPSILON, EPSILON - 1})};
+		// Sorts every block of adjacent markers into the kept order.
+		const auto canonical{[](Word word) {
+			for (auto block{word.begin()}; block != word.end();) {
+				const auto end{std::find_if(block, word.end(), [](const Symbol symbol) { return symbol == letter; })};
+				std::sort(block, end, std::greater<>{});
+				block = end == word.end() ? end : end + 1;
+			}
+			return word;
+		}};
+		const std::array<Symbol, 3> symbols{letter, EPSILON, EPSILON - 1};
+		std::vector<Word> words{Word{}};
+		for (size_t length{0}; length < 5; ++length) {
+			const std::vector<Word> shorter{words};
+			for (const Word& word : shorter) {
+				if (word.size() != length) { continue; }
+				for (const Symbol symbol : symbols) {
+					Word longer{word};
+					longer.push_back(symbol);
+					words.push_back(longer);
+				}
+			}
+		}
+		for (const Word& word : words) {
+			INFO("word of length " << word.size());
+			CHECK(result.is_in_lang(word) == (product.is_in_lang(word) && word == canonical(word)));
+			if (product.is_in_lang(word)) { CHECK(result.is_in_lang(canonical(word))); }
+		}
+	}
+}
+
 TEST_CASE("mata::nfa::get_num_of_trans()") {
 	Nfa aut{20};
 	FILL_WITH_AUT_A(aut);

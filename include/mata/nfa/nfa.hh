@@ -1749,6 +1749,20 @@ Nfa somewhat_simple_revert(const Nfa& aut);
 /// Removing epsilon transitions
 Nfa remove_epsilon(const Nfa& aut, Symbol epsilon = EPSILON);
 
+/**
+ * @brief Keep one order of every block of adjacent markers: the words of @p aut in which each maximal block of
+ *  consecutive @p markers lists them in the order of @p markers (a marker may repeat).
+ *
+ * Meant for markers that commute with each other but not with the other symbols, such as the delimiters of the two
+ *  sides of an equation in its noodlification product, which has every interleaving of the delimiters met at one
+ *  position. If the language of @p aut is closed under swapping adjacent markers, the result has the same language up
+ *  to these swaps, with one word for each; otherwise it only drops the words with an unordered block.
+ * A state is copied only where it may refuse a marker, i.e. where it is reached by a marker and has a lower one, so the
+ *  result grows only at such states. The result is trimmed.
+ * @param markers Distinct marker symbols, in the order kept.
+ */
+Nfa order_adjacent_markers(const Nfa& aut, const std::vector<Symbol>& markers);
+
 /** Encodes a vector of strings (each corresponding to one symbol) into a
  *  @c Word instance
  */

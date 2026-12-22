@@ -14,6 +14,8 @@
 #include "mata/nftintv/operations.hh"
 #include "mata/utils/assert.hh"
 
+#include "merge-noodles.hh"
+
 #include <algorithm>
 #include <deque>
 #include <limits>
@@ -1376,17 +1378,24 @@ std::vector<NoodleWithEpsilonsCounter> noodlify_for_equation(
 	unify_initial_and_final_states(lhs_automata, unified_nfas);
 	unify_initial_and_final_states(rhs_automata, unified_nfas);
 	// The delimiters of the two sides: EPSILON and EPSILON - 1 move one side of the product only.
-	std::optional<NfaIntv> product{finish_product(
-		nfaintv::intersection(
-			concatenate_with(lhs_automata, EPSILON), concatenate_with(rhs_automata, EPSILON - 1), EPSILON - 1
-		),
-		params
+	NfaIntv sides{nfaintv::intersection(
+		concatenate_with(lhs_automata, EPSILON), concatenate_with(rhs_automata, EPSILON - 1), EPSILON - 1
 	)};
+	const auto enabled{[&](const std::string& key) { return utils::haskey(params, key) && params.at(key) == "true"; }};
+	if (enabled("order_delimiters")) { sides = nfaintv::order_adjacent_markers(sides, {EPSILON, EPSILON - 1}); }
+	std::optional<NfaIntv> product{finish_product(std::move(sides), params)};
 	if (!product) { return {}; }
 	NoodleEnumerator enumerator{*product, {EPSILON, EPSILON - 1}, include_empty, NoodleEnumerator::Mode::MultEps};
 	std::vector<NoodleWithEpsilonsCounter> noodles{};
 	while (auto noodle{enumerator.next()}) { noodles.push_back(std::move(*noodle)); }
+	if (enabled("merge_noodles")) { return merge_noodles(std::move(noodles)); }
 	return noodles;
+}
+
+std::vector<NoodleWithEpsilonsCounter> merge_noodles(std::vector<NoodleWithEpsilonsCounter> noodles) {
+	return internal::merge_noodles(std::move(noodles), [](const NoodleSegment& lhs, const NoodleSegment& rhs) {
+		return nfaintv::is_included(lhs.to_nfa(), rhs.to_nfa());
+	});
 }
 
 std::vector<TransducerNoodle> noodlify_for_transducer(

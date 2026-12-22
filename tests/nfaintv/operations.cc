@@ -763,6 +763,17 @@ TEST_CASE("mata::nfaintv::remove_epsilon") {
 	}
 }
 
+TEST_CASE("mata::nfaintv::order_adjacent_markers") {
+	std::mt19937 rng{21};
+	for (int trial{0}; trial < TRIALS; ++trial) {
+		const NfaIntv aut{random_aut(rng, true)};
+		// The markers lie inside the intervals of the random entries, which split around them.
+		const std::vector<Symbol> markers{5, 3};
+		const Nfa ordered{order_adjacent_markers(aut, markers).to_nfa()};
+		CHECK(nfa::are_equivalent(ordered, nfa::order_adjacent_markers(aut.to_nfa(), markers)));
+	}
+}
+
 TEST_CASE("mata::nfaintv::trim") {
 	std::mt19937 rng{19};
 	for (int trial{0}; trial < TRIALS; ++trial) {

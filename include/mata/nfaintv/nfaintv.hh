@@ -607,6 +607,10 @@ NfaIntv revert(const NfaIntv& aut);
 /// @p aut without the transitions over @p epsilon, which are replaced by their closure.
 NfaIntv remove_epsilon(const NfaIntv& aut, Symbol epsilon = EPSILON);
 
+/// @p aut with one order of every block of adjacent markers kept, as @c mata::nfa::order_adjacent_markers(); a marker
+///  may also lie inside an interval.
+NfaIntv order_adjacent_markers(const NfaIntv& aut, const std::vector<Symbol>& markers);
+
 /// A word of @p nfa_included not in @p nfa_excluded, if any.
 std::optional<Word> get_word_from_lang_difference(const NfaIntv& nfa_included, const NfaIntv& nfa_excluded);
 

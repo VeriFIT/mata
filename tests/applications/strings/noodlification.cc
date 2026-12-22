@@ -764,6 +764,107 @@ q3 0 q4
 	}
 }
 
+TEST_CASE("mata::nfa::SegNfa::noodlify_for_equation() keeps the solutions with ordered delimiters and merged noodles") {
+	constexpr size_t max_length{3};
+	// The words of the left side variables and the right side divisions of every solution of the noodles whose words
+	//  are at most max_length long.
+	using Solution = std::pair<std::vector<mata::Word>, std::vector<mata::Word>>;
+	const auto solutions{[](const std::vector<seg_nfa::NoodleWithEpsilonsCounter>& noodles, const size_t lhs_size,
+							const size_t rhs_size) {
+		std::set<Solution> found{};
+		for (const auto& noodle : noodles) {
+			std::vector<std::vector<mata::Word>> words{};
+			for (const auto& segment : noodle) {
+				const std::set<mata::Word> segment_words{segment.first.to_nfa().get_words(max_length)};
+				words.emplace_back(segment_words.begin(), segment_words.end());
+			}
+			std::vector<size_t> choice(noodle.size(), 0);
+			while (true) {
+				Solution solution{std::vector<mata::Word>(lhs_size), std::vector<mata::Word>(rhs_size)};
+				for (size_t segment{0}; segment < noodle.size() && !words[segment].empty(); ++segment) {
+					const mata::Word& word{words[segment][choice[segment]]};
+					mata::Word& lhs_word{solution.first[noodle[segment].second[0]]};
+					mata::Word& rhs_word{solution.second[noodle[segment].second[1]]};
+					lhs_word.insert(lhs_word.end(), word.begin(), word.end());
+					rhs_word.insert(rhs_word.end(), word.begin(), word.end());
+				}
+				const auto short_enough{[](const mata::Word& word) { return word.size() <= max_length; }};
+				if (std::ranges::all_of(words, [](const auto& segment_words) { return !segment_words.empty(); }) &&
+					std::ranges::all_of(solution.first, short_enough) &&
+					std::ranges::all_of(solution.second, short_enough)) {
+					found.insert(std::move(solution));
+				}
+				size_t segment{0};
+				while (segment < noodle.size() && ++choice[segment] >= words[segment].size()) { choice[segment++] = 0; }
+				if (segment == noodle.size()) { break; }
+			}
+		}
+		return found;
+	}};
+	const auto noodlify{[](const std::vector<std::string>& lhs, const std::vector<std::string>& rhs,
+						   const mata::ParameterMap& params) {
+		std::vector<std::shared_ptr<Nfa>> lhs_automata{};
+		for (const std::string& regex : lhs) {
+			lhs_automata.push_back(std::make_shared<Nfa>(create_from_regex(regex)));
+		}
+		std::vector<std::shared_ptr<Nfa>> rhs_automata{};
+		for (const std::string& regex : rhs) {
+			rhs_automata.push_back(std::make_shared<Nfa>(create_from_regex(regex)));
+		}
+		return seg_nfa::noodlify_for_equation(lhs_automata, rhs_automata, false, params);
+	}};
+	// Ordering the delimiters leaves fewer noodles on the first equation, more on the second, the solutions on both.
+	const std::vector<std::string> lhs{"(a|b)*", "(a|b)*"};
+	const std::vector<std::vector<std::string>> rhs_of_equations{{"(a|b)*", "a(a|b)*"}, {"(a|b)*", "(a|b)*", "(a|b)*"}};
+	for (const std::vector<std::string>& rhs : rhs_of_equations) {
+		const auto plain{noodlify(lhs, rhs, {{"reduce", "forward"}})};
+		for (const auto& [order, merge] :
+			 std::vector<std::pair<std::string, std::string>>{{"true", "false"}, {"false", "true"}, {"true", "true"}}) {
+			INFO(rhs.size() << " right side variables, order_delimiters " << order << ", merge_noodles " << merge);
+			const auto changed{
+				noodlify(lhs, rhs, {{"reduce", "forward"}, {"order_delimiters", order}, {"merge_noodles", merge}})
+			};
+			CHECK(solutions(changed, lhs.size(), rhs.size()) == solutions(plain, lhs.size(), rhs.size()));
+		}
+	}
+	CHECK(noodlify(lhs, rhs_of_equations.front(), {{"reduce", "forward"}}).size() == 3);
+	CHECK(noodlify(lhs, rhs_of_equations.front(), {{"reduce", "forward"}, {"order_delimiters", "true"}}).size() == 2);
+}
+
+TEST_CASE("mata::nfa::seg_nfa::merge_noodles() drops a noodle subsumed in the segment in which two noodles differ") {
+	// Paths a and a b* to the one EPSILON, then a: noodles {a}{a} and {a b*}{a} sharing their second segment; paths
+	//  c and d give the noodles {c}{a} and {d}{a}, neither of which includes the other.
+	Nfa aut{7};
+	aut.initial.insert(0);
+	aut.final.insert(4);
+	aut.delta.add(0, 'a', 1);
+	aut.delta.add(0, 'a', 2);
+	aut.delta.add(2, 'b', 2);
+	aut.delta.add(0, 'c', 5);
+	aut.delta.add(0, 'd', 6);
+	for (const State before_epsilon : std::vector<State>{1, 2, 5, 6}) { aut.delta.add(before_epsilon, EPSILON, 3); }
+	aut.delta.add(3, 'a', 4);
+	const std::vector<seg_nfa::NoodleWithEpsilonsCounter> noodles{
+		seg_nfa::noodlify_mult_eps(aut, {EPSILON, EPSILON - 1}, false)
+	};
+	REQUIRE(noodles.size() == 4);
+	const std::vector<seg_nfa::NoodleWithEpsilonsCounter> kept{seg_nfa::merge_noodles(noodles)};
+	REQUIRE(kept.size() == 3);
+	std::vector<std::string> first_segments{};
+	for (const auto& noodle : kept) {
+		REQUIRE(noodle.size() == 2);
+		CHECK(are_equivalent(noodle[1].first.to_nfa(), create_from_regex("a")));
+		CHECK(noodle[1].second == noodles.front()[1].second);
+		for (const char* const regex : {"ab*", "c", "d"}) {
+			if (are_equivalent(noodle[0].first.to_nfa(), create_from_regex(regex))) {
+				first_segments.emplace_back(regex);
+			}
+		}
+	}
+	std::ranges::sort(first_segments);
+	CHECK(first_segments == std::vector<std::string>{"ab*", "c", "d"});
+}
+
 TEST_CASE("mata::nfa::SegNfa::noodlify_mult_eps() reports each noodle once") {
 	// Shapes that finish the same noodle more than once. The result is one noodle per shape, in completion order.
 	const auto segment_shapes = [](const std::vector<seg_nfa::NoodleWithEpsilonsCounter>& noodles) {

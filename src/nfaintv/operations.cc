@@ -471,6 +471,72 @@ NfaIntv mata::nfaintv::remove_epsilon(const NfaIntv& aut, const Symbol epsilon) 
 	return result;
 }
 
+NfaIntv mata::nfaintv::order_adjacent_markers(const NfaIntv& aut, const std::vector<Symbol>& markers) {
+	MATA_ASSERT([&] {
+		std::vector<Symbol> sorted{markers};
+		std::ranges::sort(sorted);
+		return std::ranges::adjacent_find(sorted) == sorted.end();
+	}());
+	// As mata::nfa::order_adjacent_markers(), with a marker possibly inside an interval of an entry: an entry splits
+	//  into its markers and the intervals of the other symbols between them.
+	const size_t none{markers.size()};
+	const size_t num_of_ranks{markers.size() + 1};
+	std::vector<std::pair<Symbol, size_t>> by_symbol{};
+	for (size_t rank{0}; rank < markers.size(); ++rank) { by_symbol.emplace_back(markers[rank], rank); }
+	std::ranges::sort(by_symbol);
+	// Calls @p piece(interval, rank) for the pieces of @p entry in increasing order.
+	const auto for_each_piece = [&](const IntervalPost::Entry& entry, auto&& piece) {
+		uint64_t next{entry.lo};
+		for (auto marker{std::ranges::lower_bound(by_symbol, entry.lo, {}, &std::pair<Symbol, size_t>::first)};
+			 marker != by_symbol.end() && marker->first <= entry.hi; ++marker) {
+			if (next < marker->first) { piece(Interval{static_cast<Symbol>(next), marker->first - 1}, none); }
+			piece(Interval{marker->first}, marker->second);
+			next = uint64_t{marker->first} + 1;
+		}
+		if (next <= entry.hi) { piece(Interval{static_cast<Symbol>(next), entry.hi}, none); }
+	};
+	const size_t num_of_states{aut.num_of_states()};
+	std::vector<size_t> lowest_rank(num_of_states, none);
+	for (State state{0}; state < num_of_states; ++state) {
+		for (const IntervalPost::Entry& entry : aut.delta[state]) {
+			for_each_piece(entry, [&](Interval, const size_t rank) {
+				lowest_rank[state] = std::min(lowest_rank[state], rank);
+			});
+		}
+	}
+
+	NfaIntv result{};
+	std::vector<State> copy_of(num_of_states * num_of_ranks, Limits::max_state);
+	std::vector<std::pair<State, size_t>> worklist{};
+	const auto copy = [&](const State state, const size_t rank) {
+		State& copied{copy_of[state * num_of_ranks + rank]};
+		if (copied == Limits::max_state) {
+			copied = result.add_state();
+			worklist.emplace_back(state, rank);
+			if (aut.final.contains(state)) { result.final.insert(copied); }
+		}
+		return copied;
+	};
+	for (const State state : aut.initial) { result.initial.insert(copy(state, none)); }
+	IntervalPostBuilder builder{};
+	while (!worklist.empty()) {
+		const auto [state, last_rank]{worklist.back()};
+		worklist.pop_back();
+		const State source{copy_of[state * num_of_ranks + last_rank]};
+		for (const IntervalPost::Entry& entry : aut.delta[state]) {
+			for_each_piece(entry, [&](const Interval interval, const size_t rank) {
+				if (rank != none && last_rank != none && rank < last_rank) { return; }
+				for (const State target : entry.targets) {
+					builder.add(interval, copy(target, lowest_rank[target] < rank ? rank : none));
+				}
+			});
+		}
+		if (!builder.empty()) { result.delta.mutable_post(source) = builder.build(); }
+	}
+	result.trim();
+	return result;
+}
+
 std::optional<mata::Word>
 	mata::nfaintv::get_word_from_lang_difference(const NfaIntv& nfa_included, const NfaIntv& nfa_excluded) {
 	const AlphabetPartition partition{{nfa_included, nfa_excluded}};
