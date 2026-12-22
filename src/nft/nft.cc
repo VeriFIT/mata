@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <fstream>
 #include <limits>
-#include <list>
 #include <map>
 #include <optional>
 #include <queue>
@@ -25,6 +24,7 @@
 #include "mata/nfa/builder.hh"
 #include "mata/nft/nft.hh"
 #include "mata/utils/assert.hh"
+#include "mata/utils/detail/flat-table.hh"
 #include "mata/utils/sparse-set.hh"
 #include "nft-internal.hh"
 #include "post-by-words.hh"
@@ -1460,24 +1460,18 @@ bool Nft::is_deterministic() const {
 }
 
 bool Nft::is_complete(const OrdVector<Symbol>& symbols) const {
-	// TODO: make a general function for traversal over reachable states that can be shared by other functions?
-	std::list<State> worklist(initial.begin(), initial.end());
-	std::unordered_set<State> processed(initial.begin(), initial.end());
+	if (initial.empty()) { return true; }
+	const size_t states{num_of_states()};
 	const bool epsilon_is_in_alphabet{!symbols.empty() && symbols.back() == EPSILON};
 
-	while (!worklist.empty()) {
-		const State state = *worklist.begin();
-		worklist.pop_front();
-
+	const auto visit = [&](const State state, const auto& discover) {
 		size_t num_of_exact_symbols{0};
 		bool has_dont_care{false};
 		bool has_epsilon{false};
 		for (const SymbolPost& symbol_post : delta[state]) {
 			if (symbol_post.symbol < DONT_CARE) {
 				if (!haskey(symbols, symbol_post.symbol)) {
-					throw std::runtime_error(
-						std::string{__func__} + ": encountered a symbol that is not in the provided alphabet"
-					);
+					throw std::runtime_error("is_complete: encountered a symbol that is not in the provided alphabet");
 				}
 				++num_of_exact_symbols;
 			} else if (symbol_post.symbol == DONT_CARE) {
@@ -1488,17 +1482,43 @@ bool Nft::is_complete(const OrdVector<Symbol>& symbols) const {
 				if (epsilon_is_in_alphabet) { ++num_of_exact_symbols; }
 			}
 
-			for (const State target_state : symbol_post.targets) {
-				const bool inserted{processed.insert(target_state).second};
-				if (inserted) { worklist.push_back(target_state); }
-			}
+			for (const State target_state : symbol_post.targets) { discover(target_state); }
 		}
 
 		// DONT_CARE covers every non-epsilon symbol. EPSILON only matches itself.
-		if (has_dont_care) {
-			if (epsilon_is_in_alphabet && !has_epsilon) { return false; }
-		} else if (num_of_exact_symbols != symbols.size()) {
-			return false;
+		return has_dont_care ? !epsilon_is_in_alphabet || has_epsilon : num_of_exact_symbols == symbols.size();
+	};
+
+	// Keep the dense worklist and its bitmap bounded even when only a few states are reachable.
+	constexpr size_t max_bitmap_states{1U << 14};
+	if (states <= max_bitmap_states) {
+		std::vector<bool> visited(states);
+		std::unordered_set<State> visited_out_of_domain{};
+		std::vector<State> worklist{};
+		const auto discover = [&](const State state) {
+			if (state >= states) {
+				if (visited_out_of_domain.insert(state).second) { worklist.push_back(state); }
+				return;
+			}
+			if (!visited[state]) {
+				visited[state] = true;
+				worklist.push_back(state);
+			}
+		};
+		for (const State state : initial) { discover(state); }
+		// Breadth-first order is observable: the first offending state may return false or throw.
+		for (size_t next{0}; next < worklist.size(); ++next) {
+			if (!visit(worklist[next], discover)) { return false; }
+		}
+	} else {
+		struct StateHash {
+			size_t operator()(const State state) const { return hash_combine(size_t{0}, state); }
+		};
+		utils::detail::FlatTable<State, std::identity, StateHash, State> worklist{};
+		for (const State state : initial) { worklist.insert(state); }
+		const auto discover = [&](const State state) { worklist.insert(state); };
+		for (size_t next{0}; next < worklist.size(); ++next) {
+			if (!visit(worklist[next], discover)) { return false; }
 		}
 	}
 
@@ -1758,7 +1778,7 @@ bool Nft::make_complete(const OrdVector<Symbol>& symbols, const std::optional<st
 	bool transition_added{false};
 	const auto symbols_begin{symbols.begin()};
 	const auto symbols_end{symbols.end()};
-	StatePost completed_post{}; // Scratch buffer, swapped with each rebuilt state post.
+	StatePost completed_post{}; // Scratch buffer, moved into each rebuilt state post.
 	for (State state{0}; state < num_of_states_orig; ++state) {
 		// The constant accessor first: 'mutable_state_post()' allocates the posts up to 'state', which a complete
 		//  state must not cause.
@@ -1778,7 +1798,7 @@ bool Nft::make_complete(const OrdVector<Symbol>& symbols, const std::optional<st
 
 		const State sink{sinks[next_level(levels[state])]};
 		StatePost& state_post{delta.mutable_state_post(state)}; // 'post' dangles from here.
-		completed_post.clear();
+		completed_post.clear(); // Reinitializes the scratch buffer after the move below.
 		completed_post.reserve(state_post.size() + num_of_missing_at_most);
 		symbols_it = symbols_begin;
 		for (SymbolPost& symbol_post : state_post) {
@@ -1790,7 +1810,9 @@ bool Nft::make_complete(const OrdVector<Symbol>& symbols, const std::optional<st
 			completed_post.emplace_back(std::move(symbol_post));
 		}
 		for (; symbols_it != symbols_end; ++symbols_it) { completed_post.emplace_back(*symbols_it, sink); }
-		std::swap(state_post, completed_post);
+		// A swap would also destroy a temporary for every completed state; the old post's buffer is rarely large enough
+		//  for the next completed post anyway.
+		state_post = std::move(completed_post);
 	}
 
 	// Add loops on sink states (from sink to a sink of the next level). They were created above, after every original

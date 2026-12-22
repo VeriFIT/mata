@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <deque>
 #include <format>
@@ -1064,8 +1065,55 @@ class GeneratedStatesNormalizer {
 		}
 	}
 
+	/// Restore the order of the redirected @p targets of a long post and drop their duplicates, through a bitmap over
+	///  targets below 2^16 (8 KiB) kept in @p seen between calls and all zero outside them.
+	[[gnu::noinline]] static void sort_and_rmdupl_long(SmallStateSet& targets, std::vector<uint64_t>& seen) {
+		constexpr State BITMAP_STATES{State{1} << 16};
+		constexpr size_t word_bits{64};
+		// Redirection keeps the order of a post whose targets map monotonically; dropping repeats suffices.
+		if (std::is_sorted(targets.begin(), targets.end())) {
+			targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
+			return;
+		}
+		const State max_target{*std::max_element(targets.begin(), targets.end())};
+		if (max_target >= BITMAP_STATES) {
+			targets.sort_and_rmdupl();
+			return;
+		}
+		const size_t num_words{max_target / word_bits + 1};
+		if (seen.size() < num_words) { seen.resize(std::max(num_words, 2 * seen.size())); }
+		State* const first{targets.begin()};
+		State* kept{first};
+		for (const State target : targets) {
+			uint64_t& word{seen[target / word_bits]};
+			const uint64_t bit{uint64_t{1} << (target % word_bits)};
+			if ((word & bit) == 0) {
+				word |= bit;
+				*kept++ = target;
+			}
+		}
+		const auto num_kept{static_cast<size_t>(kept - first)};
+		if (num_words <= num_kept) {
+			// Dense: read the targets out of the bitmap in order, clearing it.
+			kept = first;
+			for (size_t index{0}; index < num_words; ++index) {
+				for (uint64_t bits{seen[index]}; bits != 0; bits &= bits - 1) {
+					*kept++ = static_cast<State>(index * word_bits + static_cast<size_t>(std::countr_zero(bits)));
+				}
+				seen[index] = 0;
+			}
+		} else {
+			std::sort(first, kept);
+			for (const State* it{first}; it != kept; ++it) { seen[*it / word_bits] = 0; }
+		}
+		targets.erase(kept, targets.end());
+	}
+
 	/// Point every transition into a merged state at its representative.
 	void redirect_to_representatives() {
+		// Below this size, sorting is cheaper than a bitmap.
+		constexpr size_t LONG_POST_TARGETS{32};
+		std::vector<uint64_t> seen{};
 		for (State source{0}; source < result_.delta.num_of_states(); ++source) {
 			for (SymbolPost& symbol_post : result_.delta.mutable_state_post(source)) {
 				bool redirected{false};
@@ -1075,7 +1123,13 @@ class GeneratedStatesNormalizer {
 						redirected = true;
 					}
 				}
-				if (redirected) { symbol_post.targets.sort_and_rmdupl(); }
+				if (redirected) {
+					if (symbol_post.targets.size() < LONG_POST_TARGETS) {
+						symbol_post.targets.sort_and_rmdupl();
+					} else {
+						sort_and_rmdupl_long(symbol_post.targets, seen);
+					}
+				}
 			}
 		}
 	}

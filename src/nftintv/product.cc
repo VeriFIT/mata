@@ -412,15 +412,18 @@ class Product {
 	/// Moves @c items_ into the post of @p source.
 	void build_post(const State source) {
 		if (items_.empty()) { return; }
-		// The overlaps of a plain round arrive in increasing order, each with its targets; anything else is cut into
-		//  pieces between all interval bounds first.
 		bool ordered{true};
 		for (size_t i{1}; i < items_.size() && ordered; ++i) {
 			const Item& previous{items_[i - 1]};
 			const Item& item{items_[i]};
 			ordered = (item.lo == previous.lo && item.hi == previous.hi) || item.lo > previous.hi;
 		}
-		if (!ordered) { cut_into_pieces(); }
+		if (!ordered) {
+			for (const Item& item : items_) { builder_.add(Interval{item.lo, item.hi}, item.target); }
+			result_.delta.mutable_post(source) = builder_.build();
+			items_.clear();
+			return;
+		}
 		IntervalPost post{};
 		for (auto group{items_.begin()}; group != items_.end();) {
 			const auto group_end{std::find_if(group, items_.end(), [&](const Item& item) {
@@ -439,27 +442,6 @@ class Product {
 		items_.clear();
 	}
 
-	/// Replaces @c items_ by their pieces between consecutive interval bounds, sorted by symbol.
-	void cut_into_pieces() {
-		bounds_.clear();
-		for (const Item& item : items_) {
-			bounds_.push_back(item.lo);
-			bounds_.push_back(uint64_t{item.hi} + 1);
-		}
-		std::ranges::sort(bounds_);
-		bounds_.erase(std::unique(bounds_.begin(), bounds_.end()), bounds_.end());
-		pieces_.clear();
-		for (const Item& item : items_) {
-			for (auto bound{std::ranges::lower_bound(bounds_, uint64_t{item.lo})}; *bound <= item.hi; ++bound) {
-				pieces_.push_back(
-					Item{static_cast<Symbol>(*bound), static_cast<Symbol>(*std::next(bound) - 1), item.target}
-				);
-			}
-		}
-		std::ranges::sort(pieces_, {}, &Item::lo);
-		std::swap(items_, pieces_);
-	}
-
 	const NftIntv& lhs_;
 	const NftIntv& rhs_;
 	const std::function<bool(State, State)>& final_condition_;
@@ -476,8 +458,7 @@ class Product {
 	IntervalPost direct_post_{};
 	Targets targets_{};
 	std::vector<Item> items_{};
-	std::vector<Item> pieces_{};
-	std::vector<uint64_t> bounds_{};
+	mata::nfaintv::IntervalPostBuilder builder_{};
 };
 
 } // namespace

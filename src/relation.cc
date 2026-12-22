@@ -65,6 +65,65 @@ void check_append_shifted_range(const State offset, const size_t other_num_of_st
 		);
 	}
 }
+
+// Outlined, so the short posts that skip it do not pay for its frame in post_adopt_buffer().
+[[gnu::noinline]] StateSet gather_post_without_closure(
+	const Delta& delta, const StateSet& states, const Symbol symbol, PostWorkspace& workspace
+) {
+	constexpr size_t word_bits{std::numeric_limits<State>::digits};
+	const size_t num_states{delta.num_of_states()};
+	const size_t num_words{num_states / word_bits + (num_states % word_bits != 0)};
+	// Pay for clearing and scanning the bitmap only after finding enough target references.
+	const size_t bitmap_threshold{std::max<size_t>(128, 8 * num_words)};
+	const auto gather_sparse{[&] {
+		return StateSet{
+			std::move(delta.gather_post(states.to_vector(), symbol, EpsilonClosureOpt::None, {}, workspace))
+		};
+	}};
+	std::vector<State>& gathered{workspace.gathered};
+	gathered.clear();
+	auto source{states.begin()};
+	std::span<const State> targets{};
+	for (; source != states.end(); ++source) {
+		const auto symbol_post{delta.state_post(*source).find(symbol)};
+		if (symbol_post == delta.state_post(*source).end()) {
+			// Sparse posts pay the binary search once in the unchanged path.
+			if (gathered.empty()) { return gather_sparse(); }
+			continue;
+		}
+		targets = symbol_post->target_span();
+		// Direct edits of a state post may introduce targets outside the delta's state domain.
+		if (!targets.empty() && targets.back() >= num_states) { return gather_sparse(); }
+		if (targets.size() >= bitmap_threshold - gathered.size()) { break; }
+		for (const State target : targets) { gathered.push_back(target); }
+	}
+	if (source == states.end()) { return StateSet{std::move(gathered)}; }
+
+	// Without epsilon closure, the visited table is free to use as bitmap storage.
+	std::vector<State>& bitmap{workspace.visited};
+	bitmap.assign(num_words, 0);
+	const auto mark{[&](const std::span<const State> row) {
+		for (const State target : row) { bitmap[target / word_bits] |= State{1} << (target % word_bits); }
+	}};
+	mark(gathered);
+	mark(targets);
+	const size_t min_result_size{targets.size()};
+	while (++source != states.end()) {
+		const auto symbol_post{delta.state_post(*source).find(symbol)};
+		if (symbol_post == delta.state_post(*source).end()) { continue; }
+		targets = symbol_post->target_span();
+		if (!targets.empty() && targets.back() >= num_states) { return gather_sparse(); }
+		mark(targets);
+	}
+	gathered.clear();
+	gathered.reserve(min_result_size);
+	for (size_t word{0}; word < num_words; ++word) {
+		for (State bits{bitmap[word]}; bits != 0; bits &= bits - 1) {
+			gathered.push_back(static_cast<State>(word * word_bits + static_cast<size_t>(std::countr_zero(bits))));
+		}
+	}
+	return StateSet{sorted_unique, std::move(gathered)};
+}
 } // namespace
 
 StateSet Delta::epsilon_closure(
@@ -90,6 +149,9 @@ StateSet Delta::post_adopt_buffer(
 	const std::vector<Symbol>& epsilons,
 	PostWorkspace& workspace
 ) const {
+	if (states.size() >= 16 && epsilon_closure_opt == EpsilonClosureOpt::None) {
+		return gather_post_without_closure(*this, states, symbol, workspace);
+	}
 	return StateSet{
 		std::move(this->DeltaBase::gather_post(states.to_vector(), symbol, epsilon_closure_opt, epsilons, workspace))
 	};

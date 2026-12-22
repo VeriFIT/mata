@@ -304,6 +304,30 @@ TEST_CASE("mata::ta::Ta determinize unions the rules enabled by one child macros
 	);
 }
 
+TEST_CASE("mata::ta::Ta dense ordered rules preserve all states across machine words") {
+	constexpr State states{70};
+	Ta aut{states};
+	StateSet expected{};
+	for (State state{0}; state < states; ++state) {
+		expected.insert(state);
+		aut.add_transition(0, state);
+	}
+	aut.final.insert(states - 1);
+	for (State left{0}; left < states; ++left) {
+		for (State right{0}; right < states; ++right) {
+			for (State copy{0}; copy < 2; ++copy) { aut.add_transition(1, {left, right}, (right + copy) % states); }
+		}
+	}
+	const Tree tree{1, {Tree{0}, Tree{0}}};
+	CHECK(aut.evaluate(tree) == expected);
+
+	mata::SubsetMap subset_map{};
+	const Ta deterministic{aut.determinize(&subset_map)};
+	CHECK(deterministic.is_deterministic());
+	CHECK(deterministic.accepts(tree));
+	CHECK(subset_map.contains(expected));
+}
+
 TEST_CASE("mata::ta::Ta witness expands only the selected final state") {
 	constexpr State levels{40};
 	Ta aut{levels + 1};

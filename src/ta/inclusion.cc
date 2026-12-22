@@ -8,10 +8,14 @@
 #include "mata/utils/ord-vector.hh"
 
 #include "../nfa/antichain-inclusion.hh"
+#include "state-bitmap.hh"
 
+#include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <functional>
 #include <span>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -28,14 +32,57 @@ struct Step {
 };
 
 using Rule = const Transition*;
-using RulesBySymbol = std::unordered_map<Symbol, std::vector<Rule>>;
+
+struct RuleIndex {
+	std::vector<Rule> rules{};
+	int selective_queries{0};
+	bool sorted{false};
+};
+
+using RulesBySymbol = std::unordered_map<Symbol, RuleIndex>;
+constexpr size_t indexed_rule_minimum{16};
 
 RulesBySymbol index_rules_by_symbol(const Ta& aut) {
 	RulesBySymbol result{};
 	for (const auto& [target, transitions] : aut.delta) {
-		for (const Transition& transition : transitions) { result[transition.symbol].push_back(&transition); }
+		for (const Transition& transition : transitions) { result[transition.symbol].rules.push_back(&transition); }
 	}
 	return result;
+}
+
+bool collect_indexed_targets(
+	RuleIndex& index, const std::vector<Node>& nodes, const std::vector<size_t>& child_nodes, auto& targets
+) {
+	auto& rules{index.rules};
+	// Dense tuple products are cheaper to match in one linear scan than through binary-search branches.
+	size_t tuple_budget{rules.size() / 4};
+	for (const size_t child : child_nodes) {
+		tuple_budget /= nodes[child].bigger_set.size();
+		if (tuple_budget == 0) { return false; }
+	}
+
+	if (!index.sorted) {
+		// Defer ordering until enough selective queries recur to amortize the sort.
+		if (++index.selective_queries < std::bit_width(rules.size())) { return false; }
+		std::ranges::sort(rules, {}, &Transition::children);
+		index.sorted = true;
+	}
+
+	const auto collect = [&](auto&& self, auto first, auto last, const size_t position) -> void {
+		if (position == child_nodes.size()) {
+			for (; first != last; ++first) { targets.insert((*first)->target); }
+			return;
+		}
+		for (const State child : nodes[child_nodes[position]].bigger_set) {
+			// Inside an equal-prefix range, rules are ordered by the next child.
+			const auto matches{std::ranges::equal_range(first, last, child, {}, [position](const Rule rule) {
+				return rule->children[position];
+			})};
+			if (!matches.empty()) { self(self, matches.begin(), matches.end(), position + 1); }
+		}
+	};
+	collect(collect, rules.begin(), rules.end(), 0);
+	return true;
 }
 
 Tree reconstruct_tree(const std::vector<Step>& steps, const size_t node_idx) {
@@ -59,8 +106,13 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 	smaller.validate();
 	bigger.validate();
 
-	const RulesBySymbol bigger_rules{index_rules_by_symbol(bigger)};
+	RulesBySymbol bigger_rules{index_rules_by_symbol(bigger)};
+	const bool use_bitmaps{
+		bigger.num_of_states() <= internal::max_state_bitmap_bits &&
+		bigger.delta.size() >= std::max<size_t>(128, 8 * internal::state_bitmap_words(bigger.num_of_states()))
+	};
 	std::vector<Node> nodes{};
+	std::vector<std::vector<uint64_t>> bigger_membership_bitmaps{};
 	std::vector<Step> steps{};
 	std::vector<size_t> worklist{};
 	std::vector<ProcessedAntichain> processed(smaller.num_of_states());
@@ -82,7 +134,15 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 
 		// Pruning clears only search data. Steps and smaller states stay intact because live descendants may
 		// still refer to the pruned nodes while reconstructing a tree.
-		processed[smaller_state].prune(nodes, bigger_set, signature);
+		processed[smaller_state].prune(nodes, bigger_set, signature, [&](Node& node) {
+			node.dominated = true;
+			node.bigger_set = StateSet{};
+			if (use_bitmaps) {
+				const size_t node_idx{static_cast<size_t>(&node - nodes.data())};
+				bigger_membership_bitmaps[node_idx].clear();
+				bigger_membership_bitmaps[node_idx].shrink_to_fit();
+			}
+		});
 		const size_t node_idx{nodes.size()};
 		nodes.push_back(
 			Node{
@@ -94,28 +154,63 @@ bool is_included(const Ta& smaller, const Ta& bigger, Tree* const counterexample
 		);
 		if (counterexample != nullptr) { steps.push_back(Step{symbol, child_nodes}); }
 		processed[smaller_state].insert(nodes, node_idx);
+		if (use_bitmaps) {
+			bigger_membership_bitmaps.push_back(
+				internal::make_membership_bitmap(nodes.back().bigger_set, bigger.num_of_states())
+			);
+		}
 		worklist.push_back(node_idx);
 		return true;
 	};
 
 	const auto bigger_post = [&](const Symbol symbol, const std::vector<size_t>& child_nodes) {
-		StateSet result{};
 		for (const size_t child : child_nodes) {
-			if (nodes[child].bigger_set.empty()) { return result; }
+			if (nodes[child].bigger_set.empty()) { return StateSet{}; }
 		}
 		const auto rules_it{bigger_rules.find(symbol)};
-		if (rules_it == bigger_rules.end()) { return result; }
-		for (const Rule rule : rules_it->second) {
-			if (rule->children.size() != child_nodes.size()) { continue; }
-			bool matches{true};
-			for (size_t position{0}; position < child_nodes.size(); ++position) {
-				if (!nodes[child_nodes[position]].bigger_set.contains(rule->children[position])) {
-					matches = false;
-					break;
-				}
+		if (rules_it == bigger_rules.end()) { return StateSet{}; }
+		RuleIndex& index{rules_it->second};
+		const auto& rules{index.rules};
+		if (rules.front()->children.size() != child_nodes.size()) { return StateSet{}; }
+		const auto collect = [&](auto& result, auto use_bitmap) {
+			constexpr bool UseBitmap{decltype(use_bitmap)::value};
+			if (rules.size() >= indexed_rule_minimum && !child_nodes.empty() &&
+				collect_indexed_targets(index, nodes, child_nodes, result)) {
+				return;
 			}
-			if (matches) { result.insert(rule->target); }
+			for (const Rule rule : rules) {
+				bool matches{true};
+				for (size_t position{0}; position < child_nodes.size(); ++position) {
+					const size_t child_node{child_nodes[position]};
+					const State child{rule->children[position]};
+					bool contains{};
+					if constexpr (UseBitmap) {
+						const std::vector<uint64_t>& bitmap{bigger_membership_bitmaps[child_node]};
+						contains = bitmap.empty() ? nodes[child_node].bigger_set.contains(child)
+												  : internal::bitmap_contains(bitmap, child);
+					} else {
+						contains = nodes[child_node].bigger_set.contains(child);
+					}
+					if (!contains) {
+						matches = false;
+						break;
+					}
+				}
+				if (matches) { result.insert(rule->target); }
+			}
+		};
+		if (use_bitmaps) {
+			if (rules.size() >= std::max<size_t>(128, 8 * internal::state_bitmap_words(bigger.num_of_states()))) {
+				internal::AdaptiveTargetSet result{bigger.num_of_states()};
+				collect(result, std::true_type{});
+				return result.take();
+			}
+			StateSet result{};
+			collect(result, std::true_type{});
+			return result;
 		}
+		StateSet result{};
+		collect(result, std::false_type{});
 		return result;
 	};
 

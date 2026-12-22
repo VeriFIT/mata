@@ -1347,3 +1347,20 @@ TEST_CASE("mata::nft::intersection() pairs one-sided same-level EPSILON moves") 
 	const Nft cross_result{intersection(cross_level, plain_side)};
 	CHECK(!cross_result.is_in_lang_by_levels({mata::Word{'a'}, mata::Word{'b'}}));
 }
+
+TEST_CASE("mata::nft::intersection() allocates a partial bitmap word at activation") {
+	Nft lhs{Nft::with_levels({2, {0}}, 1, {0}, {0})};
+	lhs.delta.add(0, 0, 0);
+	Nft rhs{Nft::with_levels(2)};
+	const State initial{rhs.add_state_with_level(0)};
+	rhs.initial = {initial};
+	rhs.final = {initial};
+	for (State target{0}; target < 128; ++target) {
+		const State level_one{rhs.add_state_with_level(1)};
+		rhs.delta.add(initial, 0, level_one);
+	}
+
+	const Nft result{intersection(lhs, rhs, nullptr, JumpMode::RepeatSymbol)};
+	CHECK(result.num_of_states() >= 129);
+	CHECK(result.is_in_lang_by_levels({mata::Word{}, mata::Word{}}));
+}

@@ -873,7 +873,7 @@ public:
 		}
 
 		// initialize counters
-		SmartSet s;
+		std::vector<size_t> remove;
 
 		for (auto& b1 : this->partition_)
 		{
@@ -896,6 +896,10 @@ public:
 
 			for (auto& a : b1->inset())
 			{
+				// q has an a-successor in a related block iff its count is nonzero: the others, in the order of
+				//  delta1[a], are the initial remove set.
+				remove.clear();
+
 				for (auto q : delta1[a])
 				{
 					size_t count = 0;
@@ -912,35 +916,19 @@ public:
 					{
 						b1->counter_.set(a, q, count);
 					}
-				}
-
-				s.assign_flat(delta1[a]);
-
-				for (auto& col : row)
-				{
-					auto b2 = this->partition_[col];
-					auto elem = b2->states_;
-
-					do
+					else
 					{
-						for (auto& q : this->lts_.pre(a)[elem->index_])
-						{
-							s.remove(q);
-						}
-
-						elem = elem->next_;
-					} while (elem != b2->states_);
+						remove.push_back(q);
+					}
 				}
 
-				if (s.empty())
+				if (remove.empty())
 				{
 					continue;
 				}
 
-				b1->remove_[a] = new RemoveList(new std::vector<size_t>(s.begin(), s.end()));
+				b1->remove_[a] = new RemoveList(new std::vector<size_t>(remove.begin(), remove.end()));
 				this->queue_.push_back(std::make_pair(b1, a));
-
-				assert(s.size() == b1->remove_[a]->sublist()->size());
 			}
 
 			b1->counter_.init();

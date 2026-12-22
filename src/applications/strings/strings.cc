@@ -6,6 +6,8 @@
 #include "mata/utils/assert.hh"
 
 #include <algorithm>
+#include <bit>
+#include <cstdint>
 #include <iterator>
 #include <limits>
 #include <optional>
@@ -16,6 +18,44 @@
 
 using namespace mata::nfa;
 using namespace mata::applications::strings;
+
+namespace {
+/// Frontier sets with fewer states are kept sorted and duplicate-free on insertion.
+constexpr size_t MIN_GATHERED_TARGETS{32};
+/// Bound of the bitmap (8 KiB).
+constexpr size_t MAX_BITMAP_WORDS{1'024};
+
+/// Insert @p state into the frontier set @p states: in order while it is small, appended with duplicates afterwards.
+void insert_target(std::vector<State>& states, const State state) {
+	if (states.size() >= MIN_GATHERED_TARGETS) {
+		states.push_back(state);
+		return;
+	}
+	const auto it{std::ranges::lower_bound(states, state)};
+	if (it == states.end() || *it != state) { states.insert(it, state); }
+}
+
+/// Sort and deduplicate the frontier set @p states, through the reused bitmap @p words when it is dense.
+void sort_and_deduplicate(std::vector<State>& states, std::vector<uint64_t>& words) {
+	if (states.size() < MIN_GATHERED_TARGETS) { return; }
+	const auto [min_it, max_it]{std::ranges::minmax_element(states)};
+	const size_t first_word{*min_it / 64};
+	const size_t num_of_words{(*max_it / 64) - first_word + 1};
+	if (num_of_words > states.size() || num_of_words > MAX_BITMAP_WORDS) {
+		mata::utils::sort_and_rmdupl(states);
+		return;
+	}
+	words.assign(num_of_words, 0);
+	for (const State state : states) { words[(state / 64) - first_word] |= uint64_t{1} << (state % 64); }
+	states.clear();
+	for (size_t word_idx{0}; word_idx < num_of_words; ++word_idx) {
+		const auto word_base{static_cast<State>((first_word + word_idx) * 64)};
+		for (uint64_t word{words[word_idx]}; word != 0; word &= word - 1) {
+			states.push_back(word_base + static_cast<State>(std::countr_zero(word)));
+		}
+	}
+}
+} // namespace
 
 std::set<mata::Word> mata::applications::strings::get_shortest_words(const Nfa& nfa) {
 	// Map mapping states to a set of the shortest words accepted by the automaton from the mapped state.
@@ -42,17 +82,21 @@ std::set<mata::Word> ShortestWordsMap::get_shortest_words_from(const StateSet& s
 
 	// Keep one expansion per word prefix instead of per accepting path. Following only targets
 	//  one step closer to a final state guarantees that every expanded prefix has a completion.
-	std::unordered_map<Word, StateSet, utils::VectorHash<Symbol>> frontier{{Word{}, sources}};
+	// Large target sets are collected with duplicates and deduplicated once, before the prefix is expanded.
+	using Frontier = std::unordered_map<Word, std::vector<State>, utils::VectorHash<Symbol>>;
+	Frontier frontier{{Word{}, sources.to_vector()}};
+	std::vector<uint64_t> words{};
 	for (State remaining{shortest_length}; remaining > 0; --remaining) {
-		std::unordered_map<Word, StateSet, utils::VectorHash<Symbol>> next_frontier{};
-		for (const auto& [prefix, current_states] : frontier) {
+		Frontier next_frontier{};
+		for (auto& [prefix, current_states] : frontier) {
+			sort_and_deduplicate(current_states, words);
 			for (const State source : current_states) {
 				for (const SymbolPost& post : aut_.delta.state_post(source)) {
 					Word word{prefix};
 					word.push_back(post.symbol);
 					for (const State target : post.targets) {
 						if (distances_[target] != remaining - 1) { continue; }
-						next_frontier[word].insert(target);
+						insert_target(next_frontier[word], target);
 					}
 				}
 			}

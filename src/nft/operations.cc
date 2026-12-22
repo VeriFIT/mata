@@ -3,6 +3,7 @@
  */
 
 #include <algorithm>
+#include <bit>
 #include <deque>
 #include <format>
 #include <iterator>
@@ -105,20 +106,19 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 	const size_t num_of_states = aut.num_of_states();
 
 	// map each state q of aut to the state of the reduced automaton representing the simulation class of q
+	constexpr State no_state{std::numeric_limits<State>::max()};
+	std::vector<State> reduced(num_of_states, no_state);
 	for (State q = 0; q < num_of_states; ++q) {
-		if (const auto q_repr_state{static_cast<State>(quot_proj[q])}; !state_renaming.contains(q_repr_state)) {
-			// we need to map q's class to a new state in reducedAut
+		const State q_repr_state{static_cast<State>(quot_proj[q])};
+		if (reduced[q_repr_state] == no_state) {
 			MATA_ASSERT(aut.levels[q] == aut.levels[q_repr_state]);
-			const State q_class = result.add_state_with_level(aut.levels[q_repr_state]);
-			state_renaming[q_repr_state] = q_class;
-			state_renaming[q] = q_class;
-		} else {
-			state_renaming[q] = state_renaming[q_repr_state];
+			reduced[q_repr_state] = result.add_state_with_level(aut.levels[q_repr_state]);
 		}
+		reduced[q] = reduced[q_repr_state];
 	}
 
 	for (State q = 0; q < num_of_states; ++q) {
-		const State q_class_state = state_renaming.at(q);
+		const State q_class_state = reduced[q];
 
 		if (aut.initial[q]) { // if a symmetric class contains initial state, then the whole class should be initial
 			result.initial.insert(q_class_state);
@@ -131,6 +131,12 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 			StatePost& q_class_post{result.delta.mutable_state_post(q_class_state)};
 			q_class_post.reserve(q_post.size());
 			for (const auto& q_trans : q_post) {
+				if (q_trans.targets.size() == 1) {
+					q_class_post.push_back(
+						SymbolPost{q_trans.symbol, SmallStateSet{reduced[quot_proj[q_trans.targets.front()]]}}
+					);
+					continue;
+				}
 				// Small sets, as the targets they come from: singletons stay inline and the result moves into the post.
 				const SmallStateSet representatives_of_states_to = [&] {
 					SmallStateSet state_set;
@@ -141,17 +147,21 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 				// get the class states of those representatives that are not simulated by another representative in
 				// representatives_of_states_to
 				SmallStateSet representatives_class_states;
-				for (const State s : representatives_of_states_to) {
-					bool is_state_important = true; // if true, we need to keep the transition from q to s
-					for (const State p : representatives_of_states_to) {
-						if (s != p && sim_relation.get(s, p)) { // if p (different from s) simulates s
-							is_state_important = false;
-							// as p simulates s, the transition from q to s is not important to keep, as it is subsumed
-							// in transition from q to p
-							break;
+				if (representatives_of_states_to.size() == 1) {
+					representatives_class_states.insert(reduced[representatives_of_states_to.front()]);
+				} else {
+					for (const State s : representatives_of_states_to) {
+						bool is_state_important = true; // if true, we need to keep the transition from q to s
+						for (const State p : representatives_of_states_to) {
+							if (s != p && sim_relation.get(s, p)) { // if p (different from s) simulates s
+								is_state_important = false;
+								// as p simulates s, the transition from q to s is not important to keep, as it is
+								// subsumed in transition from q to p
+								break;
+							}
 						}
+						if (is_state_important) { representatives_class_states.insert(reduced[s]); }
 					}
-					if (is_state_important) { representatives_class_states.insert(state_renaming.at(s)); }
 				}
 
 				// q_trans.symbol is larger than the symbols added so far, as the state post of q is ordered.
@@ -165,6 +175,9 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 		}
 	}
 
+	state_renaming.clear();
+	state_renaming.reserve(num_of_states);
+	for (State q = 0; q < num_of_states; ++q) { state_renaming.emplace(q, reduced[q]); }
 	return result;
 }
 
@@ -185,6 +198,26 @@ Nft reduce_size_by_simulation(const Nft& aut, StateRenaming& state_renaming) {
  *  and successors are simulation equivalent and numbered by their smallest states, so the quotient by the
  *  simulation of the merged transducer is the quotient of @p aut itself.
  */
+/// Deduplicate mapped targets in class order, clearing the zero-filled @p class_bitmap.
+[[gnu::noinline]] void map_targets_with_class_bitmap(
+	const SymbolPost& symbol_post,
+	const std::vector<State>& class_of,
+	const size_t num_bitmap_words,
+	std::vector<uint64_t>& class_bitmap,
+	std::vector<State>& targets
+) {
+	if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
+	for (const State target : symbol_post.targets) {
+		const State target_class{class_of[target]};
+		class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
+	}
+	for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
+		for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
+			targets.push_back(static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits))));
+		}
+	}
+}
+
 Nft reduce_by_merge_and_simulation(const Nft& aut, StateRenaming& state_renaming) {
 	const size_t num_of_states{aut.num_of_states()};
 	const std::vector<State> class_of{nfa::algorithms::identical_successor_classes(
@@ -195,6 +228,10 @@ Nft reduce_by_merge_and_simulation(const Nft& aut, StateRenaming& state_renaming
 
 	Nft merged{Nft::with_levels(aut.levels.num_of_levels)};
 	std::vector<State> targets;
+	constexpr size_t min_bitmap_targets{32};
+	constexpr size_t max_bitmap_words{1'024};
+	const size_t num_bitmap_words{(num_of_classes + 63) / 64};
+	std::vector<uint64_t> class_bitmap;
 	State num_of_built{0};
 	for (State q{0}; q < num_of_states; ++q) {
 		const State merged_q{class_of[q]};
@@ -208,9 +245,15 @@ Nft reduce_by_merge_and_simulation(const Nft& aut, StateRenaming& state_renaming
 		StatePost& merged_post{merged.delta.mutable_state_post(merged_q)};
 		for (const SymbolPost& symbol_post : aut.delta[q]) {
 			targets.clear();
-			for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
-			std::ranges::sort(targets);
-			targets.erase(std::ranges::unique(targets).begin(), targets.end());
+			// Dense class IDs are deduplicated in a bounded bitmap instead of sorted; sparse posts keep the old path.
+			if (symbol_post.targets.size() >= min_bitmap_targets && num_bitmap_words <= max_bitmap_words &&
+				num_bitmap_words <= symbol_post.targets.size()) {
+				map_targets_with_class_bitmap(symbol_post, class_of, num_bitmap_words, class_bitmap, targets);
+			} else {
+				for (const State target : symbol_post.targets) { targets.push_back(class_of[target]); }
+				std::ranges::sort(targets);
+				targets.erase(std::ranges::unique(targets).begin(), targets.end());
+			}
 			merged_post.push_back(SymbolPost{symbol_post.symbol, std::span<const State>{targets}});
 		}
 	}
@@ -2124,23 +2167,29 @@ Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 	if (nft.initial.empty()) { return result; }
 
 	// Assuming all sets targets are non-empty.
-	std::vector<std::pair<State, StateSet>> worklist{};
+	// A state of the result to expand: its macrostate is entry `set` of `subsets`, or of `mixed_sets` for a mixed one.
+	struct Pending {
+		State state;
+		uint32_t set;
+		bool mixed;
+	};
+	std::vector<Pending> worklist{};
 	// The single-level sets of targets, and the states of the result they are.
 	mata::utils::InternTable<StateSet> subsets{};
 	std::vector<State> states_of{};
+	// The targets on the nearest level of the mixed states, which only their own expansion reads.
+	std::vector<StateSet> mixed_sets{};
 
-	const StateSet sources_init{nft.initial};
+	StateSet sources_init{nft.initial};
 	const State source_init_res{result.add_state()};
 	result.initial.insert(source_init_res);
 
 	if (nft.final.intersects_with(sources_init)) { result.final.insert(source_init_res); }
-	worklist.emplace_back(source_init_res, sources_init);
-
 	if (nft.delta.empty()) { return result; }
 
-	subsets.insert(StateSet{sources_init});
-	states_of.push_back(source_init_res);
 	if (subset_map != nullptr) { (*subset_map)[sources_init] = source_init_res; }
+	worklist.push_back({source_init_res, subsets.insert(std::move(sources_init)).first, false});
+	states_of.push_back(source_init_res);
 
 	using Iterator = StatePost::const_iterator;
 	SynchronizedExistentialSymbolPostIterator synchronized_iterator{};
@@ -2153,13 +2202,18 @@ Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 	//  resolved part, which would inherit the pending jump. `*subset_map` holds only single-level sets.
 	std::map<std::pair<StateSet, Symbol>, State> mixed_map{};
 	while (!worklist.empty()) {
-		auto [source_res, sources] = std::move(worklist.back());
+		const Pending pending{worklist.back()};
+		const State source_res{pending.state};
 		worklist.pop_back();
-		if (sources.empty()) { break; } // This should not happen assuming all sets targets are non-empty.
-
-		// Add moves of `sources` to the synchronized existential iterator.
 		synchronized_iterator.reset();
-		for (const State source_orig : sources) { push_back(synchronized_iterator, nft.delta[source_orig]); }
+		{
+			// Only until the expansion below adds macrostates, which may move it.
+			const StateSet& sources{pending.mixed ? mixed_sets[pending.set] : subsets[pending.set]};
+			if (sources.empty()) { break; } // This should not happen assuming all sets targets are non-empty.
+			// Add moves of `sources` to the synchronized existential iterator.
+			for (const State source_orig : sources) { push_back(synchronized_iterator, nft.delta[source_orig]); }
+		}
+		if (pending.mixed) { mixed_sets[pending.set] = {}; }
 
 		// Add partially processed jumps from `source_res` to the synchronized iterator.
 		// ReSharper disable once CppTooWideScope
@@ -2174,60 +2228,58 @@ Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 			const std::vector<Iterator>& moves = synchronized_iterator.get_current();
 			const Symbol current_symbol{(*moves.begin())->symbol};
 			StateSet targets{synchronized_iterator.unify_targets()};
-			// The created target has the minimal level between all the original targets.
-			const Level next_level{*nft.levels.get_minimal_next_level_of(targets)};
-			const bool is_mixed{next_level != 0 && std::ranges::any_of(targets, [&](const State state) {
-									return nft.levels[state] != next_level;
-								})};
+			// The created target has the minimal level between all the original targets, in the order
+			//  1 < 2 < ... < 0. It is mixed when another target lies on a different level.
+			Level next_level{nft.levels[targets.front()]};
+			bool one_level{true};
+			for (const State state : targets) {
+				const Level level{nft.levels[state]};
+				if (level == next_level) { continue; }
+				one_level = false;
+				if (level != 0 && (next_level == 0 || level < next_level)) { next_level = level; }
+			}
+			const bool is_mixed{next_level != 0 && !one_level};
 
-			State target_res{Limits::max_state};
-			// Targets that need further processing because they were not reached yet at this step.
-			StateSet targets_partial{};
-			StateSet targets_resolved{};
-			bool target_res_exists;
+			State target_res;
 			if (is_mixed) {
-				const auto existing_targets_it{mixed_map.find({targets, current_symbol})};
-				target_res_exists = existing_targets_it != mixed_map.end();
-				if (target_res_exists) {
-					target_res = existing_targets_it->second;
-				} else {
-					for (const State state : targets) {
+				const auto [existing, fresh]{mixed_map.try_emplace(std::pair{std::move(targets), current_symbol})};
+				if (fresh) {
+					// Targets that need further processing because they were not reached yet at this step.
+					StateSet targets_partial{};
+					StateSet targets_resolved{};
+					for (const State state : existing->first.first) {
 						(nft.levels[state] == next_level ? targets_resolved : targets_partial).push_back(state);
 					}
+					existing->second = result.add_state_with_level(next_level);
+					// Some targets were not resolved at this step, so we need to store them for further processing.
+					wip_jumps.emplace(existing->second, StatePost{{current_symbol, targets_partial}});
+					worklist.push_back({existing->second, static_cast<uint32_t>(mixed_sets.size()), true});
+					mixed_sets.push_back(std::move(targets_resolved));
 				}
+				target_res = existing->second;
 			} else {
-				const uint32_t found{subsets.find(targets)};
-				target_res_exists = found != mata::utils::InternTable<StateSet>::no_id;
-				if (target_res_exists) {
-					target_res = states_of[found];
+				// Hashed once: the set is moved in only when it is new.
+				const auto [found, fresh]{subsets.insert(std::move(targets))};
+				if (fresh) {
+					target_res = result.add_state_with_level(next_level);
+					states_of.push_back(target_res);
+					const StateSet& targets_resolved{subsets[found]};
+					if (subset_map != nullptr) { subset_map->insert_or_assign(targets_resolved, target_res); }
+					// `Nft` transition cannot jump beyond level 0, so we stop unwinding the targets_resolved by
+					//   level here.
+					if (next_level == 0 && nft.final.intersects_with(targets_resolved)) {
+						result.final.insert(target_res);
+					}
+					worklist.push_back({target_res, found, false});
 				} else {
-					targets_resolved = std::move(targets);
+					target_res = states_of[found];
 				}
 			}
 
-			// Try to add the transition to the result. If the target state does not exist yet, create it.
-			if (auto [it, inserted]{result.delta.mutable_state_post(source_res).insert(SymbolPost{current_symbol})};
-				inserted) {
-				if (!target_res_exists) {
-					target_res = result.add_state_with_level(next_level);
-					if (is_mixed) {
-						mixed_map.emplace(std::pair{std::move(targets), current_symbol}, target_res);
-						// Some targets were not resolved at this step, so we need to store them for further processing.
-						wip_jumps.emplace(target_res, StatePost{{current_symbol, targets_partial}});
-					} else {
-						subsets.insert(StateSet{targets_resolved});
-						states_of.push_back(target_res);
-						if (subset_map != nullptr) { subset_map->insert_or_assign(targets_resolved, target_res); }
-					}
-					worklist.emplace_back(target_res, targets_resolved);
-					if (next_level == 0) {
-						// `Nft` transition cannot jump beyond level 0, so we stop unwinding the targets_resolved by
-						//   level here.
-						if (nft.final.intersects_with(targets_resolved)) { result.final.insert(target_res); }
-					}
-				}
-				it->push_back(target_res);
-			}
+			// Each state is expanded once, and the synchronized iterator gives each symbol once, in increasing order.
+			StatePost& post{result.delta.mutable_state_post(source_res)};
+			MATA_ASSERT(post.empty() || post.back().symbol < current_symbol);
+			post.emplace_back(current_symbol, target_res);
 		}
 	}
 

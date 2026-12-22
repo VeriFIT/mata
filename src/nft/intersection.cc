@@ -9,6 +9,7 @@
 #include "mata/utils/utils.hh"
 
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -117,6 +118,21 @@ static Nft product_impl(
 	//  grows only with the targets actually appended, and each post receives an exact-size copy. Reserving |T1|*|T2|
 	//  per post instead would keep that capacity in the product even when the jump modes skip or merge most pairs.
 	std::vector<State> product_targets{};
+	// Posts with a long pending-target prefix use at most 8 KiB to suppress duplicates before sorting: waiting in
+	//  one operand is what makes different target pairs collapse to one pending product state. Others keep sort/dedup.
+	constexpr State bitmap_state_limit{1U << 16U};
+	constexpr size_t bitmap_min_targets{128};
+	std::vector<std::uint64_t> product_target_bitmap{};
+	auto finalize_product_targets = [&] {
+		// Most posts have at most one target: skip the call that would find them sorted and unique.
+		if (product_targets.size() > 1) { utils::sort_and_rmdupl(product_targets); }
+		if (product_target_bitmap.empty()) { return; }
+		for (const State target : product_targets) {
+			if (target < bitmap_state_limit && target / 64 < product_target_bitmap.size()) {
+				product_target_bitmap[target / 64] &= ~(std::uint64_t{1} << (target % 64));
+			}
+		}
+	};
 	// A pending product state has a continuation label in addition to its operand pair. Keep it separate
 	// from product_storage, which maps each pair to only its plain state.
 	std::unordered_map<State, std::pair<std::pair<State, State>, Symbol>> pending_storage{};
@@ -173,10 +189,35 @@ static Nft product_impl(
 
 			if (final_condition(lhs_target, rhs_target)) { product.final.insert(product_target); }
 		}
-		// The caller sorts @c product_targets once the symbol post is complete: inserting the targets in a
-		//  sorted order here would shift O(|targets|) elements per target, since the ids do not arrive in an
-		//  increasing order.
+		if (!product_target_bitmap.empty() && product_target < bitmap_state_limit) {
+			const size_t word_index{product_target / 64};
+			if (word_index >= product_target_bitmap.size()) {
+				const size_t max_words{bitmap_state_limit / 64};
+				product_target_bitmap.resize(
+					std::min(max_words, std::max(word_index + 1, 2 * product_target_bitmap.size()))
+				);
+			}
+			const std::uint64_t mask{std::uint64_t{1} << (product_target % 64)};
+			if ((product_target_bitmap[word_index] & mask) != 0) { return; }
+			product_target_bitmap[word_index] |= mask;
+		}
+		// The caller finalizes @c product_targets once the symbol post is complete: inserting targets in sorted
+		//  order here would shift O(|targets|) elements per target, since ids do not arrive in increasing order.
 		product_targets.push_back(product_target);
+		if (pending_symbol.has_value() && product_targets.size() == bitmap_min_targets &&
+			product_target_bitmap.empty()) {
+			utils::sort_and_rmdupl(product_targets);
+			const size_t bounded_states{
+				std::min<size_t>(bitmap_state_limit, std::max<size_t>(product.num_of_states(), 64))
+			};
+			const size_t bitmap_words{(bounded_states + 63) / 64};
+			product_target_bitmap.resize(bitmap_words, 0);
+			for (const State target : product_targets) {
+				if (target < bitmap_state_limit) {
+					product_target_bitmap[target / 64] |= std::uint64_t{1} << (target % 64);
+				}
+			}
+		}
 	};
 
 	// If DONT_CARE is not present in the given dont_care_state_post, no action is taken.
@@ -273,7 +314,7 @@ static Nft product_impl(
 			}
 			// Unlike in the NFA product, a side can wait in its source state, so two combinations of targets can give
 			//  the same product state within one symbol post: deduplicate, do not only sort.
-			utils::sort_and_rmdupl(product_targets);
+			finalize_product_targets();
 			if (product_targets.empty()) { continue; }
 			StatePost& product_state_post{product.delta.mutable_state_post(product_source)};
 			const Symbol symbol{specific_symbol_post.symbol};
@@ -414,7 +455,7 @@ static Nft product_impl(
 				}
 				// Unlike in the NFA product, a side can wait in its source state, so two combinations of targets can
 				//  give the same product state within one symbol post: deduplicate, do not only sort.
-				utils::sort_and_rmdupl(product_targets);
+				finalize_product_targets();
 				++lhs_symbol_post;
 				++rhs_symbol_post;
 				if (product_targets.empty()) { continue; }
@@ -450,7 +491,7 @@ static Nft product_impl(
 							create_product_state_and_symbol_post(staying_state, moving_target);
 						}
 					}
-					utils::sort_and_rmdupl(product_targets);
+					finalize_product_targets();
 					if (product_targets.empty()) { continue; }
 					// The two-sided merge above may already have created the EPSILON post: merge into it
 					//  instead of appending a duplicate post, which would hide targets from the lookups.
@@ -496,7 +537,7 @@ static Nft product_impl(
 						create_product_state_and_symbol_post(waiting_source, target, new_pending);
 					}
 				}
-				utils::sort_and_rmdupl(product_targets);
+				finalize_product_targets();
 				if (product_targets.empty()) { continue; }
 				const Symbol emitted{symbol == DONT_CARE ? padding : symbol};
 				StatePost& post{product.delta.mutable_state_post(product_source)};

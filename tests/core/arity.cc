@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <numeric>
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
@@ -68,6 +69,19 @@ template <typename D> std::vector<State> all_targets(const D& delta) {
 		posts::visit_targets(delta.state_post(source), [&targets](const State target) { targets.push_back(target); });
 	}
 	return targets;
+}
+
+// The epsilon closure of @p states over epsilons stored in the output buffer itself. With 64-bit states the buffer
+//  cannot hold keys, so the call falls back to a separate list of the same values.
+template <typename D>
+std::vector<State>
+	closure_over_epsilons_in_output(const D& delta, const std::vector<State>& states, PostWorkspace& workspace) {
+	if constexpr (std::is_same_v<typename D::State, typename D::template Key<0>>) {
+		return delta.epsilon_closure(states, workspace.gathered, workspace);
+	} else {
+		const std::vector<typename D::template Key<0>> epsilons(workspace.gathered.begin(), workspace.gathered.end());
+		return delta.epsilon_closure(states, epsilons, workspace);
+	}
 }
 
 } // anonymous namespace.
@@ -550,6 +564,52 @@ TEST_CASE("mata::posts::PostEntry - structured bindings at arity 1") {
 	}
 }
 
+TEST_CASE("mata::posts::DeltaBase::epsilon_closure - generic arities across the dense switch") {
+	const auto make_chain{[](auto& delta) {
+		for (State state{0}; state < 9'000; ++state) {
+			if constexpr (std::remove_cvref_t<decltype(delta)>::key_arity == 1) {
+				delta.add(state, EPSILON, state + 1);
+			} else if constexpr (std::remove_cvref_t<decltype(delta)>::key_arity == 2) {
+				delta.add(state, EPSILON, 71, StateSet{state + 1});
+			} else {
+				delta.add(state, EPSILON, 71, 72, StateSet{state + 1});
+			}
+		}
+	}};
+	const auto check{[](auto& delta) {
+		PostWorkspace workspace{};
+		std::vector<State> expected(9'001);
+		std::iota(expected.begin(), expected.end(), 0);
+		CHECK(delta.epsilon_closure({0}, {}, workspace) == expected);
+		CHECK(delta.epsilon_closure({0}, {EPSILON - 1}, workspace) == std::vector<State>{0});
+		CHECK(delta.epsilon_closure({0}, {EPSILON, EPSILON - 1, EPSILON}, workspace) == expected);
+	}};
+
+	SECTION("one key") {
+		D1 delta{};
+		make_chain(delta);
+		check(delta);
+	}
+
+	SECTION("two keys, multiple epsilons, and a late out-of-domain target") {
+		D2 delta{};
+		make_chain(delta);
+		delta.add(0, EPSILON - 1, 71, StateSet{8'999});
+		delta.mutable_state_post(8'999).find(EPSILON)->nested().find(71)->insert(100'000);
+		PostWorkspace workspace{};
+		std::vector<State> expected(9'001);
+		std::iota(expected.begin(), expected.end(), 0);
+		expected.push_back(100'000);
+		CHECK(delta.epsilon_closure({0}, {EPSILON, EPSILON - 1, EPSILON}, workspace) == expected);
+	}
+
+	SECTION("three keys") {
+		D3 delta{};
+		make_chain(delta);
+		check(delta);
+	}
+}
+
 TEST_CASE("mata::posts::DeltaBase::epsilon_closure / gather_post - generic in the arity") {
 	PostWorkspace workspace{};
 
@@ -669,5 +729,16 @@ TEST_CASE("mata::posts::DeltaBase::epsilon_closure / gather_post - generic in th
 		workspace.gathered = {0};
 		CHECK(delta.epsilon_closure(workspace.gathered, {}, workspace) == std::vector<State>{0, 1, 2});
 		CHECK(delta.epsilon_closure(workspace.gathered, {}, workspace) == std::vector<State>{0, 1, 2});
+	}
+
+	SECTION("epsilon_closure with the epsilon list aliased to the output buffer") {
+		// The closure grows past the initial epsilon list's capacity. The epsilon list must survive reallocation.
+		D2 delta{};
+		for (State state{0}; state < 32; ++state) { delta.add(state, EPSILON, 1, StateSet{state + 1}); }
+		const std::vector<State> states{0};
+		workspace.gathered.assign(8, EPSILON);
+		std::vector<State> expected(33);
+		std::iota(expected.begin(), expected.end(), 0);
+		CHECK(closure_over_epsilons_in_output(delta, states, workspace) == expected);
 	}
 }

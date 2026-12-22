@@ -9,13 +9,13 @@
 #include <span>
 #include <stdexcept>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "chain-internal.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nft/chain.hh"
+#include "mata/utils/detail/flat-table.hh"
 #include "mata/utils/utils.hh"
 #include "nft-internal.hh"
 
@@ -195,34 +195,135 @@ template <bool Image> class Product {
  * A move starts with a pair arc of one operand that reads nothing from its left neighbour (any input for the first
  *  operand, EPSILON for the others). Each non-EPSILON output is then read by a pair arc of the next operand, until an
  *  output is EPSILON or leaves the last operand.
+ *
+ * With @p Filtered, an operand may have useless states: the search skips them, so it takes exactly the arcs of the
+ *  trimmed operands, without building them. Otherwise every operand is trim and no arc is tested.
  */
-class LazyEmptiness {
+template <bool Filtered> class LazyEmptiness {
 	static constexpr size_t search_cap{10'000};
 	/// Pair arcs taken in all: one move propagates through every operand, so a few tuples can already branch into
 	///  exponentially many combinations (bakery and take-away sequences of autosat-liveness and lstar-psynth-games).
 	static constexpr size_t step_cap{4'000'000};
+	static constexpr size_t bitmap_cap{64 * 1'024 * 8};
+	/// Searches that end within this many tuples compare them directly instead of indexing them.
+	static constexpr size_t linear_tuples{8};
 	size_t steps_{0};
-	std::vector<Nft> chain_{};
+	std::vector<const Nft*> chain_{};
+	/// The useful states of each operand, only with @p Filtered.
+	std::vector<BoolVector> useful_{};
 	size_t length_;
 	/// The tuples found so far, @c length_ states each, numbered by their order.
 	std::vector<State> tuples_{};
+	struct TupleEntry {
+		const LazyEmptiness* owner;
+		size_t offset;
+
+		TupleEntry(const std::span<const State> states, LazyEmptiness& search)
+			: owner{&search},
+			  offset{search.tuples_.size()} {
+			search.tuples_.insert(search.tuples_.end(), states.begin(), states.end());
+		}
+	};
+	struct TupleKey {
+		std::span<const State> operator()(const TupleEntry& entry) const {
+			return std::span{entry.owner->tuples_}.subspan(entry.offset, entry.owner->length_);
+		}
+	};
 	struct TupleHash {
-		const LazyEmptiness* self;
-		size_t operator()(const size_t tuple) const {
+		size_t operator()(const std::span<const State> states) const {
 			size_t hash{0};
-			for (const State state : self->tuple(tuple)) { hash = utils::hash_combine(hash, state); }
+			for (const State state : states) { hash = utils::hash_combine(hash, state); }
 			return hash;
 		}
 	};
 	struct TupleEqual {
-		const LazyEmptiness* self;
-		bool operator()(const size_t lhs, const size_t rhs) const {
-			return std::ranges::equal(self->tuple(lhs), self->tuple(rhs));
+		bool operator()(const std::span<const State> lhs, const std::span<const State> rhs) const {
+			return std::ranges::equal(lhs, rhs);
 		}
 	};
-	std::unordered_set<size_t, TupleHash, TupleEqual> ids_{0, TupleHash{this}, TupleEqual{this}};
+	utils::detail::FlatTable<TupleEntry, TupleKey, TupleHash, uint32_t, TupleEqual> ids_{};
 	std::vector<size_t> work_{};
 	std::vector<State> current_{};
+	std::vector<size_t> radices_{};
+	/// The number of each useful state among the useful states of its operand, as trimming renames them, only for
+	///  the operands with useless states.
+	std::vector<std::vector<State>> ranks_{};
+	/// Tuples the bitmap can index, or 0 when it cannot index them all.
+	size_t bitmap_domain_{0};
+	std::vector<bool> visited_{};
+
+	/// @p num_of_useful holds the number of states of each operand once trimmed.
+	void initialize_bitmap(const std::span<const size_t> num_of_useful) {
+		size_t domain{1};
+		for (const size_t states : num_of_useful) {
+			if (states == 0 || domain > bitmap_cap / states) { return; }
+			domain *= states;
+		}
+		if (domain < 64) { return; }
+		radices_.assign(num_of_useful.begin(), num_of_useful.end());
+		if constexpr (Filtered) {
+			ranks_.resize(length_);
+			for (size_t index{0}; index < length_; ++index) {
+				const BoolVector& useful{useful_[index]};
+				if (num_of_useful[index] == useful.size()) { continue; }
+				std::vector<State>& ranks{ranks_[index]};
+				ranks.resize(useful.size());
+				for (State state{0}, rank{0}; state < useful.size(); ++state) {
+					ranks[state] = rank;
+					rank += useful[state] != 0;
+				}
+			}
+		}
+		bitmap_domain_ = domain;
+	}
+
+	size_t compact_key(const std::span<const State> states) const {
+		size_t key{0};
+		for (size_t i{0}; i < length_; ++i) {
+			if constexpr (Filtered) {
+				key = key * radices_[i] + (ranks_[i].empty() ? states[i] : ranks_[i][states[i]]);
+			} else {
+				key = key * radices_[i] + states[i];
+			}
+		}
+		return key;
+	}
+
+	bool is_useful(const size_t index, const State state) const {
+		if constexpr (Filtered) {
+			return useful_[index][state] != 0;
+		} else {
+			return true;
+		}
+	}
+
+	/// Zero the bitmap only once it costs at most 64 B per tuple found: most searches end after a few tuples.
+	bool bitmap_pays_off(const size_t num_of_tuples) const {
+		return bitmap_domain_ != 0 && 512 * num_of_tuples >= bitmap_domain_;
+	}
+
+	[[gnu::noinline]] void switch_to_bitmap() {
+		visited_.resize(bitmap_domain_);
+		for (size_t number{0}, found{tuples_.size() / length_}; number < found; ++number) {
+			visited_[compact_key(tuple(number))] = true;
+		}
+		ids_ = {};
+	}
+
+	/// Index the tuples found by the linear search; re-adding them in order keeps their numbers.
+	[[gnu::noinline]] void switch_to_table() {
+		const std::vector<State> found{std::exchange(tuples_, {})};
+		for (size_t offset{0}; offset < found.size(); offset += length_) {
+			ids_.insert(std::span<const State>{found}.subspan(offset, length_), *this);
+		}
+	}
+
+	bool claim_compact_tuple() {
+		const size_t key{compact_key(current_)};
+		if (visited_[key]) { return false; }
+		visited_[key] = true;
+		return true;
+	}
 
 	std::span<const State> tuple(const size_t number) const {
 		return std::span{tuples_}.subspan(number * length_, length_);
@@ -230,40 +331,60 @@ class LazyEmptiness {
 
 	/// Record @c current_; whether every component is final.
 	bool visit() {
-		const size_t number{tuples_.size() / length_};
-		tuples_.insert(tuples_.end(), current_.begin(), current_.end());
-		if (!ids_.insert(number).second) {
-			tuples_.resize(tuples_.size() - length_);
-			return false;
+		size_t number;
+		if (!visited_.empty()) {
+			if (!claim_compact_tuple()) { return false; }
+			number = tuples_.size() / length_;
+			tuples_.insert(tuples_.end(), current_.begin(), current_.end());
+		} else if (ids_.size() != 0) {
+			const auto [id, fresh]{ids_.insert(std::span<const State>{current_}, *this)};
+			if (!fresh) { return false; }
+			number = id;
+			if (bitmap_pays_off(ids_.size())) { switch_to_bitmap(); }
+		} else {
+			number = tuples_.size() / length_;
+			for (size_t found{0}; found < number; ++found) {
+				if (std::ranges::equal(tuple(found), current_)) { return false; }
+			}
+			tuples_.insert(tuples_.end(), current_.begin(), current_.end());
+			if (number + 1 == linear_tuples) {
+				if (bitmap_pays_off(linear_tuples)) {
+					switch_to_bitmap();
+				} else {
+					switch_to_table();
+				}
+			}
 		}
 		work_.push_back(number);
 		bool accepting{true};
 		for (size_t index{0}; index < length_ && accepting; ++index) {
-			accepting = chain_[index].final.contains(current_[index]);
+			accepting = chain_[index]->final.contains(current_[index]);
 		}
 		if (accepting) { return true; }
 		// A large product of a dead chain can have few useful states; a Kleenex sequence or an autosat-liveness
 		//  operand exhausts the search, and one move can already find many tuples. Do not duplicate that search: let
 		//  the pairwise fold finish it.
-		if (ids_.size() > search_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+		if (number >= search_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 		return false;
 	}
 
 	/// Let operand @p index read @p symbol, written by its left neighbour, and pass its output on.
 	bool pass(const size_t index, const Symbol symbol) {
 		if (index == length_ || symbol == EPSILON) { return visit(); }
-		const StatePost& post{chain_[index].delta[current_[index]]};
+		const StatePost& post{chain_[index]->delta[current_[index]]};
 		const auto found{post.find(symbol)};
 		return found != post.end() && take(index, *found);
 	}
 
 	/// Take the pair arcs of operand @p index whose input is @p edge, each passing its output on.
 	bool take(const size_t index, const SymbolPost& edge) {
-		const Nft& operand{chain_[index]};
+		const Nft& operand{*chain_[index]};
 		const State source{current_[index]};
 		for (const State mid : edge.targets) {
+			if (!is_useful(index, mid)) { continue; }
 			for (const SymbolPost& output : operand.delta[mid]) {
 				for (const State target : output.targets) {
+					if (!is_useful(index, target)) { continue; }
 					if (++steps_ > step_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 					current_[index] = target;
 					if (pass(index + 1, output.symbol)) { return true; }
@@ -277,11 +398,11 @@ class LazyEmptiness {
 	bool expand(const size_t number) {
 		const std::span<const State> source{tuple(number)};
 		current_.assign(source.begin(), source.end());
-		for (const SymbolPost& edge : chain_[0].delta[current_[0]]) {
+		for (const SymbolPost& edge : chain_[0]->delta[current_[0]]) {
 			if (take(0, edge)) { return true; }
 		}
 		for (size_t index{1}; index < length_; ++index) {
-			const StatePost& post{chain_[index].delta[current_[index]]};
+			const StatePost& post{chain_[index]->delta[current_[index]]};
 			if (has_epsilon(post) && take(index, post.back())) { return true; }
 		}
 		return false;
@@ -290,7 +411,8 @@ class LazyEmptiness {
 	/// Visit every combination of initial states, varying the components from @p index on.
 	bool visit_initial(const size_t index) {
 		if (index == length_) { return visit(); }
-		for (const State state : chain_[index].initial) {
+		for (const State state : chain_[index]->initial) {
+			if (!is_useful(index, state)) { continue; }
 			if (++steps_ > step_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 			current_[index] = state;
 			if (visit_initial(index + 1)) { return true; }
@@ -299,9 +421,18 @@ class LazyEmptiness {
 	}
 
   public:
-	explicit LazyEmptiness(const std::span<const Nft> chain) : length_{chain.size()}, current_(chain.size()) {
+	/// @p useful holds the useful states of each operand, and @p num_of_useful their number.
+	LazyEmptiness(
+		const std::span<const Nft> chain,
+		[[maybe_unused]] std::vector<BoolVector> useful,
+		const std::span<const size_t> num_of_useful
+	)
+		: length_{chain.size()},
+		  current_(chain.size()) {
 		chain_.reserve(length_);
-		for (const Nft& nft : chain) { chain_.push_back(Nft{nft}.trim()); }
+		for (const Nft& nft : chain) { chain_.push_back(&nft); }
+		if constexpr (Filtered) { useful_ = std::move(useful); }
+		initialize_bitmap(num_of_useful);
 	}
 	LazyEmptiness(const LazyEmptiness&) = delete;
 	LazyEmptiness& operator=(const LazyEmptiness&) = delete;
@@ -316,6 +447,23 @@ class LazyEmptiness {
 		return true;
 	}
 };
+
+/// Emptiness of the composition of @p chain by @c LazyEmptiness: a chain of trim operands tests no arc.
+bool is_lazy_chain_empty(const std::span<const Nft> chain) {
+	std::vector<BoolVector> useful{};
+	useful.reserve(chain.size());
+	std::vector<size_t> num_of_useful{};
+	num_of_useful.reserve(chain.size());
+	bool trim{true};
+	for (const Nft& nft : chain) {
+		const BoolVector& states{useful.emplace_back(nft.get_useful_states())};
+		const auto count{std::ranges::count_if(states, [](const uint8_t is_useful) { return is_useful != 0; })};
+		num_of_useful.push_back(static_cast<size_t>(count));
+		trim = trim && num_of_useful.back() == states.size();
+	}
+	if (trim) { return LazyEmptiness<false>{chain, std::move(useful), num_of_useful}.is_empty(); }
+	return LazyEmptiness<true>{chain, std::move(useful), num_of_useful}.is_empty();
+}
 
 // Iterated binary composition loses the alphabets as soon as one operand has none.
 bool has_alphabets(const std::span<const Nft> chain) {
@@ -390,7 +538,7 @@ bool is_compose_chain_lang_empty(const std::span<const Nft> chain) {
 	std::vector<Nft> unwound{};
 	const std::span<const Nft> operands{validate_chain(chain, unwound)};
 	try {
-		return LazyEmptiness{operands}.is_empty();
+		return is_lazy_chain_empty(operands);
 	} catch (const std::runtime_error&) { return compose_chain(operands).is_lang_empty(); }
 }
 

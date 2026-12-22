@@ -3,8 +3,11 @@
  */
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <map>
+#include <memory>
 #include <vector>
 
 #include "mata/nfa/nfa.hh"
@@ -73,12 +76,21 @@ mata::nfa::Nfa mata::nfa::collapse_by_predicates(
 			if (num_predicate_states > std::numeric_limits<size_t>::max() / dfa.num_of_states()) {
 				throw std::overflow_error(std::string(__func__) + ": product state index overflow");
 			}
-			std::vector<bool> visited(dfa.num_of_states() * num_predicate_states, false);
+			const size_t num_pairs{dfa.num_of_states() * num_predicate_states};
+			constexpr size_t word_bits{std::numeric_limits<uint64_t>::digits};
+			const size_t num_words{(num_pairs / word_bits) + (num_pairs % word_bits != 0)};
+			// calloc() can defer zeroing the pages until the traversal actually uses them.
+			const std::unique_ptr<uint64_t[], decltype(&std::free)> visited{
+				static_cast<uint64_t*>(std::calloc(num_words, sizeof(uint64_t))), &std::free
+			};
+			if (visited == nullptr) { throw std::bad_alloc{}; }
 			std::vector<size_t> worklist{};
 			const auto discover{[&](const State subject, const State predicate_state) {
 				const size_t pair{static_cast<size_t>(subject) * num_predicate_states + predicate_state};
-				if (visited[pair]) { return; }
-				visited[pair] = true;
+				uint64_t& word{visited[pair / word_bits]};
+				const uint64_t bit{uint64_t{1} << (pair % word_bits)};
+				if ((word & bit) != 0) { return; }
+				word |= bit;
 				worklist.push_back(pair);
 				if (all_predicate_states || oriented_predicate.initial.contains(predicate_state)) {
 					fingerprints[subject].push_back(predicate_state_offset + predicate_state);

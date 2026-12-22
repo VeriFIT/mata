@@ -1680,6 +1680,42 @@ TEST_CASE("mata::nft::is_universal() over long jumps") {
 	}
 }
 
+TEST_CASE("mata::nft::is_universal() bounds level indexes and queued history") {
+	const EnumAlphabet alphabet{'a'};
+	const ParameterMap params{{"algorithm", "antichains"}};
+
+	SECTION("only reached levels allocate antichains") {
+		Nft aut{Nft::with_levels(100'000, 1, {0}, {0})};
+		aut.delta.add(0, 'a', 0);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+
+	SECTION("completed suffixes leave the pending index") {
+		constexpr State last{63};
+		Nft aut{Nft::with_levels(1, last + 1)};
+		for (State state{0}; state <= last; ++state) {
+			aut.initial.insert(state);
+			aut.final.insert(state);
+			if (state < last) { aut.delta.add(state, 'a', state + 1); }
+		}
+		aut.delta.add(last, 'a', last);
+		aut.delta.add(last, DONT_CARE, last);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+
+	SECTION("non-jump completed suffixes leave the worklist") {
+		constexpr State last{63};
+		Nft aut{Nft::with_levels(1, last + 1)};
+		for (State state{0}; state <= last; ++state) {
+			aut.initial.insert(state);
+			aut.final.insert(state);
+			if (state < last) { aut.delta.add(state, 'a', state + 1); }
+		}
+		aut.delta.add(last, 'a', last);
+		CHECK(aut.is_universal(alphabet, params));
+	}
+}
+
 TEST_CASE("mata::nft::is_included()") { // {{{
 	Nft smaller(10);
 	Nft bigger(16);
@@ -3162,6 +3198,22 @@ TEST_CASE("mata::nft::Nft::is_complete() with DONT_CARE") {
 	}
 }
 
+TEST_CASE("mata::nft::Nft::is_complete() with states beyond the delta size") {
+	const OrdVector<Symbol> alphabet{'a'};
+	Nft aut{Nft::with_levels(1, 1, {0})};
+
+	SECTION("transition target") {
+		aut.delta.add(0, 'a', 0);
+		aut.delta.mutable_state_post(0).find('a')->targets.insert(1);
+		CHECK_FALSE(aut.is_complete(alphabet));
+	}
+
+	SECTION("initial state") {
+		aut.initial = {1};
+		CHECK_FALSE(aut.is_complete(alphabet));
+	}
+}
+
 TEST_CASE("mata::nft::Nft::is_in_lang[_prefix][_by_levels]()") {
 	Nft nft{Nft::with_levels(3)};
 	auto alphabet = std::make_shared<EnumAlphabet>(EnumAlphabet{'a', 'b', 'c', 'd', 'e'});
@@ -3677,6 +3729,42 @@ TEST_CASE("mata::nft::reduce_size_by_simulation()") {
 		CHECK(reduced.levels[state_renaming.at(1)] == 1);
 		CHECK(reduced.levels[state_renaming.at(2)] == 0);
 		CHECK(are_equivalent(nft, reduced));
+	}
+
+	SECTION("mapped targets deduplicate exactly at the bitmap boundaries") {
+		for (const State padding : {State{0}, State{60}, State{61}, State{64}, State{65}, State{2'100}}) {
+			CAPTURE(padding);
+			for (const State fanout : {State{31}, State{32}, State{33}, State{64}, State{65}, State{128}}) {
+				CAPTURE(fanout);
+				Nft nft{Nft::with_levels(1, padding + fanout + 1)};
+				for (State q{0}; q < padding; ++q) {
+					nft.final.insert(q);
+					nft.delta.add(q, 2'000 + q, q);
+				}
+				for (State q{static_cast<State>(padding)}; q < padding + fanout; ++q) { nft.final.insert(q); }
+				nft.initial.insert(padding + fanout);
+				for (State q{static_cast<State>(padding)}; q < padding + fanout; ++q) {
+					nft.delta.add(padding + fanout, 1, q);
+				}
+
+				const Nft reduced{reduce(nft, &state_renaming)};
+				Nft expected{Nft::with_levels(Levels{1, std::vector<Level>(padding + 2, 0)}, padding + 2)};
+				for (State q{0}; q < padding; ++q) {
+					expected.final.insert(q);
+					expected.delta.add(q, 2'000 + q, q);
+				}
+				expected.initial.insert(padding + 1);
+				expected.final.insert(padding);
+				expected.delta.add(padding + 1, 1, padding);
+
+				CHECK(reduced.is_identical(expected));
+				for (State q{0}; q < padding; ++q) { CHECK(state_renaming.at(q) == q); }
+				for (State q{static_cast<State>(padding)}; q < padding + fanout; ++q) {
+					CHECK(state_renaming.at(q) == padding);
+				}
+				CHECK(state_renaming.at(padding + fanout) == padding + 1);
+			}
+		}
 	}
 
 	// The marker self-loops that encoded "final" and "level" were derived from the largest used symbol

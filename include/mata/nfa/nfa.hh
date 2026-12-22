@@ -833,9 +833,7 @@ class Nfa : public Automaton {
 	 *
 	 * @return True if the word (or its prefix) is in the language of the automaton, false otherwise.
 	 */
-	bool is_in_lang(const Word& word, const bool use_epsilon = false, const bool match_prefix = false) const {
-		return is_in_lang(Run{.word = word, .path = {}}, use_epsilon, match_prefix);
-	}
+	bool is_in_lang(const Word& word, bool use_epsilon = false, bool match_prefix = false) const;
 
 	/**
 	 * @brief Read a word and return the set of states the automaton ends up in.
@@ -908,7 +906,7 @@ class Nfa : public Automaton {
 	 * @return True if the prefix of the word is in the language of the automaton, false otherwise.
 	 */
 	bool is_in_lang_prefix(const Word& word, const bool use_epsilon = false) const {
-		return is_in_lang_prefix(Run{.word = word, .path = {}}, use_epsilon);
+		return is_in_lang(word, use_epsilon, true);
 	}
 
 	std::pair<Run, bool> get_word_for_path(const Run& run) const;

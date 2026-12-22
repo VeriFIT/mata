@@ -172,6 +172,26 @@ TEST_CASE("mata::ta::is_included unions nondeterministic bigger post-images") {
 	check_counterexample(smaller, bigger, counterexample);
 }
 
+TEST_CASE("mata::ta::is_included keeps dense post-image states across machine words") {
+	constexpr State states{70};
+	Ta smaller{};
+	const State small_leaf{smaller.add_state()};
+	const State small_root{smaller.add_state()};
+	smaller.final.insert(small_root);
+	smaller.add_transition(0, small_leaf);
+	smaller.add_transition(1, {small_leaf, small_leaf}, small_root);
+
+	Ta bigger{states};
+	bigger.final.insert(states - 1);
+	for (State state{0}; state < states; ++state) { bigger.add_transition(0, state); }
+	for (State left{0}; left < states; ++left) {
+		for (State right{0}; right < states; ++right) {
+			for (State copy{0}; copy < 2; ++copy) { bigger.add_transition(1, {left, right}, (right + copy) % states); }
+		}
+	}
+	CHECK(is_included(smaller, bigger));
+}
+
 TEST_CASE("mata::ta::is_included treats missing larger rules as an empty post-image") {
 	Ta smaller{};
 	const State leaf{smaller.add_state()};
@@ -303,6 +323,36 @@ TEST_CASE("mata::ta::is_included instantiates every tuple over repeated child st
 	}
 }
 
+TEST_CASE("mata::ta::is_included matches complete child tuples in large rule buckets") {
+	constexpr State leaves{12};
+	constexpr Symbol f{leaves};
+	constexpr State good{leaves};
+	constexpr State bad{leaves + 1};
+	Ta smaller{2};
+	Ta bigger{leaves + 2};
+	smaller.final.insert(1);
+	bigger.final.insert(good);
+	for (State i{0}; i < leaves; ++i) {
+		smaller.add_transition(i, 0);
+		bigger.add_transition(i, i);
+	}
+	smaller.add_transition(f, {0, 0}, 1);
+	for (State left{0}; left < leaves; ++left) {
+		for (State right{0}; right < leaves; ++right) {
+			if (left != 8 || right != 3) { bigger.add_transition(f, {left, right}, good); }
+			bigger.add_transition(f, {left, right}, bad);
+		}
+	}
+
+	Tree counterexample{99};
+	REQUIRE_FALSE(is_included(smaller, bigger, &counterexample));
+	CHECK(counterexample == Tree{f, {Tree{8}, Tree{3}}});
+	check_counterexample(smaller, bigger, counterexample);
+
+	bigger.add_transition(f, {8, 3}, good);
+	CHECK(is_included(smaller, bigger));
+}
+
 TEST_CASE("mata::ta::is_included replaces a node dominated after its expansion") {
 	constexpr Symbol a{0};
 	constexpr Symbol g{1};
@@ -404,5 +454,26 @@ TEST_CASE("mata::ta::is_included prunes a selected child before expanding the tu
 	bigger.add_transition(a, p1);
 	bigger.add_transition(b, p2);
 
+	CHECK(is_included(smaller, bigger));
+}
+
+TEST_CASE("mata::ta::is_included releases bitmap membership of pruned suffixes") {
+	constexpr State last{511};
+	Ta smaller{last + 1};
+	for (State state{0}; state <= last; ++state) {
+		if (state == 0) {
+			smaller.add_transition(0, state);
+		} else {
+			smaller.add_transition(1, {state - 1}, state);
+		}
+	}
+	smaller.final.insert(last);
+
+	Ta bigger{last + 1};
+	for (State state{0}; state <= last; ++state) {
+		bigger.add_transition(0, state);
+		bigger.add_transition(1, {state}, state == last ? last : state + 1);
+	}
+	bigger.final.insert(last);
 	CHECK(is_included(smaller, bigger));
 }

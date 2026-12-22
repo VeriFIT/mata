@@ -163,16 +163,26 @@ void seg_nfa::Segmentation::compute_epsilon_depths() {
 		worklist.queue.pop_front();
 		process_state_depth_pair(state_depth_pair, worklist);
 	}
+}
 
-	// Materialize the public map once, keeping the last-write-wins value of each target.
-	for (State state{0}; state < last_eps_count_index_.size(); ++state) {
-		const size_t eps_index{last_eps_count_index_[state]};
-		if (eps_index == no_eps_count) { continue; }
-		VisitedEpsilonsCounterMap eps_map{};
-		rank = 0;
-		for (const Symbol epsilon : epsilons_) { eps_map.emplace(epsilon, epsilon_counts_[eps_index][rank++]); }
-		visited_eps_[state] = std::move(eps_map);
-	}
+const seg_nfa::VisitedEpsMap& seg_nfa::Segmentation::get_visited_eps() const {
+	return visited_eps_.get([this](VisitedEpsMap& result) {
+		for (State state{0}; state < last_eps_count_index_.size(); ++state) {
+			const size_t eps_index{last_eps_count_index_[state]};
+			if (eps_index == no_eps_count) { continue; }
+			VisitedEpsilonsCounterMap counts{};
+			size_t rank{0};
+			for (const Symbol epsilon : epsilons_) { counts.emplace(epsilon, epsilon_counts_[eps_index][rank++]); }
+			result.try_emplace(state, std::move(counts));
+		}
+	});
+}
+
+seg_nfa::VisitedEpsilonsCounterVector seg_nfa::Segmentation::visited_eps_vector(const State state) const {
+	const size_t index{last_eps_count_index_[state]};
+	if (index == no_eps_count) { return {}; }
+	const auto& counts{epsilon_counts_[index]};
+	return VisitedEpsilonsCounterVector{counts.rbegin(), counts.rend()};
 }
 
 std::span<const Transition> seg_nfa::Segmentation::get_epsilon_transitions(const State state) const {

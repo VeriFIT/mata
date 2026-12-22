@@ -684,6 +684,38 @@ TEST_CASE("mata::nfa differential: shortest words agree with the reference accep
 	for (unsigned seed{0}; seed < 200; ++seed) { check_shortest_words(seed); }
 }
 
+TEST_CASE("mata::nfa differential: membership agrees with the reference acceptor in every mode", "[differential]") {
+	// No word contains this symbol, so the reference reads epsilon moves as dead ordinary moves when they are off.
+	constexpr Symbol no_epsilon{100};
+	for (unsigned seed{0}; seed < 300; ++seed) {
+		std::mt19937 rng{seed};
+		const size_t num_of_states{2 + seed % 6};
+		const size_t num_of_symbols{1 + seed % 3};
+		Nfa nfa{random_nfa(
+			rng, num_of_states, num_of_symbols, alphabet_of(num_of_symbols),
+			seed % 2 == 0 ? std::optional<Symbol>{EPSILON} : std::nullopt
+		)};
+		// Several initial states take the subset walk from the start.
+		if (seed % 3 == 0) { nfa.initial.insert(static_cast<mata::nfa::State>(draw(rng, num_of_states))); }
+		INFO(describe(seed, nfa));
+		for (const Word& word : all_words(num_of_symbols, MAX_WORD_LENGTH)) {
+			INFO("word length " << word.size());
+			for (const bool use_epsilon : {false, true}) {
+				const Symbol epsilon{use_epsilon ? EPSILON : no_epsilon};
+				bool prefix_accepted{false};
+				for (size_t length{0}; length <= word.size() && !prefix_accepted; ++length) {
+					const auto prefix_end{word.begin() + static_cast<std::ptrdiff_t>(length)};
+					prefix_accepted = reference_accepts(nfa, Word{word.begin(), prefix_end}, epsilon);
+				}
+				CHECK(nfa.is_in_lang(word, use_epsilon) == reference_accepts(nfa, word, epsilon));
+				CHECK(nfa.is_in_lang(word, use_epsilon, true) == prefix_accepted);
+				CHECK(nfa.is_in_lang(Run{.word = word, .path = {}}, use_epsilon, true) == prefix_accepted);
+				CHECK(nfa.is_in_lang_prefix(word, use_epsilon) == prefix_accepted);
+			}
+		}
+	}
+}
+
 TEST_CASE("mata::nfa differential: epsilon removal keeps the language", "[differential]") {
 	for (unsigned seed{0}; seed < 150; ++seed) {
 		check_epsilon_removal(seed, 2 + seed % 5, 1 + seed % 2, MAX_WORD_LENGTH, EPSILON);
@@ -850,6 +882,60 @@ TEST_CASE("mata::nfa differential: equal antichain signatures never prove a subs
 			Run universality_cex{};
 			CHECK(!aut.is_universal(*universality_alphabet, &universality_cex, ANTICHAINS));
 			CHECK(!reference_accepts(aut, universality_cex.word));
+		}
+	}
+}
+
+TEST_CASE("mata::nfa differential: dense antichain comparisons preserve a rejected branch", "[differential]") {
+	constexpr Symbol rejected_symbol{5};
+	constexpr Symbol last_symbol{6};
+	EnumAlphabet alphabet{};
+	Nfa sigma_star{1};
+	sigma_star.initial.insert(0);
+	sigma_star.final.insert(0);
+	for (Symbol symbol{0}; symbol <= last_symbol; ++symbol) {
+		alphabet.add_new_symbol(symbol);
+		sigma_star.delta.add(0, symbol, 0);
+	}
+
+	for (const State highest : {255U, 256U}) {
+		for (const bool prune : {false, true}) {
+			INFO("highest state " << highest << ", exercising " << (prune ? "pruning" : "subsumption"));
+			const State initial{highest + 1};
+			const State accepting{highest + 2};
+			Nfa bigger{static_cast<size_t>(accepting) + 1};
+			bigger.initial.insert(initial);
+			bigger.final.insert(initial);
+			bigger.final.insert(accepting);
+			for (Symbol symbol{0}; symbol <= last_symbol; ++symbol) {
+				bigger.delta.add(accepting, symbol, accepting);
+				const auto add_target = [&](const State target) {
+					bigger.delta.add(initial, symbol, target);
+					bigger.final.insert(target);
+				};
+				for (State state{0}; state < 32; ++state) { add_target(state); }
+				add_target(highest);
+				// The private state of each macrostate aliases a common state in the folded signature.
+				const State private_state{64 + static_cast<State>(symbol)};
+				add_target(private_state);
+				if ((prune || symbol == rejected_symbol) && symbol != last_symbol) { add_target(128); }
+				for (Symbol next{0}; next <= last_symbol; ++next) {
+					if (symbol != rejected_symbol || next != 0) { bigger.delta.add(private_state, next, accepting); }
+				}
+			}
+
+			const Word expected{rejected_symbol, 0};
+			for (const ParameterMap& params : {ANTICHAINS, ParameterMap{{"algorithm", "hkc"}}}) {
+				Run cex{};
+				REQUIRE_FALSE(is_included(sigma_star, bigger, &cex, &alphabet, params));
+				CHECK(cex.word == expected);
+				CHECK(is_accepting_run(sigma_star, cex));
+				CHECK_FALSE(reference_accepts(bigger, cex.word));
+			}
+			Run cex{};
+			REQUIRE_FALSE(bigger.is_universal(alphabet, &cex, ANTICHAINS));
+			CHECK(cex.word == expected);
+			CHECK_FALSE(reference_accepts(bigger, cex.word));
 		}
 	}
 }

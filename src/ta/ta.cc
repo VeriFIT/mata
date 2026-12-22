@@ -6,11 +6,13 @@
 
 #include "../intern-table.hh"
 #include "printer.hh"
+#include "state-bitmap.hh"
 
 #include <algorithm>
 #include <deque>
 #include <functional>
 #include <stdexcept>
+#include <type_traits>
 
 namespace mata::ta {
 
@@ -106,8 +108,19 @@ struct RuleKeyHash {
 };
 
 class Evaluator {
+	struct NoBitmap {};
+	template <bool UseBitmap> struct Evaluation {
+		StateSet states{};
+		[[no_unique_address]] std::conditional_t<UseBitmap, std::vector<uint64_t>, NoBitmap> membership_bitmap{};
+	};
+
   public:
-	explicit Evaluator(const Ta& aut) : aut_{aut} {
+	explicit Evaluator(const Ta& aut)
+		: aut_{aut},
+		  use_bitmaps_{
+			  aut.num_of_states() <= internal::max_state_bitmap_bits &&
+			  aut.delta.size() >= std::max<size_t>(128, 8 * internal::state_bitmap_words(aut.num_of_states()))
+		  } {
 		for (const auto& [target, transitions] : aut.delta) {
 			for (const Transition& transition : transitions) {
 				if (transition.children.empty()) {
@@ -120,46 +133,74 @@ class Evaluator {
 	}
 
 	StateSet evaluate(const Tree& tree) const {
-		const std::optional<size_t> arity{aut_.delta.alphabet().arity(tree.symbol)};
-		if (!arity.has_value() || *arity != tree.children.size()) { return {}; }
-
-		std::vector<StateSet> child_results{};
-		child_results.reserve(tree.children.size());
-		for (const Tree& child : tree.children) {
-			child_results.push_back(evaluate(child));
-			if (child_results.back().empty()) { return {}; }
-		}
-
-		StateSet result{};
-		if (child_results.empty()) {
-			for (const Transition* transition : nullary_rules_) {
-				if (transition->symbol == tree.symbol) { result.insert(transition->target); }
-			}
-			return result;
-		}
-
-		for (const State first_child : child_results.front()) {
-			const auto rules_it{rules_by_first_child_.find(first_child)};
-			if (rules_it == rules_by_first_child_.end()) { continue; }
-			for (const Transition* transition : rules_it->second) {
-				if (transition->symbol != tree.symbol || transition->children.size() != child_results.size()) {
-					continue;
-				}
-				bool matches{true};
-				for (size_t position{1}; position < child_results.size(); ++position) {
-					if (!child_results[position].contains(transition->children[position])) {
-						matches = false;
-						break;
-					}
-				}
-				if (matches) { result.insert(transition->target); }
-			}
-		}
-		return result;
+		if (use_bitmaps_) { return evaluate_node<true>(tree).states; }
+		return evaluate_node<false>(tree).states;
 	}
 
   private:
+	template <bool UseBitmap> Evaluation<UseBitmap> evaluate_node(const Tree& tree) const {
+		const std::optional<size_t> arity{aut_.delta.alphabet().arity(tree.symbol)};
+		if (!arity.has_value() || *arity != tree.children.size()) { return {}; }
+
+		std::vector<Evaluation<UseBitmap>> child_results{};
+		child_results.reserve(tree.children.size());
+		for (const Tree& child : tree.children) {
+			child_results.push_back(evaluate_node<UseBitmap>(child));
+			if (child_results.back().states.empty()) { return {}; }
+			if constexpr (UseBitmap) {
+				child_results.back().membership_bitmap =
+					internal::make_membership_bitmap(child_results.back().states, aut_.num_of_states());
+			}
+		}
+
+		const auto collect = [&](auto& result) {
+			if (child_results.empty()) {
+				for (const Transition* transition : nullary_rules_) {
+					if (transition->symbol == tree.symbol) { result.insert(transition->target); }
+				}
+				return;
+			}
+
+			for (const State first_child : child_results.front().states) {
+				const auto rules_it{rules_by_first_child_.find(first_child)};
+				if (rules_it == rules_by_first_child_.end()) { continue; }
+				for (const Transition* transition : rules_it->second) {
+					if (transition->symbol != tree.symbol || transition->children.size() != child_results.size()) {
+						continue;
+					}
+					bool matches{true};
+					for (size_t position{1}; position < child_results.size(); ++position) {
+						const auto& child_result{child_results[position]};
+						const State child{transition->children[position]};
+						bool contains{};
+						if constexpr (UseBitmap) {
+							contains = child_result.membership_bitmap.empty()
+										   ? child_result.states.contains(child)
+										   : internal::bitmap_contains(child_result.membership_bitmap, child);
+						} else {
+							contains = child_result.states.contains(child);
+						}
+						if (!contains) {
+							matches = false;
+							break;
+						}
+					}
+					if (matches) { result.insert(transition->target); }
+				}
+			}
+		};
+		if constexpr (UseBitmap) {
+			internal::AdaptiveTargetSet result{aut_.num_of_states()};
+			collect(result);
+			return {result.take(), {}};
+		}
+		StateSet result{};
+		collect(result);
+		return {std::move(result), {}};
+	}
+
 	const Ta& aut_;
+	bool use_bitmaps_;
 	std::vector<const Transition*> nullary_rules_{};
 	std::unordered_map<State, std::vector<const Transition*>> rules_by_first_child_{};
 };
@@ -335,21 +376,25 @@ class TupleEnumerator {
 		Ta& result,
 		const StateSet& final_states,
 		utils::InternTable<StateSet>& macrostates,
+		const std::vector<std::vector<uint64_t>>& macrostate_bitmaps,
 		SubsetMap* const subset_map,
 		const Symbol symbol,
 		const std::vector<const Transition*>& rules,
 		const size_t new_position,
-		const size_t next_macrostate
+		const size_t next_macrostate,
+		const size_t num_states
 	)
 		: result_(result),
 		  final_states_(final_states),
 		  macrostates_(macrostates),
+		  macrostate_bitmaps_(macrostate_bitmaps),
 		  subset_map_(subset_map),
 		  symbol_(symbol),
 		  rules_(rules),
 		  arity_(rules.front()->children.size()),
 		  new_position_(new_position),
 		  next_macrostate_(next_macrostate),
+		  num_states_(num_states),
 		  enabled_(arity_ + 1),
 		  tuple_(arity_) {}
 
@@ -361,8 +406,22 @@ class TupleEnumerator {
 
 	void enumerate(const size_t position) {
 		if (position == arity_) {
+			const std::vector<const Transition*>& enabled{enabled_[arity_]};
+			const size_t num_words{internal::state_bitmap_words(num_states_)};
+			if (num_states_ <= internal::max_state_bitmap_bits &&
+				enabled.size() >= std::max<size_t>(128, 8 * num_words)) {
+				parent_target_bitmap_.assign(num_words, 0);
+				for (const Transition* rule : enabled) {
+					parent_target_bitmap_[rule->target / 64U] |= uint64_t{1} << (rule->target % 64U);
+				}
+				discover_macrostate(
+					result_, macrostates_, final_states_, subset_map_,
+					internal::state_set_from_bitmap(parent_target_bitmap_), symbol_, tuple_
+				);
+				return;
+			}
 			parent_targets_.clear();
-			for (const Transition* rule : enabled_[arity_]) { parent_targets_.push_back(rule->target); }
+			for (const Transition* rule : enabled) { parent_targets_.push_back(rule->target); }
 			discover_macrostate(
 				result_, macrostates_, final_states_, subset_map_, StateSet{parent_targets_}, symbol_, tuple_
 			);
@@ -374,8 +433,14 @@ class TupleEnumerator {
 		for (size_t child_macrostate{first}; child_macrostate < last; ++child_macrostate) {
 			std::vector<const Transition*>& matching{enabled_[position + 1]};
 			matching.clear();
+			const std::vector<uint64_t>& bitmap{macrostate_bitmaps_[child_macrostate]};
 			for (const Transition* rule : candidates) {
-				if (macrostates_[child_macrostate].contains(rule->children[position])) { matching.push_back(rule); }
+				const State child{rule->children[position]};
+				const bool contains{
+					bitmap.empty() ? macrostates_[child_macrostate].contains(child)
+								   : internal::bitmap_contains(bitmap, child)
+				};
+				if (contains) { matching.push_back(rule); }
 			}
 			if (matching.empty()) { continue; }
 			tuple_[position] = nfa::to_state(child_macrostate);
@@ -387,15 +452,18 @@ class TupleEnumerator {
 	Ta& result_;
 	const StateSet& final_states_;
 	utils::InternTable<StateSet>& macrostates_;
+	const std::vector<std::vector<uint64_t>>& macrostate_bitmaps_;
 	SubsetMap* const subset_map_;
 	Symbol symbol_;
 	const std::vector<const Transition*>& rules_;
 	size_t arity_;
 	size_t new_position_;
 	size_t next_macrostate_;
+	size_t num_states_;
 	std::vector<std::vector<const Transition*>> enabled_{};
 	std::vector<State> tuple_{};
 	std::vector<State> parent_targets_{};
+	std::vector<uint64_t> parent_target_bitmap_{};
 };
 
 } // namespace
@@ -420,17 +488,24 @@ Ta Ta::determinize(SubsetMap* subset_map) const {
 
 	// Numbered as the states of the result.
 	mata::utils::InternTable<StateSet> macrostates{};
+	std::vector<std::vector<uint64_t>> macrostate_bitmaps{};
 	for (const auto& [symbol, targets] : nullary_targets) {
 		discover_macrostate(result, macrostates, final, subset_map, targets, symbol, {});
 	}
 
 	// enabled[p] holds the rules of the symbol whose first p children lie in the chosen macrostates.
 	for (size_t next_macrostate{0}; next_macrostate < macrostates.size(); ++next_macrostate) {
+		while (macrostate_bitmaps.size() < macrostates.size()) {
+			macrostate_bitmaps.push_back(
+				internal::make_membership_bitmap(macrostates[macrostate_bitmaps.size()], num_of_states_)
+			);
+		}
 		for (const auto& symbol_rules : rules_by_symbol) {
 			const Symbol symbol{symbol_rules.first};
 			const std::vector<const Transition*>& rules{symbol_rules.second};
 			for (size_t new_position{0}; new_position < rules.front()->children.size(); ++new_position) {
-				TupleEnumerator{result, final, macrostates, subset_map, symbol, rules, new_position, next_macrostate}
+				TupleEnumerator{result, final, macrostates,	 macrostate_bitmaps, subset_map,
+								symbol, rules, new_position, next_macrostate,	 num_of_states_}
 					.enumerate(0);
 			}
 		}

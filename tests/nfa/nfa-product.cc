@@ -460,6 +460,80 @@ TEST_CASE("mata::nfa::is_intersection_empty()") {
 		CHECK(witness.word == mata::Word{'a'});
 	}
 
+	SECTION("targets beyond the delta size use the sparse visitation fallback") {
+		lhs = Nfa{9, {0}, {}};
+		rhs = Nfa{9, {0}, {}};
+		lhs.delta.mutable_state_post(0).insert(SymbolPost{'a', StateSet{0, 1, 2, 3, 4, 5, 6, 7, 8, 15}});
+		for (State target{0}; target < 9; ++target) { rhs.delta.add(0, 'a', target); }
+		CHECK(is_intersection_empty(lhs, rhs));
+	}
+
+	SECTION("a search switching to the bitmap among the initial pairs") {
+		lhs = Nfa{11, {}, {10}};
+		rhs = Nfa{11, {}, {10}};
+		for (State state{0}; state < 10; ++state) {
+			lhs.initial.insert(state);
+			rhs.initial.insert(state);
+		}
+		CHECK(is_intersection_empty(lhs, rhs));
+		lhs.delta.add(9, 'a', 10);
+		rhs.delta.add(9, 'a', 10);
+		Run witness{};
+		CHECK(!is_intersection_empty(lhs, rhs, &witness));
+		CHECK(witness.word == mata::Word{'a'});
+	}
+
+	SECTION("out-of-domain pairs are present during bitmap promotion") {
+		lhs = Nfa{4, {0}, {}};
+		rhs = Nfa{4, {0}, {0}};
+		StateSet targets{};
+		for (State target{0}; target < 16; ++target) { targets.insert(target); }
+		lhs.delta.mutable_state_post(0).insert(SymbolPost{'a', std::move(targets)});
+		for (State target{0}; target < 4; ++target) { rhs.delta.add(0, 'a', target); }
+		CHECK(is_intersection_empty(lhs, rhs));
+	}
+
+	SECTION("an out-of-domain rhs pair cannot alias an accepting bitmap pair") {
+		for (const State width : {State{4}, State{8}}) {
+			DYNAMIC_SECTION("initial branching width " << width) {
+				lhs = Nfa{10, {0}, {9}};
+				rhs = Nfa{8, {0}, {0}};
+				for (State target{0}; target < width; ++target) {
+					lhs.delta.add(0, 'a', target);
+					rhs.delta.add(0, 'a', target);
+				}
+				lhs.delta.add(width - 1, 'b', 8);
+				lhs.delta.add(width - 1, 'b', 9);
+				rhs.delta.add(width - 1, 'b', 0);
+				// (8, 8) aliases (9, 0) in the row-major bitmap; (9, 0) is reachable and accepting.
+				rhs.delta.add(width - 1, 'b', 8);
+				Run witness{};
+				CHECK(!is_intersection_empty(lhs, rhs, &witness));
+				CHECK(witness.word == mata::Word{'a', 'b'});
+			}
+		}
+	}
+
+#if MATA_STATE_BITS == 64
+	SECTION("a wide-state pair cannot wrap its bitmap index") {
+		const State wrapped{(State{1} << 61) + 9};
+		lhs = Nfa{10, {0}, {9}};
+		rhs = Nfa{8, {0}, {0}};
+		for (State target{0}; target < 8; ++target) {
+			lhs.delta.add(0, 'a', target);
+			rhs.delta.add(0, 'a', target);
+		}
+		lhs.delta.add(7, 'b', 0);
+		lhs.delta.mutable_state_post(7).find('b')->targets.insert(wrapped);
+		rhs.delta.add(7, 'b', 0);
+		lhs.delta.add(7, 'c', 9);
+		rhs.delta.add(7, 'c', 0);
+		Run witness{};
+		CHECK(!is_intersection_empty(lhs, rhs, &witness));
+		CHECK(witness.word == mata::Word{'a', 'c'});
+	}
+#endif
+
 	SECTION("agreement with the materialized product on branching automata") {
 		FILL_WITH_AUT_A(lhs);
 		FILL_WITH_AUT_B(rhs);

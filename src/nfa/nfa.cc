@@ -386,15 +386,23 @@ Nfa Nfa::get_one_letter_aut(const Symbol abstract_symbol) const {
 
 void Nfa::get_one_letter_aut(Nfa& result) const { result = get_one_letter_aut(); }
 
+namespace {
+/// The epsilon list of @c Nfa::post(), built once rather than allocated by every call.
+const std::vector<Symbol>& default_epsilons() {
+	static const std::vector<Symbol> epsilons{EPSILON};
+	return epsilons;
+}
+} // namespace
+
 StateSet Nfa::post(const StateSet& states, const Symbol symbol, const EpsilonClosureOpt epsilon_closure_opt) const {
 	PostWorkspace workspace{};
-	return delta.post_adopt_buffer(states, symbol, epsilon_closure_opt, {EPSILON}, workspace);
+	return delta.post_adopt_buffer(states, symbol, epsilon_closure_opt, default_epsilons(), workspace);
 }
 
 StateSet Nfa::post(
 	const StateSet& states, const Symbol symbol, const EpsilonClosureOpt epsilon_closure_opt, PostWorkspace& workspace
 ) const {
-	return delta.post_adopt_buffer(states, symbol, epsilon_closure_opt, {EPSILON}, workspace);
+	return delta.post_adopt_buffer(states, symbol, epsilon_closure_opt, default_epsilons(), workspace);
 }
 
 Nfa& Nfa::unify_initial(const bool force_new_state) & {
