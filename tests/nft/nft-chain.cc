@@ -314,7 +314,7 @@ TEST_CASE("Mata::nft::compose_chain gives the same relation under every minimiza
 			chain.push_back(random_operand(rng, 1 + draw(rng, 3)));
 		}
 		CAPTURE(seed);
-		const Nft plain{compose_chain(chain)};
+		const Nft plain{compose_chain(chain, ChainMinimization::None)};
 		for (const ChainMinimization minimization : {ChainMinimization::Auto, ChainMinimization::Always}) {
 			CAPTURE(static_cast<int>(minimization));
 			const Nft composed{compose_chain(chain, minimization)};

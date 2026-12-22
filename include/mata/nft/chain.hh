@@ -16,9 +16,10 @@ namespace mata::nft {
  *
  * The result is a trimmed two-tape NFT over the first input and last output. Internal tapes match by symbol value
  * and are projected out. The chain is folded from the left, trimming after every step, and every step pairs whole
- * transducer transitions, so no intermediate result keeps the synchronized tape. Only the tape relation is
- * specified, not the placement of @c EPSILON in its interleaving. A jump of an operand (a transition skipping a tape,
- *  also on @c EPSILON) is read as @c JumpMode::RepeatSymbol: its symbol on both tapes.
+ * transducer transitions, so no intermediate result keeps the synchronized tape. Operands and intermediate results
+ * are minimized as @c ChainMinimization::Auto says. Only the tape relation is specified, not the placement of
+ * @c EPSILON in its interleaving. A jump of an operand (a transition skipping a tape, also on @c EPSILON) is read
+ * as @c JumpMode::RepeatSymbol: its symbol on both tapes.
  *
  * @throws std::invalid_argument If @p chain is empty or any operand is not a well-formed two-tape NFT or contains
  *  @c DONT_CARE.
@@ -38,7 +39,7 @@ enum class ChainMinimization {
 
 /**
  * @brief Compose the chain as @c compose_chain(std::span<const Nft>), minimizing the operands and the intermediate
- *  results (not the final result) as @p minimization says.
+ *  results (not the final result) as @p minimization says instead.
  *
  * A deterministic minimal operand keeps the composition from multiplying equivalent branches, which can make a long
  *  chain orders of magnitude faster.

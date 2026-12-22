@@ -576,7 +576,7 @@ Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
 	return std::move(result).trim();
 }
 
-Nft compose_chain(const std::span<const Nft> chain) { return compose_chain(chain, ChainMinimization::None); }
+Nft compose_chain(const std::span<const Nft> chain) { return compose_chain(chain, ChainMinimization::Auto); }
 
 bool is_compose_chain_lang_empty(const std::span<const Nft> chain) {
 	std::vector<Nft> unwound{};
