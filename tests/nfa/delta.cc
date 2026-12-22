@@ -926,7 +926,6 @@ TEST_CASE("mata::nfa::StatePost::get_successors() unites overlapping target sets
 					expected.insert(target);
 				}
 			}
-			delta.allocate(1);
 			CHECK(delta[0].get_successors() == StateSet{expected.begin(), expected.end()});
 		}
 	}
