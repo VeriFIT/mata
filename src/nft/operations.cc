@@ -332,6 +332,7 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 
 	// The signatures of one round's dirty states, back to back; a dirty state knows its [begin, end).
 	struct Dirty {
+		State block; // Of the state; blocks only change after the round's records are sorted.
 		size_t hash;
 		State state;
 		size_t begin;
@@ -364,7 +365,7 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 
 	// Split the block of the dirty states in @p run by their signatures.
 	const auto split_block = [&](const std::span<const Dirty> run) {
-		const State block{block_of[run[0].state]};
+		const State block{run[0].block};
 		groups.clear();
 		group_of.resize(run.size());
 		for (size_t i{0}; i < run.size(); ++i) {
@@ -421,6 +422,8 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 		signatures.clear();
 		hashed.clear();
 		for (const State state : dirty) {
+			// A singleton block cannot split, and only its own split reads its signature.
+			if (block_size[block_of[state]] == 1) { continue; }
 			const size_t begin{signatures.size()};
 			for (size_t edge{edge_offsets[state]}; edge < edge_offsets[state + 1]; ++edge) {
 				signatures.emplace_back(edges[edge].first, block_of[edges[edge].second]);
@@ -437,14 +440,14 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 					hash = hash_combine(hash_combine(hash, signatures[i].first), signatures[i].second);
 				}
 			}
-			hashed.push_back(Dirty{.hash = hash, .state = state, .begin = begin, .end = signatures.size()});
+			hashed.push_back(
+				Dirty{.block = block_of[state], .hash = hash, .state = state, .begin = begin, .end = signatures.size()}
+			);
 		}
 		// The dirty states of a block become adjacent, sorted by hash.
-		std::ranges::sort(hashed, {}, [&](const Dirty& entry) { return std::pair{block_of[entry.state], entry.hash}; });
+		std::ranges::sort(hashed, {}, [](const Dirty& entry) { return std::pair{entry.block, entry.hash}; });
 		next_dirty.clear();
-		const auto same_block = [&](const Dirty& lhs, const Dirty& rhs) {
-			return block_of[lhs.state] == block_of[rhs.state];
-		};
+		const auto same_block = [](const Dirty& lhs, const Dirty& rhs) { return lhs.block == rhs.block; };
 		for (const auto run : hashed | std::views::chunk_by(same_block)) { split_block(run); }
 		for (const State state : dirty) { is_dirty[state] = 0; }
 		dirty.clear();
