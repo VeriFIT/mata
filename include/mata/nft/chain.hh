@@ -29,7 +29,9 @@ Nft compose_chain(std::span<const Nft> chain);
 enum class ChainMinimization {
 	None, ///< Compose them as they are.
 	/// Replace one by its minimal automaton when that is smaller and its subset construction stays small; give up
-	///  early on one whose subset construction grows, so the overhead stays bounded.
+	///  early on one whose subset construction grows, so the overhead stays bounded. Unless both operands of a
+	///  composition are nondeterministic, compose them as they are first, and minimize them only once their product
+	///  has more transitions than they have together.
 	Auto,
 	Always, ///< Replace each by its minimal automaton, which can blow up exponentially.
 };

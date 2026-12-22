@@ -3,8 +3,8 @@
  */
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -116,6 +116,9 @@ template <bool Image> class Product {
 	//  (src/include/fst/bi-table.h, CompactHashBiTable); open addressing also avoids a node allocation per key.
 	utils::detail::FlatTable<Interned, KeyOfInterned, KeyHash, uint32_t> ids_{};
 	std::vector<std::pair<Key, State>> work_{};
+	size_t arcs_{0};
+	size_t max_arcs_{std::numeric_limits<size_t>::max()};
+	struct TooManyArcs {};
 
 	State intern(const Key key) {
 		const auto [index, fresh]{ids_.insert(key, Limits::max_state)};
@@ -133,6 +136,7 @@ template <bool Image> class Product {
 		// Share one level-1 state among all outputs of an input from this key.
 		State epsilon_mid{Limits::max_state};
 		const auto emit = [&](State& mid, const Symbol input, const Symbol output, const State target) {
+			if (++arcs_ > max_arcs_) { throw TooManyArcs{}; }
 			if constexpr (Image) {
 				result_.delta.add(id, output, target);
 			} else {
@@ -183,13 +187,7 @@ template <bool Image> class Product {
 		if (!key.lhs_moved_alone && rhs_epsilon) { rhs_rounds(epsilon_mid, EPSILON, rhs_post.back().targets, key.lhs); }
 	}
 
-  public:
-	Product(const Nft& lhs, const Nft& rhs) : lhs_{lhs}, rhs_{rhs} {}
-	Product(const Product&) = delete;
-	Product& operator=(const Product&) = delete;
-
-	/// The untrimmed product.
-	Nft build() {
+	void run() {
 		for (const State lhs : lhs_.initial) {
 			for (const State rhs : rhs_.initial) { result_.initial.insert(intern({lhs, rhs, false})); }
 		}
@@ -198,6 +196,25 @@ template <bool Image> class Product {
 			work_.pop_back();
 			expand(key, id);
 		}
+	}
+
+  public:
+	Product(const Nft& lhs, const Nft& rhs) : lhs_{lhs}, rhs_{rhs} {}
+	Product(const Product&) = delete;
+	Product& operator=(const Product&) = delete;
+
+	/// The untrimmed product.
+	Nft build() {
+		run();
+		return std::move(result_);
+	}
+
+	/// The untrimmed product if it has at most @p max_arcs pair arcs.
+	std::optional<Nft> build_within(const size_t max_arcs) {
+		max_arcs_ = max_arcs;
+		try {
+			run();
+		} catch (const TooManyArcs&) { return std::nullopt; }
 		return std::move(result_);
 	}
 };
@@ -540,6 +557,17 @@ class Shrinker {
 	}
 };
 
+/// The composition of @p lhs and @p rhs, unless its product outgrows them: has more pair arcs than both together
+///  have transitions.
+std::optional<Nft> compose_pair_within(const Nft& lhs, const Nft& rhs) {
+	std::optional<Nft> result{
+		Product<false>{lhs, rhs}.build_within(lhs.delta.num_of_transitions() + rhs.delta.num_of_transitions())
+	};
+	if (!result) { return std::nullopt; }
+	result->alphabets = compose_alphabets(lhs, rhs, lhs_sync, rhs_sync);
+	return std::move(*result).trim();
+}
+
 } // namespace
 
 Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
@@ -563,14 +591,22 @@ Nft compose_chain(const std::span<const Nft> chain, const ChainMinimization mini
 	const std::span<const Nft> operands{validate_chain(chain, unwound)};
 	if (operands.size() == 1) { return Nft{operands.front()}.trim(); }
 	Shrinker shrinker;
-	std::array<std::optional<Nft>, 2> shrunk{
-		shrinker.shrink(operands[0], minimization, true), shrinker.shrink(operands[1], minimization, true)
+	// Composes @p lhs, an operand if @p lhs_operand, else the intermediate result, with the operand @p rhs.
+	const auto step = [&](const Nft& lhs, const Nft& rhs, const bool lhs_operand) {
+		// A minimal operand only pays off when the product multiplies the branches of the operands, which is likely
+		//  when both are nondeterministic. Otherwise, compose them as they are first and give up once that outgrows
+		//  them; minimizing the many small operands that compose quickly would cost several times their composition.
+		if (minimization == ChainMinimization::Auto && (lhs.is_deterministic() || rhs.is_deterministic())) {
+			if (std::optional<Nft> result{compose_pair_within(lhs, rhs)}) { return std::move(*result); }
+		}
+		const std::optional<Nft> small_lhs{lhs_operand ? shrinker.shrink(lhs, minimization, true) : std::nullopt};
+		const std::optional<Nft> small_rhs{shrinker.shrink(rhs, minimization, true)};
+		return detail::compose_pair(small_lhs ? *small_lhs : lhs, small_rhs ? *small_rhs : rhs);
 	};
-	Nft result{detail::compose_pair(shrunk[0] ? *shrunk[0] : operands[0], shrunk[1] ? *shrunk[1] : operands[1])};
+	Nft result{step(operands[0], operands[1], true)};
 	for (const Nft& nft : operands.subspan(2)) {
 		if (std::optional<Nft> smaller{shrinker.shrink(result, minimization, false)}) { result = std::move(*smaller); }
-		const std::optional<Nft> operand{shrinker.shrink(nft, minimization, true)};
-		result = detail::compose_pair(result, operand ? *operand : nft);
+		result = step(result, nft, false);
 	}
 	return result;
 }
