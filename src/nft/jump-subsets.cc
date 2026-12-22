@@ -4,6 +4,8 @@
 
 #include "jump-subsets.hh"
 
+#include "mata/utils/detail/bitmap.hh"
+
 #include <algorithm>
 #include <bit>
 
@@ -28,7 +30,6 @@ StateSet to_set(std::vector<State>&& targets) {
 constexpr size_t MIN_DENSE_TARGETS{32};
 /// A bitmap may span at most this many words per target it deduplicates.
 constexpr size_t MAX_WORDS_PER_TARGET{2};
-constexpr size_t WORD_BITS{64};
 
 } // namespace
 
@@ -121,26 +122,18 @@ Level internal::JumpSubsets::next_event_level(const StateSet& places, const Leve
 
 void internal::JumpSubsets::deduplicate_many_wildcard_targets() {
 	const auto [min, max]{std::ranges::minmax_element(wildcard_targets_)};
-	const size_t first_word{*min / WORD_BITS};
-	const size_t num_of_words{*max / WORD_BITS - first_word + 1};
+	const utils::detail::BitmapWindow window{*min, *max};
+	const size_t num_of_words{window.num_of_words};
 	if (num_of_words > MAX_WORDS_PER_TARGET * wildcard_targets_.size()) {
 		std::ranges::sort(wildcard_targets_);
 		wildcard_targets_.erase(std::ranges::unique(wildcard_targets_).begin(), wildcard_targets_.end());
 		return;
 	}
 	if (bits_.size() < num_of_words) { bits_.resize(num_of_words); }
-	for (const State target : wildcard_targets_) {
-		bits_[target / WORD_BITS - first_word] |= uint64_t{1} << (target % WORD_BITS);
-	}
+	const utils::detail::BitSpan<uint64_t> bits{bits_.data(), num_of_words};
+	for (const State target : wildcard_targets_) { bits.set(target - window.first_bit()); }
 	targets_.clear();
-	for (size_t word{0}; word < num_of_words; ++word) {
-		for (uint64_t bits{bits_[word]}; bits != 0; bits &= bits - 1) {
-			targets_.push_back(
-				static_cast<State>((first_word + word) * WORD_BITS + static_cast<size_t>(std::countr_zero(bits)))
-			);
-		}
-		bits_[word] = 0;
-	}
+	bits.drain([&](const size_t bit) { targets_.push_back(static_cast<State>(window.first_bit() + bit)); });
 	std::swap(targets_, wildcard_targets_);
 }
 
@@ -176,8 +169,8 @@ void internal::JumpSubsets::group_many_letter_moves() {
 		min = std::min(min, target);
 		max = std::max(max, target);
 	}
-	const size_t first_word{min / WORD_BITS};
-	const size_t num_of_words{max / WORD_BITS - first_word + 1};
+	const utils::detail::BitmapWindow window{min, max};
+	const size_t num_of_words{window.num_of_words};
 	const size_t max_words_per_letter{MAX_WORDS_PER_TARGET * letter_moves_.size() / used_letters_.size()};
 	if (num_of_words > max_words_per_letter) {
 		// The ranks order as their labels do.
@@ -190,23 +183,17 @@ void internal::JumpSubsets::group_many_letter_moves() {
 	const size_t num_of_bitmap_words{used_letters_.size() * num_of_words};
 	if (bits_.size() < num_of_bitmap_words) { bits_.resize(num_of_bitmap_words); }
 	for (const auto& [letter, target] : letter_moves_) {
-		bits_[(letter_rows_[letter] - 1) * num_of_words + target / WORD_BITS - first_word] |= uint64_t{1}
-																							  << (target % WORD_BITS);
+		const utils::detail::BitSpan row{bits_.data() + (letter_rows_[letter] - 1) * num_of_words, num_of_words};
+		row.set(target - window.first_bit());
 	}
 	std::ranges::sort(used_letters_);
 	letter_moves_.clear();
 	for (const uint32_t letter : used_letters_) {
 		uint64_t* const row{bits_.data() + (letter_rows_[letter] - 1) * num_of_words};
 		letter_rows_[letter] = 0;
-		for (size_t word{0}; word < num_of_words; ++word) {
-			for (uint64_t bits{row[word]}; bits != 0; bits &= bits - 1) {
-				letter_moves_.emplace_back(
-					letters_[letter],
-					static_cast<State>((first_word + word) * WORD_BITS + static_cast<size_t>(std::countr_zero(bits)))
-				);
-			}
-			row[word] = 0;
-		}
+		utils::detail::BitSpan{row, num_of_words}.drain([&](const size_t bit) {
+			letter_moves_.emplace_back(letters_[letter], static_cast<State>(window.first_bit() + bit));
+		});
 	}
 }
 

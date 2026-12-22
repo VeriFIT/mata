@@ -4,6 +4,7 @@
 
 #include "mata/relation.hh"
 #include "mata/utils/assert.hh"
+#include "mata/utils/detail/bitmap.hh"
 #include "mata/utils/sparse-set.hh"
 
 #include <algorithm>
@@ -70,9 +71,8 @@ void check_append_shifted_range(const State offset, const size_t other_num_of_st
 [[gnu::noinline]] StateSet gather_post_without_closure(
 	const Delta& delta, const StateSet& states, const Symbol symbol, PostWorkspace& workspace
 ) {
-	constexpr size_t word_bits{std::numeric_limits<State>::digits};
 	const size_t num_states{delta.num_of_states()};
-	const size_t num_words{num_states / word_bits + (num_states % word_bits != 0)};
+	const size_t num_words{utils::detail::bitmap_words<State>(num_states)};
 	// Pay for clearing and scanning the bitmap only after finding enough target references.
 	const size_t bitmap_threshold{std::max<size_t>(128, 8 * num_words)};
 	const auto gather_sparse{[&] {
@@ -102,8 +102,9 @@ void check_append_shifted_range(const State offset, const size_t other_num_of_st
 	// Without epsilon closure, the visited table is free to use as bitmap storage.
 	std::vector<State>& bitmap{workspace.visited};
 	bitmap.assign(num_words, 0);
+	const utils::detail::BitSpan bits{bitmap};
 	const auto mark{[&](const std::span<const State> row) {
-		for (const State target : row) { bitmap[target / word_bits] |= State{1} << (target % word_bits); }
+		for (const State target : row) { bits.set(target); }
 	}};
 	mark(gathered);
 	mark(targets);
@@ -117,11 +118,7 @@ void check_append_shifted_range(const State offset, const size_t other_num_of_st
 	}
 	gathered.clear();
 	gathered.reserve(min_result_size);
-	for (size_t word{0}; word < num_words; ++word) {
-		for (State bits{bitmap[word]}; bits != 0; bits &= bits - 1) {
-			gathered.push_back(static_cast<State>(word * word_bits + static_cast<size_t>(std::countr_zero(bits))));
-		}
-	}
+	bits.for_each([&](const size_t target) { gathered.push_back(static_cast<State>(target)); });
 	return StateSet{sorted_unique, std::move(gathered)};
 }
 } // namespace

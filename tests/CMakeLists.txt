@@ -20,6 +20,7 @@ foreach (
 		  synchronized-symbol-post-iterator
 		  types
 		  utils/arg-of
+		  utils/detail/bitmap
 )
 	set (header_check "${CMAKE_CURRENT_BINARY_DIR}/header-check/${header}.cc")
 	# Rewritten whenever its content changes, so an existing build directory follows edits of this list.

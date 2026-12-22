@@ -6,6 +6,7 @@
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/nfa.hh"
 #include "mata/utils/assert.hh"
+#include "mata/utils/detail/bitmap.hh"
 #include "mata/utils/detail/flat-table.hh"
 #include "mata/utils/two-dimensional-map.hh"
 #include "product-internal.hh"
@@ -296,10 +297,13 @@ constexpr size_t MAX_BITMAP_WORDS_PER_PAIR{16};
 size_t bitmap_switch_point(const Nfa& lhs, const Nfa& rhs) {
 	const size_t lhs_num_of_states{lhs.num_of_states()};
 	const size_t rhs_num_of_states{rhs.num_of_states()};
-	if (rhs_num_of_states == 0 || lhs_num_of_states > MAX_BITMAP_WORDS * 64 / rhs_num_of_states) {
+	if (rhs_num_of_states == 0 ||
+		!utils::detail::PairGrid::fits(
+			lhs_num_of_states, rhs_num_of_states, MAX_BITMAP_WORDS * utils::detail::BitSpan<>::word_bits
+		)) {
 		return std::numeric_limits<size_t>::max();
 	}
-	const size_t num_of_words{(lhs_num_of_states * rhs_num_of_states + 63) / 64};
+	const size_t num_of_words{utils::detail::bitmap_words(lhs_num_of_states * rhs_num_of_states)};
 	return std::max(MIN_PAIRS_FOR_BITMAP, num_of_words / MAX_BITMAP_WORDS_PER_PAIR);
 }
 
@@ -384,27 +388,20 @@ bool visit_moves(
 	Predecessors& predecessor,
 	std::deque<StatePair>& worklist
 ) {
-	const size_t lhs_num_of_states{lhs.num_of_states()};
-	const size_t rhs_num_of_states{rhs.num_of_states()};
-	const auto in_bitmap_domain = [&](const StatePair& pair) {
-		return pair.first < lhs_num_of_states && pair.second < rhs_num_of_states;
-	};
-	std::vector<uint64_t> bitmap((lhs_num_of_states * rhs_num_of_states + 63) / 64, 0);
+	const utils::detail::PairGrid grid{lhs.num_of_states(), rhs.num_of_states()};
+	std::vector<uint64_t> bitmap(utils::detail::bitmap_words(grid.num_of_pairs()), 0);
+	const utils::detail::BitSpan bits{bitmap};
 	for (const StatePair& visited_pair : visited.entries()) {
-		if (!in_bitmap_domain(visited_pair)) { continue; }
-		const size_t index{visited_pair.first * rhs_num_of_states + visited_pair.second};
-		bitmap[index / 64] |= uint64_t{1} << (index % 64);
+		if (grid.contains(visited_pair.first, visited_pair.second)) {
+			bits.set(grid.index(visited_pair.first, visited_pair.second));
+		}
 	}
 	std::optional<StatePair> accepting_pair{};
 	auto visit_pair = [&](const StatePair& pair, const StatePair& source_pair, const Symbol via_symbol) {
-		if (!in_bitmap_domain(pair)) {
+		if (!grid.contains(pair.first, pair.second)) {
 			if (!visited.insert(pair).second) { return true; }
-		} else {
-			const size_t index{pair.first * rhs_num_of_states + pair.second};
-			uint64_t& word{bitmap[index / 64]};
-			const uint64_t mask{uint64_t{1} << (index % 64)};
-			if ((word & mask) != 0) { return true; }
-			word |= mask;
+		} else if (!bits.claim(grid.index(pair.first, pair.second))) {
+			return true;
 		}
 		if (record_pair(lhs, rhs, witness, pair, source_pair, via_symbol, predecessor, worklist)) { return true; }
 		accepting_pair = pair;

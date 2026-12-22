@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "mata/nfa/nfa.hh"
+#include "mata/utils/detail/bitmap.hh"
 
 mata::nfa::Nfa mata::nfa::collapse_by_predicates(
 	const Nfa& aut, std::initializer_list<Nfa> predicates, const ParameterMap& params
@@ -73,24 +74,21 @@ mata::nfa::Nfa mata::nfa::collapse_by_predicates(
 			throw std::overflow_error(std::string(__func__) + ": predicate state index overflow");
 		}
 		if (num_predicate_states != 0) {
-			if (num_predicate_states > std::numeric_limits<size_t>::max() / dfa.num_of_states()) {
+			if (!utils::detail::PairGrid::fits(dfa.num_of_states(), num_predicate_states)) {
 				throw std::overflow_error(std::string(__func__) + ": product state index overflow");
 			}
-			const size_t num_pairs{dfa.num_of_states() * num_predicate_states};
-			constexpr size_t word_bits{std::numeric_limits<uint64_t>::digits};
-			const size_t num_words{(num_pairs / word_bits) + (num_pairs % word_bits != 0)};
+			const utils::detail::PairGrid pairs{dfa.num_of_states(), num_predicate_states};
+			const size_t num_words{utils::detail::bitmap_words(pairs.num_of_pairs())};
 			// calloc() can defer zeroing the pages until the traversal actually uses them.
 			const std::unique_ptr<uint64_t[], decltype(&std::free)> visited{
 				static_cast<uint64_t*>(std::calloc(num_words, sizeof(uint64_t))), &std::free
 			};
 			if (visited == nullptr) { throw std::bad_alloc{}; }
+			const utils::detail::BitSpan<uint64_t> visited_pairs{visited.get(), num_words};
 			std::vector<size_t> worklist{};
 			const auto discover{[&](const State subject, const State predicate_state) {
-				const size_t pair{static_cast<size_t>(subject) * num_predicate_states + predicate_state};
-				uint64_t& word{visited[pair / word_bits]};
-				const uint64_t bit{uint64_t{1} << (pair % word_bits)};
-				if ((word & bit) != 0) { return; }
-				word |= bit;
+				const size_t pair{pairs.index(subject, predicate_state)};
+				if (!visited_pairs.claim(pair)) { return; }
 				worklist.push_back(pair);
 				if (all_predicate_states || oriented_predicate.initial.contains(predicate_state)) {
 					fingerprints[subject].push_back(predicate_state_offset + predicate_state);
@@ -105,8 +103,8 @@ mata::nfa::Nfa mata::nfa::collapse_by_predicates(
 			while (!worklist.empty()) {
 				const size_t pair{worklist.back()};
 				worklist.pop_back();
-				const State subject{static_cast<State>(pair / num_predicate_states)};
-				const State predicate_state{static_cast<State>(pair % num_predicate_states)};
+				const auto subject{static_cast<State>(pairs.row_of(pair))};
+				const auto predicate_state{static_cast<State>(pairs.column_of(pair))};
 				const StatePost& subject_post{subject_predecessors.delta[subject]};
 				const StatePost& predicate_post{predicate_predecessors.delta[predicate_state]};
 				auto subject_symbol{subject_post.begin()};
