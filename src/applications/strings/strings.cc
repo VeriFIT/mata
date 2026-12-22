@@ -4,6 +4,7 @@
 #include "mata/applications/strings.hh"
 #include "mata/nfa/builder.hh"
 #include "mata/utils/assert.hh"
+#include "mata/utils/detail/bitmap.hh"
 
 #include <algorithm>
 #include <bit>
@@ -39,21 +40,18 @@ void insert_target(std::vector<State>& states, const State state) {
 void sort_and_deduplicate(std::vector<State>& states, std::vector<uint64_t>& words) {
 	if (states.size() < MIN_GATHERED_TARGETS) { return; }
 	const auto [min_it, max_it]{std::ranges::minmax_element(states)};
-	const size_t first_word{*min_it / 64};
-	const size_t num_of_words{(*max_it / 64) - first_word + 1};
+	const mata::utils::detail::BitmapWindow window{*min_it, *max_it};
+	const size_t num_of_words{window.num_of_words};
 	if (num_of_words > states.size() || num_of_words > MAX_BITMAP_WORDS) {
 		mata::utils::sort_and_rmdupl(states);
 		return;
 	}
 	words.assign(num_of_words, 0);
-	for (const State state : states) { words[(state / 64) - first_word] |= uint64_t{1} << (state % 64); }
+	const mata::utils::detail::BitSpan bits{words};
+	const size_t base{window.first_bit()};
+	for (const State state : states) { bits.set(state - base); }
 	states.clear();
-	for (size_t word_idx{0}; word_idx < num_of_words; ++word_idx) {
-		const auto word_base{static_cast<State>((first_word + word_idx) * 64)};
-		for (uint64_t word{words[word_idx]}; word != 0; word &= word - 1) {
-			states.push_back(word_base + static_cast<State>(std::countr_zero(word)));
-		}
-	}
+	bits.for_each([&](const size_t bit) { states.push_back(static_cast<State>(base + bit)); });
 }
 } // namespace
 
