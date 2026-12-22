@@ -532,13 +532,16 @@ Nft quotient_by_bisimulation(const Nft& aut, const Blocks& blocks, const Bisimul
  *  the other direction merges nothing either.
  * @param[out] renaming The state of the result of every state of @p aut.
  */
-Nft reduce_by_bisimulation(const Nft& aut, std::vector<State>& renaming) {
+Nft reduce_by_bisimulation(
+	const Nft& aut, std::vector<State>& renaming, const size_t max_directions = std::numeric_limits<size_t>::max()
+) {
 	renaming.resize(aut.num_of_states());
 	std::iota(renaming.begin(), renaming.end(), State{0});
 	Nft reduced{};
 	const Nft* current{&aut};
 	BisimulationDirection direction{BisimulationDirection::Forward};
-	for (size_t num_of_stable_directions{0}; num_of_stable_directions < 2;) {
+	for (size_t num_of_stable_directions{0}, directions{0}; num_of_stable_directions < 2 && directions < max_directions;
+		 ++directions) {
 		const Blocks blocks{coarsest_bisimulation(*current, direction)};
 		if (blocks.num_of_blocks == current->num_of_states()) {
 			++num_of_stable_directions;
@@ -2412,9 +2415,11 @@ Nft mata::nft::reduce(const Nft& aut, StateRenaming* state_renaming, const Param
 	std::unordered_map<State, State> reduced_state_map;
 	if (const std::string& algorithm = params.at("algorithm"); "simulation" == algorithm) {
 		result = reduce_by_merge_and_simulation(aut, reduced_state_map);
-	} else if ("bisimulation" == algorithm) {
+	} else if ("bisimulation" == algorithm || "bisimulation-once" == algorithm) {
 		std::vector<State> renaming{};
-		result = reduce_by_bisimulation(aut, renaming);
+		result = reduce_by_bisimulation(
+			aut, renaming, algorithm == "bisimulation-once" ? 2 : std::numeric_limits<size_t>::max()
+		);
 		if (state_renaming) {
 			reduced_state_map.reserve(renaming.size());
 			for (State state{0}; state < renaming.size(); ++state) { reduced_state_map[state] = renaming[state]; }

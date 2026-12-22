@@ -3897,6 +3897,25 @@ TEST_CASE("mata::nft::reduce() by bisimulation") {
 		CHECK(!reduced.is_in_lang(Word{'a', 'a'}));
 	}
 
+	SECTION("one pair stops before the fixed point") {
+		Nft nft{Nft::with_levels(1, 4)};
+		nft.initial = {0};
+		nft.final = {3};
+		nft.delta.add(0, 1, 1);
+		nft.delta.add(0, 1, 2);
+		nft.delta.add(1, 1, 0);
+		nft.delta.add(3, 0, 0);
+		nft.delta.add(3, 3, 3);
+		const Nft once{reduce(nft, &state_renaming, {{"algorithm", "bisimulation-once"}})};
+		CHECK(once.num_of_states() == 3);
+		CHECK(once.delta.num_of_transitions() == 4);
+		CHECK(are_equivalent(once, nft));
+		const Nft exhaustive{reduce(nft, &state_renaming, {{"algorithm", "bisimulation"}})};
+		CHECK(exhaustive.num_of_states() == 2);
+		CHECK(exhaustive.delta.num_of_transitions() == 3);
+		CHECK(are_equivalent(exhaustive, nft));
+	}
+
 	SECTION("empty automaton") {
 		const Nft reduced{reduce(Nft{}, &state_renaming, {{"algorithm", "bisimulation"}})};
 		CHECK(reduced.num_of_states() == 0);
