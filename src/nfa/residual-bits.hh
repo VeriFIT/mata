@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "mata/nfa/types.hh"
+#include "mata/utils/detail/bitmap.hh"
 
 namespace mata::nfa::internal {
 
@@ -20,12 +21,11 @@ class ResidualBits {
 
 	explicit ResidualBits(const StateSet& states) {
 		if (states.size() < MIN_SIZE) { return; }
-		const size_t first_word{states.front() / 64};
-		const size_t num_words{(states.back() / 64) - first_word + 1};
+		const utils::detail::BitmapWindow window{states.front(), states.back()};
 		// Bound the bitmap payload by the size of the sorted set, even for widely spaced state IDs.
-		if (num_words > states.size() / (sizeof(uint64_t) / sizeof(State))) { return; }
-		first_word_ = first_word;
-		words_.resize(num_words);
+		if (window.num_of_words > states.size() / (sizeof(uint64_t) / sizeof(State))) { return; }
+		first_word_ = window.first_word;
+		words_.resize(window.num_of_words);
 		mark(states);
 	}
 
@@ -35,12 +35,10 @@ class ResidualBits {
 	bool contains(const StateSet& states, const ResidualBits& bits) const {
 		if (bits.empty()) {
 			if (states.empty()) { return true; }
-			if (states.front() / 64 < first_word_ || (states.back() / 64) - first_word_ >= words_.size()) {
-				return false;
-			}
-			return std::ranges::all_of(states, [&](const State state) {
-				return (words_[(state / 64) - first_word_] & mask(state)) != 0;
-			});
+			const size_t base{first_bit()};
+			const utils::detail::BitSpan own{words_};
+			if (states.front() < base || !own.holds(states.back() - base)) { return false; }
+			return std::ranges::all_of(states, [&](const State state) { return own.test(state - base); });
 		}
 		if (bits.first_word_ < first_word_) { return false; }
 		const size_t offset{bits.first_word_ - first_word_};
@@ -78,10 +76,12 @@ class ResidualBits {
 	size_t first_word_{0};
 	std::vector<uint64_t> words_{};
 
-	static uint64_t mask(const State state) { return uint64_t{1} << (state % 64); }
+	size_t first_bit() const { return first_word_ * utils::detail::BitSpan<>::word_bits; }
 
 	void mark(const StateSet& states) {
-		for (const State state : states) { words_[(state / 64) - first_word_] |= mask(state); }
+		const utils::detail::BitSpan bits{words_};
+		const size_t base{first_bit()};
+		for (const State state : states) { bits.set(state - base); }
 	}
 };
 

@@ -31,6 +31,7 @@
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/delta.hh"
 #include "mata/nfa/nfa.hh"
+#include "mata/utils/detail/bitmap.hh"
 #include "mata/utils/sparse-set.hh"
 #include "residual-bits.hh"
 #include <mata/simlib/explicit_lts.hh>
@@ -122,17 +123,11 @@ size_t min_class_bitmap_targets(const size_t num_of_classes) {
 	std::vector<uint64_t>& class_bitmap,
 	std::vector<State>& targets
 ) {
-	const size_t num_bitmap_words{(num_of_classes + 63) / 64};
+	const size_t num_bitmap_words{detail::bitmap_words(num_of_classes)};
 	if (class_bitmap.empty()) { class_bitmap.assign(num_bitmap_words, 0); }
-	for (const State target : symbol_post.targets) {
-		const State target_class{class_of[target]};
-		class_bitmap[target_class / 64] |= uint64_t{1} << (target_class % 64);
-	}
-	for (size_t word_index{0}; word_index < num_bitmap_words; ++word_index) {
-		for (uint64_t bits{std::exchange(class_bitmap[word_index], 0)}; bits != 0; bits &= bits - 1) {
-			targets.push_back(static_cast<State>((word_index * 64) + static_cast<size_t>(std::countr_zero(bits))));
-		}
-	}
+	const detail::BitSpan class_bits{class_bitmap};
+	for (const State target : symbol_post.targets) { class_bits.set(class_of[target]); }
+	class_bits.drain([&](const size_t target_class) { targets.push_back(static_cast<State>(target_class)); });
 }
 
 } // namespace
