@@ -49,13 +49,15 @@ impl fmt::Display for ChainError {
 
 impl std::error::Error for ChainError {}
 
-/// Whether to minimize operands and intermediate results before composing them.
+/// Whether to minimize operands and intermediate results before composing them (libmata's `ChainMinimization`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChainMinimization {
 	/// Compose without minimizing.
-	#[default]
 	None,
-	/// Try a bounded minimization when the operand or intermediate is small enough.
+	/// Try a bounded minimization when the operand or intermediate is small enough. Unless both operands of a
+	/// composition are nondeterministic, compose them as they are first, and minimize them only once their
+	/// product has more transitions than they have together.
+	#[default]
 	Auto,
 	/// Minimize every operand and intermediate in a chain of at least two operands.
 	Always,
@@ -153,6 +155,9 @@ struct Product<'a, const IMAGE: bool> {
 	result: Nft,
 	ids: HashTable<(Key, State)>,
 	work: Vec<(Key, State)>,
+	/// The pair arcs emitted so far, and the most allowed before the product is given up.
+	arcs: usize,
+	max_arcs: usize,
 }
 
 impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
@@ -163,6 +168,8 @@ impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
 			result: Nft::new(if IMAGE { 1 } else { 2 }),
 			ids: HashTable::new(),
 			work: Vec::new(),
+			arcs: 0,
+			max_arcs: usize::MAX,
 		}
 	}
 
@@ -184,6 +191,11 @@ impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
 	/// Adds the result transition reading `input`, then writing `output`, into `target`; one level-1 state
 	/// `mid` is shared among all outputs of an input from a key.
 	fn emit(&mut self, id: State, mid: &mut State, input: Symbol, output: Symbol, target: State) {
+		// Over budget, the product is discarded; `run` stops after this expansion.
+		self.arcs += 1;
+		if self.arcs > self.max_arcs {
+			return;
+		}
 		if IMAGE {
 			self.result.aut.delta.add(id, output, target);
 		} else {
@@ -320,8 +332,8 @@ impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
 		}
 	}
 
-	/// The untrimmed product.
-	fn build(mut self) -> Nft {
+	/// Builds the reachable product; false once it has more than `max_arcs` pair arcs.
+	fn run(&mut self) -> bool {
 		let (lhs, rhs) = (self.lhs, self.rhs);
 		for lhs_state in &lhs.aut.initial {
 			for rhs_state in &rhs.aut.initial {
@@ -335,8 +347,23 @@ impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
 		}
 		while let Some((key, id)) = self.work.pop() {
 			self.expand(key, id);
+			if self.arcs > self.max_arcs {
+				return false;
+			}
 		}
+		true
+	}
+
+	/// The untrimmed product.
+	fn build(mut self) -> Nft {
+		self.run();
 		self.result
+	}
+
+	/// The untrimmed product if it has at most `max_arcs` pair arcs.
+	fn build_within(mut self, max_arcs: usize) -> Option<Nft> {
+		self.max_arcs = max_arcs;
+		self.run().then_some(self.result)
 	}
 }
 
@@ -576,17 +603,54 @@ pub fn compose_pair(lhs: &Nft, rhs: &Nft) -> Nft {
 	result
 }
 
+/// [`compose_pair`], unless its product outgrows the operands: has more pair arcs than both together have
+/// transitions (libmata's `compose_pair_within`).
+fn compose_pair_within(lhs: &Nft, rhs: &Nft) -> Option<Nft> {
+	let max_arcs = lhs.aut.delta.num_transitions() + rhs.aut.delta.num_transitions();
+	let mut result = Product::<false>::new(lhs, rhs).build_within(max_arcs)?;
+	result.trim();
+	Some(result)
+}
+
+/// Composes `lhs`, an operand if `lhs_operand`, else the intermediate result, with the operand `rhs` (the `step`
+/// of libmata's `compose_chain`).
+fn compose_step(
+	shrinker: &mut Shrinker,
+	minimization: ChainMinimization,
+	lhs: &Nft,
+	rhs: &Nft,
+	lhs_operand: bool,
+) -> Result<Nft, ChainError> {
+	// A minimal operand pays off only when the product multiplies the branches of the operands, which is likely
+	// when both are nondeterministic. Otherwise, compose them as they are first and give up once that outgrows
+	// them.
+	if minimization == ChainMinimization::Auto
+		&& (lhs.is_deterministic() || rhs.is_deterministic())
+		&& let Some(result) = compose_pair_within(lhs, rhs)
+	{
+		return Ok(result);
+	}
+	let small_lhs = if lhs_operand {
+		shrinker.shrink(lhs, minimization, true)?
+	} else {
+		Cow::Borrowed(lhs)
+	};
+	let small_rhs = shrinker.shrink(rhs, minimization, true)?;
+	Ok(compose_pair(&small_lhs, &small_rhs))
+}
+
 /// The composition of tape 1 of each operand with tape 0 of its successor, folded from the left and trimmed
-/// after each step (libmata's `mata::nft::compose_chain` with `ChainMinimization::None`, without alphabets).
+/// after each step, minimizing as [`ChainMinimization::Auto`] says (libmata's `mata::nft::compose_chain`, without
+/// alphabets).
 ///
 /// # Errors
 ///
 /// When the chain is empty, or an operand is not a well-formed two-tape NFT or has a [`DONT_CARE`].
 pub fn compose_chain(chain: &[Nft]) -> Result<Nft, ChainError> {
-	compose_chain_with_minimization(chain, ChainMinimization::None)
+	compose_chain_with_minimization(chain, ChainMinimization::Auto)
 }
 
-/// [`compose_chain`] with optional minimization before each pair composition.
+/// [`compose_chain`] minimizing as `minimization` says instead.
 /// The final result is trimmed but not minimized.
 ///
 /// # Errors
@@ -603,15 +667,19 @@ pub fn compose_chain_with_minimization(
 		return Ok(result);
 	}
 	let mut shrinker = Shrinker::default();
-	let mut result = {
-		let lhs = shrinker.shrink(&operands[0], minimization, true)?;
-		let rhs = shrinker.shrink(&operands[1], minimization, true)?;
-		compose_pair(&lhs, &rhs)
-	};
+	let mut result = compose_step(
+		&mut shrinker,
+		minimization,
+		&operands[0],
+		&operands[1],
+		true,
+	)?;
 	for nft in &operands[2..] {
-		let lhs = shrinker.shrink(&result, minimization, false)?;
-		let rhs = shrinker.shrink(nft, minimization, true)?;
-		result = compose_pair(&lhs, &rhs);
+		let next = {
+			let lhs = shrinker.shrink(&result, minimization, false)?;
+			compose_step(&mut shrinker, minimization, &lhs, nft, false)?
+		};
+		result = next;
 	}
 	Ok(result)
 }

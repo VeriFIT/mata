@@ -219,11 +219,49 @@ fn minimization_modes_preserve_a_chain_with_redundant_epsilon_paths() {
 		assert!(relates(&composed, &[], &[Z]));
 		assert!(!relates(&composed, &[X], &[Z]));
 		assert!(!relates(&composed, &[], &[Y]));
-		assert!(composed.num_states() < plain.num_states());
+		// Auto composes deterministic operands without minimizing them unless their product outgrows them.
+		if mode == ChainMinimization::Always {
+			assert!(composed.num_states() < plain.num_states());
+		}
 		let single = compose_chain_with_minimization(&chain[..1], mode).unwrap();
 		assert!(relates(&single, &[], &[X]));
 		assert!(!relates(&single, &[], &[Y]));
 	}
+}
+
+#[test]
+fn auto_minimizes_operands_whose_product_outgrows_them() {
+	// Copies of the identity on {a, b}* composed with the identity on the words of length divisible by n: the copies
+	// multiply the product, which then outgrows the operands, so automatic minimization has to step in.
+	const N: usize = 20;
+	let all: Vec<State> = (0..N as State).collect();
+	let mut copies = nft(N, &all, &all);
+	let mut counter = nft(N, &[0], &[0]);
+	for index in 0..N as State {
+		for symbol in [A, B] {
+			word(&mut copies, index, &[symbol, symbol], index);
+			word(
+				&mut counter,
+				index,
+				&[symbol, symbol],
+				(index + 1) % N as State,
+			);
+		}
+	}
+	let chain = [copies, counter];
+	let composed = compose_chain_with_minimization(&chain, ChainMinimization::Auto).unwrap();
+	// The relation alone cannot tell whether Auto minimized: without it the result keeps a counter per copy.
+	let unminimized = compose_chain_with_minimization(&chain, ChainMinimization::None).unwrap();
+	assert!(composed.num_states() < unminimized.num_states());
+	assert!(relates(&composed, &[], &[]));
+	let word_n = vec![A; N];
+	assert!(relates(&composed, &word_n, &word_n));
+	let mut mixed = vec![B; 2 * N];
+	mixed[N] = A;
+	assert!(relates(&composed, &mixed, &mixed));
+	assert!(!relates(&composed, &[A; N - 1], &[A; N - 1]));
+	assert!(!relates(&composed, &[B; N + 1], &[B; N + 1]));
+	assert!(!relates(&composed, &word_n, &mixed));
 }
 
 #[test]
