@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <ranges>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 #include "mata/core/traits.hh"
@@ -302,12 +303,24 @@ inline void defragment_in_place(P& post, const BoolVector& is_staying, const Ren
 			post = defragmented(post, is_staying, renaming);
 		}
 	} else {
-		for (auto entry_it{post.begin()}; entry_it != post.end();) {
-			defragment_in_place(entry_it->nested(), is_staying, renaming);
-			if (entry_it->nested().empty()) {
-				entry_it = post.erase(entry_it);
-			} else {
-				++entry_it;
+		if constexpr (std::is_move_assignable_v<typename P::Entry>) {
+			auto retained{post.begin()};
+			for (auto entry_it{post.begin()}; entry_it != post.end(); ++entry_it) {
+				defragment_in_place(entry_it->nested(), is_staying, renaming);
+				if (entry_it->nested().empty()) { continue; }
+				// Compact in one pass: erasing each empty entry separately shifts the suffix every time.
+				if (retained != entry_it) { *retained = std::move(*entry_it); }
+				++retained;
+			}
+			post.erase(retained, post.end());
+		} else {
+			for (auto entry_it{post.begin()}; entry_it != post.end();) {
+				defragment_in_place(entry_it->nested(), is_staying, renaming);
+				if (entry_it->nested().empty()) {
+					entry_it = post.erase(entry_it);
+				} else {
+					++entry_it;
+				}
 			}
 		}
 	}
