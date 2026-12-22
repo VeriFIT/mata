@@ -211,6 +211,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a38bdbb31e96fab1f7d47e7fad286e4e6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The automaton with every transition reversed and the initial and final states swapped.  <br /></td></tr>
 <tr class="memitem:ad2f0b4c8c03c65bc7ec7bcc3b6c476bb" id="r_ad2f0b4c8c03c65bc7ec7bcc3b6c476bb"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#ad2f0b4c8c03c65bc7ec7bcc3b6c476bb">remove_epsilon</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;aut, <a class="el" href="#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a> epsilon=<a class="el" href="#a7ab819e148ca173289b95c321befc27e">EPSILON</a>)</td></tr>
 <tr class="memdesc:ad2f0b4c8c03c65bc7ec7bcc3b6c476bb"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code class="param">aut</code> without the transitions over <code class="param">epsilon</code>, which are replaced by their closure.  <br /></td></tr>
+<tr class="memitem:adf795f4fc1259fac3767f910c78e5bd8" id="r_adf795f4fc1259fac3767f910c78e5bd8"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#adf795f4fc1259fac3767f910c78e5bd8">order_adjacent_markers</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;aut, const std::vector&lt; <a class="el" href="#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a> &gt; &amp;markers)</td></tr>
+<tr class="memdesc:adf795f4fc1259fac3767f910c78e5bd8"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code class="param">aut</code> with one order of every block of adjacent markers kept, as <code><a class="el" href="namespacemata_1_1nfa.html#a732aa13ffc5e8ffbed0c2dbe8b07b991" title="Keep one order of every block of adjacent markers: the words of aut in which each maximal block of co...">mata::nfa::order_adjacent_markers()</a></code>; a marker may also lie inside an interval.  <br /></td></tr>
 <tr class="memitem:acb3d039cab544ac974315737ab751c06" id="r_acb3d039cab544ac974315737ab751c06"><td class="memItemLeft">std::optional&lt; <a class="el" href="#af2a982bd965a83e8828113695011f8bb">Word</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acb3d039cab544ac974315737ab751c06">get_word_from_lang_difference</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;nfa_included, const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;nfa_excluded)</td></tr>
 <tr class="memdesc:acb3d039cab544ac974315737ab751c06"><td class="mdescLeft">&#160;</td><td class="mdescRight">A word of <code class="param">nfa_included</code> not in <code class="param">nfa_excluded</code>, if any.  <br /></td></tr>
 <tr class="memitem:a4a9b977e6369ba823ea0c8a8f95c3868" id="r_a4a9b977e6369ba823ea0c8a8f95c3868"><td class="memItemLeft"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4a9b977e6369ba823ea0c8a8f95c3868">trim</a> (const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;<a class="el" href="namespacemata_1_1nfa.html">nfa</a>, <a class="el" href="#a49cef7785d3a5cbcf52521419bbbca97">StateRenaming</a> *state_renaming=nullptr, std::optional&lt; std::reference_wrapper&lt; const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &gt; &gt; initial_states=std::nullopt, std::optional&lt; std::reference_wrapper&lt; const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &gt; &gt; final_states=std::nullopt)</td></tr>
@@ -1214,6 +1216,29 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Prints <code class="param">nfa</code> in the .mata format, as <code><a class="el" href="#a6c9f7a056adc80e0fff4bd7184b8a334" title="Writes aut to output as an @NFA-intervals section, which builder::parse_from_mata() reads back.">print_to_mata()</a></code> does. </p>
+
+</div>
+</div>
+<a id="adf795f4fc1259fac3767f910c78e5bd8" name="adf795f4fc1259fac3767f910c78e5bd8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adf795f4fc1259fac3767f910c78e5bd8">&#9670;&#160;</a></span>order_adjacent_markers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> order_adjacent_markers </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfaintv_1_1NfaIntv.html">NfaIntv</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="#a2f581ace443db5bc8519c228ef1fc4b3">Symbol</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>markers</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><code class="param">aut</code> with one order of every block of adjacent markers kept, as <code><a class="el" href="namespacemata_1_1nfa.html#a732aa13ffc5e8ffbed0c2dbe8b07b991" title="Keep one order of every block of adjacent markers: the words of aut in which each maximal block of co...">mata::nfa::order_adjacent_markers()</a></code>; a marker may also lie inside an interval. </p>
 
 </div>
 </div>

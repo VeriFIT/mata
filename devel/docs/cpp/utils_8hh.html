@@ -95,6 +95,7 @@ $(function(){initNavTree('utils_8hh.html','',''); });
 <div class="contents">
 <div class="textblock"><code>#include &quot;<a class="el" href="assert_8hh_source.html">assert.hh</a>&quot;</code><br />
 <code>#include &lt;algorithm&gt;</code><br />
+<code>#include &lt;bit&gt;</code><br />
 <code>#include &lt;concepts&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;format&gt;</code><br />
@@ -109,6 +110,7 @@ $(function(){initNavTree('utils_8hh.html','',''); });
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;unordered_map&gt;</code><br />
+<code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 </div>
 <p><a href="utils_8hh_source.html">Go to the source code of this file.</a></p>
@@ -199,6 +201,9 @@ Functions</h2></td></tr>
 <tr class="memitem:a7e8587727ba2b11a5b4a4409c6cf9169" id="r_a7e8587727ba2b11a5b4a4409c6cf9169"><td class="memTemplParams" colspan="2">template&lt;class Vector&gt; </td></tr>
 <tr class="memitem:a7e8587727ba2b11a5b4a4409c6cf9169 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1utils.html#a7e8587727ba2b11a5b4a4409c6cf9169">sort_and_rmdupl</a> (Vector &amp;vec)</td></tr>
 <tr class="memdesc:a7e8587727ba2b11a5b4a4409c6cf9169"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sorts <code class="param">vec</code> and removes its duplicate elements.  <br /></td></tr>
+<tr class="memitem:a4188634bbc44ea4bb5c7ed339515fa67" id="r_a4188634bbc44ea4bb5c7ed339515fa67"><td class="memTemplParams" colspan="2">template&lt;std::ranges::forward_range Sets, typename Key, typename Proj = std::identity&gt; </td></tr>
+<tr class="memitem:a4188634bbc44ea4bb5c7ed339515fa67 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1utils.html#a4188634bbc44ea4bb5c7ed339515fa67">unite_sorted</a> (const Sets &amp;sets, std::vector&lt; Key &gt; &amp;result, Proj proj={})</td></tr>
+<tr class="memdesc:a4188634bbc44ea4bb5c7ed339515fa67"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replace <code class="param">result</code> with the union of the sorted, duplicate-free sets <span class="tt">proj(set)</span> of <code class="param">sets</code>, sorted and without duplicates.  <br /></td></tr>
 <tr class="memitem:a6ac1135ef1b72d914b27c133a43fcf30" id="r_a6ac1135ef1b72d914b27c133a43fcf30"><td class="memTemplParams" colspan="2">template&lt;class A&gt; </td></tr>
 <tr class="memitem:a6ac1135ef1b72d914b27c133a43fcf30 template"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1utils.html#a6ac1135ef1b72d914b27c133a43fcf30">to_string</a> (const A &amp;value)</td></tr>
 <tr class="memdesc:a6ac1135ef1b72d914b27c133a43fcf30"><td class="mdescLeft">&#160;</td><td class="mdescRight">arbitrary type with the &lt;&lt; operator  <br /></td></tr>
@@ -267,9 +272,9 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">{ <a class="code hl_define" href="#a447aaf669e7b3029cef73ac1b01174fc">PRINT_VERBOSE_LVL</a>(2, <span class="stringliteral">&quot;debug&quot;</span>, x); }</div>
-<div class="ttc" id="autils_8hh_html_a447aaf669e7b3029cef73ac1b01174fc"><div class="ttname"><a href="#a447aaf669e7b3029cef73ac1b01174fc">PRINT_VERBOSE_LVL</a></div><div class="ttdeci">#define PRINT_VERBOSE_LVL(lvl, title, x)</div><div class="ttdoc">Macro for debug outputs. A macro, not a function: the arguments must stay unevaluated unless the verb...</div><div class="ttdef"><b>Definition</b> <a href="utils_8hh_source.html#l00028">utils.hh:28</a></div></div>
+<div class="ttc" id="autils_8hh_html_a447aaf669e7b3029cef73ac1b01174fc"><div class="ttname"><a href="#a447aaf669e7b3029cef73ac1b01174fc">PRINT_VERBOSE_LVL</a></div><div class="ttdeci">#define PRINT_VERBOSE_LVL(lvl, title, x)</div><div class="ttdoc">Macro for debug outputs. A macro, not a function: the arguments must stay unevaluated unless the verb...</div><div class="ttdef"><b>Definition</b> <a href="utils_8hh_source.html#l00030">utils.hh:30</a></div></div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00037">37</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00039">39</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
@@ -288,9 +293,9 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">{ <a class="code hl_define" href="#a46e7b4500526c71d819a88fe0f8bbd1d">PRINT_VERBOSE_LVL_LN</a>(2, <span class="stringliteral">&quot;debug&quot;</span>, x); }</div>
-<div class="ttc" id="autils_8hh_html_a46e7b4500526c71d819a88fe0f8bbd1d"><div class="ttname"><a href="#a46e7b4500526c71d819a88fe0f8bbd1d">PRINT_VERBOSE_LVL_LN</a></div><div class="ttdeci">#define PRINT_VERBOSE_LVL_LN(lvl, title, x)</div><div class="ttdef"><b>Definition</b> <a href="utils_8hh_source.html#l00033">utils.hh:33</a></div></div>
+<div class="ttc" id="autils_8hh_html_a46e7b4500526c71d819a88fe0f8bbd1d"><div class="ttname"><a href="#a46e7b4500526c71d819a88fe0f8bbd1d">PRINT_VERBOSE_LVL_LN</a></div><div class="ttdeci">#define PRINT_VERBOSE_LVL_LN(lvl, title, x)</div><div class="ttdef"><b>Definition</b> <a href="utils_8hh_source.html#l00035">utils.hh:35</a></div></div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00039">39</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00041">41</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
@@ -310,7 +315,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">{ <a class="code hl_define" href="#a447aaf669e7b3029cef73ac1b01174fc">PRINT_VERBOSE_LVL</a>(3, <span class="stringliteral">&quot;debug VM&quot;</span>, x); }</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00041">41</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00043">43</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
@@ -330,7 +335,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">{ <a class="code hl_define" href="#a46e7b4500526c71d819a88fe0f8bbd1d">PRINT_VERBOSE_LVL_LN</a>(3, <span class="stringliteral">&quot;debug VM&quot;</span>, x); }</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00043">43</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00045">45</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
@@ -350,7 +355,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">{ <a class="code hl_define" href="#a447aaf669e7b3029cef73ac1b01174fc">PRINT_VERBOSE_LVL</a>(4, <span class="stringliteral">&quot;debug VM&quot;</span>, x); }</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00045">45</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00047">47</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
@@ -370,7 +375,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">{ <a class="code hl_define" href="#a46e7b4500526c71d819a88fe0f8bbd1d">PRINT_VERBOSE_LVL_LN</a>(4, <span class="stringliteral">&quot;debug VM&quot;</span>, x); }</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00047">47</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00049">49</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
@@ -404,7 +409,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p>Macro for debug outputs. A macro, not a function: the arguments must stay unevaluated unless the verbosity level asks for the output. </p>
 
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00028">28</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00030">30</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
@@ -433,7 +438,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">{<a class="code hl_define" href="#a447aaf669e7b3029cef73ac1b01174fc">PRINT_VERBOSE_LVL</a>((lvl), (title), __FILE__ &lt;&lt; <span class="stringliteral">&quot;:&quot;</span> &lt;&lt; __func__ &lt;&lt; <span class="stringliteral">&quot;:&quot;</span> &lt;&lt; __LINE__ &lt;&lt; <span class="stringliteral">&quot;: &quot;</span>)}</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00033">33</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00035">35</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
@@ -453,7 +458,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">{ <a class="code hl_define" href="#a447aaf669e7b3029cef73ac1b01174fc">PRINT_VERBOSE_LVL</a>(1, <span class="stringliteral">&quot;warning&quot;</span>, x); }</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00049">49</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00051">51</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>

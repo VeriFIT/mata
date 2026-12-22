@@ -93,7 +93,9 @@ $(function(){initNavTree('epsilon-internal_8hh.html','',''); });
   <div class="headertitle"><div class="title">epsilon-internal.hh File Reference</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><code>#include &quot;<a class="el" href="nfa_2delta_8hh_source.html">mata/nfa/delta.hh</a>&quot;</code><br />
+<div class="textblock"><code>#include &lt;optional&gt;</code><br />
+<code>#include &lt;span&gt;</code><br />
+<code>#include &quot;<a class="el" href="nfa_2delta_8hh_source.html">mata/nfa/delta.hh</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="nfa_2types_8hh_source.html">mata/nfa/types.hh</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="sparse-set_8hh_source.html">mata/utils/sparse-set.hh</a>&quot;</code><br />
 </div>
@@ -110,6 +112,8 @@ Namespaces</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:ad168e5f493e883f7822672f4ee83dae7" id="r_ad168e5f493e883f7822672f4ee83dae7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1nfa_1_1internal.html#ad168e5f493e883f7822672f4ee83dae7">remove_epsilon_preserving_states</a> (<a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;delta, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;final, <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon)</td></tr>
 <tr class="memdesc:ad168e5f493e883f7822672f4ee83dae7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Eliminate epsilon in place without dropping trailing states, as required by one-level NFTs.  <br /></td></tr>
+<tr class="memitem:a5c38fd844b4ef6e9ce9e376229381400" id="r_a5c38fd844b4ef6e9ce9e376229381400"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="namespacemata_1_1nfa_1_1internal.html#a5c38fd844b4ef6e9ce9e376229381400">write_epsilon_closures</a> (const <a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;source, <a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;result, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;final, std::span&lt; const <a class="el" href="namespacemata_1_1nfa.html#a4a0d57ebc8fec32663713de4d1965bf8">SmallStateSet</a> *const &gt; successors, std::optional&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; excluded)</td></tr>
+<tr class="memdesc:a5c38fd844b4ef6e9ce9e376229381400"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes to <code class="param">result</code> the post of the epsilon closure in <code class="param">source</code> of every state with an epsilon successor, and adds the state to <code class="param">final</code> when its closure holds a final state.  <br /></td></tr>
 </table>
 </div><!-- contents -->
 </div><!-- doc-content -->

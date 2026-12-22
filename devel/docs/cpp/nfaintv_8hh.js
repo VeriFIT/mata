@@ -28,6 +28,7 @@ var nfaintv_8hh =
     [ "mata::nfaintv::left_quotient", "namespacemata_1_1nfaintv.html#a1f6555ead169150c958526997e147f0f", null ],
     [ "mata::nfaintv::minimize", "namespacemata_1_1nfaintv.html#a06be8e9cdee7ce525546e5e12299e791", null ],
     [ "mata::nfaintv::operator<<", "namespacemata_1_1nfaintv.html#af2432d389bd9c4077ad54be1b142708d", null ],
+    [ "mata::nfaintv::order_adjacent_markers", "namespacemata_1_1nfaintv.html#adf795f4fc1259fac3767f910c78e5bd8", null ],
     [ "mata::nfaintv::product", "namespacemata_1_1nfaintv.html#a38730ecd1b83b986b5a7fbc0cd42eeaa", null ],
     [ "mata::nfaintv::reduce", "namespacemata_1_1nfaintv.html#a52d0fc0548d389eed251403c09d179b2", null ],
     [ "mata::nfaintv::remove_epsilon", "namespacemata_1_1nfaintv.html#ad2f0b4c8c03c65bc7ec7bcc3b6c476bb", null ],
