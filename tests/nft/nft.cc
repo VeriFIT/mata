@@ -3856,13 +3856,27 @@ TEST_CASE("mata::nft::reduce() by bisimulation") {
 		nft.delta.add(3, 0, 0);
 		nft.delta.add(3, 3, 3);
 		const Nft once{reduce(nft, &state_renaming, {{"algorithm", "bisimulation-once"}})};
-		CHECK(once.num_of_states() == 3);
-		CHECK(once.delta.num_of_transitions() == 4);
+		CHECK(once.num_of_states() == 2);
+		CHECK(once.delta.num_of_transitions() == 3);
 		CHECK(are_equivalent(once, nft));
 		const Nft exhaustive{reduce(nft, &state_renaming, {{"algorithm", "bisimulation"}})};
 		CHECK(exhaustive.num_of_states() == 2);
 		CHECK(exhaustive.delta.num_of_transitions() == 3);
 		CHECK(are_equivalent(exhaustive, nft));
+
+		Nft transitions_only{Nft::with_levels(1, 3)};
+		transitions_only.initial = {0};
+		transitions_only.final = {2};
+		transitions_only.delta.add(2, 1, 1);
+		transitions_only.delta.add(2, 1, 2);
+		const Nft once_transitions{reduce(transitions_only, nullptr, {{"algorithm", "bisimulation-once"}})};
+		CHECK(once_transitions.num_of_states() == 2);
+		CHECK(once_transitions.delta.num_of_transitions() == 1);
+		CHECK(are_equivalent(once_transitions, transitions_only));
+		const Nft exhaustive_transitions{reduce(transitions_only, nullptr, {{"algorithm", "bisimulation"}})};
+		CHECK(exhaustive_transitions.num_of_states() == 2);
+		CHECK(exhaustive_transitions.delta.num_of_transitions() == 2);
+		CHECK(are_equivalent(exhaustive_transitions, transitions_only));
 	}
 
 	SECTION("empty automaton") {
