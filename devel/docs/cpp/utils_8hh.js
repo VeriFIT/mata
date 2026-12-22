@@ -50,7 +50,6 @@ var utils_8hh =
     [ "mata::utils::to_string", "namespacemata_1_1utils.html#aa6e6f1e9015ce08a07767ff849d1c2f4", null ],
     [ "mata::utils::to_string", "namespacemata_1_1utils.html#a914328938275eaed62859ec2ed3fb24a", null ],
     [ "mata::utils::to_string", "namespacemata_1_1utils.html#a5f1339927b9bfafc940a91ecd0b2d166", null ],
-    [ "mata::utils::unite_sorted", "namespacemata_1_1utils.html#a4188634bbc44ea4bb5c7ed339515fa67", null ],
     [ "mata::g_GIT_SHA1", "namespacemata.html#ab3a9a2f6a07120bd888cc20580a0fbb3", null ],
     [ "mata::utils::HASH_SEED", "namespacemata_1_1utils.html#a6b466e866ee3049fe241c768bf253eb1", null ],
     [ "mata::LOG_VERBOSITY", "namespacemata.html#ae616a42f5bbff8b0a18d7175996ee832", null ]

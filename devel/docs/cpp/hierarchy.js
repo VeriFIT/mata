@@ -48,7 +48,6 @@ var hierarchy =
     [ "IntAlphabet::IntAlphabetSingleton", "classmata_1_1IntAlphabet_1_1IntAlphabetSingleton.html", null ],
     [ "IntermediateAut", "classmata_1_1IntermediateAut.html", null ],
     [ "AnalysisContext&lt; D &gt;", "classmata_1_1internal_1_1AnalysisContext.html", null ],
-    [ "EpsilonComponents", "structmata_1_1internal_1_1EpsilonComponents.html", null ],
     [ "GraphIndex&lt; D &gt;", "classmata_1_1internal_1_1GraphIndex.html", null ],
     [ "PredecessorIndex&lt; State &gt;", "structmata_1_1internal_1_1PredecessorIndex.html", null ],
     [ "TarjanCallbacks&lt; StateDiscover, SuccDiscover, SccDiscover, SccStateDiscover &gt;", "structmata_1_1internal_1_1TarjanCallbacks.html", null ],

@@ -108,7 +108,7 @@ Public Member Functions</h2></td></tr>
 struct mata::utils::SetHash&lt; A &gt;</div><p>A hasher for <code>std::set</code>, usable as the <code>Hash</code> template argument of unordered containers. </p>
 <dl class="section note"><dt>Note</dt><dd>We deliberately do NOT specialize <code>std::hash&lt;std::set&lt;A&gt;&gt;</code> for arbitrary <code class="param">A:</code> the standard only allows program-defined specializations of standard templates when at least one template argument is a program-defined type, so specializing it for e.g. <code>std::set&lt;unsigned&gt;</code> would be undefined behavior (and could silently collide with another library's specialization for the same type). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00250">250</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00248">248</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a5800ec1832027026375f2f0b47a9e30f" name="a5800ec1832027026375f2f0b47a9e30f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5800ec1832027026375f2f0b47a9e30f">&#9670;&#160;</a></span>operator()()</h2>
@@ -135,7 +135,7 @@ template&lt;class A&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00251">251</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="utils_8hh_source.html#l00249">249</a> of file <a class="el" href="utils_8hh_source.html">utils.hh</a>.</p>
 
 </div>
 </div>
