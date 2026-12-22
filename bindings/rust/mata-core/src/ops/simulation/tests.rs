@@ -1,0 +1,157 @@
+use super::{
+	SimulationRelation, bit_row_fw_direct_simulation, fw_direct_simulation,
+	identical_successor_classes, reduce, reduce_simulation,
+};
+use crate::delta::Transition;
+use crate::{Nfa, State};
+
+fn nfa(
+	num_states: usize,
+	initial: &[State],
+	final_: &[State],
+	transitions: &[(State, u32, State)],
+) -> Nfa {
+	let mut aut = Nfa::with_states(num_states);
+	for &q in initial {
+		aut.initial.insert(q);
+	}
+	for &q in final_ {
+		aut.final_.insert(q);
+	}
+	for &(source, symbol, target) in transitions {
+		aut.add_transition(source, symbol, target);
+	}
+	aut
+}
+
+fn transitions(aut: &Nfa) -> Vec<(State, u32, State)> {
+	aut.delta
+		.transitions()
+		.map(
+			|Transition {
+			     source,
+			     symbol,
+			     target,
+			 }| (source, symbol, target),
+		)
+		.collect()
+}
+
+/// 2 simulates 1: it has the a-transition of 1 and a b-transition more.
+fn subsumed_target() -> Nfa {
+	nfa(
+		4,
+		&[0],
+		&[3],
+		&[(0, 0, 1), (0, 0, 2), (1, 0, 3), (2, 0, 3), (2, 1, 3)],
+	)
+}
+
+#[test]
+fn empty_automaton() {
+	let reduced = reduce(&Nfa::new());
+	assert_eq!(reduced.num_states(), 0);
+	assert!(reduced.initial.is_empty() && reduced.final_.is_empty());
+}
+
+#[test]
+fn simulation_relation() {
+	let relation = bit_row_fw_direct_simulation(&subsumed_target());
+	let simulators = |p: usize| -> Vec<usize> { (0..4).filter(|&q| relation.get(p, q)).collect() };
+	assert_eq!(simulators(0), [0]);
+	assert_eq!(simulators(1), [1, 2]);
+	assert_eq!(simulators(2), [2]);
+	assert_eq!(simulators(3), [3]);
+}
+
+#[test]
+fn simlib_simulation_refines_across_relation_words() {
+	let mut aut = Nfa::with_states(71);
+	aut.final_.insert(70);
+	for q in 0..70 {
+		aut.add_transition(q, 0, q + 1);
+	}
+	aut.add_transition(70, 0, 70);
+	let relation = fw_direct_simulation(&aut);
+	assert_eq!(relation.size(), 71);
+	for p in 0..71 {
+		for q in 0..71 {
+			// A simulator may reach the final loop earlier, but not later.
+			assert_eq!(relation.get(p, q), p <= q, "{p}, {q}");
+		}
+	}
+}
+
+#[test]
+fn simulation_quotient_renames_all_original_states() {
+	let aut = nfa(
+		6,
+		&[0, 1],
+		&[4, 5],
+		&[(0, 0, 2), (1, 0, 3), (2, 0, 4), (3, 0, 5)],
+	);
+	let (reduced, renaming) = reduce_simulation(&aut);
+	let expected = [0, 0, 1, 1, 2, 2];
+	for (q, target) in expected.into_iter().enumerate() {
+		assert_eq!(renaming.get(q as State), Some(target));
+	}
+	assert_eq!(renaming.get(6), None);
+	assert_eq!(transitions(&reduced), [(0, 0, 1), (1, 0, 2)]);
+}
+
+#[test]
+fn subsumed_targets_are_dropped() {
+	let reduced = reduce(&subsumed_target());
+	assert_eq!(reduced.num_states(), 4);
+	assert_eq!(reduced.initial.as_slice(), [0]);
+	assert_eq!(reduced.final_.as_slice(), [3]);
+	assert_eq!(
+		transitions(&reduced),
+		[(0, 0, 2), (1, 0, 3), (2, 0, 3), (2, 1, 3)]
+	);
+}
+
+#[test]
+fn no_initial_states() {
+	let mut aut = subsumed_target();
+	aut.initial.clear();
+	let reduced = reduce(&aut);
+	assert!(reduced.initial.is_empty());
+	assert_eq!(
+		transitions(&reduced),
+		[(0, 0, 2), (1, 0, 3), (2, 0, 3), (2, 1, 3)]
+	);
+}
+
+#[test]
+fn identical_successors_merge_through_the_worklist() {
+	// Two copies of a chain: the first round merges only their ends.
+	let aut = nfa(
+		6,
+		&[0, 1],
+		&[4, 5],
+		&[(0, 0, 2), (1, 0, 3), (2, 0, 4), (3, 0, 5)],
+	);
+	assert_eq!(identical_successor_classes(&aut, 6), [0, 0, 1, 1, 2, 2]);
+	let reduced = reduce(&aut);
+	assert_eq!(reduced.num_states(), 3);
+	assert_eq!(reduced.initial.as_slice(), [0]);
+	assert_eq!(reduced.final_.as_slice(), [2]);
+	assert_eq!(transitions(&reduced), [(0, 0, 1), (1, 0, 2)]);
+}
+
+#[test]
+fn mutually_similar_states_are_merged() {
+	// 1 and 2 simulate each other, but are no identical successors: each loops on itself.
+	let aut = nfa(
+		3,
+		&[0],
+		&[1, 2],
+		&[(0, 0, 1), (0, 0, 2), (0, 1, 0), (1, 0, 1), (2, 0, 2)],
+	);
+	assert_eq!(identical_successor_classes(&aut, 3), [0, 1, 2]);
+	let reduced = reduce(&aut);
+	assert_eq!(reduced.num_states(), 2);
+	assert_eq!(reduced.final_.as_slice(), [1]);
+	assert_eq!(transitions(&reduced), [(0, 0, 1), (0, 1, 0), (1, 0, 1)]);
+}

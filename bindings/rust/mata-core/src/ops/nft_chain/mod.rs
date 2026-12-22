@@ -1,0 +1,674 @@
+//! Composition, emptiness and application of chains of two-tape NFTs (libmata's `src/nft/chain.cc`).
+//! Uses a chain-specific pair-arc product, not libmata's general `mata::nft::compose`.
+
+use std::borrow::Cow;
+use std::fmt;
+
+use hashbrown::HashTable;
+use hashbrown::hash_table::Entry;
+
+use crate::hash::{hash_mix, hash_range};
+use crate::nft::{DONT_CARE, InvalidLevels, JumpMode, Nft};
+use crate::{EPSILON, SmallStateSet, State, StatePost, Symbol, SymbolPost};
+
+use super::four_russians::determinize_four_russians_with_callback;
+use super::minimize::minimize_hopcroft;
+use super::nft_determinize::{from_flat_by_distance, minimize};
+
+#[cfg(test)]
+mod tests;
+
+/// Why a chain operation rejected its arguments (libmata throws `std::invalid_argument`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChainError {
+	/// The chain has no operand.
+	Empty,
+	/// An operand does not have two tapes.
+	NotTwoTapes,
+	/// The levels of an operand break libmata's invariants.
+	InvalidLevels(InvalidLevels),
+	/// An operand has a [`DONT_CARE`] transition.
+	DontCare,
+	/// The word of [`apply_chain`] contains [`DONT_CARE`].
+	DontCareInWord,
+}
+
+impl fmt::Display for ChainError {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match self {
+			ChainError::Empty => f.write_str("NFT chain: expected at least one operand"),
+			ChainError::NotTwoTapes => f.write_str("NFT chain: expected two tapes"),
+			ChainError::InvalidLevels(error) => error.fmt(f),
+			ChainError::DontCare => f.write_str("NFT chain: DONT_CARE is not supported"),
+			ChainError::DontCareInWord => {
+				f.write_str("apply_chain: DONT_CARE is not supported in the input word")
+			}
+		}
+	}
+}
+
+impl std::error::Error for ChainError {}
+
+/// Whether to minimize operands and intermediate results before composing them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ChainMinimization {
+	/// Compose without minimizing.
+	#[default]
+	None,
+	/// Try a bounded minimization when the operand or intermediate is small enough.
+	Auto,
+	/// Minimize every operand and intermediate in a chain of at least two operands.
+	Always,
+}
+
+/// Whether unwinding with no [`DONT_CARE`] replacements changes `nft`: it has a jump or a [`DONT_CARE`]
+/// (libmata's `internal::unwinding_changes(nft, {})`).
+fn unwinding_changes(nft: &Nft) -> bool {
+	nft.contains_jump_transitions()
+		|| nft
+			.aut
+			.delta
+			.posts()
+			.iter()
+			.any(|post| post.find(DONT_CARE).is_some())
+}
+
+/// Checks `chain` and returns it with every jump unwound, read as [`JumpMode::RepeatSymbol`]; a copy of every
+/// operand once one of them has a jump (libmata's `validate_chain`, without the alphabet checks).
+fn validate_chain(chain: &[Nft]) -> Result<Cow<'_, [Nft]>, ChainError> {
+	if chain.is_empty() {
+		return Err(ChainError::Empty);
+	}
+	let mut has_jumps = false;
+	for nft in chain {
+		if nft.levels.num_levels != 2 {
+			return Err(ChainError::NotTwoTapes);
+		}
+		nft.validate_levels("NFT chain")
+			.map_err(ChainError::InvalidLevels)?;
+		has_jumps = has_jumps || unwinding_changes(nft);
+	}
+	if !has_jumps {
+		return Ok(Cow::Borrowed(chain));
+	}
+	let mut unwound = Vec::with_capacity(chain.len());
+	for nft in chain {
+		let operand = if unwinding_changes(nft) {
+			nft.unwind_jumps(&[DONT_CARE], JumpMode::RepeatSymbol)
+				.map_err(ChainError::InvalidLevels)?
+		} else {
+			nft.clone()
+		};
+		// Unwinding keeps DONT_CARE, which the product would read as a literal symbol.
+		if unwinding_changes(&operand) {
+			return Err(ChainError::DontCare);
+		}
+		unwound.push(operand);
+	}
+	Ok(Cow::Owned(unwound))
+}
+
+#[inline]
+fn has_epsilon(post: &StatePost) -> bool {
+	post.last().is_some_and(|edge| edge.symbol == EPSILON)
+}
+
+/// Marks a level-1 result state not created yet.
+const NO_STATE: State = State::MAX;
+
+/// A state of the product.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Key {
+	lhs: State,
+	rhs: State,
+	/// Bars a move of the right side alone; see [`Product::expand`].
+	lhs_moved_alone: bool,
+}
+
+impl Key {
+	#[inline]
+	fn hash(self) -> u64 {
+		hash_mix(
+			((u64::from(self.lhs) << 32) | u64::from(self.rhs))
+				^ u64::from(self.lhs_moved_alone).rotate_right(1),
+		)
+	}
+}
+
+/// What [`Product::expand`] shares between the moves out of one key.
+#[derive(Clone, Copy)]
+struct Expansion<'a> {
+	key: Key,
+	id: State,
+	rhs_post: &'a StatePost,
+	rhs_epsilon: bool,
+}
+
+/// The reachable part of the composition of `lhs` (tape 1, or its only tape for an `IMAGE`) with tape 0 of
+/// `rhs`, without the synchronized tape, every result transition pairing a whole round of each side
+/// (libmata's `Product<Image>` of `chain.cc`). An `IMAGE` composes a one-tape automaton and yields one.
+struct Product<'a, const IMAGE: bool> {
+	lhs: &'a Nft,
+	rhs: &'a Nft,
+	result: Nft,
+	ids: HashTable<(Key, State)>,
+	work: Vec<(Key, State)>,
+}
+
+impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
+	fn new(lhs: &'a Nft, rhs: &'a Nft) -> Self {
+		Product {
+			lhs,
+			rhs,
+			result: Nft::new(if IMAGE { 1 } else { 2 }),
+			ids: HashTable::new(),
+			work: Vec::new(),
+		}
+	}
+
+	fn intern(&mut self, key: Key) -> State {
+		match self
+			.ids
+			.entry(key.hash(), |&(k, _)| k == key, |&(k, _)| k.hash())
+		{
+			Entry::Occupied(entry) => entry.get().1,
+			Entry::Vacant(entry) => {
+				let id = self.result.add_state();
+				entry.insert((key, id));
+				self.work.push((key, id));
+				id
+			}
+		}
+	}
+
+	/// Adds the result transition reading `input`, then writing `output`, into `target`; one level-1 state
+	/// `mid` is shared among all outputs of an input from a key.
+	fn emit(&mut self, id: State, mid: &mut State, input: Symbol, output: Symbol, target: State) {
+		if IMAGE {
+			self.result.aut.delta.add(id, output, target);
+		} else {
+			if *mid == NO_STATE {
+				*mid = self.result.add_state_with_level(1);
+				self.result.aut.delta.add(id, input, *mid);
+			}
+			self.result.aut.delta.add(*mid, output, target);
+		}
+	}
+
+	/// The rounds of `rhs` from its level-1 states `rhs_mids`, `lhs` staying.
+	fn rhs_rounds(
+		&mut self,
+		id: State,
+		mid: &mut State,
+		input: Symbol,
+		rhs_mids: &SmallStateSet,
+		lhs: State,
+	) {
+		let rhs = self.rhs;
+		for &rhs_mid in rhs_mids {
+			for output in rhs.aut.delta.state_post(rhs_mid).iter() {
+				for &target in &output.targets {
+					let state = self.intern(Key {
+						lhs,
+						rhs: target,
+						lhs_moved_alone: false,
+					});
+					self.emit(id, mid, input, output.symbol, state);
+				}
+			}
+		}
+	}
+
+	/// The moves of `lhs` over `input` whose second half is `outputs`: alone on EPSILON, or matched by `rhs`.
+	fn lhs_moves(
+		&mut self,
+		at: Expansion<'a>,
+		mid: &mut State,
+		input: Symbol,
+		outputs: &'a StatePost,
+	) {
+		if has_epsilon(outputs) {
+			for &lhs in &outputs[outputs.len() - 1].targets {
+				let state = self.intern(Key {
+					lhs,
+					rhs: at.key.rhs,
+					lhs_moved_alone: at.rhs_epsilon,
+				});
+				self.emit(at.id, mid, input, EPSILON, state);
+			}
+		}
+		// Probe the larger sorted post once per distinct label of the smaller. EPSILON never joins two moves.
+		let scan_outputs = outputs.len() <= at.rhs_post.len();
+		let (scan, probe) = if scan_outputs {
+			(outputs, at.rhs_post)
+		} else {
+			(at.rhs_post, outputs)
+		};
+		for edge in scan.iter() {
+			if edge.symbol == EPSILON {
+				break;
+			}
+			let Some(found) = probe.find(edge.symbol) else {
+				continue;
+			};
+			let (lhs_targets, rhs_mids) = if scan_outputs {
+				(&edge.targets, &found.targets)
+			} else {
+				(&found.targets, &edge.targets)
+			};
+			for &lhs in lhs_targets {
+				self.rhs_rounds(at.id, mid, input, rhs_mids, lhs);
+			}
+		}
+	}
+
+	fn expand(&mut self, key: Key, id: State) {
+		let (lhs, rhs) = (self.lhs, self.rhs);
+		if lhs.aut.final_.contains(key.lhs) && rhs.aut.final_.contains(key.rhs) {
+			self.result.aut.final_.insert(id);
+		}
+		let rhs_post = rhs.aut.delta.state_post(key.rhs);
+		let at = Expansion {
+			key,
+			id,
+			rhs_post,
+			rhs_epsilon: has_epsilon(rhs_post),
+		};
+		let mut epsilon_mid = NO_STATE;
+		// Moves of independent sides commute; the right side moves alone first, as OpenFst 1.8.3's
+		// AltSequenceComposeFilter. A non-final right side with only EPSILON inputs has to move alone at some
+		// point, and nothing to its left can reach it until then; it moves first.
+		let rhs_must_move =
+			rhs_post.len() == 1 && at.rhs_epsilon && !rhs.aut.final_.contains(key.rhs);
+		if !rhs_must_move {
+			if IMAGE {
+				self.lhs_moves(
+					at,
+					&mut epsilon_mid,
+					EPSILON,
+					lhs.aut.delta.state_post(key.lhs),
+				);
+			} else {
+				for edge in lhs.aut.delta.state_post(key.lhs).iter() {
+					let mut mid = if edge.symbol == EPSILON {
+						epsilon_mid
+					} else {
+						NO_STATE
+					};
+					for &lhs_mid in &edge.targets {
+						self.lhs_moves(
+							at,
+							&mut mid,
+							edge.symbol,
+							lhs.aut.delta.state_post(lhs_mid),
+						);
+					}
+					if edge.symbol == EPSILON {
+						epsilon_mid = mid;
+					}
+				}
+			}
+		}
+		if !key.lhs_moved_alone && at.rhs_epsilon {
+			self.rhs_rounds(
+				id,
+				&mut epsilon_mid,
+				EPSILON,
+				&rhs_post[rhs_post.len() - 1].targets,
+				key.lhs,
+			);
+		}
+	}
+
+	/// The untrimmed product.
+	fn build(mut self) -> Nft {
+		let (lhs, rhs) = (self.lhs, self.rhs);
+		for lhs_state in &lhs.aut.initial {
+			for rhs_state in &rhs.aut.initial {
+				let id = self.intern(Key {
+					lhs: lhs_state,
+					rhs: rhs_state,
+					lhs_moved_alone: false,
+				});
+				self.result.aut.initial.insert(id);
+			}
+		}
+		while let Some((key, id)) = self.work.pop() {
+			self.expand(key, id);
+		}
+		self.result
+	}
+}
+
+/// The lazy search went over its budget.
+struct BudgetExceeded;
+
+/// Emptiness of the composition of a chain of trimmed operands by a depth-first search over tuples of
+/// level-0 states that stops at the first accepting tuple (libmata's `LazyEmptiness` of `chain.cc`).
+struct LazyEmptiness<'c> {
+	chain: &'c [Nft],
+	steps: usize,
+	length: usize,
+	/// The tuples found so far, `length` states each, numbered by their order.
+	tuples: Vec<State>,
+	ids: HashTable<usize>,
+	work: Vec<usize>,
+	current: Vec<State>,
+}
+
+impl<'c> LazyEmptiness<'c> {
+	/// The number of tuples beyond which the pairwise fold finishes the search.
+	const SEARCH_CAP: usize = 10_000;
+	/// Pair arcs taken in all: one move propagates through every operand, so a few tuples can already branch
+	/// into exponentially many combinations.
+	const STEP_CAP: usize = 4_000_000;
+
+	fn new(chain: &'c [Nft]) -> Self {
+		LazyEmptiness {
+			chain,
+			steps: 0,
+			length: chain.len(),
+			tuples: Vec::new(),
+			ids: HashTable::new(),
+			work: Vec::new(),
+			current: vec![0; chain.len()],
+		}
+	}
+
+	fn step(&mut self) -> Result<(), BudgetExceeded> {
+		self.steps += 1;
+		if self.steps > Self::STEP_CAP {
+			Err(BudgetExceeded)
+		} else {
+			Ok(())
+		}
+	}
+
+	/// Records the current tuple; whether every component is final.
+	fn visit(&mut self) -> Result<bool, BudgetExceeded> {
+		let length = self.length;
+		let number = self.tuples.len() / length;
+		let tuples = &self.tuples;
+		let current = &self.current;
+		match self.ids.entry(
+			hash_range(current),
+			|&n| tuples[n * length..(n + 1) * length] == current[..],
+			|&n| hash_range(&tuples[n * length..(n + 1) * length]),
+		) {
+			Entry::Occupied(_) => return Ok(false),
+			Entry::Vacant(entry) => {
+				entry.insert(number);
+			}
+		}
+		self.tuples.extend_from_slice(&self.current);
+		self.work.push(number);
+		if self
+			.chain
+			.iter()
+			.zip(&self.current)
+			.all(|(nft, &state)| nft.aut.final_.contains(state))
+		{
+			return Ok(true);
+		}
+		if self.ids.len() > Self::SEARCH_CAP {
+			return Err(BudgetExceeded);
+		}
+		Ok(false)
+	}
+
+	/// Lets operand `index` read `symbol`, written by its left neighbour, and pass its output on.
+	fn pass(&mut self, index: usize, symbol: Symbol) -> Result<bool, BudgetExceeded> {
+		if index == self.length || symbol == EPSILON {
+			return self.visit();
+		}
+		let chain = self.chain;
+		match chain[index]
+			.aut
+			.delta
+			.state_post(self.current[index])
+			.find(symbol)
+		{
+			Some(edge) => self.take(index, edge),
+			None => Ok(false),
+		}
+	}
+
+	/// Takes the pair arcs of operand `index` whose input is `edge`, each passing its output on.
+	fn take(&mut self, index: usize, edge: &'c SymbolPost) -> Result<bool, BudgetExceeded> {
+		let chain = self.chain;
+		let operand = &chain[index];
+		let source = self.current[index];
+		for &mid in &edge.targets {
+			for output in operand.aut.delta.state_post(mid).iter() {
+				for &target in &output.targets {
+					self.step()?;
+					self.current[index] = target;
+					if self.pass(index + 1, output.symbol)? {
+						return Ok(true);
+					}
+				}
+			}
+		}
+		self.current[index] = source;
+		Ok(false)
+	}
+
+	fn expand(&mut self, number: usize) -> Result<bool, BudgetExceeded> {
+		let length = self.length;
+		self.current
+			.copy_from_slice(&self.tuples[number * length..(number + 1) * length]);
+		let chain = self.chain;
+		for edge in chain[0].aut.delta.state_post(self.current[0]).iter() {
+			if self.take(0, edge)? {
+				return Ok(true);
+			}
+		}
+		for (index, operand) in chain.iter().enumerate().skip(1) {
+			let post = operand.aut.delta.state_post(self.current[index]);
+			if has_epsilon(post) && self.take(index, &post[post.len() - 1])? {
+				return Ok(true);
+			}
+		}
+		Ok(false)
+	}
+
+	/// Visits every combination of initial states, varying the components from `index` on.
+	fn visit_initial(&mut self, index: usize) -> Result<bool, BudgetExceeded> {
+		if index == self.length {
+			return self.visit();
+		}
+		let chain = self.chain;
+		for state in &chain[index].aut.initial {
+			self.step()?;
+			self.current[index] = state;
+			if self.visit_initial(index + 1)? {
+				return Ok(true);
+			}
+		}
+		Ok(false)
+	}
+
+	fn decide(mut self) -> Result<bool, BudgetExceeded> {
+		if self.visit_initial(0)? {
+			return Ok(false);
+		}
+		while let Some(number) = self.work.pop() {
+			if self.expand(number)? {
+				return Ok(false);
+			}
+		}
+		Ok(true)
+	}
+}
+
+fn minimize_within(nft: &Nft, budget: usize) -> Option<Nft> {
+	let mut flat = nft.aut.clone();
+	flat.trim();
+	if flat.num_states() == 0 {
+		return None;
+	}
+	if !flat.is_deterministic() {
+		let mut discovered = 0;
+		flat = determinize_four_russians_with_callback(&flat, |_, _, _| {
+			discovered += 1;
+			discovered <= budget
+		});
+		if discovered > budget {
+			return None;
+		}
+		flat.trim();
+	}
+	let minimized = minimize_hopcroft(&flat).expect("a trimmed DFA");
+	Some(from_flat_by_distance(minimized, 2))
+}
+
+#[derive(Default)]
+struct Shrinker {
+	retry: bool,
+	failed_size: usize,
+}
+
+impl Shrinker {
+	fn shrink<'a>(
+		&mut self,
+		nft: &'a Nft,
+		mode: ChainMinimization,
+		operand: bool,
+	) -> Result<Cow<'a, Nft>, ChainError> {
+		match mode {
+			ChainMinimization::None => return Ok(Cow::Borrowed(nft)),
+			ChainMinimization::Always => {
+				return minimize(nft)
+					.map(Cow::Owned)
+					.map_err(ChainError::InvalidLevels);
+			}
+			ChainMinimization::Auto => {}
+		}
+		let size = nft.num_states();
+		let cap = if !operand && self.retry {
+			100_000
+		} else {
+			10_000
+		};
+		if size > cap || (!operand && size < 4 * self.failed_size) {
+			return Ok(Cow::Borrowed(nft));
+		}
+		if let Some(minimized) = minimize_within(nft, 4 * size) {
+			let reduced = minimized.num_states();
+			self.retry |= reduced < size;
+			if 4 * reduced < 3 * size {
+				return Ok(Cow::Owned(minimized));
+			}
+		}
+		if !operand {
+			self.failed_size = size;
+		}
+		Ok(Cow::Borrowed(nft))
+	}
+}
+
+/// The trimmed composition of tape 1 of `lhs` with tape 0 of `rhs`, which have no jumps or [`DONT_CARE`]
+/// (libmata's `detail::compose_pair` without alphabets).
+#[must_use]
+pub fn compose_pair(lhs: &Nft, rhs: &Nft) -> Nft {
+	let mut result = Product::<false>::new(lhs, rhs).build();
+	result.trim();
+	result
+}
+
+/// The composition of tape 1 of each operand with tape 0 of its successor, folded from the left and trimmed
+/// after each step (libmata's `mata::nft::compose_chain` with `ChainMinimization::None`, without alphabets).
+///
+/// # Errors
+///
+/// When the chain is empty, or an operand is not a well-formed two-tape NFT or has a [`DONT_CARE`].
+pub fn compose_chain(chain: &[Nft]) -> Result<Nft, ChainError> {
+	compose_chain_with_minimization(chain, ChainMinimization::None)
+}
+
+/// [`compose_chain`] with optional minimization before each pair composition.
+/// The final result is trimmed but not minimized.
+///
+/// # Errors
+///
+/// Under the same conditions as [`compose_chain`].
+pub fn compose_chain_with_minimization(
+	chain: &[Nft],
+	minimization: ChainMinimization,
+) -> Result<Nft, ChainError> {
+	let operands = validate_chain(chain)?;
+	if operands.len() == 1 {
+		let mut result = operands.into_owned().swap_remove(0);
+		result.trim();
+		return Ok(result);
+	}
+	let mut shrinker = Shrinker::default();
+	let mut result = {
+		let lhs = shrinker.shrink(&operands[0], minimization, true)?;
+		let rhs = shrinker.shrink(&operands[1], minimization, true)?;
+		compose_pair(&lhs, &rhs)
+	};
+	for nft in &operands[2..] {
+		let lhs = shrinker.shrink(&result, minimization, false)?;
+		let rhs = shrinker.shrink(nft, minimization, true)?;
+		result = compose_pair(&lhs, &rhs);
+	}
+	Ok(result)
+}
+
+/// Whether the composition of `chain` is empty, by an on-the-fly search over tuples of the trimmed operands
+/// that falls back to [`compose_chain`] once over its budget (libmata's
+/// `mata::nft::is_compose_chain_lang_empty`).
+///
+/// # Errors
+///
+/// Under the same conditions as [`compose_chain`].
+pub fn is_compose_chain_lang_empty(chain: &[Nft]) -> Result<bool, ChainError> {
+	let operands = validate_chain(chain)?;
+	let lazy = {
+		let trimmed: Vec<Nft> = operands
+			.iter()
+			.map(|nft| {
+				let mut trimmed = nft.clone();
+				trimmed.trim();
+				trimmed
+			})
+			.collect();
+		LazyEmptiness::new(&trimmed).decide()
+	};
+	match lazy {
+		Ok(empty) => Ok(empty),
+		Err(BudgetExceeded) => Ok(compose_chain(&operands)?.aut.is_lang_empty()),
+	}
+}
+
+/// The trimmed one-tape NFT of the outputs of `chain` on `input`, applying the operands one by one to the
+/// image so far; [`EPSILON`] in `input` denotes the empty word (libmata's `mata::nft::apply_chain` without
+/// alphabets).
+///
+/// # Errors
+///
+/// Under the same conditions as [`compose_chain`], or when `input` contains [`DONT_CARE`].
+pub fn apply_chain(chain: &[Nft], input: &[Symbol]) -> Result<Nft, ChainError> {
+	let operands = validate_chain(chain)?;
+	if input.contains(&DONT_CARE) {
+		return Err(ChainError::DontCareInWord);
+	}
+	let mut image = Nft::with_states(1, 1);
+	image.aut.initial.insert(0);
+	let mut last = 0;
+	for &symbol in input {
+		if symbol == EPSILON {
+			continue;
+		}
+		let next = image.add_state();
+		image.aut.delta.add(last, symbol, next);
+		last = next;
+	}
+	image.aut.final_.insert(last);
+	for nft in operands.iter() {
+		image = Product::<true>::new(&image, nft).build();
+		image.trim();
+	}
+	Ok(image)
+}

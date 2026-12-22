@@ -541,6 +541,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "mata-core"
+version = "0.1.0"
+dependencies = [
+ "hashbrown",
+]
+
+[[package]]
+name = "mata-core-bench"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "mata-core",
+ "mata-sys",
+ "serde_json",
+]
+
+[[package]]
 name = "mata-lazy"
 version = "0.1.0"
 dependencies = [
