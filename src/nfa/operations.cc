@@ -1619,16 +1619,22 @@ RefinablePartition<State> refine_by_hopcroft(const Nfa& aut) {
 	// the partition has m splitters, where m is the alphabet size.
 	RefinablePartition<size_t> trp(aut.delta);
 
-	// Initialize vector of incoming transitions for each state. Transitions
+	// Initialize a CSR index of incoming transitions for each state. Transitions
 	// are represented only by their indices in the (flattened) delta.
+	std::vector<size_t> incoming_trans_offsets(brp.size() + 1, 0);
+	for (const auto& trans : aut.delta.transitions()) { ++incoming_trans_offsets[trans.target + 1]; }
+	std::partial_sum(incoming_trans_offsets.begin(), incoming_trans_offsets.end(), incoming_trans_offsets.begin());
+	std::vector<size_t> incoming_trans_idxs(trp.size());
 	// Initialize mapping from transition index to its source state.
 	std::vector<State> trans_source_map(trp.size());
-	std::vector<std::vector<size_t>> incoming_trans_idxs(brp.size(), std::vector<size_t>());
-	size_t trans_idx = 0;
-	for (const auto& trans : aut.delta.transitions()) {
-		trans_source_map[trans_idx] = trans.source;
-		incoming_trans_idxs[trans.target].push_back(trans_idx);
-		++trans_idx;
+	{
+		std::vector<size_t> fill_cursors{incoming_trans_offsets.begin(), std::prev(incoming_trans_offsets.end())};
+		size_t trans_idx = 0;
+		for (const auto& trans : aut.delta.transitions()) {
+			trans_source_map[trans_idx] = trans.source;
+			incoming_trans_idxs[fill_cursors[trans.target]++] = trans_idx;
+			++trans_idx;
+		}
 	}
 
 	// Worklists for the Hopcroft algorithm.
@@ -1655,7 +1661,8 @@ RefinablePartition<State> refine_by_hopcroft(const Nfa& aut) {
 		// Split the transitions of the splitters according to the new partitioning.
 		// Transitions in one splitter must have the same symbol and go to the same block.
 		for (State q = brp.get_first(b_prime); q != RefinablePartition<State>::no_more_elements; q = brp.get_next(q)) {
-			for (const size_t trans_index : incoming_trans_idxs[q]) {
+			for (size_t i = incoming_trans_offsets[q]; i < incoming_trans_offsets[q + 1]; ++i) {
+				const size_t trans_index = incoming_trans_idxs[i];
 				if (const size_t splitter_idx = trp.set_of(trans_index); trp.has_no_marks(splitter_idx)) {
 					touched_splitters.push(splitter_idx);
 				}
