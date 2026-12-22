@@ -103,16 +103,8 @@ void IntervalPost::remove(const Interval interval, const State target) {
 		} else {
 			it->targets.erase(target);
 			if (it->targets.empty()) {
-				it = entries_.erase(it);
-				// The neighbours around the removed entry became adjacent: coalesce them if they now match.
-				if (it != entries_.begin() && it != entries_.end()) {
-					auto next{it};
-					auto prev{std::prev(it)};
-					if (internal::touches(prev->hi, next->lo) && prev->targets == next->targets) {
-						prev->hi = next->hi;
-						entries_.erase(next);
-					}
-				}
+				// The erased point leaves a gap, so its neighbours cannot touch and need no coalescing.
+				entries_.erase(it);
 			} else {
 				// Losing the target may make this entry equal to a touching neighbour on either side.
 				if (std::next(it) != entries_.end()) {
