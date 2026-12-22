@@ -57,7 +57,8 @@ var annotated_dup =
         [ "GraphIndex", "classmata_1_1internal_1_1GraphIndex.html", "classmata_1_1internal_1_1GraphIndex" ],
         [ "PredecessorIndex", "structmata_1_1internal_1_1PredecessorIndex.html", "structmata_1_1internal_1_1PredecessorIndex" ],
         [ "TarjanCallbacks", "structmata_1_1internal_1_1TarjanCallbacks.html", "structmata_1_1internal_1_1TarjanCallbacks" ],
-        [ "TarjanNodeData", "structmata_1_1internal_1_1TarjanNodeData.html", "structmata_1_1internal_1_1TarjanNodeData" ]
+        [ "TarjanNodeData", "structmata_1_1internal_1_1TarjanNodeData.html", "structmata_1_1internal_1_1TarjanNodeData" ],
+        [ "EpsilonComponents", "structmata_1_1internal_1_1EpsilonComponents.html", "structmata_1_1internal_1_1EpsilonComponents" ]
       ] ],
       [ "nfa", "namespacemata_1_1nfa.html", [
         [ "algorithms", "namespacemata_1_1nfa_1_1algorithms.html", [

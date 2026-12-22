@@ -7,5 +7,6 @@ var namespacemata_1_1nfa_1_1internal =
     [ "connect_concatenation", "namespacemata_1_1nfa_1_1internal.html#abda20f0a9265e57fc99eac374ad1daef", null ],
     [ "product", "namespacemata_1_1nfa_1_1internal.html#abbe1a0fda96302fb2f50b2df59289c55", null ],
     [ "remove_epsilon_preserving_states", "namespacemata_1_1nfa_1_1internal.html#ad168e5f493e883f7822672f4ee83dae7", null ],
-    [ "trace_back", "namespacemata_1_1nfa_1_1internal.html#a04f62701790bad38cba7ee8da26c7083", null ]
+    [ "trace_back", "namespacemata_1_1nfa_1_1internal.html#a04f62701790bad38cba7ee8da26c7083", null ],
+    [ "write_epsilon_closures", "namespacemata_1_1nfa_1_1internal.html#a5c38fd844b4ef6e9ce9e376229381400", null ]
 ];

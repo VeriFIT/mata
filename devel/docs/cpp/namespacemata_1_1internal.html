@@ -103,6 +103,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Label-free incoming CSR, also usable on unkeyed relations.  <a href="structmata_1_1internal_1_1PredecessorIndex.html#details">More...</a><br /></td></tr>
 <tr class="memitem:TarjanCallbacks" id="r_TarjanCallbacks"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1internal_1_1TarjanCallbacks.html">TarjanCallbacks</a></td></tr>
 <tr class="memitem:TarjanNodeData" id="r_TarjanNodeData"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1internal_1_1TarjanNodeData.html">TarjanNodeData</a></td></tr>
+<tr class="memitem:EpsilonComponents" id="r_EpsilonComponents"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1internal_1_1EpsilonComponents.html">EpsilonComponents</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The strongly connected components of an epsilon graph over the states with an epsilon successor.  <a href="structmata_1_1internal_1_1EpsilonComponents.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
@@ -141,6 +143,17 @@ Functions</h2></td></tr>
 <tr class="memitem:ac6e226e2387bca55c991f63399559a45" id="r_ac6e226e2387bca55c991f63399559a45"><td class="memTemplParams" colspan="2">template&lt;typename K&gt; </td></tr>
 <tr class="memitem:ac6e226e2387bca55c991f63399559a45 template"><td class="memItemLeft">consteval bool&#160;</td><td class="memItemRight"><a class="el" href="#ac6e226e2387bca55c991f63399559a45">default_epsilon_is_greatest</a> (const K min_epsilon)</td></tr>
 <tr class="memitem:a3793304004147c23933c29ca09719f8a" id="r_a3793304004147c23933c29ca09719f8a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a3793304004147c23933c29ca09719f8a">assert_fail</a> (const char *expr, const char *file, int line, const char *func, const std::string &amp;msg)</td></tr>
+<tr class="memitem:a975d1bd32ea244de8d83976b92da60ba" id="r_a975d1bd32ea244de8d83976b92da60ba"><td class="memTemplParams" colspan="2">template&lt;typename Targets&gt; </td></tr>
+<tr class="memitem:a975d1bd32ea244de8d83976b92da60ba template"><td class="memItemLeft"><a class="el" href="structmata_1_1internal_1_1EpsilonComponents.html">EpsilonComponents</a>&#160;</td><td class="memItemRight"><a class="el" href="#a975d1bd32ea244de8d83976b92da60ba">find_epsilon_components</a> (const std::span&lt; const Targets *const &gt; successors)</td></tr>
+<tr class="memdesc:a975d1bd32ea244de8d83976b92da60ba"><td class="mdescLeft">&#160;</td><td class="mdescRight">The components of the epsilon graph <code class="param">successors</code> by iterative Tarjan's algorithm: a component comes after every component it reaches.  <br /></td></tr>
+<tr class="memitem:a9148d348a0325c9fe6d83963da70f790" id="r_a9148d348a0325c9fe6d83963da70f790"><td class="memTemplParams" colspan="2">template&lt;typename Targets, typename AddOwn, typename AddPost, typename Write&gt; </td></tr>
+<tr class="memitem:a9148d348a0325c9fe6d83963da70f790 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9148d348a0325c9fe6d83963da70f790">unite_epsilon_closures</a> (const std::span&lt; const Targets *const &gt; successors, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;final, AddOwn &amp;&amp;add_own, AddPost &amp;&amp;add_post, Write &amp;&amp;write)</td></tr>
+<tr class="memdesc:a9148d348a0325c9fe6d83963da70f790"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the closure post of every component of the epsilon graph <code class="param">successors</code> and adds the states whose closure holds a final state to <code class="param">final</code>.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a0aa11071bb785a36fb8782cf528166cf" id="r_a0aa11071bb785a36fb8782cf528166cf"><td class="memItemLeft">constexpr uint32_t&#160;</td><td class="memItemRight"><a class="el" href="#a0aa11071bb785a36fb8782cf528166cf">NO_COMPONENT</a> {std::numeric_limits&lt;uint32_t&gt;::max()}</td></tr>
+<tr class="memdesc:a0aa11071bb785a36fb8782cf528166cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks a state that is in no epsilon component.  <br /></td></tr>
 </table>
 <a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
 <a id="a187df78939238dd689de0f9daae2e62b" name="a187df78939238dd689de0f9daae2e62b"></a>
@@ -357,6 +370,32 @@ template&lt;typename K&gt; </div>
 
 </div>
 </div>
+<a id="a975d1bd32ea244de8d83976b92da60ba" name="a975d1bd32ea244de8d83976b92da60ba"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a975d1bd32ea244de8d83976b92da60ba">&#9670;&#160;</a></span>find_epsilon_components()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Targets&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structmata_1_1internal_1_1EpsilonComponents.html">EpsilonComponents</a> find_epsilon_components </td>
+          <td>(</td>
+          <td class="paramtype">const std::span&lt; const Targets *const &gt;</td>          <td class="paramname"><span class="paramname"><em>successors</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The components of the epsilon graph <code class="param">successors</code> by iterative Tarjan's algorithm: a component comes after every component it reaches. </p>
+<p><code class="param">successors</code> holds the epsilon successors of each state, <code>nullptr</code> for a state without an epsilon move. Those states are left out, as they are singleton components that need no work. </p>
+
+<p class="definition">Definition at line <a class="el" href="epsilon-components_8hh_source.html#l00047">47</a> of file <a class="el" href="epsilon-components_8hh_source.html">epsilon-components.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="epsilon-components_8hh_source.html#l00024">NO_COMPONENT</a>.</p>
+
+</div>
+</div>
 <a id="a2b4f8d7b468a2ab54c981937e9516305" name="a2b4f8d7b468a2ab54c981937e9516305"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2b4f8d7b468a2ab54c981937e9516305">&#9670;&#160;</a></span>has_feature()</h2>
 
@@ -487,6 +526,86 @@ template&lt;typename <a class="el" href="classmata_1_1Delta.html">Delta</a>, typ
 <p>The SCC callback receives its members in Tarjan-stack order (bottom to top, i.e., the reverse of the order in which they are popped) and the remaining Tarjan stack. Both spans are valid only for the duration of that callback. <code>nullptr</code> callbacks are skipped at compile time. The traversal stops when a state- or SCC-level callback returns true. </p>
 
 <p class="definition">Definition at line <a class="el" href="tarjan_8hh_source.html#l00084">84</a> of file <a class="el" href="tarjan_8hh_source.html">tarjan.hh</a>.</p>
+
+</div>
+</div>
+<a id="a9148d348a0325c9fe6d83963da70f790" name="a9148d348a0325c9fe6d83963da70f790"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9148d348a0325c9fe6d83963da70f790">&#9670;&#160;</a></span>unite_epsilon_closures()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Targets, typename AddOwn, typename AddPost, typename Write&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">void unite_epsilon_closures </td>
+          <td>(</td>
+          <td class="paramtype">const std::span&lt; const Targets *const &gt;</td>          <td class="paramname"><span class="paramname"><em>successors</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>final</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">AddOwn &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>add_own</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">AddPost &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>add_post</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Write &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>write</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Builds the closure post of every component of the epsilon graph <code class="param">successors</code> and adds the states whose closure holds a final state to <code class="param">final</code>. </p>
+<p>All states of a component have the same closure. Its post unites the own posts of its members and the posts of the states their epsilon successors lead to, where a successor in a component stands for the closure post of that component, which Tarjan's order finishes first. So every closure post is merged once.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">add_own</td><td>Called with a member: adds the transitions of its own post that the closure keeps. </td></tr>
+    <tr><td class="paramname">add_post</td><td>Called with a state and whether it is the first member of a finished component: adds the closure post of that component, or else the own post of the state, which has no epsilon successor. </td></tr>
+    <tr><td class="paramname">write</td><td>Called with the members of a component: writes the united post to each of them. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="epsilon-components_8hh_source.html#l00120">120</a> of file <a class="el" href="epsilon-components_8hh_source.html">epsilon-components.hh</a>.</p>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="a0aa11071bb785a36fb8782cf528166cf" name="a0aa11071bb785a36fb8782cf528166cf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0aa11071bb785a36fb8782cf528166cf">&#9670;&#160;</a></span>NO_COMPONENT</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint32_t NO_COMPONENT {std::numeric_limits&lt;uint32_t&gt;::max()}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Marks a state that is in no epsilon component. </p>
+
+<p class="definition">Definition at line <a class="el" href="epsilon-components_8hh_source.html#l00024">24</a> of file <a class="el" href="epsilon-components_8hh_source.html">epsilon-components.hh</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="epsilon-components_8hh_source.html#l00047">find_epsilon_components()</a>.</p>
 
 </div>
 </div>

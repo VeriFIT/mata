@@ -113,6 +113,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:abda20f0a9265e57fc99eac374ad1daef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connect the operands of an in-place concatenation whose rhs delta is already appended at <code class="param">offset</code>.  <br /></td></tr>
 <tr class="memitem:ad168e5f493e883f7822672f4ee83dae7" id="r_ad168e5f493e883f7822672f4ee83dae7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad168e5f493e883f7822672f4ee83dae7">remove_epsilon_preserving_states</a> (<a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;delta, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;final, <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon)</td></tr>
 <tr class="memdesc:ad168e5f493e883f7822672f4ee83dae7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Eliminate epsilon in place without dropping trailing states, as required by one-level NFTs.  <br /></td></tr>
+<tr class="memitem:a5c38fd844b4ef6e9ce9e376229381400" id="r_a5c38fd844b4ef6e9ce9e376229381400"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5c38fd844b4ef6e9ce9e376229381400">write_epsilon_closures</a> (const <a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;source, <a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;result, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;final, std::span&lt; const <a class="el" href="namespacemata_1_1nfa.html#a4a0d57ebc8fec32663713de4d1965bf8">SmallStateSet</a> *const &gt; successors, std::optional&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; excluded)</td></tr>
+<tr class="memdesc:a5c38fd844b4ef6e9ce9e376229381400"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes to <code class="param">result</code> the post of the epsilon closure in <code class="param">source</code> of every state with an epsilon successor, and adds the state to <code class="param">final</code> when its closure holds a final state.  <br /></td></tr>
 <tr class="memitem:abbe1a0fda96302fb2f50b2df59289c55" id="r_abbe1a0fda96302fb2f50b2df59289c55"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#abbe1a0fda96302fb2f50b2df59289c55">product</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;lhs, const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;rhs, const std::function&lt; bool(<a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>)&gt; &amp;final_condition, std::optional&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; first_epsilon, std::unordered_map&lt; std::pair&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt;, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, <a class="el" href="structmata_1_1utils_1_1PairHash.html">mata::utils::PairHash</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a>, <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &gt; *product_map)</td></tr>
 <tr class="memdesc:abbe1a0fda96302fb2f50b2df59289c55"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute a product, synchronizing every symbol when <code class="param">first_epsilon</code> is <code>std::nullopt</code>.  <br /></td></tr>
 </table>
@@ -289,6 +291,45 @@ Functions</h2></td></tr>
 <p><code class="param">cex</code> holds the part of the counterexample after <code class="param">node_idx</code> in reverse order (the last symbol first); on return it is the whole run up to there in reading order. </p>
 
 <p class="definition">Definition at line <a class="el" href="antichain-inclusion_8hh_source.html#l00199">199</a> of file <a class="el" href="antichain-inclusion_8hh_source.html">antichain-inclusion.hh</a>.</p>
+
+</div>
+</div>
+<a id="a5c38fd844b4ef6e9ce9e376229381400" name="a5c38fd844b4ef6e9ce9e376229381400"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5c38fd844b4ef6e9ce9e376229381400">&#9670;&#160;</a></span>write_epsilon_closures()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void write_epsilon_closures </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>source</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>result</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>final</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; const <a class="el" href="namespacemata_1_1nfa.html#a4a0d57ebc8fec32663713de4d1965bf8">SmallStateSet</a> *const &gt;</td>          <td class="paramname"><span class="paramname"><em>successors</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>excluded</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Writes to <code class="param">result</code> the post of the epsilon closure in <code class="param">source</code> of every state with an epsilon successor, and adds the state to <code class="param">final</code> when its closure holds a final state. </p>
+<p>The epsilon moves are the graph <code class="param">successors</code>, with <code>nullptr</code> for a state without one: see <code><a class="el" href="namespacemata_1_1internal.html#a9148d348a0325c9fe6d83963da70f790" title="Builds the closure post of every component of the epsilon graph successors and adds the states whose ...">mata::internal::unite_epsilon_closures()</a></code>. The own post of a state with an epsilon successor is taken without its symbol post over <code class="param">excluded</code>. <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4" title="A symbol used by an automaton.">Symbol</a> posts without a target are dropped from the written posts. <code class="param">source</code> may be <code class="param">result</code>, as a post is read before it is written. </p>
 
 </div>
 </div>

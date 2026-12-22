@@ -6,7 +6,8 @@ var searchData=
   ['with_5freserved_3',['with_reserved',['../classmata_1_1utils_1_1OrdVector.html#a52563bb89bd17a96b35242ecc23af261',1,'mata::utils::OrdVector']]],
   ['with_5fstate_4',['with_state',['../structmata_1_1TargetTraits.html#adbd7b6b314dbcd5d1ded14518155e752',1,'mata::TargetTraits']]],
   ['write_5',['write',['../classmata_1_1ta_1_1detail_1_1SymbolNames.html#ab2bbf487863054fe0dfa5e62f8168924',1,'mata::ta::detail::SymbolNames']]],
-  ['write_5ffinal_6',['write_final',['../namespacemata_1_1ta_1_1detail.html#a481b9dc4d3ae3d75e16f44a87ca94661',1,'mata::ta::detail']]],
-  ['write_5flhs_7',['write_lhs',['../namespacemata_1_1ta_1_1detail.html#a064aff3f345be0939df7f48ea5bc51c6',1,'mata::ta::detail']]],
-  ['write_5fout_8',['write_out',['../classmata_1_1parser_1_1MataWriter.html#a2c3cea5fe89d2db620813b9294495a35',1,'mata::parser::MataWriter']]]
+  ['write_5fepsilon_5fclosures_6',['write_epsilon_closures',['../namespacemata_1_1nfa_1_1internal.html#a5c38fd844b4ef6e9ce9e376229381400',1,'mata::nfa::internal']]],
+  ['write_5ffinal_7',['write_final',['../namespacemata_1_1ta_1_1detail.html#a481b9dc4d3ae3d75e16f44a87ca94661',1,'mata::ta::detail']]],
+  ['write_5flhs_8',['write_lhs',['../namespacemata_1_1ta_1_1detail.html#a064aff3f345be0939df7f48ea5bc51c6',1,'mata::ta::detail']]],
+  ['write_5fout_9',['write_out',['../classmata_1_1parser_1_1MataWriter.html#a2c3cea5fe89d2db620813b9294495a35',1,'mata::parser::MataWriter']]]
 ];
