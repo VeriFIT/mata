@@ -123,54 +123,75 @@ impl<'a> SyncIter<'a> {
 
 	/// The union of the targets of the current posts, sorted.
 	pub fn unify_targets(&mut self) -> Vec<State> {
-		match self.synced.len() {
-			0 => Vec::new(),
-			1 => self.synced[0].targets.to_vec(),
-			2 => merge(&self.synced[0].targets, &self.synced[1].targets),
-			_ => {
-				let (mut num, mut min, mut max) = (0usize, State::MAX, 0);
-				for post in &self.synced {
-					if let (Some(&first), Some(&last)) = (post.targets.first(), post.targets.last())
-					{
-						num += post.targets.len();
-						min = min.min(first);
-						max = max.max(last);
+		unite_targets(
+			self.synced.iter().map(|post| post.targets.as_slice()),
+			&mut self.unify_words,
+			&mut self.unify_buffer,
+		)
+	}
+}
+
+/// The sorted union of the sorted `sets`, through a bitmap over their span when it is denser than their sizes, else
+/// by sorting; `words` and `buffer` are scratch space.
+pub(crate) fn unite_targets<'t, I>(
+	sets: I,
+	words: &mut Vec<u64>,
+	buffer: &mut Vec<State>,
+) -> Vec<State>
+where
+	I: ExactSizeIterator<Item = &'t [State]> + Clone,
+{
+	match sets.len() {
+		0 => Vec::new(),
+		1 => sets.clone().next().expect("one set").to_vec(),
+		2 => {
+			let mut pair = sets.clone();
+			merge(
+				pair.next().expect("two sets"),
+				pair.next().expect("two sets"),
+			)
+		}
+		_ => {
+			let (mut num, mut min, mut max) = (0usize, State::MAX, 0);
+			for set in sets.clone() {
+				if let (Some(&first), Some(&last)) = (set.first(), set.last()) {
+					num += set.len();
+					min = min.min(first);
+					max = max.max(last);
+				}
+			}
+			if num == 0 {
+				return Vec::new();
+			}
+			let first_word = (min / 64) as usize;
+			let num_words = (max / 64) as usize - first_word + 1;
+			if num_words <= num {
+				words.clear();
+				words.resize(num_words, 0);
+				for set in sets {
+					for &target in set {
+						words[(target / 64) as usize - first_word] |= 1u64 << (target % 64);
 					}
 				}
-				if num == 0 {
-					return Vec::new();
+				let unique: u32 = words.iter().map(|word| word.count_ones()).sum();
+				let mut result = Vec::with_capacity(unique as usize);
+				for (i, &word) in words.iter().enumerate() {
+					let base = ((first_word + i) * 64) as State;
+					let mut bits = word;
+					while bits != 0 {
+						result.push(base + bits.trailing_zeros());
+						bits &= bits - 1;
+					}
 				}
-				let first_word = (min / 64) as usize;
-				let num_words = (max / 64) as usize - first_word + 1;
-				if num_words <= num {
-					self.unify_words.clear();
-					self.unify_words.resize(num_words, 0);
-					for post in &self.synced {
-						for &target in &post.targets {
-							self.unify_words[(target / 64) as usize - first_word] |=
-								1u64 << (target % 64);
-						}
-					}
-					let unique: u32 = self.unify_words.iter().map(|word| word.count_ones()).sum();
-					let mut result = Vec::with_capacity(unique as usize);
-					for (i, &word) in self.unify_words.iter().enumerate() {
-						let base = ((first_word + i) * 64) as State;
-						let mut bits = word;
-						while bits != 0 {
-							result.push(base + bits.trailing_zeros());
-							bits &= bits - 1;
-						}
-					}
-					result
-				} else {
-					self.unify_buffer.clear();
-					for post in &self.synced {
-						self.unify_buffer.extend_from_slice(&post.targets);
-					}
-					self.unify_buffer.sort_unstable();
-					self.unify_buffer.dedup();
-					self.unify_buffer.clone()
+				result
+			} else {
+				buffer.clear();
+				for set in sets {
+					buffer.extend_from_slice(set);
 				}
+				buffer.sort_unstable();
+				buffer.dedup();
+				buffer.clone()
 			}
 		}
 	}

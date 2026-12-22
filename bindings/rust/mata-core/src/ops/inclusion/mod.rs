@@ -6,6 +6,7 @@ pub(crate) mod antichain;
 mod epsilon;
 mod equivalence;
 mod hkc;
+mod macrostate_posts;
 
 pub use equivalence::{
 	InclusionAlgorithm, are_equivalent_epsilon_as_symbol_with,
@@ -17,6 +18,7 @@ pub use hkc::{is_included_hkc, is_included_hkc_with_witness};
 use std::borrow::Cow;
 
 use antichain::{Macrostate, ProcessedAntichain, macrostate_signature};
+use macrostate_posts::MacrostateSymbolPosts;
 
 use crate::sync_iter::SyncIter;
 use crate::{Delta, EPSILON, Nfa, SparseSet, State, Symbol};
@@ -183,19 +185,52 @@ fn is_included_antichains(
 	}
 
 	let mut sync_iter = SyncIter::new();
+	// Built once the iterator has done more work over large macrostates than building the rows takes, so that small
+	// searches never pay for them.
+	let mut rows: Option<MacrostateSymbolPosts<'_>> = None;
+	// The threshold counts the transitions, a pass over every post: count them only once the iterator has done as much
+	// work as the states alone would cost, so that short searches never pay for it.
+	let mut rows_cost = None;
+	let mut iterator_work = 0usize;
 	while let Some(node_idx) = worklist.pop() {
 		if nodes[node_idx].dominated {
 			continue;
 		}
 		let smaller_state = nodes[node_idx].smaller_state;
+		let smaller_post = smaller.delta.state_post(smaller_state);
 
-		sync_iter.reset();
-		for &q in &nodes[node_idx].bigger_set {
-			sync_iter.push(bigger.delta.state_post(q));
+		let bigger_set = &nodes[node_idx].bigger_set;
+		if bigger_set.len() >= macrostate_posts::MIN_MACROSTATE && rows.is_none() {
+			iterator_work += bigger_set.len() * smaller_post.len();
+			if iterator_work >= 4 * bigger.num_states() {
+				let cost = *rows_cost.get_or_insert_with(|| {
+					4 * (bigger.num_states() + bigger.delta.num_transitions())
+				});
+				if iterator_work >= cost {
+					rows = Some(MacrostateSymbolPosts::new(bigger));
+				}
+			}
+		}
+		let by_rows = match &mut rows {
+			Some(posts) if posts.serves(bigger_set) => {
+				posts.load(bigger_set);
+				true
+			}
+			_ => false,
+		};
+		if !by_rows {
+			sync_iter.reset();
+			for &q in bigger_set {
+				sync_iter.push(bigger.delta.state_post(q));
+			}
 		}
 
-		for smaller_move in smaller.delta.state_post(smaller_state).iter() {
-			let mut bigger_succ = if sync_iter.synchronize_with(smaller_move.symbol) {
+		for smaller_move in smaller_post.iter() {
+			let mut bigger_succ = if by_rows {
+				rows.as_mut()
+					.expect("rows are built")
+					.post(smaller_move.symbol)
+			} else if sync_iter.synchronize_with(smaller_move.symbol) {
 				sync_iter.unify_targets()
 			} else {
 				Vec::new()
