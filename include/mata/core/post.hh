@@ -526,7 +526,7 @@ class Post : utils::OrdVector<E, A> {
 	template <typename Fn> void for_each_target(Fn&& fn) const {
 		if constexpr (key_arity == 1) {
 			// NOTE: Routing arity 1 through the generic recursion measured +18-19% on the real relation.
-			//  A depth prototype had show the recursion was free (0.99-1.01x).
+			//  A depth prototype had shown the recursion was free (0.99-1.01x).
 			for (const Entry& entry : *this) { entry.for_each_target(fn); }
 		} else {
 			visit_targets(*this, fn);
