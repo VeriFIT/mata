@@ -4,11 +4,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
-#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -78,10 +79,23 @@ struct Key {
 	bool operator==(const Key&) const = default;
 };
 
+// One mix of the packed states: product keys are dense, so they need mixing to spread over the slots.
 struct KeyHash {
 	size_t operator()(const Key& key) const {
-		return utils::hash_combine(utils::hash_combine(utils::hash_mix(key.lhs), key.rhs), key.lhs_moved_alone);
+		constexpr uint64_t moved_alone_bit{0x9e'37'79'b9'7f'4a'7c'15ULL};
+		return utils::hash_mix(
+			((static_cast<uint64_t>(key.lhs) << 32) | key.rhs) ^ (key.lhs_moved_alone ? moved_alone_bit : 0)
+		);
 	}
+};
+
+struct Interned {
+	Key key;
+	State state;
+};
+
+struct KeyOfInterned {
+	const Key& operator()(const Interned& interned) const { return interned.key; }
 };
 
 /**
@@ -98,16 +112,18 @@ template <bool Image> class Product {
 	const Nft& lhs_;
 	const Nft& rhs_;
 	Nft result_{Nft::with_levels(size_t{Image ? 1U : 2U})};
-	std::unordered_map<Key, State, KeyHash> ids_{};
+	// Keys in a vector, indexed by their hashes, as OpenFst 1.8.5 keeps the state tuples of ComposeFst
+	//  (src/include/fst/bi-table.h, CompactHashBiTable); open addressing also avoids a node allocation per key.
+	utils::detail::FlatTable<Interned, KeyOfInterned, KeyHash, uint32_t> ids_{};
 	std::vector<std::pair<Key, State>> work_{};
 
 	State intern(const Key key) {
-		const auto [it, fresh]{ids_.try_emplace(key, 0)};
-		if (fresh) {
-			it->second = result_.add_state();
-			work_.emplace_back(key, it->second);
-		}
-		return it->second;
+		const auto [index, fresh]{ids_.insert(key, Limits::max_state)};
+		if (!fresh) { return ids_[index].state; }
+		const State state{result_.add_state()};
+		ids_[index].state = state;
+		work_.emplace_back(key, state);
+		return state;
 	}
 
 	void expand(const Key key, const State id) {
