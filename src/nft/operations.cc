@@ -2202,17 +2202,18 @@ Nft nft::determinize(const Nft& nft, SubsetMap* subset_map) {
 	//  resolved part, which would inherit the pending jump. `*subset_map` holds only single-level sets.
 	std::map<std::pair<StateSet, Symbol>, State> mixed_map{};
 	while (!worklist.empty()) {
-		const auto [source_res, set, mixed]{worklist.back()};
+		const Pending pending{worklist.back()};
+		const State source_res{pending.state};
 		worklist.pop_back();
 		synchronized_iterator.reset();
 		{
 			// Only until the expansion below adds macrostates, which may move it.
-			const StateSet& sources{mixed ? mixed_sets[set] : subsets[set]};
+			const StateSet& sources{pending.mixed ? mixed_sets[pending.set] : subsets[pending.set]};
 			if (sources.empty()) { break; } // This should not happen assuming all sets targets are non-empty.
 			// Add moves of `sources` to the synchronized existential iterator.
 			for (const State source_orig : sources) { push_back(synchronized_iterator, nft.delta[source_orig]); }
 		}
-		if (mixed) { mixed_sets[set] = {}; }
+		if (pending.mixed) { mixed_sets[pending.set] = {}; }
 
 		// Add partially processed jumps from `source_res` to the synchronized iterator.
 		// ReSharper disable once CppTooWideScope
