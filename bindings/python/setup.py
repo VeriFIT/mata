@@ -241,7 +241,7 @@ def _build_mata():
     `build-system.requires`, `make` cannot come from PyPI. Installing a wheel needs neither.
     """
     with subprocess.Popen(
-        shlex.split(f"make release-lib BUILD_DIR={mata_build_dir} BUILD_SHARED_LIBS=ON"),
+        shlex.split(f"make release-lib BUILD_DIR={mata_build_dir} BUILD_SHARED_LIBS=ON MATA_USE_MIMALLOC=OFF"),
         cwd=src_dir,
         bufsize=1,
         universal_newlines=True,

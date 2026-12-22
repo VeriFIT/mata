@@ -21,7 +21,7 @@ BUILD_TESTING ?= ON
 MATA_BUILD_EXAMPLES ?= ON
 MATA_ENABLE_IPO ?= OFF
 MATA_ARCH_NATIVE ?= OFF
-MATA_USE_MIMALLOC ?= OFF
+MATA_USE_MIMALLOC ?= ON
 # Default backend of `Delta`'s heap blocks, `std` or `pool`; the environment variable overrides it at run time.
 MATA_DELTA_ALLOCATOR ?= std
 # `off`, `generate` or `use`; see `just cpp::pgo` and BENCHMARKING.md.

@@ -342,7 +342,7 @@ class Post : utils::OrdVector<E, A> {
 	static constexpr size_t key_arity{arity_of<Nested> + 1};
 	/// @see @ref sortedness. Ordered by the key of the contained entries.
 	static constexpr bool sorted_by_key{true};
-	/// Teturn whether the post is sorted by key. @see @ref sortedness.
+	/// Return whether the post is sorted by key. @see @ref sortedness.
 	bool is_sorted() const { return std::ranges::is_sorted(*this); }
 	///@}
 
@@ -526,7 +526,7 @@ class Post : utils::OrdVector<E, A> {
 	template <typename Fn> void for_each_target(Fn&& fn) const {
 		if constexpr (key_arity == 1) {
 			// NOTE: Routing arity 1 through the generic recursion measured +18-19% on the real relation.
-			//  A depth prototype had showd the recursion was free (0.99-1.01x).
+			//  A depth prototype had shown the recursion was free (0.99-1.01x).
 			for (const Entry& entry : *this) { entry.for_each_target(fn); }
 		} else {
 			visit_targets(*this, fn);
