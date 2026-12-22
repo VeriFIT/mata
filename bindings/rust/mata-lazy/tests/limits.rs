@@ -75,7 +75,8 @@ impl Automaton for Doubling {
 	}
 }
 
-/// Starts `starts..2 * starts`, each reading its own bits down to the final state 1, so no start is below another.
+/// Starts `starts..2 * starts`, each final and reading its own bits down to the final state 1, so no start is below
+/// another.
 struct Bits {
 	starts: u32,
 }
@@ -92,7 +93,7 @@ impl Automaton for Bits {
 	}
 
 	fn is_final(&self, state: u32) -> bool {
-		state == 1
+		state == 1 || state >= self.starts
 	}
 
 	fn for_each_move(&self, state: u32, mut visit: impl FnMut(&[Symbol], u32)) {
