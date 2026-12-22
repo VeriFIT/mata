@@ -15,6 +15,8 @@
 #include "mata/nfa/nfa.hh"
 #include "mata/utils/detail/bitmap.hh"
 
+#include "../unite-target-sets.hh"
+
 namespace mata::nfa::internal {
 
 /**
@@ -76,7 +78,10 @@ class MacrostateSymbolPosts {
 				targets_.push_back(&aut_.delta[state].find(symbol)->targets);
 			}
 		}
-		return unite();
+		return mata::internal::unite_target_sets(
+			targets_, [](const SmallStateSet* const targets) -> const SmallStateSet& { return *targets; }, union_words_,
+			union_buffer_
+		);
 	}
 
 	/// Smaller macrostates keep the synchronized iterator.
@@ -100,53 +105,6 @@ class MacrostateSymbolPosts {
 	uint64_t* row_of(const Symbol symbol) { return row_of(std::ranges::lower_bound(symbols_, symbol)); }
 	uint64_t* row_of(const std::vector<Symbol>::const_iterator symbol_it) {
 		return rows_.data() + (static_cast<size_t>(symbol_it - symbols_.begin()) * num_of_words_);
-	}
-
-	/// The union of @c targets_, as the synchronized iterator unites them.
-	StateSet unite() {
-		if (targets_.empty()) { return {}; }
-		if (targets_.size() == 1) {
-			StateSet result{StateSet::with_reserved(targets_[0]->size())};
-			std::ranges::copy(*targets_[0], std::back_inserter(result));
-			return result;
-		}
-		if (targets_.size() == 2) {
-			StateSet result{StateSet::with_reserved(targets_[0]->size() + targets_[1]->size())};
-			std::ranges::set_union(*targets_[0], *targets_[1], std::back_inserter(result));
-			return result;
-		}
-		size_t num_of_targets{0};
-		State min_target{Limits::max_state};
-		State max_target{0};
-		for (const SmallStateSet* const targets : targets_) {
-			if (targets->empty()) { continue; }
-			num_of_targets += targets->size();
-			min_target = std::min(min_target, targets->front());
-			max_target = std::max(max_target, targets->back());
-		}
-		if (num_of_targets == 0) { return {}; }
-		const utils::detail::BitmapWindow window{min_target, max_target};
-		if (window.num_of_words <= num_of_targets) {
-			union_words_.assign(window.num_of_words, 0);
-			const utils::detail::BitSpan bits{union_words_};
-			for (const SmallStateSet* const targets : targets_) {
-				for (const State target : *targets) { bits.set(target - window.first_bit()); }
-			}
-			size_t num_of_unique{0};
-			for (const uint64_t word : union_words_) { num_of_unique += static_cast<size_t>(std::popcount(word)); }
-			StateSet result{StateSet::with_reserved(num_of_unique)};
-			bits.for_each([&](const size_t bit) { result.push_back(static_cast<State>(window.first_bit() + bit)); });
-			return result;
-		}
-		union_buffer_.clear();
-		for (const SmallStateSet* const targets : targets_) {
-			union_buffer_.insert(union_buffer_.end(), targets->begin(), targets->end());
-		}
-		std::ranges::sort(union_buffer_);
-		union_buffer_.erase(std::ranges::unique(union_buffer_).begin(), union_buffer_.end());
-		StateSet result{StateSet::with_reserved(union_buffer_.size())};
-		for (const State target : union_buffer_) { result.push_back(target); }
-		return result;
 	}
 };
 
