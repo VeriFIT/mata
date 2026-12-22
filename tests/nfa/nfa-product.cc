@@ -468,6 +468,21 @@ TEST_CASE("mata::nfa::is_intersection_empty()") {
 		CHECK(is_intersection_empty(lhs, rhs));
 	}
 
+	SECTION("a search switching to the bitmap among the initial pairs") {
+		lhs = Nfa{11, {}, {10}};
+		rhs = Nfa{11, {}, {10}};
+		for (State state{0}; state < 10; ++state) {
+			lhs.initial.insert(state);
+			rhs.initial.insert(state);
+		}
+		CHECK(is_intersection_empty(lhs, rhs));
+		lhs.delta.add(9, 'a', 10);
+		rhs.delta.add(9, 'a', 10);
+		Run witness{};
+		CHECK(!is_intersection_empty(lhs, rhs, &witness));
+		CHECK(witness.word == mata::Word{'a'});
+	}
+
 	SECTION("out-of-domain pairs are present during bitmap promotion") {
 		lhs = Nfa{4, {0}, {}};
 		rhs = Nfa{4, {0}, {0}};

@@ -6,14 +6,15 @@
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/nfa.hh"
 #include "mata/utils/assert.hh"
+#include "mata/utils/detail/flat-table.hh"
 #include "mata/utils/two-dimensional-map.hh"
 #include "product-internal.hh"
 #include <algorithm>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <unordered_map>
-#include <unordered_set>
 
 using namespace mata::nfa;
 
@@ -278,64 +279,191 @@ Nfa mata::nfa::algorithms::product(
 	return internal::product(lhs, rhs, final_condition, first_epsilon, product_map);
 }
 
-bool is_intersection_empty(const Nfa& lhs, const Nfa& rhs, Run* const witness, const Symbol first_epsilon) {
-	using StatePair = std::pair<State, State>;
+namespace {
 
-	std::unordered_set<StatePair, utils::PairHash<State, State>> visited{};
-	std::vector<uint64_t> visited_bitmap{};
-	size_t bitmap_lhs_num_of_states{};
-	size_t bitmap_rhs_num_of_states{};
+using StatePair = std::pair<State, State>;
+using PairSet = utils::detail::FlatTable<StatePair, std::identity, utils::PairHash<State, State>, State>;
+/// Predecessor (source pair, symbol) of visited pairs.
+using Predecessors = std::unordered_map<StatePair, std::pair<StatePair, Symbol>, utils::PairHash<State, State>>;
+
+/// Visited pairs at which a search first considers a bitmap over all pairs.
+constexpr size_t MIN_PAIRS_FOR_BITMAP{64};
+constexpr size_t MAX_BITMAP_WORDS{8'192};
+/// A bitmap may span at most this many words per pair visited before it replaces the hash set.
+constexpr size_t MAX_BITMAP_WORDS_PER_PAIR{16};
+
+/// Number of visited pairs from which a bitmap over all pairs of @p lhs and @p rhs pays off, if it is small enough.
+size_t bitmap_switch_point(const Nfa& lhs, const Nfa& rhs) {
+	const size_t lhs_num_of_states{lhs.num_of_states()};
+	const size_t rhs_num_of_states{rhs.num_of_states()};
+	if (rhs_num_of_states == 0 || lhs_num_of_states > MAX_BITMAP_WORDS * 64 / rhs_num_of_states) {
+		return std::numeric_limits<size_t>::max();
+	}
+	const size_t num_of_words{(lhs_num_of_states * rhs_num_of_states + 63) / 64};
+	return std::max(MIN_PAIRS_FOR_BITMAP, num_of_words / MAX_BITMAP_WORDS_PER_PAIR);
+}
+
+/// Visits the product moves out of @p source. Returns false as soon as @p visit_pair does.
+template <typename VisitPair>
+bool visit_moves(
+	const Nfa& lhs, const Nfa& rhs, const StatePair& source, const Symbol first_epsilon, VisitPair& visit_pair
+) {
+	const StatePost& lhs_state_post{lhs.delta[source.first]};
+	const StatePost& rhs_state_post{rhs.delta[source.second]};
+	// Epsilons sort after all normal symbols and move one side only.
+	const StatePost::const_iterator lhs_epsilon_begin{lhs_state_post.first_epsilon_it(first_epsilon)};
+	const StatePost::const_iterator rhs_epsilon_begin{rhs_state_post.first_epsilon_it(first_epsilon)};
+	// Shared symbols: two-pointer merge over both sorted state posts, one product move per pair of targets.
+	auto lhs_symbol_post{lhs_state_post.begin()};
+	auto rhs_symbol_post{rhs_state_post.begin()};
+	while (lhs_symbol_post != lhs_epsilon_begin && rhs_symbol_post != rhs_epsilon_begin) {
+		if (lhs_symbol_post->symbol < rhs_symbol_post->symbol) {
+			++lhs_symbol_post;
+			continue;
+		}
+		if (rhs_symbol_post->symbol < lhs_symbol_post->symbol) {
+			++rhs_symbol_post;
+			continue;
+		}
+		for (const State lhs_target : lhs_symbol_post->targets) {
+			for (const State rhs_target : rhs_symbol_post->targets) {
+				if (!visit_pair({lhs_target, rhs_target}, source, lhs_symbol_post->symbol)) { return false; }
+			}
+		}
+		++lhs_symbol_post;
+		++rhs_symbol_post;
+	}
+	// Epsilon moves on the lhs side only.
+	for (auto lhs_epsilon_post{lhs_epsilon_begin}; lhs_epsilon_post != lhs_state_post.end(); ++lhs_epsilon_post) {
+		for (const State lhs_target : lhs_epsilon_post->targets) {
+			if (!visit_pair({lhs_target, source.second}, source, lhs_epsilon_post->symbol)) { return false; }
+		}
+	}
+	// Epsilon moves on the rhs side only.
+	for (auto rhs_epsilon_post{rhs_epsilon_begin}; rhs_epsilon_post != rhs_state_post.end(); ++rhs_epsilon_post) {
+		for (const State rhs_target : rhs_epsilon_post->targets) {
+			if (!visit_pair({source.first, rhs_target}, source, rhs_epsilon_post->symbol)) { return false; }
+		}
+	}
+	return true;
+}
+
+/// Records the newly visited @p pair, reached from @p source_pair over @p via_symbol. Returns false when @p pair is
+///  final in both automata, which ends the search. Forced inline: a call per new pair costs small searches ~2.5%.
+[[gnu::always_inline]] inline bool record_pair(
+	const Nfa& lhs,
+	const Nfa& rhs,
+	Run* const witness,
+	const StatePair& pair,
+	const StatePair& source_pair,
+	const Symbol via_symbol,
+	Predecessors& predecessor,
+	std::deque<StatePair>& worklist
+) {
+	// Initial pairs pass source_pair == pair and get no predecessor, so witness reconstruction stops at an initial
+	//  pair.
+	if (witness != nullptr && pair != source_pair) {
+		predecessor.emplace(pair, std::make_pair(source_pair, via_symbol));
+	}
+	if (lhs.final.contains(pair.first) && rhs.final.contains(pair.second)) { return false; }
+	worklist.push_back(pair);
+	return true;
+}
+
+/// Continues the search of is_intersection_empty() with the pairs of @p visited moved to a bitmap over all pairs of
+///  @p lhs and @p rhs: first the expansion of @p interrupted_source (or the initial pairs without one) again, which
+///  skips the pairs visited already, and then from @p worklist. Pairs outside the bitmap stay in @p visited.
+///  Returns the accepting pair found, if any.
+[[gnu::noinline]] std::optional<StatePair> continue_with_bitmap(
+	const Nfa& lhs,
+	const Nfa& rhs,
+	Run* const witness,
+	const Symbol first_epsilon,
+	const std::optional<StatePair> interrupted_source,
+	PairSet& visited,
+	Predecessors& predecessor,
+	std::deque<StatePair>& worklist
+) {
+	const size_t lhs_num_of_states{lhs.num_of_states()};
+	const size_t rhs_num_of_states{rhs.num_of_states()};
 	const auto in_bitmap_domain = [&](const StatePair& pair) {
-		return pair.first < bitmap_lhs_num_of_states && pair.second < bitmap_rhs_num_of_states;
+		return pair.first < lhs_num_of_states && pair.second < rhs_num_of_states;
 	};
+	std::vector<uint64_t> bitmap((lhs_num_of_states * rhs_num_of_states + 63) / 64, 0);
+	for (const StatePair& visited_pair : visited.entries()) {
+		if (!in_bitmap_domain(visited_pair)) { continue; }
+		const size_t index{visited_pair.first * rhs_num_of_states + visited_pair.second};
+		bitmap[index / 64] |= uint64_t{1} << (index % 64);
+	}
+	std::optional<StatePair> accepting_pair{};
+	auto visit_pair = [&](const StatePair& pair, const StatePair& source_pair, const Symbol via_symbol) {
+		if (!in_bitmap_domain(pair)) {
+			if (!visited.insert(pair).second) { return true; }
+		} else {
+			const size_t index{pair.first * rhs_num_of_states + pair.second};
+			uint64_t& word{bitmap[index / 64]};
+			const uint64_t mask{uint64_t{1} << (index % 64)};
+			if ((word & mask) != 0) { return true; }
+			word |= mask;
+		}
+		if (record_pair(lhs, rhs, witness, pair, source_pair, via_symbol, predecessor, worklist)) { return true; }
+		accepting_pair = pair;
+		return false;
+	};
+	if (!interrupted_source.has_value()) {
+		for (const State lhs_initial_state : lhs.initial) {
+			for (const State rhs_initial_state : rhs.initial) {
+				const StatePair pair{lhs_initial_state, rhs_initial_state};
+				if (!visit_pair(pair, pair, 0)) { return accepting_pair; }
+			}
+		}
+	} else if (!visit_moves(lhs, rhs, *interrupted_source, first_epsilon, visit_pair)) {
+		return accepting_pair;
+	}
+	while (!worklist.empty()) {
+		const StatePair source{worklist.back()};
+		worklist.pop_back();
+		if (!visit_moves(lhs, rhs, source, first_epsilon, visit_pair)) { break; }
+	}
+	return accepting_pair;
+}
+
+} // namespace
+
+bool is_intersection_empty(const Nfa& lhs, const Nfa& rhs, Run* const witness, const Symbol first_epsilon) {
+	PairSet visited{};
 	// Predecessor (source pair, symbol) for every non-initial visited pair; allocated only when a witness is
 	//  requested.
-	std::unordered_map<StatePair, std::pair<StatePair, Symbol>, utils::PairHash<State, State>> predecessor{};
+	Predecessors predecessor{};
 	std::deque<StatePair> worklist{};
 
 	std::optional<StatePair> accepting_pair{};
 
-	// Insert @p pair into the visit table. Returns false when the traversal should stop (a pair final in both
-	//  automata was just discovered and recorded in @c accepting_pair).
+	// Small searches keep the hash table. Once a search has visited enough pairs, the expansion in progress stops and
+	//  continue_with_bitmap() redoes it with a bitmap.
+	size_t switch_point{MIN_PAIRS_FOR_BITMAP};
+	bool switch_point_known{false};
+	const auto reaches_switch_point = [&] {
+		if (!switch_point_known) {
+			switch_point = bitmap_switch_point(lhs, rhs);
+			switch_point_known = true;
+		}
+		return visited.size() >= switch_point;
+	};
+	bool switch_to_bitmap{false};
+
+	// Insert @p pair into the visit table. Returns false when the traversal should stop: a pair final in both
+	//  automata was just discovered and recorded in @c accepting_pair, or the search switches to a bitmap.
 	auto visit_pair = [&](const StatePair& pair, const StatePair& source_pair, const Symbol via_symbol) {
-		bool is_new{};
-		if (visited_bitmap.empty()) {
-			is_new = visited.insert(pair).second;
-			if (is_new && visited.size() == 64) {
-				constexpr size_t max_bitmap_words{8'192};
-				bitmap_lhs_num_of_states = lhs.num_of_states();
-				bitmap_rhs_num_of_states = rhs.num_of_states();
-				if (bitmap_rhs_num_of_states != 0 &&
-					bitmap_lhs_num_of_states <= max_bitmap_words * 64 / bitmap_rhs_num_of_states) {
-					const size_t num_of_pairs{bitmap_lhs_num_of_states * bitmap_rhs_num_of_states};
-					visited_bitmap.assign((num_of_pairs + 63) / 64, 0);
-					for (const StatePair& visited_pair : visited) {
-						if (!in_bitmap_domain(visited_pair)) { continue; }
-						const size_t index{visited_pair.first * bitmap_rhs_num_of_states + visited_pair.second};
-						visited_bitmap[index / 64] |= uint64_t{1} << (index % 64);
-					}
-				}
-			}
-		} else if (!in_bitmap_domain(pair)) {
-			is_new = visited.insert(pair).second;
-		} else {
-			const size_t index{pair.first * bitmap_rhs_num_of_states + pair.second};
-			uint64_t& word{visited_bitmap[index / 64]};
-			const uint64_t mask{uint64_t{1} << (index % 64)};
-			is_new = (word & mask) == 0;
-			word |= mask;
-		}
-		if (!is_new) { return true; }
-		// Initial pairs pass source_pair == pair and get no predecessor, so witness reconstruction stops at
-		//  an initial pair.
-		if (witness != nullptr && pair != source_pair) {
-			predecessor.emplace(pair, std::make_pair(source_pair, via_symbol));
-		}
-		if (lhs.final.contains(pair.first) && rhs.final.contains(pair.second)) {
+		if (!visited.insert(pair).second) { return true; }
+		if (!record_pair(lhs, rhs, witness, pair, source_pair, via_symbol, predecessor, worklist)) {
 			accepting_pair = pair;
 			return false;
 		}
-		worklist.push_back(pair);
+		if (visited.size() >= switch_point && reaches_switch_point()) [[unlikely]] {
+			switch_to_bitmap = true;
+			return false;
+		}
 		return true;
 	};
 
@@ -345,64 +473,19 @@ bool is_intersection_empty(const Nfa& lhs, const Nfa& rhs, Run* const witness, c
 				break;
 			}
 		}
-		if (accepting_pair.has_value()) { break; }
+		if (accepting_pair.has_value() || switch_to_bitmap) { break; }
+	}
+	if (switch_to_bitmap) {
+		accepting_pair =
+			continue_with_bitmap(lhs, rhs, witness, first_epsilon, std::nullopt, visited, predecessor, worklist);
 	}
 
-	while (!accepting_pair.has_value() && !worklist.empty()) {
+	while (!switch_to_bitmap && !accepting_pair.has_value() && !worklist.empty()) {
 		const StatePair source{worklist.back()};
 		worklist.pop_back();
-		const StatePost& lhs_state_post{lhs.delta[source.first]};
-		const StatePost& rhs_state_post{rhs.delta[source.second]};
-		// Epsilons sort after all normal symbols and move one side only.
-		const StatePost::const_iterator lhs_epsilon_begin{lhs_state_post.first_epsilon_it(first_epsilon)};
-		const StatePost::const_iterator rhs_epsilon_begin{rhs_state_post.first_epsilon_it(first_epsilon)};
-
-		// Shared symbols: two-pointer merge over both sorted state posts, one product move per pair of targets.
-		auto lhs_symbol_post{lhs_state_post.begin()};
-		auto rhs_symbol_post{rhs_state_post.begin()};
-		bool stop{false};
-		while (!stop && lhs_symbol_post != lhs_epsilon_begin && rhs_symbol_post != rhs_epsilon_begin) {
-			if (lhs_symbol_post->symbol < rhs_symbol_post->symbol) {
-				++lhs_symbol_post;
-				continue;
-			}
-			if (rhs_symbol_post->symbol < lhs_symbol_post->symbol) {
-				++rhs_symbol_post;
-				continue;
-			}
-			for (const State lhs_target : lhs_symbol_post->targets) {
-				for (const State rhs_target : rhs_symbol_post->targets) {
-					if (!visit_pair({lhs_target, rhs_target}, source, lhs_symbol_post->symbol)) {
-						stop = true;
-						break;
-					}
-				}
-				if (stop) { break; }
-			}
-			++lhs_symbol_post;
-			++rhs_symbol_post;
-		}
-
-		// Epsilon moves on the lhs side only.
-		for (auto lhs_epsilon_post{lhs_epsilon_begin}; !stop && lhs_epsilon_post != lhs_state_post.end();
-			 ++lhs_epsilon_post) {
-			for (const State lhs_target : lhs_epsilon_post->targets) {
-				if (!visit_pair({lhs_target, source.second}, source, lhs_epsilon_post->symbol)) {
-					stop = true;
-					break;
-				}
-			}
-		}
-
-		// Epsilon moves on the rhs side only.
-		for (auto rhs_epsilon_post{rhs_epsilon_begin}; !stop && rhs_epsilon_post != rhs_state_post.end();
-			 ++rhs_epsilon_post) {
-			for (const State rhs_target : rhs_epsilon_post->targets) {
-				if (!visit_pair({source.first, rhs_target}, source, rhs_epsilon_post->symbol)) {
-					stop = true;
-					break;
-				}
-			}
+		if (!visit_moves(lhs, rhs, source, first_epsilon, visit_pair) && switch_to_bitmap) {
+			accepting_pair =
+				continue_with_bitmap(lhs, rhs, witness, first_epsilon, source, visited, predecessor, worklist);
 		}
 	}
 

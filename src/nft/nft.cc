@@ -1778,7 +1778,7 @@ bool Nft::make_complete(const OrdVector<Symbol>& symbols, const std::optional<st
 	bool transition_added{false};
 	const auto symbols_begin{symbols.begin()};
 	const auto symbols_end{symbols.end()};
-	StatePost completed_post{}; // Scratch buffer, swapped with each rebuilt state post.
+	StatePost completed_post{}; // Scratch buffer, moved into each rebuilt state post.
 	for (State state{0}; state < num_of_states_orig; ++state) {
 		// The constant accessor first: 'mutable_state_post()' allocates the posts up to 'state', which a complete
 		//  state must not cause.
@@ -1798,7 +1798,7 @@ bool Nft::make_complete(const OrdVector<Symbol>& symbols, const std::optional<st
 
 		const State sink{sinks[next_level(levels[state])]};
 		StatePost& state_post{delta.mutable_state_post(state)}; // 'post' dangles from here.
-		completed_post.clear();
+		completed_post.clear(); // Reinitializes the scratch buffer after the move below.
 		completed_post.reserve(state_post.size() + num_of_missing_at_most);
 		symbols_it = symbols_begin;
 		for (SymbolPost& symbol_post : state_post) {
@@ -1810,7 +1810,9 @@ bool Nft::make_complete(const OrdVector<Symbol>& symbols, const std::optional<st
 			completed_post.emplace_back(std::move(symbol_post));
 		}
 		for (; symbols_it != symbols_end; ++symbols_it) { completed_post.emplace_back(*symbols_it, sink); }
-		std::swap(state_post, completed_post);
+		// A swap would also destroy a temporary for every completed state; the old post's buffer is rarely large enough
+		//  for the next completed post anyway.
+		state_post = std::move(completed_post);
 	}
 
 	// Add loops on sink states (from sink to a sink of the next level). They were created above, after every original
