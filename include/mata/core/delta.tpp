@@ -441,8 +441,12 @@ void close_over_epsilons(
 	// An empty @p epsilons means the relation's own smallest epsilon, as at the default argument of
 	//  @c epsilon_symbol_posts().
 	constexpr auto default_epsilon{posts::PostAt<P, 0>::type::Reserved::min_epsilon};
+	// Copy only an aliased list: closure growth may reallocate the vector the span would otherwise read.
+	const std::vector<Key> aliased_epsilons{&epsilons == &closure ? epsilons : std::vector<Key>{}};
 	const std::span<const Key> effective_epsilons{
-		epsilons.empty() ? std::span<const Key>{&default_epsilon, 1} : std::span<const Key>{epsilons}
+		epsilons.empty()		? std::span<const Key>{&default_epsilon, 1}
+		: &epsilons == &closure ? std::span<const Key>{aliased_epsilons}
+								: std::span<const Key>{epsilons}
 	};
 	bool adaptive_traversal{false};
 	while (!worklist.empty() && !adaptive_traversal) {
@@ -472,7 +476,12 @@ void close_over_epsilons(
 			if (adaptive_traversal) { break; }
 		}
 	}
-	if (adaptive_traversal) { close_over_epsilons_adaptive(delta, effective_epsilons, closure, workspace); }
+	if (adaptive_traversal) {
+		close_over_epsilons_adaptive(
+			delta, &epsilons == &closure ? std::span<const Key>{aliased_epsilons} : effective_epsilons, closure,
+			workspace
+		);
+	}
 }
 
 template <typename P, typename TT>
@@ -524,8 +533,10 @@ std::vector<typename DeltaBase<P, TT>::State> DeltaBase<P, TT>::epsilon_closure(
 	const std::vector<State>& states, const std::vector<Key<0>>& epsilons, PostWorkspace& workspace
 ) const {
 	std::vector<State>& closure{workspace.gathered};
+	// The epsilon list may alias the output buffer, which the assignment below would overwrite.
+	const std::vector<Key<0>> aliased_epsilons{&epsilons == &closure ? epsilons : std::vector<Key<0>>{}};
 	if (&closure != &states) { closure.assign(states.begin(), states.end()); }
-	close_over_epsilons(*this, epsilons, closure, workspace);
+	close_over_epsilons(*this, &epsilons == &closure ? aliased_epsilons : epsilons, closure, workspace);
 	// The declaration promises a sorted, duplicate-free closure; the traversal order and duplicate input states
 	//  would otherwise leak to the caller.
 	std::sort(closure.begin(), closure.end());

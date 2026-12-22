@@ -717,4 +717,15 @@ TEST_CASE("mata::posts::DeltaBase::epsilon_closure / gather_post - generic in th
 		CHECK(delta.epsilon_closure(workspace.gathered, {}, workspace) == std::vector<State>{0, 1, 2});
 		CHECK(delta.epsilon_closure(workspace.gathered, {}, workspace) == std::vector<State>{0, 1, 2});
 	}
+
+	SECTION("epsilon_closure with the epsilon list aliased to the output buffer") {
+		// The closure grows past the initial epsilon list's capacity. The epsilon list must survive reallocation.
+		D2 delta{};
+		for (State state{0}; state < 32; ++state) { delta.add(state, EPSILON, 1, StateSet{state + 1}); }
+		const std::vector<State> states{0};
+		workspace.gathered.assign(8, EPSILON);
+		std::vector<State> expected(33);
+		std::iota(expected.begin(), expected.end(), 0);
+		CHECK(delta.epsilon_closure(states, workspace.gathered, workspace) == expected);
+	}
 }
