@@ -22,6 +22,20 @@ fn fixture(
 	aut
 }
 
+/// Parts of different sizes, with a state beyond the end of the middle part's posts: each part must keep its
+/// own state range, joined only by the delimiter.
+#[test]
+fn delimited_concatenation_keeps_each_part_in_its_state_range() {
+	let first = fixture(2, &[0], &[1], &[(0, 1, 1)]);
+	let middle = fixture(4, &[0], &[2], &[(0, 2, 1), (1, 2, 2)]);
+	let last = fixture(2, &[0], &[1], &[(0, 3, 1)]);
+	let result = equation::concatenate_delimited(&[&first, &middle, &last], 9);
+	assert_eq!(result.num_states(), 8);
+	assert!(result.is_in_lang(&[1, 9, 2, 2, 9, 3], false));
+	assert!(!result.is_in_lang(&[1, 9, 2, 9, 3], false));
+	assert!(!result.is_in_lang(&[1, 9, 2, 2], false));
+}
+
 #[test]
 fn segmentation_preserves_last_visit_counters_and_first_visit_worklist() {
 	let eps = [EPSILON, EPSILON - 1].into();

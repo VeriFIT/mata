@@ -262,6 +262,8 @@ pub trait SegmentAutomaton: Clone + Default + Sized {
 	fn with_endpoints(num_posts: usize, initial: SparseSet, final_: SparseSet) -> Self;
 	fn for_each_post(&self, state: State, visit: impl FnMut(Symbol, Symbol, &[State]));
 	fn append_post(&mut self, state: State, lo: Symbol, hi: Symbol, targets: &[State]);
+	fn append_shifted(&mut self, other: &Self, offset: State);
+	fn grow_to(&mut self, num_states: usize);
 	fn post_is_empty(&self, state: State) -> bool;
 	fn add_edge(&mut self, source: State, lo: Symbol, hi: Symbol, target: State);
 	fn remove_edge(&mut self, source: State, symbol: Symbol, target: State);
@@ -315,6 +317,12 @@ impl SegmentAutomaton for Nfa {
 				targets: SmallStateSet::from_sorted(targets),
 			});
 		}
+	}
+	fn append_shifted(&mut self, other: &Self, offset: State) {
+		self.delta.append_shifted(&other.delta, offset);
+	}
+	fn grow_to(&mut self, num_states: usize) {
+		self.delta.grow_to(num_states);
 	}
 	fn post_is_empty(&self, state: State) -> bool {
 		self.delta.state_post(state).is_empty()

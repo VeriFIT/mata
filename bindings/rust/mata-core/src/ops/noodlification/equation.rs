@@ -90,27 +90,21 @@ pub(super) fn concatenate_delimited<A: SegmentAutomaton>(parts: &[&A], delimiter
 		.iter()
 		.map(|state| final_offset + state)
 		.collect();
-	let mut result = A::with_endpoints(states, first.initial().clone(), finals);
+	let mut result = A::with_endpoints(0, first.initial().clone(), finals);
+	// Append every part before adding delimiter edges: an edge grows the relation to its target, which would
+	// misplace the next part's appended posts.
 	let mut offset = 0;
-	let mut shifted = Vec::new();
-	for (i, &part) in parts.iter().enumerate() {
-		for source in 0..part.num_posts() as State {
-			part.for_each_post(source, |lo, hi, targets| {
-				if offset == 0 {
-					result.append_post(source, lo, hi, targets);
-				} else {
-					shifted.clear();
-					shifted.extend(targets.iter().map(|target| offset + target));
-					result.append_post(offset + source, lo, hi, &shifted);
-				}
-			});
-		}
-		let next_offset = offset + part.num_states() as State;
-		if let Some(next) = parts.get(i + 1) {
-			for fin in part.final_() {
-				for init in next.initial() {
-					result.add_edge(offset + fin, delimiter, delimiter, next_offset + init);
-				}
+	for &part in parts {
+		result.append_shifted(part, offset);
+		offset += part.num_states() as State;
+	}
+	result.grow_to(states);
+	let mut offset = 0;
+	for pair in parts.windows(2) {
+		let next_offset = offset + pair[0].num_states() as State;
+		for fin in pair[0].final_() {
+			for init in pair[1].initial() {
+				result.add_edge(offset + fin, delimiter, delimiter, next_offset + init);
 			}
 		}
 		offset = next_offset;

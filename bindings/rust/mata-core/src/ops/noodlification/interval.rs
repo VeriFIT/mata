@@ -77,6 +77,12 @@ impl SegmentAutomaton for NfaIntv {
 				.append(Interval::new(lo, hi), SmallStateSet::from_sorted(targets));
 		}
 	}
+	fn append_shifted(&mut self, other: &Self, offset: State) {
+		self.delta.append_shifted(&other.delta, offset);
+	}
+	fn grow_to(&mut self, num_states: usize) {
+		self.delta.grow_to(num_states);
+	}
 	fn post_is_empty(&self, state: State) -> bool {
 		self.delta.state_post(state).is_empty()
 	}
