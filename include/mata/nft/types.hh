@@ -83,7 +83,7 @@ enum class CompositionNormalization : std::uint8_t {
 	///  merge generated states of the same level with the same outgoing transitions. Near-linear in the generated
 	///  states and their transitions. The general composition generates no such states and is left as constructed.
 	GeneratedOnly,
-	/// Trim the composed result, then apply one forward and one backward bisimulation quotient, for callers who want a
+	/// Trim the composed result, then apply one backward and one forward bisimulation quotient, for callers who want a
 	///  small result.
 	Full,
 	/// @c None: @c GeneratedOnly costs more in the composition than it saves in a following composition on the

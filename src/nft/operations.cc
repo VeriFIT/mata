@@ -539,7 +539,9 @@ Nft reduce_by_bisimulation(
 	std::iota(renaming.begin(), renaming.end(), State{0});
 	Nft reduced{};
 	const Nft* current{&aut};
-	BisimulationDirection direction{BisimulationDirection::Forward};
+	BisimulationDirection direction{
+		max_directions == 2 ? BisimulationDirection::Backward : BisimulationDirection::Forward
+	};
 	for (size_t num_of_stable_directions{0}, directions{0}; num_of_stable_directions < 2 && directions < max_directions;
 		 ++directions) {
 		const Blocks blocks{coarsest_bisimulation(*current, direction)};
