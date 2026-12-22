@@ -16,6 +16,7 @@
 
 #include "merge-noodles.hh"
 #include "reachability.hh"
+#include "segment-trim.hh"
 
 #include <algorithm>
 #include <deque>
@@ -314,19 +315,18 @@ NfaIntv reduce_segment(
 	return per_level_nfa(std::move(reduced));
 }
 
-/// Calls @p emit with each initial state s of @p segment and the segment of s in one shared
-///  reduce(trim(segment, all initial states, final_states)), or std::nullopt if s reaches none of @p final_states.
-///  See share_per_initial_state() of noodlification.cc. With the NFT @p levels of the states of @p segment, returns
-///  the levels of the shared automaton.
+/// Calls @p emit with each initial state s of @p segment and the segment of s in one shared reduce(@p useful), where
+///  @p useful is trim(segment, all initial states, final states) with the renaming @p to_useful, or std::nullopt if s
+///  is not useful. See share_per_initial_state() of noodlification.cc. With the NFT @p levels of the states of
+///  @p segment, returns the levels of the shared automaton.
 template <class Emit>
 std::vector<Level> share_per_initial_state(
 	const NfaIntv& segment,
-	const std::optional<std::reference_wrapper<const utils::SparseSet<State>>> final_states,
+	const NfaIntv& useful,
+	const StateRenaming& to_useful,
 	const std::span<const Level> levels,
 	Emit emit
 ) {
-	StateRenaming to_useful;
-	const NfaIntv useful{nfaintv::trim(segment, &to_useful, std::nullopt, final_states)};
 	std::vector<Level> useful_levels{};
 	if (!levels.empty()) { useful_levels = renamed_levels(levels, to_useful, useful.num_of_states()); }
 	StateRenaming to_reduced;
@@ -345,6 +345,19 @@ std::vector<Level> share_per_initial_state(
 		}
 	}
 	return reduced_levels;
+}
+
+/// share_per_initial_state() for the final states @p final_states of @p segment, all of them if std::nullopt.
+template <class Emit>
+std::vector<Level> share_per_initial_state(
+	const NfaIntv& segment,
+	const std::optional<std::reference_wrapper<const utils::SparseSet<State>>> final_states,
+	const std::span<const Level> levels,
+	Emit emit
+) {
+	StateRenaming to_useful;
+	const NfaIntv useful{nfaintv::trim(segment, &to_useful, std::nullopt, final_states)};
+	return share_per_initial_state(segment, useful, to_useful, levels, std::move(emit));
 }
 
 /**
@@ -596,6 +609,8 @@ class NoodleEnumerator {
 	}
 
 	internal::Reachability reached_{};
+	/// Per segment, built on the first part of the segment.
+	std::vector<std::unique_ptr<internal::FinalTrimmer<NfaIntv>>> trimmers_{};
 
 	const std::vector<State>& finals_reached_from(const size_t seg_id, const State init) {
 		const auto [iter, inserted]{reached_finals_.try_emplace(init)};
@@ -638,10 +653,9 @@ class NoodleEnumerator {
 		if (!inserted) { return iter->second; }
 		Part& part{iter->second};
 		const NfaIntv& segment{segments_[seg_id]};
-		const utils::SparseSet<State> final_states{fin};
 		if (seg_id == 0) {
 			StateRenaming to_trimmed{};
-			const NfaIntv trimmed{nfaintv::trim(segment, &to_trimmed, std::nullopt, final_states)};
+			const NfaIntv trimmed{trimmer(seg_id).trim(fin, &to_trimmed)};
 			std::vector<Level> reduced_levels{};
 			NfaIntv reduced{};
 			if (levels_.empty()) {
@@ -659,21 +673,34 @@ class NoodleEnumerator {
 			}
 			return part;
 		}
-		std::optional<std::reference_wrapper<const utils::SparseSet<State>>> part_finals{};
-		if (seg_id + 1 < segments_.size()) { part_finals = final_states; }
-		part.state_of_initial.reserve(segment.initial.size());
-		std::vector<Level> part_levels{
-			share_per_initial_state(segment, part_finals, levels_, [&](State, std::optional<NoodleSegment>&& seg) {
-				if (seg) {
-					part.automaton = std::move(seg->automaton);
-					part.state_of_initial.push_back(seg->initial);
-				} else {
-					part.state_of_initial.push_back(Limits::max_state);
-				}
-			})
+		const auto record = [&](State, std::optional<NoodleSegment>&& seg) {
+			if (seg) {
+				part.automaton = std::move(seg->automaton);
+				part.state_of_initial.push_back(seg->initial);
+			} else {
+				part.state_of_initial.push_back(Limits::max_state);
+			}
 		};
+		part.state_of_initial.reserve(segment.initial.size());
+		std::vector<Level> part_levels{};
+		if (seg_id + 1 < segments_.size()) {
+			StateRenaming to_useful;
+			const NfaIntv useful{trimmer(seg_id).trim(fin, &to_useful)};
+			part_levels = share_per_initial_state(segment, useful, to_useful, levels_, record);
+		} else {
+			part_levels = share_per_initial_state(segment, std::nullopt, levels_, record);
+		}
 		record_levels(part.automaton.get(), std::move(part_levels));
 		return part;
+	}
+
+	/// The trimmer of the segment @p seg_id, built on first use.
+	internal::FinalTrimmer<NfaIntv>& trimmer(const size_t seg_id) {
+		if (trimmers_.size() < segments_.size()) { trimmers_.resize(segments_.size()); }
+		if (!trimmers_[seg_id]) {
+			trimmers_[seg_id] = std::make_unique<internal::FinalTrimmer<NfaIntv>>(segments_[seg_id]);
+		}
+		return *trimmers_[seg_id];
 	}
 
 	NoodleSegment segment(const size_t seg_id, const State init, const State fin) {

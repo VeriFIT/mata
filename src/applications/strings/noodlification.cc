@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <random>
 #include <ranges>
 #include <set>
@@ -23,6 +24,7 @@
 
 #include "merge-noodles.hh"
 #include "reachability.hh"
+#include "segment-trim.hh"
 
 using namespace mata::applications::strings;
 
@@ -184,9 +186,11 @@ bool seg_nfa::NoodleSegment::is_epsilon_only() const {
 }
 
 namespace {
+using FinalTrimmer = internal::FinalTrimmer<Nfa>;
+
 /**
- * Calls @p emit with each initial state s of @p segment and the segment of s in reduce(trim(segment, all initial
- *  states, final_states)), or std::nullopt if s reaches none of @p final_states.
+ * Calls @p emit with each initial state s of @p segment and the segment of s in reduce(@p useful), where @p useful is
+ *  trim(segment, all initial states, final states) with the renaming @p to_useful, or std::nullopt if s is not useful.
  *
  * All segments share the one reduced automaton: trim(segment, {s}, final_states) is the part reachable from s of
  *  useful = trim(segment, all initial states, final_states), and the simulation quotient keeps the language of every
@@ -196,12 +200,11 @@ namespace {
 template <class Emit>
 void share_per_initial_state(
 	const Nfa& segment,
-	const std::optional<std::reference_wrapper<const mata::utils::SparseSet<State>>> final_states,
+	const Nfa& useful,
+	const mata::nfa::StateRenaming& to_useful,
 	const bool include_empty,
 	Emit emit
 ) {
-	mata::nfa::StateRenaming to_useful;
-	const Nfa useful{trim(segment, &to_useful, std::nullopt, final_states)};
 	mata::nfa::StateRenaming to_reduced;
 	const auto reduced{std::make_shared<const Nfa>(mata::nfa::algorithms::reduce_simulation(useful, to_reduced))};
 	// Trim already identified the connected states. Intersect on the smaller side unless missing pairs are needed.
@@ -228,6 +231,29 @@ void share_per_initial_state(
 		}
 	}
 }
+
+/// share_per_initial_state() for the final states @p final_states of @p segment, all of them if std::nullopt.
+template <class Emit>
+void share_per_initial_state(
+	const Nfa& segment,
+	const std::optional<std::reference_wrapper<const mata::utils::SparseSet<State>>> final_states,
+	const bool include_empty,
+	Emit emit
+) {
+	mata::nfa::StateRenaming to_useful;
+	const Nfa useful{trim(segment, &to_useful, std::nullopt, final_states)};
+	share_per_initial_state(segment, useful, to_useful, include_empty, std::move(emit));
+}
+
+/// share_per_initial_state() for the single final state @p final_state, trimmed by @p trimmer.
+template <class Emit>
+void share_per_initial_state(
+	const Nfa& segment, FinalTrimmer& trimmer, const State final_state, const bool include_empty, Emit emit
+) {
+	mata::nfa::StateRenaming to_useful;
+	const Nfa useful{trimmer.trim(final_state, &to_useful)};
+	share_per_initial_state(segment, useful, to_useful, include_empty, std::move(emit));
+}
 } // namespace
 
 void seg_nfa::segs_one_initial_final(
@@ -250,11 +276,10 @@ void seg_nfa::segs_one_initial_final(
 
 	for (auto iter = segments.begin(); iter != segments.end(); ++iter) {
 		if (iter == segments.begin()) { // first segment will always have all initial states in noodles
+			FinalTrimmer trimmer{*iter};
 			for (const State final_state : iter->final) {
-				const utils::SparseSet<State> final_states{final_state};
 				insert(
-					unused_state, final_state,
-					make_whole_segment(reduce(trim(*iter, nullptr, std::nullopt, final_states)), false)
+					unused_state, final_state, make_whole_segment(reduce(trimmer.trim(final_state, nullptr)), false)
 				);
 			}
 		} else if (iter + 1 == segments.end()) { // last segment will always have all final states in noodles
@@ -264,10 +289,10 @@ void seg_nfa::segs_one_initial_final(
 				}
 			);
 		} else { // the segments in-between
+			FinalTrimmer trimmer{*iter};
 			for (const State final_state : iter->final) {
-				const utils::SparseSet<State> final_states{final_state};
 				share_per_initial_state(
-					*iter, final_states, include_empty,
+					*iter, trimmer, final_state, include_empty,
 					[&](const State init_state, std::optional<NoodleSegment>&& seg) {
 						insert(init_state, final_state, std::move(seg));
 					}
@@ -544,6 +569,8 @@ class NoodleEnumerator {
 	std::map<std::pair<const Nfa*, State>, size_t> segment_sizes_{};
 
 	internal::Reachability reached_{};
+	/// Per segment, built on the first part of the segment.
+	std::vector<std::unique_ptr<FinalTrimmer>> trimmers_{};
 	size_t num_of_reached_{0};
 
 	void reach_from(const Nfa& segment, const State init) { num_of_reached_ = reached_.walk(segment, init); }
@@ -633,26 +660,33 @@ class NoodleEnumerator {
 		if (!inserted) { return iter->second; }
 		Part& part{iter->second};
 		const Nfa& segment{segments_[seg_id]};
-		const mata::utils::SparseSet<State> final_states{fin};
 		if (seg_id == 0) {
-			if (auto whole{make_whole_segment(reduce(trim(segment, nullptr, std::nullopt, final_states)), false)}) {
+			if (auto whole{make_whole_segment(reduce(trimmer(seg_id).trim(fin, nullptr)), false)}) {
 				part.automaton = whole->automaton;
 				part.state_of_initial = {whole->initial};
 			}
 			return part;
 		}
-		std::optional<std::reference_wrapper<const mata::utils::SparseSet<State>>> part_finals{};
-		if (seg_id + 1 < segments_.size()) { part_finals = final_states; }
 		// The renaming may emit connected initials out of order. Missing slots represent empty pairs.
 		part.state_of_initial.assign(segment.initial.size(), Limits::max_state);
-		share_per_initial_state(
-			segment, part_finals, false, [&](State init, std::optional<seg_nfa::NoodleSegment>&& seg) {
-				if (!seg) { return; }
-				part.automaton = std::move(seg->automaton);
-				part.state_of_initial[initial_position_[init]] = seg->initial;
-			}
-		);
+		const auto record = [&](State init, std::optional<seg_nfa::NoodleSegment>&& seg) {
+			if (!seg) { return; }
+			part.automaton = std::move(seg->automaton);
+			part.state_of_initial[initial_position_[init]] = seg->initial;
+		};
+		if (seg_id + 1 < segments_.size()) {
+			share_per_initial_state(segment, trimmer(seg_id), fin, false, record);
+		} else {
+			share_per_initial_state(segment, std::nullopt, false, record);
+		}
 		return part;
+	}
+
+	/// The trimmer of the segment @p seg_id, built on first use.
+	FinalTrimmer& trimmer(const size_t seg_id) {
+		if (trimmers_.size() < segments_.size()) { trimmers_.resize(segments_.size()); }
+		if (!trimmers_[seg_id]) { trimmers_[seg_id] = std::make_unique<FinalTrimmer>(segments_[seg_id]); }
+		return *trimmers_[seg_id];
 	}
 
 	seg_nfa::NoodleSegment segment(const size_t seg_id, const State init, const State fin) {
