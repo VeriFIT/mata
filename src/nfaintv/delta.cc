@@ -92,6 +92,47 @@ void IntervalPost::add(const Interval interval, const State target) {
 
 void IntervalPost::remove(const Interval interval, const State target) {
 	check_interval(interval);
+	// Single-symbol removal of a whole single-point entry: erase the target in place and coalesce the neighbours,
+	//  instead of rebuilding the overlap range with fresh target-set copies. Epsilon removal hits only this case.
+	if (interval.lo == interval.hi) {
+		const Symbol symbol{interval.lo};
+		auto it{std::ranges::lower_bound(entries_, symbol, {}, &Entry::hi)};
+		if (it == entries_.end() || it->lo != symbol || it->hi != symbol || !it->targets.contains(target)) {
+			// Not a whole single-point entry: the general path below splits wider entries.
+			if (it == entries_.end() || it->lo > symbol || it->hi < symbol || !it->targets.contains(target)) { return; }
+		} else {
+			it->targets.erase(target);
+			if (it->targets.empty()) {
+				it = entries_.erase(it);
+				// The neighbours around the removed entry became adjacent: coalesce them if they now match.
+				if (it != entries_.begin() && it != entries_.end()) {
+					auto next{it};
+					auto prev{std::prev(it)};
+					if (internal::touches(prev->hi, next->lo) && prev->targets == next->targets) {
+						prev->hi = next->hi;
+						entries_.erase(next);
+					}
+				}
+			} else {
+				// Losing the target may make this entry equal to a touching neighbour on either side.
+				if (std::next(it) != entries_.end()) {
+					auto next{std::next(it)};
+					if (internal::touches(it->hi, next->lo) && it->targets == next->targets) {
+						it->hi = next->hi;
+						entries_.erase(next);
+					}
+				}
+				if (it != entries_.begin()) {
+					auto prev{std::prev(it)};
+					if (internal::touches(prev->hi, it->lo) && prev->targets == it->targets) {
+						prev->hi = it->hi;
+						entries_.erase(it);
+					}
+				}
+			}
+			return;
+		}
+	}
 	const uint64_t lo{interval.lo};
 	const uint64_t end{uint64_t{interval.hi} + 1};
 	// The entries overlapping the interval, and one touching neighbour on each side: a piece losing the target may
