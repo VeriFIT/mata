@@ -1195,7 +1195,7 @@ namespace {
 	return aut.final.intersects_with(current_post);
 }
 
-/// Membership of @p word, from the scalar walk while it is unique.
+/// Membership of @p word, read in place rather than copied into a @c Run.
 bool is_word_in_lang(
 	const Nfa& aut, const std::span<const Symbol> word, const bool use_epsilon, const bool match_prefix
 ) {
@@ -1221,6 +1221,10 @@ bool is_word_in_lang(
 
 bool Nfa::is_in_lang(const Run& run, const bool use_epsilon, const bool match_prefix) const {
 	return is_word_in_lang(*this, run.word, use_epsilon, match_prefix);
+}
+
+bool Nfa::is_in_lang(const Word& word, const bool use_epsilon, const bool match_prefix) const {
+	return is_word_in_lang(*this, word, use_epsilon, match_prefix);
 }
 
 Nfa mata::nfa::algorithms::minimize_brzozowski(const Nfa& aut) {
