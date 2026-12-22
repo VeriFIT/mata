@@ -7,6 +7,7 @@
 
 #include "mata/nftintv/nftintv.hh"
 
+#include "../epsilon-components.hh"
 #include "../nft/nft-internal.hh"
 #include "../nft/post-by-words.hh"
 #include "mata/nfaintv/nfaintv.hh"
@@ -706,81 +707,6 @@ StateSet sorted_jump_post(
 	return result;
 }
 
-/// Words of both bit matrices of @c close_epsilon_runs_densely() at most: 4 MiB.
-constexpr size_t EPSILON_MATRIX_MAX_WORDS{256 * 1'024};
-constexpr size_t EPSILON_MATRIX_MIN_ROWS{128};
-
-/**
- * @brief Finishes the transitive closure of @p eps_delta, from the pivot @p first_state on, over bit matrices.
- *
- * @p eps_delta_inverse is the transpose of @p eps_delta. Only the @p num_of_rows states in some pair get a row,
- *  numbered in state order, so rows are converted back sorted. The matrices must fit @c EPSILON_MATRIX_MAX_WORDS.
- */
-void close_epsilon_runs_densely(
-	std::vector<StateSet>& eps_delta,
-	const std::vector<StateSet>& eps_delta_inverse,
-	const State first_state,
-	const size_t num_of_rows
-) {
-	using Word = uint64_t;
-	constexpr size_t word_bits{std::numeric_limits<Word>::digits};
-	const size_t num_of_states{eps_delta.size()};
-	constexpr State no_row{std::numeric_limits<State>::max()};
-	std::vector<State> row_of(num_of_states, no_row);
-	const size_t row_words{(num_of_rows + word_bits - 1) / word_bits};
-	std::vector<State> state_of_row{};
-	state_of_row.reserve(num_of_rows);
-	for (State state{0}; state < num_of_states; ++state) {
-		if (!eps_delta[state].empty() || !eps_delta_inverse[state].empty()) {
-			row_of[state] = static_cast<State>(state_of_row.size());
-			state_of_row.push_back(state);
-		}
-	}
-	MATA_ASSERT(state_of_row.size() == num_of_rows);
-	std::vector<Word> after(num_of_rows * row_words, 0);
-	std::vector<Word> before(num_of_rows * row_words, 0);
-	const auto set_bit = [&](std::vector<Word>& matrix, const size_t row, const size_t column) {
-		matrix[row * row_words + column / word_bits] |= Word{1} << (column % word_bits);
-	};
-	for (size_t row{0}; row < num_of_rows; ++row) {
-		for (const State target : eps_delta[state_of_row[row]]) { set_bit(after, row, row_of[target]); }
-		for (const State source : eps_delta_inverse[state_of_row[row]]) { set_bit(before, row, row_of[source]); }
-	}
-	const auto unite_rows = [&](std::vector<Word>& matrix, const size_t into, const size_t from) {
-		Word* const into_words{matrix.data() + into * row_words};
-		const Word* const from_words{matrix.data() + from * row_words};
-		for (size_t word{0}; word < row_words; ++word) { into_words[word] |= from_words[word]; }
-	};
-	const auto for_each_column = [&](const std::vector<Word>& matrix, const size_t row, const auto& function) {
-		const Word* const words{matrix.data() + row * row_words};
-		for (size_t word{0}; word < row_words; ++word) {
-			for (Word bits{words[word]}; bits != 0; bits &= bits - 1) {
-				function(word * word_bits + static_cast<size_t>(std::countr_zero(bits)));
-			}
-		}
-	};
-	const auto is_empty_row = [&](const std::vector<Word>& matrix, const size_t row) {
-		const Word* const words{matrix.data() + row * row_words};
-		return std::all_of(words, words + row_words, [](const Word word) { return word == 0; });
-	};
-	for (State state{first_state}; state < num_of_states; ++state) {
-		const State pivot{row_of[state]};
-		if (pivot == no_row || is_empty_row(after, pivot) || is_empty_row(before, pivot)) { continue; }
-		for_each_column(before, pivot, [&](const size_t row) {
-			if (row != pivot) { unite_rows(after, row, pivot); }
-		});
-		for_each_column(after, pivot, [&](const size_t row) {
-			if (row != pivot) { unite_rows(before, row, pivot); }
-		});
-	}
-	for (size_t row{0}; row < num_of_rows; ++row) {
-		std::vector<State> targets{};
-		for_each_column(after, row, [&](const size_t column) { targets.push_back(state_of_row[column]); });
-		eps_delta[state_of_row[row]] = StateSet{mata::utils::sorted_unique, std::move(targets)};
-	}
-	// The caller reads only eps_delta afterwards, so eps_delta_inverse stays as it is.
-}
-
 } // namespace
 
 IntervalPost internal::post_of(const std::span<const LabelledTarget> labelled_targets) {
@@ -1202,20 +1128,20 @@ NftIntv& NftIntv::remove_epsilon(const Symbol epsilon) & {
 	struct EpsilonRun {
 		size_t predecessor;
 		State target;
+		bool removed{false}; ///< Whether the transition into @c target has been removed.
 	};
 	std::vector<EpsilonRun> epsilon_runs{{0, 0}};
 	std::vector<size_t> safe_epsilon_runs{};
 	std::vector<StateSet> eps_delta(num_of_states);
-	std::vector<StateSet> eps_delta_inverse(num_of_states);
-	// The states in some pair of eps_delta, which number the rows of close_epsilon_runs_densely().
-	size_t num_of_rows{0};
 
+	std::vector<size_t> state_safe_epsilon_runs{};
+	std::vector<size_t> new_state_safe_epsilon_runs{};
 	for (State state{0}; state != num_of_states; ++state) {
 		if (levels[state] == DEFAULT_LEVEL) {
 			epsilon_runs.push_back({0, state});
-			std::vector<size_t> state_safe_epsilon_runs{epsilon_runs.size() - 1};
+			state_safe_epsilon_runs.assign(1, epsilon_runs.size() - 1);
 			for (Level cur_level{0}; cur_level < levels.num_of_levels; ++cur_level) {
-				std::vector<size_t> new_state_safe_epsilon_runs{};
+				new_state_safe_epsilon_runs.clear();
 				for (const size_t safe_epsilon_run_index : state_safe_epsilon_runs) {
 					const State state_s{epsilon_runs[safe_epsilon_run_index].target};
 					const IntervalPost& post_s{delta[state_s]};
@@ -1234,11 +1160,7 @@ NftIntv& NftIntv::remove_epsilon(const Symbol epsilon) & {
 							MATA_ASSERT(levels[target] == DEFAULT_LEVEL);
 							epsilon_runs.push_back({safe_epsilon_run_index, target});
 							safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
-							// Closure unions only fill rows of states already in some pair.
-							num_of_rows += eps_delta[state].empty() && eps_delta_inverse[state].empty();
 							eps_delta[state].insert(target);
-							num_of_rows += eps_delta[target].empty() && eps_delta_inverse[target].empty();
-							eps_delta_inverse[target].insert(state);
 						} else if (levels[target] == cur_level + 1 && in_degree[target] == 1) {
 							epsilon_runs.push_back({safe_epsilon_run_index, target});
 							new_state_safe_epsilon_runs.push_back(epsilon_runs.size() - 1);
@@ -1246,81 +1168,42 @@ NftIntv& NftIntv::remove_epsilon(const Symbol epsilon) & {
 					}
 				}
 				if (new_state_safe_epsilon_runs.empty()) { break; }
-				state_safe_epsilon_runs = std::move(new_state_safe_epsilon_runs);
+				std::swap(state_safe_epsilon_runs, new_state_safe_epsilon_runs);
 			}
 		}
 	}
 
-	// Transitive closure of the epsilon delta by the simplified Floyd-Warshall algorithm.
-	const auto close_from = [&](const State pivot) {
-		const StateSet& after_states{eps_delta[pivot]};
-		const StateSet& before_states{eps_delta_inverse[pivot]};
-		for (const State before_state : before_states) {
-			if (before_state != pivot) { eps_delta[before_state].insert(after_states); }
-		}
-		for (const State after_state : after_states) {
-			if (after_state != pivot) { eps_delta_inverse[after_state].insert(before_states); }
-		}
-	};
-	const size_t row_words{(num_of_rows + 63) / 64};
-	if (num_of_rows < EPSILON_MATRIX_MIN_ROWS || 2 * num_of_rows * row_words > EPSILON_MATRIX_MAX_WORDS) {
-		// Few rows keep the sorted unions, which are short then; too many rows exceed the matrix bound.
-		for (State state{0}; state < num_of_states; ++state) {
-			if (!eps_delta[state].empty() && !eps_delta_inverse[state].empty()) { close_from(state); }
-		}
-	} else {
-		// Once the sorted unions have read several times the words of the bit matrices, the matrices finish it.
-		const size_t matrix_words{8 * num_of_rows * row_words + num_of_states / 8};
-		size_t union_work{0};
-		for (State state{0}; state < num_of_states; ++state) {
-			const StateSet& after_states{eps_delta[state]};
-			const StateSet& before_states{eps_delta_inverse[state]};
-			if (after_states.empty() || before_states.empty()) { continue; }
-			if (union_work > matrix_words) {
-				close_epsilon_runs_densely(eps_delta, eps_delta_inverse, state, num_of_rows);
-				break;
-			}
-			for (const State before_state : before_states) {
-				if (before_state != state) { union_work += eps_delta[before_state].size() + after_states.size(); }
-			}
-			for (const State after_state : after_states) {
-				if (after_state != state) {
-					union_work += eps_delta_inverse[after_state].size() + before_states.size();
-				}
-			}
-			close_from(state);
-		}
-	}
-
-	std::set<IntervalTransition> safe_epsilon_runs_transitions{};
+	// Runs share their prefixes, which are removed once. A run starts at a node whose predecessor is node 0, and holds
+	//  no transition.
 	for (const size_t safe_epsilon_run_index : safe_epsilon_runs) {
-		std::vector<State> safe_epsilon_run{};
-		safe_epsilon_run.reserve(levels.num_of_levels + 1);
-		for (size_t node_index{safe_epsilon_run_index}; node_index != 0;
-			 node_index = epsilon_runs[node_index].predecessor) {
-			safe_epsilon_run.push_back(epsilon_runs[node_index].target);
-		}
-		std::ranges::reverse(safe_epsilon_run);
-		for (size_t i{0}; i < safe_epsilon_run.size() - 1; ++i) {
-			const IntervalTransition transition{safe_epsilon_run[i], Interval{epsilon}, safe_epsilon_run[i + 1]};
-			if (!safe_epsilon_runs_transitions.contains(transition)) {
-				delta.remove(transition.source, transition.interval, transition.target);
-				safe_epsilon_runs_transitions.insert(transition);
-			}
+		for (size_t node_index{safe_epsilon_run_index}; epsilon_runs[node_index].predecessor != 0;) {
+			EpsilonRun& node{epsilon_runs[node_index]};
+			if (node.removed) { break; }
+			node.removed = true;
+			node_index = node.predecessor;
+			delta.remove(epsilon_runs[node_index].target, Interval{epsilon}, node.target);
 		}
 	}
 
-	for (State state{0}; state < num_of_states; ++state) {
-		for (const State eps_cl_state : eps_delta[state]) {
-			if (eps_cl_state == state) { continue; } // The transitions from state are already there.
-			if (final[eps_cl_state]) { final.insert(state); }
-			// We only need to add the first transition to a level 1 state.
-			const IntervalPost& post{delta[eps_cl_state]};
-			for (const auto& entry : post) {
-				for (const State target : entry.targets) { delta.add(state, entry.interval(), target); }
-			}
+	// Every state with a safe run takes the transitions of the states its runs reach, which may be reached in turn.
+	std::vector<const StateSet*> successors;
+	if (!safe_epsilon_runs.empty()) {
+		successors.resize(num_of_states, nullptr);
+		for (State state{0}; state < num_of_states; ++state) {
+			if (!eps_delta[state].empty()) { successors[state] = &eps_delta[state]; }
 		}
 	}
+	nfaintv::IntervalPostBuilder builder;
+	const auto add_post{[&](const State state) { builder.add(delta[state]); }};
+	mata::internal::unite_epsilon_closures(
+		std::span<const StateSet* const>{successors}, final, add_post,
+		[&](const State state, bool /*is_closure*/) { add_post(state); },
+		[&](const std::span<const State> members) {
+			IntervalPost closure{builder.build()};
+			for (const State member : members.first(members.size() - 1)) { delta.mutable_post(member) = closure; }
+			delta.mutable_post(members.back()) = std::move(closure);
+		}
+	);
 	return *this;
 }
 
@@ -1410,19 +1293,24 @@ NftIntv NftIntv::get_one_letter_aut(const std::set<Level>& levels_to_keep, const
 
 NftIntv NftIntv::get_one_letter_aut(const std::set<Level>& levels_to_keep, const Interval abstract_interval) const {
 	NftIntv result{with_levels(levels, num_of_states(), initial, final)};
+	std::vector<State> targets{};
 	for (State source{0}; source < delta.num_of_states(); ++source) {
 		if (levels_to_keep.contains(levels[source])) {
 			result.delta.mutable_post(source) = delta[source];
 			continue;
 		}
-		Targets targets;
-		for (const auto& entry : delta[source]) {
-			if (entry.interval().is_epsilon()) {
-				for (const State target : entry.targets) { result.delta.add(source, entry.interval(), target); }
-			} else {
-				targets.insert(entry.targets.span());
-			}
+		const auto& post{delta[source]};
+		// The epsilon interval is the largest one, so its entry is the last one.
+		const bool has_epsilon{!post.empty() && std::prev(post.end())->interval().is_epsilon()};
+		if (has_epsilon) {
+			const auto& entry{*std::prev(post.end())};
+			for (const State target : entry.targets) { result.delta.add(source, entry.interval(), target); }
 		}
+		// The targets of all other entries united at once, instead of merged into the union entry by entry.
+		utils::unite_sorted(
+			std::ranges::subrange{post.begin(), has_epsilon ? std::prev(post.end()) : post.end()}, targets,
+			[](const auto& entry) -> const Targets& { return entry.targets; }
+		);
 		for (const State target : targets) { result.delta.add(source, abstract_interval, target); }
 	}
 	return result;

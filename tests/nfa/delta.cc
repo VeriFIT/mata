@@ -19,7 +19,9 @@
 #include <ranges>
 #include <set>
 #include <thread>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace mata::nfa;
@@ -899,6 +901,32 @@ TEST_CASE("mata::nfa::SynchronizedExistentialSymbolPostIterator::unify_targets")
 			}
 			REQUIRE(sync_it.synchronize_with('a'));
 			CHECK(sync_it.unify_targets() == StateSet{expected.begin(), expected.end()});
+		}
+	}
+}
+
+TEST_CASE("mata::nfa::StatePost::get_successors() unites overlapping target sets") {
+	// Few symbols with many targets are merged, many symbols with few targets are sorted; small target ranges make
+	//  the sets overlap.
+	std::mt19937 gen{804};
+	for (const auto& [max_symbols, max_targets_per_symbol, target_range] :
+		 {std::tuple{3, 60, 100}, std::tuple{3, 60, 4'000}, std::tuple{40, 2, 8}, std::tuple{40, 2, 4'000},
+		  std::tuple{8, 8, 16}}) {
+		for (size_t round{0}; round < 100; ++round) {
+			Delta delta{};
+			std::set<State> expected{};
+			const auto num_of_symbols{std::uniform_int_distribution<int>{0, max_symbols}(gen)};
+			for (Symbol symbol{0}; std::cmp_less(symbol, num_of_symbols); ++symbol) {
+				const auto num_of_targets{std::uniform_int_distribution<int>{1, max_targets_per_symbol}(gen)};
+				for (int index{0}; index < num_of_targets; ++index) {
+					const auto target{
+						std::uniform_int_distribution<State>{0, static_cast<State>(target_range - 1)}(gen)
+					};
+					delta.add(0, symbol, target);
+					expected.insert(target);
+				}
+			}
+			CHECK(delta[0].get_successors() == StateSet{expected.begin(), expected.end()});
 		}
 	}
 }

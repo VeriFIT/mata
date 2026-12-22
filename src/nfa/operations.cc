@@ -24,6 +24,7 @@
 #include <span>
 #include <variant>
 
+#include "../epsilon-components.hh"
 #include "../intern-table.hh"
 #include "../simulation-bit-row.hh"
 #include "epsilon-internal.hh"
@@ -724,100 +725,7 @@ bool mata::nfa::Nfa::make_complete(const OrdVector<Symbol>& symbols, const std::
 
 namespace {
 
-/// Marks a state that is not in an epsilon component.
-constexpr uint32_t NO_COMPONENT = std::numeric_limits<uint32_t>::max();
-
 using PostRange = std::ranges::subrange<StatePost::const_iterator>;
-
-/// SCC of the epsilon graph with Tarjan's algorithm.
-struct EpsilonComponents {
-	std::vector<State> members{}; ///< States grouped by component.
-	std::vector<size_t> ends{}; ///< End of each component in @c members.
-	std::vector<uint32_t> component_of{}; ///< Component of each state with an epsilon post, else @c NO_COMPONENT.
-
-	size_t size() const { return ends.size(); }
-	std::span<const State> members_of(const size_t component) const {
-		const size_t begin = component == 0 ? 0 : ends[component - 1];
-		return {members.data() + begin, ends[component] - begin};
-	}
-};
-
-/// Iterative Tarjan's algorithm over the states with an epsilon post.
-/// Targets without one are left out as they are singleton components that need no work.
-EpsilonComponents find_epsilon_components(const Delta& delta, const Symbol epsilon) {
-	constexpr uint32_t unvisited = std::numeric_limits<uint32_t>::max();
-	const size_t num_of_states = delta.num_of_states();
-	std::vector<const SymbolPost*> epsilon_posts(num_of_states, nullptr);
-
-	for (State state = 0; state < num_of_states; ++state) {
-		const StatePost& post = delta[state];
-		if (const auto it = Delta::epsilon_symbol_posts(post, epsilon); it != post.end()) {
-			epsilon_posts[state] = &*it;
-		}
-	}
-
-	EpsilonComponents components;
-	components.component_of.assign(num_of_states, NO_COMPONENT);
-	std::vector<uint32_t> index(num_of_states, unvisited);
-	std::vector<uint32_t> low(num_of_states, 0);
-	std::vector<State> stack;
-
-	struct Frame {
-		State state;
-		size_t next_target;
-	};
-
-	std::vector<Frame> frames;
-	uint32_t next_index = 0;
-	const auto visit = [&](const State state) {
-		index[state] = next_index;
-		low[state] = next_index;
-		++next_index;
-		stack.push_back(state);
-		frames.push_back({.state = state, .next_target = 0});
-	};
-
-	for (State root = 0; root < num_of_states; ++root) {
-		if (epsilon_posts[root] == nullptr || index[root] != unvisited) { continue; }
-		visit(root);
-
-		while (!frames.empty()) {
-			Frame& frame = frames.back();
-			const SmallStateSet& targets = epsilon_posts[frame.state]->targets;
-
-			if (frame.next_target < targets.size()) {
-				const State target = targets[frame.next_target];
-				++frame.next_target;
-				if (target >= num_of_states || epsilon_posts[target] == nullptr) { continue; }
-				if (index[target] == unvisited) {
-					visit(target);
-				} else if (components.component_of[target] == NO_COMPONENT) {
-					low[frame.state] = std::min(low[frame.state], index[target]);
-				}
-				continue;
-			}
-
-			const State state = frame.state;
-			frames.pop_back();
-
-			if (!frames.empty()) { low[frames.back().state] = std::min(low[frames.back().state], low[state]); }
-			if (low[state] != index[state]) { continue; }
-
-			const auto component = static_cast<uint32_t>(components.size());
-			State member;
-
-			do {
-				member = stack.back();
-				stack.pop_back();
-				components.component_of[member] = component;
-				components.members.push_back(member);
-			} while (member != state);
-
-			components.ends.push_back(components.members.size());
-		}
-	}
-	return components;
-}
 
 /// Appends the symbol posts of @p range that have a target.
 void append_nonempty(const PostRange range, StatePost& result) {
@@ -912,79 +820,60 @@ class PostUnion {
 	}
 };
 
-/**
- * @brief Writes to @p result the non-epsilon posts of the epsilon closure in @p source of every state with an epsilon
- * post, and adds the state to @p final when its closure holds a final state.
- *
- * All states of a SCC of the epsilon graph have the same closure. The closure post of a component is the union of the
- * posts of its members and of the closure posts of its successors, which Tarjan's algorithm finishes first, so every
- * closure post is merged once. @p source may be @p result, so a post is read before it is written.
- */
-void write_epsilon_closures(const Delta& source, Delta& result, SparseSet<State>& final, const Symbol epsilon) {
-	const EpsilonComponents components = find_epsilon_components(source, epsilon);
-
-	mata::BoolVector is_final(components.size(), false);
-	std::vector<uint32_t> merged_into(source.num_of_states(), NO_COMPONENT);
-	std::vector<PostRange> ranges;
-
-	PostUnion post_union;
-	for (size_t component = 0; component < components.size(); ++component) {
-		const auto marker = static_cast<uint32_t>(component);
-		const std::span<const State> members = components.members_of(component);
-		bool closure_is_final = false;
-		ranges.clear();
-
-		for (const State member : members) {
-			closure_is_final = closure_is_final || final.contains(member);
-			const StatePost& post = source[member];
-			const auto epsilon_it = Delta::epsilon_symbol_posts(post, epsilon);
-
-			ranges.emplace_back(post.begin(), epsilon_it);
-			ranges.emplace_back(std::next(epsilon_it), post.end());
-
-			for (const State target : epsilon_it->targets) {
-				if (target >= components.component_of.size()) {
-					// The target has no allocated post, but its finality is part of the closure.
-					closure_is_final = closure_is_final || final.contains(target);
-					continue;
-				}
-
-				const uint32_t target_component = components.component_of[target];
-				if (target_component == marker) { continue; }
-				// A component is marked by its first member, which already holds the closure post.
-				const bool in_component = target_component != NO_COMPONENT;
-				const State marked = in_component ? components.members_of(target_component).front() : target;
-
-				if (merged_into[marked] == marker) { continue; }
-
-				merged_into[marked] = marker;
-				const StatePost& target_post = in_component ? result[marked] : source[target];
-
-				ranges.emplace_back(target_post.begin(), target_post.end());
-				closure_is_final =
-					closure_is_final || (in_component ? is_final[target_component] != 0 : final.contains(target));
-			}
-		}
-
-		is_final[component] = closure_is_final;
-		StatePost closure_post = post_union.unite(ranges);
-
-		// The last member takes the post, the others copy it.
-		for (const State member : members.first(members.size() - 1)) {
-			result.mutable_state_post(member) = closure_post;
-		}
-
-		result.mutable_state_post(members.back()) = std::move(closure_post);
-	}
-
-	// Final states are added in increasing order.
-	for (State state = 0; state < components.component_of.size(); ++state) {
-		if (const uint32_t component = components.component_of[state];
-			component != NO_COMPONENT && is_final[component] != 0) {
-			final.insert(state);
+/// The targets of the @p epsilon symbol post of every state, @c nullptr for none; empty when no state has one.
+std::vector<const SmallStateSet*> epsilon_successors(const Delta& delta, const Symbol epsilon) {
+	const size_t num_of_states = delta.num_of_states();
+	std::vector<const SmallStateSet*> successors;
+	for (State state = 0; state < num_of_states; ++state) {
+		const StatePost& post = delta[state];
+		if (const auto it = Delta::epsilon_symbol_posts(post, epsilon); it != post.end()) {
+			if (successors.empty()) { successors.resize(num_of_states, nullptr); }
+			successors[state] = &it->targets;
 		}
 	}
+	return successors;
 }
+
+} // namespace
+
+void mata::nfa::internal::write_epsilon_closures(
+	const Delta& source,
+	Delta& result,
+	SparseSet<State>& final,
+	const std::span<const SmallStateSet* const> successors,
+	const std::optional<Symbol> excluded
+) {
+	std::vector<PostRange> ranges;
+	PostUnion post_union;
+	mata::internal::unite_epsilon_closures(
+		successors, final,
+		[&](const State member) {
+			const StatePost& post = source[member];
+			const auto excluded_it = excluded.has_value() ? Delta::epsilon_symbol_posts(post, *excluded) : post.end();
+			if (excluded_it == post.end()) {
+				ranges.emplace_back(post.begin(), post.end());
+				return;
+			}
+			ranges.emplace_back(post.begin(), excluded_it);
+			ranges.emplace_back(std::next(excluded_it), post.end());
+		},
+		[&](const State state, const bool is_closure) {
+			const StatePost& post = is_closure ? result[state] : source[state];
+			ranges.emplace_back(post.begin(), post.end());
+		},
+		[&](const std::span<const State> members) {
+			StatePost closure_post = post_union.unite(ranges);
+			ranges.clear();
+			// The last member takes the post, the others copy it.
+			for (const State member : members.first(members.size() - 1)) {
+				result.mutable_state_post(member) = closure_post;
+			}
+			result.mutable_state_post(members.back()) = std::move(closure_post);
+		}
+	);
+}
+
+namespace {
 
 /// Drops the trailing state posts after the last source or target state.
 void drop_unused_trailing_posts(Delta& delta) {
@@ -1021,7 +910,7 @@ void mata::nfa::internal::remove_epsilon_preserving_states(
 		}
 	}
 
-	write_epsilon_closures(delta, delta, final, epsilon);
+	internal::write_epsilon_closures(delta, delta, final, epsilon_successors(delta, epsilon), epsilon);
 }
 
 Nfa& mata::nfa::Nfa::remove_epsilon(const Symbol epsilon) & {
@@ -1050,7 +939,9 @@ Nfa mata::nfa::remove_epsilon(const Nfa& aut, const Symbol epsilon) {
 
 	Nfa result{std::move(epsilon_free), aut.initial, aut.final, aut.alphabet};
 
-	write_epsilon_closures(aut.delta, result.delta, result.final, epsilon);
+	internal::write_epsilon_closures(
+		aut.delta, result.delta, result.final, epsilon_successors(aut.delta, epsilon), epsilon
+	);
 	drop_unused_trailing_posts(result.delta);
 
 	return result;

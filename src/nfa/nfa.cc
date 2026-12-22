@@ -375,11 +375,15 @@ void Nfa::print_to_mata(const std::string& filename, const Alphabet* alphabet) c
 
 Nfa Nfa::get_one_letter_aut(const Symbol abstract_symbol) const {
 	Nfa digraph{num_of_states(), initial, final};
-	// Add directed transitions for digraph.
-	for (const Transition& transition : delta.transitions()) {
-		// Directly try to add the transition. Finding out whether the transition is already in the digraph
-		//  only iterates through transition relation again.
-		digraph.delta.add(transition.source, abstract_symbol, transition.target);
+	// One symbol post per state, with the targets of all its symbol posts united at once: adding the transitions one
+	//  by one inserts targets of later symbols into the middle of the post.
+	std::vector<State> targets{};
+	for (State source{0}; source < delta.num_of_states(); ++source) {
+		utils::unite_sorted(delta[source], targets, &SymbolPost::targets);
+		if (targets.empty()) { continue; }
+		digraph.delta.mutable_state_post(source).push_back(
+			SymbolPost{abstract_symbol, std::span<const State>{targets}}
+		);
 	}
 	return digraph;
 }

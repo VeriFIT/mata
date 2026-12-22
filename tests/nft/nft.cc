@@ -4142,6 +4142,27 @@ TEST_CASE("mata::nft::get_one_letter_aut()") {
 	REQUIRE(!digraph.delta.contains(10, 'c', 7));
 }
 
+TEST_CASE("mata::nft::get_one_letter_aut() keeps EPSILON and unites the other symbols") {
+	Nft aut{Nft::with_levels(2, 6, {0}, {5})};
+	aut.levels[1] = 1;
+	aut.levels[3] = 1;
+	aut.delta.add(0, 'a', 3);
+	aut.delta.add(0, 'b', 1);
+	aut.delta.add(0, 'b', 3);
+	aut.delta.add(0, 'c', 5);
+	aut.delta.add(0, EPSILON, 1);
+	aut.delta.add(0, EPSILON, 4);
+	aut.delta.add(1, 'a', 2);
+	aut.delta.add(1, 'b', 4);
+	const Nft digraph{aut.get_one_letter_aut({1}, 'x')};
+	REQUIRE(digraph.delta[0].size() == 2);
+	CHECK(digraph.delta[0].get_successors('x') == SmallStateSet{1, 3, 5});
+	CHECK(digraph.delta[0].get_successors(EPSILON) == SmallStateSet{1, 4});
+	// The kept level is copied unchanged.
+	CHECK(digraph.delta[1] == aut.delta[1]);
+	CHECK(digraph.delta.num_of_transitions() == 7);
+}
+
 TEST_CASE("mata::nft::get_reachable_states()") {
 	Nft aut{20};
 
