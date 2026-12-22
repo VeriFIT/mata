@@ -24,6 +24,7 @@
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/nft.hh"
 #include "mata/utils/assert.hh"
+#include "mata/utils/detail/bitmap.hh"
 #include "mata/utils/two-dimensional-map.hh"
 
 using namespace mata::utils;
@@ -1069,7 +1070,6 @@ class GeneratedStatesNormalizer {
 	///  targets below 2^16 (8 KiB) kept in @p seen between calls and all zero outside them.
 	[[gnu::noinline]] static void sort_and_rmdupl_long(SmallStateSet& targets, std::vector<uint64_t>& seen) {
 		constexpr State BITMAP_STATES{State{1} << 16};
-		constexpr size_t word_bits{64};
 		// Redirection keeps the order of a post whose targets map monotonically; dropping repeats suffices.
 		if (std::is_sorted(targets.begin(), targets.end())) {
 			targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
@@ -1080,31 +1080,24 @@ class GeneratedStatesNormalizer {
 			targets.sort_and_rmdupl();
 			return;
 		}
-		const size_t num_words{max_target / word_bits + 1};
+		const size_t num_words{utils::detail::bitmap_words(static_cast<size_t>(max_target) + 1)};
 		if (seen.size() < num_words) { seen.resize(std::max(num_words, 2 * seen.size())); }
 		State* const first{targets.begin()};
 		State* kept{first};
+		const utils::detail::BitSpan seen_bits{seen};
 		for (const State target : targets) {
-			uint64_t& word{seen[target / word_bits]};
-			const uint64_t bit{uint64_t{1} << (target % word_bits)};
-			if ((word & bit) == 0) {
-				word |= bit;
-				*kept++ = target;
-			}
+			if (seen_bits.claim(target)) { *kept++ = target; }
 		}
 		const auto num_kept{static_cast<size_t>(kept - first)};
 		if (num_words <= num_kept) {
 			// Dense: read the targets out of the bitmap in order, clearing it.
 			kept = first;
-			for (size_t index{0}; index < num_words; ++index) {
-				for (uint64_t bits{seen[index]}; bits != 0; bits &= bits - 1) {
-					*kept++ = static_cast<State>(index * word_bits + static_cast<size_t>(std::countr_zero(bits)));
-				}
-				seen[index] = 0;
-			}
+			utils::detail::BitSpan{seen.data(), num_words}.drain([&](const size_t target) {
+				*kept++ = static_cast<State>(target);
+			});
 		} else {
 			std::sort(first, kept);
-			for (const State* it{first}; it != kept; ++it) { seen[*it / word_bits] = 0; }
+			for (const State* it{first}; it != kept; ++it) { seen_bits.clear_word_of(*it); }
 		}
 		targets.erase(kept, targets.end());
 	}

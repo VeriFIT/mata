@@ -5,6 +5,7 @@
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/nft.hh"
 #include "mata/utils/assert.hh"
+#include "mata/utils/detail/bitmap.hh"
 #include "mata/utils/two-dimensional-map.hh"
 #include "mata/utils/utils.hh"
 
@@ -127,10 +128,9 @@ static Nft product_impl(
 		// Most posts have at most one target: skip the call that would find them sorted and unique.
 		if (product_targets.size() > 1) { utils::sort_and_rmdupl(product_targets); }
 		if (product_target_bitmap.empty()) { return; }
+		const utils::detail::BitSpan bits{product_target_bitmap};
 		for (const State target : product_targets) {
-			if (target < bitmap_state_limit && target / 64 < product_target_bitmap.size()) {
-				product_target_bitmap[target / 64] &= ~(std::uint64_t{1} << (target % 64));
-			}
+			if (target < bitmap_state_limit && bits.holds(target)) { bits.reset(target); }
 		}
 	};
 	// A pending product state has a continuation label in addition to its operand pair. Keep it separate
@@ -192,14 +192,12 @@ static Nft product_impl(
 		if (!product_target_bitmap.empty() && product_target < bitmap_state_limit) {
 			const size_t word_index{product_target / 64};
 			if (word_index >= product_target_bitmap.size()) {
-				const size_t max_words{bitmap_state_limit / 64};
+				constexpr size_t max_words{bitmap_state_limit / 64};
 				product_target_bitmap.resize(
 					std::min(max_words, std::max(word_index + 1, 2 * product_target_bitmap.size()))
 				);
 			}
-			const std::uint64_t mask{std::uint64_t{1} << (product_target % 64)};
-			if ((product_target_bitmap[word_index] & mask) != 0) { return; }
-			product_target_bitmap[word_index] |= mask;
+			if (!utils::detail::BitSpan{product_target_bitmap}.claim(product_target)) { return; }
 		}
 		// The caller finalizes @c product_targets once the symbol post is complete: inserting targets in sorted
 		//  order here would shift O(|targets|) elements per target, since ids do not arrive in increasing order.
@@ -210,12 +208,11 @@ static Nft product_impl(
 			const size_t bounded_states{
 				std::min<size_t>(bitmap_state_limit, std::max<size_t>(product.num_of_states(), 64))
 			};
-			const size_t bitmap_words{(bounded_states + 63) / 64};
+			const size_t bitmap_words{utils::detail::bitmap_words(bounded_states)};
 			product_target_bitmap.resize(bitmap_words, 0);
+			const utils::detail::BitSpan bits{product_target_bitmap};
 			for (const State target : product_targets) {
-				if (target < bitmap_state_limit) {
-					product_target_bitmap[target / 64] |= std::uint64_t{1} << (target % 64);
-				}
+				if (target < bitmap_state_limit) { bits.set(target); }
 			}
 		}
 	};
