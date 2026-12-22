@@ -442,11 +442,14 @@ void close_over_epsilons(
 	//  @c epsilon_symbol_posts().
 	constexpr auto default_epsilon{posts::PostAt<P, 0>::type::Reserved::min_epsilon};
 	// Copy only an aliased list: closure growth may reallocate the vector the span would otherwise read.
-	const std::vector<Key> aliased_epsilons{&epsilons == &closure ? epsilons : std::vector<Key>{}};
+	const std::vector<Key> aliased_epsilons{
+		static_cast<const void*>(&epsilons) == static_cast<const void*>(&closure) ? epsilons : std::vector<Key>{}
+	};
 	const std::span<const Key> effective_epsilons{
-		epsilons.empty()		? std::span<const Key>{&default_epsilon, 1}
-		: &epsilons == &closure ? std::span<const Key>{aliased_epsilons}
-								: std::span<const Key>{epsilons}
+		epsilons.empty() ? std::span<const Key>{&default_epsilon, 1}
+		: static_cast<const void*>(&epsilons) == static_cast<const void*>(&closure)
+			? std::span<const Key>{aliased_epsilons}
+			: std::span<const Key>{epsilons}
 	};
 	bool adaptive_traversal{false};
 	while (!worklist.empty() && !adaptive_traversal) {
@@ -478,8 +481,11 @@ void close_over_epsilons(
 	}
 	if (adaptive_traversal) {
 		close_over_epsilons_adaptive(
-			delta, &epsilons == &closure ? std::span<const Key>{aliased_epsilons} : effective_epsilons, closure,
-			workspace
+			delta,
+			static_cast<const void*>(&epsilons) == static_cast<const void*>(&closure)
+				? std::span<const Key>{aliased_epsilons}
+				: effective_epsilons,
+			closure, workspace
 		);
 	}
 }
@@ -534,9 +540,10 @@ std::vector<typename DeltaBase<P, TT>::State> DeltaBase<P, TT>::epsilon_closure(
 ) const {
 	std::vector<State>& closure{workspace.gathered};
 	// The epsilon list may alias the output buffer, which the assignment below would overwrite.
-	const std::vector<Key<0>> aliased_epsilons{&epsilons == &closure ? epsilons : std::vector<Key<0>>{}};
+	const bool aliased_epsilons{static_cast<const void*>(&epsilons) == static_cast<const void*>(&closure)};
+	const std::vector<Key<0>> stable_epsilons{aliased_epsilons ? epsilons : std::vector<Key<0>>{}};
 	if (&closure != &states) { closure.assign(states.begin(), states.end()); }
-	close_over_epsilons(*this, &epsilons == &closure ? aliased_epsilons : epsilons, closure, workspace);
+	close_over_epsilons(*this, aliased_epsilons ? stable_epsilons : epsilons, closure, workspace);
 	// The declaration promises a sorted, duplicate-free closure; the traversal order and duplicate input states
 	//  would otherwise leak to the caller.
 	std::sort(closure.begin(), closure.end());

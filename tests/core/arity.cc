@@ -724,8 +724,9 @@ TEST_CASE("mata::posts::DeltaBase::epsilon_closure / gather_post - generic in th
 		for (State state{0}; state < 32; ++state) { delta.add(state, EPSILON, 1, StateSet{state + 1}); }
 		const std::vector<State> states{0};
 		workspace.gathered.assign(8, EPSILON);
+		const std::vector<D2::Key<0>> epsilons{workspace.gathered.begin(), workspace.gathered.end()};
 		std::vector<State> expected(33);
 		std::iota(expected.begin(), expected.end(), 0);
-		CHECK(delta.epsilon_closure(states, workspace.gathered, workspace) == expected);
+		CHECK(delta.epsilon_closure(states, epsilons, workspace) == expected);
 	}
 }
