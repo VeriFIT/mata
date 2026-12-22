@@ -250,8 +250,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a51d64736ac677210022112fb48437ab1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether the language of the automaton is universal.  <br /></td></tr>
 <tr class="memitem:ab5e3e1794ae760fe801178b6910b36dc" id="r_ab5e3e1794ae760fe801178b6910b36dc"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ab5e3e1794ae760fe801178b6910b36dc">is_in_lang</a> (const <a class="el" href="#afbcdf1e3c3f31021362c6e1c237b10de">Run</a> &amp;run, bool use_epsilon=false, bool match_prefix=false) const</td></tr>
 <tr class="memdesc:ab5e3e1794ae760fe801178b6910b36dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether a run over the word (or its prefix) is in the language of an automaton.  <br /></td></tr>
-<tr class="memitem:a54f18d1af9c0716941781b1f9463b545" id="r_a54f18d1af9c0716941781b1f9463b545"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a54f18d1af9c0716941781b1f9463b545">is_in_lang</a> (const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &amp;word, const bool use_epsilon=false, const bool match_prefix=false) const</td></tr>
-<tr class="memdesc:a54f18d1af9c0716941781b1f9463b545"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether a word (or its prefix) is in the language of an automaton.  <br /></td></tr>
+<tr class="memitem:adb9775de3caf12ea99b22a27d1950551" id="r_adb9775de3caf12ea99b22a27d1950551"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#adb9775de3caf12ea99b22a27d1950551">is_in_lang</a> (const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &amp;word, bool use_epsilon=false, bool match_prefix=false) const</td></tr>
+<tr class="memdesc:adb9775de3caf12ea99b22a27d1950551"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether a word (or its prefix) is in the language of an automaton.  <br /></td></tr>
 <tr class="memitem:a6c4ddfab52e4dc192d0c0f877d267cfc" id="r_a6c4ddfab52e4dc192d0c0f877d267cfc"><td class="memItemLeft"><a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#a6c4ddfab52e4dc192d0c0f877d267cfc">read_word</a> (const <a class="el" href="#afbcdf1e3c3f31021362c6e1c237b10de">Run</a> &amp;run, bool use_epsilon=false) const</td></tr>
 <tr class="memdesc:a6c4ddfab52e4dc192d0c0f877d267cfc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Read a word and return the set of states the automaton ends up in.  <br /></td></tr>
 <tr class="memitem:a2e39c3aad780b5271758e50aeff40a4b" id="r_a2e39c3aad780b5271758e50aeff40a4b"><td class="memItemLeft"><a class="el" href="#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2e39c3aad780b5271758e50aeff40a4b">read_word</a> (const <a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14">Word</a> &amp;word, const bool use_epsilon=false) const</td></tr>
@@ -922,7 +922,7 @@ Private Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>DFA complemented in-place, as a value. </dd></dl>
 <dl class="section pre"><dt>Precondition</dt><dd><code>this</code> is a deterministic automaton. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01053">1053</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l01051">1051</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1845,14 +1845,11 @@ Private Member Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a54f18d1af9c0716941781b1f9463b545" name="a54f18d1af9c0716941781b1f9463b545"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a54f18d1af9c0716941781b1f9463b545">&#9670;&#160;</a></span>is_in_lang() <span class="overload">[2/2]</span></h2>
+<a id="adb9775de3caf12ea99b22a27d1950551" name="adb9775de3caf12ea99b22a27d1950551"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adb9775de3caf12ea99b22a27d1950551">&#9670;&#160;</a></span>is_in_lang() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
       <table class="memname">
         <tr>
           <td class="memname">bool is_in_lang </td>
@@ -1862,19 +1859,14 @@ Private Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const bool</td>          <td class="paramname"><span class="paramname"><em>use_epsilon</em></span><span class="paramdefsep"> = </span><span class="paramdefval">false</span>, </td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>use_epsilon</em></span><span class="paramdefsep"> = </span><span class="paramdefval">false</span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const bool</td>          <td class="paramname"><span class="paramname"><em>match_prefix</em></span><span class="paramdefsep"> = </span><span class="paramdefval">false</span>&#160;) const</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>match_prefix</em></span><span class="paramdefsep"> = </span><span class="paramdefval">false</span>&#160;) const</td>
         </tr>
       </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
 </div><div class="memdoc">
 
 <p>Check whether a word (or its prefix) is in the language of an automaton. </p>
@@ -1887,8 +1879,6 @@ Private Member Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the word (or its prefix) is in the language of the automaton, false otherwise. </dd></dl>
-
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00836">836</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1929,7 +1919,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the prefix of the run is in the language of the automaton, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00898">898</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00896">896</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -1970,7 +1960,7 @@ Private Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True if the prefix of the word is in the language of the automaton, false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00910">910</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00908">908</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -3113,7 +3103,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Set of all reachable states after reading the word. Note: This returns all reachable states, not just final states. Use <a class="el" href="#ab5e3e1794ae760fe801178b6910b36dc" title="Check whether a run over the word (or its prefix) is in the language of an automaton.">is_in_lang()</a> if you need to check language membership, or intersect the result with final states manually if needed. Note: The returned set is empty if the word cannot be read. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00864">864</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00862">862</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>
@@ -3177,7 +3167,7 @@ Unifying the two searches &ndash; having the Tarjan search emit a witness on dem
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The reachable state after reading the word or std::nullopt if the word cannot be read. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00888">888</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nfa_8hh_source.html#l00886">886</a> of file <a class="el" href="nfa_8hh_source.html">nfa.hh</a>.</p>
 
 </div>
 </div>

@@ -6,6 +6,6 @@ var searchData=
   ['vec_5f_3',['vec_',['../classmata_1_1utils_1_1OrdVector.html#aac04a11d284ee967c7122bc253787a73',1,'mata::utils::OrdVector']]],
   ['views_5f_4',['views_',['../classmata_1_1FormulaGraphChildren.html#a5f579989343cc90337fd855d77dc9e09',1,'mata::FormulaGraphChildren']]],
   ['visited_5',['visited',['../structmata_1_1PostWorkspace.html#a9e4a31684dfeeeaa0798325e6e209419',1,'mata::PostWorkspace']]],
-  ['visited_5feps_5f_6',['visited_eps_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#aa2a2fd129098e85ac372fb66cc9cc907',1,'mata::applications::strings::seg_nfa::Segmentation']]],
+  ['visited_5feps_5f_6',['visited_eps_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a0c6c1528a0b27a60a121dbda9ef0584f',1,'mata::applications::strings::seg_nfa::Segmentation']]],
   ['visited_5fzero_5flevel_5fstates_7',['visited_zero_level_states',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#a0bac445cca3228d975bcfa3a4ef3d35e',1,'mata::nft::internal::PostQuery']]]
 ];

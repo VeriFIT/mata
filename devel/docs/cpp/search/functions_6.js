@@ -72,7 +72,8 @@ var searchData=
   ['global_5fmode_69',['global_mode',['../classmata_1_1AlphabetLevels.html#a5ff39e14e922e1cae0d37c566a5ab3e6',1,'mata::AlphabetLevels']]],
   ['graph_5fto_5fbdd_5fnfa_70',['graph_to_bdd_nfa',['../classmata_1_1Mintermization.html#a9c69344e6f75f792de535854de523a79',1,'mata::Mintermization']]],
   ['graphindex_71',['GraphIndex',['../classmata_1_1internal_1_1GraphIndex.html#a7a433770a143ee88fc690dabe8c71284',1,'mata::internal::GraphIndex']]],
-  ['grow_72',['grow',['../classmata_1_1nft_1_1internal_1_1InternedPositions.html#a9c8bc9fc5338ae23e19ef8ab8b28af7b',1,'mata::nft::internal::InternedPositions']]],
-  ['grow_5fhash_5fstorage_73',['grow_hash_storage',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a8ba7766eeb403b6f76f7aabdb90c4fea',1,'mata::utils::TwoDimensionalMap']]],
-  ['grown_5fcapacity_74',['grown_capacity',['../classmata_1_1utils_1_1SmallOrdVector.html#a2a2144566069e25fc4f6edfc99dd0111',1,'mata::utils::SmallOrdVector']]]
+  ['group_5fmany_5fletter_5fmoves_72',['group_many_letter_moves',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#adff3c2c89f95e53152718cff1df6ed5f',1,'mata::nft::internal::JumpSubsets']]],
+  ['grow_73',['grow',['../classmata_1_1nft_1_1internal_1_1InternedPositions.html#a9c8bc9fc5338ae23e19ef8ab8b28af7b',1,'mata::nft::internal::InternedPositions']]],
+  ['grow_5fhash_5fstorage_74',['grow_hash_storage',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a8ba7766eeb403b6f76f7aabdb90c4fea',1,'mata::utils::TwoDimensionalMap']]],
+  ['grown_5fcapacity_75',['grown_capacity',['../classmata_1_1utils_1_1SmallOrdVector.html#a2a2144566069e25fc4f6edfc99dd0111',1,'mata::utils::SmallOrdVector']]]
 ];

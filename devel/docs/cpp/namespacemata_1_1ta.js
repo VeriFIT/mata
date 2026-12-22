@@ -17,6 +17,7 @@ var namespacemata_1_1ta =
       [ "parse_from_mata", "namespacemata_1_1ta_1_1transducer__builder.html#ae8d71f31353a616ba360a3549a22124c", null ]
     ] ],
     [ "detail", "namespacemata_1_1ta_1_1detail.html", "namespacemata_1_1ta_1_1detail" ],
+    [ "internal", "namespacemata_1_1ta_1_1internal.html", "namespacemata_1_1ta_1_1internal" ],
     [ "RankedAlphabet", "classmata_1_1ta_1_1RankedAlphabet.html", "classmata_1_1ta_1_1RankedAlphabet" ],
     [ "Tree", "structmata_1_1ta_1_1Tree.html", "structmata_1_1ta_1_1Tree" ],
     [ "Transition", "structmata_1_1ta_1_1Transition.html", "structmata_1_1ta_1_1Transition" ],

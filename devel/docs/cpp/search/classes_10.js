@@ -8,8 +8,9 @@ var searchData=
   ['requirement_5',['Requirement',['../structmata_1_1ta_1_1detail_1_1Requirement.html',1,'mata::ta::detail']]],
   ['requirementhash_6',['RequirementHash',['../structmata_1_1ta_1_1detail_1_1RequirementHash.html',1,'mata::ta::detail']]],
   ['reservedkeys_7',['ReservedKeys',['../structmata_1_1ReservedKeys.html',1,'mata']]],
-  ['rulepair_8',['RulePair',['../structmata_1_1ta_1_1detail_1_1RulePair.html',1,'mata::ta::detail']]],
-  ['rulepairhash_9',['RulePairHash',['../structmata_1_1ta_1_1detail_1_1RulePairHash.html',1,'mata::ta::detail']]],
-  ['ruleposition_10',['RulePosition',['../structmata_1_1ta_1_1detail_1_1RulePosition.html',1,'mata::ta::detail']]],
-  ['run_11',['Run',['../structmata_1_1Run.html',1,'mata']]]
+  ['residualbits_8',['ResidualBits',['../classmata_1_1nfa_1_1internal_1_1ResidualBits.html',1,'mata::nfa::internal']]],
+  ['rulepair_9',['RulePair',['../structmata_1_1ta_1_1detail_1_1RulePair.html',1,'mata::ta::detail']]],
+  ['rulepairhash_10',['RulePairHash',['../structmata_1_1ta_1_1detail_1_1RulePairHash.html',1,'mata::ta::detail']]],
+  ['ruleposition_11',['RulePosition',['../structmata_1_1ta_1_1detail_1_1RulePosition.html',1,'mata::ta::detail']]],
+  ['run_12',['Run',['../structmata_1_1Run.html',1,'mata']]]
 ];

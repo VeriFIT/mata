@@ -70,7 +70,8 @@ var annotated_dup =
         [ "internal", "namespacemata_1_1nfa_1_1internal.html", [
           [ "Node", "structmata_1_1nfa_1_1internal_1_1Node.html", "structmata_1_1nfa_1_1internal_1_1Node" ],
           [ "Step", "structmata_1_1nfa_1_1internal_1_1Step.html", "structmata_1_1nfa_1_1internal_1_1Step" ],
-          [ "ProcessedAntichain", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain" ]
+          [ "ProcessedAntichain", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain" ],
+          [ "ResidualBits", "classmata_1_1nfa_1_1internal_1_1ResidualBits.html", "classmata_1_1nfa_1_1internal_1_1ResidualBits" ]
         ] ],
         [ "Nfa", "classmata_1_1nfa_1_1Nfa.html", "classmata_1_1nfa_1_1Nfa" ],
         [ "bool_pack", "structmata_1_1nfa_1_1bool__pack.html", null ]
@@ -139,6 +140,9 @@ var annotated_dup =
           [ "RulePosition", "structmata_1_1ta_1_1detail_1_1RulePosition.html", "structmata_1_1ta_1_1detail_1_1RulePosition" ],
           [ "Requirement", "structmata_1_1ta_1_1detail_1_1Requirement.html", "structmata_1_1ta_1_1detail_1_1Requirement" ],
           [ "RequirementHash", "structmata_1_1ta_1_1detail_1_1RequirementHash.html", "structmata_1_1ta_1_1detail_1_1RequirementHash" ]
+        ] ],
+        [ "internal", "namespacemata_1_1ta_1_1internal.html", [
+          [ "AdaptiveTargetSet", "classmata_1_1ta_1_1internal_1_1AdaptiveTargetSet.html", "classmata_1_1ta_1_1internal_1_1AdaptiveTargetSet" ]
         ] ],
         [ "RankedAlphabet", "classmata_1_1ta_1_1RankedAlphabet.html", "classmata_1_1ta_1_1RankedAlphabet" ],
         [ "Tree", "structmata_1_1ta_1_1Tree.html", "structmata_1_1ta_1_1Tree" ],

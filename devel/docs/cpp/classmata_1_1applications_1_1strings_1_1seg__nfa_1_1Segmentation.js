@@ -21,6 +21,8 @@ var classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation =
     [ "initialize_worklist", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#afc6837e5f03c0f5af2692f0adda50467", null ],
     [ "process_state_depth_pair", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a244b7f863854462f11bd014394359fc0", null ],
     [ "split_aut_into_segments", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#ac9d296a1e5c3bf1ecd0d5aaf59f0af65", null ],
+    [ "visited_eps_vector", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a6164ce9a6688bc4674af44f3a701d96b", null ],
+    [ "NoodleEnumerator", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a6cd68f14317833aa97f6d47ff45beece", null ],
     [ "automaton_", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a7704986c28acb79cefa9a0ef5bd42bad", null ],
     [ "eps_depth_trans_map_", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#ab2470bef2be7633c933c759c83e365ec", null ],
     [ "epsilon_counts_", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a5b9c99474d29fad2412bca7526e3e9ca", null ],
@@ -33,5 +35,5 @@ var classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation =
     [ "no_eps_count", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a2ed7c2d38eb6a60ee293b8aaa47845cf", null ],
     [ "segments_", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#af37fae699c367e286814cd95097bea8a", null ],
     [ "segments_raw_", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a537c85e99105b44f82afd7ea038d3366", null ],
-    [ "visited_eps_", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#aa2a2fd129098e85ac372fb66cc9cc907", null ]
+    [ "visited_eps_", "classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a0c6c1528a0b27a60a121dbda9ef0584f", null ]
 ];

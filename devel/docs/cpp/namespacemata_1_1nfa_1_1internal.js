@@ -3,6 +3,7 @@ var namespacemata_1_1nfa_1_1internal =
     [ "Node", "structmata_1_1nfa_1_1internal_1_1Node.html", "structmata_1_1nfa_1_1internal_1_1Node" ],
     [ "Step", "structmata_1_1nfa_1_1internal_1_1Step.html", "structmata_1_1nfa_1_1internal_1_1Step" ],
     [ "ProcessedAntichain", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain" ],
+    [ "ResidualBits", "classmata_1_1nfa_1_1internal_1_1ResidualBits.html", "classmata_1_1nfa_1_1internal_1_1ResidualBits" ],
     [ "connect_concatenation", "namespacemata_1_1nfa_1_1internal.html#abda20f0a9265e57fc99eac374ad1daef", null ],
     [ "product", "namespacemata_1_1nfa_1_1internal.html#abbe1a0fda96302fb2f50b2df59289c55", null ],
     [ "remove_epsilon_preserving_states", "namespacemata_1_1nfa_1_1internal.html#ad168e5f493e883f7822672f4ee83dae7", null ],

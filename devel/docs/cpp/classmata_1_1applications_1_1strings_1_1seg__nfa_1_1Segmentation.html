@@ -140,9 +140,11 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:aeb58d62c5067cb83370b85be87cd8126" id="r_aeb58d62c5067cb83370b85be87cd8126"><td class="memItemLeft">const std::vector&lt; <a class="el" href="namespacemata_1_1applications_1_1strings.html#a3147796d43948c57776028596d066fd7">Nfa</a> &gt; &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aeb58d62c5067cb83370b85be87cd8126">get_untrimmed_segments</a> ()</td></tr>
 <tr class="memdesc:aeb58d62c5067cb83370b85be87cd8126"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get raw segment automata.  <br /></td></tr>
 <tr class="memitem:ac7159c0d3e7c3c79ce18805616b16154" id="r_ac7159c0d3e7c3c79ce18805616b16154"><td class="memItemLeft">const <a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb">VisitedEpsMap</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ac7159c0d3e7c3c79ce18805616b16154">get_visited_eps</a> () const</td></tr>
+<tr class="memdesc:ac7159c0d3e7c3c79ce18805616b16154"><td class="mdescLeft">&#160;</td><td class="mdescRight">Legacy map view of the ε-counters, built on first use.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pri-methods" class="groupheader"><a id="pri-methods" name="pri-methods"></a>
 Private Member Functions</h2></td></tr>
+<tr class="memitem:a6164ce9a6688bc4674af44f3a701d96b" id="r_a6164ce9a6688bc4674af44f3a701d96b"><td class="memItemLeft"><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a4d54c4713beda3a0706a81dc0b7b495d">VisitedEpsilonsCounterVector</a>&#160;</td><td class="memItemRight"><a class="el" href="#a6164ce9a6688bc4674af44f3a701d96b">visited_eps_vector</a> (<a class="el" href="namespacemata_1_1applications_1_1strings.html#abc4ffeac9a73ea9a3d839946d331f452">State</a> state) const</td></tr>
 <tr class="memitem:a52d7ed69dc818deb77118aa95f586f11" id="r_a52d7ed69dc818deb77118aa95f586f11"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a52d7ed69dc818deb77118aa95f586f11">compute_epsilon_depths</a> ()</td></tr>
 <tr class="memdesc:a52d7ed69dc818deb77118aa95f586f11"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute epsilon depths with their transitions.  <br /></td></tr>
 <tr class="memitem:ac9d296a1e5c3bf1ecd0d5aaf59f0af65" id="r_ac9d296a1e5c3bf1ecd0d5aaf59f0af65"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac9d296a1e5c3bf1ecd0d5aaf59f0af65">split_aut_into_segments</a> ()</td></tr>
@@ -172,9 +174,9 @@ Private Attributes</h2></td></tr>
 <tr class="memdesc:af37fae699c367e286814cd95097bea8a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Segments for <code class="param">automaton</code>.  <br /></td></tr>
 <tr class="memitem:a537c85e99105b44f82afd7ea038d3366" id="r_a537c85e99105b44f82afd7ea038d3366"><td class="memItemLeft">std::vector&lt; <a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a6ab24ef42999494f3864006e4962607c">SegNfa</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a537c85e99105b44f82afd7ea038d3366">segments_raw_</a> {}</td></tr>
 <tr class="memdesc:a537c85e99105b44f82afd7ea038d3366"><td class="mdescLeft">&#160;</td><td class="mdescRight">Raw segments for <code class="param">automaton</code>.  <br /></td></tr>
-<tr class="memitem:aa2a2fd129098e85ac372fb66cc9cc907" id="r_aa2a2fd129098e85ac372fb66cc9cc907"><td class="memItemLeft"><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb">VisitedEpsMap</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa2a2fd129098e85ac372fb66cc9cc907">visited_eps_</a> {}</td></tr>
+<tr class="memitem:a0c6c1528a0b27a60a121dbda9ef0584f" id="r_a0c6c1528a0b27a60a121dbda9ef0584f"><td class="memItemLeft"><a class="el" href="classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1LazyView.html">LazyView</a>&lt; <a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb">VisitedEpsMap</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0c6c1528a0b27a60a121dbda9ef0584f">visited_eps_</a> {}</td></tr>
 <tr class="memitem:a5b9c99474d29fad2412bca7526e3e9ca" id="r_a5b9c99474d29fad2412bca7526e3e9ca"><td class="memItemLeft">std::vector&lt; std::vector&lt; unsigned &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5b9c99474d29fad2412bca7526e3e9ca">epsilon_counts_</a> {}</td></tr>
-<tr class="memdesc:a5b9c99474d29fad2412bca7526e3e9ca"><td class="mdescLeft">&#160;</td><td class="mdescRight">number of visited eps for each state  <br /></td></tr>
+<tr class="memdesc:a5b9c99474d29fad2412bca7526e3e9ca"><td class="mdescLeft">&#160;</td><td class="mdescRight">One epsilon-counter vector per ε-head, indexed by <code>epsilon_ranks_</code>; every target of the head shares it.  <br /></td></tr>
 <tr class="memitem:a82db81b2d820a10688b0f501a9729bdc" id="r_a82db81b2d820a10688b0f501a9729bdc"><td class="memItemLeft">std::map&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a>, size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a82db81b2d820a10688b0f501a9729bdc">epsilon_ranks_</a> {}</td></tr>
 <tr class="memdesc:a82db81b2d820a10688b0f501a9729bdc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Position of each symbol of <code>epsilons_</code> in an epsilon-counter vector. Index into <code>epsilon_counts_</code> last written to each state, or <code>no_eps_count</code> when the state was never a target.  <br /></td></tr>
 <tr class="memitem:ae713bdd4ba8771d9183e04fe10001e0f" id="r_ae713bdd4ba8771d9183e04fe10001e0f"><td class="memItemLeft">std::vector&lt; size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae713bdd4ba8771d9183e04fe10001e0f">last_eps_count_index_</a> {}</td></tr>
@@ -182,6 +184,10 @@ Private Attributes</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-pri-static-attribs" class="groupheader"><a id="pri-static-attribs" name="pri-static-attribs"></a>
 Static Private Attributes</h2></td></tr>
 <tr class="memitem:a2ed7c2d38eb6a60ee293b8aaa47845cf" id="r_a2ed7c2d38eb6a60ee293b8aaa47845cf"><td class="memItemLeft">static constexpr size_t&#160;</td><td class="memItemRight"><a class="el" href="#a2ed7c2d38eb6a60ee293b8aaa47845cf">no_eps_count</a> {std::numeric_limits&lt;size_t&gt;::max()}</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-friends" class="groupheader"><a id="friends" name="friends"></a>
+Friends</h2></td></tr>
+<tr class="memitem:a6cd68f14317833aa97f6d47ff45beece" id="r_a6cd68f14317833aa97f6d47ff45beece"><td class="memItemLeft">class&#160;</td><td class="memItemRight"><a class="el" href="#a6cd68f14317833aa97f6d47ff45beece">NoodleEnumerator</a></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Class executing segmentation operations for a given segment automaton. </p>
@@ -280,7 +286,7 @@ Static Private Attributes</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00188">188</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="strings_8hh_source.html#l00249">automaton_</a>, and <a class="el" href="#a52d7ed69dc818deb77118aa95f586f11">compute_epsilon_depths()</a>.</p>
+<p class="reference">References <a class="el" href="strings_8hh_source.html#l00253">automaton_</a>, and <a class="el" href="#a52d7ed69dc818deb77118aa95f586f11">compute_epsilon_depths()</a>.</p>
 
 </div>
 </div>
@@ -493,9 +499,6 @@ Static Private Attributes</h2></td></tr>
 
 <div class="memitem">
 <div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
       <table class="memname">
         <tr>
           <td class="memname">const <a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb">VisitedEpsMap</a> &amp; get_visited_eps </td>
@@ -504,14 +507,9 @@ Static Private Attributes</h2></td></tr>
           <td> const</td>
         </tr>
       </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00242">242</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p>Legacy map view of the ε-counters, built on first use. </p>
 
 </div>
 </div>
@@ -652,6 +650,56 @@ Static Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a6164ce9a6688bc4674af44f3a701d96b" name="a6164ce9a6688bc4674af44f3a701d96b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6164ce9a6688bc4674af44f3a701d96b">&#9670;&#160;</a></span>visited_eps_vector()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a4d54c4713beda3a0706a81dc0b7b495d">VisitedEpsilonsCounterVector</a> visited_eps_vector </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespacemata_1_1applications_1_1strings.html#abc4ffeac9a73ea9a3d839946d331f452">State</a></td>          <td class="paramname"><span class="paramname"><em>state</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a name="doc-related-members" id="doc-related-members"></a><h2 id="header-doc-related-members" class="groupheader">Friends And Related Symbol Documentation</h2>
+<a id="a6cd68f14317833aa97f6d47ff45beece" name="a6cd68f14317833aa97f6d47ff45beece"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6cd68f14317833aa97f6d47ff45beece">&#9670;&#160;</a></span>NoodleEnumerator</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">friend class NoodleEnumerator</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel friend">friend</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00246">246</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+
+</div>
+</div>
 <a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a7704986c28acb79cefa9a0ef5bd42bad" name="a7704986c28acb79cefa9a0ef5bd42bad"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7704986c28acb79cefa9a0ef5bd42bad">&#9670;&#160;</a></span>automaton_</h2>
@@ -673,7 +721,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00249">249</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00253">253</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="strings_8hh_source.html#l00188">Segmentation()</a>.</p>
 
@@ -701,7 +749,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>View for <code><a class="el" href="#a19a7cf7909544bc94dcf3340572b087d" title="Get the epsilon depth trans map object (mapping of depths and states to eps-successors).">get_epsilon_depth_trans_map()</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00280">280</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00284">284</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -725,10 +773,9 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>number of visited eps for each state </p>
 <p>One epsilon-counter vector per ε-head, indexed by <code>epsilon_ranks_</code>; every target of the head shares it. </p>
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00286">286</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00290">290</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -754,7 +801,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>View for <code><a class="el" href="#add1f82e381ea21894177bec6d70d61c0" title="Get segmentation depths for ε-transitions.">get_epsilon_depths()</a></code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00279">279</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00283">283</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -780,7 +827,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>Position of each symbol of <code>epsilons_</code> in an epsilon-counter vector. Index into <code>epsilon_counts_</code> last written to each state, or <code>no_eps_count</code> when the state was never a target. </p>
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00288">288</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00292">292</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -806,7 +853,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>ε-transitions indexed by their depth; each ε-transition is stored once. </p>
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00251">251</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00255">255</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -830,7 +877,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00258">258</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00262">262</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -856,7 +903,7 @@ Static Private Attributes</h2></td></tr>
 
 <p><a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4" title="A symbol used by an automaton.">Symbol</a> for which to execute segmentation. <a class="el" href="namespacemata.html#a3a9fe3faca78c5595e268f9d636001ad" title="The automaton every NFA and NFT derives from: mata::AutomatonBase over Delta. A plain alias,...">Automaton</a> to execute segmentation for. Must be a segment automaton (can be split into <code class="param">segments</code>). </p>
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00245">245</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00249">249</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -880,7 +927,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00290">290</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00294">294</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -904,7 +951,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00291">291</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00295">295</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -930,7 +977,7 @@ Static Private Attributes</h2></td></tr>
 
 <p>Segments for <code class="param">automaton</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00281">281</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00285">285</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -956,12 +1003,12 @@ Static Private Attributes</h2></td></tr>
 
 <p>Raw segments for <code class="param">automaton</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00282">282</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00286">286</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
-<a id="aa2a2fd129098e85ac372fb66cc9cc907" name="aa2a2fd129098e85ac372fb66cc9cc907"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa2a2fd129098e85ac372fb66cc9cc907">&#9670;&#160;</a></span>visited_eps_</h2>
+<a id="a0c6c1528a0b27a60a121dbda9ef0584f" name="a0c6c1528a0b27a60a121dbda9ef0584f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0c6c1528a0b27a60a121dbda9ef0584f">&#9670;&#160;</a></span>visited_eps_</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -970,7 +1017,7 @@ Static Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb">VisitedEpsMap</a> visited_eps_ {}</td>
+          <td class="memname"><a class="el" href="classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1LazyView.html">LazyView</a>&lt;<a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb">VisitedEpsMap</a>&gt; visited_eps_ {}</td>
         </tr>
       </table>
   </td>
@@ -980,7 +1027,7 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00283">283</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00287">287</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>

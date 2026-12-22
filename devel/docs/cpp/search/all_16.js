@@ -22,7 +22,7 @@ var searchData=
   ['word_19',['word',['../structmata_1_1Run.html#a8eba7e80d9e3401773cf72ca063aa4ca',1,'mata::Run']]],
   ['wordname_20',['WordName',['../namespacemata.html#a8303ec143c29a00d6c75060ade2c6843',1,'mata']]],
   ['words_20in_20nfts_21',['Representing words in NFTs',['../nft.html#nft_word',1,'']]],
-  ['words_5f_22',['words_',['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html#a4da4511892290a6addc5a86ae996c7c4',1,'mata::nfaintv::internal::MacrostatePost']]],
+  ['words_5f_22',['words_',['../classmata_1_1nfa_1_1internal_1_1ResidualBits.html#a4da4511892290a6addc5a86ae996c7c4',1,'mata::nfa::internal::ResidualBits::words_'],['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html#a4da4511892290a6addc5a86ae996c7c4',1,'mata::nfaintv::internal::MacrostatePost::words_']]],
   ['working_20with_20nfas_23',['Working with NFAs',['../nfa.html#nfa_usage',1,'']]],
   ['working_20with_20nfts_24',['Working with NFTs',['../nft.html#nft_usage',1,'']]],
   ['worklist_25',['Worklist',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation_1_1Worklist.html',1,'mata::applications::strings::seg_nfa::Segmentation']]],

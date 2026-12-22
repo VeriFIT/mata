@@ -85,10 +85,11 @@ var searchData=
   ['graph_5fto_5fbdd_5fnfa_82',['graph_to_bdd_nfa',['../classmata_1_1Mintermization.html#a9c69344e6f75f792de535854de523a79',1,'mata::Mintermization']]],
   ['graphfeature_83',['GraphFeature',['../namespacemata_1_1internal.html#a4de2e4dae590a823eb79a54f99b09235',1,'mata::internal']]],
   ['graphindex_84',['GraphIndex',['../classmata_1_1internal_1_1GraphIndex.html',1,'GraphIndex&lt; D &gt;'],['../classmata_1_1internal_1_1GraphIndex.html#a7a433770a143ee88fc690dabe8c71284',1,'mata::internal::GraphIndex::GraphIndex()']]],
-  ['grow_85',['grow',['../classmata_1_1nft_1_1internal_1_1InternedPositions.html#a9c8bc9fc5338ae23e19ef8ab8b28af7b',1,'mata::nft::internal::InternedPositions']]],
-  ['grow_5fhash_5fstorage_86',['grow_hash_storage',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a8ba7766eeb403b6f76f7aabdb90c4fea',1,'mata::utils::TwoDimensionalMap']]],
-  ['grown_5fcapacity_87',['grown_capacity',['../classmata_1_1utils_1_1SmallOrdVector.html#a2a2144566069e25fc4f6edfc99dd0111',1,'mata::utils::SmallOrdVector']]],
-  ['guided_20optimization_88',['Profile-guided optimization',['../benchmarking.html#profile-guided-optimization',1,'']]],
-  ['guidelines_89',['Contributing guidelines',['../contributing.html',1,'']]],
-  ['guidelines_20for_20profiling_20performance_20and_20integration_20testing_20of_20the_20mata_20library_90',['Guidelines for Profiling, Performance, and Integration Testing of the Mata library',['../benchmarking.html',1,'']]]
+  ['group_5fmany_5fletter_5fmoves_85',['group_many_letter_moves',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#adff3c2c89f95e53152718cff1df6ed5f',1,'mata::nft::internal::JumpSubsets']]],
+  ['grow_86',['grow',['../classmata_1_1nft_1_1internal_1_1InternedPositions.html#a9c8bc9fc5338ae23e19ef8ab8b28af7b',1,'mata::nft::internal::InternedPositions']]],
+  ['grow_5fhash_5fstorage_87',['grow_hash_storage',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a8ba7766eeb403b6f76f7aabdb90c4fea',1,'mata::utils::TwoDimensionalMap']]],
+  ['grown_5fcapacity_88',['grown_capacity',['../classmata_1_1utils_1_1SmallOrdVector.html#a2a2144566069e25fc4f6edfc99dd0111',1,'mata::utils::SmallOrdVector']]],
+  ['guided_20optimization_89',['Profile-guided optimization',['../benchmarking.html#profile-guided-optimization',1,'']]],
+  ['guidelines_90',['Contributing guidelines',['../contributing.html',1,'']]],
+  ['guidelines_20for_20profiling_20performance_20and_20integration_20testing_20of_20the_20mata_20library_91',['Guidelines for Profiling, Performance, and Integration Testing of the Mata library',['../benchmarking.html',1,'']]]
 ];

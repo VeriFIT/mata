@@ -19,10 +19,11 @@ var searchData=
   ['visit_5fmoves_16',['visit_moves',['../namespacemata_1_1posts.html#a6d8fb9295c990c82cac5e9999fbadedb',1,'mata::posts']]],
   ['visit_5ftargets_17',['visit_targets',['../namespacemata_1_1posts.html#aca113efbaacf45136e15057e6ac72192',1,'mata::posts']]],
   ['visited_18',['visited',['../structmata_1_1PostWorkspace.html#a9e4a31684dfeeeaa0798325e6e209419',1,'mata::PostWorkspace']]],
-  ['visited_5feps_5f_19',['visited_eps_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#aa2a2fd129098e85ac372fb66cc9cc907',1,'mata::applications::strings::seg_nfa::Segmentation']]],
-  ['visited_5fzero_5flevel_5fstates_20',['visited_zero_level_states',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#a0bac445cca3228d975bcfa3a4ef3d35e',1,'mata::nft::internal::PostQuery']]],
-  ['visitedepsilonscountermap_21',['VisitedEpsilonsCounterMap',['../namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aa47d2a4ae0b3c240e9aea6dd8de61c82',1,'mata::applications::strings::seg_nfa']]],
-  ['visitedepsilonscountervector_22',['VisitedEpsilonsCounterVector',['../namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a4d54c4713beda3a0706a81dc0b7b495d',1,'mata::applications::strings::seg_nfa']]],
-  ['visitedepsmap_23',['VisitedEpsMap',['../namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb',1,'mata::applications::strings::seg_nfa']]],
-  ['visits_2ehh_24',['visits.hh',['../visits_8hh.html',1,'']]]
+  ['visited_5feps_5f_19',['visited_eps_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a0c6c1528a0b27a60a121dbda9ef0584f',1,'mata::applications::strings::seg_nfa::Segmentation']]],
+  ['visited_5feps_5fvector_20',['visited_eps_vector',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a6164ce9a6688bc4674af44f3a701d96b',1,'mata::applications::strings::seg_nfa::Segmentation']]],
+  ['visited_5fzero_5flevel_5fstates_21',['visited_zero_level_states',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#a0bac445cca3228d975bcfa3a4ef3d35e',1,'mata::nft::internal::PostQuery']]],
+  ['visitedepsilonscountermap_22',['VisitedEpsilonsCounterMap',['../namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aa47d2a4ae0b3c240e9aea6dd8de61c82',1,'mata::applications::strings::seg_nfa']]],
+  ['visitedepsilonscountervector_23',['VisitedEpsilonsCounterVector',['../namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a4d54c4713beda3a0706a81dc0b7b495d',1,'mata::applications::strings::seg_nfa']]],
+  ['visitedepsmap_24',['VisitedEpsMap',['../namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb',1,'mata::applications::strings::seg_nfa']]],
+  ['visits_2ehh_25',['visits.hh',['../visits_8hh.html',1,'']]]
 ];

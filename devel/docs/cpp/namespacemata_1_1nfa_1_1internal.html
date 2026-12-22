@@ -102,6 +102,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a node was reached, recorded only when a counterexample is requested.  <a href="structmata_1_1nfa_1_1internal_1_1Step.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ProcessedAntichain" id="r_ProcessedAntichain"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html">ProcessedAntichain</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The macrostates already processed for one state of the smaller automaton, bucketed by cardinality.  <a href="classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html#details">More...</a><br /></td></tr>
+<tr class="memitem:ResidualBits" id="r_ResidualBits"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nfa_1_1internal_1_1ResidualBits.html">ResidualBits</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14" title="A finite-length word over Symbol.">Word</a> bitmap for dense macrostates in residual reduction. Sparse macrostates keep their sorted sets only.  <a href="classmata_1_1nfa_1_1internal_1_1ResidualBits.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -286,7 +288,7 @@ Functions</h2></td></tr>
 <p>Prepend to <code class="param">cex</code> the symbols and the smaller states of the search steps that lead from an initial node to <code class="param">node_idx</code>. </p>
 <p><code class="param">cex</code> holds the part of the counterexample after <code class="param">node_idx</code> in reverse order (the last symbol first); on return it is the whole run up to there in reading order. </p>
 
-<p class="definition">Definition at line <a class="el" href="antichain-inclusion_8hh_source.html#l00138">138</a> of file <a class="el" href="antichain-inclusion_8hh_source.html">antichain-inclusion.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="antichain-inclusion_8hh_source.html#l00199">199</a> of file <a class="el" href="antichain-inclusion_8hh_source.html">antichain-inclusion.hh</a>.</p>
 
 </div>
 </div>

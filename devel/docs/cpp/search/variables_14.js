@@ -6,6 +6,7 @@ var searchData=
   ['used_5f_3',['used_',['../classmata_1_1NameStore.html#a4f6f102e771f1403a3698749a5f6c4fc',1,'mata::NameStore']]],
   ['used_5fkeys_5f_4',['used_keys_',['../classmata_1_1internal_1_1GraphIndex.html#aa834d48488254e1f5512301dd48fb912',1,'mata::internal::GraphIndex']]],
   ['used_5fkeys_5fmutex_5f_5',['used_keys_mutex_',['../classmata_1_1posts_1_1DeltaBase.html#a2db46a36ff3af6011151288fdd7c0a9b',1,'mata::posts::DeltaBase']]],
-  ['used_5flevels_6',['used_levels',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#a7ab0d636e8d8ee764295f5eacbed9040',1,'mata::nft::internal::PostQuery']]],
-  ['used_5fwords_7',['used_words',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#aabf55fa58524dfffabeafa728a0e7cc5',1,'mata::nft::internal::PostQuery']]]
+  ['used_5fletters_5f_6',['used_letters_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a6881e3598c1c1d0398186470fdcf7e54',1,'mata::nft::internal::JumpSubsets']]],
+  ['used_5flevels_7',['used_levels',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#a7ab0d636e8d8ee764295f5eacbed9040',1,'mata::nft::internal::PostQuery']]],
+  ['used_5fwords_8',['used_words',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#aabf55fa58524dfffabeafa728a0e7cc5',1,'mata::nft::internal::PostQuery']]]
 ];

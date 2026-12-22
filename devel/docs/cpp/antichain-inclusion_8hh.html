@@ -97,7 +97,12 @@ $(function(){initNavTree('antichain-inclusion_8hh.html','',''); });
 <p>The search nodes and the processed antichain of the antichain inclusion check, shared by the NFA inclusion and the NFT inclusion that explores jump transitions lazily; not installed.  
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
+<code>#include &lt;array&gt;</code><br />
+<code>#include &lt;bitset&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
+<code>#include &lt;limits&gt;</code><br />
+<code>#include &lt;memory&gt;</code><br />
+<code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 <code>#include &quot;<a class="el" href="nfa_2types_8hh_source.html">mata/nfa/types.hh</a>&quot;</code><br />
 </div>
@@ -111,6 +116,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a node was reached, recorded only when a counterexample is requested.  <a href="structmata_1_1nfa_1_1internal_1_1Step.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ProcessedAntichain" id="r_ProcessedAntichain"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html">ProcessedAntichain</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The macrostates already processed for one state of the smaller automaton, bucketed by cardinality.  <a href="classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html#details">More...</a><br /></td></tr>
+<tr class="memitem:ProcessedAntichain_3A_3ADenseQuery" id="r_ProcessedAntichain_3A_3ADenseQuery"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1DenseQuery.html">ProcessedAntichain::DenseQuery</a></td></tr>
+<tr class="memitem:ProcessedAntichain_3A_3ACachedMask" id="r_ProcessedAntichain_3A_3ACachedMask"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1CachedMask.html">ProcessedAntichain::CachedMask</a></td></tr>
 <tr class="memitem:ProcessedAntichain_3A_3AEntry" id="r_ProcessedAntichain_3A_3AEntry"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1Entry.html">ProcessedAntichain::Entry</a></td></tr>
 <tr class="memitem:ProcessedAntichain_3A_3ABucket" id="r_ProcessedAntichain_3A_3ABucket"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1Bucket.html">ProcessedAntichain::Bucket</a></td></tr>
 </table><table class="memberdecls">

@@ -13,7 +13,7 @@ var searchData=
   ['no_5fstate_10',['NO_STATE',['../classmata_1_1parser_1_1StateNameMap.html#aada74581b43b29c2f2a960f9a0b58d96',1,'mata::parser::StateNameMap']]],
   ['no_5fstate_5f_11',['no_state_',['../classmata_1_1posts_1_1DeltaBase.html#a315a4130b7ec6be771bd490a614cd1d0',1,'mata::posts::DeltaBase']]],
   ['no_5fvalue_12',['no_value',['../classmata_1_1utils_1_1TwoDimensionalMap.html#aa9fc9ed2915010ce43ceba5d50e9e2eb',1,'mata::utils::TwoDimensionalMap']]],
-  ['node_13',['node',['../structmata_1_1FormulaGraphEntry.html#a33da4fdd19e82c714a38a32bd2deca37',1,'mata::FormulaGraphEntry::node'],['../structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1Entry.html#a8deb835975545524d2ba27f3dca61e29',1,'mata::nfa::internal::ProcessedAntichain::Entry::node']]],
+  ['node_13',['node',['../structmata_1_1FormulaGraphEntry.html#a33da4fdd19e82c714a38a32bd2deca37',1,'mata::FormulaGraphEntry::node'],['../structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1CachedMask.html#a8deb835975545524d2ba27f3dca61e29',1,'mata::nfa::internal::ProcessedAntichain::CachedMask::node'],['../structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1Entry.html#a8deb835975545524d2ba27f3dca61e29',1,'mata::nfa::internal::ProcessedAntichain::Entry::node']]],
   ['node_5fnaming_14',['node_naming',['../classmata_1_1IntermediateAut.html#a26b297286bc7af8bd0e2d87d72da0a36',1,'mata::IntermediateAut']]],
   ['nodes_5fnames_15',['nodes_names',['../classmata_1_1IntermediateAut.html#a5310e42b3b1070234fa3cef871e1916c',1,'mata::IntermediateAut']]],
   ['normalization_5f_16',['normalization_',['../classFastComposer.html#a95ecd129a0d3b7d08ecc08f2ccaff879',1,'FastComposer']]],
@@ -32,5 +32,6 @@ var searchData=
   ['num_5fof_5ftransitions_5f_29',['num_of_transitions_',['../classmata_1_1posts_1_1DeltaBuilder.html#afe0ccacd2099012c25bb19aee0f29cd5',1,'mata::posts::DeltaBuilder']]],
   ['num_5fof_5fused_5fbelow_30',['num_of_used_below',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#ab098edd8172202997d46d831f6a1eff3',1,'mata::nft::internal::PostQuery']]],
   ['num_5fof_5fwords_5f_31',['num_of_words_',['../classmata_1_1simulation_1_1BitRowRelation.html#acf810511107940dd2c6fa0936b48aa44',1,'mata::simulation::BitRowRelation']]],
-  ['numbered_5f_32',['numbered_',['../classmata_1_1parser_1_1StateNameMap.html#a8ff4f8cfa0339d0c0a58d4d64e4937ec',1,'mata::parser::StateNameMap']]]
+  ['num_5fstates_5f_32',['num_states_',['../classmata_1_1ta_1_1internal_1_1AdaptiveTargetSet.html#a11f76ea82764c320ecdf751657906111',1,'mata::ta::internal::AdaptiveTargetSet']]],
+  ['numbered_5f_33',['numbered_',['../classmata_1_1parser_1_1StateNameMap.html#a8ff4f8cfa0339d0c0a58d4d64e4937ec',1,'mata::parser::StateNameMap']]]
 ];

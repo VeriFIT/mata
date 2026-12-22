@@ -52,7 +52,7 @@ var classmata_1_1nfa_1_1Nfa =
     [ "is_identical", "classmata_1_1nfa_1_1Nfa.html#a71ea8440ff3588ba1562d1057006bf6f", null ],
     [ "is_identical", "classmata_1_1nfa_1_1Nfa.html#ae64d9c16eb47d50d8fa3b6a2a90fccc3", null ],
     [ "is_in_lang", "classmata_1_1nfa_1_1Nfa.html#ab5e3e1794ae760fe801178b6910b36dc", null ],
-    [ "is_in_lang", "classmata_1_1nfa_1_1Nfa.html#a54f18d1af9c0716941781b1f9463b545", null ],
+    [ "is_in_lang", "classmata_1_1nfa_1_1Nfa.html#adb9775de3caf12ea99b22a27d1950551", null ],
     [ "is_in_lang_prefix", "classmata_1_1nfa_1_1Nfa.html#a551eb49e3544da8ff93efb434df534fd", null ],
     [ "is_in_lang_prefix", "classmata_1_1nfa_1_1Nfa.html#a2bc110f299fbe6f44cc1cd91baa96776", null ],
     [ "is_lang_empty", "classmata_1_1nfa_1_1Nfa.html#a9dda592652d654c1a79ee6a3c12957dd", null ],

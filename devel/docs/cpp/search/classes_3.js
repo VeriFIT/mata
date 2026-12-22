@@ -11,5 +11,6 @@ var searchData=
   ['deltabuilder_8',['DeltaBuilder',['../classmata_1_1posts_1_1DeltaBuilder.html',1,'mata::posts']]],
   ['deltabuilder_3c_20mata_3a_3adelta_20_3e_9',['DeltaBuilder&lt; mata::Delta &gt;',['../classmata_1_1posts_1_1DeltaBuilder.html',1,'mata::posts']]],
   ['deltatransitions_10',['DeltaTransitions',['../classmata_1_1posts_1_1DeltaTransitions.html',1,'mata::posts']]],
-  ['deltatransitions_3c_20deltabase_20_3e_11',['DeltaTransitions&lt; DeltaBase &gt;',['../classmata_1_1posts_1_1DeltaTransitions.html',1,'mata::posts']]]
+  ['deltatransitions_3c_20deltabase_20_3e_11',['DeltaTransitions&lt; DeltaBase &gt;',['../classmata_1_1posts_1_1DeltaTransitions.html',1,'mata::posts']]],
+  ['densequery_12',['DenseQuery',['../structmata_1_1nfa_1_1internal_1_1ProcessedAntichain_1_1DenseQuery.html',1,'mata::nfa::internal::ProcessedAntichain']]]
 ];

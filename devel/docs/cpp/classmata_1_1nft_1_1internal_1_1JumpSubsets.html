@@ -147,6 +147,10 @@ Private Member Functions</h2></td></tr>
 <tr class="memdesc:aa883a9cbcea9d87178a36cbf6780d9fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The level an original <code class="param">state</code> is reached on, the number of levels for the end of the round.  <br /></td></tr>
 <tr class="memitem:a990d419415c913f14b26d43f9f7fd057" id="r_a990d419415c913f14b26d43f9f7fd057"><td class="memTemplParams" colspan="2">template&lt;typename Predicate&gt; </td></tr>
 <tr class="memitem:a990d419415c913f14b26d43f9f7fd057 template"><td class="memItemLeft"><a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#a990d419415c913f14b26d43f9f7fd057">follow_if</a> (const <a class="el" href="namespacemata_1_1nft.html#a26ca9782c3aca8b018af5e2d7a72365d">StateSet</a> &amp;places, <a class="el" href="namespacemata_1_1nft.html#a97aecfb9b258182c8667d88fe93f9d4f">Level</a> event_level, Predicate keep) const</td></tr>
+<tr class="memitem:adff3c2c89f95e53152718cff1df6ed5f" id="r_adff3c2c89f95e53152718cff1df6ed5f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#adff3c2c89f95e53152718cff1df6ed5f">group_many_letter_moves</a> ()</td></tr>
+<tr class="memdesc:adff3c2c89f95e53152718cff1df6ed5f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sorts the many letter moves by label and target, without duplicates, through a bitmap row per label when dense.  <br /></td></tr>
+<tr class="memitem:af5dc5103547fba87ab1c218c97dfb51b" id="r_af5dc5103547fba87ab1c218c97dfb51b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af5dc5103547fba87ab1c218c97dfb51b">deduplicate_many_wildcard_targets</a> ()</td></tr>
+<tr class="memdesc:af5dc5103547fba87ab1c218c97dfb51b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sorts the many wildcard targets without duplicates, through a bitmap when they are dense.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pri-attribs" class="groupheader"><a id="pri-attribs" name="pri-attribs"></a>
 Private Attributes</h2></td></tr>
@@ -167,13 +171,19 @@ Private Attributes</h2></td></tr>
 <tr class="memdesc:a0ec42104ba433053045a6c7adf5f69fa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Scratch buffers of <a class="el" href="#a8eb51d5a6eae2d5b1389e870dc88e8c9" title="The subsets one level after places on level: over every symbol of the symbols, and,...">successors()</a>.  <br /></td></tr>
 <tr class="memitem:a8705660779cdc752ac5025f889df1c34" id="r_a8705660779cdc752ac5025f889df1c34"><td class="memItemLeft">std::vector&lt; <a class="el" href="namespacemata_1_1nft.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8705660779cdc752ac5025f889df1c34">wildcard_targets_</a> {}</td></tr>
 <tr class="memitem:a0400a899109e3504fd7a87110b0884d2" id="r_a0400a899109e3504fd7a87110b0884d2"><td class="memItemLeft">std::vector&lt; <a class="el" href="namespacemata_1_1nft.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0400a899109e3504fd7a87110b0884d2">targets_</a> {}</td></tr>
+<tr class="memitem:a6b38126487fc706c99894161429c3622" id="r_a6b38126487fc706c99894161429c3622"><td class="memItemLeft">std::vector&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6b38126487fc706c99894161429c3622">letters_</a> {}</td></tr>
+<tr class="memdesc:a6b38126487fc706c99894161429c3622"><td class="mdescLeft">&#160;</td><td class="mdescRight">The labels of the moves but the wildcard, sorted, once many letter moves are grouped; the bitmap row of each label in use plus one, zero between the calls; the labels in use.  <br /></td></tr>
+<tr class="memitem:a3dc745ab724da1f06b22e1bf809c7110" id="r_a3dc745ab724da1f06b22e1bf809c7110"><td class="memItemLeft">std::vector&lt; uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3dc745ab724da1f06b22e1bf809c7110">letter_rows_</a> {}</td></tr>
+<tr class="memitem:a6881e3598c1c1d0398186470fdcf7e54" id="r_a6881e3598c1c1d0398186470fdcf7e54"><td class="memItemLeft">std::vector&lt; uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6881e3598c1c1d0398186470fdcf7e54">used_letters_</a> {}</td></tr>
+<tr class="memitem:a6824093fa78b20ae4b1fd739f858ec0c" id="r_a6824093fa78b20ae4b1fd739f858ec0c"><td class="memItemLeft">std::vector&lt; uint64_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6824093fa78b20ae4b1fd739f858ec0c">bits_</a> {}</td></tr>
+<tr class="memdesc:a6824093fa78b20ae4b1fd739f858ec0c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bitmaps over a window of places, zero between the calls.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The subsets of states of a transducer as the subset construction over its unwinding <code>Nft::unwind_jumps(symbols, JumpMode::RepeatSymbol)</code> sees them, without building the unwound copy. </p>
 <p>A place is an original state or a cursor {target d, label}: the position inside every jump over the label into d. All places of a subset lie on one level, which the caller keeps next to the subset, so a cursor stands for the fresh state the unwinding creates on that level of each such jump: a jump over k levels costs one cursor, not k - 1 states, and jumps sharing the target and the label share it. Reading one level, an original state takes its transitions (one over a single level to its target, a jump to its cursor), and a cursor goes on to its target once it reaches the level of the target, and stays itself before. The label DONT_CARE is the wildcard reading every symbol of <code class="param">symbols</code>, as the unwinding spells it out (unless <code class="param">symbols</code> is {DONT_CARE}, where it is a letter); any other label is a letter read only by itself, also outside <code class="param">symbols</code>.</p>
 <p>The jump lengths tell where a subset can change: up to the nearest target level of its cursors (its next event), a subset of cursors only can read nothing but the labels of its cursors, and each word keeps exactly the cursors reading every letter of it, so <a class="el" href="#ac41e478be1c21d162f731c560cac96d5" title="The places the cursors places reach on their next event event_level by reading letter on every level.">follow()</a> and <a class="el" href="#a98bf50de8664d04cdf91858481ea3b84" title="The places the cursors places reach on their next event event_level by reading a word that does not r...">follow_wildcards()</a> move it to its next event in one step. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00032">32</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00033">33</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="ab12a05df030a3cd967d2e1d7edda6051" name="ab12a05df030a3cd967d2e1d7edda6051"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab12a05df030a3cd967d2e1d7edda6051">&#9670;&#160;</a></span>Cursor</h2>
@@ -197,7 +207,7 @@ Private Attributes</h2></td></tr>
 
 <p>A cursor: the target of its jumps and their label. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00086">86</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00087">87</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -223,7 +233,7 @@ Private Attributes</h2></td></tr>
 
 <p>A move of an original state: it reads <code>label</code> and goes to the place <code>target</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00084">84</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00085">85</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -241,7 +251,7 @@ Private Attributes</h2></td></tr>
 
 <p>The successors of a subset by letter, in the order of letters; empty for a symbol no place reads. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00035">35</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00036">36</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -298,6 +308,33 @@ Private Attributes</h2></td></tr>
 
 <p>Whether the subsets read <code class="param">nft</code> exactly as the subset construction over its unwinding does, and the unwinding has something to spell out. </p>
 <p>They read it so when every level is in range (the unwinding throws otherwise), every initial state is on level 0, and every transition goes to a later level or to the end of the round (level 0). Without a jump or a DONT_CARE to spell out, the unwound copy is the transducer itself, which <a class="el" href="namespacemata_1_1nft.html#a9e615e9ae20728e7b6704fe5752e9f1a" title="Determinize automaton.">determinize()</a> handles faster, so they are not used then. <code class="param">symbols</code> are letters (<a class="el" href="namespacemata_1_1nft_1_1internal.html#a3c3938a2ded7be6e479ba2fd9b205531" title="The letters of symbols: a DONT_CARE next to other symbols stands for any of them and is no letter of ...">internal::letters_of()</a>): a DONT_CARE among them is the only one. </p>
+
+</div>
+</div>
+<a id="af5dc5103547fba87ab1c218c97dfb51b" name="af5dc5103547fba87ab1c218c97dfb51b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af5dc5103547fba87ab1c218c97dfb51b">&#9670;&#160;</a></span>deduplicate_many_wildcard_targets()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void deduplicate_many_wildcard_targets </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sorts the many wildcard targets without duplicates, through a bitmap when they are dense. </p>
 
 </div>
 </div>
@@ -388,6 +425,33 @@ template&lt;typename Predicate&gt; </div>
 
 </div>
 </div>
+<a id="adff3c2c89f95e53152718cff1df6ed5f" name="adff3c2c89f95e53152718cff1df6ed5f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adff3c2c89f95e53152718cff1df6ed5f">&#9670;&#160;</a></span>group_many_letter_moves()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void group_many_letter_moves </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sorts the many letter moves by label and target, without duplicates, through a bitmap row per label when dense. </p>
+
+</div>
+</div>
 <a id="ae533b736a119d6221d092922f2dfaa62" name="ae533b736a119d6221d092922f2dfaa62"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae533b736a119d6221d092922f2dfaa62">&#9670;&#160;</a></span>has_final()</h2>
 
@@ -430,7 +494,7 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00088">88</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00089">89</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -457,9 +521,9 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00089">89</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00090">90</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="jump-subsets_8hh_source.html#l00101">wildcard_</a>.</p>
+<p class="reference">References <a class="el" href="jump-subsets_8hh_source.html#l00106">wildcard_</a>.</p>
 
 </div>
 </div>
@@ -511,7 +575,7 @@ template&lt;typename Predicate&gt; </div>
 
 <p>The level an original <code class="param">state</code> is reached on, the number of levels for the end of the round. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00094">94</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00095">95</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -542,7 +606,7 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00090">90</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00091">91</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -603,6 +667,32 @@ template&lt;typename Predicate&gt; </div>
 </div>
 </div>
 <a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<a id="a6824093fa78b20ae4b1fd739f858ec0c" name="a6824093fa78b20ae4b1fd739f858ec0c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6824093fa78b20ae4b1fd739f858ec0c">&#9670;&#160;</a></span>bits_</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;uint64_t&gt; bits_ {}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Bitmaps over a window of places, zero between the calls. </p>
+
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00125">125</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+
+</div>
+</div>
 <a id="af3e669e63a8007716667fe52f367b1b1" name="af3e669e63a8007716667fe52f367b1b1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af3e669e63a8007716667fe52f367b1b1">&#9670;&#160;</a></span>cursors_</h2>
 
@@ -625,7 +715,7 @@ template&lt;typename Predicate&gt; </div>
 
 <p>The cursor numbered num_of_original_states_ + i is cursors_[i]. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00109">109</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00114">114</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -651,7 +741,57 @@ template&lt;typename Predicate&gt; </div>
 
 <p>Scratch buffers of <a class="el" href="#a8eb51d5a6eae2d5b1389e870dc88e8c9" title="The subsets one level after places on level: over every symbol of the symbols, and,...">successors()</a>. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00111">111</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00116">116</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+
+</div>
+</div>
+<a id="a3dc745ab724da1f06b22e1bf809c7110" name="a3dc745ab724da1f06b22e1bf809c7110"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3dc745ab724da1f06b22e1bf809c7110">&#9670;&#160;</a></span>letter_rows_</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;uint32_t&gt; letter_rows_ {}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00122">122</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+
+</div>
+</div>
+<a id="a6b38126487fc706c99894161429c3622" name="a6b38126487fc706c99894161429c3622"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6b38126487fc706c99894161429c3622">&#9670;&#160;</a></span>letters_</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a>&gt; letters_ {}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The labels of the moves but the wildcard, sorted, once many letter moves are grouped; the bitmap row of each label in use plus one, zero between the calls; the labels in use. </p>
+
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00121">121</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -677,7 +817,7 @@ template&lt;typename Predicate&gt; </div>
 
 <p>The level of each original state; the level vector may be shorter than the states, see <code>validate_nft_levels</code>. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00104">104</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00109">109</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -703,7 +843,7 @@ template&lt;typename Predicate&gt; </div>
 
 <p>The moves of original state q are moves_[move_offsets_[q], move_offsets_[q + 1]). </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00106">106</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00111">111</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -727,7 +867,7 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00107">107</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00112">112</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -751,7 +891,7 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00097">97</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00102">102</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -775,7 +915,7 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00099">99</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00104">104</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -799,7 +939,7 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00102">102</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00107">107</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -823,7 +963,7 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00098">98</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00103">103</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -847,7 +987,31 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00113">113</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00118">118</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+
+</div>
+</div>
+<a id="a6881e3598c1c1d0398186470fdcf7e54" name="a6881e3598c1c1d0398186470fdcf7e54"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6881e3598c1c1d0398186470fdcf7e54">&#9670;&#160;</a></span>used_letters_</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;uint32_t&gt; used_letters_ {}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel private">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00123">123</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>
@@ -873,9 +1037,9 @@ template&lt;typename Predicate&gt; </div>
 
 <p>DONT_CARE reads every symbol, unless it is the only one. </p>
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00101">101</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00106">106</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="jump-subsets_8hh_source.html#l00089">is_wildcard()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="jump-subsets_8hh_source.html#l00090">is_wildcard()</a>.</p>
 
 </div>
 </div>
@@ -899,7 +1063,7 @@ template&lt;typename Predicate&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00112">112</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="jump-subsets_8hh_source.html#l00117">117</a> of file <a class="el" href="jump-subsets_8hh_source.html">jump-subsets.hh</a>.</p>
 
 </div>
 </div>

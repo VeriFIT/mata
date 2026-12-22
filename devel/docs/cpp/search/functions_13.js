@@ -1,7 +1,7 @@
 var searchData=
 [
   ['ta_0',['Ta',['../classmata_1_1ta_1_1Ta.html#a4f3336d22cfc09239ab325576f75d782',1,'mata::ta::Ta::Ta(RankedAlphabet alphabet={})'],['../classmata_1_1ta_1_1Ta.html#aaf3670bfb1036153e975fc3f2c806f54',1,'mata::ta::Ta::Ta(size_t num_of_states, RankedAlphabet alphabet={})'],['../classmata_1_1ta_1_1Ta.html#ad85ce7bb960ddd11608d28ee544ef86b',1,'mata::ta::Ta::Ta(Delta delta, StateSet final={}, size_t num_of_states=0)']]],
-  ['take_1',['take',['../classmata_1_1parser_1_1MataWriter.html#ac9e612c2c917d072d9f7b0730e899f25',1,'mata::parser::MataWriter']]],
+  ['take_1',['take',['../classmata_1_1parser_1_1MataWriter.html#ac9e612c2c917d072d9f7b0730e899f25',1,'mata::parser::MataWriter::take()'],['../classmata_1_1ta_1_1internal_1_1AdaptiveTargetSet.html#a8d6a4c22937c9b82c8f90c5edf502af1',1,'mata::ta::internal::AdaptiveTargetSet::take()']]],
   ['target_5fspan_2',['target_span',['../classmata_1_1posts_1_1internal_1_1PostEntryCore.html#a6c606aac842c7b9c597d4dacd61c0725',1,'mata::posts::internal::PostEntryCore']]],
   ['tarjan_5fscc_5fdiscover_3',['tarjan_scc_discover',['../classmata_1_1AutomatonBase.html#a0a941784e0c545323fea23a4226ee4ef',1,'mata::AutomatonBase::tarjan_scc_discover()'],['../namespacemata_1_1internal.html#a0db22dfb3992b85e723cbc0af05053de',1,'mata::internal::tarjan_scc_discover()']]],
   ['tarjannodedata_4',['TarjanNodeData',['../structmata_1_1internal_1_1TarjanNodeData.html#aae49e6bbc2350a76ef58668ae461ef77',1,'mata::internal::TarjanNodeData::TarjanNodeData()=default'],['../structmata_1_1internal_1_1TarjanNodeData.html#a8c9d4d5578050baf863b95443989238c',1,'mata::internal::TarjanNodeData::TarjanNodeData(const State state, const Delta &amp;delta, const std::size_t index)']]],
