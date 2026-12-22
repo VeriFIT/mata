@@ -2718,11 +2718,15 @@ Nft compose_fast_checked(
 	check_sync_level_in_range(caller, "lhs", lhs, lhs_sync_level);
 	check_sync_level_in_range(caller, "rhs", rhs, rhs_sync_level);
 	check_result_num_of_levels(caller, lhs, rhs, 1, project_out_sync_levels);
-	const bool normalize_generated{normalization == CompositionNormalization::GeneratedOnly};
-	// Operands that read as they are race both directions only when the caller asks for the trimmed result: on most
-	//  compositions the forward one is the cheaper, and the turns of the reverted one are wasted there.
+	const bool small_full{
+		normalization == CompositionNormalization::Full && lhs.num_of_states() <= 8 && rhs.num_of_states() <= 8
+	};
+	const bool normalize_generated{normalization == CompositionNormalization::GeneratedOnly || small_full};
+	// Trimmed and fully reduced results race both directions: on most compositions the forward one is the cheaper,
+	//  and the turns of the reverted one are wasted there.
 	const auto compose_plain = [&]() {
-		if (normalization == CompositionNormalization::Trim) {
+		if (normalization == CompositionNormalization::Trim ||
+			(normalization == CompositionNormalization::Full && !small_full)) {
 			return compose_fast_trimmed(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels);
 		}
 		return compose_fast_at_once(
