@@ -314,7 +314,7 @@ TEST_CASE("Mata::nft::compose_chain gives the same relation under every minimiza
 			chain.push_back(random_operand(rng, 1 + draw(rng, 3)));
 		}
 		CAPTURE(seed);
-		const Nft plain{compose_chain(chain)};
+		const Nft plain{compose_chain(chain, ChainMinimization::None)};
 		for (const ChainMinimization minimization : {ChainMinimization::Auto, ChainMinimization::Always}) {
 			CAPTURE(static_cast<int>(minimization));
 			const Nft composed{compose_chain(chain, minimization)};
@@ -329,6 +329,39 @@ TEST_CASE("Mata::nft::compose_chain gives the same relation under every minimiza
 			}
 		}
 	}
+}
+
+TEST_CASE("Mata::nft::compose_chain minimizes operands whose product outgrows them") {
+	// Copies of the identity on {a, b}* composed with the identity on the words of length divisible by n: the copies
+	//  multiply the product, which then outgrows the operands, so automatic minimization has to step in.
+	constexpr size_t n{20};
+	Nft copies{Nft::with_levels(2)};
+	Nft counter{Nft::with_levels(2, 1, {0}, {0})};
+	std::vector<State> steps{0};
+	while (steps.size() < n) { steps.push_back(counter.add_state_with_level(0)); }
+	for (size_t index{0}; index < n; ++index) {
+		const State copy{copies.add_state_with_level(0)};
+		copies.initial.insert(copy);
+		copies.final.insert(copy);
+		for (const mata::Symbol symbol : std::initializer_list<mata::Symbol>{'a', 'b'}) {
+			copies.insert_word(copy, {symbol, symbol}, copy);
+			counter.insert_word(steps[index], {symbol, symbol}, steps[(index + 1) % n]);
+		}
+	}
+	const std::array chain{copies, counter};
+	const Nft composed{compose_chain(chain, ChainMinimization::Auto)};
+	// The relation alone cannot tell whether Auto minimized: without it the result keeps a counter per copy.
+	const Nft unminimized{compose_chain(chain, ChainMinimization::None)};
+	CHECK(composed.num_of_states() < unminimized.num_of_states());
+	CHECK(composed.is_in_lang_by_levels({{}, {}}));
+	const Word word(n, 'a');
+	CHECK(composed.is_in_lang_by_levels({word, word}));
+	Word mixed(2 * n, 'b');
+	mixed[n] = 'a';
+	CHECK(composed.is_in_lang_by_levels({mixed, mixed}));
+	CHECK_FALSE(composed.is_in_lang_by_levels({Word(n - 1, 'a'), Word(n - 1, 'a')}));
+	CHECK_FALSE(composed.is_in_lang_by_levels({Word(n + 1, 'b'), Word(n + 1, 'b')}));
+	CHECK_FALSE(composed.is_in_lang_by_levels({word, mixed}));
 }
 
 TEST_CASE("Mata::nft::is_compose_chain_lang_empty agrees with composition on random chains") {
