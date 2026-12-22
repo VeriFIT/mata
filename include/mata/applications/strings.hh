@@ -511,6 +511,9 @@ std::vector<Noodle> noodlify_for_equation(
  * @param[in] params Additional parameters for the noodlification:
  *     - "reduce": "false", "forward", "backward", "bidirectional"; Execute forward, backward or bidirectional
  * simulation minimization before noodlification.
+ *     - "order_delimiters": "true" keeps one order of the delimiters of the two sides met at one position
+ *       (order_adjacent_markers()) before the minimization, which leaves fewer noodles with the same solutions.
+ *     - "merge_noodles": "true" merges the noodles that differ in one segment only (merge_noodles()).
  * @return A list of all (non-empty) noodles together with the positions reached from the beginning of left/right side.
  * @note Modifies the automata of both sides: their initial and final states are unified in place (unify_initial(),
  *  unify_final()), each automaton once even if it occurs several times.
@@ -521,6 +524,17 @@ std::vector<NoodleWithEpsilonsCounter> noodlify_for_equation(
 	bool include_empty = false,
 	const ParameterMap& params = {{"reduce", "false"}}
 );
+
+/**
+ * @brief Merge the noodles with equal counters that share every segment but one into one noodle whose segment there is
+ *  the union of theirs.
+ *
+ * The merged noodles admit the same tuples of segment words, so the noodles keep the solutions of the equation.
+ *  Segments are compared as objects (automaton and initial state), which noodlification shares between noodles, so
+ *  no languages are compared: noodles with equal but separately built segments stay apart.
+ * @return The merged noodles, grouped by their counters in the order of their first noodles.
+ */
+std::vector<NoodleWithEpsilonsCounter> merge_noodles(std::vector<NoodleWithEpsilonsCounter> noodles);
 
 struct TransducerNoodleElement {
 	std::shared_ptr<Nft> transducer;
@@ -627,7 +641,8 @@ std::generator<Noodle> noodlify_lazy(SegNfa aut, Symbol epsilon, bool include_em
  * @brief Emit the noodles of noodlify_for_equation() for both sides given as sequences of automata one at a time.
  *
  * The product of the sides is computed (and the automata of the sides unified) in the call, the noodles when they
- *  are taken from the generator; see noodlify_mult_eps_lazy().
+ *  are taken from the generator; see noodlify_mult_eps_lazy(). Of the parameters, "order_delimiters" applies here too,
+ *  "merge_noodles", which needs all noodles, does not.
  */
 std::generator<NoodleWithEpsilonsCounter> noodlify_for_equation_lazy(
 	const std::vector<std::shared_ptr<Nfa>>& lhs_automata,
@@ -1066,6 +1081,9 @@ using Noodle = std::vector<NoodleSegment>;
 using SegmentWithEpsilonsCounter = std::pair<NoodleSegment, seg_nfa::VisitedEpsilonsCounterVector>;
 using NoodleWithEpsilonsCounter = std::vector<SegmentWithEpsilonsCounter>;
 
+/// @c seg_nfa::merge_noodles() for noodles over interval automata.
+std::vector<NoodleWithEpsilonsCounter> merge_noodles(std::vector<NoodleWithEpsilonsCounter> noodles);
+
 /**
  * @brief @c seg_nfa::noodlify_for_equation() for a sequence of left side automata and one right side automaton.
  * @note Modifies @p lhs_automata: their initial and final states are unified in place.
@@ -1078,7 +1096,7 @@ std::vector<Noodle> noodlify_for_equation(
 );
 
 /**
- * @brief @c seg_nfa::noodlify_for_equation() for both sides given as sequences of automata.
+ * @brief @c seg_nfa::noodlify_for_equation() for both sides given as sequences of automata, with the same parameters.
  * @note Modifies the automata of both sides: their initial and final states are unified in place, each automaton
  *  once even if it occurs several times.
  */

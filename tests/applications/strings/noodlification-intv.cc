@@ -318,6 +318,30 @@ TEST_CASE("seg_nfaintv::noodlify_for_equation() equals seg_nfa on random automat
 	CHECK(num_of_nonempty > 100);
 }
 
+TEST_CASE("seg_nfaintv::noodlify_for_equation() equals seg_nfa with ordered delimiters and merged noodles") {
+	size_t num_of_noodles{0};
+	for (const char* const order : {"false", "true"}) {
+		for (const char* const merge : {"false", "true"}) {
+			std::mt19937 rng{3'301U};
+			for (size_t round{0}; round < 25; ++round) {
+				std::vector<std::shared_ptr<NfaIntv>> lhs{};
+				for (size_t i{0}, count{1 + rng() % 3}; i < count; ++i) {
+					lhs.push_back(std::make_shared<NfaIntv>(random_nfa(rng, 1 + rng() % 4, Symbol{7})));
+				}
+				std::vector<std::shared_ptr<NfaIntv>> rhs{};
+				for (size_t i{0}, count{1 + rng() % 3}; i < count; ++i) {
+					rhs.push_back(std::make_shared<NfaIntv>(random_nfa(rng, 1 + rng() % 4, Symbol{7})));
+				}
+				num_of_noodles += check_equation(
+					lhs, rhs, false, {{"reduce", "forward"}, {"order_delimiters", order}, {"merge_noodles", merge}}
+				);
+			}
+		}
+	}
+	// The comparison is not vacuous.
+	CHECK(num_of_noodles > 100);
+}
+
 TEST_CASE("seg_nfaintv::noodlify_for_equation() equals seg_nfa on character classes") {
 	NfaIntv letters{sigma_star({'a', 'z'})};
 	NfaIntv digits{2};
