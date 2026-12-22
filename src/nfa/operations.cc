@@ -1170,49 +1170,57 @@ std::optional<State> mata::nfa::Nfa::read_word_det(const Run& run) const {
 	return current_post;
 }
 
-// TODO: this is not efficient
+namespace {
+/// Membership of @p word from @p current_post by the subset walk. Outlined, so that the scalar walk of
+///  @c is_word_in_lang() does not pay for the workspace in its frame.
+[[gnu::noinline]] bool is_word_in_lang_from(
+	const Nfa& aut,
+	StateSet current_post,
+	const std::span<const Symbol> word,
+	const bool use_epsilon,
+	const bool match_prefix
+) {
+	PostWorkspace workspace{};
+	// Compute epsilon closure from the initial states.
+	if (use_epsilon) { current_post = aut.post(current_post, EPSILON, EpsilonClosureOpt::Before, workspace); }
+	const EpsilonClosureOpt epsilon_closure_opt{use_epsilon ? EpsilonClosureOpt::After : EpsilonClosureOpt::None};
+	for (const Symbol symbol : word) {
+		if (match_prefix && aut.final.intersects_with(current_post)) { return true; }
+		StateSet next_post{aut.post(current_post, symbol, epsilon_closure_opt, workspace)};
+		if (next_post.empty()) { return false; }
+		// The step adopted the workspace buffer; hand it the previous set's buffer instead of allocating anew.
+		workspace.gathered = std::move(current_post.to_vector_mut());
+		current_post = std::move(next_post);
+	}
+	return aut.final.intersects_with(current_post);
+}
+
+/// Membership of @p word, from the scalar walk while it is unique.
+bool is_word_in_lang(
+	const Nfa& aut, const std::span<const Symbol> word, const bool use_epsilon, const bool match_prefix
+) {
+	if (use_epsilon || aut.initial.size() != 1) {
+		return is_word_in_lang_from(aut, StateSet{aut.initial}, word, use_epsilon, match_prefix);
+	}
+	// Scalar walk: while every visited symbol post has at most one target, the run is unique. On the first
+	//  nondeterministic post, the subset walk continues from the state reached, keeping the answer exact.
+	State state{*aut.initial.begin()};
+	for (size_t prefix_len{0}; prefix_len < word.size(); ++prefix_len) {
+		if (match_prefix && aut.final.contains(state)) { return true; }
+		// Through the inline post lookup; the delta's own wrapper is an out-of-line explicit instantiation.
+		const SmallStateSet& successors{aut.delta.state_post(state).get_successors(word[prefix_len])};
+		if (successors.empty()) { return false; }
+		if (successors.size() > 1) {
+			return is_word_in_lang_from(aut, StateSet{state}, word.subspan(prefix_len), false, match_prefix);
+		}
+		state = successors.front();
+	}
+	return aut.final.contains(state);
+}
+} // namespace
+
 bool Nfa::is_in_lang(const Run& run, const bool use_epsilon, const bool match_prefix) const {
-	if (!use_epsilon && !match_prefix && initial.size() == 1) {
-		// Scalar walk: while every visited symbol post has at most one target, the run is unique. On the first
-		//  nondeterministic post, the subset walk continues from the state reached, keeping the answer exact.
-		State state{*initial.begin()};
-		size_t prefix_len{0};
-		const size_t word_len{run.word.size()};
-		for (; prefix_len < word_len; ++prefix_len) {
-			const SmallStateSet& successors{delta.get_successors(state, run.word[prefix_len])};
-			if (successors.empty()) { return false; }
-			if (successors.size() > 1) { break; }
-			state = successors.front();
-		}
-		if (prefix_len == word_len) { return final.contains(state); }
-		StateSet current_post{state};
-		PostWorkspace workspace{};
-		for (; prefix_len < word_len; ++prefix_len) {
-			current_post = post(current_post, run.word[prefix_len], EpsilonClosureOpt::None, workspace);
-			if (current_post.empty()) { return false; }
-		}
-		return final.intersects_with(current_post);
-	}
-	if (match_prefix) {
-		StateSet current_post(this->initial);
-		PostWorkspace workspace{};
-
-		if (use_epsilon) {
-			// Compute epsilon closure from the initial states.
-			current_post = this->post(current_post, EPSILON, EpsilonClosureOpt::Before, workspace);
-		}
-
-		const EpsilonClosureOpt epsilon_closure_opt = use_epsilon ? EpsilonClosureOpt::After : EpsilonClosureOpt::None;
-		for (const Symbol sym : run.word) {
-			if (this->final.intersects_with(current_post)) { return true; }
-			current_post = this->post(current_post, sym, epsilon_closure_opt, workspace);
-			if (current_post.empty()) { return false; }
-		}
-
-		return this->final.intersects_with(current_post);
-	}
-
-	return this->final.intersects_with(read_word(run, use_epsilon));
+	return is_word_in_lang(*this, run.word, use_epsilon, match_prefix);
 }
 
 Nfa mata::nfa::algorithms::minimize_brzozowski(const Nfa& aut) {

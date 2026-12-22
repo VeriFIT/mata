@@ -684,6 +684,38 @@ TEST_CASE("mata::nfa differential: shortest words agree with the reference accep
 	for (unsigned seed{0}; seed < 200; ++seed) { check_shortest_words(seed); }
 }
 
+TEST_CASE("mata::nfa differential: membership agrees with the reference acceptor in every mode", "[differential]") {
+	// No word contains this symbol, so the reference reads epsilon moves as dead ordinary moves when they are off.
+	constexpr Symbol no_epsilon{100};
+	for (unsigned seed{0}; seed < 300; ++seed) {
+		std::mt19937 rng{seed};
+		const size_t num_of_states{2 + seed % 6};
+		const size_t num_of_symbols{1 + seed % 3};
+		Nfa nfa{random_nfa(
+			rng, num_of_states, num_of_symbols, alphabet_of(num_of_symbols),
+			seed % 2 == 0 ? std::optional<Symbol>{EPSILON} : std::nullopt
+		)};
+		// Several initial states take the subset walk from the start.
+		if (seed % 3 == 0) { nfa.initial.insert(static_cast<mata::nfa::State>(draw(rng, num_of_states))); }
+		INFO(describe(seed, nfa));
+		for (const Word& word : all_words(num_of_symbols, MAX_WORD_LENGTH)) {
+			INFO("word length " << word.size());
+			for (const bool use_epsilon : {false, true}) {
+				const Symbol epsilon{use_epsilon ? EPSILON : no_epsilon};
+				bool prefix_accepted{false};
+				for (size_t length{0}; length <= word.size() && !prefix_accepted; ++length) {
+					const auto prefix_end{word.begin() + static_cast<std::ptrdiff_t>(length)};
+					prefix_accepted = reference_accepts(nfa, Word{word.begin(), prefix_end}, epsilon);
+				}
+				CHECK(nfa.is_in_lang(word, use_epsilon) == reference_accepts(nfa, word, epsilon));
+				CHECK(nfa.is_in_lang(word, use_epsilon, true) == prefix_accepted);
+				CHECK(nfa.is_in_lang(Run{.word = word, .path = {}}, use_epsilon, true) == prefix_accepted);
+				CHECK(nfa.is_in_lang_prefix(word, use_epsilon) == prefix_accepted);
+			}
+		}
+	}
+}
+
 TEST_CASE("mata::nfa differential: epsilon removal keeps the language", "[differential]") {
 	for (unsigned seed{0}; seed < 150; ++seed) {
 		check_epsilon_removal(seed, 2 + seed % 5, 1 + seed % 2, MAX_WORD_LENGTH, EPSILON);
