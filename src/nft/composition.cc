@@ -1182,7 +1182,7 @@ class GeneratedStatesNormalizer {
 /// The generic part of @c CompositionNormalization::Full, run after composition.
 void normalize_fully(Nft& result) {
 	std::shared_ptr<AlphabetLevels> alphabets{result.alphabets};
-	result = reduce(result, nullptr, {{"algorithm", "bisimulation"}});
+	result = reduce(result, nullptr, {{"algorithm", "bisimulation-once"}});
 	result.alphabets = std::move(alphabets);
 }
 } // namespace

@@ -2230,6 +2230,7 @@ Nft determinize(const Nft& nft, SubsetMap* subset_map = nullptr);
  *     another target of the same symbol simulates.
  *   - "bisimulation": quotients by the coarsest forward and backward bisimulations, alternated until neither merges
  *     states. Usually much faster than "simulation"; it keeps every transition of the merged states.
+ *   - "bisimulation-once": only the first forward and backward quotient of "bisimulation".
  * @return Reduced automaton.
  */
 Nft reduce(
