@@ -1,4 +1,5 @@
-//! Query limits stop inside one post, a leaf simulation and a minimization, and report the statistics so far.
+//! Query limits stop inside one post, a leaf simulation, a minimization and the walk of a pad closure, and report the
+//! statistics so far.
 
 use std::time::{Duration, Instant};
 
@@ -74,7 +75,8 @@ impl Automaton for Doubling {
 	}
 }
 
-/// Starts `starts..2 * starts`, each reading its own bits down to the final state 1, so no start is below another.
+/// Starts `starts..2 * starts`, each final and reading its own bits down to the final state 1, so no start is below
+/// another.
 struct Bits {
 	starts: u32,
 }
@@ -91,7 +93,7 @@ impl Automaton for Bits {
 	}
 
 	fn is_final(&self, state: u32) -> bool {
-		state == 1
+		state == 1 || state >= self.starts
 	}
 
 	fn for_each_move(&self, state: u32, mut visit: impl FnMut(&[Symbol], u32)) {
@@ -373,6 +375,55 @@ fn a_time_limit_stops_the_scan_for_an_accepting_start() -> Result<(), Error> {
 	);
 	let witness = formula.check(leaf, &Options::new())?.witness;
 	assert!(witness.is_some_and(|witness| witness.is_empty()));
+
+	Ok(())
+}
+
+/// States `0..=length`, where `i` moves to `i + 1` on 0 up to `length - 1`, which moves to the final state `length`
+/// on 1, so that padding with 0 walks the whole chain without reaching it.
+struct Chain {
+	length: u32,
+}
+
+impl Automaton for Chain {
+	type State = u32;
+
+	fn arity(&self) -> usize {
+		1
+	}
+
+	fn initial_states(&self) -> impl IntoIterator<Item = u32> {
+		[0]
+	}
+
+	fn is_final(&self, state: u32) -> bool {
+		state == self.length
+	}
+
+	fn for_each_move(&self, state: u32, mut visit: impl FnMut(&[Symbol], u32)) {
+		if state + 1 < self.length {
+			visit(&[Symbol::new(0)], state + 1);
+		} else if state + 1 == self.length {
+			visit(&[Symbol::new(1)], self.length);
+		}
+	}
+}
+
+#[test]
+fn a_time_limit_stops_the_walk_of_a_pad_closure() -> Result<(), Error> {
+	let mut formula = Formula::new();
+	let leaf = formula.leaf(&Chain { length: 1 << 17 })?;
+	let closed = formula.pad_closure(leaf, Pad::Step([Symbol::new(0)].into()))?;
+	let complement = formula.complement(closed)?;
+
+	// Its one initial macrostate accepts, but whether the start's accepts walks the whole chain first.
+	let stopped = formula.check(complement, &Options::new().time_limit(Duration::ZERO));
+	assert!(
+		matches!(stopped, Err(Error::TimeLimit { .. })),
+		"{stopped:?}"
+	);
+
+	assert!(!formula.check(complement, &Options::new())?.is_empty());
 
 	Ok(())
 }

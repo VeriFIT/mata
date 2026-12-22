@@ -79,6 +79,10 @@ impl Engine<'_> {
 			let mut moves = post.moves();
 
 			while let Some((tuple, target)) = moves.next_move() {
+				// A long walk runs inside one post or initial macrostate, past any limit checked around it.
+				self.budget.step(0);
+				self.stopped()?;
+
 				if !reads(tuple, &step) {
 					continue;
 				}
