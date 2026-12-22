@@ -1,7 +1,5 @@
 var NAVTREEINDEX11 =
 {
-"classmata_1_1nft_1_1Nft.html#a564adac35c63934ce9ddaa01ca0099ff":[14,0,0,5,2,98],
-"classmata_1_1nft_1_1Nft.html#a5696db3d586776c52c2219132e80ff46":[12,0,0,5,5,114],
 "classmata_1_1nft_1_1Nft.html#a5696db3d586776c52c2219132e80ff46":[14,0,0,5,2,114],
 "classmata_1_1nft_1_1Nft.html#a57fccf876a85bb13166d35575872d4f5":[12,0,0,5,5,81],
 "classmata_1_1nft_1_1Nft.html#a57fccf876a85bb13166d35575872d4f5":[14,0,0,5,2,81],
@@ -249,5 +247,7 @@ var NAVTREEINDEX11 =
 "classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a5e823b08ea82cb3b22c81f96c132b18b":[14,0,0,5,1,0,1],
 "classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a657ff862fa282cdfb761f053a13e589d":[12,0,0,5,4,0,24],
 "classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a657ff862fa282cdfb761f053a13e589d":[14,0,0,5,1,0,24],
-"classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a6824093fa78b20ae4b1fd739f858ec0c":[12,0,0,5,4,0,18]
+"classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a6824093fa78b20ae4b1fd739f858ec0c":[12,0,0,5,4,0,18],
+"classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a6824093fa78b20ae4b1fd739f858ec0c":[14,0,0,5,1,0,18],
+"classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a6881e3598c1c1d0398186470fdcf7e54":[12,0,0,5,4,0,31]
 };

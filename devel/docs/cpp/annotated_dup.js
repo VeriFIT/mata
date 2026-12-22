@@ -156,9 +156,6 @@ var annotated_dup =
       ] ],
       [ "utils", "namespacemata_1_1utils.html", [
         [ "detail", "namespacemata_1_1utils_1_1detail.html", [
-          [ "BitmapWindow", "structmata_1_1utils_1_1detail_1_1BitmapWindow.html", "structmata_1_1utils_1_1detail_1_1BitmapWindow" ],
-          [ "BitSpan", "classmata_1_1utils_1_1detail_1_1BitSpan.html", "classmata_1_1utils_1_1detail_1_1BitSpan" ],
-          [ "PairGrid", "classmata_1_1utils_1_1detail_1_1PairGrid.html", "classmata_1_1utils_1_1detail_1_1PairGrid" ],
           [ "FlatTable", "classmata_1_1utils_1_1detail_1_1FlatTable.html", "classmata_1_1utils_1_1detail_1_1FlatTable" ]
         ] ],
         [ "DeltaAllocator", "structmata_1_1utils_1_1DeltaAllocator.html", "structmata_1_1utils_1_1DeltaAllocator" ],

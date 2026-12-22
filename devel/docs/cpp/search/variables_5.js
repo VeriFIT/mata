@@ -8,9 +8,8 @@ var searchData=
   ['final_5fformula_5',['final_formula',['../classmata_1_1IntermediateAut.html#ac9124c62a2e7d69e96223ed7a7ace39d',1,'mata::IntermediateAut']]],
   ['first_5fdim_5finverted_5f_6',['first_dim_inverted_',['../classmata_1_1utils_1_1TwoDimensionalMap.html#a3efc27b628ea299e7cf8bf463d98fcfb',1,'mata::utils::TwoDimensionalMap']]],
   ['first_5fdim_5fsize_5f_7',['first_dim_size_',['../classmata_1_1utils_1_1TwoDimensionalMap.html#aae5dadee6d7708e568ec0900db064524',1,'mata::utils::TwoDimensionalMap']]],
-  ['first_5fword_8',['first_word',['../structmata_1_1utils_1_1detail_1_1BitmapWindow.html#ad990b36e2f64aea232d6106876a1b58b',1,'mata::utils::detail::BitmapWindow']]],
-  ['first_5fword_5f_9',['first_word_',['../classmata_1_1nfa_1_1internal_1_1ResidualBits.html#a3dfef9f3dda4372e5661d749c0c1fd37',1,'mata::nfa::internal::ResidualBits']]],
-  ['formula_5fkey_5f_10',['formula_key_',['../classmata_1_1Mintermization.html#a59572fb3029140ac7dac44ec81aabfd1',1,'mata::Mintermization']]],
-  ['formula_5fto_5fbdd_5f_11',['formula_to_bdd_',['../classmata_1_1Mintermization.html#a868291541dd51ba2ba10a742f5c61913',1,'mata::Mintermization']]],
-  ['formulas_5f_12',['formulas_',['../classmata_1_1parser_1_1ExplicitSectionReader.html#a1c6ac9fd33cf9c518b3f36604d96a93a',1,'mata::parser::ExplicitSectionReader']]]
+  ['first_5fword_5f_8',['first_word_',['../classmata_1_1nfa_1_1internal_1_1ResidualBits.html#a3dfef9f3dda4372e5661d749c0c1fd37',1,'mata::nfa::internal::ResidualBits']]],
+  ['formula_5fkey_5f_9',['formula_key_',['../classmata_1_1Mintermization.html#a59572fb3029140ac7dac44ec81aabfd1',1,'mata::Mintermization']]],
+  ['formula_5fto_5fbdd_5f_10',['formula_to_bdd_',['../classmata_1_1Mintermization.html#a868291541dd51ba2ba10a742f5c61913',1,'mata::Mintermization']]],
+  ['formulas_5f_11',['formulas_',['../classmata_1_1parser_1_1ExplicitSectionReader.html#a1c6ac9fd33cf9c518b3f36604d96a93a',1,'mata::parser::ExplicitSectionReader']]]
 ];

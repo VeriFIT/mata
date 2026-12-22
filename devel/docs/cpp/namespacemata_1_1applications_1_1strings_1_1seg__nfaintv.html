@@ -115,12 +115,10 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a333809204ef6a6e1e0f55aa9bc7fba55" id="r_a333809204ef6a6e1e0f55aa9bc7fba55"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a333809204ef6a6e1e0f55aa9bc7fba55">merge_noodles</a> (std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt; noodles)</td></tr>
-<tr class="memdesc:a333809204ef6a6e1e0f55aa9bc7fba55"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a333809204ef6a6e1e0f55aa9bc7fba55" title="Drop the noodles subsumed by another noodle with equal counters that shares every segment but one,...">seg_nfa::merge_noodles()</a></code> for noodles over interval automata.  <br /></td></tr>
 <tr class="memitem:a3bc1aa309c7e203ecf0de8acb17c3a6a" id="r_a3bc1aa309c7e203ecf0de8acb17c3a6a"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a7cf5285f90b153832df287aa2e4bd24f">Noodle</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3bc1aa309c7e203ecf0de8acb17c3a6a">noodlify_for_equation</a> (const std::vector&lt; std::reference_wrapper&lt; <a class="el" href="#a831ddc61547748e7c9c49bf5dba949f7">NfaIntv</a> &gt; &gt; &amp;lhs_automata, const <a class="el" href="#a831ddc61547748e7c9c49bf5dba949f7">NfaIntv</a> &amp;rhs_automaton, bool include_empty=false, const <a class="el" href="namespacemata_1_1applications_1_1strings.html#a82dcfa0149be0c3657d9d84df77f25b6">ParameterMap</a> &amp;params={{&quot;reduce&quot;, &quot;false&quot;}})</td></tr>
 <tr class="memdesc:a3bc1aa309c7e203ecf0de8acb17c3a6a"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60" title="Create noodles for left and right side of equation.">seg_nfa::noodlify_for_equation()</a></code> for a sequence of left side automata and one right side automaton.  <br /></td></tr>
 <tr class="memitem:a3f7764e823a36f2e9626c25f1d3ee91e" id="r_a3f7764e823a36f2e9626c25f1d3ee91e"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3f7764e823a36f2e9626c25f1d3ee91e">noodlify_for_equation</a> (const std::vector&lt; std::shared_ptr&lt; <a class="el" href="#a831ddc61547748e7c9c49bf5dba949f7">NfaIntv</a> &gt; &gt; &amp;lhs_automata, const std::vector&lt; std::shared_ptr&lt; <a class="el" href="#a831ddc61547748e7c9c49bf5dba949f7">NfaIntv</a> &gt; &gt; &amp;rhs_automata, bool include_empty=false, const <a class="el" href="namespacemata_1_1applications_1_1strings.html#a82dcfa0149be0c3657d9d84df77f25b6">ParameterMap</a> &amp;params={{&quot;reduce&quot;, &quot;false&quot;}})</td></tr>
-<tr class="memdesc:a3f7764e823a36f2e9626c25f1d3ee91e"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60" title="Create noodles for left and right side of equation.">seg_nfa::noodlify_for_equation()</a></code> for both sides given as sequences of automata, with the same parameters.  <br /></td></tr>
+<tr class="memdesc:a3f7764e823a36f2e9626c25f1d3ee91e"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60" title="Create noodles for left and right side of equation.">seg_nfa::noodlify_for_equation()</a></code> for both sides given as sequences of automata.  <br /></td></tr>
 <tr class="memitem:ab0ddf96f94f3aa732ec5f2f98e1cc493" id="r_ab0ddf96f94f3aa732ec5f2f98e1cc493"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a11783839c9ff931f3c06fc1c63df32c0">TransducerNoodle</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab0ddf96f94f3aa732ec5f2f98e1cc493">noodlify_for_transducer</a> (const std::shared_ptr&lt; <a class="el" href="#a6b58b90436fd518b547c13978d2ce51e">NftIntv</a> &gt; &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, const std::vector&lt; std::shared_ptr&lt; <a class="el" href="#a831ddc61547748e7c9c49bf5dba949f7">NfaIntv</a> &gt; &gt; &amp;input_automata, const std::vector&lt; std::shared_ptr&lt; <a class="el" href="#a831ddc61547748e7c9c49bf5dba949f7">NfaIntv</a> &gt; &gt; &amp;output_automata, bool reduce_intersection=true, bool use_homomorphic_heuristic=true)</td></tr>
 <tr class="memdesc:ab0ddf96f94f3aa732ec5f2f98e1cc493"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a6d93ee4d55facee0ee2c8fb66ccc09b2" title="Create noodles for transducer nft with the concatenation of input_automata on its input track and the...">seg_nfa::noodlify_for_transducer()</a></code> for an interval transducer.  <br /></td></tr>
 <tr class="memitem:a07c4057943732cd8ff07005013d03fcc" id="r_a07c4057943732cd8ff07005013d03fcc"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a07c4057943732cd8ff07005013d03fcc">is_nft_homomorphic</a> (const <a class="el" href="#a6b58b90436fd518b547c13978d2ce51e">NftIntv</a> &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>)</td></tr>
@@ -142,7 +140,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01065">1065</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01049">1049</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -158,7 +156,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01066">1066</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01050">1050</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -174,7 +172,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01081">1081</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01065">1065</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -190,7 +188,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01083">1083</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01067">1067</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -206,7 +204,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01082">1082</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01066">1066</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -222,7 +220,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01120">1120</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l01101">1101</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -244,25 +242,6 @@ Functions</h2></td></tr>
 
 <p>Whether the two-level transducer <code class="param">nft</code> is for sure homomorphic: T(u.v) = T(u).T(v) for all words u, v. </p>
 <p>A heuristic, as in <code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html" title="Segment Automata including structs and algorithms.">seg_nfa</a>:</code> it holds when <code class="param">nft</code> has one state that is both its only initial and only final state, and every transition leaving another level-0 state reads EPSILON on the first level. </p>
-
-</div>
-</div>
-<a id="a333809204ef6a6e1e0f55aa9bc7fba55" name="a333809204ef6a6e1e0f55aa9bc7fba55"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a333809204ef6a6e1e0f55aa9bc7fba55">&#9670;&#160;</a></span>merge_noodles()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt; merge_noodles </td>
-          <td>(</td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>noodles</em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p><code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a333809204ef6a6e1e0f55aa9bc7fba55" title="Drop the noodles subsumed by another noodle with equal counters that shares every segment but one,...">seg_nfa::merge_noodles()</a></code> for noodles over interval automata. </p>
 
 </div>
 </div>
@@ -329,7 +308,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p><code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60" title="Create noodles for left and right side of equation.">seg_nfa::noodlify_for_equation()</a></code> for both sides given as sequences of automata, with the same parameters. </p>
+<p><code><a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60" title="Create noodles for left and right side of equation.">seg_nfa::noodlify_for_equation()</a></code> for both sides given as sequences of automata. </p>
 <dl class="section note"><dt>Note</dt><dd>Modifies the automata of both sides: their initial and final states are unified in place, each automaton once even if it occurs several times. </dd></dl>
 
 </div>

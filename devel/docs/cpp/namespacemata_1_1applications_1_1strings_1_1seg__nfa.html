@@ -137,8 +137,6 @@ Functions</h2></td></tr>
 <tr class="memdesc:abd6cda9dd44bc1a32b778536fcc83b2d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Create noodles for left and right side of equation.  <br /></td></tr>
 <tr class="memitem:ada5fb04eff152cc9e0fe58df044a8e3d" id="r_ada5fb04eff152cc9e0fe58df044a8e3d"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ada5fb04eff152cc9e0fe58df044a8e3d">noodlify_for_equation</a> (const std::vector&lt; std::shared_ptr&lt; <a class="el" href="namespacemata_1_1applications_1_1strings.html#a3147796d43948c57776028596d066fd7">Nfa</a> &gt; &gt; &amp;lhs_automata, const std::vector&lt; std::shared_ptr&lt; <a class="el" href="namespacemata_1_1applications_1_1strings.html#a3147796d43948c57776028596d066fd7">Nfa</a> &gt; &gt; &amp;rhs_automata, bool include_empty=false, const <a class="el" href="namespacemata_1_1applications_1_1strings.html#a82dcfa0149be0c3657d9d84df77f25b6">ParameterMap</a> &amp;params={{&quot;reduce&quot;, &quot;false&quot;}})</td></tr>
 <tr class="memdesc:ada5fb04eff152cc9e0fe58df044a8e3d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Create noodles for left and right side of equation (both sides are given as a sequence of automata).  <br /></td></tr>
-<tr class="memitem:a333809204ef6a6e1e0f55aa9bc7fba55" id="r_a333809204ef6a6e1e0f55aa9bc7fba55"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a333809204ef6a6e1e0f55aa9bc7fba55">merge_noodles</a> (std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt; noodles)</td></tr>
-<tr class="memdesc:a333809204ef6a6e1e0f55aa9bc7fba55"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drop the noodles subsumed by another noodle with equal counters that shares every segment but one, in which the language of the dropped noodle is included.  <br /></td></tr>
 <tr class="memitem:a6d93ee4d55facee0ee2c8fb66ccc09b2" id="r_a6d93ee4d55facee0ee2c8fb66ccc09b2"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a11783839c9ff931f3c06fc1c63df32c0">TransducerNoodle</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6d93ee4d55facee0ee2c8fb66ccc09b2">noodlify_for_transducer</a> (const std::shared_ptr&lt; <a class="el" href="namespacemata_1_1applications_1_1strings.html#a1bc4d50cca92fbb307faecdf4cc11225">Nft</a> &gt; &amp;<a class="el" href="namespacemata_1_1nft.html">nft</a>, const std::vector&lt; std::shared_ptr&lt; <a class="el" href="namespacemata_1_1applications_1_1strings.html#a3147796d43948c57776028596d066fd7">Nfa</a> &gt; &gt; &amp;input_automata, const std::vector&lt; std::shared_ptr&lt; <a class="el" href="namespacemata_1_1applications_1_1strings.html#a3147796d43948c57776028596d066fd7">Nfa</a> &gt; &gt; &amp;output_automata, bool reduce_intersection=true, bool use_homomorphic_heuristic=true)</td></tr>
 <tr class="memdesc:a6d93ee4d55facee0ee2c8fb66ccc09b2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Create noodles for transducer <code class="param">nft</code> with the concatenation of <code class="param">input_automata</code> on its input track and the concatenation of <code class="param">output_automata</code> on its output track.  <br /></td></tr>
 <tr class="memitem:aff7505a18ab635bf1861a49388ed9fe6" id="r_aff7505a18ab635bf1861a49388ed9fe6"><td class="memItemLeft"><a class="el" href="#a4d54c4713beda3a0706a81dc0b7b495d">VisitedEpsilonsCounterVector</a>&#160;</td><td class="memItemRight"><a class="el" href="#aff7505a18ab635bf1861a49388ed9fe6">process_eps_map</a> (const <a class="el" href="#aa47d2a4ae0b3c240e9aea6dd8de61c82">VisitedEpsilonsCounterMap</a> &amp;eps_cnt)</td></tr>
@@ -240,7 +238,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00561">561</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="strings_8hh_source.html#l00546">546</a> of file <a class="el" href="strings_8hh_source.html">strings.hh</a>.</p>
 
 </div>
 </div>
@@ -297,26 +295,6 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
-<a id="a333809204ef6a6e1e0f55aa9bc7fba55" name="a333809204ef6a6e1e0f55aa9bc7fba55"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a333809204ef6a6e1e0f55aa9bc7fba55">&#9670;&#160;</a></span>merge_noodles()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt; merge_noodles </td>
-          <td>(</td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="#a62c74653753a9cd0ab63a797e88293aa">NoodleWithEpsilonsCounter</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>noodles</em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Drop the noodles subsumed by another noodle with equal counters that shares every segment but one, in which the language of the dropped noodle is included. </p>
-<p>The kept noodles admit all tuples of segment words of the given ones, so they keep the solutions of the equation, and no segment gets a new language. Segments are compared as objects (automaton and initial state), which noodlification shares between noodles; only the segments at the differing position are compared by language. </p><dl class="section return"><dt>Returns</dt><dd>The kept noodles, grouped by their counters in the order of their first noodles. </dd></dl>
-
-</div>
-</div>
 <a id="acfff4e3bd5a08c2836f3908be0c5c2b4" name="acfff4e3bd5a08c2836f3908be0c5c2b4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acfff4e3bd5a08c2836f3908be0c5c2b4">&#9670;&#160;</a></span>noodlify()</h2>
 
@@ -489,9 +467,7 @@ Functions</h2></td></tr>
     <tr><td class="paramdir">[in,out]</td><td class="paramname">rhs_automata</td><td>Sequence of pointers to segment automata for right side of an equation to noodlify. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">include_empty</td><td>Whether to also include empty noodles. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Additional parameters for the noodlification:<ul>
-<li>"reduce": "false", "forward", "backward", "bidirectional"; Execute forward, backward or bidirectional simulation minimization before noodlification.</li>
-<li>"order_delimiters": "true" keeps one order of the delimiters of the two sides met at one position (order_adjacent_markers()) before the minimization, which leaves fewer noodles with the same solutions.</li>
-<li>"merge_noodles": "true" drops the noodles subsumed by another one that differs in one segment only (<a class="el" href="#a333809204ef6a6e1e0f55aa9bc7fba55" title="Drop the noodles subsumed by another noodle with equal counters that shares every segment but one,...">merge_noodles()</a>). </li>
+<li>"reduce": "false", "forward", "backward", "bidirectional"; Execute forward, backward or bidirectional simulation minimization before noodlification. </li>
 </ul>
 </td></tr>
   </table>

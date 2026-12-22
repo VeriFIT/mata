@@ -1,7 +1,5 @@
 var NAVTREEINDEX18 =
 {
-"classmata_1_1ta_1_1TransducerDelta.html#ade20e78cd1fa12db2ffa718ec5716581":[14,0,0,8,8,17],
-"classmata_1_1ta_1_1TransducerDelta.html#aec072678bc0876f068a0995669f170e8":[12,0,0,8,10,3],
 "classmata_1_1ta_1_1TransducerDelta.html#aec072678bc0876f068a0995669f170e8":[14,0,0,8,8,3],
 "classmata_1_1ta_1_1TreeTransducer.html":[12,0,0,8,11],
 "classmata_1_1ta_1_1TreeTransducer.html":[14,0,0,8,9],
@@ -249,5 +247,7 @@ var NAVTREEINDEX18 =
 "classmata_1_1utils_1_1OrdVector.html#af38ba537c1a9c2c06c1f05e3e249b32f":[14,0,0,9,3,74],
 "classmata_1_1utils_1_1OrdVector.html#af6b62885fe3bf9b0986a617c6a23bc0d":[12,0,0,9,3,57],
 "classmata_1_1utils_1_1OrdVector.html#af6b62885fe3bf9b0986a617c6a23bc0d":[14,0,0,9,3,57],
-"classmata_1_1utils_1_1OrdVector.html#af71e6c1eccbc12e9339c00a86a981a43":[12,0,0,9,3,21]
+"classmata_1_1utils_1_1OrdVector.html#af71e6c1eccbc12e9339c00a86a981a43":[12,0,0,9,3,21],
+"classmata_1_1utils_1_1OrdVector.html#af71e6c1eccbc12e9339c00a86a981a43":[14,0,0,9,3,21],
+"classmata_1_1utils_1_1OrdVector.html#afaa1a1cf418e43276ff2a47b9eea5aed":[12,0,0,9,3,15]
 };

@@ -83,6 +83,5 @@ var searchData=
   ['download_20pre_20built_20binaries_20from_20github_80',['Download pre-built binaries from GitHub',['../index.html#download-pre-built-binaries-from-github',1,'']]],
   ['downward_81',['Downward',['../namespacemata_1_1ta.html#a0314c4e3727110b7543f6befde270a07a021f1340f5979a4f4f9642940221ad53',1,'mata::ta']]],
   ['downwardclosedset_82',['DownwardClosedSet',['../namespacemata.html#abae2e619c22853c3329748e827d9414aabb63b00409c22002a586175aa94da4c2',1,'mata']]],
-  ['drain_83',['drain',['../classmata_1_1utils_1_1detail_1_1BitSpan.html#a02169aabfc316366774e42f0b7571a50',1,'mata::utils::detail::BitSpan']]],
-  ['during_20pr_20merge_84',['Versioning during PR merge',['../contributing.html#versioning-during-pr-merge',1,'']]]
+  ['during_20pr_20merge_83',['Versioning during PR merge',['../contributing.html#versioning-during-pr-merge',1,'']]]
 ];

@@ -53,8 +53,6 @@ var strings_8hh =
     [ "mata::applications::strings::is_lang_eps", "namespacemata_1_1applications_1_1strings.html#aa407884a08dab64170b80f74954c2588", null ],
     [ "mata::applications::strings::is_lang_eps", "namespacemata_1_1applications_1_1strings.html#a1255b19773d08be71ddff8c09393ccc7", null ],
     [ "mata::applications::strings::seg_nfaintv::is_nft_homomorphic", "namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html#a07c4057943732cd8ff07005013d03fcc", null ],
-    [ "mata::applications::strings::seg_nfa::merge_noodles", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a333809204ef6a6e1e0f55aa9bc7fba55", null ],
-    [ "mata::applications::strings::seg_nfaintv::merge_noodles", "namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html#a333809204ef6a6e1e0f55aa9bc7fba55", null ],
     [ "mata::applications::strings::seg_nfa::noodlify", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#acfff4e3bd5a08c2836f3908be0c5c2b4", null ],
     [ "mata::applications::strings::seg_nfa::noodlify_for_equation", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#abd6cda9dd44bc1a32b778536fcc83b2d", null ],
     [ "mata::applications::strings::seg_nfa::noodlify_for_equation", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60", null ],

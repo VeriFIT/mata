@@ -48,7 +48,6 @@ var nfa_8hh =
     [ "mata::nfa::left_quotient", "namespacemata_1_1nfa.html#aeba5471710f36c6c47880434aa933973", null ],
     [ "mata::nfa::minimize", "namespacemata_1_1nfa.html#a57b322f08ef627f113a89f8aac5771d1", null ],
     [ "mata::nfa::operator<<", "namespacemata_1_1nfa.html#a8eb2052a4bbb9e5b8a91ad52c50f3d20", null ],
-    [ "mata::nfa::order_adjacent_markers", "namespacemata_1_1nfa.html#a732aa13ffc5e8ffbed0c2dbe8b07b991", null ],
     [ "mata::nfa::product", "namespacemata_1_1nfa.html#a539b5bde579ce888fbf53a5457c70f87", null ],
     [ "mata::nfa::reduce", "namespacemata_1_1nfa.html#a7be0accab61bb95207c223c5d0d79370", null ],
     [ "mata::nfa::reduce", "namespacemata_1_1nfa.html#a9c5f8f2e9759e148b0efffa135e15dae", null ],

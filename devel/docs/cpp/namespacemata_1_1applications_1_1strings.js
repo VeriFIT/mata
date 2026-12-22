@@ -3,9 +3,6 @@ var namespacemata_1_1applications_1_1strings =
     [ "seg_nfa", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html", "namespacemata_1_1applications_1_1strings_1_1seg__nfa" ],
     [ "replace", "namespacemata_1_1applications_1_1strings_1_1replace.html", "namespacemata_1_1applications_1_1strings_1_1replace" ],
     [ "seg_nfaintv", "namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html", "namespacemata_1_1applications_1_1strings_1_1seg__nfaintv" ],
-    [ "internal", "namespacemata_1_1applications_1_1strings_1_1internal.html", [
-      [ "merge_noodles", "namespacemata_1_1applications_1_1strings_1_1internal.html#ac06d19ca747c7f13fdbe0ca3ca715bbd", null ]
-    ] ],
     [ "ShortestWordsMap", "classmata_1_1applications_1_1strings_1_1ShortestWordsMap.html", "classmata_1_1applications_1_1strings_1_1ShortestWordsMap" ],
     [ "Nfa", "namespacemata_1_1applications_1_1strings.html#a3147796d43948c57776028596d066fd7", null ],
     [ "Nft", "namespacemata_1_1applications_1_1strings.html#a1bc4d50cca92fbb307faecdf4cc11225", null ],

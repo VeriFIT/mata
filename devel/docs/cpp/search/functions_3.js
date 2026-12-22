@@ -26,6 +26,5 @@ var searchData=
   ['distances_5ffrom_5finitial_23',['distances_from_initial',['../classmata_1_1AutomatonBase.html#a750f7f7b0ce19a822982fdb2bde560a6',1,'mata::AutomatonBase']]],
   ['distances_5fto_5ffinal_24',['distances_to_final',['../classmata_1_1AutomatonBase.html#a4d562115feb24aede81bbe933fd180df',1,'mata::AutomatonBase']]],
   ['domain_5fsize_25',['domain_size',['../classmata_1_1utils_1_1SparseSet.html#ab3ca1eaf5408c0467c82f456fe0bb5ab',1,'mata::utils::SparseSet']]],
-  ['done_26',['done',['../classmata_1_1utils_1_1LazyGenerator.html#ad9a5ec16d009cae2fc6d298db3bf8142',1,'mata::utils::LazyGenerator']]],
-  ['drain_27',['drain',['../classmata_1_1utils_1_1detail_1_1BitSpan.html#a02169aabfc316366774e42f0b7571a50',1,'mata::utils::detail::BitSpan']]]
+  ['done_26',['done',['../classmata_1_1utils_1_1LazyGenerator.html#ad9a5ec16d009cae2fc6d298db3bf8142',1,'mata::utils::LazyGenerator']]]
 ];
