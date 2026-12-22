@@ -81,6 +81,7 @@ var namespacemata_1_1nfaintv =
     [ "minimize", "namespacemata_1_1nfaintv.html#a06be8e9cdee7ce525546e5e12299e791", null ],
     [ "operator<<", "namespacemata_1_1nfaintv.html#a92a5c873df1856ddd319a9121b9c3c22", null ],
     [ "operator<<", "namespacemata_1_1nfaintv.html#af2432d389bd9c4077ad54be1b142708d", null ],
+    [ "order_adjacent_markers", "namespacemata_1_1nfaintv.html#adf795f4fc1259fac3767f910c78e5bd8", null ],
     [ "print_to_mata", "namespacemata_1_1nfaintv.html#a6ed34aa9268fd2b96e16989ad4ee345d", null ],
     [ "print_to_mata", "namespacemata_1_1nfaintv.html#a6c9f7a056adc80e0fff4bd7184b8a334", null ],
     [ "product", "namespacemata_1_1nfaintv.html#a38730ecd1b83b986b5a7fbc0cd42eeaa", null ],
@@ -95,5 +96,6 @@ var namespacemata_1_1nfaintv =
     [ "union_nondet", "namespacemata_1_1nfaintv.html#a75b70f70769fd9e6419ba75e002b7aec", null ],
     [ "union_nondet", "namespacemata_1_1nfaintv.html#a5baf4c0bfcf8f91de7c8d0db91d4b286", null ],
     [ "DONT_CARE", "namespacemata_1_1nfaintv.html#ac28dae8f2bcd2bd24bc5d81acd703a12", null ],
+    [ "empty_post", "namespacemata_1_1nfaintv.html#a746865c47fc6fc070d16de8e7a4aa9ce", null ],
     [ "EPSILON", "namespacemata_1_1nfaintv.html#a7ab819e148ca173289b95c321befc27e", null ]
 ];

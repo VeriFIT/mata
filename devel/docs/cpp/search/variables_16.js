@@ -6,7 +6,8 @@ var searchData=
   ['wildcard_5f_3',['wildcard_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#aa83721bdf31fef371effe078064acd9a',1,'mata::nft::internal::JumpSubsets']]],
   ['wildcard_5ftargets_5f_4',['wildcard_targets_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#a8705660779cdc752ac5025f889df1c34',1,'mata::nft::internal::JumpSubsets']]],
   ['word_5',['word',['../structmata_1_1Run.html#a8eba7e80d9e3401773cf72ca063aa4ca',1,'mata::Run']]],
-  ['words_5f_6',['words_',['../classmata_1_1nfa_1_1internal_1_1ResidualBits.html#a4da4511892290a6addc5a86ae996c7c4',1,'mata::nfa::internal::ResidualBits::words_'],['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html#a4da4511892290a6addc5a86ae996c7c4',1,'mata::nfaintv::internal::MacrostatePost::words_']]],
-  ['worklist_7',['worklist',['../structmata_1_1PostWorkspace.html#a1f2db82d5b5701e09910bf0cf00e4725',1,'mata::PostWorkspace']]],
-  ['worklist_5f_8',['worklist_',['../classFastComposer.html#a0d0e25ef9834fe3af54e6ae99688dee3',1,'FastComposer']]]
+  ['word_5fbits_6',['word_bits',['../structmata_1_1utils_1_1detail_1_1BitmapWindow.html#ac1a9d2da6f063391a9659315b5a0dd3e',1,'mata::utils::detail::BitmapWindow::word_bits'],['../classmata_1_1utils_1_1detail_1_1BitSpan.html#ac1a9d2da6f063391a9659315b5a0dd3e',1,'mata::utils::detail::BitSpan::word_bits']]],
+  ['words_5f_7',['words_',['../classmata_1_1utils_1_1detail_1_1BitSpan.html#a9472bd8a2a62e9a862e5972e92749b79',1,'mata::utils::detail::BitSpan::words_'],['../classmata_1_1nfa_1_1internal_1_1ResidualBits.html#a4da4511892290a6addc5a86ae996c7c4',1,'mata::nfa::internal::ResidualBits::words_'],['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html#a4da4511892290a6addc5a86ae996c7c4',1,'mata::nfaintv::internal::MacrostatePost::words_']]],
+  ['worklist_8',['worklist',['../structmata_1_1PostWorkspace.html#a1f2db82d5b5701e09910bf0cf00e4725',1,'mata::PostWorkspace']]],
+  ['worklist_5f_9',['worklist_',['../classFastComposer.html#a0d0e25ef9834fe3af54e6ae99688dee3',1,'FastComposer']]]
 ];

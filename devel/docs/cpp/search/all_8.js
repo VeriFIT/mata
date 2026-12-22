@@ -16,7 +16,7 @@ var searchData=
   ['incoming_13',['Incoming',['../namespacemata_1_1internal.html#a4de2e4dae590a823eb79a54f99b09235a589ab34e870b80c8c7d035805452df19',1,'mata::internal']]],
   ['incoming_14',['incoming',['../classmata_1_1internal_1_1GraphIndex.html#ae654c168e546b68d9520bfc94d62b7a4',1,'mata::internal::GraphIndex']]],
   ['incoming_5f_15',['incoming_',['../classmata_1_1internal_1_1GraphIndex.html#afd37a958d796ad08f8e798afcfae20f3',1,'mata::internal::GraphIndex']]],
-  ['index_16',['index',['../structmata_1_1internal_1_1TarjanNodeData.html#ac28efa16fb8062e271f8b7a373cc1734',1,'mata::internal::TarjanNodeData']]],
+  ['index_16',['index',['../structmata_1_1internal_1_1TarjanNodeData.html#ac28efa16fb8062e271f8b7a373cc1734',1,'mata::internal::TarjanNodeData::index'],['../classmata_1_1utils_1_1detail_1_1PairGrid.html#a08b30423ff97e12c595c81badd9bb065',1,'mata::utils::detail::PairGrid::index()']]],
   ['index_5fname_17',['index_name',['../classmata_1_1OnTheFlyAlphabet.html#a8db3e1044409c48f42d55707c0797881',1,'mata::OnTheFlyAlphabet']]],
   ['indexed_5fnames_18',['indexed_names',['../classmata_1_1OnTheFlyAlphabet.html#a41813c5902a1e104023f3d2807cc041e',1,'mata::OnTheFlyAlphabet']]],
   ['information_19',['Script information',['../script-language.html#script-information',1,'']]],

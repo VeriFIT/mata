@@ -38,5 +38,6 @@ var searchData=
   ['heap_5fflag_35',['heap_flag',['../classmata_1_1utils_1_1SmallOrdVector.html#aedeb8f47ba319dc6c19637f208266faf',1,'mata::utils::SmallOrdVector']]],
   ['help_36',['Getting Help',['../contributing.html#getting-help',1,'']]],
   ['hi_37',['hi',['../structmata_1_1nfaintv_1_1IntervalPost_1_1Entry.html#a553751d91207836fad7a91e8f4c20885',1,'mata::nfaintv::IntervalPost::Entry::hi'],['../structmata_1_1nfaintv_1_1IntervalPostBuilder_1_1Item.html#a553751d91207836fad7a91e8f4c20885',1,'mata::nfaintv::IntervalPostBuilder::Item::hi'],['../structmata_1_1nfaintv_1_1Interval.html#a553751d91207836fad7a91e8f4c20885',1,'mata::nfaintv::Interval::hi'],['../structmata_1_1nftintv_1_1internal_1_1LabelledTarget.html#a553751d91207836fad7a91e8f4c20885',1,'mata::nftintv::internal::LabelledTarget::hi']]],
-  ['how_20the_20mata_20library_20reads_20the_20format_38',['How the Mata library reads the format',['../automata-format.html#how-the-mata-library-reads-the-format',1,'']]]
+  ['holds_38',['holds',['../classmata_1_1utils_1_1detail_1_1BitSpan.html#a77c5f923a9d05edce8dc0a8641448896',1,'mata::utils::detail::BitSpan']]],
+  ['how_20the_20mata_20library_20reads_20the_20format_39',['How the Mata library reads the format',['../automata-format.html#how-the-mata-library-reads-the-format',1,'']]]
 ];

@@ -252,6 +252,8 @@ Functions</h2></td></tr>
 <tr class="memitem:a3076ab0b149b8cb2c7377a5deab838bb" id="r_a3076ab0b149b8cb2c7377a5deab838bb"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a3076ab0b149b8cb2c7377a5deab838bb">somewhat_simple_revert</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut)</td></tr>
 <tr class="memitem:a425b35ef4ca53224ecb4c2839b9a8ecf" id="r_a425b35ef4ca53224ecb4c2839b9a8ecf"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a425b35ef4ca53224ecb4c2839b9a8ecf">remove_epsilon</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon=<a class="el" href="#a7ab819e148ca173289b95c321befc27e">EPSILON</a>)</td></tr>
 <tr class="memdesc:a425b35ef4ca53224ecb4c2839b9a8ecf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Removing epsilon transitions.  <br /></td></tr>
+<tr class="memitem:a732aa13ffc5e8ffbed0c2dbe8b07b991" id="r_a732aa13ffc5e8ffbed0c2dbe8b07b991"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a732aa13ffc5e8ffbed0c2dbe8b07b991">order_adjacent_markers</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, const std::vector&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; &amp;markers)</td></tr>
+<tr class="memdesc:a732aa13ffc5e8ffbed0c2dbe8b07b991"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keep one order of every block of adjacent markers: the words of <code class="param">aut</code> in which each maximal block of consecutive <code class="param">markers</code> lists them in the order of <code class="param">markers</code> (a marker may repeat).  <br /></td></tr>
 <tr class="memitem:abc96a1fa1b3cba4949016107d35d50d0" id="r_abc96a1fa1b3cba4949016107d35d50d0"><td class="memItemLeft"><a class="el" href="#adbb5ffbc5045dad53d2ff66aabdaafce">Run</a>&#160;</td><td class="memItemRight"><a class="el" href="#abc96a1fa1b3cba4949016107d35d50d0">encode_word</a> (const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *alphabet, const std::vector&lt; std::string &gt; &amp;input)</td></tr>
 <tr class="memdesc:abc96a1fa1b3cba4949016107d35d50d0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Encodes a vector of strings (each corresponding to one symbol) into a <code><a class="el" href="namespacemata.html#a1bf7558ef13ecef51d92b42cb264cc14" title="A finite-length word over Symbol.">Word</a></code> instance.  <br /></td></tr>
 <tr class="memitem:ac67a52bcf8df328553126f9b90e30e0f" id="r_ac67a52bcf8df328553126f9b90e30e0f"><td class="memItemLeft"><a class="el" href="classmata_1_1utils_1_1OrdVector.html">utils::OrdVector</a>&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac67a52bcf8df328553126f9b90e30e0f">get_symbols_to_work_with</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">nfa::Nfa</a> &amp;<a class="el" href="namespacemata_1_1nfa.html">nfa</a>, const <a class="el" href="classmata_1_1Alphabet.html">Alphabet</a> *shared_alphabet=nullptr)</td></tr>
@@ -2180,6 +2182,35 @@ template&lt;typename... Nfas, typename = AreAllOfType&lt;const Nfa&amp;, Nfas...
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a732aa13ffc5e8ffbed0c2dbe8b07b991" name="a732aa13ffc5e8ffbed0c2dbe8b07b991"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a732aa13ffc5e8ffbed0c2dbe8b07b991">&#9670;&#160;</a></span>order_adjacent_markers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> order_adjacent_markers </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>markers</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Keep one order of every block of adjacent markers: the words of <code class="param">aut</code> in which each maximal block of consecutive <code class="param">markers</code> lists them in the order of <code class="param">markers</code> (a marker may repeat). </p>
+<p>Meant for markers that commute with each other but not with the other symbols, such as the delimiters of the two sides of an equation in its noodlification product, which has every interleaving of the delimiters met at one position. If the language of <code class="param">aut</code> is closed under swapping adjacent markers, the result has the same language up to these swaps, with one word for each; otherwise it only drops the words with an unordered block. A state is copied only where it may refuse a marker, i.e. where it is reached by a marker and has a lower one, so the result grows only at such states. The result is trimmed. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">markers</td><td>Distinct marker symbols, in the order kept. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>

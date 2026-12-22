@@ -17,5 +17,6 @@ var searchData=
   ['hash_5fof_14',['hash_of',['../namespacemata_1_1posts.html#a0020e902ee11cd9eb3789395c8314af2',1,'mata::posts']]],
   ['hash_5frange_15',['hash_range',['../namespacemata_1_1utils.html#a7dadc704bc80aa67ff2d0d91738fd15f',1,'mata::utils']]],
   ['haskey_16',['haskey',['../structmata_1_1parser_1_1ParsedSection.html#a55c37b06be38e3f9772cefe487c4464e',1,'mata::parser::ParsedSection::haskey()'],['../namespacemata_1_1utils.html#a7527633252089dfe69556bd5923f62ca',1,'mata::utils::haskey()']]],
-  ['heap_5fcapacity_17',['heap_capacity',['../classmata_1_1utils_1_1SmallOrdVector.html#a41f32d80edc7adb4a1f9f0d91553e279',1,'mata::utils::SmallOrdVector']]]
+  ['heap_5fcapacity_17',['heap_capacity',['../classmata_1_1utils_1_1SmallOrdVector.html#a41f32d80edc7adb4a1f9f0d91553e279',1,'mata::utils::SmallOrdVector']]],
+  ['holds_18',['holds',['../classmata_1_1utils_1_1detail_1_1BitSpan.html#a77c5f923a9d05edce8dc0a8641448896',1,'mata::utils::detail::BitSpan']]]
 ];

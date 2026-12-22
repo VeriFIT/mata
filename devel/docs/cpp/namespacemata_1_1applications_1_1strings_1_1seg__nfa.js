@@ -12,6 +12,7 @@ var namespacemata_1_1applications_1_1strings_1_1seg__nfa =
     [ "VisitedEpsilonsCounterMap", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aa47d2a4ae0b3c240e9aea6dd8de61c82", null ],
     [ "VisitedEpsilonsCounterVector", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a4d54c4713beda3a0706a81dc0b7b495d", null ],
     [ "VisitedEpsMap", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a2418d064f88e93d1b86b4ebc681dedfb", null ],
+    [ "merge_noodles", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a333809204ef6a6e1e0f55aa9bc7fba55", null ],
     [ "noodlify", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#acfff4e3bd5a08c2836f3908be0c5c2b4", null ],
     [ "noodlify_for_equation", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#abd6cda9dd44bc1a32b778536fcc83b2d", null ],
     [ "noodlify_for_equation", "namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#aead268afaf475559653e4c4ae4d08e60", null ],
