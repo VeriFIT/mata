@@ -79,13 +79,20 @@ struct Key {
 	bool operator==(const Key&) const = default;
 };
 
-// One mix of the packed states: product keys are dense, so they need mixing to spread over the slots.
+// One mix of the packed states: product keys are dense, so they need mixing to spread over the slots. Packing is
+//  lossless only for 32-bit states and a 64-bit size_t; otherwise each state is combined on its own.
 struct KeyHash {
 	size_t operator()(const Key& key) const {
-		constexpr uint64_t moved_alone_bit{0x9e'37'79'b9'7f'4a'7c'15ULL};
-		return utils::hash_mix(
-			((static_cast<uint64_t>(key.lhs) << 32) | key.rhs) ^ (key.lhs_moved_alone ? moved_alone_bit : 0)
-		);
+		if constexpr (sizeof(size_t) == sizeof(uint64_t) && sizeof(State) == sizeof(uint32_t)) {
+			constexpr uint64_t moved_alone_bit{0x9e'37'79'b9'7f'4a'7c'15ULL};
+			return utils::hash_mix(
+				((static_cast<uint64_t>(key.lhs) << 32) | key.rhs) ^ (key.lhs_moved_alone ? moved_alone_bit : 0)
+			);
+		} else {
+			return utils::hash_combine(
+				utils::hash_combine(utils::hash_combine(utils::HASH_SEED, key.lhs), key.rhs), key.lhs_moved_alone
+			);
+		}
 	}
 };
 

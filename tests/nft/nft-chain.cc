@@ -350,6 +350,9 @@ TEST_CASE("Mata::nft::compose_chain minimizes operands whose product outgrows th
 	}
 	const std::array chain{copies, counter};
 	const Nft composed{compose_chain(chain, ChainMinimization::Auto)};
+	// The relation alone cannot tell whether Auto minimized: without it the result keeps a counter per copy.
+	const Nft unminimized{compose_chain(chain, ChainMinimization::None)};
+	CHECK(composed.num_of_states() < unminimized.num_of_states());
 	CHECK(composed.is_in_lang_by_levels({{}, {}}));
 	const Word word(n, 'a');
 	CHECK(composed.is_in_lang_by_levels({word, word}));
