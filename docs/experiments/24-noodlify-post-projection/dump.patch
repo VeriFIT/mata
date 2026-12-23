@@ -1,0 +1,48 @@
+diff -r a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+--- a/src/applications/strings/noodlification.cc	2026-12-23 15:12:21.926528304 +0100
++++ b/src/applications/strings/noodlification.cc	2026-12-23 15:12:21.939505909 +0100
+@@ -1194,6 +1194,10 @@
+ 				// We need to create NFTi, therefore we add levels to NFAi by simple DFS which adds to each state
+ 				// the level opposite of the level of the previous state.
+ 				Nft transducer{nft::builder::from_nfa_with_levels_advancing(segment.to_nfa(), 2)};
++				if (const char* dir{std::getenv("MATA_DUMP_PROJ")}) { // PROBE
++					static int dump_no{0}; // PROBE
++					transducer.print_to_mata(std::string{dir} + "/p" + std::to_string(dump_no++) + ".mata"); // PROBE
++				} // PROBE
+ 				// the languages of the input/output automata are the projections to the input/output track
+ 				Nfa input_aut{nfa::reduce(nfa::remove_epsilon(nft::project_to(transducer, 0).to_nfa_move()))};
+ 				Nfa output_aut{nfa::reduce(nfa::remove_epsilon(nft::project_to(transducer, 1).to_nfa_move()))};
+@@ -1239,6 +1243,17 @@
+ 	bool reduce_intersection,
+ 	bool use_homomorphic_heuristic
+ ) {
++	if (const char* dir{std::getenv("MATA_DUMP_NOODLIFY")}) { // PROBE
++		static int dump_no{0}; // PROBE
++		const std::string base{std::string{dir} + "/t" + std::to_string(dump_no++)}; // PROBE
++		nft->print_to_mata(base + "-nft.mata"); // PROBE
++		for (size_t i{0}; i < input_automata.size(); ++i) { // PROBE
++			input_automata[i]->print_to_mata(base + "-in" + std::to_string(i) + ".mata"); // PROBE
++		} // PROBE
++		for (size_t i{0}; i < output_automata.size(); ++i) { // PROBE
++			output_automata[i]->print_to_mata(base + "-out" + std::to_string(i) + ".mata"); // PROBE
++		} // PROBE
++	} // PROBE
+ 	const std::optional<Nfa> product{
+ 		transducer_product(nft, input_automata, output_automata, reduce_intersection, use_homomorphic_heuristic)
+ 	};
+diff -r a/src/nft/nft.cc b/src/nft/nft.cc
+--- a/src/nft/nft.cc	2026-12-23 15:12:21.927280878 +0100
++++ b/src/nft/nft.cc	2026-12-23 15:12:21.942120631 +0100
+@@ -1608,6 +1608,12 @@
+ 	const bool project_out_applied_level,
+ 	const JumpMode jump_mode
+ ) const {
++	if (const char* dir{std::getenv("MATA_DUMP_APPLY")}) { // PROBE
++		static int dump_no{0}; // PROBE
++		const std::string base{std::string{dir} + "/a" + std::to_string(dump_no++) + "-l" + std::to_string(level_to_apply_on) + (project_out_applied_level ? "p" : "k") + std::to_string(static_cast<int>(jump_mode))}; // PROBE
++		print_to_mata(base + "-nft.mata"); // PROBE
++		nfa.print_to_mata(base + "-nfa.mata"); // PROBE
++	} // PROBE
+ 	// A projected image is trimmed anyway; asking for it explicitly lets the composer race both directions, which
+ 	//  matters for applying languages, where the forward composition can build orders of magnitude more dead states.
+ 	return compose(
