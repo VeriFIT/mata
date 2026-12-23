@@ -14,6 +14,7 @@
 
 #include "utils.hh"
 
+#include "../../src/nfa/bisimulation-internal.hh"
 #include "mata/applications/strings.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/builder.hh"
@@ -4882,6 +4883,39 @@ TEST_CASE("mata::nfa::reduce_size_by_simulation()") {
 		for (State q{padding}; q < padding + fanout; ++q) { CHECK(renaming.at(q) == padding); }
 		CHECK(renaming.at(padding + fanout) == padding + 1);
 		CHECK(are_equivalent(reduced, nfa));
+	}
+}
+
+TEST_CASE("mata::nfa::internal::reduce_bisimulation()") {
+	SECTION("empty automaton") { CHECK(mata::nfa::internal::reduce_bisimulation(Nfa{}).num_of_states() == 0); }
+	SECTION("merges bisimilar states, including those revealed by the identical-successor pre-merge") {
+		Nfa aut;
+		aut.initial = {0, 1};
+		aut.delta.add(0, 'a', 2);
+		aut.delta.add(1, 'a', 3);
+		aut.delta.add(2, 'b', 4);
+		aut.delta.add(3, 'b', 4);
+		aut.delta.add(2, 'b', 5);
+		aut.delta.add(3, 'b', 5);
+		aut.final = {4, 5};
+		const Nfa result{nfa::internal::reduce_bisimulation(aut)};
+		CHECK(result.num_of_states() == 3);
+		CHECK(nfa::are_equivalent(aut, result));
+	}
+	SECTION("keeps the language, without the simulation quotient's transition pruning") {
+		// 2 and 3 are not bisimilar, but every word of 2 is a word of 3: reduce() can drop the target 2.
+		Nfa aut;
+		aut.initial.insert(0);
+		aut.delta.add(0, 'a', 2);
+		aut.delta.add(0, 'a', 3);
+		aut.delta.add(2, 'b', 4);
+		aut.delta.add(3, 'b', 4);
+		aut.delta.add(3, 'c', 4);
+		aut.final.insert(4);
+		const Nfa result{nfa::internal::reduce_bisimulation(aut)};
+		CHECK(nfa::are_equivalent(aut, result));
+		CHECK(result.num_of_states() == reduce(aut).num_of_states());
+		CHECK(result.delta.num_of_transitions() >= reduce(aut).delta.num_of_transitions());
 	}
 }
 

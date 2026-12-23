@@ -24,6 +24,15 @@ struct Blocks {
  */
 Blocks bisimulation(const Nfa& aut, size_t max_work = std::numeric_limits<size_t>::max());
 
+/**
+ * @brief Quotient of @p aut by its coarsest forward bisimulation, after merging the states with identical successors.
+ *
+ * Bisimilar states are simulation equivalent, so the result has at least the states of reduce(), but it keeps every
+ *  transition to a target simulated by another target of the same symbol post. It costs O(m) per refinement round
+ *  instead of the O(n m) of the simulation.
+ */
+Nfa reduce_bisimulation(Nfa aut);
+
 } // namespace mata::nfa::internal
 
 #endif // MATA_SRC_NFA_BISIMULATION_INTERNAL_HH_

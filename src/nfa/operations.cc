@@ -3140,6 +3140,19 @@ Nfa mata::nfa::algorithms::reduce_simulation(
 	return reduce_merged(aut, class_of, num_of_classes, state_renaming, reduce_by_simulation);
 }
 
+Nfa mata::nfa::internal::reduce_bisimulation(Nfa aut) {
+	const size_t num_of_states{aut.num_of_states()};
+	if (num_of_states == 0) { return aut; }
+	const std::vector<State> class_of{algorithms::identical_successor_classes(aut, num_of_states)};
+	if (const size_t num_of_classes{static_cast<size_t>(std::ranges::max(class_of)) + 1};
+		num_of_classes < num_of_states) {
+		aut = merge_classes(aut, class_of, num_of_classes);
+	}
+	const Blocks blocks{bisimulation(aut)};
+	if (blocks.first_state.size() == aut.num_of_states()) { return aut; }
+	return merge_classes(aut, blocks.block_of, blocks.first_state.size());
+}
+
 namespace {
 template <class Relation>
 Nfa quotient_by(
