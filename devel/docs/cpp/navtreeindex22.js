@@ -1,7 +1,5 @@
 var NAVTREEINDEX22 =
 {
-"functions_func_f.html":[14,2,1,5],
-"functions_func_g.html":[14,2,1,6],
 "functions_func_h.html":[14,2,1,7],
 "functions_func_i.html":[14,2,1,8],
 "functions_func_j.html":[14,2,1,9],
@@ -249,5 +247,7 @@ var NAVTREEINDEX22 =
 "namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html#a831ddc61547748e7c9c49bf5dba949f7":[12,0,0,0,0,2,2],
 "namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html#ab0ddf96f94f3aa732ec5f2f98e1cc493":[12,0,0,0,0,2,12],
 "namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html#ac07cf0d2d89bab65403066866e0c5500":[12,0,0,0,0,2,6],
-"namespacemata_1_1internal.html":[12,0,0,2]
+"namespacemata_1_1internal.html":[12,0,0,2],
+"namespacemata_1_1internal.html#a0aa11071bb785a36fb8782cf528166cf":[12,0,0,2,24],
+"namespacemata_1_1internal.html#a0db22dfb3992b85e723cbc0af05053de":[12,0,0,2,19]
 };

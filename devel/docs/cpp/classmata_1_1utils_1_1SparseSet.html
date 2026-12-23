@@ -144,6 +144,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ab54f6bc11189d1128fb621b508323baa" id="r_ab54f6bc11189d1128fb621b508323baa"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#ab54f6bc11189d1128fb621b508323baa">~SparseSet</a> ()=default</td></tr>
 <tr class="memitem:a873de7dc4867ba4e6ec4f2e14d0f3792" id="r_a873de7dc4867ba4e6ec4f2e14d0f3792"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a873de7dc4867ba4e6ec4f2e14d0f3792">operator==</a> (const <a class="el" href="#ab5bb74df22db54e10f74adcf30377644">SparseSet</a>&lt; Number &gt; &amp;other) const</td></tr>
 <tr class="memdesc:a873de7dc4867ba4e6ec4f2e14d0f3792"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compare the contents: the sparse index keeps stale slots, and the order of the dense array and the domain size depend on the insertion history, so equal sets may differ member-wise.  <br /></td></tr>
+<tr class="memitem:aa51f3208ad93f88630faf1194e9dd4b5" id="r_aa51f3208ad93f88630faf1194e9dd4b5"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aa51f3208ad93f88630faf1194e9dd4b5">sizes_consistent</a> () const</td></tr>
+<tr class="memdesc:aa51f3208ad93f88630faf1194e9dd4b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The O(1) part of <code><a class="el" href="#af1bcf5d9cef1b1e64bcde40a5dbcfcb3">consistent()</a></code>, cheap enough for every insertion.  <br /></td></tr>
 <tr class="memitem:af1bcf5d9cef1b1e64bcde40a5dbcfcb3" id="r_af1bcf5d9cef1b1e64bcde40a5dbcfcb3"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#af1bcf5d9cef1b1e64bcde40a5dbcfcb3">consistent</a> () const</td></tr>
 <tr class="memitem:a85705d7a825cbe91070d0b680a4af642" id="r_a85705d7a825cbe91070d0b680a4af642"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a85705d7a825cbe91070d0b680a4af642">operator[]</a> (Number q) const</td></tr>
 <tr class="memitem:ac048f549259de32da2acd742cce52d5c" id="r_ac048f549259de32da2acd742cce52d5c"><td class="memTemplParams" colspan="2">template&lt;class InputIterator&gt; </td></tr>
@@ -291,9 +293,9 @@ template&lt;typename Number&gt; </div>
 
 <p>Basic constructor where you may reserve a domain size. </p>
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00145">145</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00148">148</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -322,9 +324,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00149">149</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00152">152</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -359,9 +361,9 @@ template&lt;class InputIterator&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00154">154</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00157">157</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -395,7 +397,7 @@ template&lt;class T&gt; </div>
 <p>Construct from any range of numbers convertible to <code>Number</code>. </p>
 <p>A forwarding reference keeps ranges whose <code><a class="el" href="#ad69bd11391be1a1dba5c8202259664f8">begin()</a>/<code><a class="el" href="#acad38d52497a975bfb6f2f6acd76631f">end()</a></code> are</code> callable on a non-const object only (e.g. a named <code>std::views::filter</code> result) usable. Elements are converted from the references the range yields, built-in arrays work through range access, and the sentinel may differ from the iterator type. <code><a class="el" href="classmata_1_1utils_1_1SparseSet.html" title="Implementation of a set of non-negative numbers using sparse-set.">SparseSet</a></code> and <code><a class="el" href="classmata_1_1BoolVector.html" title="Representation of a bool vector by a vector of uint8_t. Any nonzero byte is a set element,...">BoolVector</a></code> are excluded so that the copy/move and bit-index constructors win over this greedy template. </p>
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00171">171</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00174">174</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
 </div>
 </div>
@@ -424,7 +426,7 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00182">182</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00185">185</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
 </div>
 </div>
@@ -480,11 +482,11 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00191">191</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00194">194</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00191">SparseSet()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00194">SparseSet()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00191">SparseSet()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00194">SparseSet()</a>.</p>
 
 </div>
 </div>
@@ -628,9 +630,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00296">296</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00303">303</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>, <a class="el" href="sparse-set_8hh_source.html#l00104">contains()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00126">erase_nocheck()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>, <a class="el" href="sparse-set_8hh_source.html#l00105">contains()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00129">erase_nocheck()</a>.</p>
 
 </div>
 </div>
@@ -659,9 +661,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00229">229</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00237">237</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00296">complement()</a>, <a class="el" href="sparse-set_8hh_source.html#l00258">erase()</a>, <a class="el" href="sparse-set_8hh_source.html#l00248">erase()</a>, <a class="el" href="sparse-set_8hh_source.html#l00311">filter()</a>, <a class="el" href="sparse-set_8hh_source.html#l00108">insert()</a>, <a class="el" href="sparse-set_8hh_source.html#l00239">insert()</a>, <a class="el" href="sparse-set_8hh_source.html#l00202">operator=()</a>, <a class="el" href="sparse-set_8hh_source.html#l00326">rename()</a>, <a class="el" href="sparse-set_8hh_source.html#l00096">reserve()</a>, <a class="el" href="sparse-set_8hh_source.html#l00319">sort()</a>, <a class="el" href="sparse-set_8hh_source.html#l00154">SparseSet()</a>, <a class="el" href="sparse-set_8hh_source.html#l00145">SparseSet()</a>, <a class="el" href="sparse-set_8hh_source.html#l00149">SparseSet()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00350">truncate()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00303">complement()</a>, <a class="el" href="sparse-set_8hh_source.html#l00265">erase()</a>, <a class="el" href="sparse-set_8hh_source.html#l00255">erase()</a>, <a class="el" href="sparse-set_8hh_source.html#l00318">filter()</a>, <a class="el" href="sparse-set_8hh_source.html#l00246">insert()</a>, <a class="el" href="sparse-set_8hh_source.html#l00205">operator=()</a>, <a class="el" href="sparse-set_8hh_source.html#l00333">rename()</a>, <a class="el" href="sparse-set_8hh_source.html#l00326">sort()</a>, <a class="el" href="sparse-set_8hh_source.html#l00157">SparseSet()</a>, <a class="el" href="sparse-set_8hh_source.html#l00148">SparseSet()</a>, <a class="el" href="sparse-set_8hh_source.html#l00152">SparseSet()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00357">truncate()</a>.</p>
 
 </div>
 </div>
@@ -690,9 +692,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00104">104</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00105">105</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00296">complement()</a>, <a class="el" href="sparse-set_8hh_source.html#l00133">erase()</a>, <a class="el" href="sparse-set_8hh_source.html#l00108">insert()</a>, <a class="el" href="sparse-set_8hh_source.html#l00289">intersects_with()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00237">operator[]()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00303">complement()</a>, <a class="el" href="sparse-set_8hh_source.html#l00136">erase()</a>, <a class="el" href="sparse-set_8hh_source.html#l00109">insert()</a>, <a class="el" href="sparse-set_8hh_source.html#l00296">intersects_with()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00244">operator[]()</a>.</p>
 
 </div>
 </div>
@@ -837,9 +839,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00133">133</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00136">136</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00104">contains()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00126">erase_nocheck()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00105">contains()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00129">erase_nocheck()</a>.</p>
 
 </div>
 </div>
@@ -868,7 +870,7 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00285">285</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00292">292</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
 </div>
 </div>
@@ -899,9 +901,9 @@ template&lt;Iterable T&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00258">258</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00265">265</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -936,9 +938,9 @@ template&lt;class InputIterator&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00248">248</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00255">255</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -976,9 +978,9 @@ template&lt;typename Number&gt; </div>
 </dl>
 <dl class="section pre"><dt>Precondition</dt><dd><code class="param">number</code> exists in the set. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00126">126</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00129">129</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00296">complement()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00133">erase()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00303">complement()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00136">erase()</a>.</p>
 
 </div>
 </div>
@@ -1009,9 +1011,9 @@ template&lt;typename F&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00311">311</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00318">318</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -1040,9 +1042,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00108">108</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00109">109</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00104">contains()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00105">contains()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00232">sizes_consistent()</a>.</p>
 
 </div>
 </div>
@@ -1071,7 +1073,7 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00246">246</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00253">253</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
 </div>
 </div>
@@ -1102,7 +1104,7 @@ template&lt;Iterable T&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00244">244</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00251">251</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
 </div>
 </div>
@@ -1137,9 +1139,9 @@ template&lt;class InputIterator&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00239">239</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00246">246</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -1170,9 +1172,9 @@ template&lt;class T&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00289">289</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00296">296</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00104">contains()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00105">contains()</a>.</p>
 
 </div>
 </div>
@@ -1204,7 +1206,7 @@ template&lt;typename Number&gt; </div>
 <p>Maximal Number in set. </p>
 <p>Expensive operation as it has to compute the maximal Number in linear time. The index is a <code>size_t:</code> a full <code>SparseSet&lt;uint8_t&gt;</code> holds 256 elements, which a <code>Number</code> index could never reach. </p>
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00342">342</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00349">349</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
 </div>
 </div>
@@ -1260,9 +1262,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00202">202</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00205">205</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -1293,7 +1295,7 @@ template&lt;typename Number&gt; </div>
 
 <p>Compare the contents: the sparse index keeps stale slots, and the order of the dense array and the domain size depend on the insertion history, so equal sets may differ member-wise. </p>
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00218">218</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00221">221</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
 </div>
 </div>
@@ -1323,9 +1325,9 @@ template&lt;typename Number&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>True if predicate for <code class="param">q</code> is set. False otherwise (even if q is out of range of the predicate). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00237">237</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00244">244</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00104">contains()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00105">contains()</a>.</p>
 
 </div>
 </div>
@@ -1356,9 +1358,9 @@ template&lt;typename F&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00326">326</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00333">333</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -1389,7 +1391,7 @@ template&lt;typename Number&gt; </div>
 
 <p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00096">96</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00232">sizes_consistent()</a>.</p>
 
 </div>
 </div>
@@ -1422,6 +1424,39 @@ template&lt;typename Number&gt; </div>
 
 </div>
 </div>
+<a id="aa51f3208ad93f88630faf1194e9dd4b5" name="aa51f3208ad93f88630faf1194e9dd4b5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa51f3208ad93f88630faf1194e9dd4b5">&#9670;&#160;</a></span>sizes_consistent()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Number&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool sizes_consistent </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The O(1) part of <code><a class="el" href="#af1bcf5d9cef1b1e64bcde40a5dbcfcb3">consistent()</a></code>, cheap enough for every insertion. </p>
+
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00232">232</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="sparse-set_8hh_source.html#l00109">insert()</a>, and <a class="el" href="sparse-set_8hh_source.html#l00096">reserve()</a>.</p>
+
+</div>
+</div>
 <a id="a47fdc9eea42b6975cdc835bb2e08810e" name="a47fdc9eea42b6975cdc835bb2e08810e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a47fdc9eea42b6975cdc835bb2e08810e">&#9670;&#160;</a></span>sort()</h2>
 
@@ -1447,9 +1482,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00319">319</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00326">326</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -1478,9 +1513,9 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00350">350</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00357">357</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
-<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00229">consistent()</a>.</p>
+<p class="reference">References <a class="el" href="sparse-set_8hh_source.html#l00237">consistent()</a>.</p>
 
 </div>
 </div>
@@ -1514,7 +1549,7 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00361">361</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="sparse-set_8hh_source.html#l00368">368</a> of file <a class="el" href="sparse-set_8hh_source.html">sparse-set.hh</a>.</p>
 
 </div>
 </div>
