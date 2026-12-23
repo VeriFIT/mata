@@ -1,0 +1,177 @@
+--- a/src/nft/operations.cc
++++ b/src/nft/operations.cc
+@@ -9,6 +9,7 @@
+ #include <iterator>
+ #include <limits>
+ #include <map>
++#include <numeric>
+ #include <optional>
+ #include <queue>
+ #include <ranges>
+@@ -227,11 +228,163 @@
+ 	class_bits.drain([&](const size_t target_class) { targets.push_back(static_cast<State>(target_class)); });
+ }
+ 
++// Experimental copy of the coarsest forward bisimulation of src/nfa/bisimulation-internal.hh, with levels.
++/// Partition of the states into blocks, numbered by their smallest states.
++struct Blocks {
++	std::vector<State> block_of;
++	std::vector<State> first_state; ///< The smallest state of every block.
++};
++
++/// Coarsest forward bisimulation of @p aut, by refining signatures; each round recomputes only the states whose
++///  successors moved.
++Blocks bisimulation(const Nft& aut) {
++	const size_t num_of_states = aut.num_of_states();
++	std::vector<std::vector<State>> predecessors(num_of_states);
++	for (State q = 0; q < num_of_states; ++q) {
++		for (const SymbolPost& symbol_post : aut.delta[q]) {
++			for (const State target : symbol_post.targets) { predecessors[target].push_back(q); }
++		}
++	}
++
++	// Initial blocks: (level, finality), numbered in the order of their first states.
++	std::vector<State> block_of(num_of_states, 0);
++	std::vector<size_t> block_size;
++	{
++		std::vector<State> block_of_key(2 * (aut.levels.num_of_levels + 1), Limits::max_state);
++		for (State q = 0; q < num_of_states; ++q) {
++			State& block{block_of_key[2 * aut.levels[q] + (aut.final.contains(q) ? 1 : 0)]};
++			if (block == Limits::max_state) {
++				block = static_cast<State>(block_size.size());
++				block_size.push_back(0);
++			}
++			block_of[q] = block;
++			++block_size[block];
++		}
++	}
++	// Invariant: clean states have the signature of their block.
++	std::vector<std::vector<uint64_t>> block_signature(block_size.size());
++	std::vector<std::vector<uint64_t>> signature(num_of_states);
++	std::vector<State> dirty(num_of_states);
++	std::iota(dirty.begin(), dirty.end(), State{0});
++	std::vector<bool> is_dirty(num_of_states, true);
++	std::vector<std::pair<size_t, State>> hashed; // (hash of the signature, state) of the dirty states.
++	std::vector<State> next_dirty;
++	std::vector<std::pair<size_t, size_t>> groups; // Of equal signatures in a block: (first index in the run, size).
++	std::vector<size_t> group_of;
++	std::vector<State> new_block;
++
++	// Per block: the last symbol post that added it (to add each block once).
++	std::vector<uint64_t> block_stamp(num_of_states + 2, 0);
++	uint64_t stamp = 0;
++	const auto compute_signature = [&](const State q) {
++		std::vector<uint64_t>& state_signature = signature[q];
++		state_signature.clear();
++		// The (symbol, target block) pairs of q, each once, sorted.
++		for (const SymbolPost& symbol_post : aut.delta[q]) {
++			const size_t first = state_signature.size();
++			++stamp;
++			for (const State target : symbol_post.targets) {
++				if (block_stamp[block_of[target]] == stamp) { continue; }
++				block_stamp[block_of[target]] = stamp;
++				state_signature.push_back((uint64_t{symbol_post.symbol} << 32) | block_of[target]);
++			}
++			std::sort(state_signature.begin() + static_cast<std::ptrdiff_t>(first), state_signature.end());
++		}
++		return mata::utils::hash_range(state_signature.begin(), state_signature.end());
++	};
++
++	// Split the block of the dirty states in @p run by their signatures.
++	const auto split_block = [&](const std::span<std::pair<size_t, State>> run) {
++		const State block = block_of[run[0].second];
++		groups.clear();
++		group_of.resize(run.size());
++		// Group the states with equal signatures (equal hashes are adjacent).
++		for (size_t i = 0; i < run.size(); ++i) {
++			size_t group = groups.size();
++			for (size_t candidate = groups.size();
++				 candidate-- > 0 && run[groups[candidate].first].first == run[i].first;) {
++				if (signature[run[groups[candidate].first].second] == signature[run[i].second]) {
++					group = candidate;
++					break;
++				}
++			}
++			if (group == groups.size()) { groups.emplace_back(i, 0); }
++			++groups[group].second;
++			group_of[i] = group;
++		}
++		// The group with the signature of the clean states keeps the block; without clean states, the largest group.
++		size_t keeper = groups.size();
++		if (run.size() < block_size[block]) {
++			for (size_t candidate = 0; candidate < groups.size(); ++candidate) {
++				if (signature[run[groups[candidate].first].second] == block_signature[block]) { keeper = candidate; }
++			}
++		} else {
++			keeper = 0;
++			for (size_t candidate = 1; candidate < groups.size(); ++candidate) {
++				if (groups[candidate].second > groups[keeper].second) { keeper = candidate; }
++			}
++			block_signature[block] = signature[run[groups[keeper].first].second];
++		}
++		new_block.assign(groups.size(), block);
++		// Every group but the keeper gets a new block.
++		for (size_t candidate = 0; candidate < groups.size(); ++candidate) {
++			if (candidate == keeper) { continue; }
++			new_block[candidate] = static_cast<State>(block_size.size());
++			block_size.push_back(0);
++			block_signature.push_back(signature[run[groups[candidate].first].second]);
++		}
++		// Move the states to their new blocks; their predecessors become dirty.
++		for (size_t i = 0; i < run.size(); ++i) {
++			const State target_block = new_block[group_of[i]];
++			if (target_block == block) { continue; }
++			const State q = run[i].second;
++			--block_size[block];
++			++block_size[target_block];
++			block_of[q] = target_block;
++			for (const State p : predecessors[q]) { next_dirty.push_back(p); }
++		}
++	};
++
++	// Split the blocks of the dirty states until no state is dirty.
++	while (!dirty.empty()) {
++		hashed.clear();
++		for (const State q : dirty) { hashed.emplace_back(compute_signature(q), q); }
++		// The dirty states of a block become adjacent, sorted by hash.
++		std::ranges::sort(hashed, {}, [&](const auto& entry) {
++			return std::pair{block_of[entry.second], entry.first};
++		});
++		next_dirty.clear();
++		const auto same_block = [&](const auto& lhs, const auto& rhs) {
++			return block_of[lhs.second] == block_of[rhs.second];
++		};
++		for (const auto run : hashed | std::views::chunk_by(same_block)) { split_block(run); }
++		for (const State q : dirty) { is_dirty[q] = false; }
++		dirty.clear();
++		for (const State q : next_dirty) {
++			if (!is_dirty[q]) {
++				is_dirty[q] = true;
++				dirty.push_back(q);
++			}
++		}
++	}
++
++	// Number the blocks by their smallest states.
++	Blocks blocks{std::vector<State>(num_of_states), {}};
++	std::vector<State> renumbered(block_size.size(), Limits::max_state);
++	for (State q = 0; q < num_of_states; ++q) {
++		State& block = renumbered[block_of[q]];
++		if (block == Limits::max_state) {
++			block = static_cast<State>(blocks.first_state.size());
++			blocks.first_state.push_back(q);
++		}
++		blocks.block_of[q] = block;
++	}
++	return blocks;
++}
++
+ Nft reduce_by_merge_and_simulation(const Nft& aut, StateRenaming& state_renaming) {
+ 	const size_t num_of_states{aut.num_of_states()};
+-	const std::vector<State> class_of{nfa::algorithms::identical_successor_classes(
+-		aut, num_of_states, std::span<const Level>{aut.levels.data(), aut.levels.size()}
+-	)};
++	const std::vector<State> class_of{bisimulation(aut).block_of};
+ 	const size_t num_of_classes{num_of_states == 0 ? 0 : static_cast<size_t>(std::ranges::max(class_of)) + 1};
+ 	if (num_of_classes == num_of_states) { return reduce_size_by_simulation(aut, state_renaming); }
+ 
