@@ -21,6 +21,7 @@
 #include "../nfa/epsilon-internal.hh"
 #include "../simulation-bit-row.hh"
 #include "../simulation-class-rows.hh"
+#include "../unite-target-sets.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/delta.hh"
@@ -427,7 +428,7 @@ std::optional<bool>
 /// single level step (never a jump longer than 1) and never epsilon-labeled, every state active at a given point of
 /// the read has consumed exactly the same number of input symbols on every level. That collapses the search from
 /// the general post()'s per-(state, per-level-position) worklist down to tracking one plain @c StateSet per step (
-/// exactly like @c Nfa::read_word() ) with no position bookkeeping and no dedup machinery needed.
+/// exactly like @c Nfa::read_word() ) with no position bookkeeping.
 ///
 /// The assumption is verified lazily as the search visits states, not upfront over the whole automaton: an
 /// epsilon-labeled transition out of a visited state, or a traversed transition landing more than one level away,
@@ -443,6 +444,8 @@ std::optional<StateSet> read_word_by_levels_single_step(const Nft& nft, const st
 	const size_t num_of_levels{level_words.size()};
 	std::vector<size_t> position(num_of_levels, 0);
 	StateSet current{nft.initial.begin(), nft.initial.end()};
+	std::vector<State> next{};
+	std::vector<uint64_t> bitmap_words{};
 	Level level{0};
 
 	while (true) {
@@ -475,7 +478,7 @@ std::optional<StateSet> read_word_by_levels_single_step(const Nft& nft, const st
 		const bool level_has_symbol{position[level] < level_words[level].size()};
 		const Symbol symbol{level_has_symbol ? level_words[level][position[level]] : nft::EPSILON};
 
-		StateSet next;
+		next.clear();
 		for (const State state : current) {
 			const StatePost& state_post{nft.delta[state]};
 			// EPSILON sorts last in a StatePost (see epsilon_targets() above), so this is an O(1) check.
@@ -489,7 +492,7 @@ std::optional<StateSet> read_word_by_levels_single_step(const Nft& nft, const st
 					//  'nft' reference captured by the lambda and reports its member access as a null dereference.
 					// NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
 					if (nft.levels[target] != nft.levels.next_level_after(level)) { return false; }
-					next.insert(target);
+					mata::internal::insert_frontier_target(next, target);
 				}
 				return true;
 			}};
@@ -508,7 +511,8 @@ std::optional<StateSet> read_word_by_levels_single_step(const Nft& nft, const st
 			}
 		}
 
-		current = std::move(next);
+		mata::internal::sort_and_deduplicate_frontier(next, bitmap_words);
+		current = StateSet{utils::sorted_unique, std::move(next)};
 		++position[level];
 		level = nft.levels.next_level_after(level);
 	}

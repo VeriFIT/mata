@@ -17,6 +17,44 @@
 
 namespace mata::internal {
 
+/// Frontier sets with fewer states are kept sorted and duplicate-free on insertion.
+inline constexpr size_t MIN_GATHERED_FRONTIER_TARGETS{32};
+/// Bound of the frontier bitmap (8 KiB).
+inline constexpr size_t MAX_FRONTIER_BITMAP_WORDS{1'024};
+
+/// Insert @p state into the frontier set @p states: in order while it is small, appended with duplicates afterwards.
+inline void insert_frontier_target(std::vector<State>& states, const State state) {
+	if (states.size() >= MIN_GATHERED_FRONTIER_TARGETS) {
+		states.push_back(state);
+		return;
+	}
+	const auto it{std::ranges::lower_bound(states, state)};
+	if (it == states.end() || *it != state) { states.insert(it, state); }
+}
+
+/// Sort and deduplicate the frontier set @p states, through the reused bitmap @p words when it is dense.
+inline void sort_and_deduplicate_frontier(std::vector<State>& states, std::vector<uint64_t>& words) {
+	if (states.size() < MIN_GATHERED_FRONTIER_TARGETS) { return; }
+	// Duplicate-heavy gathers usually find an inversion at the first source boundary; ordered unique ones need no work.
+	if (std::ranges::adjacent_find(states, [](const State lhs, const State rhs) { return lhs >= rhs; }) ==
+		states.end()) {
+		return;
+	}
+	const auto [min_it, max_it]{std::ranges::minmax_element(states)};
+	const utils::detail::BitmapWindow window{*min_it, *max_it};
+	const size_t num_of_words{window.num_of_words};
+	if (num_of_words > states.size() || num_of_words > MAX_FRONTIER_BITMAP_WORDS) {
+		utils::sort_and_rmdupl(states);
+		return;
+	}
+	words.assign(num_of_words, 0);
+	const utils::detail::BitSpan bits{words};
+	const size_t base{window.first_bit()};
+	for (const State state : states) { bits.set(state - base); }
+	states.clear();
+	bits.for_each([&](const size_t bit) { states.push_back(static_cast<State>(base + bit)); });
+}
+
 /**
  * @brief The union of the target sets @p targets_of gives for the elements of @p posts.
  *
