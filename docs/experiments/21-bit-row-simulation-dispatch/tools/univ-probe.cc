@@ -49,12 +49,11 @@ int main(int argc, char** argv) {
 		try {
 			aut = nfa::builder::parse_from_mata(std::filesystem::path{path});
 		} catch (const std::exception&) { continue; }
-		const EnumAlphabet alphabet{aut.delta.get_used_symbols()};
 		std::vector<double> times{};
 		std::set<std::pair<int, int>> lengths{};
 		for (int rep{0}; rep < 5; ++rep) {
 			const auto start{std::chrono::steady_clock::now()};
-			lengths = {{static_cast<int>(aut.is_universal(alphabet)), 0}};
+			lengths = applications::strings::get_word_lengths(aut);
 			times.push_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
 		}
 		std::ranges::sort(times);

@@ -8,8 +8,6 @@ related: ["#803"]
 tags: [simulation, reduction, bit-rows, dispatch, performance]
 ---
 
-# EXP-21: Extending the bit-row simulation dispatch with dense-symbol budgets
-
 ## Question
 
 `nfa::reduce()` and `nft::reduce()` dispatch to `bit_row_fw_direct_simulation()` only under sparse budgets: at most
