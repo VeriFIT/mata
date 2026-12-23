@@ -170,11 +170,9 @@ public:
 
 	}
 
-	size_t decr(size_t label, size_t state) {
+	/// Decrements the counter with the key @p index (see key_of()) and returns its new value.
+	size_t decr(size_t index) {
 
-		assert(label*this->states_ + state < this->key_.size());
-
-		size_t index = this->key_[label*this->states_ + state];
 		size_t rowIndex = this->row_index(index);
 		size_t colIndex = this->col_index(index);
 

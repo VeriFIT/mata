@@ -10,11 +10,14 @@
 
 // Standard library headers
 #include <cmath>
+#include <cstdint>
 #include <deque>
+#include <limits>
 #include <ostream>
 #include <vector>
 #include <algorithm>
 #include <memory>
+#include <stdexcept>
 
 
 // simlib headers
@@ -319,6 +322,61 @@ class SimulationEngine
 {
 protected:
 
+	// A predecessor by some label with the key of its counter for the label (see SharedCounter::key_of()).
+	struct Pre
+	{
+		std::uint32_t state_;
+		std::uint32_t key_;
+	};
+
+	struct PreRange
+	{
+		const Pre* begin_;
+		const Pre* end_;
+
+		const Pre* begin() const { return this->begin_; }
+		const Pre* end() const { return this->end_; }
+	};
+
+	PreRange pre(size_t label, size_t state) const
+	{
+		const size_t* offset = &this->pre_offsets_[label*this->lts_.states() + state];
+
+		return PreRange{this->pre_.data() + offset[0], this->pre_.data() + offset[1]};
+	}
+
+	/// Flattens the predecessors of the LTS; needs @c key_.
+	void build_flat_pre()
+	{
+		const size_t states = this->lts_.states();
+
+		this->pre_offsets_.reserve(this->lts_.labels()*states + 1);
+		this->pre_offsets_.push_back(0);
+
+		for (size_t a = 0; a < this->lts_.labels(); ++a)
+		{
+			for (auto& sources : this->lts_.pre(a))
+			{
+				this->pre_offsets_.push_back(this->pre_offsets_.back() + sources.size());
+			}
+		}
+
+		this->pre_.reserve(this->pre_offsets_.back());
+
+		for (size_t a = 0; a < this->lts_.labels(); ++a)
+		{
+			for (auto& sources : this->lts_.pre(a))
+			{
+				for (auto& q : sources)
+				{
+					this->pre_.push_back(Pre{
+						static_cast<std::uint32_t>(q), static_cast<std::uint32_t>(this->key_[a*states + q])
+					});
+				}
+			}
+		}
+	}
+
 	template <class T>
 	void make_block(
 		const T&   states,
@@ -387,9 +445,9 @@ protected:
 		{
 			assert(elem);
 
-			for (auto& q : this->lts_.pre(label)[elem->index_])
+			for (auto& pred : this->pre(label, elem->index_))
 			{
-				auto& block = this->index_[q].block_;
+				auto& block = this->index_[pred.state_].block_;
 
 				assert(block);
 
@@ -546,11 +604,11 @@ protected:
 			{
 				assert(elem);
 
-				for (auto& pre : this->lts_.pre(a)[elem->index_])
+				for (auto& pred : this->pre(a, elem->index_))
 				{
-					if (!b1->counter_.decr(a, pre))
+					if (!b1->counter_.decr(pred.key_))
 					{
-                        this->enqueue_to_remove(b1, a, pre);
+                        this->enqueue_to_remove(b1, a, pred.state_);
 					}
 				}
 
@@ -732,6 +790,11 @@ private:
 	std::vector<size_t> key_;
 	std::vector<std::pair<size_t, size_t>> label_map_;
 
+	// The predecessors of state q by label a are pre_[pre_offsets_[i] .. pre_offsets_[i + 1]), i = a*states + q:
+	//  the refinement mostly walks them, and finds the states with their counter keys in one array.
+	std::vector<Pre> pre_;
+	std::vector<size_t> pre_offsets_;
+
 	// Scratch buffers reused across the calls of one simulation: a call allocates nothing and clears
 	//  only the entries it set, instead of zeroing a vector the size of the automaton or of the
 	//  partition per removal.
@@ -770,7 +833,9 @@ public:
             index_(lts.states()),
             queue_(),
             key_(),
-            label_map_()
+            label_map_(),
+            pre_(),
+            pre_offsets_()
 	{
 		assert(!this->index_.empty());
 	}
@@ -807,6 +872,14 @@ public:
 				this->key_[a*this->lts_.states() + q] = SharedCounter::key_of(x++, this->row_size_);
 			}
 		}
+
+		if (std::max(this->lts_.states(), SharedCounter::key_of(x, this->row_size_)) >
+			std::numeric_limits<std::uint32_t>::max())
+		{
+			throw std::length_error("simulation: too many states or counters");
+		}
+
+		this->build_flat_pre();
 
 		// initilize patition-relation
 		for (size_t i = 0; i < partition.size(); ++i)
@@ -933,6 +1006,9 @@ public:
 
 			b1->counter_.init();
 		}
+
+		// From now on, the keys are taken from pre_: free the table, as large as pre_offsets_.
+		std::vector<size_t>().swap(this->key_);
 	}
 
 	void run()
