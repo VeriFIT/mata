@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <deque>
 #include <map>
-#include <memory>
 #include <span>
 #include <stdexcept>
 #include <tuple>
@@ -21,16 +20,20 @@ using namespace mata::nft;
 
 namespace {
 
+/// A token and the rest of its chain. The nodes of a tape are owned by one container, not by each other: releasing
+/// a chain link by link would recurse as deep as the chain is long.
 struct TokenNode {
 	Symbol symbol;
-	std::shared_ptr<const TokenNode> tail;
-	std::shared_ptr<const TokenNode> skip;
+	const TokenNode* tail;
+	const TokenNode* skip;
 	size_t skip_distance;
-	size_t length;
 };
 
+/// Keeps the addresses of its nodes when it grows.
+using TokenNodes = std::deque<TokenNode>;
+
 // Lowbit skip links keep indexing into a shared witness suffix logarithmic.
-std::shared_ptr<const TokenNode> node_at(std::shared_ptr<const TokenNode> node, size_t index) {
+const TokenNode* node_at(const TokenNode* node, size_t index) {
 	while (index > 0) {
 		if (node->skip && node->skip_distance <= index) {
 			index -= node->skip_distance;
@@ -45,7 +48,7 @@ std::shared_ptr<const TokenNode> node_at(std::shared_ptr<const TokenNode> node, 
 
 /// A prefix of the shared token chain. Shortening it only changes the length.
 struct Prefix {
-	std::shared_ptr<const TokenNode> tokens{};
+	const TokenNode* tokens{nullptr};
 	size_t length{0};
 };
 
@@ -75,34 +78,23 @@ Graph make_graph(const Nft& nft) {
 	return graph;
 }
 
-Prefix append_token(const Symbol symbol, const Prefix& suffix) {
+Prefix append_token(TokenNodes& nodes, const Symbol symbol, const Prefix& suffix) {
 	const size_t length{suffix.length + 1};
 	const size_t skip_distance{length & (~length + 1)};
-	return Prefix{
-		.tokens = std::make_shared<const TokenNode>(TokenNode{
+	nodes.push_back(
+		TokenNode{
 			.symbol = symbol,
 			.tail = suffix.tokens,
 			.skip = skip_distance == length ? nullptr : node_at(suffix.tokens, skip_distance - 1),
-			.skip_distance = skip_distance,
-			.length = length
-		}),
-		.length = length
-	};
+			.skip_distance = skip_distance
+		}
+	);
+	return Prefix{.tokens = &nodes.back(), .length = length};
 }
 
-Symbol symbol_at(const Prefix& prefix, size_t index) {
+Symbol symbol_at(const Prefix& prefix, const size_t index) {
 	MATA_ASSERT(index < prefix.length);
-	const TokenNode* node{prefix.tokens.get()};
-	while (index > 0) {
-		if (node->skip && node->skip_distance <= index) {
-			index -= node->skip_distance;
-			node = node->skip.get();
-		} else {
-			--index;
-			node = node->tail.get();
-		}
-	}
-	return node->symbol;
+	return node_at(prefix.tokens, index)->symbol;
 }
 
 size_t candidate_length(const bool token_on_arc, const Prefix& suffix) {
@@ -111,23 +103,17 @@ size_t candidate_length(const bool token_on_arc, const Prefix& suffix) {
 
 /// Length of the common prefix of @p current and the token on the arc followed by @p suffix.
 size_t lcp_with_arc(const Prefix& current, const bool token_on_arc, const Symbol symbol, const Prefix& suffix) {
-	const size_t other_length{candidate_length(token_on_arc, suffix)};
-	if (current.length == other_length) {
-		if (!token_on_arc && current.tokens == suffix.tokens) { return current.length; }
-		if (token_on_arc && current.tokens && current.tokens->symbol == symbol &&
-			current.tokens->tail == suffix.tokens) {
-			return current.length;
-		}
-	}
-	const size_t bound{std::min(current.length, other_length)};
-	const TokenNode* current_node{current.tokens.get()};
-	const TokenNode* suffix_node{suffix.tokens.get()};
+	const size_t bound{std::min(current.length, candidate_length(token_on_arc, suffix))};
+	const TokenNode* current_node{current.tokens};
+	const TokenNode* suffix_node{suffix.tokens};
 	size_t matched{0};
 	while (matched < bound) {
-		const Symbol candidate{matched == 0 && token_on_arc ? symbol : suffix_node->symbol};
-		if (current_node->symbol != candidate) { break; }
-		current_node = current_node->tail.get();
-		if (matched != 0 || !token_on_arc) { suffix_node = suffix_node->tail.get(); }
+		const bool reads_arc{token_on_arc && matched == 0};
+		// Past the arc, both cursors are at the same position: on one node, they share the rest of the chain.
+		if (!reads_arc && current_node == suffix_node) { return bound; }
+		if (current_node->symbol != (reads_arc ? symbol : suffix_node->symbol)) { break; }
+		current_node = current_node->tail;
+		if (!reads_arc) { suffix_node = suffix_node->tail; }
 		++matched;
 	}
 	return matched;
@@ -167,22 +153,25 @@ WitnessPaths witness_paths(const Nft& nft, const Graph& graph) {
 	return paths;
 }
 
-/// One finite accepting path per state, used as the initial upper bound on every common prefix.
-std::vector<Prefix> initial_prefixes(const Nft& nft, const WitnessPaths& paths, const Level tape) {
+/// One finite accepting path per state, used as the initial upper bound on every common prefix. The prefixes point to
+/// @p nodes.
+std::vector<Prefix> initial_prefixes(const Nft& nft, const WitnessPaths& paths, const Level tape, TokenNodes& nodes) {
 	std::vector<Prefix> prefixes(nft.num_of_states());
 	for (const State state : paths.order) {
 		if (nft.final[state]) { continue; }
 		MATA_ASSERT(paths.targets[state] != Limits::max_state);
 		const Prefix& suffix{prefixes[paths.targets[state]]};
 		prefixes[state] = nft.levels[state] == tape && paths.symbols[state] != EPSILON
-							  ? append_token(paths.symbols[state], suffix)
+							  ? append_token(nodes, paths.symbols[state], suffix)
 							  : suffix;
 	}
 	return prefixes;
 }
 
-std::vector<Prefix> common_prefixes(const Nft& nft, const Graph& graph, const WitnessPaths& paths, const Level tape) {
-	std::vector<Prefix> prefixes{initial_prefixes(nft, paths, tape)};
+std::vector<Prefix> common_prefixes(
+	const Nft& nft, const Graph& graph, const WitnessPaths& paths, const Level tape, TokenNodes& nodes
+) {
+	std::vector<Prefix> prefixes{initial_prefixes(nft, paths, tape, nodes)};
 	std::deque<State> worklist{};
 	BoolVector queued(nft.num_of_states(), false);
 	// A zero length cannot shrink; only states that can still lose tokens need refinement.
@@ -314,7 +303,8 @@ void rebuild_post(Nft& nft, const State source, std::vector<Transition>& moves) 
 }
 
 void push_tape(Nft& result, const Nft& original, const Graph& graph, const WitnessPaths& paths, const Level tape) {
-	const std::vector<Prefix> prefixes{common_prefixes(original, graph, paths, tape)};
+	TokenNodes nodes{};
+	const std::vector<Prefix> prefixes{common_prefixes(original, graph, paths, tape, nodes)};
 	if (std::ranges::all_of(prefixes, [](const Prefix& prefix) { return prefix.length == 0; })) {
 		// Every shift is zero, so every symbol already has its rewritten value.
 		return;

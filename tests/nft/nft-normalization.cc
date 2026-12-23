@@ -226,6 +226,18 @@ TEST_CASE("mata::nft::normalize_prefixes preserves seeded bounded relations", "[
 	}
 }
 
+TEST_CASE("mata::nft::normalize_prefixes leaves marker cycles through a fence unchanged", "[nft][normalization]") {
+	constexpr Symbol eps0{10};
+	constexpr Symbol eps1{11};
+	Nft nft{Nft::with_levels(1, 3)};
+	nft.initial.insert(0);
+	nft.final.insert(2);
+	nft.delta.add(0, eps1, 1);
+	nft.delta.add(1, eps0, 0);
+	nft.delta.add(0, 'a', 2);
+	CHECK(normalize_prefixes(nft, JumpMode::RepeatSymbol, {eps0, eps1}).is_identical(nft));
+}
+
 TEST_CASE("mata::nft::normalize_prefixes rejects missing levels", "[nft][normalization]") {
 	Nft nft{Nft::with_levels(1, 2)};
 	nft.initial.insert(0);
@@ -238,14 +250,32 @@ TEST_CASE("mata::nft::normalize_prefixes rejects missing levels", "[nft][normali
 	CHECK_THROWS_AS(normalize_prefixes(nft), std::invalid_argument);
 }
 
-TEST_CASE("mata::nft::normalize_prefixes leaves marker cycles through a fence unchanged", "[nft][normalization]") {
-	constexpr Symbol eps0{10};
-	constexpr Symbol eps1{11};
+TEST_CASE("mata::nft::normalize_prefixes compares a token loop with its own suffix", "[nft][normalization]") {
+	// The accepting suffix of 1 starts with 'b', but its loop reads 'a' first, so nothing moves before 1.
 	Nft nft{Nft::with_levels(1, 3)};
 	nft.initial.insert(0);
 	nft.final.insert(2);
-	nft.delta.add(0, eps1, 1);
-	nft.delta.add(1, eps0, 0);
-	nft.delta.add(0, 'a', 2);
-	CHECK(normalize_prefixes(nft, JumpMode::RepeatSymbol, {eps0, eps1}).is_identical(nft));
+	nft.delta.add(0, EPSILON, 1);
+	nft.delta.add(1, 'a', 1);
+	nft.delta.add(1, 'b', 2);
+	CHECK(bounded_tuples(normalize_prefixes(nft), 128, 3) == bounded_tuples(nft, 128, 3));
+}
+
+TEST_CASE("mata::nft::normalize_prefixes handles long token chains", "[nft][normalization]") {
+	// Two states per layer, each reading 'a' into both states of the next layer: the accepting suffixes of a layer
+	//  differ in their first token only and share the rest. The layers are numbered from the final state 0, so the
+	//  longest suffixes belong to the last states.
+	constexpr State num_of_layers{200'000};
+	Nft nft{Nft::with_levels(1, 2 * num_of_layers + 1)};
+	nft.initial.insert({2 * num_of_layers - 1, 2 * num_of_layers});
+	nft.final.insert(0);
+	nft.delta.add(1, 'a', 0);
+	nft.delta.add(2, 'a', 0);
+	for (State layer{2}; layer <= num_of_layers; ++layer) {
+		for (const State source : {2 * layer - 1, 2 * layer}) {
+			nft.delta.add(source, 'a', 2 * layer - 3);
+			nft.delta.add(source, 'a', 2 * layer - 2);
+		}
+	}
+	CHECK(normalize_prefixes(nft).is_identical(nft));
 }
