@@ -261,6 +261,22 @@ TEST_CASE("mata::nft::normalize_prefixes compares a token loop with its own suff
 	CHECK(bounded_tuples(normalize_prefixes(nft), 128, 3) == bounded_tuples(nft, 128, 3));
 }
 
+TEST_CASE("mata::nft::normalize_prefixes normalizes separate equal accepting suffixes", "[nft][normalization]") {
+	// A_i reads 'a' into A_{i+1} and B_{i+1}, B_i only into B_{i+1}; A_n and B_n are final. Every arc already holds a
+	//  token, so nothing moves. Without sharing the two equal suffix chains, comparing the prefixes walks them token
+	//  by token and takes quadratic time in the layers.
+	constexpr size_t num_of_layers{2'000};
+	Nft nft{Nft::with_levels(1, 2 * num_of_layers + 1)};
+	nft.initial.insert(0);
+	nft.final.insert({num_of_layers, 2 * num_of_layers});
+	for (State layer{0}; layer < num_of_layers; ++layer) {
+		nft.delta.add(layer, 'a', layer + 1);
+		nft.delta.add(layer, 'a', num_of_layers + layer + 1);
+		nft.delta.add(num_of_layers + layer, 'a', num_of_layers + layer + 1);
+	}
+	CHECK(normalize_prefixes(nft).is_identical(nft));
+}
+
 TEST_CASE("mata::nft::normalize_prefixes handles long token chains", "[nft][normalization]") {
 	// Two states per layer, each reading 'a' into both states of the next layer: the accepting suffixes of a layer
 	//  differ in their first token only and share the rest. The layers are numbered from the final state 0, so the

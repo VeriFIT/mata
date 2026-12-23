@@ -8,6 +8,7 @@
 #include <span>
 #include <stdexcept>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -29,8 +30,25 @@ struct TokenNode {
 	size_t skip_distance;
 };
 
-/// Keeps the addresses of its nodes when it grows.
-using TokenNodes = std::deque<TokenNode>;
+/// A token and the tail it is appended to; two equal chains are the same sequence.
+struct TokenKey {
+	Symbol symbol;
+	const TokenNode* tail;
+	bool operator==(const TokenKey&) const = default;
+};
+
+struct TokenKeyHash {
+	size_t operator()(const TokenKey& key) const {
+		return utils::hash_combine(std::hash<Symbol>{}(key.symbol), key.tail);
+	}
+};
+
+/// Owns the nodes of a tape and keeps their addresses when it grows. Equal chains are stored once: comparing two
+/// prefixes stops at their first shared node, which separate equal copies would never reach.
+struct TokenNodes {
+	std::deque<TokenNode> nodes{};
+	std::unordered_map<TokenKey, size_t, TokenKeyHash> interned{};
+};
 
 // Lowbit skip links keep indexing into a shared witness suffix logarithmic.
 const TokenNode* node_at(const TokenNode* node, size_t index) {
@@ -80,8 +98,10 @@ Graph make_graph(const Nft& nft) {
 
 Prefix append_token(TokenNodes& nodes, const Symbol symbol, const Prefix& suffix) {
 	const size_t length{suffix.length + 1};
+	const auto [it, inserted]{nodes.interned.try_emplace(TokenKey{symbol, suffix.tokens}, nodes.nodes.size())};
+	if (!inserted) { return Prefix{.tokens = &nodes.nodes[it->second], .length = length}; }
 	const size_t skip_distance{length & (~length + 1)};
-	nodes.push_back(
+	nodes.nodes.push_back(
 		TokenNode{
 			.symbol = symbol,
 			.tail = suffix.tokens,
@@ -89,7 +109,7 @@ Prefix append_token(TokenNodes& nodes, const Symbol symbol, const Prefix& suffix
 			.skip_distance = skip_distance
 		}
 	);
-	return Prefix{.tokens = &nodes.back(), .length = length};
+	return Prefix{.tokens = &nodes.nodes.back(), .length = length};
 }
 
 Symbol symbol_at(const Prefix& prefix, const size_t index) {
