@@ -18,6 +18,12 @@ BENCH = pathlib.Path(os.environ["BENCH"])
 OUT = pathlib.Path(os.environ.get("OUT", pathlib.Path(__file__).resolve().parent))
 LIST, RESULT, REPS, CAP = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 CPUS = os.environ["ALB_CPUS"].split(",")
+if not BENCH.is_dir():
+    sys.exit(f"BENCH is not a directory: {BENCH}")
+for binary in ("off", "on"):
+    if not os.access(OUT / f"z3-{binary}", os.X_OK):
+        sys.exit(f"missing solver: {OUT / f'z3-{binary}'}")
+finished = []  # CPUs whose worker drained the queue; a worker that raised is missing.
 
 
 def limit_memory():
@@ -61,6 +67,11 @@ lock = threading.Lock()
 
 
 def worker(cpu):
+    run_jobs(cpu)
+    finished.append(cpu)
+
+
+def run_jobs(cpu):
     while True:
         try:
             i, row = jobs.get_nowait()
@@ -93,3 +104,5 @@ with open(RESULT, "w", newline="") as out:
         t.start()
     for t in threads:
         t.join()
+if len(finished) != len(CPUS):
+    sys.exit("a worker failed; results are incomplete")

@@ -9,6 +9,10 @@
 
 int main(int argc, char** argv) {
 	using Clock = std::chrono::steady_clock;
+	if (argc < 3) {
+		std::cerr << "usage: " << argv[0] << " time|<other> <product.mata>...\n";
+		return 2;
+	}
 	const bool timing{std::string_view{argv[1]} == "time"};
 	const mata::ParameterMap params{{"reduce", "forward"}};
 	for (int i{2}; i < argc; ++i) {

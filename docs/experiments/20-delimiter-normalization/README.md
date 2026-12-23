@@ -95,10 +95,12 @@ uses the best of three runs per instance and PAR-2 for unfinished instances. The
 | Full-noodle subsumption      | Same noodle counts on all six finishing products; noodlification up to 5.9× slower           | Not advanced: no noodle removed                            |
 
 Directly selecting the pre-reduction winner without a margin is not safe: one explicit/interval twin case produced 60
-versus 43 noodles. The archived gate therefore retains the full comparison for margins below 2×. Largest-first helped
-pyex and str_small_rw but was catastrophic on kaluza; there is no general-purpose order change here. Restricting it
-to equations with more than 8 or 16 side automata still lost six kaluza instances in both cases, and every lost
-instance came from kaluza. A fixed-seed shuffle lost 11 of the first 30 kaluza instances, which confirms that the
+versus 43 noodles. The archived gate therefore retains the full comparison for margins below 2×. In the explicit
+version, as measured, `lhs_first` is still reduced before the gate, so its count there is post-reduction while the other
+two are not; the interval version compares three unreduced counts. Largest-first helped pyex and str_small_rw but was
+catastrophic on kaluza; there is no general-purpose order change here. Restricting it to equations with more than 8
+side automata lost seven instances (six kaluza, one woorpje); with more than 16 it lost six, all kaluza. Neither
+variant solved a new instance. A fixed-seed shuffle lost 11 of the first 30 kaluza instances, which confirms that the
 default order is well suited to kaluza rather than accidentally good.
 
 Full-noodle subsumption passed all 79,508 focused assertions. It was run on seven products: four kaluza and three
@@ -139,6 +141,7 @@ Apply the selected patch to the recorded base and build release `libmata.a`. Bui
 that tree and against the unpatched base. Interleave their invocations on one CPU:
 
 ```sh
+export EXP=$PWD/docs/experiments/20-delimiter-normalization
 export BENCH=/path/to/smt-bench/bench
 export OUT=$PWD/.tmp/exp20
 mkdir -p "$OUT"
@@ -154,12 +157,13 @@ python3 scripts/cpu_slots.py --cpus 1 --memory 4 -- bash -c '
 
 Build Noodler with `-DFETCHCONTENT_SOURCE_DIR_MATA=/absolute/path/to/the/base-or-candidate-mata-workspace`, copy
 each solver to `$OUT/z3-off` and `$OUT/z3-on`, and run its test binary with `NOODLER_E2E_Z3` pointing at the built
-solver. Then:
+solver. Then, still in `<automata-lib-bench>` with the variables above (`ab.py` takes its CPUs from `ALB_CPUS`, which
+only `cpu_slots.py` sets):
 
 ```sh
-export OUT=$PWD/.tmp/exp20 BENCH=/path/to/smt-bench/bench
-python3 tools/ab.py tools/ab-instances.csv "$OUT/results.csv" 3 60
-python3 tools/analyze.py "$OUT/results.csv" 60
+python3 scripts/cpu_slots.py --cpus 1 --memory 8 -- \
+  python3 "$EXP/tools/ab.py" "$EXP/tools/ab-instances.csv" "$OUT/results.csv" 3 60
+python3 "$EXP/tools/analyze.py" "$OUT/results.csv" 60
 ```
 
 The archived CSV describes the same 188-instance corpus. `BENCH` supplies the corresponding SMT-LIB files;

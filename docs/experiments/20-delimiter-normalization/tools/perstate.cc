@@ -130,6 +130,10 @@ double evaluate(const Nfa& product, const std::vector<unsigned char>& order) {
 } // namespace
 
 int main(int argc, char** argv) {
+	if (argc < 2) {
+		std::fprintf(stderr, "usage: %s <product.mata> [max-evaluations]\n", argv[0]);
+		return 2;
+	}
 	const auto start{std::chrono::steady_clock::now()};
 	IntAlphabet alphabet{};
 	Nfa product{builder::parse_from_mata(std::filesystem::path{argv[1]}, &alphabet)};
