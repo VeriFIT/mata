@@ -140,7 +140,7 @@ class SmallOrdVector {
 	void clear() noexcept { size_ &= heap_flag; }
 
 	const_iterator find(const Key key) const {
-		MATA_ASSERT(is_sorted_unique());
+		MATA_EXPENSIVE_ASSERT(is_sorted_unique());
 		const Key* const first{data()};
 		const Key* const last{first + size()};
 		const Key* const it{std::lower_bound(first, last, key)};
@@ -155,7 +155,7 @@ class SmallOrdVector {
 	 * @return Iterator to @p key in the set and whether it was inserted.
 	 */
 	std::pair<iterator, bool> insert(const Key key) {
-		MATA_ASSERT(is_sorted_unique());
+		MATA_EXPENSIVE_ASSERT(is_sorted_unique());
 		const size_type n{size()};
 		if (n == 0 || data()[n - 1] < key) {
 			push_back(key);
@@ -179,7 +179,7 @@ class SmallOrdVector {
 	 * @return True if any key was inserted.
 	 */
 	bool insert(const std::span<const Key> keys) {
-		MATA_ASSERT(is_sorted_unique());
+		MATA_EXPENSIVE_ASSERT(is_sorted_unique());
 		if (keys.empty() || keys.data() == data()) { return false; }
 		const size_type n{size()};
 		if (n == 0 || data()[n - 1] < keys.front()) {
