@@ -784,16 +784,18 @@ enum class ReplaceMode : std::uint8_t {
 Nft create_identity(const Alphabet* alphabet, size_t num_of_levels = 2);
 
 /**
- * Create identity input/output transducer with 2 levels over the @p alphabet with @p level_cnt levels with single
- *  symbol @p from_symbol replaced with @to_symbol.
+ * Create identity input/output transducer with 2 levels over the @p alphabet with single symbol @p from_symbol
+ *  replaced with @p replacement.
+ * @throw std::runtime_error If @p alphabet does not contain @p from_symbol.
  */
 Nft create_identity_with_single_symbol_replace(
 	const Alphabet* alphabet, Symbol from_symbol, Symbol replacement, ReplaceMode replace_mode = ReplaceMode::All
 );
 
 /**
- * Create identity input/output transducer with 2 levels over the @p alphabet with @p level_cnt levels with single
- *  symbol @p from_symbol replaced with word @p replacement.
+ * Create identity input/output transducer with 2 levels over the @p alphabet with single symbol @p from_symbol
+ *  replaced with word @p replacement.
+ * @throw std::runtime_error If @p alphabet does not contain @p from_symbol.
  */
 Nft create_identity_with_single_symbol_replace(
 	const Alphabet* alphabet, Symbol from_symbol, const Word& replacement, ReplaceMode replace_mode = ReplaceMode::All
@@ -862,6 +864,7 @@ Nft replace_reluctant_literal(
  * @param alphabet Alphabet over which to create the NFT.
  * @param replace_mode Whether to replace all or just the single (the leftmost) occurrence of @p from_symbol.
  * @return The reluctant leftmost replace NFT.
+ * @throw std::runtime_error If @p alphabet does not contain @p from_symbol.
  */
 Nft replace_reluctant_single_symbol(
 	Symbol from_symbol, Symbol replacement, const Alphabet* alphabet, ReplaceMode replace_mode = ReplaceMode::All
@@ -874,6 +877,7 @@ Nft replace_reluctant_single_symbol(
  * @param alphabet Alphabet over which to create the NFT.
  * @param replace_mode Whether to replace all or just the single (the leftmost) occurrence of @p from_symbol.
  * @return The reluctant leftmost replace NFT.
+ * @throw std::runtime_error If @p alphabet does not contain @p from_symbol.
  */
 Nft replace_reluctant_single_symbol(
 	Symbol from_symbol, const Word& replacement, const Alphabet* alphabet, ReplaceMode replace_mode = ReplaceMode::All
@@ -926,6 +930,7 @@ class ReluctantReplace {
 	 * @param alphabet Alphabet over which to create the NFT.
 	 * @param replace_mode Whether to replace all or just the single (the leftmost) occurrence of @p from_symbol.
 	 * @return The reluctant leftmost replace NFT.
+	 * @throw std::runtime_error If @p alphabet does not contain @p from_symbol.
 	 */
 	static Nft replace_symbol(
 		Symbol from_symbol, Symbol replacement, const Alphabet* alphabet, ReplaceMode replace_mode = ReplaceMode::All
@@ -937,6 +942,7 @@ class ReluctantReplace {
 	 * @param alphabet Alphabet over which to create the NFT.
 	 * @param replace_mode Whether to replace all or just the single (the leftmost) occurrence of @p from_symbol.
 	 * @return The reluctant leftmost replace NFT.
+	 * @throw std::runtime_error If @p alphabet does not contain @p from_symbol.
 	 */
 	static Nft replace_symbol(
 		Symbol from_symbol,

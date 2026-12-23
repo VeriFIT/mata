@@ -739,6 +739,7 @@ def create_identity_with_single_symbol_replace(
     """Create an identity input/output transducer over `alphabet` with `from_symbol` replaced with `replacement`.
 
     :param replacement: Either a single symbol, or a word (list of symbols) to replace `from_symbol` with.
+    :raises RuntimeError: If `alphabet` does not contain `from_symbol`.
     """
     cdef CAlphabet* c_alphabet = alphabet.as_base().get()
     cdef vector[Symbol] c_word
@@ -804,6 +805,7 @@ def replace_reluctant_single_symbol(
     """Create an NFT modelling a reluctant leftmost replace of `from_symbol` with `replacement`.
 
     :param replacement: Either a single symbol, or a word (list of symbols) to replace `from_symbol` with.
+    :raises RuntimeError: If `alphabet` does not contain `from_symbol`.
     """
     cdef CAlphabet* c_alphabet = alphabet.as_base().get()
     cdef vector[Symbol] c_word
