@@ -7,6 +7,7 @@
 #include "mata/utils/sparse-set.hh"
 
 #include "antichain-inclusion.hh"
+#include "macrostate-posts.hh"
 #include "product-internal.hh"
 
 using namespace mata::nfa;
@@ -169,6 +170,11 @@ static bool is_included_antichains(
 
 	// For synchronised iteration over the set of states
 	SynchronizedExistentialSymbolPostIterator sync_iterator;
+	// For large macrostates, built once the synchronized iterator has done more work over them than building the rows
+	//  takes, so that small searches never pay for them.
+	std::optional<internal::MacrostateSymbolPosts> macrostate_posts{};
+	const size_t rows_cost{4 * (bigger.num_of_states() + bigger.delta.num_of_transitions())};
+	size_t iterator_work{0};
 
 	// We use DFS strategy for the worklist processing
 	while (!worklist.empty()) {
@@ -182,7 +188,14 @@ static bool is_included_antichains(
 
 		const StateSet& bigger_set{nodes[node_idx].bigger_set};
 		const StatePost* single_bigger_post{bigger_set.size() == 1 ? &bigger.delta[bigger_set.front()] : nullptr};
-		if (single_bigger_post == nullptr) {
+		if (bigger_set.size() >= internal::MacrostateSymbolPosts::MIN_MACROSTATE && !macrostate_posts.has_value()) {
+			iterator_work += bigger_set.size() * smaller.delta[smaller_state].size();
+			if (iterator_work >= rows_cost) { macrostate_posts.emplace(bigger); }
+		}
+		const bool by_rows{macrostate_posts.has_value() && macrostate_posts->serves(bigger_set)};
+		if (by_rows) {
+			macrostate_posts->load(bigger_set);
+		} else if (single_bigger_post == nullptr) {
 			sync_iterator.reset();
 			for (const State q : bigger_set) { mata::utils::push_back(sync_iterator, bigger.delta[q]); }
 		}
@@ -194,6 +207,8 @@ static bool is_included_antichains(
 			StateSet bigger_succ = {};
 			if (single_bigger_post != nullptr) {
 				bigger_succ = StateSet{single_bigger_post->get_successors(smaller_symbol).span()};
+			} else if (by_rows) {
+				bigger_succ = macrostate_posts->post(smaller_symbol);
 			} else if (sync_iterator.synchronize_with(smaller_move)) {
 				bigger_succ = sync_iterator.unify_targets();
 			}

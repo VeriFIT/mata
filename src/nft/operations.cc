@@ -20,6 +20,7 @@
 #include "../intern-table.hh"
 #include "../nfa/epsilon-internal.hh"
 #include "../simulation-bit-row.hh"
+#include "../simulation-class-rows.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/delta.hh"
@@ -109,14 +110,21 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 	// map each state q of aut to the state of the reduced automaton representing the simulation class of q
 	constexpr State no_state{std::numeric_limits<State>::max()};
 	std::vector<State> reduced(num_of_states, no_state);
+	// The representative of each class, by class.
+	std::vector<State> representative_of_class{};
 	for (State q = 0; q < num_of_states; ++q) {
 		const State q_repr_state{static_cast<State>(quot_proj[q])};
 		if (reduced[q_repr_state] == no_state) {
 			MATA_ASSERT(aut.levels[q] == aut.levels[q_repr_state]);
 			reduced[q_repr_state] = result.add_state_with_level(aut.levels[q_repr_state]);
+			representative_of_class.push_back(q_repr_state);
 		}
 		reduced[q] = reduced[q_repr_state];
 	}
+	const simulation::ClassSimulationRows class_rows{aut, sim_relation, representative_of_class, [&](const State s) {
+														 return reduced[quot_proj[s]];
+													 }};
+	std::vector<uint64_t> class_mask(class_rows.num_of_words(), 0);
 
 	for (State q = 0; q < num_of_states; ++q) {
 		const State q_class_state = reduced[q];
@@ -136,6 +144,12 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 					q_class_post.push_back(
 						SymbolPost{q_trans.symbol, SmallStateSet{reduced[quot_proj[q_trans.targets.front()]]}}
 					);
+					continue;
+				}
+				if (class_rows.applies_to(q_trans.targets.size())) {
+					SmallStateSet representatives_class_states;
+					class_rows.keep_unsimulated(q_trans.targets, reduced, class_mask, representatives_class_states);
+					q_class_post.push_back(SymbolPost(q_trans.symbol, std::move(representatives_class_states)));
 					continue;
 				}
 				// Small sets, as the targets they come from: singletons stay inline and the result moves into the post.

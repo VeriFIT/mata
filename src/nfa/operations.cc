@@ -27,6 +27,7 @@
 #include "../epsilon-components.hh"
 #include "../intern-table.hh"
 #include "../simulation-bit-row.hh"
+#include "../simulation-class-rows.hh"
 #include "epsilon-internal.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/delta.hh"
@@ -1969,13 +1970,34 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 	return BitRowRelation{num_of_states, std::move(simulators)};
 }
 
+/// A tiny transition alphabet gives the dense rows nothing to prune from: they lose to the simulation engine
+///  well below the smallest measured winning count of 12 symbols (noodles-unsat-6, S=4, loses 4x).
+constexpr size_t BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS{8};
+/// A wide transition alphabet costs one with_symbol AND per state and distinct symbol; measured winners top
+///  out at 46k symbol words (german-protocol) and the only measured losers have fewer than 8 symbols.
+constexpr size_t BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS{size_t{1} << 16};
+/// Word budgets of the dense dispatch, see BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS.
+constexpr size_t BIT_ROW_SIMULATION_MAX_DENSE_WORDS{size_t{1} << 20};
+constexpr size_t BIT_ROW_SIMULATION_MAX_DENSE_TRANSITION_WORDS{size_t{1} << 24};
+
 /// Is bit_row_fw_direct_simulation() expected to be faster than the simulation engine on @p aut?
 bool computes_bit_row_simulation(const Automaton& aut) {
 	const size_t num_of_states{aut.num_of_states()};
 	const size_t words_per_row{(num_of_states + 63) / 64};
-	return num_of_states <= BIT_ROW_SIMULATION_MAX_STATES ||
-		   (num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_SPARSE_WORDS &&
-			aut.delta.num_of_transitions() <= BIT_ROW_SIMULATION_SPARSE_DEGREE * num_of_states);
+	const size_t num_of_transitions{aut.delta.num_of_transitions()};
+	if (num_of_states <= BIT_ROW_SIMULATION_MAX_STATES ||
+		(num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_SPARSE_WORDS &&
+		 num_of_transitions <= BIT_ROW_SIMULATION_SPARSE_DEGREE * num_of_states)) {
+		return true;
+	}
+	// Beyond the sparse budgets, the dense rows still win when their cost stays bounded: the with_symbol AND
+	// of every state over every distinct symbol, and the match ANDs of every transition (str_replace_all205,
+	// all_all); a tiny alphabet gives rows no states to prune from (noodles-unsat-6 loses 4x).
+	const size_t num_of_symbols{aut.delta.get_used_symbols_vec().size()};
+	if (num_of_symbols < BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS) { return false; }
+	return num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_WORDS &&
+		   num_of_symbols * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS &&
+		   num_of_transitions * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_TRANSITION_WORDS;
 }
 
 } // namespace mata::simulation
@@ -3087,16 +3109,23 @@ Nfa quotient_by(
 	std::vector<State> reduced(num_of_states, Limits::max_state);
 
 	Nfa result;
+	// The representative of each class, by class.
+	std::vector<State> representative_of_class{};
 	// Number the classes in the order of their smallest kept states, as reduce_simulation() does on the part alone.
 	for (State q = 0; q < num_of_states; ++q) {
 		if (!is_kept(q)) { continue; }
 		if (State& q_repr = representative[quot_proj[q]]; q_repr == Limits::max_state) {
 			q_repr = q;
 			reduced[q] = result.add_state();
+			representative_of_class.push_back(q);
 		} else {
 			reduced[q] = reduced[q_repr];
 		}
 	}
+	const mata::simulation::ClassSimulationRows class_rows{
+		aut, sim_relation, representative_of_class, [&](const State s) { return reduced[s]; }
+	};
+	std::vector<uint64_t> class_mask(class_rows.num_of_words(), 0);
 
 	for (State q = 0; q < num_of_states; ++q) {
 		if (!is_kept(q)) { continue; }
@@ -3113,29 +3142,34 @@ Nfa quotient_by(
 			StatePost& q_class_post{result.delta.mutable_state_post(q_class_state)};
 			q_class_post.reserve(q_post.size());
 			for (const auto& q_trans : q_post) {
-				// Small sets, as the targets they come from: singletons stay inline and the result moves into the post.
-				const SmallStateSet representatives_of_states_to = [&] {
-					SmallStateSet state_set;
-					for (const auto s : q_trans.targets) {
-						MATA_ASSERT(is_kept(s));
-						state_set.insert(representative[quot_proj[s]]);
-					}
-					return state_set;
-				}();
-
-				// get the class states of those representatives that are not simulated by another representative in
-				// representatives_of_states_to
 				SmallStateSet representatives_class_states;
-				for (const State s : representatives_of_states_to) {
-					bool is_state_important = true; // if true, we need to keep the transition from q to s
-					for (const State p : representatives_of_states_to) {
-						if (s != p && sim_relation.get(s, p)) { // if p (different from s) simulates s
-							is_state_important = false; // as p simulates s, the transition from q to s is not important
-														// to keep, as it is subsumed in transition from q to p
-							break;
+				if (class_rows.applies_to(q_trans.targets.size())) {
+					class_rows.keep_unsimulated(q_trans.targets, reduced, class_mask, representatives_class_states);
+				} else {
+					// Small sets, as the targets they come from: singletons stay inline.
+					const SmallStateSet representatives_of_states_to = [&] {
+						SmallStateSet state_set;
+						for (const auto s : q_trans.targets) {
+							MATA_ASSERT(is_kept(s));
+							state_set.insert(representative[quot_proj[s]]);
 						}
+						return state_set;
+					}();
+
+					// get the class states of those representatives that are not simulated by another representative
+					// in representatives_of_states_to
+					for (const State s : representatives_of_states_to) {
+						bool is_state_important = true; // if true, we need to keep the transition from q to s
+						for (const State p : representatives_of_states_to) {
+							if (s != p && sim_relation.get(s, p)) { // if p (different from s) simulates s
+								is_state_important = false; // as p simulates s, the transition from q to s is not
+															// important to keep, as it is subsumed in transition
+															// from q to p
+								break;
+							}
+						}
+						if (is_state_important) { representatives_class_states.insert(reduced[s]); }
 					}
-					if (is_state_important) { representatives_class_states.insert(reduced[s]); }
 				}
 
 				// q_trans.symbol is larger than the symbols added so far, as the state post of q is ordered.

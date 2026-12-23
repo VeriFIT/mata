@@ -1,0 +1,5 @@
+instance07075 instance07075.mata states=470 transitions=18309 median_ms=101.981
+all_all all_all.mata states=3290 transitions=129517 median_ms=5305.34
+noodles-unsat-6-equation_product-178 noodles-unsat-6-equation_product-178.mata states=4105 transitions=8138 median_ms=287.629
+str-rep-all-str_replace_all205-apply_language-1 str-rep-all-str_replace_all205-apply_language-1.mata states=7878 transitions=27397 median_ms=141.753
+german-protocol german-protocol.mata states=5033 transitions=12208 median_ms=323.168

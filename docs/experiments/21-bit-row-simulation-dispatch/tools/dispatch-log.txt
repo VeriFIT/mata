@@ -1,0 +1,278 @@
+== all_all.mata
+DISPATCH 3575 165009
+== backdoor-subset-4_backdoor-subset-4.mata
+DISPATCH 1296 27758
+== backdoor-subset-x5_backdoor-subset-x5.mata
+DISPATCH 1318 22538
+== backdoor.rules_backdoor.rules.mata
+DISPATCH 3829 82918
+== chat.rules_chat.rules.mata
+DISPATCH 189 6845
+== classification-100g_classification-100g.mata
+DISPATCH 201 6686
+== dos.rules_dos.rules.mata
+DISPATCH 158 9569
+== ftp.rules_ftp.rules.mata
+DISPATCH 1803 396697
+== http-attacks-subset-1_http-attacks-subset-1.mata
+DISPATCH 1300 264085
+== http-attacks-subset-2_http-attacks-subset-2.mata
+DISPATCH 627 134797
+== http-malicious_http-malicious.mata
+DISPATCH 222 5332
+== misc.rules_misc.rules.mata
+DISPATCH 1193 231068
+== mysql.rules_mysql.rules.mata
+DISPATCH 115 15703
+== netbios.rules_netbios.rules.mata
+DISPATCH 600 146176
+== nntp.rules_nntp.rules.mata
+== policy.rules_policy.rules.mata
+DISPATCH 202 10967
+== pop2.rules_pop2.rules.mata
+== pop3.rules_pop3.rules.mata
+== specific-threats.rules_specific-threats.rules.mata
+DISPATCH 240 31764
+== sql.rules_sql.rules.mata
+DISPATCH 562 134453
+== telnet.rules_telnet.rules.mata
+DISPATCH 311 3660
+== tftp.rules_tftp.rules.mata
+== voip.rules_voip.rules.mata
+DISPATCH 1667 312460
+== web-cgi.rules_web-cgi.rules.mata
+DISPATCH 1290 180887
+== web-iis.rules_web-iis.rules.mata
+DISPATCH 1301 229378
+== web-php.rules_web-php.rules.mata
+DISPATCH 250 17413
+== instance06042.mata
+DISPATCH 142 9754
+== instance06476.mata
+DISPATCH 506 795805
+== instance06499.mata
+DISPATCH 223 5050
+== instance06590.mata
+DISPATCH 109 8902
+== instance06599.mata
+DISPATCH 132 15626
+== instance06612.mata
+== instance06622.mata
+== instance06650.mata
+DISPATCH 124 2826
+== instance06730.mata
+== instance06770.mata
+DISPATCH 139 10424
+== instance06928.mata
+DISPATCH 721 806180
+== instance06963.mata
+DISPATCH 301 5851
+== instance07006.mata
+== instance07064.mata
+DISPATCH 226 1587
+== instance07075.mata
+DISPATCH 470 857901
+== instance07137.mata
+DISPATCH 152 15974
+== instance07273.mata
+== instance07319.mata
+== instance07419.mata
+DISPATCH 152 15984
+== instance07461.mata
+== instance07609.mata
+DISPATCH 290 33895
+== instance07622.mata
+DISPATCH 247 5250
+== instance07668.mata
+DISPATCH 210 2474
+== instance07669.mata
+DISPATCH 158 15638
+== instance07674.mata
+DISPATCH 134 7061
+== instance07756.mata
+DISPATCH 721 806180
+== instance07937.mata
+== instance07947.mata
+DISPATCH 627 1110
+== instance08001.mata
+DISPATCH 124 2826
+== instance08023.mata
+== instance08114.mata
+DISPATCH 158 15638
+== instance08116.mata
+DISPATCH 603 653
+== instance08118.mata
+DISPATCH 355 19362
+== instance08186.mata
+DISPATCH 208 31612
+== instance08189.mata
+DISPATCH 114 1669
+== instance08201.mata
+DISPATCH 106 13081
+== instance08207.mata
+DISPATCH 211 4653
+== instance08227.mata
+DISPATCH 126 9089
+== instance08252.mata
+DISPATCH 721 806180
+== instance08289.mata
+== instance08347.mata
+DISPATCH 134 7061
+== instance08361.mata
+DISPATCH 603 653
+== instance08518.mata
+DISPATCH 372 2091
+== instance08521.mata
+== instance08567.mata
+== instance08588.mata
+DISPATCH 355 19362
+== instance08686.mata
+DISPATCH 139 1348
+== instance08717.mata
+DISPATCH 372 2091
+== instance08769.mata
+DISPATCH 125 8914
+== instance08817.mata
+DISPATCH 125 8914
+== instance08868.mata
+== instance08891.mata
+DISPATCH 132 15626
+== instance09052.mata
+== instance09099.mata
+DISPATCH 211 4653
+== instance09179.mata
+== instance09190.mata
+== instance09233.mata
+DISPATCH 109 8902
+== instance09248.mata
+DISPATCH 223 5050
+== instance09322.mata
+DISPATCH 247 5250
+== instance09458.mata
+== instance09604.mata
+DISPATCH 627 1110
+== instance09752.mata
+DISPATCH 124 2826
+== instance09860.mata
+== instance09878.mata
+== instance09928.mata
+DISPATCH 372 2091
+== instance10088.mata
+DISPATCH 247 5250
+== instance10101.mata
+DISPATCH 152 15989
+== instance10136.mata
+DISPATCH 137 12402
+== instance10231.mata
+DISPATCH 137 12402
+== instance10311.mata
+== instance10396.mata
+DISPATCH 114 1699
+== instance10401.mata
+DISPATCH 506 795805
+== instance10402.mata
+== instance10403.mata
+== instance10591.mata
+DISPATCH 323 6204
+== instance10624.mata
+== instance10840.mata
+== instance11056.mata
+DISPATCH 323 6204
+== instance11144.mata
+DISPATCH 137 12402
+== instance11184.mata
+DISPATCH 152 15974
+== instance11296.mata
+== instance11344.mata
+DISPATCH 301 5851
+== instance11414.mata
+== instance11420.mata
+== instance11506.mata
+== instance11538.mata
+== instance11556.mata
+== instance11594.mata
+DISPATCH 721 806180
+== instance11630.mata
+DISPATCH 137 12402
+== instance11742.mata
+DISPATCH 224 5986
+== instance11764.mata
+DISPATCH 152 16004
+== instance11999.mata
+== instance12011.mata
+== instance12071.mata
+DISPATCH 247 5250
+== instance12107.mata
+DISPATCH 128 108191
+== instance12167.mata
+DISPATCH 132 15626
+== instance12185.mata
+== instance12290.mata
+DISPATCH 208 31612
+== instance12336.mata
+== instance12516.mata
+DISPATCH 178 9634
+== instance12554.mata
+DISPATCH 126 9089
+== instance12687.mata
+DISPATCH 139 1348
+== instance12829.mata
+== instance12846.mata
+DISPATCH 355 19362
+== instance12881.mata
+DISPATCH 223 5050
+== instance12889.mata
+== instance13074.mata
+== instance13261.mata
+DISPATCH 211 4653
+== instance13315.mata
+DISPATCH 178 9634
+== instance13427.mata
+== instance13437.mata
+DISPATCH 109 8902
+== instance13519.mata
+DISPATCH 114 3516
+== instance13794.mata
+DISPATCH 208 31612
+== instance13823.mata
+DISPATCH 247 5250
+== instance13860.mata
+== instance13895.mata
+DISPATCH 161 1248
+== instance13903.mata
+DISPATCH 323 6204
+== instance13934.mata
+DISPATCH 226 1587
+== instance14322.mata
+DISPATCH 247 5250
+== instance14468.mata
+DISPATCH 226 1587
+== instance14761.mata
+== instance14763.mata
+DISPATCH 142 9754
+== instance14818.mata
+DISPATCH 142 9754
+== instance14883.mata
+== instance14896.mata
+DISPATCH 128 108191
+== instance14906.mata
+== instance14920.mata
+== instance14921.mata
+== instance14954.mata
+== instance15087.mata
+DISPATCH 372 2091
+== instance15133.mata
+DISPATCH 323 6204
+== instance15137.mata
+== instance15138.mata
+== instance15275.mata
+DISPATCH 142 9754
+== instance15312.mata
+DISPATCH 114 3516
+== instance15328.mata
+DISPATCH 109 8902
+== instance15391.mata
+DISPATCH 109 8902
+== instance15866.mata
+DISPATCH 355 19362
+== instance14847-1.mata
