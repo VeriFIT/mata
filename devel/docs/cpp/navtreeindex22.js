@@ -1,5 +1,7 @@
 var NAVTREEINDEX22 =
 {
+"globals_enum.html":[15,1,2],
+"globals_func.html":[15,1,1],
 "graph-index_8hh.html":[15,0,1,0,1,4],
 "graph-index_8hh_source.html":[15,0,1,0,1,4],
 "hierarchy.html":[14,1],
@@ -41,8 +43,8 @@ var NAVTREEINDEX22 =
 "lazy-generator_8hh_source.html":[15,0,1,0,8,8],
 "mata-writer_8hh.html":[15,0,2,9],
 "mata-writer_8hh_source.html":[15,0,2,9],
-"merge-noodles_8hh.html":[15,0,2,0,0,0],
-"merge-noodles_8hh_source.html":[15,0,2,0,0,0],
+"merge-noodles_8hh.html":[15,0,2,0,0,1],
+"merge-noodles_8hh_source.html":[15,0,2,0,0,1],
 "mintermization_8hh.html":[15,0,1,0,6,1],
 "mintermization_8hh_source.html":[15,0,1,0,6,1],
 "moves_8hh.html":[15,0,1,0,1,5],
@@ -114,7 +116,10 @@ var NAVTREEINDEX22 =
 "namespacemata_1_1applications_1_1strings.html#ae934976c7cf777cd9720700a6c39c3bf":[12,0,0,0,0,17],
 "namespacemata_1_1applications_1_1strings.html#aeb0ca0d834b83d49a9c760b54393670a":[12,0,0,0,0,12],
 "namespacemata_1_1applications_1_1strings_1_1internal.html":[12,0,0,0,0,3],
-"namespacemata_1_1applications_1_1strings_1_1internal.html#ac06d19ca747c7f13fdbe0ca3ca715bbd":[12,0,0,0,0,3,2],
+"namespacemata_1_1applications_1_1strings_1_1internal.html#a0eeff225e80b711a2ba5bf0bd37f6dd0":[12,0,0,0,0,3,2],
+"namespacemata_1_1applications_1_1strings_1_1internal.html#a2da2b53c35a3ebed3ec90e2a51de394d":[12,0,0,0,0,3,4],
+"namespacemata_1_1applications_1_1strings_1_1internal.html#a868b48b090b159ed1b499fb8a7593262":[12,0,0,0,0,3,3],
+"namespacemata_1_1applications_1_1strings_1_1internal.html#ac06d19ca747c7f13fdbe0ca3ca715bbd":[12,0,0,0,0,3,5],
 "namespacemata_1_1applications_1_1strings_1_1replace.html":[12,0,0,0,0,1],
 "namespacemata_1_1applications_1_1strings_1_1replace.html#a04dc63bb1d5d5df4d6f49cab4640e650":[12,0,0,0,0,1,1],
 "namespacemata_1_1applications_1_1strings_1_1replace.html#a04dc63bb1d5d5df4d6f49cab4640e650a66ba162102bbf6ae31b522aec561735e":[12,0,0,0,0,1,1,0],
@@ -244,10 +249,5 @@ var NAVTREEINDEX22 =
 "namespacemata_1_1nfa.html#a8b6f41a8da6c6da56bb27964b15deaec":[12,0,0,3,15],
 "namespacemata_1_1nfa.html#a8eb2052a4bbb9e5b8a91ad52c50f3d20":[12,0,0,3,69],
 "namespacemata_1_1nfa.html#a9c5f8f2e9759e148b0efffa135e15dae":[12,0,0,3,73],
-"namespacemata_1_1nfa.html#a9d863235d966c3713a5d0df5d1bae43f":[12,0,0,3,14],
-"namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a":[12,0,0,3,27],
-"namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa4f502b57d2835715eaa382c7d4c32e94":[12,0,0,3,27,0],
-"namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aa9996dbd878c34fa22d85155a91b60634":[12,0,0,3,27,1],
-"namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87aafbba8afc6bd2e909612e076f0c4945c6":[12,0,0,3,27,2],
-"namespacemata_1_1nfa.html#aa17b4f2c0621a70fb7a57838cd54a48e":[12,0,0,3,63]
+"namespacemata_1_1nfa.html#a9d863235d966c3713a5d0df5d1bae43f":[12,0,0,3,14]
 };

@@ -235,15 +235,15 @@ var NAVTREEINDEX =
 "classmata_1_1utils_1_1OrdVector.html#aaeec0eaba49bd9642a5f75d59607d8d4",
 "classmata_1_1utils_1_1SparseSet.html#ab3ca1eaf5408c0467c82f456fe0bb5ab",
 "classmata_1_1utils_1_1detail_1_1FlatTable.html#a89ee4af671bea8010afefa24615470ef",
-"graph-index_8hh.html",
-"namespacemata_1_1nfa.html#aa4ee3a9289d60907f56bf1c6da5f88ef",
-"namespacemata_1_1nft.html#a1a6c4360d949b326fd7820dca24a2b09",
-"namespacemata_1_1nftintv_1_1plumbing.html#a30570c75ce0ad11b783c44598428782a",
-"nft_2delta_8hh_source.html",
-"structmata_1_1NameStore_1_1Range.html#a5857113734639342b5d7ecc9a7dd614e",
-"structmata_1_1nfa_1_1internal_1_1Node.html",
-"structmata_1_1parser_1_1ParsedSection.html#a3bd292f9893120980d41415dd4115e68",
-"structmata_1_1utils_1_1PairHash.html#a3222b90799e9c708bd23ee57a91406c5"
+"globals_enum.html",
+"namespacemata_1_1nfa.html#aa15a9ecd5bbd8bf7f89dbca1d8dfe87a",
+"namespacemata_1_1nft.html#a099f46786534b236663f777c608cd994",
+"namespacemata_1_1nftintv_1_1plumbing.html",
+"nft_2algorithms_8hh.html",
+"structmata_1_1NameStore_1_1Range.html",
+"structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html#a14d0dd5e4970532365974894c154790d",
+"structmata_1_1parser_1_1ParsedSection.html#a18447eb8c675d0eb6c16b37242960d89",
+"structmata_1_1utils_1_1DeltaAllocator.html#afb9ded5f49336ae503bb9f2035ea902b"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

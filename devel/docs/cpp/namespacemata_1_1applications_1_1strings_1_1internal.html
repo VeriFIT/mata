@@ -103,11 +103,139 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a2da2b53c35a3ebed3ec90e2a51de394d" id="r_a2da2b53c35a3ebed3ec90e2a51de394d"><td class="memTemplParams" colspan="2">template&lt;class ForEachTransition&gt; </td></tr>
+<tr class="memitem:a2da2b53c35a3ebed3ec90e2a51de394d template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a2da2b53c35a3ebed3ec90e2a51de394d">has_adjacent_delimiters</a> (const size_t num_of_states, const ForEachTransition &amp;for_each_transition)</td></tr>
+<tr class="memdesc:a2da2b53c35a3ebed3ec90e2a51de394d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a delimiter transition of the automaton leads to a state with a transition over the other delimiter, that is, whether the order of adjacent delimiters is a choice at all.  <br /></td></tr>
+<tr class="memitem:a0eeff225e80b711a2ba5bf0bd37f6dd0" id="r_a0eeff225e80b711a2ba5bf0bd37f6dd0"><td class="memTemplParams" colspan="2">template&lt;class Initial, class IsFinal, class ForEachTransition&gt; </td></tr>
+<tr class="memitem:a0eeff225e80b711a2ba5bf0bd37f6dd0 template"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a0eeff225e80b711a2ba5bf0bd37f6dd0">count_delimiter_chains</a> (const size_t num_of_states, const Initial &amp;initial, const IsFinal &amp;is_final, const ForEachTransition &amp;for_each_transition)</td></tr>
+<tr class="memdesc:a0eeff225e80b711a2ba5bf0bd37f6dd0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number of sequences of delimiter transitions, one after another over letters, from an initial to a final state: the noodles of the automaton, up to the noodles told apart only by segments with the language {ε}.  <br /></td></tr>
+<tr class="memitem:a868b48b090b159ed1b499fb8a7593262" id="r_a868b48b090b159ed1b499fb8a7593262"><td class="memTemplParams" colspan="2">template&lt;class Aut, class CountChains&gt; </td></tr>
+<tr class="memitem:a868b48b090b159ed1b499fb8a7593262 template"><td class="memItemLeft">Aut&#160;</td><td class="memItemRight"><a class="el" href="#a868b48b090b159ed1b499fb8a7593262">fewest_delimiter_chains</a> (std::optional&lt; Aut &gt; &amp;&amp;lhs_first, std::optional&lt; Aut &gt; &amp;&amp;rhs_first, Aut &amp;&amp;unordered, const CountChains &amp;count_chains)</td></tr>
+<tr class="memdesc:a868b48b090b159ed1b499fb8a7593262"><td class="mdescLeft">&#160;</td><td class="mdescRight">Of the products with the left side's delimiter first, the right side's first, and the unordered one, the one with the fewest delimiter chains; ties keep <code class="param">lhs_first</code>, then <code class="param">rhs_first</code>.  <br /></td></tr>
 <tr class="memitem:ac06d19ca747c7f13fdbe0ca3ca715bbd" id="r_ac06d19ca747c7f13fdbe0ca3ca715bbd"><td class="memTemplParams" colspan="2">template&lt;typename Segment, typename Included&gt; </td></tr>
 <tr class="memitem:ac06d19ca747c7f13fdbe0ca3ca715bbd template"><td class="memItemLeft">std::vector&lt; std::vector&lt; std::pair&lt; Segment, <a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a4d54c4713beda3a0706a81dc0b7b495d">seg_nfa::VisitedEpsilonsCounterVector</a> &gt; &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac06d19ca747c7f13fdbe0ca3ca715bbd">merge_noodles</a> (std::vector&lt; std::vector&lt; std::pair&lt; Segment, <a class="el" href="namespacemata_1_1applications_1_1strings_1_1seg__nfa.html#a4d54c4713beda3a0706a81dc0b7b495d">seg_nfa::VisitedEpsilonsCounterVector</a> &gt; &gt; &gt; &amp;&amp;noodles, const Included &amp;included)</td></tr>
 <tr class="memdesc:ac06d19ca747c7f13fdbe0ca3ca715bbd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drop the noodles subsumed by another noodle with equal counters that shares every segment but one, in which the language of the dropped noodle is included, position by position.  <br /></td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a0eeff225e80b711a2ba5bf0bd37f6dd0" name="a0eeff225e80b711a2ba5bf0bd37f6dd0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0eeff225e80b711a2ba5bf0bd37f6dd0">&#9670;&#160;</a></span>count_delimiter_chains()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;class Initial, class IsFinal, class ForEachTransition&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">double count_delimiter_chains </td>
+          <td>(</td>
+          <td class="paramtype">const size_t</td>          <td class="paramname"><span class="paramname"><em>num_of_states</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const Initial &amp;</td>          <td class="paramname"><span class="paramname"><em>initial</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const IsFinal &amp;</td>          <td class="paramname"><span class="paramname"><em>is_final</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const ForEachTransition &amp;</td>          <td class="paramname"><span class="paramname"><em>for_each_transition</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The number of sequences of delimiter transitions, one after another over letters, from an initial to a final state: the noodles of the automaton, up to the noodles told apart only by segments with the language {ε}. </p>
+<p>Counts in <code>double:</code> the counts only decide which of two orders of delimiters to keep, and grow exponentially. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">for_each_transition</td><td>As in <code><a class="el" href="#a2da2b53c35a3ebed3ec90e2a51de394d" title="Whether a delimiter transition of the automaton leads to a state with a transition over the other del...">has_adjacent_delimiters()</a></code>. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="delimiter-chains_8hh_source.html#l00053">53</a> of file <a class="el" href="delimiter-chains_8hh_source.html">delimiter-chains.hh</a>.</p>
+
+</div>
+</div>
+<a id="a868b48b090b159ed1b499fb8a7593262" name="a868b48b090b159ed1b499fb8a7593262"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a868b48b090b159ed1b499fb8a7593262">&#9670;&#160;</a></span>fewest_delimiter_chains()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;class Aut, class CountChains&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">Aut fewest_delimiter_chains </td>
+          <td>(</td>
+          <td class="paramtype">std::optional&lt; Aut &gt; &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>lhs_first</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; Aut &gt; &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>rhs_first</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Aut &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>unordered</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const CountChains &amp;</td>          <td class="paramname"><span class="paramname"><em>count_chains</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Of the products with the left side's delimiter first, the right side's first, and the unordered one, the one with the fewest delimiter chains; ties keep <code class="param">lhs_first</code>, then <code class="param">rhs_first</code>. </p>
+<p>The operands' own EPSILON and EPSILON - 1 transitions read as delimiters, so an order can empty the nonempty <code class="param">unordered</code>; an empty order, <code>std::nullopt</code>, is never kept. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">count_chains</td><td>Called as <span class="tt">count_chains(aut)</span>; the delimiter chains of <span class="tt">aut</span> (<a class="el" href="#a0eeff225e80b711a2ba5bf0bd37f6dd0" title="The number of sequences of delimiter transitions, one after another over letters, from an initial to ...">count_delimiter_chains()</a>). </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="delimiter-chains_8hh_source.html#l00134">134</a> of file <a class="el" href="delimiter-chains_8hh_source.html">delimiter-chains.hh</a>.</p>
+
+</div>
+</div>
+<a id="a2da2b53c35a3ebed3ec90e2a51de394d" name="a2da2b53c35a3ebed3ec90e2a51de394d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2da2b53c35a3ebed3ec90e2a51de394d">&#9670;&#160;</a></span>has_adjacent_delimiters()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;class ForEachTransition&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">bool has_adjacent_delimiters </td>
+          <td>(</td>
+          <td class="paramtype">const size_t</td>          <td class="paramname"><span class="paramname"><em>num_of_states</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const ForEachTransition &amp;</td>          <td class="paramname"><span class="paramname"><em>for_each_transition</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether a delimiter transition of the automaton leads to a state with a transition over the other delimiter, that is, whether the order of adjacent delimiters is a choice at all. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">for_each_transition</td><td>Called as <span class="tt">for_each_transition(state, visit)</span>; calls <span class="tt">visit(delimiter, target)</span> for every transition, <code>delimiter</code> being the delimiter read, or <code>std::nullopt</code> for a letter. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="delimiter-chains_8hh_source.html#l00026">26</a> of file <a class="el" href="delimiter-chains_8hh_source.html">delimiter-chains.hh</a>.</p>
+
+</div>
+</div>
 <a id="ac06d19ca747c7f13fdbe0ca3ca715bbd" name="ac06d19ca747c7f13fdbe0ca3ca715bbd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac06d19ca747c7f13fdbe0ca3ca715bbd">&#9670;&#160;</a></span>merge_noodles()</h2>
 

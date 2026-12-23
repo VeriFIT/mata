@@ -1,5 +1,10 @@
 var NAVTREEINDEX26 =
 {
+"nft_2algorithms_8hh.html":[15,0,1,0,4,0],
+"nft_2algorithms_8hh_source.html":[15,0,1,0,4,0],
+"nft_2builder_8hh.html":[15,0,1,0,4,1],
+"nft_2builder_8hh_source.html":[15,0,1,0,4,1],
+"nft_2delta_8hh.html":[15,0,1,0,4,3],
 "nft_2delta_8hh_source.html":[15,0,1,0,4,3],
 "nft_2plumbing_8hh.html":[15,0,1,0,4,5],
 "nft_2plumbing_8hh_source.html":[15,0,1,0,4,5],
@@ -47,8 +52,8 @@ var NAVTREEINDEX26 =
 "re2parser_8hh.html#a2b0bc3d01afe63513db0197f4105c808a2ad869afeb953d2aad1cf9fbe870ce7b":[15,0,1,0,6,3,1,1],
 "re2parser_8hh.html#a2b0bc3d01afe63513db0197f4105c808a81f91ccd37ce1d232cbfc1520374319d":[15,0,1,0,6,3,1,0],
 "re2parser_8hh_source.html":[15,0,1,0,6,3],
-"reachability_8hh.html":[15,0,2,0,0,1],
-"reachability_8hh_source.html":[15,0,2,0,0,1],
+"reachability_8hh.html":[15,0,2,0,0,2],
+"reachability_8hh_source.html":[15,0,2,0,0,2],
 "relation_8hh.html":[15,0,1,0,10],
 "relation_8hh_source.html":[15,0,1,0,10],
 "residual-bits_8hh.html":[15,0,2,1,4],
@@ -92,8 +97,8 @@ var NAVTREEINDEX26 =
 "script-language.html#values-and-sorts":[8,4],
 "script-language.html#what-loading-does":[8,6,0],
 "script-language.html#witnesses":[8,9,1],
-"segment-trim_8hh.html":[15,0,2,0,0,2],
-"segment-trim_8hh_source.html":[15,0,2,0,0,2],
+"segment-trim_8hh.html":[15,0,2,0,0,3],
+"segment-trim_8hh_source.html":[15,0,2,0,0,3],
 "simulation-bit-row_8hh.html":[15,0,2,10],
 "simulation-bit-row_8hh_source.html":[15,0,2,10],
 "simulation_8hh.html":[15,0,1,0,7,3],
@@ -244,10 +249,5 @@ var NAVTREEINDEX26 =
 "structmata_1_1NameStore_1_1Chunk.html#a0139f823339e87177f83056c0133cf8d":[12,0,0,27,0,1],
 "structmata_1_1NameStore_1_1Chunk.html#a0139f823339e87177f83056c0133cf8d":[14,0,0,27,0,1],
 "structmata_1_1NameStore_1_1Chunk.html#aafe54ce62c738da00a7d092254ba3d88":[12,0,0,27,0,0],
-"structmata_1_1NameStore_1_1Chunk.html#aafe54ce62c738da00a7d092254ba3d88":[14,0,0,27,0,0],
-"structmata_1_1NameStore_1_1Range.html":[12,0,0,27,1],
-"structmata_1_1NameStore_1_1Range.html":[14,0,0,27,1],
-"structmata_1_1NameStore_1_1Range.html#a0d144dc0322a121ad101344370d017c5":[12,0,0,27,1,2],
-"structmata_1_1NameStore_1_1Range.html#a0d144dc0322a121ad101344370d017c5":[14,0,0,27,1,2],
-"structmata_1_1NameStore_1_1Range.html#a5857113734639342b5d7ecc9a7dd614e":[12,0,0,27,1,1]
+"structmata_1_1NameStore_1_1Chunk.html#aafe54ce62c738da00a7d092254ba3d88":[14,0,0,27,0,0]
 };

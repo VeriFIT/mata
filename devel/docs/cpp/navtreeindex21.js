@@ -130,6 +130,8 @@ var NAVTREEINDEX21 =
 "core_2delta_8hh_source.html":[15,0,1,0,1,3],
 "cursor_8hh.html":[15,0,1,0,1,2],
 "cursor_8hh_source.html":[15,0,1,0,1,2],
+"delimiter-chains_8hh.html":[15,0,2,0,0,0],
+"delimiter-chains_8hh_source.html":[15,0,2,0,0,0],
 "delta-allocator_8hh.html":[15,0,1,0,8,6],
 "delta-allocator_8hh_source.html":[15,0,1,0,8,6],
 "deprecated.html":[11],
@@ -247,7 +249,5 @@ var NAVTREEINDEX21 =
 "generator-support_8hh.html#af785309bb8bef4b8f6132f78e843b1f6":[15,0,1,0,8,7,1],
 "generator-support_8hh_source.html":[15,0,1,0,8,7],
 "globals.html":[15,1,0],
-"globals_defs.html":[15,1,3],
-"globals_enum.html":[15,1,2],
-"globals_func.html":[15,1,1]
+"globals_defs.html":[15,1,3]
 };
