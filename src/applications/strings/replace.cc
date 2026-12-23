@@ -361,19 +361,6 @@ Nft mata::applications::strings::replace::replace_reluctant_regex(
 	return ReluctantReplace::replace_regex(std::move(aut), replacement, alphabet, replace_mode, begin_marker);
 }
 
-nfa::Nfa ReluctantReplace::end_marker_dfa(nfa::Nfa regex) {
-	regex = as_dfa(std::move(regex));
-	const std::vector<State> orig_finals(regex.final.begin(), regex.final.end());
-	for (const State orig_final : orig_finals) {
-		const State new_final = regex.add_state();
-		regex.final.insert(new_final);
-		regex.final.erase(orig_final);
-		regex.delta.mutable_state_post(new_final) = std::move(regex.delta.mutable_state_post(orig_final));
-		regex.delta.add(orig_final, EPSILON, new_final);
-	}
-	return regex;
-}
-
 Nft ReluctantReplace::marker_nft(const nfa::Nfa& marker_dfa, const Symbol marker) {
 	Nft dft_marker{nft::builder::from_nfa_with_levels_zero(marker_dfa)};
 	const size_t dft_marker_num_of_states{dft_marker.num_of_states()};
@@ -450,10 +437,6 @@ Nft ReluctantReplace::begin_marker_nft(const nfa::Nfa& marker_nfa, const Symbol 
 	begin_marker_nft.final = begin_marker_nft.initial;
 	begin_marker_nft.initial = {new_initial};
 	return begin_marker_nft;
-}
-
-Nft ReluctantReplace::end_marker_dft(const nfa::Nfa& end_marker_dfa, const Symbol end_marker) {
-	return marker_nft(end_marker_dfa, end_marker);
 }
 
 nfa::Nfa ReluctantReplace::reluctant_nfa_with_marker(

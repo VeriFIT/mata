@@ -215,6 +215,9 @@ inline uint64_t macrostate_signature(const StateSet& macrostate) {
 /**
  * @brief Inclusion implemented by antichain algorithms.
  *
+ * @c EPSILON is read as an ordinary synchronized symbol; the public @c nfa::is_included() and
+ *  @c nfa::are_equivalent() wrappers remove epsilon transitions before calling this algorithm.
+ *
  * @param[in] smaller Automaton which language should be included in the bigger one
  * @param[in] bigger Automaton which language should include the smaller one
  * @param[in] alphabet Alphabet of both automata (not needed for antichain algorithm)
@@ -285,6 +288,8 @@ bool is_universal_naive(const Nfa& aut, const Alphabet& alphabet, Run* cex);
 
 /**
  * @brief check universality based on subset construction with antichains.
+ *
+ * @c EPSILON is read as an ordinary letter; @c Nfa::is_universal() removes epsilon transitions first.
  *
  * @param[in] aut Automaton which universality is checked
  * @param[in] alphabet Alphabet of the automaton

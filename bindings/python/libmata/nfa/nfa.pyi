@@ -604,6 +604,10 @@ class Nfa:
         :param OnTheFlyAlphabet alphabet: on the fly alphabet.
         :param dict params: additional params to the function, currently supports key 'algorithm',
             which determines used universality test.
+
+        Epsilon transitions are removed from a copy of the automaton before the check, and epsilon in the alphabet
+        is ignored.
+
         :return: true if NFA is universal.
         """
     def is_in_lang(self, word: list[Symbol], use_epsilon: bool = False, match_prefix: bool = False) -> bool:
@@ -962,6 +966,10 @@ def is_included_with_cex(
     :param Nfa rhs: bigger automaton
     :param alph.Alphabet alphabet: alpabet shared by two automata
     :param dict params: additional params
+
+    Epsilon transitions are removed from copies of the operands that have them, so the counterexample
+    refers to the states of those epsilon-free copies.
+
     :return: true if lhs is included by rhs, counter example word if not
     """
 
@@ -977,6 +985,9 @@ def is_included(
     :param Nfa rhs: bigger automaton
     :param alph.Alphabet alphabet: alpabet shared by two automata
     :param dict params: additional params
+
+    Epsilon transitions are removed from copies of the operands that have them.
+
     :return: true if lhs is included by rhs, counter example word if not
     """
 
@@ -993,6 +1004,9 @@ def equivalence_check(
     :param alph.Alphabet alphabet: Alphabet shared by two automata.
     :param dict params: Additional params:
     - "algorithm": "antichains"
+
+    Epsilon transitions are removed from copies of the operands that have them.
+
     :return: True if lhs is equivalent to rhs, False otherwise.
     """
 

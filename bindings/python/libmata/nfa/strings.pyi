@@ -189,7 +189,10 @@ def create_identity_with_single_symbol_replace(
     replacement: Symbol | list[Symbol],
     replace_mode: ReplaceMode = ReplaceMode.All,
 ) -> mata_nft.Nft:
-    """Create an identity input/output transducer over `alphabet` with `from_symbol` replaced with `replacement`."""
+    """Create an identity input/output transducer over `alphabet` with `from_symbol` replaced with `replacement`.
+
+    :raises RuntimeError: If `alphabet` does not contain `from_symbol`.
+    """
 
 def replace_reluctant_regex(
     regex_or_aut: str | mata_nfa.Nfa,
@@ -215,4 +218,7 @@ def replace_reluctant_single_symbol(
     alphabet: alph.Alphabet,
     replace_mode: ReplaceMode = ReplaceMode.All,
 ) -> mata_nft.Nft:
-    """Create an NFT modelling a reluctant leftmost replace of `from_symbol` with `replacement`."""
+    """Create an NFT modelling a reluctant leftmost replace of `from_symbol` with `replacement`.
+
+    :raises RuntimeError: If `alphabet` does not contain `from_symbol`.
+    """

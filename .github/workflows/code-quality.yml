@@ -635,6 +635,40 @@ jobs:
         run: cmake --build build --target tests --parallel 4
       - name: Run unit tests with the whole-container assertions
         run: ctest --test-dir build -j 4 --output-on-failure --no-tests=error
+  debug-iterators:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/workflows/actions/setup
+        with:
+          os: ubuntu-latest
+      - uses: ./.github/workflows/actions/install-solvers
+        with:
+          os: ubuntu-latest
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: debug-iterators-ubuntu-latest
+          max-size: 500M
+      # The debug mode of libstdc++ reports invalidated and singular iterators, which neither the sanitizers nor
+      #  `_GLIBCXX_ASSERTIONS` see. It changes the layout of the containers, so the whole build has to use it.
+      - name: Configure with the libstdc++ debug mode
+        run: |
+          cmake -B build -S . \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS=-D_GLIBCXX_DEBUG \
+            -DMATA_BUILD_EXAMPLES=OFF
+      - name: Build unit tests
+        run: cmake --build build --target tests --parallel 4
+      # The debug mode checks the whole heap on every `std::push_heap()`, so the two regex tests on chains of 140,000
+      #  states take quadratic time in it. Every other job runs them.
+      - name: Run unit tests with the libstdc++ debug mode
+        run: |
+          ctest --test-dir build -j 4 --output-on-failure --no-tests=error \
+            --exclude-regex 'print_to_regex\(\) (produces readable output for a long chain|to a stream writes multiple blocks)'
   build-docs:
     runs-on: ${{ matrix.os }}
     strategy:

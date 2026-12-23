@@ -380,6 +380,34 @@ TEST_CASE("mata::nft differential: remove_epsilon() keeps the relation", "[diffe
 	CHECK(shared_epsilon_successors > 0);
 }
 
+// The level and final markers of the simulation must not collide with EPSILON or DONT_CARE (#727).
+TEST_CASE("mata::nft differential: reduce() keeps the relation - issue #727", "[differential]") {
+	size_t num_of_reduced{0};
+	size_t num_of_reduced_with_special_symbols{0};
+	for (unsigned seed{0}; seed < 1'000; ++seed) {
+		std::mt19937 rng{seed};
+		const size_t num_of_symbols{1 + seed % 2};
+		const size_t num_of_levels{1 + seed % 3};
+		const bool with_dont_care{seed / 6 % 2 == 0};
+		const bool with_epsilon{seed / 12 % 2 == 0};
+		const bool with_jumps{seed / 24 % 2 == 0};
+		const Nft nft{random_nft(rng, 3, num_of_symbols, num_of_levels, with_dont_care, with_epsilon, with_jumps)};
+		INFO(describe(seed, nft));
+
+		const Nft trimmed{Nft{nft}.trim()};
+		const Nft reduced{reduce(nft)};
+		CHECK(reduced.levels.num_of_levels == num_of_levels);
+		CHECK(bounded_tuples(reduced, num_of_symbols, 2) == bounded_tuples(nft, num_of_symbols, 2));
+		CHECK(are_equivalent(nft, reduced));
+		if (reduced.num_of_states() < trimmed.num_of_states()) {
+			++num_of_reduced;
+			if (with_dont_care && with_epsilon) { ++num_of_reduced_with_special_symbols; }
+		}
+	}
+	CHECK(num_of_reduced > 0);
+	CHECK(num_of_reduced_with_special_symbols > 0);
+}
+
 // project_out() keeps the relation of its input with the words of the projected levels left out, for every proper
 //  subset of the levels, including those that wrap around through level 0, such as {0, 2} of three levels. The
 //  jumps are read in the jump mode given to project_out() on both sides. On a trimmed input, the result is trimmed.

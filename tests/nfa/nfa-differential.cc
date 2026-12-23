@@ -324,6 +324,8 @@ constexpr size_t MAX_WORD_LENGTH{5};
 const ParameterMap SIMULATION{{"algorithm", "simulation"}, {"type", "after"}, {"direction", "forward"}};
 const ParameterMap RESIDUAL_AFTER{{"algorithm", "residual"}, {"type", "after"}, {"direction", "forward"}};
 const ParameterMap RESIDUAL_WITH{{"algorithm", "residual"}, {"type", "with"}, {"direction", "forward"}};
+const ParameterMap RESIDUAL_AFTER_BACKWARD{{"algorithm", "residual"}, {"type", "after"}, {"direction", "backward"}};
+const ParameterMap RESIDUAL_WITH_BACKWARD{{"algorithm", "residual"}, {"type", "with"}, {"direction", "backward"}};
 const ParameterMap CLASSICAL{{"algorithm", "classical"}};
 const ParameterMap BRZOZOWSKI{{"algorithm", "brzozowski"}};
 const ParameterMap HOPCROFT{{"algorithm", "hopcroft"}};
@@ -374,11 +376,13 @@ void check_nfa_properties(
 	CHECK(same_language_on(determinize(nfa), nfa, words));
 	CHECK(same_language_on(Nfa{nfa}.trim(), nfa, words));
 
-	// Both reduction algorithms, and both ways the residual one can order its two phases, preserve
-	//  the language. The residual algorithm rejects a state renaming, so none is asked for.
+	// Both reduction algorithms, and both ways the residual one can order its two phases in either direction,
+	//  preserve the language. The residual algorithm rejects a state renaming, so none is asked for.
 	CHECK(same_language_on(reduce(nfa, nullptr, SIMULATION), nfa, words));
-	CHECK(same_language_on(reduce(nfa, nullptr, RESIDUAL_AFTER), nfa, words));
-	CHECK(same_language_on(reduce(nfa, nullptr, RESIDUAL_WITH), nfa, words));
+	for (const ParameterMap& residual :
+		 {RESIDUAL_AFTER, RESIDUAL_WITH, RESIDUAL_AFTER_BACKWARD, RESIDUAL_WITH_BACKWARD}) {
+		CHECK(same_language_on(reduce(nfa, nullptr, residual), nfa, words));
+	}
 
 	// Both algorithms accept the raw automaton: "hopcroft_nondet" normalizes its input first (#734), so it
 	//  has to agree with Brzozowski both in language and in state count.

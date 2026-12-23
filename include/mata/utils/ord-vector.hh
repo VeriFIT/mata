@@ -237,6 +237,7 @@ template <class Key, class Allocator> class OrdVector {
 	}
 
 	/// Insert the sorted, duplicate-free @p keys, such as another @c OrdVector or a @c SmallOrdVector.
+	/// @return True iff @p keys has an element that was not in this set.
 	bool insert(const std::span<const Key> keys) {
 		MATA_EXPENSIVE_ASSERT(is_sorted());
 		MATA_EXPENSIVE_ASSERT(std::ranges::is_sorted(keys));

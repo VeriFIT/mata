@@ -139,7 +139,7 @@ template <typename T> struct ClosedSet {
 			type_ == rhs.type_ && min_val_ == rhs.min_val_ && max_val_ == rhs.max_val_,
 			"Types and borders of given closed sets must be the same to perform their >=-comparison."
 		);
-		return contains(rhs.antichain);
+		return contains(rhs.antichain());
 	} // operator<= }}}
 
 	// Text representation of a closed set
