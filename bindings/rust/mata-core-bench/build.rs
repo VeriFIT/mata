@@ -16,6 +16,7 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn main() {
+	println!("cargo::rustc-check-cfg=cfg(mata_generator_support)");
 	println!("cargo::rerun-if-changed=cpp");
 	println!("cargo::rerun-if-env-changed=MATA_CMAKE_BUILD_TYPE");
 	let include = env::var("DEP_MATA_INCLUDE").expect("mata-sys exports libmata's headers");
@@ -33,6 +34,10 @@ fn main() {
 	// The headers must see libmata's assertions as libmata did.
 	if !env::var("MATA_CMAKE_BUILD_TYPE").is_ok_and(|ty| ty.eq_ignore_ascii_case("Debug")) {
 		build.define("NDEBUG", None);
+	}
+	// The lazy word enumeration needs libmata's `std::generator` support, which Emscripten lacks.
+	if env::var("DEP_MATA_SYS_HAS_GENERATOR_SUPPORT").as_deref() == Ok("1") {
+		println!("cargo::rustc-cfg=mata_generator_support");
 	}
 	build.compile("mata-core-bench-cpp");
 	// The glue calls into libmata, so libmata has to come after it on the link line; mata-sys's own link

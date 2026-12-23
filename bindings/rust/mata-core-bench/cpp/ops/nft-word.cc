@@ -337,6 +337,8 @@ uint32_t* mcb_nft_get_words(const Nft* aut, const uint32_t mode, const size_t ma
 	);
 }
 
+// `get_words_lazy` needs libmata's `std::generator` support, absent in Emscripten's standard library.
+#if MATA_HAS_GENERATOR_SUPPORT
 uint32_t* mcb_nft_get_words_lazy(const Nft* aut, const uint32_t mode, const size_t max_words, size_t* len) {
 	return flat_result(
 		[&] {
@@ -353,7 +355,11 @@ uint32_t* mcb_nft_get_words_lazy(const Nft* aut, const uint32_t mode, const size
 		len
 	);
 }
-
+#else
+uint32_t* mcb_nft_get_words_lazy(const Nft*, const uint32_t, const size_t, size_t* len) {
+	return flat_result([&] { return std::vector<uint32_t>{MARK}; }, len);
+}
+#endif
 uint32_t* mcb_nft_get_word_for_path(const Nft* aut, double* seconds, size_t* len) {
 	return flat_result(
 		[&] {

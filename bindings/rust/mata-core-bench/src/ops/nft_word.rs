@@ -31,6 +31,7 @@ unsafe extern "C" {
 		max_length: usize,
 		len: *mut usize,
 	) -> *mut u32;
+	#[cfg(mata_generator_support)]
 	fn mcb_nft_get_words_lazy(
 		aut: *const RawNft,
 		mode: u32,
@@ -49,6 +50,7 @@ const MARK: u32 = u32::MAX;
 /// The bound on transitions of `get_words`, which keeps the word sets small.
 const MAX_TRANSITIONS: usize = 4;
 /// The number of words taken from `get_words_lazy`.
+#[cfg(mata_generator_support)]
 const LAZY_WORDS: usize = 100;
 /// The number of accepting runs read back by `get_word_for_path`.
 const NUM_RUNS: usize = 64;
@@ -389,6 +391,7 @@ fn get_words(aut: &Nft, mode: JumpMode) -> Vec<u32> {
 	out
 }
 
+#[cfg(mata_generator_support)]
 fn get_words_lazy(aut: &Nft, mode: JumpMode) -> Vec<u32> {
 	let mut out = Vec::new();
 	for word in aut.get_words_lazy(None, mode).take(LAZY_WORDS) {
@@ -786,6 +789,13 @@ fn enumeration_specs() -> Vec<NftSpec> {
 			get_words,
 			JumpMode::NoJump
 		),
+	]
+}
+
+/// The lazy word-enumeration specs: Emscripten's libmata lacks `std::generator`, so the C++ side is unavailable there.
+#[cfg(mata_generator_support)]
+fn lazy_specs() -> Vec<NftSpec> {
+	vec![
 		words_spec!(
 			"nft_get_words_lazy",
 			mcb_nft_get_words_lazy,
@@ -810,11 +820,17 @@ fn enumeration_specs() -> Vec<NftSpec> {
 	]
 }
 
+#[cfg(not(mata_generator_support))]
+fn lazy_specs() -> Vec<NftSpec> {
+	Vec::new()
+}
+
 pub(super) fn specs() -> Vec<NftSpec> {
 	let mut specs = tuple_word_specs();
 	specs.extend(run_specs());
 	specs.extend(post_specs());
 	specs.extend(enumeration_specs());
+	specs.extend(lazy_specs());
 	specs
 }
 

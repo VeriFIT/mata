@@ -176,6 +176,8 @@ uint32_t* mcb_get_words(const Nfa* aut, size_t* len) {
 	return words_out([&] { return of_words(aut->get_words(2)); }, len);
 }
 
+// `get_words_lazy` needs libmata's `std::generator` support, absent in Emscripten's standard library.
+#if MATA_HAS_GENERATOR_SUPPORT
 uint32_t* mcb_get_words_lazy(const Nfa* aut, size_t* len) {
 	return words_out(
 		[&] {
@@ -189,5 +191,7 @@ uint32_t* mcb_get_words_lazy(const Nfa* aut, size_t* len) {
 		len
 	);
 }
-
+#else
+uint32_t* mcb_get_words_lazy(const Nfa*, size_t* len) { return copy_out({std::numeric_limits<uint32_t>::max()}, len); }
+#endif
 } // extern "C"

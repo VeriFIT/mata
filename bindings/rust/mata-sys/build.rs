@@ -51,6 +51,10 @@ fn main() {
 
 	println!("cargo::metadata=root={}", prefix.display());
 	println!("cargo::metadata=include={}", include.display());
+	println!(
+		"cargo::metadata=has_generator_support={}",
+		generator_support(&include)
+	);
 
 	// Let crates that depend on this one include Mata's headers from their own bridges.
 	cxx_build::CFG
@@ -101,6 +105,16 @@ fn main() {
 		for runtime in ["c++", "c++abi", "exceptions.js"] {
 			println!("cargo::rustc-link-lib={runtime}");
 		}
+	}
+}
+
+/// Whether Mata was built with `std::generator` support, recorded in `mata/config.hh` as 1 or 0.
+fn generator_support(include: &Path) -> &'static str {
+	let config = fs::read_to_string(include.join("mata/config.hh")).unwrap_or_default();
+	if config.contains("#define MATA_HAS_GENERATOR_SUPPORT 1") {
+		"1"
+	} else {
+		"0"
 	}
 }
 

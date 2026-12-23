@@ -22,6 +22,7 @@ unsafe extern "C" {
 	fn mcb_get_shortest_word(aut: *const RawNfa, len: *mut usize) -> *mut u32;
 	fn mcb_get_shortest_accepting_run(aut: *const RawNfa, len: *mut usize) -> *mut u32;
 	fn mcb_get_words(aut: *const RawNfa, len: *mut usize) -> *mut u32;
+	#[cfg(mata_generator_support)]
 	fn mcb_get_words_lazy(aut: *const RawNfa, len: *mut usize) -> *mut u32;
 }
 
@@ -30,6 +31,7 @@ const WALK_LENGTH: usize = 1000;
 /// The bound of `get_words`.
 const MAX_LENGTH: usize = 2;
 /// The number of words taken from `get_words_lazy`.
+#[cfg(mata_generator_support)]
 const LAZY_WORDS: usize = 1000;
 
 /// The probe walk of `cpp/ops/word.cc`: from the first initial state over non-epsilon transitions, picking
@@ -113,6 +115,7 @@ fn shortest_accepting_run(aut: &Nfa) -> Vec<u32> {
 pub(super) fn specs() -> Vec<OpSpec> {
 	let mut specs = query_specs();
 	specs.extend(witness_specs());
+	specs.extend(lazy_specs());
 	specs
 }
 
@@ -253,16 +256,26 @@ fn witness_specs() -> Vec<OpSpec> {
 			cpp: |auts| CppOut::Words(words1(mcb_get_words, &auts[0])),
 			rust: |auts| RustOut::Words(of_words(&auts[0].get_words(MAX_LENGTH))),
 		},
-		OpSpec {
-			name: "get_words_lazy",
-			arity: 1,
-			mutates: false,
-			prepare: &[],
-			cpp: |auts| CppOut::Words(words1(mcb_get_words_lazy, &auts[0])),
-			rust: |auts| {
-				let words: Vec<Word> = auts[0].get_words_lazy(None).take(LAZY_WORDS).collect();
-				RustOut::Words(of_words(&words))
-			},
-		},
 	]
+}
+
+/// The `get_words_lazy` spec: Emscripten's libmata lacks `std::generator`, so the C++ side is unavailable there.
+#[cfg(mata_generator_support)]
+fn lazy_specs() -> Vec<OpSpec> {
+	vec![OpSpec {
+		name: "get_words_lazy",
+		arity: 1,
+		mutates: false,
+		prepare: &[],
+		cpp: |auts| CppOut::Words(words1(mcb_get_words_lazy, &auts[0])),
+		rust: |auts| {
+			let words: Vec<Word> = auts[0].get_words_lazy(None).take(LAZY_WORDS).collect();
+			RustOut::Words(of_words(&words))
+		},
+	}]
+}
+
+#[cfg(not(mata_generator_support))]
+fn lazy_specs() -> Vec<OpSpec> {
+	Vec::new()
 }
