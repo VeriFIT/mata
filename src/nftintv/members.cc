@@ -10,6 +10,7 @@
 #include "../epsilon-components.hh"
 #include "../nft/nft-internal.hh"
 #include "../nft/post-by-words.hh"
+#include "../unite-target-sets.hh"
 #include "mata/nfaintv/nfaintv.hh"
 #include "mata/nftintv/algorithms.hh"
 #include "mata/nftintv/operations.hh"
@@ -404,6 +405,7 @@ std::optional<StateSet> read_word_by_levels_single_step(const NftIntv& aut, cons
 	std::vector<size_t> position(num_of_levels, 0);
 	StateSet current{aut.initial.begin(), aut.initial.end()};
 	std::vector<State> next{};
+	std::vector<uint64_t> bitmap_words{};
 	Level level{0};
 	while (true) {
 		if (level == 0) {
@@ -428,7 +430,7 @@ std::optional<StateSet> read_word_by_levels_single_step(const NftIntv& aut, cons
 		const auto add_targets = [&](const Targets& targets) {
 			for (const State target : targets) {
 				if (aut.levels[target] != next_level) { return false; }
-				next.push_back(target);
+				mata::internal::insert_frontier_target(next, target);
 			}
 			return true;
 		};
@@ -449,7 +451,8 @@ std::optional<StateSet> read_word_by_levels_single_step(const NftIntv& aut, cons
 				return std::nullopt;
 			}
 		}
-		current = StateSet{next};
+		mata::internal::sort_and_deduplicate_frontier(next, bitmap_words);
+		current = StateSet{mata::utils::sorted_unique, std::move(next)};
 		++position[level];
 		level = next_level;
 	}
