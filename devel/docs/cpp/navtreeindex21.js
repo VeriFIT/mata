@@ -1,5 +1,7 @@
 var NAVTREEINDEX21 =
 {
+"classmata_1_1utils_1_1TwoDimensionalMap.html#af935e042d6212dd24be4848e0c689345":[14,0,0,9,10,16],
+"classmata_1_1utils_1_1detail_1_1BitSpan.html":[12,0,0,9,0,1],
 "classmata_1_1utils_1_1detail_1_1BitSpan.html":[14,0,0,9,0,1],
 "classmata_1_1utils_1_1detail_1_1BitSpan.html#a02169aabfc316366774e42f0b7571a50":[12,0,0,9,0,1,7],
 "classmata_1_1utils_1_1detail_1_1BitSpan.html#a02169aabfc316366774e42f0b7571a50":[14,0,0,9,0,1,7],
@@ -227,8 +229,8 @@ var NAVTREEINDEX21 =
 "dir_febf63a7f859319a283ab5a7d144e386.html":[15,0,1,0,7],
 "epsilon-components_8hh.html":[15,0,2,6],
 "epsilon-components_8hh_source.html":[15,0,2,6],
-"epsilon-internal_8hh.html":[15,0,2,1,2],
-"epsilon-internal_8hh_source.html":[15,0,2,1,2],
+"epsilon-internal_8hh.html":[15,0,2,1,3],
+"epsilon-internal_8hh_source.html":[15,0,2,1,3],
 "explicit-section-reader_8hh.html":[15,0,2,7],
 "explicit-section-reader_8hh_source.html":[15,0,2,7],
 "files.html":[15,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX21 =
 "functions_func_b.html":[14,2,1,1],
 "functions_func_c.html":[14,2,1,2],
 "functions_func_d.html":[14,2,1,3],
-"functions_func_e.html":[14,2,1,4],
-"functions_func_f.html":[14,2,1,5],
-"functions_func_g.html":[14,2,1,6]
+"functions_func_e.html":[14,2,1,4]
 };

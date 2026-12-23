@@ -66,6 +66,7 @@ var hierarchy =
     [ "FourRussiansOptions", "structmata_1_1nfa_1_1algorithms_1_1FourRussiansOptions.html", null ],
     [ "bool_pack&lt;... &gt;", "structmata_1_1nfa_1_1bool__pack.html", null ],
     [ "BitvectorNfaReader", "classmata_1_1nfa_1_1builder_1_1BitvectorNfaReader.html", null ],
+    [ "Blocks", "structmata_1_1nfa_1_1internal_1_1Blocks.html", null ],
     [ "MacrostateSymbolPosts", "classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html", null ],
     [ "Node", "structmata_1_1nfa_1_1internal_1_1Node.html", null ],
     [ "ProcessedAntichain", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html", null ],

@@ -76,6 +76,7 @@ var annotated_dup =
           [ "Node", "structmata_1_1nfa_1_1internal_1_1Node.html", "structmata_1_1nfa_1_1internal_1_1Node" ],
           [ "Step", "structmata_1_1nfa_1_1internal_1_1Step.html", "structmata_1_1nfa_1_1internal_1_1Step" ],
           [ "ProcessedAntichain", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain" ],
+          [ "Blocks", "structmata_1_1nfa_1_1internal_1_1Blocks.html", "structmata_1_1nfa_1_1internal_1_1Blocks" ],
           [ "MacrostateSymbolPosts", "classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html", "classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts" ],
           [ "ResidualBits", "classmata_1_1nfa_1_1internal_1_1ResidualBits.html", "classmata_1_1nfa_1_1internal_1_1ResidualBits" ]
         ] ],

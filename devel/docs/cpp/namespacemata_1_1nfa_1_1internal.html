@@ -102,6 +102,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a node was reached, recorded only when a counterexample is requested.  <a href="structmata_1_1nfa_1_1internal_1_1Step.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ProcessedAntichain" id="r_ProcessedAntichain"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html">ProcessedAntichain</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The macrostates already processed for one state of the smaller automaton, bucketed by cardinality.  <a href="classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html#details">More...</a><br /></td></tr>
+<tr class="memitem:Blocks" id="r_Blocks"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmata_1_1nfa_1_1internal_1_1Blocks.html">Blocks</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Partition of the states into blocks, numbered by their smallest states.  <a href="structmata_1_1nfa_1_1internal_1_1Blocks.html#details">More...</a><br /></td></tr>
 <tr class="memitem:MacrostateSymbolPosts" id="r_MacrostateSymbolPosts"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html">MacrostateSymbolPosts</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The successors of the macrostates of <code class="param">aut</code> over single symbols.  <a href="classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ResidualBits" id="r_ResidualBits"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1nfa_1_1internal_1_1ResidualBits.html">ResidualBits</a></td></tr>
@@ -111,6 +113,8 @@ Classes</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a04f62701790bad38cba7ee8da26c7083" id="r_a04f62701790bad38cba7ee8da26c7083"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a04f62701790bad38cba7ee8da26c7083">trace_back</a> (const std::vector&lt; <a class="el" href="structmata_1_1nfa_1_1internal_1_1Node.html">Node</a> &gt; &amp;nodes, const std::vector&lt; <a class="el" href="structmata_1_1nfa_1_1internal_1_1Step.html">Step</a> &gt; &amp;steps, size_t node_idx, <a class="el" href="namespacemata_1_1nfa.html#adbb5ffbc5045dad53d2ff66aabdaafce">Run</a> &amp;cex)</td></tr>
 <tr class="memdesc:a04f62701790bad38cba7ee8da26c7083"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepend to <code class="param">cex</code> the symbols and the smaller states of the search steps that lead from an initial node to <code class="param">node_idx</code>.  <br /></td></tr>
+<tr class="memitem:adf76d992ad5dd012b69bb966332fcdbc" id="r_adf76d992ad5dd012b69bb966332fcdbc"><td class="memItemLeft"><a class="el" href="structmata_1_1nfa_1_1internal_1_1Blocks.html">Blocks</a>&#160;</td><td class="memItemRight"><a class="el" href="#adf76d992ad5dd012b69bb966332fcdbc">bisimulation</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, size_t max_work=std::numeric_limits&lt; size_t &gt;::max())</td></tr>
+<tr class="memdesc:adf76d992ad5dd012b69bb966332fcdbc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Coarsest forward bisimulation of <code class="param">aut</code>, by refining signatures; each round recomputes only the states whose successors moved.  <br /></td></tr>
 <tr class="memitem:abda20f0a9265e57fc99eac374ad1daef" id="r_abda20f0a9265e57fc99eac374ad1daef"><td class="memItemLeft"><a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abda20f0a9265e57fc99eac374ad1daef">connect_concatenation</a> (<a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;delta, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;lhs_final, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;rhs_initial, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;rhs_final, const <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> offset, const size_t num_of_states)</td></tr>
 <tr class="memdesc:abda20f0a9265e57fc99eac374ad1daef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connect the operands of an in-place concatenation whose rhs delta is already appended at <code class="param">offset</code>.  <br /></td></tr>
 <tr class="memitem:ad168e5f493e883f7822672f4ee83dae7" id="r_ad168e5f493e883f7822672f4ee83dae7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad168e5f493e883f7822672f4ee83dae7">remove_epsilon_preserving_states</a> (<a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;delta, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;final, <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon)</td></tr>
@@ -121,6 +125,30 @@ Functions</h2></td></tr>
 <tr class="memdesc:abbe1a0fda96302fb2f50b2df59289c55"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute a product, synchronizing every symbol when <code class="param">first_epsilon</code> is <code>std::nullopt</code>.  <br /></td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="adf76d992ad5dd012b69bb966332fcdbc" name="adf76d992ad5dd012b69bb966332fcdbc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adf76d992ad5dd012b69bb966332fcdbc">&#9670;&#160;</a></span>bisimulation()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structmata_1_1nfa_1_1internal_1_1Blocks.html">Blocks</a> bisimulation </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>max_work</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::numeric_limits&lt;&#160;size_t&#160;&gt;::max()</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Coarsest forward bisimulation of <code class="param">aut</code>, by refining signatures; each round recomputes only the states whose successors moved. </p>
+<dl class="section return"><dt>Returns</dt><dd>The blocks, or no blocks (an empty <code><a class="el" href="structmata_1_1nfa_1_1internal_1_1Blocks.html#ac858de75e1c26a85a148c67e0488c397">Blocks::block_of</a></code>) once the signatures have read more than <code class="param">max_work</code> transitions. </dd></dl>
+
+</div>
+</div>
 <a id="abda20f0a9265e57fc99eac374ad1daef" name="abda20f0a9265e57fc99eac374ad1daef"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abda20f0a9265e57fc99eac374ad1daef">&#9670;&#160;</a></span>connect_concatenation()</h2>
 

@@ -46,6 +46,8 @@ var NAVTREEINDEX0 =
 "benchmarking.html#run-multiple-benchmarks-through-the-benchmarking-tool-pycobench":[5,1,0,3],
 "benchmarking.html#run-on-one-benchmark-instance":[5,1,0,2],
 "benchmarking.html#structure-of-the-benchmarking-infrastructure":[5,1,0,0],
+"bisimulation-internal_8hh.html":[15,0,2,1,1],
+"bisimulation-internal_8hh_source.html":[15,0,2,1,1],
 "bitmap_8hh.html":[15,0,1,0,8,0,0],
 "bitmap_8hh_source.html":[15,0,1,0,8,0,0],
 "branches.html":[9],
@@ -247,7 +249,5 @@ var NAVTREEINDEX0 =
 "classmata_1_1AutomatonBase.html":[14,0,0,16],
 "classmata_1_1AutomatonBase.html#a06f6e9c2d94dd559fc36341afc1fc071":[12,0,0,16,29],
 "classmata_1_1AutomatonBase.html#a06f6e9c2d94dd559fc36341afc1fc071":[14,0,0,16,29],
-"classmata_1_1AutomatonBase.html#a0a941784e0c545323fea23a4226ee4ef":[12,0,0,16,30],
-"classmata_1_1AutomatonBase.html#a0a941784e0c545323fea23a4226ee4ef":[14,0,0,16,30],
-"classmata_1_1AutomatonBase.html#a11be6ed933cc85c9ee105935dcac721f":[12,0,0,16,19]
+"classmata_1_1AutomatonBase.html#a0a941784e0c545323fea23a4226ee4ef":[12,0,0,16,30]
 };

@@ -1,5 +1,7 @@
 var NAVTREEINDEX20 =
 {
+"classmata_1_1utils_1_1SmallOrdVector.html#aedeb8f47ba319dc6c19637f208266faf":[14,0,0,9,5,73],
+"classmata_1_1utils_1_1SmallOrdVector.html#af1f393594409fb7eb252ef992b996a32":[12,0,0,9,5,49],
 "classmata_1_1utils_1_1SmallOrdVector.html#af1f393594409fb7eb252ef992b996a32":[14,0,0,9,5,49],
 "classmata_1_1utils_1_1SmallOrdVector.html#af38ce1af42d538f410180c265518d4f0":[12,0,0,9,5,8],
 "classmata_1_1utils_1_1SmallOrdVector.html#af38ce1af42d538f410180c265518d4f0":[14,0,0,9,5,8],
@@ -247,7 +249,5 @@ var NAVTREEINDEX20 =
 "classmata_1_1utils_1_1TwoDimensionalMap.html#af049d46a119151c4f6bf3ce2896d3605":[14,0,0,9,10,36],
 "classmata_1_1utils_1_1TwoDimensionalMap.html#af1f9ae0a7b28fae4ac04b18f29796275":[12,0,0,9,10,22],
 "classmata_1_1utils_1_1TwoDimensionalMap.html#af1f9ae0a7b28fae4ac04b18f29796275":[14,0,0,9,10,22],
-"classmata_1_1utils_1_1TwoDimensionalMap.html#af935e042d6212dd24be4848e0c689345":[12,0,0,9,10,16],
-"classmata_1_1utils_1_1TwoDimensionalMap.html#af935e042d6212dd24be4848e0c689345":[14,0,0,9,10,16],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html":[12,0,0,9,0,1]
+"classmata_1_1utils_1_1TwoDimensionalMap.html#af935e042d6212dd24be4848e0c689345":[12,0,0,9,10,16]
 };

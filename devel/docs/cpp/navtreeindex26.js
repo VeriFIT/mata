@@ -1,5 +1,8 @@
 var NAVTREEINDEX26 =
 {
+"namespacemembers_func_f.html":[12,1,1,5],
+"namespacemembers_func_g.html":[12,1,1,6],
+"namespacemembers_func_h.html":[12,1,1,7],
 "namespacemembers_func_i.html":[12,1,1,8],
 "namespacemembers_func_k.html":[12,1,1,9],
 "namespacemembers_func_l.html":[12,1,1,10],
@@ -41,8 +44,8 @@ var NAVTREEINDEX26 =
 "nfa_2algorithms_8hh_source.html":[15,0,1,0,2,0],
 "nfa_2builder_8hh.html":[15,0,1,0,2,1],
 "nfa_2builder_8hh_source.html":[15,0,1,0,2,1],
-"nfa_2concatenation-internal_8hh.html":[15,0,2,1,1],
-"nfa_2concatenation-internal_8hh_source.html":[15,0,2,1,1],
+"nfa_2concatenation-internal_8hh.html":[15,0,2,1,2],
+"nfa_2concatenation-internal_8hh_source.html":[15,0,2,1,2],
 "nfa_2delta_8hh.html":[15,0,1,0,2,2],
 "nfa_2delta_8hh_source.html":[15,0,1,0,2,2],
 "nfa_2plumbing_8hh.html":[15,0,1,0,2,4],
@@ -114,8 +117,8 @@ var NAVTREEINDEX26 =
 "post_8hh_source.html":[15,0,1,0,1,7],
 "printer_8hh.html":[15,0,2,5,0],
 "printer_8hh_source.html":[15,0,2,5,0],
-"product-internal_8hh.html":[15,0,2,1,4],
-"product-internal_8hh_source.html":[15,0,2,1,4],
+"product-internal_8hh.html":[15,0,2,1,5],
+"product-internal_8hh_source.html":[15,0,2,1,5],
 "product_8hh.html":[15,0,2,5,1],
 "product_8hh_source.html":[15,0,2,5,1],
 "re2parser_8hh.html":[15,0,1,0,6,3],
@@ -127,8 +130,8 @@ var NAVTREEINDEX26 =
 "reachability_8hh_source.html":[15,0,2,0,0,2],
 "relation_8hh.html":[15,0,1,0,10],
 "relation_8hh_source.html":[15,0,1,0,10],
-"residual-bits_8hh.html":[15,0,2,1,5],
-"residual-bits_8hh_source.html":[15,0,2,1,5],
+"residual-bits_8hh.html":[15,0,2,1,6],
+"residual-bits_8hh_source.html":[15,0,2,1,6],
 "script-language.html":[8],
 "script-language.html#a-first-example":[8,0],
 "script-language.html#alphabets":[8,7],
@@ -246,8 +249,5 @@ var NAVTREEINDEX26 =
 "structmata_1_1ClosedSet.html#a774856271d28496c800ac1b5b46fa62e":[12,0,0,40,15],
 "structmata_1_1ClosedSet.html#a774856271d28496c800ac1b5b46fa62e":[14,0,0,40,15],
 "structmata_1_1ClosedSet.html#a78d4b53e54eafc848209c515c677a45c":[12,0,0,40,25],
-"structmata_1_1ClosedSet.html#a78d4b53e54eafc848209c515c677a45c":[14,0,0,40,25],
-"structmata_1_1ClosedSet.html#a872c3ff6a667b43cc244de70138b9f52":[12,0,0,40,11],
-"structmata_1_1ClosedSet.html#a872c3ff6a667b43cc244de70138b9f52":[14,0,0,40,11],
-"structmata_1_1ClosedSet.html#a8b030162112b25f4233699858729218d":[12,0,0,40,9]
+"structmata_1_1ClosedSet.html#a78d4b53e54eafc848209c515c677a45c":[14,0,0,40,25]
 };
