@@ -16,7 +16,7 @@ pub enum CompositionNormalization {
 	None,
 	/// Rewrite generated states only; the reference pipeline generates none of its own.
 	GeneratedOnly,
-	/// Remove epsilon where permitted, trim, and reduce by simulation.
+	/// Trim, then reduce by one backward and one forward bisimulation quotient (libmata's `normalize_fully`).
 	Full,
 	/// The default: leave the reference result as constructed.
 	#[default]
@@ -297,12 +297,10 @@ pub fn compose_general_reference(
 
 	match normalization {
 		CompositionNormalization::Full => {
-			// remove_epsilon() takes every transition for one level long.
-			if jump_mode == JumpMode::NoJump {
-				result.remove_epsilon(EPSILON);
+			if !project_out_sync_levels {
+				result.trim();
 			}
-			result.trim();
-			result = nft_reduce::reduce(&result);
+			result = nft_reduce::reduce_by_bisimulation(&result, 2);
 		}
 		CompositionNormalization::Trim if !project_out_sync_levels => result.trim(),
 		CompositionNormalization::None

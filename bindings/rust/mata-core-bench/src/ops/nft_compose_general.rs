@@ -1,6 +1,7 @@
 use mata_core::ops::nft_compose_general::{
 	CompositionNormalization, compose_general, compose_general_direct,
 };
+use mata_core::ops::nft_composition::compose_general_reference;
 use mata_core::{JumpMode, Nft};
 
 use super::{CppOut, NftSpec, RustOut};
@@ -14,6 +15,12 @@ unsafe extern "C" {
 		lhs: *const RawNft,
 		rhs: *const RawNft,
 		mode: u8,
+		project: bool,
+	) -> *mut RawNft;
+	fn mcb_nft_compose_general_full(
+		lhs: *const RawNft,
+		rhs: *const RawNft,
+		reference: bool,
 		project: bool,
 	) -> *mut RawNft;
 	fn mcb_nft_are_equivalent(lhs: *const RawNft, rhs: *const RawNft) -> i32;
@@ -139,6 +146,43 @@ fn multi_spec(
 	}
 }
 
+/// Full composition of two transducers on tapes 1 and 0 by the general composer or its reference pipeline.
+fn full_spec<const REFERENCE: bool, const PROJECT: bool>(name: &'static str) -> NftSpec {
+	NftSpec {
+		name,
+		arity: 2,
+		mutates: false,
+		prepare: &["skip_single_level"],
+		cpp: |auts| {
+			// SAFETY: both transducers are alive and the glue returns an owned result.
+			let raw = unsafe {
+				mcb_nft_compose_general_full(auts[0].as_ptr(), auts[1].as_ptr(), REFERENCE, PROJECT)
+			};
+			CppOut::NftRelation(CppNft::from_raw(raw), JumpMode::RepeatSymbol)
+		},
+		rust: |auts| {
+			let compose_with = if REFERENCE {
+				compose_general_reference
+			} else {
+				compose_general
+			};
+			let result = compose_with(
+				&auts[0],
+				&auts[1],
+				&[1],
+				&[0],
+				PROJECT,
+				JumpMode::RepeatSymbol,
+				CompositionNormalization::Full,
+			);
+			RustOut::NftRelation(
+				result.expect("valid benchmark composition"),
+				JumpMode::RepeatSymbol,
+			)
+		},
+	}
+}
+
 pub(super) fn specs() -> Vec<NftSpec> {
 	vec![
 		spec(
@@ -160,6 +204,10 @@ pub(super) fn specs() -> Vec<NftSpec> {
 			},
 			|auts| RustOut::NftRelation(rust_all(auts, 1, false), JumpMode::NoJump),
 		),
+		full_spec::<false, false>("nft_compose_general_full"),
+		full_spec::<false, true>("nft_compose_general_full_project"),
+		full_spec::<true, false>("nft_compose_general_reference_full"),
+		full_spec::<true, true>("nft_compose_general_reference_full_project"),
 	]
 	.into_iter()
 	.chain([

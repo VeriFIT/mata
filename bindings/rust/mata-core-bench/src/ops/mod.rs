@@ -161,9 +161,17 @@ pub(crate) type NftSpec = Spec<CppNft, Nft>;
 /// Runs a spec on a small explicit fixture and compares its canonical outputs exactly.
 #[cfg(test)]
 pub(crate) fn check_nft_fixture(spec: NftSpec, aut: &Nft) {
-	let mut cpp =
-		vec![CppNft::from_flat(&mata_core::flat::encode_nft(aut)).expect("valid fixture")];
-	let mut rust = vec![aut.clone()];
+	check_nft_fixtures(spec, std::slice::from_ref(aut));
+}
+
+/// [`check_nft_fixture`] for an operation on several transducers.
+#[cfg(test)]
+pub(crate) fn check_nft_fixtures(spec: NftSpec, auts: &[Nft]) {
+	let mut cpp: Vec<CppNft> = auts
+		.iter()
+		.map(|aut| CppNft::from_flat(&mata_core::flat::encode_nft(aut)).expect("valid fixture"))
+		.collect();
+	let mut rust = auts.to_vec();
 	let cpp_out = (spec.cpp)(&mut cpp);
 	let cpp_canon = crate::canon_cpp(cpp_out, &cpp, &rust);
 	let rust_out = (spec.rust)(&mut rust);

@@ -62,6 +62,14 @@ Nft* mcb_nft_compose_fast_full(const Nft* lhs, const Nft* rhs) {
 	return compose_fast_normalized(lhs, rhs, CompositionNormalization::Full);
 }
 
+Nft* mcb_nft_compose_fast_full_keep_sync(const Nft* lhs, const Nft* rhs) {
+	return boxed_nft([&] {
+		return mata::nft::algorithms::compose_fast(
+			*lhs, *rhs, 1, 0, false, JumpMode::RepeatSymbol, CompositionNormalization::Full
+		);
+	});
+}
+
 Nft* mcb_nft_compose_fast_append(const Nft* lhs, const Nft* rhs) {
 	return boxed_nft([&] {
 		return mata::nft::algorithms::compose_fast(

@@ -636,18 +636,10 @@ pub fn normalize_generated(
 
 /// The generic part of full composition normalization, after generated-state normalization.
 ///
-/// EPSILON removal treats every transition as one level long and therefore applies only in
-/// [`JumpMode::NoJump`]. Trimming and NFT simulation reduction always follow.
-///
-/// # Panics
-///
-/// When the levels miss a state, as in [`nft_reduce::reduce`].
-pub fn normalize_fully(result: &mut Nft, jump_mode: JumpMode) {
-	if jump_mode == JumpMode::NoJump {
-		result.remove_epsilon(EPSILON);
-	}
-	result.trim();
-	*result = nft_reduce::reduce(result);
+/// Reduces by one backward and one forward bisimulation quotient, without removing EPSILON: the result can contain
+/// EPSILON transitions, and its relation is the same (libmata's `normalize_fully`).
+pub fn normalize_fully(result: &mut Nft) {
+	*result = nft_reduce::reduce_by_bisimulation(result, 2);
 }
 
 #[cfg(test)]
@@ -886,14 +878,16 @@ mod tests {
 	}
 
 	#[test]
-	fn full_normalization_removes_epsilon_trims_and_reduces_in_no_jump_mode() {
+	fn full_normalization_reduces_by_bisimulation_without_trimming() {
+		// States 1 and 2 are backward bisimilar; state 3 is not co-reachable and stays, as upstream no longer
+		// trims here.
 		let mut result = nft(
 			&[0, 0, 0, 0],
 			&[0],
-			&[2],
-			&[(0, EPSILON, 1), (1, A, 2), (0, B, 3)],
+			&[1, 2],
+			&[(0, A, 1), (0, A, 2), (0, B, 3)],
 		);
-		normalize_fully(&mut result, JumpMode::NoJump);
-		assert_structure(&result, &[0, 0], &[0], &[1], &[(0, A, 1)]);
+		normalize_fully(&mut result);
+		assert_structure(&result, &[0, 0, 0], &[0], &[1], &[(0, A, 1), (0, B, 2)]);
 	}
 }

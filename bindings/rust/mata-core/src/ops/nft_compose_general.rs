@@ -1783,15 +1783,15 @@ pub(crate) fn compose_directly(
 		jump_mode,
 	)
 	.compose();
-	if project_out_sync_levels || normalization == CompositionNormalization::Trim {
+	if project_out_sync_levels
+		|| matches!(
+			normalization,
+			CompositionNormalization::Trim | CompositionNormalization::Full
+		) {
 		result.trim();
 	}
 	if normalization == CompositionNormalization::Full {
-		if jump_mode == JumpMode::NoJump {
-			result.remove_epsilon(EPSILON);
-		}
-		result.trim();
-		result = super::nft_reduce::reduce(&result);
+		result = super::nft_reduce::reduce_by_bisimulation(&result, 2);
 	}
 	Some(result)
 }

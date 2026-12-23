@@ -48,4 +48,13 @@ Nft* mcb_nft_compose_general_multi(const Nft* lhs, const Nft* rhs, const unsigne
 	return compose_multi(lhs, rhs, mode, project);
 }
 
+Nft* mcb_nft_compose_general_full(const Nft* lhs, const Nft* rhs, const bool reference, const bool project) {
+	return boxed_nft([&] {
+		const auto compose_with{
+			reference ? mata::nft::algorithms::compose_general_reference : mata::nft::algorithms::compose_general
+		};
+		return compose_with(*lhs, *rhs, {1}, {0}, project, JumpMode::RepeatSymbol, CompositionNormalization::Full);
+	});
+}
+
 } // extern "C"

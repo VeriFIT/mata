@@ -13,6 +13,7 @@ unsafe extern "C" {
 	fn mcb_nft_compose_public_fast(lhs: *const RawNft, rhs: *const RawNft) -> *mut RawNft;
 	fn mcb_nft_compose_fast_generated(lhs: *const RawNft, rhs: *const RawNft) -> *mut RawNft;
 	fn mcb_nft_compose_fast_full(lhs: *const RawNft, rhs: *const RawNft) -> *mut RawNft;
+	fn mcb_nft_compose_fast_full_keep_sync(lhs: *const RawNft, rhs: *const RawNft) -> *mut RawNft;
 	fn mcb_nft_compose_fast_append(lhs: *const RawNft, rhs: *const RawNft) -> *mut RawNft;
 	fn mcb_nft_compose_general(lhs: *const RawNft, rhs: *const RawNft) -> *mut RawNft;
 	fn mcb_nft_compose_length_formula_1_0(lhs: *const RawNft, rhs: *const RawNft) -> *mut RawNft;
@@ -209,7 +210,35 @@ macro_rules! compose_spec {
 	};
 }
 
-fn composition_specs() -> [NftSpec; 9] {
+/// Compared exactly: a missing trim does not change the relation.
+fn keep_sync_full_spec() -> NftSpec {
+	spec(
+		"nft_compose_fast_full_keep_sync",
+		|auts| {
+			CppOut::Nft(nft2(
+				mcb_nft_compose_fast_full_keep_sync,
+				&auts[0],
+				&auts[1],
+			))
+		},
+		|auts| {
+			RustOut::Nft(
+				compose_fast(
+					&auts[0],
+					&auts[1],
+					1,
+					0,
+					false,
+					JumpMode::RepeatSymbol,
+					CompositionNormalization::Full,
+				)
+				.expect("valid benchmark composition"),
+			)
+		},
+	)
+}
+
+fn composition_specs() -> [NftSpec; 10] {
 	[
 		compose_spec!(
 			"nft_compose_public",
@@ -249,6 +278,7 @@ fn composition_specs() -> [NftSpec; 9] {
 				rust_fast_normalized(auts, JumpMode::RepeatSymbol, CompositionNormalization::Full)
 			},
 		),
+		keep_sync_full_spec(),
 		append_compose_spec(),
 		compose_spec!(
 			"nft_compose_public_general",
@@ -414,4 +444,80 @@ pub(super) fn specs() -> Vec<NftSpec> {
 		.into_iter()
 		.chain(application_specs())
 		.collect()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::ops::check_nft_fixtures;
+
+	fn nft(levels: &[u32], final_: &[u32], transitions: &[(u32, u32, u32)]) -> Nft {
+		let mut aut = Nft::with_states(levels.len(), 2);
+		for (state, &level) in levels.iter().enumerate() {
+			aut.levels.set(state as u32, level);
+		}
+		aut.aut.initial.insert(0);
+		for &state in final_ {
+			aut.aut.final_.insert(state);
+		}
+		for &(source, symbol, target) in transitions {
+			aut.aut.add_transition(source, symbol, target);
+		}
+		aut
+	}
+
+	fn check_full(lhs: Nft, rhs: Nft) {
+		let auts = [lhs, rhs];
+		for spec in specs() {
+			if spec.name.starts_with("nft_compose_fast_full") {
+				check_nft_fixtures(spec, &auts);
+			}
+		}
+	}
+
+	/// At most eight states on both sides: the generated states are normalized before the reduction.
+	#[test]
+	fn full_composition_of_small_operands_closes_epsilon_rounds() {
+		check_full(
+			nft(
+				&[0, 1, 0, 1, 0],
+				&[0, 4],
+				&[
+					(0, EPSILON, 2),
+					(0, 97, 1),
+					(1, 98, 0),
+					(2, 97, 3),
+					(3, 98, 4),
+					(4, EPSILON, 4),
+				],
+			),
+			nft(
+				&[0, 1, 0],
+				&[0, 2],
+				&[(0, EPSILON, 0), (0, 98, 1), (1, EPSILON, 2), (2, 98, 1)],
+			),
+		);
+	}
+
+	/// Nine states with jumps and a dead branch, which only trimming removes.
+	#[test]
+	fn full_composition_of_jumps_trims_dead_branches() {
+		check_full(
+			nft(
+				&[0; 9],
+				&[1],
+				&[
+					(0, 5, 1),
+					(0, 6, 2),
+					(2, 6, 3),
+					(3, 6, 4),
+					(4, 6, 5),
+					(5, 6, 6),
+					(6, 6, 7),
+					(7, 6, 8),
+				],
+			),
+			nft(&[0], &[0], &[(0, 5, 0), (0, 6, 0)]),
+		);
+	}
 }

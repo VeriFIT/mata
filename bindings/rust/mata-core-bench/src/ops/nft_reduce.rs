@@ -1,7 +1,10 @@
 use std::ptr::NonNull;
 
+use mata_core::Nft;
 use mata_core::State;
-use mata_core::ops::nft_reduce::{compute_relation, reduce_with_renaming};
+use mata_core::ops::nft_reduce::{
+	compute_relation, reduce_by_bisimulation_with_renaming, reduce_with_renaming,
+};
 use mata_core::ops::simulation::{BinaryRelation, SimulationRelation};
 
 use super::{CppOut, NftSpec, RustOut};
@@ -16,6 +19,12 @@ unsafe extern "C" {
 	fn mcb_nft_compute_relation(aut: *const RawNft) -> *mut RawSimulation;
 	fn mcb_nft_reduce_with_renaming(
 		aut: *const RawNft,
+		map: *mut *mut u32,
+		len: *mut usize,
+	) -> *mut RawNft;
+	fn mcb_nft_reduce_bisimulation(
+		aut: *const RawNft,
+		once: bool,
 		map: *mut *mut u32,
 		len: *mut usize,
 	) -> *mut RawNft;
@@ -95,5 +104,57 @@ pub(super) fn specs() -> Vec<NftSpec> {
 				RustOut::NftWithMap(Some(aut), words)
 			},
 		},
+		NftSpec {
+			name: "nft_reduce_bisimulation",
+			arity: 1,
+			mutates: false,
+			prepare: &[],
+			cpp: cpp_bisimulation,
+			rust: rust_bisimulation,
+		},
+		NftSpec {
+			name: "nft_reduce_bisimulation_once",
+			arity: 1,
+			mutates: false,
+			prepare: &[],
+			cpp: cpp_bisimulation_once,
+			rust: rust_bisimulation_once,
+		},
 	]
+}
+
+/// The libmata bisimulation reduction, `once` selecting `"bisimulation-once"`.
+fn cpp_bisimulation_with(auts: &mut [CppNft], once: bool) -> CppOut {
+	let (mut words, mut len) = (std::ptr::null_mut(), 0);
+	// SAFETY: the input is live and the glue writes the owned result and dense map.
+	let raw = unsafe {
+		mcb_nft_reduce_bisimulation(auts[0].as_ptr(), once, &raw mut words, &raw mut len)
+	};
+	CppOut::NftWithMap(Some(CppNft::from_raw(raw)), take_words(words, len))
+}
+
+fn cpp_bisimulation(auts: &mut [CppNft]) -> CppOut {
+	cpp_bisimulation_with(auts, false)
+}
+
+fn cpp_bisimulation_once(auts: &mut [CppNft]) -> CppOut {
+	cpp_bisimulation_with(auts, true)
+}
+
+/// The mata-core bisimulation reduction with the state map, exactly as libmata reports it.
+fn rust_bisimulation_with(auts: &mut [Nft], max_directions: usize) -> RustOut {
+	let num_states = auts[0].num_states() as State;
+	let (aut, renaming) = reduce_by_bisimulation_with_renaming(&auts[0], max_directions);
+	let words = (0..num_states)
+		.map(|state| renaming.get(state).unwrap_or(State::MAX))
+		.collect();
+	RustOut::NftWithMap(Some(aut), words)
+}
+
+fn rust_bisimulation(auts: &mut [Nft]) -> RustOut {
+	rust_bisimulation_with(auts, usize::MAX)
+}
+
+fn rust_bisimulation_once(auts: &mut [Nft]) -> RustOut {
+	rust_bisimulation_with(auts, 2)
 }

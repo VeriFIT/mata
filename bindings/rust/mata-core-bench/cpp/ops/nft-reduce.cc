@@ -26,6 +26,18 @@ Nft* mcb_nft_reduce_with_renaming(const Nft* aut, uint32_t** words, size_t* len)
 	});
 }
 
+Nft* mcb_nft_reduce_bisimulation(const Nft* aut, const bool once, uint32_t** words, size_t* len) {
+	return boxed_nft([&] {
+		mata::StateRenaming renaming;
+		Nft result{mata::nft::reduce(*aut, &renaming, {{"algorithm", once ? "bisimulation-once" : "bisimulation"}})};
+		*len = aut->num_of_states();
+		*words = new uint32_t[*len];
+		std::fill_n(*words, *len, mata::nft::Limits::max_state);
+		for (const auto& [state, reduced] : renaming) { (*words)[state] = reduced; }
+		return result;
+	});
+}
+
 void mcb_nft_simulation_free(BinaryRelation* relation) { delete relation; }
 
 /// Canonical packing for exact comparison, outside the timed region.

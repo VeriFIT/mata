@@ -274,10 +274,10 @@ fn compose_fast_checked(
 			CursorOperand::new(rhs, jump_mode, rhs_sync_level).map_err(InvalidComposition)?;
 		(lhs_cursor.has_jumps() || rhs_cursor.has_jumps()).then_some((lhs_cursor, rhs_cursor))
 	};
-	let record_generated = matches!(
-		normalization,
-		CompositionNormalization::GeneratedOnly | CompositionNormalization::Full
-	);
+	let small_full = normalization == CompositionNormalization::Full
+		&& lhs.num_states() <= 8
+		&& rhs.num_states() <= 8;
+	let record_generated = normalization == CompositionNormalization::GeneratedOnly || small_full;
 	let mut result = if let Some((lhs, rhs)) = &cursors {
 		fast::compose_at_once(
 			lhs,
@@ -287,7 +287,9 @@ fn compose_fast_checked(
 			project_out_sync_levels,
 			record_generated,
 		)
-	} else if normalization == CompositionNormalization::Trim {
+	} else if normalization == CompositionNormalization::Trim
+		|| (normalization == CompositionNormalization::Full && !small_full)
+	{
 		fast::compose_trimmed(
 			lhs,
 			rhs,
@@ -305,20 +307,19 @@ fn compose_fast_checked(
 			record_generated,
 		)
 	};
-	// Operands with real jumps are composed forward only, even for Trim.
-	if cursors.is_some()
-		&& normalization == CompositionNormalization::Trim
+	// Operands with real jumps and small `Full` operands are composed forward only, so trim them here.
+	if (small_full
+		|| cursors.is_some()
+			&& matches!(
+				normalization,
+				CompositionNormalization::Trim | CompositionNormalization::Full
+			))
 		&& !project_out_sync_levels
 	{
 		result.trim();
 	}
 	if normalization == CompositionNormalization::Full {
-		let result_mode = if cursors.is_some() && result.contains_jump_transitions() {
-			jump_mode
-		} else {
-			JumpMode::NoJump
-		};
-		normalize_fully(&mut result, result_mode);
+		normalize_fully(&mut result);
 	}
 	Ok(result)
 }
