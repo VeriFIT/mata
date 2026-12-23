@@ -1,0 +1,24 @@
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -3,6 +3,9 @@
+  */
+ 
+ #include <algorithm>
++#include <cstdlib>
++#include <filesystem>
++#include <fstream>
+ #include <map>
+ #include <memory>
+ #include <random>
+@@ -208,6 +211,11 @@
+ 	Emit emit
+ ) {
+ 	mata::nfa::StateRenaming to_reduced;
++	if (const char* dump{std::getenv("MATA_DUMP_SEGMENTS")}; dump && useful.num_of_states() >= 100) {
++		static size_t segment_index{0};
++		std::ofstream stream{std::filesystem::path{dump} / ("seg-" + std::to_string(segment_index++) + ".mata")};
++		useful.print_to_mata(stream);
++	}
+ 	const auto reduced{std::make_shared<const Nfa>(mata::nfa::algorithms::reduce_simulation(useful, to_reduced))};
+ 	// Trim already identified the connected states. Intersect on the smaller side unless missing pairs are needed.
+ 	if (!include_empty && to_useful.size() < segment.initial.size()) {

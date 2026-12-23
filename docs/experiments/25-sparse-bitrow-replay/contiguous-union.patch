@@ -1,0 +1,54 @@
+--- a/src/nfa/operations.cc
++++ b/src/nfa/operations.cc
+@@ -1840,7 +1840,8 @@
+ 	// Fills the a-predecessor rows and refines the simulators to the greatest fixpoint. @p a_predecessors_row_index
+ 	//  gives the row of the a-predecessors of the state at the bit `bit` of the word `word` of the row `symbol_row` of
+ 	//  a_targets; it is a template parameter, so the dense rows do not pay for the sparse ones in the innermost loop.
+-	const auto refine = [&](const auto a_predecessors_row_index, const size_t num_of_rows) {
++	const auto refine = [&](const auto a_predecessors_row_index, const size_t num_of_rows,
++							const bool use_predecessor_words = true) {
+ 		std::vector<std::uint64_t> a_predecessors(num_of_rows * num_of_words, 0);
+ 		for (State q{0}; q < num_of_states; ++q) {
+ 			auto symbol_index{symbol_indices[q].begin()};
+@@ -1909,14 +1910,16 @@
+ 									symbol_row, word, static_cast<size_t>(std::countr_zero(bits))
+ 								)};
+ 								const auto a_predecessors_row{row_of(std::as_const(a_predecessors), index)};
+-								if (const size_t begin{predecessor_word_begin[index]},
+-									end{predecessor_word_begin[index + 1]};
+-									begin != end) {
+-									for (size_t i{begin}; i < end; ++i) {
+-										const State w{predecessor_words[i]};
+-										matching[w] |= a_predecessors_row[w];
++								if (use_predecessor_words) {
++									if (const size_t begin{predecessor_word_begin[index]},
++										end{predecessor_word_begin[index + 1]};
++										begin != end) {
++										for (size_t i{begin}; i < end; ++i) {
++											const State w{predecessor_words[i]};
++											matching[w] |= a_predecessors_row[w];
++										}
++										continue;
+ 									}
+-									continue;
+ 								}
+ 								for (size_t w{0}; w < num_of_words; ++w) { matching[w] |= a_predecessors_row[w]; }
+ 							}
+@@ -1944,7 +1947,7 @@
+ 			[num_of_states](const size_t symbol_row, const size_t word, const size_t bit) {
+ 				return (symbol_row * num_of_states) + (word * 64) + bit;
+ 			},
+-			num_of_dense_rows
++			num_of_dense_rows, false
+ 		);
+ 	} else {
+ 		// The rows of the states in the word w of the row index_of(a) of a_targets start at
+@@ -1964,7 +1967,7 @@
+ 				const size_t symbol_word{(symbol_row * num_of_words) + word};
+ 				return first_row[symbol_word] + ranks[symbol_word * 64 + bit];
+ 			},
+-			num_of_target_rows
++			num_of_target_rows, false
+ 		);
+ 	}
+ 

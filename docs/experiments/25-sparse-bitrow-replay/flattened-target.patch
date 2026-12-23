@@ -1,0 +1,53 @@
+--- a/src/nfa/operations.cc
++++ b/src/nfa/operations.cc
+@@ -1848,7 +1848,7 @@
+ 				if (symbol_post.empty()) { continue; }
+ 				const size_t symbol_row{*symbol_index++};
+ 				for (const State target : symbol_post.targets) {
+-					const size_t index{a_predecessors_row_index(symbol_row, target / 64, target % 64)};
++					const size_t index{a_predecessors_row_index(symbol_row, target)};
+ 					set_bit(row_of(a_predecessors, index), q);
+ 				}
+ 			}
+@@ -1894,7 +1894,7 @@
+ 				const size_t symbol_row{*symbol_index++};
+ 				const auto a_targets_row{row_of(std::as_const(a_targets), symbol_row)};
+ 				for (const State target : symbol_post.targets) {
+-					const size_t target_index{a_predecessors_row_index(symbol_row, target / 64, target % 64)};
++					const size_t target_index{a_predecessors_row_index(symbol_row, target)};
+ 					const std::uint32_t target_version{simulators_version[target]};
+ 					const auto matching{row_of(target_version == 0 ? a_predecessors : matching_rows, target_index)};
+ 					if (target_version != 0 && matching_version[target_index] != target_version) {
+@@ -1906,7 +1906,7 @@
+ 							for (std::uint64_t bits{target_row[word] & a_targets_row[word]}; bits != 0;
+ 								 bits &= bits - 1) {
+ 								const size_t index{a_predecessors_row_index(
+-									symbol_row, word, static_cast<size_t>(std::countr_zero(bits))
++									symbol_row, (word * 64) + static_cast<size_t>(std::countr_zero(bits))
+ 								)};
+ 								const auto a_predecessors_row{row_of(std::as_const(a_predecessors), index)};
+ 								if (const size_t begin{predecessor_word_begin[index]},
+@@ -1941,8 +1941,8 @@
+ 		num_of_dense_rows * num_of_words <= BIT_ROW_SIMULATION_DENSE_WORDS ||
+ 		num_of_dense_rows <= BIT_ROW_SIMULATION_DENSE_ROWS_PER_TARGET * num_of_target_rows) {
+ 		refine(
+-			[num_of_states](const size_t symbol_row, const size_t word, const size_t bit) {
+-				return (symbol_row * num_of_states) + (word * 64) + bit;
++			[num_of_states](const size_t symbol_row, const size_t target) {
++				return (symbol_row * num_of_states) + target;
+ 			},
+ 			num_of_dense_rows
+ 		);
+@@ -1960,9 +1960,9 @@
+ 			}
+ 		}
+ 		refine(
+-			[&](const size_t symbol_row, const size_t word, const size_t bit) {
+-				const size_t symbol_word{(symbol_row * num_of_words) + word};
+-				return first_row[symbol_word] + ranks[symbol_word * 64 + bit];
++			[&](const size_t symbol_row, const size_t target) {
++				const size_t symbol_word{(symbol_row * num_of_words) + (target / 64)};
++				return first_row[symbol_word] + ranks[symbol_word * 64 + (target % 64)];
+ 			},
+ 			num_of_target_rows
+ 		);
