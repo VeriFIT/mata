@@ -27,6 +27,10 @@ bool uses_dense_rows(const Nfa& aut) {
 }
 
 int main(int argc, char** argv) {
+	if (argc < 2) {
+		std::fprintf(stderr, "usage: replay LIST [REPEATS]\n");
+		return 1;
+	}
 	int repeats{1};
 	std::ifstream list{argv[1]};
 	std::vector<Nfa> automata;
@@ -35,6 +39,10 @@ int main(int argc, char** argv) {
 		if (name.empty()) { continue; }
 		automata.push_back(builder::parse_from_mata(std::filesystem::path{name}));
 		names.push_back(std::move(name));
+	}
+	if (automata.empty()) {
+		std::fprintf(stderr, "No inputs could be read from %s\n", argv[1]);
+		return 1;
 	}
 	if (argc > 2) { repeats = std::stoi(argv[2]); }
 	for (size_t i{0}; i < automata.size(); ++i) {

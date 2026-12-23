@@ -20,7 +20,7 @@ loop get cheaper on the segments that are really reduced there?
 - [`flattened-target.patch`](flattened-target.patch): pass the target state to the row-index callback instead of its
   word and bit. This changes both the dense mapping and the one that looks up ranks.
 - [`contiguous-union.patch`](contiguous-union.patch): always OR whole a-predecessor rows instead of only their nonzero
-  words.
+  words, and do not build the index of those words.
 - Skipping the refinement of states with a single outgoing symbol. This is wrong: the initial rows only compare finality
   and the available symbols, not the targets. The quotients differed on many inputs, so no patch is kept.
 
@@ -46,25 +46,29 @@ No quotient differed from the base. Candidate / base, 8 rounds on woorpje and 6 
 
 | Inputs                 | Variant          | Geomean | Median | Total |
 | ---------------------- | ---------------- | ------- | ------ | ----- |
-| woorpje, dense (758)   | control          | 1.009   | 1.004  | 1.008 |
-|                        | flattened target | 1.032   | 1.029  | 1.035 |
-|                        | contiguous union | 1.201   | 1.287  | 1.311 |
-| nfa-bench, dense (179) | control          | 1.007   | 1.000  | 1.005 |
-|                        | flattened target | 0.989   | 0.987  | 0.989 |
-|                        | contiguous union | 1.105   | 1.122  | 1.147 |
-| nfa-bench, ranks (79)  | control          | 0.995   | 0.998  | 0.999 |
-|                        | flattened target | 1.026   | 1.013  | 1.031 |
-|                        | contiguous union | 1.096   | 1.029  | 1.291 |
+| woorpje, dense (758)   | control          | 1.003   | 1.003  | 1.004 |
+|                        | flattened target | 1.022   | 1.023  | 1.026 |
+|                        | contiguous union | 1.182   | 1.269  | 1.294 |
+| nfa-bench, dense (179) | control          | 1.004   | 1.002  | 0.997 |
+|                        | flattened target | 0.996   | 1.002  | 1.016 |
+|                        | contiguous union | 0.992   | 1.081  | 1.140 |
+| nfa-bench, ranks (79)  | control          | 1.004   | 1.004  | 1.001 |
+|                        | flattened target | 1.046   | 1.027  | 1.076 |
+|                        | contiguous union | 1.015   | 0.963  | 1.287 |
 
 Earlier runs without a control, on a different CPU for each binary, put the flattened target anywhere from 2% faster to
 3% slower on the same woorpje inputs. Differences of this size need the pinned setup.
 
 ## Reproducing
 
-At the recorded base, with `ALB` a checkout of automata-lib-bench with its submodules:
+In a clean checkout of the recorded base, with `EXP` the absolute path of this directory and `ALB` a checkout of
+automata-lib-bench with its submodules. The subshell stops at the first patch or build that fails, so no binary gets the
+name of another variant:
 
 ```sh
-export EXP="$PWD/docs/experiments/25-sparse-bitrow-replay" OUT="$PWD/.tmp/exp25"
+export OUT="$PWD/.tmp/exp25"
+(
+set -e
 mkdir -p "$OUT/dumps"
 build() {
   nix develop --command bash -c "cmake -S . -B build/exp25 -DCMAKE_BUILD_TYPE=Release &&
@@ -82,6 +86,7 @@ done
 sed "s#^#$ALB/benchmarks/nfa-bench/#" "$EXP/tools/nfa-bench-inputs.txt" > "$OUT/nfa-bench.txt"
 python3 "$ALB/scripts/cpu_slots.py" --cpus 1 --memory 4 python3 "$EXP/tools/ab.py" "$OUT/nfa-bench.txt" 3 6 \
   base="$OUT/base" control="$OUT/control" flattened="$OUT/flattened-target" contiguous="$OUT/contiguous-union"
+)
 ```
 
 For the woorpje inputs, build z3-noodler against Mata with `capture.patch`, run it on the instance above with
@@ -89,6 +94,8 @@ For the woorpje inputs, build z3-noodler against Mata with `capture.patch`, run 
 
 ## Conclusion
 
-Keep the loop as it is. The index of nonzero words pays off on every group. The flattened target is slower on woorpje
-and with ranks, and its 1% gain on the dense nfa-bench inputs is close to the noise of the control. Changing how a row
-is addressed is not where the time goes; revisit with a change that avoids refinements or unions altogether.
+Keep the loop as it is. Without the index of nonzero words, the total time grows by 14 to 29%. On woorpje the typical
+input gets slower too; on nfa-bench the geometric mean stays within 2% of the base, so there the index pays off mainly
+on the inputs that take the longest. The flattened target is slower on woorpje and with ranks, and gains nothing on the
+dense nfa-bench inputs. Changing how a row is addressed is not where the time goes; revisit with a change that avoids
+refinements or unions altogether.

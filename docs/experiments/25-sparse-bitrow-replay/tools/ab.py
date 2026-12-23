@@ -27,7 +27,7 @@ def main():
     for round_index in range(rounds):
         for name in list(binaries)[:: -1 if round_index % 2 else 1]:
             output = subprocess.run(
-                [binaries[name], corpus, repeats], check=True, capture_output=True, text=True
+                [binaries[name], corpus, repeats], check=True, stdout=subprocess.PIPE, text=True
             ).stdout
             for line in output.splitlines():
                 fields = line.split("\t")
