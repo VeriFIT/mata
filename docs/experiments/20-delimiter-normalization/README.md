@@ -33,6 +33,14 @@ candidate, cheaper shifting, or duplicate suppression improve the solver further
 - [`no-adjacent-fast-path.patch`](no-adjacent-fast-path.patch): skip shifting when no adjacent delimiters exist.
 - [`noodler-smallest.patch`](noodler-smallest.patch) and [`noodler-largest.patch`](noodler-largest.patch): use the
   existing lazy enumerator's smallest-first or largest-first noodle order in Noodler.
+- [`noodler-largest-over-8.patch`](noodler-largest-over-8.patch) and
+  [`noodler-largest-over-16.patch`](noodler-largest-over-16.patch): use largest-first only when the equation has more
+  than 8 (or 16) side automata, keeping the forward order on small equations.
+- [`noodler-shuffle.patch`](noodler-shuffle.patch): shuffle the noodles with a fixed-seed `std::mt19937` before
+  Noodler processes them, to test whether any order other than the default helps.
+- [`full-noodle-subsumption.patch`](full-noodle-subsumption.patch): in `merge_noodles`, drop a noodle when every one
+  of its segments is included in the corresponding segment of another noodle, even when they differ in several
+  positions. Groups above 64 noodles keep the per-position merge.
 
 Bidirectional reduction was also evaluated by changing the Noodler parameter from `forward` to `bidirectional`
 without changing Mata. It lost all four kaluza instances gained by #1294, so no Mata patch was kept for it.
@@ -58,7 +66,9 @@ g++ -O3 -DNDEBUG -std=gnu++23 -Iinclude -Ibuild/rel/include -I3rdparty/simlib/in
 
 [`tools/noodle-diff.cc`](tools/noodle-diff.cc) prints every noodle, including its segment automata and counters.
 It is compared byte-for-byte on the three feasible small kaluza products. Larger products are not used as an exact
-output oracle when enumeration exceeds 30 s.
+output oracle when enumeration exceeds 30 s. [`tools/merge-probe.cc`](tools/merge-probe.cc) prints the noodle count
+and noodlification time of one product for the ordering and merging variants listed in its header; it measured the
+full-noodle subsumption on seven products, linked once against the base and once against the patched `libmata.a`.
 
 For the solver, Noodler was built from the same private Noodler tree against the PR base and each candidate Mata
 workspace. [`tools/ab.py`](tools/ab.py) runs 188 instances (115 with changed noodles and 73 controls), three
@@ -79,10 +89,22 @@ uses the best of three runs per instance and PAR-2 for unfinished instances. The
 | No-adjacency fast path       | Canonical noodles preserved; normalization 4.278 → 4.241 s                                   | Not advanced: 0.85% is below the useful effect threshold   |
 | Smallest noodle first        | No answer disagreements                                                                      | 85 → 81 solved; PAR-2 3956.1 → 4471.5 s; geomean 1.058     |
 | Largest noodle first         | No answer disagreements                                                                      | 85 → 68 solved; PAR-2 3948.4 → 6123.7 s; geomean 1.386     |
+| Largest-first above 8        | No answer disagreements                                                                      | 85 → 78 solved; PAR-2 3926.0 → 4989.7 s; geomean 1.496     |
+| Largest-first above 16       | No answer disagreements                                                                      | 85 → 79 solved; PAR-2 3914.4 → 4861.4 s; geomean 1.435     |
+| Shuffled noodles (seed 0)    | No answer disagreements                                                                      | Stopped after 37 instances: 32 → 21 solved; geomean 4.342  |
+| Full-noodle subsumption      | Same noodle counts on all six finishing products; noodlification up to 5.9× slower           | Not advanced: no noodle removed                            |
 
 Directly selecting the pre-reduction winner without a margin is not safe: one explicit/interval twin case produced 60
 versus 43 noodles. The archived gate therefore retains the full comparison for margins below 2×. Largest-first helped
-pyex and str_small_rw but was catastrophic on kaluza; there is no general-purpose order change here.
+pyex and str_small_rw but was catastrophic on kaluza; there is no general-purpose order change here. Restricting it
+to equations with more than 8 or 16 side automata still lost six kaluza instances in both cases, and every lost
+instance came from kaluza. A fixed-seed shuffle lost 11 of the first 30 kaluza instances, which confirms that the
+default order is well suited to kaluza rather than accidentally good.
+
+Full-noodle subsumption passed all 79,508 focused assertions. It was run on seven products: four kaluza and three
+str_small_rw, one of which exceeded 60 s with both builds. On the six finishing products it removed no noodle that the
+per-position merge kept. Its pairwise inclusion checks raised noodlification on the small kaluza products from
+0.31–0.78 ms to 0.43–2.85 ms (single runs). Times on the two larger products were within run-to-run noise.
 
 A separate unconditional noodle-key deduplication emitted identical noodles on all measured larger products. It
 added hashing overhead and was rejected; duplicates observed on three small products did not justify the cost.
@@ -90,6 +112,26 @@ added hashing overhead and was rejected; duplicates observed on three small prod
 The exact-tie and near-tie gates passed all 80,440 focused assertions and the full release suite (940 passed, four
 skipped, 6,781,828 assertions). The exact-tie gate also produced byte-identical noodles on the three feasible small
 products. The solver results, not those microbenchmarks, decide acceptance.
+
+## Where the solver time goes
+
+To check whether any delimiter-side change could still matter, eight of the 30 active instances that time out with
+#1294 were profiled with a flat `perf record` (20 s, PR binary). The Mata share counts symbols in the `mata::`
+namespace; the delimiter share counts symbols naming delimiter ordering, chain counting or noodlification.
+
+| Instance              | Family       | Mata   | Delimiter | Dominant cost                         |
+| --------------------- | ------------ | ------ | --------- | ------------------------------------- |
+| 10483                 | kaluza       | 2.77%  | 0.03%     | Z3 term rewriting and AST management  |
+| 3019                  | kaluza       | 1.75%  | 0.00%     | Z3 term rewriting and AST management  |
+| 4504                  | kaluza       | 1.64%  | 0.02%     | Z3 term rewriting and AST management  |
+| 7adf4237…             | pyex         | 0.78%  | 0.00%     | Z3 term rewriting and AST management  |
+| str-pred-small-rw_142 | str_small_rw | 5.10%  | 1.41%     | Noodler `substitute_vars`, allocation |
+| str-term-small-rw_191 | str_small_rw | 4.83%  | 1.78%     | Noodler `substitute_vars`, allocation |
+| 05_track_91           | woorpje      | 14.79% | 0.70%     | Noodler `substitute_vars`, allocation |
+| quad-length-035-3-2   | kepler       | 10.79% | 1.15%     | Noodler `substitute_vars`, allocation |
+
+Delimiter ordering, shifting and normalization take at most 1.78% of these runs. Making them free could not turn
+these timeouts into solved instances.
 
 ## Reproducing
 
@@ -127,5 +169,7 @@ The archived CSV describes the same 188-instance corpus. `BENCH` supplies the co
 
 Keep #1294 unchanged. The structural search can reduce noodles, but repeated reductions erase the benefit. Avoiding
 one candidate reduction is measurable in a microbenchmark but has no resolved solver effect. The counter and shifting
-micro-optimizations are too small or lose in end-to-end normalization. Revisit only with a cheap order heuristic that
-avoids evaluating every candidate, or with evidence that solver search order rather than normalization dominates.
+micro-optimizations are too small or lose in end-to-end normalization. Every alternative noodle order lost kaluza
+instances, and broader subsumption removes nothing. The remaining timeouts spend their time in Z3 rewriting or in
+Noodler's substitution, not in delimiter handling. Revisit only with a new structural idea that changes which noodles
+exist, not their order or the cost of producing them.
