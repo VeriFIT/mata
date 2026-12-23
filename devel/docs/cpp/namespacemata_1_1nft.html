@@ -458,7 +458,7 @@ template&lt;typename... Ts&gt; </div>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_2types_8hh_source.html#l00102">102</a> of file <a class="el" href="nft_2types_8hh_source.html">types.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_2types_8hh_source.html#l00101">101</a> of file <a class="el" href="nft_2types_8hh_source.html">types.hh</a>.</p>
 
 </div>
 </div>
@@ -714,7 +714,7 @@ template&lt;typename... Ts&gt; </div>
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aeecc568362baae739ae9eb23b32650e4a6adf97f83acf6453d4a6a4b1070f3754" name="aeecc568362baae739ae9eb23b32650e4a6adf97f83acf6453d4a6a4b1070f3754"></a>None&#160;</td><td class="fielddoc"><p>Return the result as constructed (trimmed when the synchronization levels are projected out). Rewrite only the states the fast composer generated itself (EPSILON padding, bridges over a replaced synchronization, and waiting states): close the whole-round EPSILON runs through generated states with exactly one incoming and one outgoing transition, outside EPSILON cycles and where the result does not grow, then merge generated states of the same level with the same outgoing transitions. Near-linear in the generated states and their transitions. The general composition generates no such states and is left as constructed. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="aeecc568362baae739ae9eb23b32650e4a4ae1fb43b7b6ff5390633a8157da70e8" name="aeecc568362baae739ae9eb23b32650e4a4ae1fb43b7b6ff5390633a8157da70e8"></a>GeneratedOnly&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="aeecc568362baae739ae9eb23b32650e4abbd47109890259c0127154db1af26c75" name="aeecc568362baae739ae9eb23b32650e4abbd47109890259c0127154db1af26c75"></a>Full&#160;</td><td class="fielddoc"><p><code>GeneratedOnly</code>, then the generic <code><a class="el" href="#a78c6446331a7ba2ade97480ac089ff30" title="Remove simple epsilon transitions.">remove_epsilon()</a></code> (with <code><a class="el" href="#a4a010f2382b9dad51fc143c081d2829bafd576995aea5af8c5fa9e675ac8f1c7b" title="No jumps are allowed.">JumpMode::NoJump</a></code> only, as it reads every transition as one level long), <code><a class="el" href="classmata_1_1nft_1_1Nft.html#a3f67a0e0fa4b7d045c66c0a0ddf77cf4" title="Remove inaccessible (unreachable) and not co-accessible (non-terminating) states in-place.">Nft::trim()</a></code> and simulation-based <code><a class="el" href="#a1e0a7c53b3ba99003ba9c4487dffde4b" title="Reduce the size of the automaton.">reduce()</a></code>. Far more expensive than the composition itself; only for callers who want the smallest result. </p>
+<tr><td class="fieldname"><a id="aeecc568362baae739ae9eb23b32650e4abbd47109890259c0127154db1af26c75" name="aeecc568362baae739ae9eb23b32650e4abbd47109890259c0127154db1af26c75"></a>Full&#160;</td><td class="fielddoc"><p>Trim the composed result, then apply one backward and one forward bisimulation quotient, for callers who want a small result. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="aeecc568362baae739ae9eb23b32650e4a06b9281e396db002010bde1de57262eb" name="aeecc568362baae739ae9eb23b32650e4a06b9281e396db002010bde1de57262eb"></a>Auto&#160;</td><td class="fielddoc"><p><code>None:</code> <code>GeneratedOnly</code> costs more in the composition than it saves in a following composition on the transducers of string constraints, whose results it shrinks by a few percent. </p>
 </td></tr>
@@ -1948,7 +1948,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02260">2260</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_8hh_source.html#l02265">2265</a> of file <a class="el" href="nft_8hh_source.html">nft.hh</a>.</p>
 
 </div>
 </div>
@@ -2261,7 +2261,12 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
     <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="#afb751881e44c1b7816ff936d490f3e71" title="The base every NFT derives from.">Automaton</a> to reduce. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">state_renaming</td><td>Mapping of original states to reduced states. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">params</td><td>Optional parameters to control the reduction algorithm:<ul>
-<li>"algorithm": "simulation". </li>
+<li>"algorithm":<ul>
+<li>"simulation": quotient by forward simulation equivalence, which also drops the transitions to a target that another target of the same symbol simulates.</li>
+<li>"bisimulation": quotients by the coarsest forward and backward bisimulations, alternated until neither merges states. Usually much faster than "simulation"; it keeps every transition of the merged states.</li>
+<li>"bisimulation-once": one backward quotient followed by one forward quotient. </li>
+</ul>
+</li>
 </ul>
 </td></tr>
   </table>
@@ -2489,7 +2494,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_2types_8hh_source.html#l00108">108</a> of file <a class="el" href="nft_2types_8hh_source.html">types.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_2types_8hh_source.html#l00107">107</a> of file <a class="el" href="nft_2types_8hh_source.html">types.hh</a>.</p>
 
 </div>
 </div>
@@ -2513,7 +2518,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_2types_8hh_source.html#l00109">109</a> of file <a class="el" href="nft_2types_8hh_source.html">types.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_2types_8hh_source.html#l00108">108</a> of file <a class="el" href="nft_2types_8hh_source.html">types.hh</a>.</p>
 
 </div>
 </div>
@@ -2537,7 +2542,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="nft_2types_8hh_source.html#l00106">106</a> of file <a class="el" href="nft_2types_8hh_source.html">types.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="nft_2types_8hh_source.html#l00105">105</a> of file <a class="el" href="nft_2types_8hh_source.html">types.hh</a>.</p>
 
 </div>
 </div>

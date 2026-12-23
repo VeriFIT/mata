@@ -2379,336 +2379,341 @@ $(function(){initNavTree('nft_8hh_source.html','',''); });
 <div class="line"><span class="lineno"> 2206</span><span class="comment"> * @param[in] aut Automaton to reduce.</span></div>
 <div class="line"><span class="lineno"> 2207</span><span class="comment"> * @param[out] state_renaming Mapping of original states to reduced states.</span></div>
 <div class="line"><span class="lineno"> 2208</span><span class="comment"> * @param[in] params Optional parameters to control the reduction algorithm:</span></div>
-<div class="line"><span class="lineno"> 2209</span><span class="comment"> * - &quot;algorithm&quot;: &quot;simulation&quot;.</span></div>
-<div class="line"><span class="lineno"> 2210</span><span class="comment"> * @return Reduced automaton.</span></div>
-<div class="line"><span class="lineno"> 2211</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02212" name="l02212"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a1e0a7c53b3ba99003ba9c4487dffde4b"> 2212</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a1e0a7c53b3ba99003ba9c4487dffde4b">reduce</a>(</div>
-<div class="line"><a id="l02213" name="l02213"></a><span class="lineno"> 2213</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut, StateRenaming* state_renaming = <span class="keywordtype">nullptr</span>, <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;simulation&quot;</span>}}</div>
-<div class="line"><a id="l02214" name="l02214"></a><span class="lineno"> 2214</span>);</div>
-<div class="line"><a id="l02215" name="l02215"></a><span class="lineno"> 2215</span> </div>
-<div class="line"><a id="l02216" name="l02216"></a><span class="lineno"> 2216</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2217</span><span class="comment"> * @brief Checks inclusion of languages of two NFTs: @p smaller and @p bigger (smaller &lt;= bigger).</span></div>
-<div class="line"><span class="lineno"> 2218</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2219</span><span class="comment"> * @param[in] smaller Transducer whose language should be included in the language of @p bigger.</span></div>
-<div class="line"><span class="lineno"> 2220</span><span class="comment"> * @param[in] bigger Transducer whose language should include the language of @p smaller.</span></div>
-<div class="line"><span class="lineno"> 2221</span><span class="comment"> * @param[out] cex Counterexample for the inclusion.</span></div>
-<div class="line"><span class="lineno"> 2222</span><span class="comment"> * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them</span></div>
-<div class="line"><span class="lineno"> 2223</span><span class="comment"> *  and is no letter of its own.</span></div>
-<div class="line"><span class="lineno"> 2224</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2225</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2226</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2227</span><span class="comment"> * @param[in] params Optional parameters to control the inclusion check algorithm:</span></div>
-<div class="line"><span class="lineno"> 2228</span><span class="comment"> * - &quot;algorithm&quot;: &quot;naive&quot;, &quot;antichains&quot; (Default: &quot;antichains&quot;)</span></div>
-<div class="line"><span class="lineno"> 2229</span><span class="comment"> * @return True if @p smaller is included in @p bigger, false otherwise.</span></div>
-<div class="line"><span class="lineno"> 2230</span><span class="comment"> * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level</span></div>
-<div class="line"><span class="lineno"> 2231</span><span class="comment"> *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state</span></div>
-<div class="line"><span class="lineno"> 2232</span><span class="comment"> *  with a nonzero level reaching neither a higher level nor level 0.</span></div>
-<div class="line"><span class="lineno"> 2233</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02234" name="l02234"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a0b6c74e9d7f95ee29510b47efca4f3fc"> 2234</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a0b6c74e9d7f95ee29510b47efca4f3fc">is_included</a>(</div>
-<div class="line"><a id="l02235" name="l02235"></a><span class="lineno"> 2235</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; smaller,</div>
-<div class="line"><a id="l02236" name="l02236"></a><span class="lineno"> 2236</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; bigger,</div>
-<div class="line"><a id="l02237" name="l02237"></a><span class="lineno"> 2237</span>    Run* cex,</div>
-<div class="line"><a id="l02238" name="l02238"></a><span class="lineno"> 2238</span>    <span class="keyword">const</span> Alphabet* alphabet = <span class="keywordtype">nullptr</span>,</div>
-<div class="line"><a id="l02239" name="l02239"></a><span class="lineno"> 2239</span>    <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>,</div>
-<div class="line"><a id="l02240" name="l02240"></a><span class="lineno"> 2240</span>    <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;antichains&quot;</span>}}</div>
-<div class="line"><a id="l02241" name="l02241"></a><span class="lineno"> 2241</span>);</div>
-<div class="line"><a id="l02242" name="l02242"></a><span class="lineno"> 2242</span> </div>
-<div class="line"><a id="l02243" name="l02243"></a><span class="lineno"> 2243</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2244</span><span class="comment"> * @brief Checks inclusion of languages of two NFTs: @p smaller and @p bigger (smaller &lt;= bigger).</span></div>
-<div class="line"><span class="lineno"> 2245</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2246</span><span class="comment"> * @param[in] smaller Transducer whose language should be included in the language of @p bigger.</span></div>
-<div class="line"><span class="lineno"> 2247</span><span class="comment"> * @param[in] bigger Transducer whose language should include the language of @p smaller.</span></div>
-<div class="line"><span class="lineno"> 2248</span><span class="comment"> * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them</span></div>
-<div class="line"><span class="lineno"> 2249</span><span class="comment"> *  and is no letter of its own.</span></div>
-<div class="line"><span class="lineno"> 2250</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2251</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2252</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2253</span><span class="comment"> * @param[in] params Optional parameters to control the inclusion check algorithm:</span></div>
-<div class="line"><span class="lineno"> 2254</span><span class="comment"> * - &quot;algorithm&quot;: &quot;naive&quot;, &quot;antichains&quot; (Default: &quot;antichains&quot;)</span></div>
-<div class="line"><span class="lineno"> 2255</span><span class="comment"> * @return True if @p smaller is included in @p bigger, false otherwise.</span></div>
-<div class="line"><span class="lineno"> 2256</span><span class="comment"> * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level</span></div>
-<div class="line"><span class="lineno"> 2257</span><span class="comment"> *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state</span></div>
-<div class="line"><span class="lineno"> 2258</span><span class="comment"> *  with a nonzero level reaching neither a higher level nor level 0.</span></div>
-<div class="line"><span class="lineno"> 2259</span><span class="comment"> */</span></div>
-<div class="foldopen" id="foldopen02260" data-start="{" data-end="}">
-<div class="line"><a id="l02260" name="l02260"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a70ae72845d3add8b55e51ba52bb9696b"> 2260</a></span><span class="keyword">inline</span> <span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a70ae72845d3add8b55e51ba52bb9696b">is_included</a>(</div>
-<div class="line"><a id="l02261" name="l02261"></a><span class="lineno"> 2261</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; smaller,</div>
-<div class="line"><a id="l02262" name="l02262"></a><span class="lineno"> 2262</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; bigger,</div>
-<div class="line"><a id="l02263" name="l02263"></a><span class="lineno"> 2263</span>    <span class="keyword">const</span> Alphabet* <span class="keyword">const</span> alphabet = <span class="keywordtype">nullptr</span>,</div>
-<div class="line"><a id="l02264" name="l02264"></a><span class="lineno"> 2264</span>    <span class="keyword">const</span> <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>,</div>
-<div class="line"><a id="l02265" name="l02265"></a><span class="lineno"> 2265</span>    <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;antichains&quot;</span>}}</div>
-<div class="line"><a id="l02266" name="l02266"></a><span class="lineno"> 2266</span>) {</div>
-<div class="line"><a id="l02267" name="l02267"></a><span class="lineno"> 2267</span>    <span class="keywordflow">return</span> is_included(smaller, bigger, <span class="keywordtype">nullptr</span>, alphabet, jump_mode, params);</div>
-<div class="line"><a id="l02268" name="l02268"></a><span class="lineno"> 2268</span>}</div>
+<div class="line"><span class="lineno"> 2209</span><span class="comment"> * - &quot;algorithm&quot;:</span></div>
+<div class="line"><span class="lineno"> 2210</span><span class="comment"> *   - &quot;simulation&quot;: quotient by forward simulation equivalence, which also drops the transitions to a target that</span></div>
+<div class="line"><span class="lineno"> 2211</span><span class="comment"> *     another target of the same symbol simulates.</span></div>
+<div class="line"><span class="lineno"> 2212</span><span class="comment"> *   - &quot;bisimulation&quot;: quotients by the coarsest forward and backward bisimulations, alternated until neither merges</span></div>
+<div class="line"><span class="lineno"> 2213</span><span class="comment"> *     states. Usually much faster than &quot;simulation&quot;; it keeps every transition of the merged states.</span></div>
+<div class="line"><span class="lineno"> 2214</span><span class="comment"> *   - &quot;bisimulation-once&quot;: one backward quotient followed by one forward quotient.</span></div>
+<div class="line"><span class="lineno"> 2215</span><span class="comment"> * @return Reduced automaton.</span></div>
+<div class="line"><span class="lineno"> 2216</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02217" name="l02217"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a1e0a7c53b3ba99003ba9c4487dffde4b"> 2217</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a1e0a7c53b3ba99003ba9c4487dffde4b">reduce</a>(</div>
+<div class="line"><a id="l02218" name="l02218"></a><span class="lineno"> 2218</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut, StateRenaming* state_renaming = <span class="keywordtype">nullptr</span>, <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;simulation&quot;</span>}}</div>
+<div class="line"><a id="l02219" name="l02219"></a><span class="lineno"> 2219</span>);</div>
+<div class="line"><a id="l02220" name="l02220"></a><span class="lineno"> 2220</span> </div>
+<div class="line"><a id="l02221" name="l02221"></a><span class="lineno"> 2221</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2222</span><span class="comment"> * @brief Checks inclusion of languages of two NFTs: @p smaller and @p bigger (smaller &lt;= bigger).</span></div>
+<div class="line"><span class="lineno"> 2223</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2224</span><span class="comment"> * @param[in] smaller Transducer whose language should be included in the language of @p bigger.</span></div>
+<div class="line"><span class="lineno"> 2225</span><span class="comment"> * @param[in] bigger Transducer whose language should include the language of @p smaller.</span></div>
+<div class="line"><span class="lineno"> 2226</span><span class="comment"> * @param[out] cex Counterexample for the inclusion.</span></div>
+<div class="line"><span class="lineno"> 2227</span><span class="comment"> * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them</span></div>
+<div class="line"><span class="lineno"> 2228</span><span class="comment"> *  and is no letter of its own.</span></div>
+<div class="line"><span class="lineno"> 2229</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2230</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2231</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2232</span><span class="comment"> * @param[in] params Optional parameters to control the inclusion check algorithm:</span></div>
+<div class="line"><span class="lineno"> 2233</span><span class="comment"> * - &quot;algorithm&quot;: &quot;naive&quot;, &quot;antichains&quot; (Default: &quot;antichains&quot;)</span></div>
+<div class="line"><span class="lineno"> 2234</span><span class="comment"> * @return True if @p smaller is included in @p bigger, false otherwise.</span></div>
+<div class="line"><span class="lineno"> 2235</span><span class="comment"> * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level</span></div>
+<div class="line"><span class="lineno"> 2236</span><span class="comment"> *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state</span></div>
+<div class="line"><span class="lineno"> 2237</span><span class="comment"> *  with a nonzero level reaching neither a higher level nor level 0.</span></div>
+<div class="line"><span class="lineno"> 2238</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02239" name="l02239"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a0b6c74e9d7f95ee29510b47efca4f3fc"> 2239</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a0b6c74e9d7f95ee29510b47efca4f3fc">is_included</a>(</div>
+<div class="line"><a id="l02240" name="l02240"></a><span class="lineno"> 2240</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; smaller,</div>
+<div class="line"><a id="l02241" name="l02241"></a><span class="lineno"> 2241</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; bigger,</div>
+<div class="line"><a id="l02242" name="l02242"></a><span class="lineno"> 2242</span>    Run* cex,</div>
+<div class="line"><a id="l02243" name="l02243"></a><span class="lineno"> 2243</span>    <span class="keyword">const</span> Alphabet* alphabet = <span class="keywordtype">nullptr</span>,</div>
+<div class="line"><a id="l02244" name="l02244"></a><span class="lineno"> 2244</span>    <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>,</div>
+<div class="line"><a id="l02245" name="l02245"></a><span class="lineno"> 2245</span>    <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;antichains&quot;</span>}}</div>
+<div class="line"><a id="l02246" name="l02246"></a><span class="lineno"> 2246</span>);</div>
+<div class="line"><a id="l02247" name="l02247"></a><span class="lineno"> 2247</span> </div>
+<div class="line"><a id="l02248" name="l02248"></a><span class="lineno"> 2248</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2249</span><span class="comment"> * @brief Checks inclusion of languages of two NFTs: @p smaller and @p bigger (smaller &lt;= bigger).</span></div>
+<div class="line"><span class="lineno"> 2250</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2251</span><span class="comment"> * @param[in] smaller Transducer whose language should be included in the language of @p bigger.</span></div>
+<div class="line"><span class="lineno"> 2252</span><span class="comment"> * @param[in] bigger Transducer whose language should include the language of @p smaller.</span></div>
+<div class="line"><span class="lineno"> 2253</span><span class="comment"> * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them</span></div>
+<div class="line"><span class="lineno"> 2254</span><span class="comment"> *  and is no letter of its own.</span></div>
+<div class="line"><span class="lineno"> 2255</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2256</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2257</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2258</span><span class="comment"> * @param[in] params Optional parameters to control the inclusion check algorithm:</span></div>
+<div class="line"><span class="lineno"> 2259</span><span class="comment"> * - &quot;algorithm&quot;: &quot;naive&quot;, &quot;antichains&quot; (Default: &quot;antichains&quot;)</span></div>
+<div class="line"><span class="lineno"> 2260</span><span class="comment"> * @return True if @p smaller is included in @p bigger, false otherwise.</span></div>
+<div class="line"><span class="lineno"> 2261</span><span class="comment"> * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level</span></div>
+<div class="line"><span class="lineno"> 2262</span><span class="comment"> *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state</span></div>
+<div class="line"><span class="lineno"> 2263</span><span class="comment"> *  with a nonzero level reaching neither a higher level nor level 0.</span></div>
+<div class="line"><span class="lineno"> 2264</span><span class="comment"> */</span></div>
+<div class="foldopen" id="foldopen02265" data-start="{" data-end="}">
+<div class="line"><a id="l02265" name="l02265"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a70ae72845d3add8b55e51ba52bb9696b"> 2265</a></span><span class="keyword">inline</span> <span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a70ae72845d3add8b55e51ba52bb9696b">is_included</a>(</div>
+<div class="line"><a id="l02266" name="l02266"></a><span class="lineno"> 2266</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; smaller,</div>
+<div class="line"><a id="l02267" name="l02267"></a><span class="lineno"> 2267</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; bigger,</div>
+<div class="line"><a id="l02268" name="l02268"></a><span class="lineno"> 2268</span>    <span class="keyword">const</span> Alphabet* <span class="keyword">const</span> alphabet = <span class="keywordtype">nullptr</span>,</div>
+<div class="line"><a id="l02269" name="l02269"></a><span class="lineno"> 2269</span>    <span class="keyword">const</span> <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>,</div>
+<div class="line"><a id="l02270" name="l02270"></a><span class="lineno"> 2270</span>    <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;antichains&quot;</span>}}</div>
+<div class="line"><a id="l02271" name="l02271"></a><span class="lineno"> 2271</span>) {</div>
+<div class="line"><a id="l02272" name="l02272"></a><span class="lineno"> 2272</span>    <span class="keywordflow">return</span> is_included(smaller, bigger, <span class="keywordtype">nullptr</span>, alphabet, jump_mode, params);</div>
+<div class="line"><a id="l02273" name="l02273"></a><span class="lineno"> 2273</span>}</div>
 </div>
-<div class="line"><a id="l02269" name="l02269"></a><span class="lineno"> 2269</span> </div>
-<div class="line"><a id="l02270" name="l02270"></a><span class="lineno"> 2270</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2271</span><span class="comment"> * @brief Perform equivalence check of two NFTs: @p lhs and @p rhs.</span></div>
-<div class="line"><span class="lineno"> 2272</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2273</span><span class="comment"> * @param[in] lhs First transducer to compare.</span></div>
-<div class="line"><span class="lineno"> 2274</span><span class="comment"> * @param[in] rhs Second transducer to compare.</span></div>
-<div class="line"><span class="lineno"> 2275</span><span class="comment"> * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them</span></div>
-<div class="line"><span class="lineno"> 2276</span><span class="comment"> *  and is no letter of its own.</span></div>
-<div class="line"><span class="lineno"> 2277</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2278</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2279</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2280</span><span class="comment"> * @param[in] params Optional parameters to control the equivalence check algorithm:</span></div>
-<div class="line"><span class="lineno"> 2281</span><span class="comment"> * - &quot;algorithm&quot;: &quot;naive&quot;, &quot;antichains&quot; (Default: &quot;antichains&quot;)</span></div>
-<div class="line"><span class="lineno"> 2282</span><span class="comment"> * @return True if @p lhs and @p rhs are equivalent, false otherwise.</span></div>
-<div class="line"><span class="lineno"> 2283</span><span class="comment"> * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level</span></div>
-<div class="line"><span class="lineno"> 2284</span><span class="comment"> *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state</span></div>
-<div class="line"><span class="lineno"> 2285</span><span class="comment"> *  with a nonzero level reaching neither a higher level nor level 0.</span></div>
-<div class="line"><span class="lineno"> 2286</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02287" name="l02287"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a19ef07338e112c344aca0d2a0d875fb8"> 2287</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a19ef07338e112c344aca0d2a0d875fb8">are_equivalent</a>(</div>
-<div class="line"><a id="l02288" name="l02288"></a><span class="lineno"> 2288</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; lhs,</div>
-<div class="line"><a id="l02289" name="l02289"></a><span class="lineno"> 2289</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; rhs,</div>
-<div class="line"><a id="l02290" name="l02290"></a><span class="lineno"> 2290</span>    <span class="keyword">const</span> Alphabet* alphabet,</div>
-<div class="line"><a id="l02291" name="l02291"></a><span class="lineno"> 2291</span>    <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>,</div>
-<div class="line"><a id="l02292" name="l02292"></a><span class="lineno"> 2292</span>    <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;antichains&quot;</span>}}</div>
-<div class="line"><a id="l02293" name="l02293"></a><span class="lineno"> 2293</span>);</div>
-<div class="line"><a id="l02294" name="l02294"></a><span class="lineno"> 2294</span> </div>
-<div class="line"><a id="l02295" name="l02295"></a><span class="lineno"> 2295</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2296</span><span class="comment"> * @brief Perform equivalence check of two NFTs: @p lhs and @p rhs.</span></div>
-<div class="line"><span class="lineno"> 2297</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2298</span><span class="comment"> * The current implementation of @c Nft does not accept input alphabet. For this reason, an alphabet</span></div>
-<div class="line"><span class="lineno"> 2299</span><span class="comment"> * has to be created from all transitions each time an operation on alphabet is called. When calling this function,</span></div>
-<div class="line"><span class="lineno"> 2300</span><span class="comment"> * the alphabet has to be computed first.</span></div>
-<div class="line"><span class="lineno"> 2301</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2302</span><span class="comment"> * Hence, this function is less efficient than its alternative taking already defined alphabet as its parameter.</span></div>
-<div class="line"><span class="lineno"> 2303</span><span class="comment"> * That way, alphabet has to be computed only once, as opposed to the current ad-hoc construction of the alphabet.</span></div>
-<div class="line"><span class="lineno"> 2304</span><span class="comment"> * The use of the alternative with defined alphabet should be preferred.</span></div>
-<div class="line"><span class="lineno"> 2305</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2306</span><span class="comment"> * @param[in] lhs First transducer to compare.</span></div>
-<div class="line"><span class="lineno"> 2307</span><span class="comment"> * @param[in] rhs Second transducer to compare.</span></div>
-<div class="line"><span class="lineno"> 2308</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2309</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2310</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2311</span><span class="comment"> * @param[in] params Optional parameters to control the equivalence check algorithm:</span></div>
-<div class="line"><span class="lineno"> 2312</span><span class="comment"> * - &quot;algorithm&quot;: &quot;naive&quot;, &quot;antichains&quot; (Default: &quot;antichains&quot;)</span></div>
-<div class="line"><span class="lineno"> 2313</span><span class="comment"> * @return True if @p lhs and @p rhs are equivalent, false otherwise.</span></div>
-<div class="line"><span class="lineno"> 2314</span><span class="comment"> * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level</span></div>
-<div class="line"><span class="lineno"> 2315</span><span class="comment"> *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state</span></div>
-<div class="line"><span class="lineno"> 2316</span><span class="comment"> *  with a nonzero level reaching neither a higher level nor level 0.</span></div>
-<div class="line"><span class="lineno"> 2317</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02318" name="l02318"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a89357287842bb9cc2b8f984ba15cbeed"> 2318</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a89357287842bb9cc2b8f984ba15cbeed">are_equivalent</a>(</div>
-<div class="line"><a id="l02319" name="l02319"></a><span class="lineno"> 2319</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; lhs,</div>
-<div class="line"><a id="l02320" name="l02320"></a><span class="lineno"> 2320</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; rhs,</div>
-<div class="line"><a id="l02321" name="l02321"></a><span class="lineno"> 2321</span>    <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>,</div>
-<div class="line"><a id="l02322" name="l02322"></a><span class="lineno"> 2322</span>    <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;antichains&quot;</span>}}</div>
-<div class="line"><a id="l02323" name="l02323"></a><span class="lineno"> 2323</span>);</div>
-<div class="line"><a id="l02324" name="l02324"></a><span class="lineno"> 2324</span> </div>
-<div class="line"><a id="l02325" name="l02325"></a><span class="lineno"> 2325</span><span class="comment">/// Reverting the automaton by a counting sort (see @c Delta::reverted()).</span></div>
-<div class="line"><a id="l02326" name="l02326"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a81349c56768b55a257111bf57985d4f1"> 2326</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a81349c56768b55a257111bf57985d4f1">revert</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut);</div>
-<div class="line"><a id="l02327" name="l02327"></a><span class="lineno"> 2327</span> </div>
-<div class="line"><a id="l02328" name="l02328"></a><span class="lineno"> 2328</span><span class="comment">/// @deprecated Kept for source compatibility; forwards to @c revert(). Call @c revert() instead.</span></div>
-<div class="line"><a id="l02329" name="l02329"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a8f6a891dbd3c6eb1f90a7a3e3ef3c003"> 2329</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a8f6a891dbd3c6eb1f90a7a3e3ef3c003">fragile_revert</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut);</div>
-<div class="line"><a id="l02330" name="l02330"></a><span class="lineno"> 2330</span> </div>
-<div class="line"><a id="l02331" name="l02331"></a><span class="lineno"> 2331</span><span class="comment">/// @deprecated Kept for source compatibility; forwards to @c revert(). Call @c revert() instead.</span></div>
-<div class="line"><a id="l02332" name="l02332"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#aa054b6c833d9006b6f63e3586f8d02c2"> 2332</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#aa054b6c833d9006b6f63e3586f8d02c2">simple_revert</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut);</div>
-<div class="line"><a id="l02333" name="l02333"></a><span class="lineno"> 2333</span> </div>
-<div class="line"><a id="l02334" name="l02334"></a><span class="lineno"> 2334</span><span class="comment">/// @deprecated Kept for source compatibility; forwards to @c revert(). Call @c revert() instead.</span></div>
-<div class="line"><a id="l02335" name="l02335"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a354d3a084fde62fb0c854bbb23d5fbc2"> 2335</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a354d3a084fde62fb0c854bbb23d5fbc2">somewhat_simple_revert</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut);</div>
-<div class="line"><a id="l02336" name="l02336"></a><span class="lineno"> 2336</span> </div>
-<div class="line"><a id="l02337" name="l02337"></a><span class="lineno"> 2337</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2338</span><span class="comment"> * @brief Inverts the levels of the given transducer @p aut.</span></div>
-<div class="line"><span class="lineno"> 2339</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2340</span><span class="comment"> * The function inverts the levels of the transducer, i.e., the level 0 becomes the last level, level 1 becomes the</span></div>
-<div class="line"><span class="lineno"> 2341</span><span class="comment"> * second last level, and so on.</span></div>
-<div class="line"><span class="lineno"> 2342</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2343</span><span class="comment"> * The segment between two level-zero states is read backwards, so an inner state is split by the context</span></div>
-<div class="line"><span class="lineno"> 2344</span><span class="comment"> *  @c (state, head, tail) it is used in: one inverted state per inner state that lies on some @c head -&gt; @c tail</span></div>
-<div class="line"><span class="lineno"> 2345</span><span class="comment"> *  path. Sharing an inverted state across contexts would add tuples the original does not have (see the comment</span></div>
-<div class="line"><span class="lineno"> 2346</span><span class="comment"> *  at the construction), sharing inside one context cannot. The result therefore grows with the input and the</span></div>
-<div class="line"><span class="lineno"> 2347</span><span class="comment"> *  number of contexts, not with the number of paths.</span></div>
-<div class="line"><span class="lineno"> 2348</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2349</span><span class="comment"> * @param[in] aut The transducer for inverting levels. Must be layered: every transition out of a state with a</span></div>
-<div class="line"><span class="lineno"> 2350</span><span class="comment"> * nonzero level reaches a strictly higher level or level 0, and every level is below @c levels.num_of_levels.</span></div>
-<div class="line"><span class="lineno"> 2351</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2352</span><span class="comment"> * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2353</span><span class="comment"> * of @c DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2354</span><span class="comment"> * @return A new transducer with inverted levels.</span></div>
-<div class="line"><span class="lineno"> 2355</span><span class="comment"> * @throws std::invalid_argument If @p aut is not layered, i.e., if some segment between two level-zero states</span></div>
-<div class="line"><span class="lineno"> 2356</span><span class="comment"> * contains a cycle or a transition that does not increase the level.</span></div>
-<div class="line"><span class="lineno"> 2357</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02358" name="l02358"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#ae9146b754aa856806af21af348ae94f9"> 2358</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#ae9146b754aa856806af21af348ae94f9">invert_levels</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>);</div>
-<div class="line"><a id="l02359" name="l02359"></a><span class="lineno"> 2359</span> </div>
-<div class="line"><a id="l02360" name="l02360"></a><span class="lineno"> 2360</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2361</span><span class="comment"> * @brief Remove simple epsilon transitions.</span></div>
-<div class="line"><span class="lineno"> 2362</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2363</span><span class="comment"> * Simple epsilon transitions are the transitions of the form</span></div>
-<div class="line"><span class="lineno"> 2364</span><span class="comment"> *      q0 -epsilon-&gt; q1 -epsilon-&gt; q2 -epsilon-&gt; ... -epsilon-&gt; qn</span></div>
-<div class="line"><span class="lineno"> 2365</span><span class="comment"> * where q0 and qn are level 0 states, the states in-between are states</span></div>
-<div class="line"><span class="lineno"> 2366</span><span class="comment"> * with level 1, 2, ..., num_of_levels and for each qi, for 0 &lt; i &lt; n,</span></div>
-<div class="line"><span class="lineno"> 2367</span><span class="comment"> * there is only 1 transition going to qi (the transition qi-1 -epsilon-&gt; qi)</span></div>
-<div class="line"><span class="lineno"> 2368</span><span class="comment"> * and only 1 transition going from qi (the transition qi -epsilon -&gt; qi+1).</span></div>
-<div class="line"><span class="lineno"> 2369</span><span class="comment"> * This means that if there was some state p0 going with epsilon to q1,</span></div>
-<div class="line"><span class="lineno"> 2370</span><span class="comment"> * these to epsilon transitions would not be removed.</span></div>
-<div class="line"><span class="lineno"> 2371</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2372</span><span class="comment"> * Furthermore, this assumes that the NFT @p aut does not have jump transitions.</span></div>
-<div class="line"><span class="lineno"> 2373</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2374</span><span class="comment"> * The resulting automaton has the same number of states as @p aut, just the</span></div>
-<div class="line"><span class="lineno"> 2375</span><span class="comment"> * transitions can change. It is recommended to run trim() after this function.</span></div>
+<div class="line"><a id="l02274" name="l02274"></a><span class="lineno"> 2274</span> </div>
+<div class="line"><a id="l02275" name="l02275"></a><span class="lineno"> 2275</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2276</span><span class="comment"> * @brief Perform equivalence check of two NFTs: @p lhs and @p rhs.</span></div>
+<div class="line"><span class="lineno"> 2277</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2278</span><span class="comment"> * @param[in] lhs First transducer to compare.</span></div>
+<div class="line"><span class="lineno"> 2279</span><span class="comment"> * @param[in] rhs Second transducer to compare.</span></div>
+<div class="line"><span class="lineno"> 2280</span><span class="comment"> * @param[in] alphabet Alphabet of both NFTs to compute with. A @c DONT_CARE among other symbols stands for any of them</span></div>
+<div class="line"><span class="lineno"> 2281</span><span class="comment"> *  and is no letter of its own.</span></div>
+<div class="line"><span class="lineno"> 2282</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2283</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2284</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2285</span><span class="comment"> * @param[in] params Optional parameters to control the equivalence check algorithm:</span></div>
+<div class="line"><span class="lineno"> 2286</span><span class="comment"> * - &quot;algorithm&quot;: &quot;naive&quot;, &quot;antichains&quot; (Default: &quot;antichains&quot;)</span></div>
+<div class="line"><span class="lineno"> 2287</span><span class="comment"> * @return True if @p lhs and @p rhs are equivalent, false otherwise.</span></div>
+<div class="line"><span class="lineno"> 2288</span><span class="comment"> * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level</span></div>
+<div class="line"><span class="lineno"> 2289</span><span class="comment"> *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state</span></div>
+<div class="line"><span class="lineno"> 2290</span><span class="comment"> *  with a nonzero level reaching neither a higher level nor level 0.</span></div>
+<div class="line"><span class="lineno"> 2291</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02292" name="l02292"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a19ef07338e112c344aca0d2a0d875fb8"> 2292</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a19ef07338e112c344aca0d2a0d875fb8">are_equivalent</a>(</div>
+<div class="line"><a id="l02293" name="l02293"></a><span class="lineno"> 2293</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; lhs,</div>
+<div class="line"><a id="l02294" name="l02294"></a><span class="lineno"> 2294</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; rhs,</div>
+<div class="line"><a id="l02295" name="l02295"></a><span class="lineno"> 2295</span>    <span class="keyword">const</span> Alphabet* alphabet,</div>
+<div class="line"><a id="l02296" name="l02296"></a><span class="lineno"> 2296</span>    <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>,</div>
+<div class="line"><a id="l02297" name="l02297"></a><span class="lineno"> 2297</span>    <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;antichains&quot;</span>}}</div>
+<div class="line"><a id="l02298" name="l02298"></a><span class="lineno"> 2298</span>);</div>
+<div class="line"><a id="l02299" name="l02299"></a><span class="lineno"> 2299</span> </div>
+<div class="line"><a id="l02300" name="l02300"></a><span class="lineno"> 2300</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2301</span><span class="comment"> * @brief Perform equivalence check of two NFTs: @p lhs and @p rhs.</span></div>
+<div class="line"><span class="lineno"> 2302</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2303</span><span class="comment"> * The current implementation of @c Nft does not accept input alphabet. For this reason, an alphabet</span></div>
+<div class="line"><span class="lineno"> 2304</span><span class="comment"> * has to be created from all transitions each time an operation on alphabet is called. When calling this function,</span></div>
+<div class="line"><span class="lineno"> 2305</span><span class="comment"> * the alphabet has to be computed first.</span></div>
+<div class="line"><span class="lineno"> 2306</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2307</span><span class="comment"> * Hence, this function is less efficient than its alternative taking already defined alphabet as its parameter.</span></div>
+<div class="line"><span class="lineno"> 2308</span><span class="comment"> * That way, alphabet has to be computed only once, as opposed to the current ad-hoc construction of the alphabet.</span></div>
+<div class="line"><span class="lineno"> 2309</span><span class="comment"> * The use of the alternative with defined alphabet should be preferred.</span></div>
+<div class="line"><span class="lineno"> 2310</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2311</span><span class="comment"> * @param[in] lhs First transducer to compare.</span></div>
+<div class="line"><span class="lineno"> 2312</span><span class="comment"> * @param[in] rhs Second transducer to compare.</span></div>
+<div class="line"><span class="lineno"> 2313</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2314</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2315</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2316</span><span class="comment"> * @param[in] params Optional parameters to control the equivalence check algorithm:</span></div>
+<div class="line"><span class="lineno"> 2317</span><span class="comment"> * - &quot;algorithm&quot;: &quot;naive&quot;, &quot;antichains&quot; (Default: &quot;antichains&quot;)</span></div>
+<div class="line"><span class="lineno"> 2318</span><span class="comment"> * @return True if @p lhs and @p rhs are equivalent, false otherwise.</span></div>
+<div class="line"><span class="lineno"> 2319</span><span class="comment"> * @throw std::invalid_argument when the level vector of an operand does not cover all its states, holds a level</span></div>
+<div class="line"><span class="lineno"> 2320</span><span class="comment"> *  that is out of range, assigns a non-zero level to an initial or final state, or has a transition out of a state</span></div>
+<div class="line"><span class="lineno"> 2321</span><span class="comment"> *  with a nonzero level reaching neither a higher level nor level 0.</span></div>
+<div class="line"><span class="lineno"> 2322</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02323" name="l02323"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a89357287842bb9cc2b8f984ba15cbeed"> 2323</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a89357287842bb9cc2b8f984ba15cbeed">are_equivalent</a>(</div>
+<div class="line"><a id="l02324" name="l02324"></a><span class="lineno"> 2324</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; lhs,</div>
+<div class="line"><a id="l02325" name="l02325"></a><span class="lineno"> 2325</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; rhs,</div>
+<div class="line"><a id="l02326" name="l02326"></a><span class="lineno"> 2326</span>    <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>,</div>
+<div class="line"><a id="l02327" name="l02327"></a><span class="lineno"> 2327</span>    <span class="keyword">const</span> ParameterMap&amp; params = {{<span class="stringliteral">&quot;algorithm&quot;</span>, <span class="stringliteral">&quot;antichains&quot;</span>}}</div>
+<div class="line"><a id="l02328" name="l02328"></a><span class="lineno"> 2328</span>);</div>
+<div class="line"><a id="l02329" name="l02329"></a><span class="lineno"> 2329</span> </div>
+<div class="line"><a id="l02330" name="l02330"></a><span class="lineno"> 2330</span><span class="comment">/// Reverting the automaton by a counting sort (see @c Delta::reverted()).</span></div>
+<div class="line"><a id="l02331" name="l02331"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a81349c56768b55a257111bf57985d4f1"> 2331</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a81349c56768b55a257111bf57985d4f1">revert</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut);</div>
+<div class="line"><a id="l02332" name="l02332"></a><span class="lineno"> 2332</span> </div>
+<div class="line"><a id="l02333" name="l02333"></a><span class="lineno"> 2333</span><span class="comment">/// @deprecated Kept for source compatibility; forwards to @c revert(). Call @c revert() instead.</span></div>
+<div class="line"><a id="l02334" name="l02334"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a8f6a891dbd3c6eb1f90a7a3e3ef3c003"> 2334</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a8f6a891dbd3c6eb1f90a7a3e3ef3c003">fragile_revert</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut);</div>
+<div class="line"><a id="l02335" name="l02335"></a><span class="lineno"> 2335</span> </div>
+<div class="line"><a id="l02336" name="l02336"></a><span class="lineno"> 2336</span><span class="comment">/// @deprecated Kept for source compatibility; forwards to @c revert(). Call @c revert() instead.</span></div>
+<div class="line"><a id="l02337" name="l02337"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#aa054b6c833d9006b6f63e3586f8d02c2"> 2337</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#aa054b6c833d9006b6f63e3586f8d02c2">simple_revert</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut);</div>
+<div class="line"><a id="l02338" name="l02338"></a><span class="lineno"> 2338</span> </div>
+<div class="line"><a id="l02339" name="l02339"></a><span class="lineno"> 2339</span><span class="comment">/// @deprecated Kept for source compatibility; forwards to @c revert(). Call @c revert() instead.</span></div>
+<div class="line"><a id="l02340" name="l02340"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a354d3a084fde62fb0c854bbb23d5fbc2"> 2340</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a354d3a084fde62fb0c854bbb23d5fbc2">somewhat_simple_revert</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut);</div>
+<div class="line"><a id="l02341" name="l02341"></a><span class="lineno"> 2341</span> </div>
+<div class="line"><a id="l02342" name="l02342"></a><span class="lineno"> 2342</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2343</span><span class="comment"> * @brief Inverts the levels of the given transducer @p aut.</span></div>
+<div class="line"><span class="lineno"> 2344</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2345</span><span class="comment"> * The function inverts the levels of the transducer, i.e., the level 0 becomes the last level, level 1 becomes the</span></div>
+<div class="line"><span class="lineno"> 2346</span><span class="comment"> * second last level, and so on.</span></div>
+<div class="line"><span class="lineno"> 2347</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2348</span><span class="comment"> * The segment between two level-zero states is read backwards, so an inner state is split by the context</span></div>
+<div class="line"><span class="lineno"> 2349</span><span class="comment"> *  @c (state, head, tail) it is used in: one inverted state per inner state that lies on some @c head -&gt; @c tail</span></div>
+<div class="line"><span class="lineno"> 2350</span><span class="comment"> *  path. Sharing an inverted state across contexts would add tuples the original does not have (see the comment</span></div>
+<div class="line"><span class="lineno"> 2351</span><span class="comment"> *  at the construction), sharing inside one context cannot. The result therefore grows with the input and the</span></div>
+<div class="line"><span class="lineno"> 2352</span><span class="comment"> *  number of contexts, not with the number of paths.</span></div>
+<div class="line"><span class="lineno"> 2353</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2354</span><span class="comment"> * @param[in] aut The transducer for inverting levels. Must be layered: every transition out of a state with a</span></div>
+<div class="line"><span class="lineno"> 2355</span><span class="comment"> * nonzero level reaches a strictly higher level or level 0, and every level is below @c levels.num_of_levels.</span></div>
+<div class="line"><span class="lineno"> 2356</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2357</span><span class="comment"> * is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2358</span><span class="comment"> * of @c DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2359</span><span class="comment"> * @return A new transducer with inverted levels.</span></div>
+<div class="line"><span class="lineno"> 2360</span><span class="comment"> * @throws std::invalid_argument If @p aut is not layered, i.e., if some segment between two level-zero states</span></div>
+<div class="line"><span class="lineno"> 2361</span><span class="comment"> * contains a cycle or a transition that does not increase the level.</span></div>
+<div class="line"><span class="lineno"> 2362</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02363" name="l02363"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#ae9146b754aa856806af21af348ae94f9"> 2363</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#ae9146b754aa856806af21af348ae94f9">invert_levels</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>);</div>
+<div class="line"><a id="l02364" name="l02364"></a><span class="lineno"> 2364</span> </div>
+<div class="line"><a id="l02365" name="l02365"></a><span class="lineno"> 2365</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2366</span><span class="comment"> * @brief Remove simple epsilon transitions.</span></div>
+<div class="line"><span class="lineno"> 2367</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2368</span><span class="comment"> * Simple epsilon transitions are the transitions of the form</span></div>
+<div class="line"><span class="lineno"> 2369</span><span class="comment"> *      q0 -epsilon-&gt; q1 -epsilon-&gt; q2 -epsilon-&gt; ... -epsilon-&gt; qn</span></div>
+<div class="line"><span class="lineno"> 2370</span><span class="comment"> * where q0 and qn are level 0 states, the states in-between are states</span></div>
+<div class="line"><span class="lineno"> 2371</span><span class="comment"> * with level 1, 2, ..., num_of_levels and for each qi, for 0 &lt; i &lt; n,</span></div>
+<div class="line"><span class="lineno"> 2372</span><span class="comment"> * there is only 1 transition going to qi (the transition qi-1 -epsilon-&gt; qi)</span></div>
+<div class="line"><span class="lineno"> 2373</span><span class="comment"> * and only 1 transition going from qi (the transition qi -epsilon -&gt; qi+1).</span></div>
+<div class="line"><span class="lineno"> 2374</span><span class="comment"> * This means that if there was some state p0 going with epsilon to q1,</span></div>
+<div class="line"><span class="lineno"> 2375</span><span class="comment"> * these to epsilon transitions would not be removed.</span></div>
 <div class="line"><span class="lineno"> 2376</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2377</span><span class="comment"> * @param aut NFT without jump transitions</span></div>
-<div class="line"><span class="lineno"> 2378</span><span class="comment"> * @param epsilon symbol representing epsilon</span></div>
-<div class="line"><span class="lineno"> 2379</span><span class="comment"> * @return NFT whose language is same as @p aut but does not contain simple epsilon transitions</span></div>
-<div class="line"><span class="lineno"> 2380</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02381" name="l02381"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a78c6446331a7ba2ade97480ac089ff30"> 2381</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a78c6446331a7ba2ade97480ac089ff30">remove_epsilon</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut, Symbol epsilon = <a class="code hl_function" href="namespacemata_1_1nft.html#a78c6446331a7ba2ade97480ac089ff30">EPSILON</a>);</div>
-<div class="line"><a id="l02382" name="l02382"></a><span class="lineno"> 2382</span> </div>
-<div class="line"><a id="l02383" name="l02383"></a><span class="lineno"> 2383</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2384</span><span class="comment"> * @brief Projects out specified levels @p levels_to_project in the given transducer @p nft.</span></div>
-<div class="line"><span class="lineno"> 2385</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2386</span><span class="comment"> * @param[in] nft The transducer for projection.</span></div>
-<div class="line"><span class="lineno"> 2387</span><span class="comment"> * @param[in] levels_to_project A non-empty ordered vector of levels to be projected out from the transducer. It must</span></div>
-<div class="line"><span class="lineno"> 2388</span><span class="comment"> *  contain only values that are greater than or equal to 0 and smaller than @c num_of_levels.</span></div>
-<div class="line"><span class="lineno"> 2389</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2390</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2391</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2392</span><span class="comment"> * @return A new projected transducer.</span></div>
-<div class="line"><span class="lineno"> 2393</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02394" name="l02394"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a2b24316dabc2d5e1a3d88171a6a5f45b"> 2394</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a2b24316dabc2d5e1a3d88171a6a5f45b">project_out</a>(</div>
-<div class="line"><a id="l02395" name="l02395"></a><span class="lineno"> 2395</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft, <span class="keyword">const</span> utils::OrdVector&lt;Level&gt;&amp; levels_to_project, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a></div>
-<div class="line"><a id="l02396" name="l02396"></a><span class="lineno"> 2396</span>);</div>
-<div class="line"><a id="l02397" name="l02397"></a><span class="lineno"> 2397</span> </div>
-<div class="line"><a id="l02398" name="l02398"></a><span class="lineno"> 2398</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2399</span><span class="comment"> * @brief Projects out specified level @p level_to_project in the given transducer @p nft.</span></div>
-<div class="line"><span class="lineno"> 2400</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2401</span><span class="comment"> * @param[in] nft The transducer for projection.</span></div>
-<div class="line"><span class="lineno"> 2402</span><span class="comment"> * @param[in] level_to_project A level that is going to be projected out from the transducer. It has to be greater than</span></div>
-<div class="line"><span class="lineno"> 2403</span><span class="comment"> * or equal to 0 and smaller than @c num_of_levels.</span></div>
-<div class="line"><span class="lineno"> 2404</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2405</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2406</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2407</span><span class="comment"> * @return A new projected transducer.</span></div>
-<div class="line"><span class="lineno"> 2408</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02409" name="l02409"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a53b19c8a1f22df9153576684e0053c6f"> 2409</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a53b19c8a1f22df9153576684e0053c6f">project_out</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft, Level level_to_project, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>);</div>
-<div class="line"><a id="l02410" name="l02410"></a><span class="lineno"> 2410</span> </div>
-<div class="line"><a id="l02411" name="l02411"></a><span class="lineno"> 2411</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2412</span><span class="comment"> * @brief Projects to specified levels @p levels_to_project in the given transducer @p nft.</span></div>
-<div class="line"><span class="lineno"> 2413</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2414</span><span class="comment"> * @param[in] nft The transducer for projection.</span></div>
-<div class="line"><span class="lineno"> 2415</span><span class="comment"> * @param[in] levels_to_project A non-empty ordered vector of levels the transducer is going to be projected to.</span></div>
-<div class="line"><span class="lineno"> 2416</span><span class="comment"> *  It must contain only values greater than or equal to 0 and smaller than @c num_of_levels.</span></div>
-<div class="line"><span class="lineno"> 2417</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2418</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2419</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2420</span><span class="comment"> * @return A new projected transducer.</span></div>
-<div class="line"><span class="lineno"> 2421</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02422" name="l02422"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a01fcb749c1cef421899fdd2887f8f865"> 2422</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a01fcb749c1cef421899fdd2887f8f865">project_to</a>(</div>
-<div class="line"><a id="l02423" name="l02423"></a><span class="lineno"> 2423</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft, <span class="keyword">const</span> utils::OrdVector&lt;Level&gt;&amp; levels_to_project, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a></div>
-<div class="line"><a id="l02424" name="l02424"></a><span class="lineno"> 2424</span>);</div>
-<div class="line"><a id="l02425" name="l02425"></a><span class="lineno"> 2425</span> </div>
-<div class="line"><a id="l02426" name="l02426"></a><span class="lineno"> 2426</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2427</span><span class="comment"> * @brief Projects to a specified level @p level_to_project in the given transducer @p nft.</span></div>
-<div class="line"><span class="lineno"> 2428</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2429</span><span class="comment"> * @param[in] nft The transducer for projection.</span></div>
-<div class="line"><span class="lineno"> 2430</span><span class="comment"> * @param[in] level_to_project A level the transducer is going to be projected to. It has to be greater than or equal to</span></div>
-<div class="line"><span class="lineno"> 2431</span><span class="comment"> * 0 and smaller than @c num_of_levels.</span></div>
-<div class="line"><span class="lineno"> 2432</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2433</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2434</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2435</span><span class="comment"> * @return A new projected transducer.</span></div>
-<div class="line"><span class="lineno"> 2436</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02437" name="l02437"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#afccea7193a0c3783d2103d93232421b0"> 2437</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#afccea7193a0c3783d2103d93232421b0">project_to</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft, Level level_to_project, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>);</div>
-<div class="line"><a id="l02438" name="l02438"></a><span class="lineno"> 2438</span> </div>
-<div class="line"><a id="l02439" name="l02439"></a><span class="lineno"> 2439</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2440</span><span class="comment"> * @brief Inserts new levels, as specified by the mask @p new_levels_mask, into the given transducer @p nft.</span></div>
-<div class="line"><span class="lineno"> 2441</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2442</span><span class="comment"> * @c num_of_levels must be greater than 0.</span></div>
-<div class="line"><span class="lineno"> 2443</span><span class="comment"> * The vector @c new_levels_mask must be nonempty, its length must be greater than @c num_of_levels,</span></div>
-<div class="line"><span class="lineno"> 2444</span><span class="comment"> * and it must contain exactly @c num_of_levels occurrences of false.</span></div>
-<div class="line"><span class="lineno"> 2445</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2446</span><span class="comment"> * @param[in] nft The original transducer.</span></div>
-<div class="line"><span class="lineno"> 2447</span><span class="comment"> * @param[in] new_levels_mask A mask representing the old and new levels. The vector {1, 0, 1, 1, 0} indicates</span></div>
-<div class="line"><span class="lineno"> 2448</span><span class="comment"> *  that one level is inserted before level 0 and two levels are inserted before level 1.</span></div>
-<div class="line"><span class="lineno"> 2449</span><span class="comment"> * @param[in] new_level_alphabets Alphabets to assign to the newly-inserted levels, in the order the levels appear</span></div>
-<div class="line"><span class="lineno"> 2450</span><span class="comment"> *  (i.e., aligned with the @c true entries of @p new_levels_mask from left to right). Only meaningful when</span></div>
-<div class="line"><span class="lineno"> 2451</span><span class="comment"> *  @c nft.alphabets is in @c AlphabetLevels::Mode::MultiLevel (ignored, and may be left empty, in @c Global mode,</span></div>
-<div class="line"><span class="lineno"> 2452</span><span class="comment"> *  since a single shared alphabet already applies to every level). When empty (the default), the newly-inserted</span></div>
-<div class="line"><span class="lineno"> 2453</span><span class="comment"> *  levels are left without an alphabet (@c nullptr), matching the previous behaviour.</span></div>
-<div class="line"><span class="lineno"> 2454</span><span class="comment"> * @param[in] jump_mode Specifies whether the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2455</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2456</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2457</span><span class="comment"> * @throws std::invalid_argument If @p new_level_alphabets is nonempty and its size does not match the number of</span></div>
-<div class="line"><span class="lineno"> 2458</span><span class="comment"> *  newly-inserted levels (i.e., the number of @c true entries in @p new_levels_mask).</span></div>
-<div class="line"><span class="lineno"> 2459</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02460" name="l02460"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03"> 2460</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">insert_levels</a>(</div>
-<div class="line"><a id="l02461" name="l02461"></a><span class="lineno"> 2461</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft,</div>
-<div class="line"><a id="l02462" name="l02462"></a><span class="lineno"> 2462</span>    <span class="keyword">const</span> BoolVector&amp; new_levels_mask,</div>
-<div class="line"><a id="l02463" name="l02463"></a><span class="lineno"> 2463</span>    <span class="keyword">const</span> <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">std</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">vector</a>&lt;<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">std</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">shared_ptr</a>&lt;<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">Alphabet</a>&gt;&gt;&amp; <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">new_level_alphabets</a> = {},</div>
-<div class="line"><a id="l02464" name="l02464"></a><span class="lineno"> 2464</span>    <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">JumpMode</a> <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">jump_mode</a> = <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">JumpMode</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">RepeatSymbol</a></div>
-<div class="line"><a id="l02465" name="l02465"></a><span class="lineno"> 2465</span>);</div>
-<div class="line"><a id="l02466" name="l02466"></a><span class="lineno"> 2466</span> </div>
-<div class="line"><a id="l02467" name="l02467"></a><span class="lineno"> 2467</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2468</span><span class="comment"> * @brief Inserts a new level @p new_level into the given transducer @p nft.</span></div>
-<div class="line"><span class="lineno"> 2469</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2470</span><span class="comment"> * @c num_of_levels must be greater than 0.</span></div>
-<div class="line"><span class="lineno"> 2471</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2472</span><span class="comment"> * @param[in] nft The original transducer.</span></div>
-<div class="line"><span class="lineno"> 2473</span><span class="comment"> * @param[in] new_level Specifies the new level to be inserted into the transducer.</span></div>
-<div class="line"><span class="lineno"> 2474</span><span class="comment"> *  If @p new_level is 0, then it is inserted before the 0-th level.</span></div>
-<div class="line"><span class="lineno"> 2475</span><span class="comment"> *  If @p new_level is less than @c num_of_levels, then it is inserted before the level @c new_level-1.</span></div>
-<div class="line"><span class="lineno"> 2476</span><span class="comment"> *  If @p new_level is greater than or equal to @c num_of_levels, then all levels from @c num_of_levels through @p</span></div>
-<div class="line"><span class="lineno"> 2477</span><span class="comment"> * new_level are appended after the last level.</span></div>
-<div class="line"><span class="lineno"> 2478</span><span class="comment"> * @param[in] new_level_alphabet Alphabet to assign to the newly-inserted level @p new_level. Only meaningful when</span></div>
-<div class="line"><span class="lineno"> 2479</span><span class="comment"> *  @c nft.alphabets is in @c AlphabetLevels::Mode::MultiLevel (ignored in @c Global mode, since a single shared</span></div>
-<div class="line"><span class="lineno"> 2480</span><span class="comment"> *  alphabet already applies to every level). When @c nullptr (the default), the newly-inserted level is left</span></div>
-<div class="line"><span class="lineno"> 2481</span><span class="comment"> *  without an alphabet, matching the previous behaviour.</span></div>
-<div class="line"><span class="lineno"> 2482</span><span class="comment"> * @param[in] jump_mode Specifies whether the symbol on a jump transition (a transition with a length greater than 1)</span></div>
-<div class="line"><span class="lineno"> 2483</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
-<div class="line"><span class="lineno"> 2484</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
-<div class="line"><span class="lineno"> 2485</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02486" name="l02486"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a54d3cad2f81a39f4adc11baefccd240a"> 2486</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a54d3cad2f81a39f4adc11baefccd240a">insert_level</a>(</div>
-<div class="line"><a id="l02487" name="l02487"></a><span class="lineno"> 2487</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft,</div>
-<div class="line"><a id="l02488" name="l02488"></a><span class="lineno"> 2488</span>    Level new_level,</div>
-<div class="line"><a id="l02489" name="l02489"></a><span class="lineno"> 2489</span>    std::shared_ptr&lt;Alphabet&gt; new_level_alphabet = <span class="keywordtype">nullptr</span>,</div>
-<div class="line"><a id="l02490" name="l02490"></a><span class="lineno"> 2490</span>    <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a></div>
-<div class="line"><a id="l02491" name="l02491"></a><span class="lineno"> 2491</span>);</div>
-<div class="line"><a id="l02492" name="l02492"></a><span class="lineno"> 2492</span> </div>
-<div class="line"><a id="l02493" name="l02493"></a><span class="lineno"> 2493</span><span class="comment">/** Encodes a vector of strings (each corresponding to one symbol) into a</span></div>
-<div class="line"><span class="lineno"> 2494</span><span class="comment"> *  @c Word instance</span></div>
-<div class="line"><span class="lineno"> 2495</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02496" name="l02496"></a><span class="lineno"> 2496</span><span class="comment">// TODO: rename to something, but no idea to what.</span></div>
-<div class="line"><a id="l02497" name="l02497"></a><span class="lineno"> 2497</span><span class="comment">// Maybe we need some terminology - Symbols and Words are made of numbers.</span></div>
-<div class="line"><a id="l02498" name="l02498"></a><span class="lineno"> 2498</span><span class="comment">// What are the symbol names and their sequences?</span></div>
-<div class="line"><a id="l02499" name="l02499"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0"> 2499</a></span><a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">Run</a> <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">encode_word</a>(<span class="keyword">const</span> <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">Alphabet</a>* <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">alphabet</a>, <span class="keyword">const</span> <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">std</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">vector</a>&lt;<a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">std</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">string</a>&gt;&amp; <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">input</a>);</div>
-<div class="line"><a id="l02500" name="l02500"></a><span class="lineno"> 2500</span> </div>
-<div class="line"><a id="l02501" name="l02501"></a><span class="lineno"> 2501</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2502</span><span class="comment"> * @brief Check whether two symbols match.</span></div>
-<div class="line"><span class="lineno"> 2503</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2504</span><span class="comment"> * Two symbols match if they are equal (`&#39;a&#39; == &#39;a&#39;`; also `EPSILON == EPSILON`), or if at least one of them is</span></div>
-<div class="line"><span class="lineno"> 2505</span><span class="comment"> *  @c DONT_CARE and the other is not @c EPSILON.</span></div>
-<div class="line"><span class="lineno"> 2506</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2507</span><span class="comment"> * @param a First symbol to compare.</span></div>
-<div class="line"><span class="lineno"> 2508</span><span class="comment"> * @param b Second symbol to compare.</span></div>
-<div class="line"><span class="lineno"> 2509</span><span class="comment"> * @return @c true if the symbols match, @c false otherwise.</span></div>
-<div class="line"><span class="lineno"> 2510</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02511" name="l02511"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a1a6c4360d949b326fd7820dca24a2b09"> 2511</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a1a6c4360d949b326fd7820dca24a2b09">symbols_match</a>(Symbol a, Symbol b);</div>
-<div class="line"><a id="l02512" name="l02512"></a><span class="lineno"> 2512</span> </div>
-<div class="line"><a id="l02513" name="l02513"></a><span class="lineno"> 2513</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno"> 2514</span><span class="comment"> * @brief Check whether @p nft has a cycle of epsilon transitions.</span></div>
-<div class="line"><span class="lineno"> 2515</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2516</span><span class="comment"> * Intended to compute a value for the @c has_epsilon_cycles parameter</span></div>
-<div class="line"><span class="lineno"> 2517</span><span class="comment"> * of @c Nft::is_in_lang() when it is not already known.</span></div>
-<div class="line"><span class="lineno"> 2518</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2519</span><span class="comment"> * @warning Linear in the number of states and epsilon transitions of @p nft.</span></div>
+<div class="line"><span class="lineno"> 2377</span><span class="comment"> * Furthermore, this assumes that the NFT @p aut does not have jump transitions.</span></div>
+<div class="line"><span class="lineno"> 2378</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2379</span><span class="comment"> * The resulting automaton has the same number of states as @p aut, just the</span></div>
+<div class="line"><span class="lineno"> 2380</span><span class="comment"> * transitions can change. It is recommended to run trim() after this function.</span></div>
+<div class="line"><span class="lineno"> 2381</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2382</span><span class="comment"> * @param aut NFT without jump transitions</span></div>
+<div class="line"><span class="lineno"> 2383</span><span class="comment"> * @param epsilon symbol representing epsilon</span></div>
+<div class="line"><span class="lineno"> 2384</span><span class="comment"> * @return NFT whose language is same as @p aut but does not contain simple epsilon transitions</span></div>
+<div class="line"><span class="lineno"> 2385</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02386" name="l02386"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a78c6446331a7ba2ade97480ac089ff30"> 2386</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a78c6446331a7ba2ade97480ac089ff30">remove_epsilon</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; aut, Symbol epsilon = <a class="code hl_function" href="namespacemata_1_1nft.html#a78c6446331a7ba2ade97480ac089ff30">EPSILON</a>);</div>
+<div class="line"><a id="l02387" name="l02387"></a><span class="lineno"> 2387</span> </div>
+<div class="line"><a id="l02388" name="l02388"></a><span class="lineno"> 2388</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2389</span><span class="comment"> * @brief Projects out specified levels @p levels_to_project in the given transducer @p nft.</span></div>
+<div class="line"><span class="lineno"> 2390</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2391</span><span class="comment"> * @param[in] nft The transducer for projection.</span></div>
+<div class="line"><span class="lineno"> 2392</span><span class="comment"> * @param[in] levels_to_project A non-empty ordered vector of levels to be projected out from the transducer. It must</span></div>
+<div class="line"><span class="lineno"> 2393</span><span class="comment"> *  contain only values that are greater than or equal to 0 and smaller than @c num_of_levels.</span></div>
+<div class="line"><span class="lineno"> 2394</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2395</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2396</span><span class="comment"> *  of @p DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2397</span><span class="comment"> * @return A new projected transducer.</span></div>
+<div class="line"><span class="lineno"> 2398</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02399" name="l02399"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a2b24316dabc2d5e1a3d88171a6a5f45b"> 2399</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a2b24316dabc2d5e1a3d88171a6a5f45b">project_out</a>(</div>
+<div class="line"><a id="l02400" name="l02400"></a><span class="lineno"> 2400</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft, <span class="keyword">const</span> utils::OrdVector&lt;Level&gt;&amp; levels_to_project, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a></div>
+<div class="line"><a id="l02401" name="l02401"></a><span class="lineno"> 2401</span>);</div>
+<div class="line"><a id="l02402" name="l02402"></a><span class="lineno"> 2402</span> </div>
+<div class="line"><a id="l02403" name="l02403"></a><span class="lineno"> 2403</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2404</span><span class="comment"> * @brief Projects out specified level @p level_to_project in the given transducer @p nft.</span></div>
+<div class="line"><span class="lineno"> 2405</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2406</span><span class="comment"> * @param[in] nft The transducer for projection.</span></div>
+<div class="line"><span class="lineno"> 2407</span><span class="comment"> * @param[in] level_to_project A level that is going to be projected out from the transducer. It has to be greater than</span></div>
+<div class="line"><span class="lineno"> 2408</span><span class="comment"> * or equal to 0 and smaller than @c num_of_levels.</span></div>
+<div class="line"><span class="lineno"> 2409</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2410</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2411</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2412</span><span class="comment"> * @return A new projected transducer.</span></div>
+<div class="line"><span class="lineno"> 2413</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02414" name="l02414"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a53b19c8a1f22df9153576684e0053c6f"> 2414</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a53b19c8a1f22df9153576684e0053c6f">project_out</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft, Level level_to_project, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>);</div>
+<div class="line"><a id="l02415" name="l02415"></a><span class="lineno"> 2415</span> </div>
+<div class="line"><a id="l02416" name="l02416"></a><span class="lineno"> 2416</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2417</span><span class="comment"> * @brief Projects to specified levels @p levels_to_project in the given transducer @p nft.</span></div>
+<div class="line"><span class="lineno"> 2418</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2419</span><span class="comment"> * @param[in] nft The transducer for projection.</span></div>
+<div class="line"><span class="lineno"> 2420</span><span class="comment"> * @param[in] levels_to_project A non-empty ordered vector of levels the transducer is going to be projected to.</span></div>
+<div class="line"><span class="lineno"> 2421</span><span class="comment"> *  It must contain only values greater than or equal to 0 and smaller than @c num_of_levels.</span></div>
+<div class="line"><span class="lineno"> 2422</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2423</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2424</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2425</span><span class="comment"> * @return A new projected transducer.</span></div>
+<div class="line"><span class="lineno"> 2426</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02427" name="l02427"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a01fcb749c1cef421899fdd2887f8f865"> 2427</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a01fcb749c1cef421899fdd2887f8f865">project_to</a>(</div>
+<div class="line"><a id="l02428" name="l02428"></a><span class="lineno"> 2428</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft, <span class="keyword">const</span> utils::OrdVector&lt;Level&gt;&amp; levels_to_project, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a></div>
+<div class="line"><a id="l02429" name="l02429"></a><span class="lineno"> 2429</span>);</div>
+<div class="line"><a id="l02430" name="l02430"></a><span class="lineno"> 2430</span> </div>
+<div class="line"><a id="l02431" name="l02431"></a><span class="lineno"> 2431</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2432</span><span class="comment"> * @brief Projects to a specified level @p level_to_project in the given transducer @p nft.</span></div>
+<div class="line"><span class="lineno"> 2433</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2434</span><span class="comment"> * @param[in] nft The transducer for projection.</span></div>
+<div class="line"><span class="lineno"> 2435</span><span class="comment"> * @param[in] level_to_project A level the transducer is going to be projected to. It has to be greater than or equal to</span></div>
+<div class="line"><span class="lineno"> 2436</span><span class="comment"> * 0 and smaller than @c num_of_levels.</span></div>
+<div class="line"><span class="lineno"> 2437</span><span class="comment"> * @param[in] jump_mode Specifies if the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2438</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2439</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2440</span><span class="comment"> * @return A new projected transducer.</span></div>
+<div class="line"><span class="lineno"> 2441</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02442" name="l02442"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#afccea7193a0c3783d2103d93232421b0"> 2442</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#afccea7193a0c3783d2103d93232421b0">project_to</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft, Level level_to_project, <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a>);</div>
+<div class="line"><a id="l02443" name="l02443"></a><span class="lineno"> 2443</span> </div>
+<div class="line"><a id="l02444" name="l02444"></a><span class="lineno"> 2444</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2445</span><span class="comment"> * @brief Inserts new levels, as specified by the mask @p new_levels_mask, into the given transducer @p nft.</span></div>
+<div class="line"><span class="lineno"> 2446</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2447</span><span class="comment"> * @c num_of_levels must be greater than 0.</span></div>
+<div class="line"><span class="lineno"> 2448</span><span class="comment"> * The vector @c new_levels_mask must be nonempty, its length must be greater than @c num_of_levels,</span></div>
+<div class="line"><span class="lineno"> 2449</span><span class="comment"> * and it must contain exactly @c num_of_levels occurrences of false.</span></div>
+<div class="line"><span class="lineno"> 2450</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2451</span><span class="comment"> * @param[in] nft The original transducer.</span></div>
+<div class="line"><span class="lineno"> 2452</span><span class="comment"> * @param[in] new_levels_mask A mask representing the old and new levels. The vector {1, 0, 1, 1, 0} indicates</span></div>
+<div class="line"><span class="lineno"> 2453</span><span class="comment"> *  that one level is inserted before level 0 and two levels are inserted before level 1.</span></div>
+<div class="line"><span class="lineno"> 2454</span><span class="comment"> * @param[in] new_level_alphabets Alphabets to assign to the newly-inserted levels, in the order the levels appear</span></div>
+<div class="line"><span class="lineno"> 2455</span><span class="comment"> *  (i.e., aligned with the @c true entries of @p new_levels_mask from left to right). Only meaningful when</span></div>
+<div class="line"><span class="lineno"> 2456</span><span class="comment"> *  @c nft.alphabets is in @c AlphabetLevels::Mode::MultiLevel (ignored, and may be left empty, in @c Global mode,</span></div>
+<div class="line"><span class="lineno"> 2457</span><span class="comment"> *  since a single shared alphabet already applies to every level). When empty (the default), the newly-inserted</span></div>
+<div class="line"><span class="lineno"> 2458</span><span class="comment"> *  levels are left without an alphabet (@c nullptr), matching the previous behaviour.</span></div>
+<div class="line"><span class="lineno"> 2459</span><span class="comment"> * @param[in] jump_mode Specifies whether the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2460</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2461</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2462</span><span class="comment"> * @throws std::invalid_argument If @p new_level_alphabets is nonempty and its size does not match the number of</span></div>
+<div class="line"><span class="lineno"> 2463</span><span class="comment"> *  newly-inserted levels (i.e., the number of @c true entries in @p new_levels_mask).</span></div>
+<div class="line"><span class="lineno"> 2464</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02465" name="l02465"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03"> 2465</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">insert_levels</a>(</div>
+<div class="line"><a id="l02466" name="l02466"></a><span class="lineno"> 2466</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft,</div>
+<div class="line"><a id="l02467" name="l02467"></a><span class="lineno"> 2467</span>    <span class="keyword">const</span> BoolVector&amp; new_levels_mask,</div>
+<div class="line"><a id="l02468" name="l02468"></a><span class="lineno"> 2468</span>    <span class="keyword">const</span> <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">std</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">vector</a>&lt;<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">std</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">shared_ptr</a>&lt;<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">Alphabet</a>&gt;&gt;&amp; <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">new_level_alphabets</a> = {},</div>
+<div class="line"><a id="l02469" name="l02469"></a><span class="lineno"> 2469</span>    <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">JumpMode</a> <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">jump_mode</a> = <a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">JumpMode</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#accd28b8c14e1ea175277272e7a028b03">RepeatSymbol</a></div>
+<div class="line"><a id="l02470" name="l02470"></a><span class="lineno"> 2470</span>);</div>
+<div class="line"><a id="l02471" name="l02471"></a><span class="lineno"> 2471</span> </div>
+<div class="line"><a id="l02472" name="l02472"></a><span class="lineno"> 2472</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2473</span><span class="comment"> * @brief Inserts a new level @p new_level into the given transducer @p nft.</span></div>
+<div class="line"><span class="lineno"> 2474</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2475</span><span class="comment"> * @c num_of_levels must be greater than 0.</span></div>
+<div class="line"><span class="lineno"> 2476</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2477</span><span class="comment"> * @param[in] nft The original transducer.</span></div>
+<div class="line"><span class="lineno"> 2478</span><span class="comment"> * @param[in] new_level Specifies the new level to be inserted into the transducer.</span></div>
+<div class="line"><span class="lineno"> 2479</span><span class="comment"> *  If @p new_level is 0, then it is inserted before the 0-th level.</span></div>
+<div class="line"><span class="lineno"> 2480</span><span class="comment"> *  If @p new_level is less than @c num_of_levels, then it is inserted before the level @c new_level-1.</span></div>
+<div class="line"><span class="lineno"> 2481</span><span class="comment"> *  If @p new_level is greater than or equal to @c num_of_levels, then all levels from @c num_of_levels through @p</span></div>
+<div class="line"><span class="lineno"> 2482</span><span class="comment"> * new_level are appended after the last level.</span></div>
+<div class="line"><span class="lineno"> 2483</span><span class="comment"> * @param[in] new_level_alphabet Alphabet to assign to the newly-inserted level @p new_level. Only meaningful when</span></div>
+<div class="line"><span class="lineno"> 2484</span><span class="comment"> *  @c nft.alphabets is in @c AlphabetLevels::Mode::MultiLevel (ignored in @c Global mode, since a single shared</span></div>
+<div class="line"><span class="lineno"> 2485</span><span class="comment"> *  alphabet already applies to every level). When @c nullptr (the default), the newly-inserted level is left</span></div>
+<div class="line"><span class="lineno"> 2486</span><span class="comment"> *  without an alphabet, matching the previous behaviour.</span></div>
+<div class="line"><span class="lineno"> 2487</span><span class="comment"> * @param[in] jump_mode Specifies whether the symbol on a jump transition (a transition with a length greater than 1)</span></div>
+<div class="line"><span class="lineno"> 2488</span><span class="comment"> *  is interpreted as a sequence repeating the same symbol or as a single instance of the symbol followed by a sequence</span></div>
+<div class="line"><span class="lineno"> 2489</span><span class="comment"> *  of @c DONT_CARE symbols.</span></div>
+<div class="line"><span class="lineno"> 2490</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02491" name="l02491"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a54d3cad2f81a39f4adc11baefccd240a"> 2491</a></span><a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a> <a class="code hl_function" href="namespacemata_1_1nft.html#a54d3cad2f81a39f4adc11baefccd240a">insert_level</a>(</div>
+<div class="line"><a id="l02492" name="l02492"></a><span class="lineno"> 2492</span>    <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft,</div>
+<div class="line"><a id="l02493" name="l02493"></a><span class="lineno"> 2493</span>    Level new_level,</div>
+<div class="line"><a id="l02494" name="l02494"></a><span class="lineno"> 2494</span>    std::shared_ptr&lt;Alphabet&gt; new_level_alphabet = <span class="keywordtype">nullptr</span>,</div>
+<div class="line"><a id="l02495" name="l02495"></a><span class="lineno"> 2495</span>    <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a> jump_mode = <a class="code hl_enumeration" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829b">JumpMode</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">::</a><a class="code hl_enumvalue" href="namespacemata_1_1nft.html#a4a010f2382b9dad51fc143c081d2829ba18cfbf1298b4f112b6637ea6a9d3ff1a">RepeatSymbol</a></div>
+<div class="line"><a id="l02496" name="l02496"></a><span class="lineno"> 2496</span>);</div>
+<div class="line"><a id="l02497" name="l02497"></a><span class="lineno"> 2497</span> </div>
+<div class="line"><a id="l02498" name="l02498"></a><span class="lineno"> 2498</span><span class="comment">/** Encodes a vector of strings (each corresponding to one symbol) into a</span></div>
+<div class="line"><span class="lineno"> 2499</span><span class="comment"> *  @c Word instance</span></div>
+<div class="line"><span class="lineno"> 2500</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02501" name="l02501"></a><span class="lineno"> 2501</span><span class="comment">// TODO: rename to something, but no idea to what.</span></div>
+<div class="line"><a id="l02502" name="l02502"></a><span class="lineno"> 2502</span><span class="comment">// Maybe we need some terminology - Symbols and Words are made of numbers.</span></div>
+<div class="line"><a id="l02503" name="l02503"></a><span class="lineno"> 2503</span><span class="comment">// What are the symbol names and their sequences?</span></div>
+<div class="line"><a id="l02504" name="l02504"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0"> 2504</a></span><a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">Run</a> <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">encode_word</a>(<span class="keyword">const</span> <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">Alphabet</a>* <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">alphabet</a>, <span class="keyword">const</span> <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">std</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">vector</a>&lt;<a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">std</a>::<a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">string</a>&gt;&amp; <a class="code hl_function" href="namespacemata_1_1nft.html#abc96a1fa1b3cba4949016107d35d50d0">input</a>);</div>
+<div class="line"><a id="l02505" name="l02505"></a><span class="lineno"> 2505</span> </div>
+<div class="line"><a id="l02506" name="l02506"></a><span class="lineno"> 2506</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2507</span><span class="comment"> * @brief Check whether two symbols match.</span></div>
+<div class="line"><span class="lineno"> 2508</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2509</span><span class="comment"> * Two symbols match if they are equal (`&#39;a&#39; == &#39;a&#39;`; also `EPSILON == EPSILON`), or if at least one of them is</span></div>
+<div class="line"><span class="lineno"> 2510</span><span class="comment"> *  @c DONT_CARE and the other is not @c EPSILON.</span></div>
+<div class="line"><span class="lineno"> 2511</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2512</span><span class="comment"> * @param a First symbol to compare.</span></div>
+<div class="line"><span class="lineno"> 2513</span><span class="comment"> * @param b Second symbol to compare.</span></div>
+<div class="line"><span class="lineno"> 2514</span><span class="comment"> * @return @c true if the symbols match, @c false otherwise.</span></div>
+<div class="line"><span class="lineno"> 2515</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02516" name="l02516"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a1a6c4360d949b326fd7820dca24a2b09"> 2516</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a1a6c4360d949b326fd7820dca24a2b09">symbols_match</a>(Symbol a, Symbol b);</div>
+<div class="line"><a id="l02517" name="l02517"></a><span class="lineno"> 2517</span> </div>
+<div class="line"><a id="l02518" name="l02518"></a><span class="lineno"> 2518</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno"> 2519</span><span class="comment"> * @brief Check whether @p nft has a cycle of epsilon transitions.</span></div>
 <div class="line"><span class="lineno"> 2520</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno"> 2521</span><span class="comment"> * @param nft The transducer to check.</span></div>
-<div class="line"><span class="lineno"> 2522</span><span class="comment"> * @return @c true if @p nft has a cycle of epsilon transitions, @c false otherwise.</span></div>
-<div class="line"><span class="lineno"> 2523</span><span class="comment"> */</span></div>
-<div class="line"><a id="l02524" name="l02524"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a75f7e798e34b74447a5addc445f57c20"> 2524</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a75f7e798e34b74447a5addc445f57c20">has_epsilon_cycle</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft);</div>
-<div class="line"><a id="l02525" name="l02525"></a><span class="lineno"> 2525</span> </div>
-<div class="line"><a id="l02526" name="l02526"></a><span class="lineno"> 2526</span>} <span class="comment">// namespace mata::nft</span></div>
-<div class="line"><a id="l02527" name="l02527"></a><span class="lineno"> 2527</span> </div>
-<div class="line"><a id="l02528" name="l02528"></a><span class="lineno"> 2528</span><span class="keyword">namespace</span> <a class="code hl_concept" href="conceptmata_1_1Printable.html">mata</a>::<a class="code hl_concept" href="conceptmata_1_1nft_1_1StatesContainerIterable.html">nft</a> {</div>
-<div class="line"><a id="l02529" name="l02529"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a4c5063d7075c5865ae36a2c66ad9915f"> 2529</a></span>std::ostream&amp; operator&lt;&lt;(std::ostream&amp; os, <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft);</div>
-<div class="line"><a id="l02530" name="l02530"></a><span class="lineno"> 2530</span>} <span class="comment">// namespace mata::nft.</span></div>
-<div class="line"><a id="l02531" name="l02531"></a><span class="lineno"> 2531</span> </div>
-<div class="line"><a id="l02532" name="l02532"></a><span class="lineno"> 2532</span><span class="preprocessor">#</span><span class="preprocessor">endif</span> <span class="comment">/* MATA_NFT_HH_ */</span></div>
+<div class="line"><span class="lineno"> 2521</span><span class="comment"> * Intended to compute a value for the @c has_epsilon_cycles parameter</span></div>
+<div class="line"><span class="lineno"> 2522</span><span class="comment"> * of @c Nft::is_in_lang() when it is not already known.</span></div>
+<div class="line"><span class="lineno"> 2523</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2524</span><span class="comment"> * @warning Linear in the number of states and epsilon transitions of @p nft.</span></div>
+<div class="line"><span class="lineno"> 2525</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno"> 2526</span><span class="comment"> * @param nft The transducer to check.</span></div>
+<div class="line"><span class="lineno"> 2527</span><span class="comment"> * @return @c true if @p nft has a cycle of epsilon transitions, @c false otherwise.</span></div>
+<div class="line"><span class="lineno"> 2528</span><span class="comment"> */</span></div>
+<div class="line"><a id="l02529" name="l02529"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a75f7e798e34b74447a5addc445f57c20"> 2529</a></span><span class="keywordtype">bool</span> <a class="code hl_function" href="namespacemata_1_1nft.html#a75f7e798e34b74447a5addc445f57c20">has_epsilon_cycle</a>(<span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft);</div>
+<div class="line"><a id="l02530" name="l02530"></a><span class="lineno"> 2530</span> </div>
+<div class="line"><a id="l02531" name="l02531"></a><span class="lineno"> 2531</span>} <span class="comment">// namespace mata::nft</span></div>
+<div class="line"><a id="l02532" name="l02532"></a><span class="lineno"> 2532</span> </div>
+<div class="line"><a id="l02533" name="l02533"></a><span class="lineno"> 2533</span><span class="keyword">namespace</span> <a class="code hl_concept" href="conceptmata_1_1Printable.html">mata</a>::<a class="code hl_concept" href="conceptmata_1_1nft_1_1StatesContainerIterable.html">nft</a> {</div>
+<div class="line"><a id="l02534" name="l02534"></a><span class="lineno"><a class="line" href="namespacemata_1_1nft.html#a4c5063d7075c5865ae36a2c66ad9915f"> 2534</a></span>std::ostream&amp; operator&lt;&lt;(std::ostream&amp; os, <span class="keyword">const</span> <a class="code hl_class" href="classmata_1_1nft_1_1Nft.html">Nft</a>&amp; nft);</div>
+<div class="line"><a id="l02535" name="l02535"></a><span class="lineno"> 2535</span>} <span class="comment">// namespace mata::nft.</span></div>
+<div class="line"><a id="l02536" name="l02536"></a><span class="lineno"> 2536</span> </div>
+<div class="line"><a id="l02537" name="l02537"></a><span class="lineno"> 2537</span><span class="preprocessor">#</span><span class="preprocessor">endif</span> <span class="comment">/* MATA_NFT_HH_ */</span></div>
 <div class="ttc" id="aassert_8hh_html_a4af30b3417865dbd189fcbd2926cfb1b"><div class="ttname"><a href="assert_8hh.html#a4af30b3417865dbd189fcbd2926cfb1b">MATA_ASSERT</a></div><div class="ttdeci">#define MATA_ASSERT(cond,...)</div><div class="ttdoc">Assert that a condition is true, and if not, print an error message and abort the program.</div><div class="ttdef"><b>Definition</b> <a href="assert_8hh_source.html#l00044">assert.hh:44</a></div></div>
 <div class="ttc" id="aclassmata_1_1Delta_html_af7d85ae67543da751a5b3d5f8a183aae"><div class="ttname"><a href="classmata_1_1Delta.html#af7d85ae67543da751a5b3d5f8a183aae">mata::Delta::Delta</a></div><div class="ttdeci">Delta()=default</div><div class="ttdoc">&lt; The constructors of the generic relation, including explicit Delta(size_t).</div></div>
 <div class="ttc" id="aclassmata_1_1nfa_1_1Nfa_html"><div class="ttname"><a href="classmata_1_1nfa_1_1Nfa.html">mata::nfa::Nfa</a></div><div class="ttdoc">A class representing an NFA.</div><div class="ttdef"><b>Definition</b> <a href="nfa_8hh_source.html#l00117">nfa.hh:117</a></div></div>
-<div class="ttc" id="aclassmata_1_1nft_1_1Levels_html"><div class="ttname"><a href="classmata_1_1nft_1_1Levels.html">mata::nft::Levels</a></div><div class="ttdef"><b>Definition</b> <a href="nft_2types_8hh_source.html#l00111">types.hh:111</a></div></div>
+<div class="ttc" id="aclassmata_1_1nft_1_1Levels_html"><div class="ttname"><a href="classmata_1_1nft_1_1Levels.html">mata::nft::Levels</a></div><div class="ttdef"><b>Definition</b> <a href="nft_2types_8hh_source.html#l00110">types.hh:110</a></div></div>
 <div class="ttc" id="aclassmata_1_1nft_1_1Levels_html_a5fbd4efe06831acb712f346e683526ad"><div class="ttname"><a href="classmata_1_1nft_1_1Levels.html#a5fbd4efe06831acb712f346e683526ad">mata::nft::Levels::Levels</a></div><div class="ttdeci">Levels()=default</div></div>
 <div class="ttc" id="aclassmata_1_1nft_1_1Nft_html"><div class="ttname"><a href="classmata_1_1nft_1_1Nft.html">mata::nft::Nft</a></div><div class="ttdoc">A class representing an NFT.</div><div class="ttdef"><b>Definition</b> <a href="#l00121">nft.hh:121</a></div></div>
 <div class="ttc" id="aclassmata_1_1nft_1_1Nft_html_a02ea83250c8b505a9964dcf754360f70"><div class="ttname"><a href="classmata_1_1nft_1_1Nft.html#a02ea83250c8b505a9964dcf754360f70">mata::nft::Nft::is_in_lang_prefix</a></div><div class="ttdeci">bool is_in_lang_prefix(const Run &amp;run, JumpMode jump_mode=JumpMode::RepeatSymbol, const bool has_epsilon_cycles=true) const</div><div class="ttdoc">Check whether a prefix of a run is in the language of an automaton.</div><div class="ttdef"><b>Definition</b> <a href="#l01405">nft.hh:1405</a></div></div>
@@ -2852,7 +2857,7 @@ $(function(){initNavTree('nft_8hh_source.html','',''); });
 <div class="ttc" id="anamespacemata_1_1nft_html_a53b19c8a1f22df9153576684e0053c6f"><div class="ttname"><a href="namespacemata_1_1nft.html#a53b19c8a1f22df9153576684e0053c6f">mata::nft::project_out</a></div><div class="ttdeci">Nft project_out(const Nft &amp;nft, Level level_to_project, JumpMode jump_mode=JumpMode::RepeatSymbol)</div><div class="ttdoc">Projects out specified level level_to_project in the given transducer nft.</div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_a54d3cad2f81a39f4adc11baefccd240a"><div class="ttname"><a href="namespacemata_1_1nft.html#a54d3cad2f81a39f4adc11baefccd240a">mata::nft::insert_level</a></div><div class="ttdeci">Nft insert_level(const Nft &amp;nft, Level new_level, std::shared_ptr&lt; Alphabet &gt; new_level_alphabet=nullptr, JumpMode jump_mode=JumpMode::RepeatSymbol)</div><div class="ttdoc">Inserts a new level new_level into the given transducer nft.</div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_a5c4178afaa5db4de1ebde8c61cf4a485"><div class="ttname"><a href="namespacemata_1_1nft.html#a5c4178afaa5db4de1ebde8c61cf4a485">mata::nft::concatenate</a></div><div class="ttdeci">Nft concatenate(Nft &amp;&amp;lhs, Nft &amp;&amp;rhs, bool use_epsilon=false, StateRenaming *lhs_state_renaming=nullptr, StateRenaming *rhs_state_renaming=nullptr)</div><div class="ttdoc">Concatenate two NFTs, consuming both operands.</div></div>
-<div class="ttc" id="anamespacemata_1_1nft_html_a70ae72845d3add8b55e51ba52bb9696b"><div class="ttname"><a href="namespacemata_1_1nft.html#a70ae72845d3add8b55e51ba52bb9696b">mata::nft::is_included</a></div><div class="ttdeci">bool is_included(const Nft &amp;smaller, const Nft &amp;bigger, const Alphabet *const alphabet=nullptr, const JumpMode jump_mode=JumpMode::RepeatSymbol, const ParameterMap &amp;params={{&quot;algorithm&quot;, &quot;antichains&quot;}})</div><div class="ttdoc">Checks inclusion of languages of two NFTs: smaller and bigger (smaller &lt;= bigger).</div><div class="ttdef"><b>Definition</b> <a href="#l02260">nft.hh:2260</a></div></div>
+<div class="ttc" id="anamespacemata_1_1nft_html_a70ae72845d3add8b55e51ba52bb9696b"><div class="ttname"><a href="namespacemata_1_1nft.html#a70ae72845d3add8b55e51ba52bb9696b">mata::nft::is_included</a></div><div class="ttdeci">bool is_included(const Nft &amp;smaller, const Nft &amp;bigger, const Alphabet *const alphabet=nullptr, const JumpMode jump_mode=JumpMode::RepeatSymbol, const ParameterMap &amp;params={{&quot;algorithm&quot;, &quot;antichains&quot;}})</div><div class="ttdoc">Checks inclusion of languages of two NFTs: smaller and bigger (smaller &lt;= bigger).</div><div class="ttdef"><b>Definition</b> <a href="#l02265">nft.hh:2265</a></div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_a75f7e798e34b74447a5addc445f57c20"><div class="ttname"><a href="namespacemata_1_1nft.html#a75f7e798e34b74447a5addc445f57c20">mata::nft::has_epsilon_cycle</a></div><div class="ttdeci">bool has_epsilon_cycle(const Nft &amp;nft)</div><div class="ttdoc">Check whether nft has a cycle of epsilon transitions.</div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_a78c6446331a7ba2ade97480ac089ff30"><div class="ttname"><a href="namespacemata_1_1nft.html#a78c6446331a7ba2ade97480ac089ff30">mata::nft::remove_epsilon</a></div><div class="ttdeci">Nft remove_epsilon(const Nft &amp;aut, Symbol epsilon=EPSILON)</div><div class="ttdoc">Remove simple epsilon transitions.</div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_a7c3a3b8253735ab8f1fce18a11ed4c04"><div class="ttname"><a href="namespacemata_1_1nft.html#a7c3a3b8253735ab8f1fce18a11ed4c04">mata::nft::get_symbols_to_work_with</a></div><div class="ttdeci">utils::OrdVector&lt; Symbol &gt; get_symbols_to_work_with(const Nft &amp;nft, const Alphabet *shared_alphabet=nullptr, std::optional&lt; Level &gt; level=std::nullopt)</div><div class="ttdoc">Get the set of symbols to work with during operations, for a given level.</div></div>
@@ -2873,7 +2878,7 @@ $(function(){initNavTree('nft_8hh_source.html','',''); });
 <div class="ttc" id="anamespacemata_1_1nft_html_ae9146b754aa856806af21af348ae94f9"><div class="ttname"><a href="namespacemata_1_1nft.html#ae9146b754aa856806af21af348ae94f9">mata::nft::invert_levels</a></div><div class="ttdeci">Nft invert_levels(const Nft &amp;aut, JumpMode jump_mode=JumpMode::RepeatSymbol)</div><div class="ttdoc">Inverts the levels of the given transducer aut.</div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_aea1a46dad5bffc1ce72e174a798774b1"><div class="ttname"><a href="namespacemata_1_1nft.html#aea1a46dad5bffc1ce72e174a798774b1">mata::nft::union_nondet</a></div><div class="ttdeci">Nft union_nondet(const Nft &amp;lhs, const Nft &amp;rhs)</div><div class="ttdoc">Compute non-deterministic union.</div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_aeecc568362baae739ae9eb23b32650e4"><div class="ttname"><a href="namespacemata_1_1nft.html#aeecc568362baae739ae9eb23b32650e4">mata::nft::CompositionNormalization</a></div><div class="ttdeci">CompositionNormalization</div><div class="ttdoc">How compose() normalizes its result after the construction.</div><div class="ttdef"><b>Definition</b> <a href="nft_2types_8hh_source.html#l00078">types.hh:78</a></div></div>
-<div class="ttc" id="anamespacemata_1_1nft_html_aeecc568362baae739ae9eb23b32650e4a06b9281e396db002010bde1de57262eb"><div class="ttname"><a href="namespacemata_1_1nft.html#aeecc568362baae739ae9eb23b32650e4a06b9281e396db002010bde1de57262eb">mata::nft::CompositionNormalization::Auto</a></div><div class="ttdeci">@ Auto</div><div class="ttdoc">None: GeneratedOnly costs more in the composition than it saves in a following composition on the tra...</div><div class="ttdef"><b>Definition</b> <a href="nft_2types_8hh_source.html#l00092">types.hh:92</a></div></div>
+<div class="ttc" id="anamespacemata_1_1nft_html_aeecc568362baae739ae9eb23b32650e4a06b9281e396db002010bde1de57262eb"><div class="ttname"><a href="namespacemata_1_1nft.html#aeecc568362baae739ae9eb23b32650e4a06b9281e396db002010bde1de57262eb">mata::nft::CompositionNormalization::Auto</a></div><div class="ttdeci">@ Auto</div><div class="ttdoc">None: GeneratedOnly costs more in the composition than it saves in a following composition on the tra...</div><div class="ttdef"><b>Definition</b> <a href="nft_2types_8hh_source.html#l00091">types.hh:91</a></div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_af2ea6e9474ac52d1ad21eefee7ae295c"><div class="ttname"><a href="namespacemata_1_1nft.html#af2ea6e9474ac52d1ad21eefee7ae295c">mata::nft::Delta</a></div><div class="ttdeci">mata::Delta Delta</div><div class="ttdef"><b>Definition</b> <a href="nft_2delta_8hh_source.html#l00020">delta.hh:20</a></div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_afccea7193a0c3783d2103d93232421b0"><div class="ttname"><a href="namespacemata_1_1nft.html#afccea7193a0c3783d2103d93232421b0">mata::nft::project_to</a></div><div class="ttdeci">Nft project_to(const Nft &amp;nft, Level level_to_project, JumpMode jump_mode=JumpMode::RepeatSymbol)</div><div class="ttdoc">Projects to a specified level level_to_project in the given transducer nft.</div></div>
 <div class="ttc" id="anamespacemata_1_1nft_html_afdf43c73ef1a41781f6454aaa6e1878e"><div class="ttname"><a href="namespacemata_1_1nft.html#afdf43c73ef1a41781f6454aaa6e1878e">mata::nft::CompositionMode</a></div><div class="ttdeci">CompositionMode</div><div class="ttdef"><b>Definition</b> <a href="nft_2types_8hh_source.html#l00066">types.hh:66</a></div></div>
