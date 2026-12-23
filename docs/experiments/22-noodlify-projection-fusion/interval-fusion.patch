@@ -1,0 +1,91 @@
+diff --git a/src/applications/strings/noodlification-intv.cc b/src/applications/strings/noodlification-intv.cc
+index 1d04da6f44..1b6191c220 100644
+--- a/src/applications/strings/noodlification-intv.cc
++++ b/src/applications/strings/noodlification-intv.cc
+@@ -1284,7 +1284,7 @@ NfaIntv reduced_projection(NfaIntv projected, const bool has_epsilon) {
+ };
+ 
+ /**
+- * @brief The reduced projection of the two-level @p transducer to @p level, as an NFA without EPSILON.
++ * @brief The reduced projections of the two-level @p transducer to both levels, as NFAs without EPSILON.
+  *
+  * The language of nfa::reduce(nfa::remove_epsilon(nft::project_to(transducer, level))), as noodlification.cc builds
+  *  it, built differently: every transition (x, y) becomes one edge over x or y between level-0 states, EPSILON
+@@ -1295,36 +1295,51 @@ NfaIntv reduced_projection(NfaIntv projected, const bool has_epsilon) {
+  *  reduction; it is replaced by its minimal DFA when that is smaller, see minimal_if_smaller(). The reductions are
+  *  cached per thread, see ProjectionCache.
+  */
+-NfaIntv projection(const NftIntv& transducer, const Level level) {
+-	NfaIntv projected{transducer.num_of_states(), transducer.initial, transducer.final};
+-	nfaintv::IntervalPostBuilder builder{};
+-	bool has_epsilon{false};
++std::pair<NfaIntv, NfaIntv> projections(const NftIntv& transducer) {
++	std::array<NfaIntv, 2> projected{
++		NfaIntv{transducer.num_of_states(), transducer.initial, transducer.final},
++		NfaIntv{transducer.num_of_states(), transducer.initial, transducer.final},
++	};
++	std::array<nfaintv::IntervalPostBuilder, 2> builders{};
++	std::array<bool, 2> has_epsilon{false, false};
+ 	for (State source{0}, num_of_states{static_cast<State>(transducer.num_of_states())}; source < num_of_states;
+ 		 ++source) {
+ 		if (transducer.levels[source] != nft::DEFAULT_LEVEL) { continue; }
+ 		for (const IntervalPost::Entry& first : transducer.delta[source]) {
+ 			for (const State target : first.targets) {
+ 				if (transducer.levels[target] == nft::DEFAULT_LEVEL) { // A jump: its symbol on both levels.
+-					has_epsilon = has_epsilon || first.interval().is_epsilon();
+-					builder.add(first.interval(), target);
++					for (size_t level{0}; level < 2; ++level) {
++						has_epsilon[level] = has_epsilon[level] || first.interval().is_epsilon();
++						builders[level].add(first.interval(), target);
++					}
+ 					continue;
+ 				}
+ 				for (const IntervalPost::Entry& second : transducer.delta[target]) {
+-					const Interval label{level == 0 ? first.interval() : second.interval()};
+-					has_epsilon = has_epsilon || label.is_epsilon();
+-					builder.add(label, second.targets);
++					for (size_t level{0}; level < 2; ++level) {
++						const Interval label{level == 0 ? first.interval() : second.interval()};
++						has_epsilon[level] = has_epsilon[level] || label.is_epsilon();
++						builders[level].add(label, second.targets);
++					}
+ 				}
+ 			}
+ 		}
+-		if (!builder.empty()) { projected.delta.mutable_post(source) = builder.build(); }
++		for (size_t level{0}; level < 2; ++level) {
++			if (!builders[level].empty()) { projected[level].delta.mutable_post(source) = builders[level].build(); }
++		}
+ 	}
+-	projected.trim();
+ 	thread_local ProjectionCache cache{};
+-	ProjectionCache::Key key{ProjectionCache::key(projected, has_epsilon)};
+-	if (const NfaIntv* const cached{cache.find(key)}) { return *cached; }
+-	NfaIntv reduced{reduced_projection(std::move(projected), has_epsilon)};
+-	cache.insert(std::move(key), reduced);
+-	return reduced;
++	std::array<NfaIntv, 2> reduced{};
++	for (size_t level{0}; level < 2; ++level) {
++		projected[level].trim();
++		ProjectionCache::Key key{ProjectionCache::key(projected[level], has_epsilon[level])};
++		if (const NfaIntv* const cached{cache.find(key)}) {
++			reduced[level] = *cached;
++			continue;
++		}
++		reduced[level] = reduced_projection(std::move(projected[level]), has_epsilon[level]);
++		cache.insert(std::move(key), reduced[level]);
++	}
++	return {std::move(reduced[0]), std::move(reduced[1])};
+ }
+ 
+ /// The transducer of @p segment, whose automaton has the NFT @p levels; empty @p levels are all level 0 (the empty
+@@ -1356,8 +1371,7 @@ NftIntv segment_transducer(const NoodleSegment& segment, const std::span<const L
+ 			if (element == nullptr) {
+ 				NftIntv transducer{segment_transducer(segment, levels_of(segment.automaton.get()))};
+ 				// The input and output automata are the projections to the input and output track.
+-				NfaIntv input_aut{projection(transducer, 0)};
+-				NfaIntv output_aut{projection(transducer, 1)};
++				auto [input_aut, output_aut]{projections(transducer)};
+ 				element = std::make_shared<Element>(std::move(transducer), std::move(input_aut), std::move(output_aut));
+ 				cached = element;
+ 			}

@@ -1,0 +1,79 @@
+diff --git a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+index a0be97163..a1963d0b1 100644
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -3,6 +3,7 @@
+  */
+ 
+ #include <algorithm>
++#include <array>
+ #include <map>
+ #include <memory>
+ #include <random>
+@@ -1181,6 +1182,56 @@ std::optional<Nfa> transducer_product(
+ 
+ /// Turns noodles of transducer_product() into transducer noodles. The transducer and the projections of a segment are
+ ///  built once while any of them is held, so the noodles that are alive at once share them.
++/// The reduced projections of a two-level transducer, built together without the intermediate projected NFTs.
++std::pair<Nfa, Nfa> projections(const Nft& transducer) {
++	std::array<Nfa, 2> projected{
++		Nfa{transducer.num_of_states(), transducer.initial, transducer.final},
++		Nfa{transducer.num_of_states(), transducer.initial, transducer.final},
++	};
++	std::array<bool, 2> has_epsilon{false, false};
++	for (State source{0}, num_of_states{static_cast<State>(transducer.num_of_states())}; source < num_of_states;
++		 ++source) {
++		if (transducer.levels[source] != nft::DEFAULT_LEVEL) { continue; }
++		std::array<StatePost, 2> posts{};
++		for (const SymbolPost& first : transducer.delta[source]) {
++			for (const State target : first.targets) {
++				if (transducer.levels[target] == nft::DEFAULT_LEVEL) { // A jump: its symbol on both levels.
++					for (size_t level{0}; level < 2; ++level) {
++						has_epsilon[level] = has_epsilon[level] || first.symbol == EPSILON;
++						if (auto found{posts[level].find(first.symbol)}; found != posts[level].end()) {
++							found->insert(target);
++						} else {
++							posts[level].insert(SymbolPost{first.symbol, target});
++						}
++					}
++					continue;
++				}
++				for (const SymbolPost& second : transducer.delta[target]) {
++					for (size_t level{0}; level < 2; ++level) {
++						const Symbol symbol{level == 0 ? first.symbol : second.symbol};
++						has_epsilon[level] = has_epsilon[level] || symbol == EPSILON;
++						if (auto found{posts[level].find(symbol)}; found != posts[level].end()) {
++							found->insert(second.targets);
++						} else {
++							posts[level].insert(SymbolPost{symbol, second.targets});
++						}
++					}
++				}
++			}
++		}
++		for (size_t level{0}; level < 2; ++level) {
++			projected[level].delta.mutable_state_post(source) = std::move(posts[level]);
++		}
++	}
++	std::array<Nfa, 2> reduced{Nfa{}, Nfa{}};
++	for (size_t level{0}; level < 2; ++level) {
++		projected[level].trim();
++		if (has_epsilon[level]) { projected[level] = nfa::remove_epsilon(nfa::reduce(projected[level])); }
++		reduced[level] = nfa::reduce(projected[level]);
++	}
++	return {std::move(reduced[0]), std::move(reduced[1])};
++}
++
+ class TransducerElements {
+   public:
+ 	TransducerNoodle make(const NoodleWithEpsilonsCounter& noodle) {
+@@ -1195,8 +1246,7 @@ class TransducerElements {
+ 				// the level opposite of the level of the previous state.
+ 				Nft transducer{nft::builder::from_nfa_with_levels_advancing(segment.to_nfa(), 2)};
+ 				// the languages of the input/output automata are the projections to the input/output track
+-				Nfa input_aut{nfa::reduce(nfa::remove_epsilon(nft::project_to(transducer, 0).to_nfa_move()))};
+-				Nfa output_aut{nfa::reduce(nfa::remove_epsilon(nft::project_to(transducer, 1).to_nfa_move()))};
++				auto [input_aut, output_aut]{projections(transducer)};
+ 				element = std::make_shared<Element>(std::move(transducer), std::move(input_aut), std::move(output_aut));
+ 				cached = element;
+ 			}
