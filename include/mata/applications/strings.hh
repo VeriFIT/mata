@@ -952,8 +952,6 @@ class ReluctantReplace {
 	);
 
   protected:
-	static nfa::Nfa end_marker_dfa(nfa::Nfa regex);
-
 	static Nft marker_nft(const nfa::Nfa& marker_dfa, Symbol marker);
 
 	static nfa::Nfa generic_marker_dfa(const std::string& regex, const Alphabet* alphabet);
@@ -965,8 +963,6 @@ class ReluctantReplace {
 	static nfa::Nfa begin_marker_nfa(nfa::Nfa regex, const Alphabet* alphabet);
 
 	static Nft begin_marker_nft(const nfa::Nfa& marker_nfa, Symbol begin_marker);
-
-	static Nft end_marker_dft(const nfa::Nfa& end_marker_dfa, Symbol end_marker);
 
 	static nfa::Nfa reluctant_nfa_with_marker(const nfa::Nfa& nfa, Symbol marker, const Alphabet* alphabet);
 

@@ -22,9 +22,8 @@ class ReluctantReplaceSUT : public applications::strings::replace::ReluctantRepl
 	using super = applications::strings::replace::ReluctantReplace;
 
   public:
-	using super::reluctant_nfa_with_marker, super::replace_literal_nft, super::generic_marker_dfa,
-		super::end_marker_dfa, super::marker_nft, super::reluctant_leftmost_nft, super::begin_marker_nfa,
-		super::begin_marker_nft, super::end_marker_dft;
+	using super::reluctant_nfa_with_marker, super::replace_literal_nft, super::generic_marker_dfa, super::marker_nft,
+		super::reluctant_leftmost_nft, super::begin_marker_nfa, super::begin_marker_nft;
 };
 
 TEST_CASE("nft::create_identity()") {
@@ -250,9 +249,7 @@ TEST_CASE("nft::reluctant_replacement()") {
 	nfa::Nfa regex{};
 	EnumAlphabet alphabet{'a', 'b', 'c'};
 	ReluctantReplaceSUT reluctant_replace{};
-	SECTION("nft::end_marker_dfa()") {
-		regex = nfa::builder::create_from_regex("cb+a+");
-		nfa::Nfa dfa_end_marker{reluctant_replace.end_marker_dfa(regex)};
+	SECTION("nft::marker_nft() end marker regex cb+a+") {
 		nfa::Nfa dfa_expected_end_marker{};
 		dfa_expected_end_marker.initial = {0};
 		dfa_expected_end_marker.final = {4};
@@ -262,9 +259,7 @@ TEST_CASE("nft::reluctant_replacement()") {
 		dfa_expected_end_marker.delta.add(2, 'a', 3);
 		dfa_expected_end_marker.delta.add(3, EPSILON, 4);
 		dfa_expected_end_marker.delta.add(4, 'a', 3);
-		CHECK(dfa_end_marker.is_deterministic());
-		CHECK(nfa::are_equivalent(dfa_end_marker, dfa_expected_end_marker));
-		Nft dft_end_marker{reluctant_replace.end_marker_dft(dfa_end_marker, END_MARKER)};
+		Nft dft_end_marker{reluctant_replace.marker_nft(dfa_expected_end_marker, END_MARKER)};
 		Nft dft_expected_end_marker{};
 		dft_expected_end_marker.levels.num_of_levels = 2;
 		dft_expected_end_marker.levels.set({0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1});
@@ -304,7 +299,7 @@ TEST_CASE("nft::reluctant_replacement()") {
 		dfa_expected.delta.add(4, 'c', 1);
 		CHECK(nfa::are_equivalent(dfa_generic_end_marker, dfa_expected));
 
-		Nft dft_generic_end_marker{reluctant_replace.end_marker_dft(dfa_generic_end_marker, END_MARKER)};
+		Nft dft_generic_end_marker{reluctant_replace.marker_nft(dfa_generic_end_marker, END_MARKER)};
 		Nft dft_expected{};
 		dft_expected.initial.insert(0);
 		dft_expected.final = {0, 4, 7, 14};
@@ -375,7 +370,7 @@ TEST_CASE("nft::reluctant_replacement()") {
 		dfa_expected.delta.add(4, 'c', 0);
 		CHECK(nfa::are_equivalent(dfa_generic_end_marker, dfa_expected));
 
-		Nft dft_generic_end_marker{reluctant_replace.end_marker_dft(dfa_generic_end_marker, END_MARKER)};
+		Nft dft_generic_end_marker{reluctant_replace.marker_nft(dfa_generic_end_marker, END_MARKER)};
 		Nft dft_expected{};
 		dft_expected.initial.insert(0);
 		dft_expected.final = {0, 2, 7, 14};
@@ -1382,42 +1377,6 @@ TEST_CASE("mata::applications::strings::replace: symbol outside the alphabet (#7
 		CHECK_THROWS_AS(replace_reluctant_single_symbol(missing, Word{'c'}, &alphabet, mode), std::runtime_error);
 	}
 	CHECK_NOTHROW(replace_reluctant_single_symbol('a', 'b', &alphabet, ReplaceMode::All));
-}
-
-TEST_CASE("mata::applications::strings::replace::end_marker_dfa() with several finals (#764)") {
-	ReluctantReplaceSUT reluctant_replace{};
-	EnumAlphabet alphabet{'a', 'b', 'c'};
-	SECTION("chain DFA with every state final") {
-		for (State n{1}; n <= 40; ++n) {
-			nfa::Nfa chain{n + 1};
-			chain.initial.insert(0);
-			for (State q{0}; q < n; ++q) { chain.delta.add(q, 'a', q + 1); }
-			for (State q{0}; q <= n; ++q) { chain.final.insert(q); }
-			const nfa::Nfa marked{reluctant_replace.end_marker_dfa(chain)};
-			CHECK(marked.final.size() == n + 1);
-			for (const State final : marked.final) {
-				CHECK(final > n);
-				size_t num_of_sources{0};
-				for (State source{0}; source < marked.num_of_states(); ++source) {
-					for (const auto& [symbol, target] : marked.delta[source].moves()) {
-						if (target == final) {
-							++num_of_sources;
-							CHECK(symbol == EPSILON);
-							CHECK(source <= n);
-						}
-					}
-				}
-				CHECK(num_of_sources == 1);
-			}
-			CHECK(nfa::are_equivalent(nfa::remove_epsilon(marked), chain, &alphabet));
-		}
-	}
-	SECTION("regex a|ab|abc") {
-		const nfa::Nfa regex{nfa::determinize(nfa::builder::create_from_regex("a|ab|abc"))};
-		const nfa::Nfa marked{reluctant_replace.end_marker_dfa(regex)};
-		CHECK(marked.final.size() == regex.final.size());
-		CHECK(nfa::are_equivalent(nfa::remove_epsilon(marked), regex, &alphabet));
-	}
 }
 
 TEST_CASE("mata::applications::strings::replace::marker_nft() with several epsilon targets (#764)") {
