@@ -386,7 +386,11 @@ void sort_marker_corridors(Nft& result, const utils::OrdVector<Symbol>& markers)
 			visited[index] = true;
 			corridor.push_back(index);
 			const Transition& arc{arcs[index]};
-			if (!corridor_state(arc.target)) { break; }
+			if (!corridor_state(arc.target)) {
+				// A cycle through a fence has no first marker, so it stays as it is.
+				if (arc.target == arcs[first].source) { corridor.clear(); }
+				break;
+			}
 			const Transition next{only_arc_from(arc.target)};
 			index = arc_indices.at({next.source, next.symbol, next.target});
 		}

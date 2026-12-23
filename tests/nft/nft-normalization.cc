@@ -237,3 +237,15 @@ TEST_CASE("mata::nft::normalize_prefixes rejects missing levels", "[nft][normali
 	nft.levels.resize(1);
 	CHECK_THROWS_AS(normalize_prefixes(nft), std::invalid_argument);
 }
+
+TEST_CASE("mata::nft::normalize_prefixes leaves marker cycles through a fence unchanged", "[nft][normalization]") {
+	constexpr Symbol eps0{10};
+	constexpr Symbol eps1{11};
+	Nft nft{Nft::with_levels(1, 3)};
+	nft.initial.insert(0);
+	nft.final.insert(2);
+	nft.delta.add(0, eps1, 1);
+	nft.delta.add(1, eps0, 0);
+	nft.delta.add(0, 'a', 2);
+	CHECK(normalize_prefixes(nft, JumpMode::RepeatSymbol, {eps0, eps1}).is_identical(nft));
+}
