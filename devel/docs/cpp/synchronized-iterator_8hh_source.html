@@ -416,34 +416,32 @@ $(function(){initNavTree('synchronized-iterator_8hh_source.html','',''); });
 <div class="foldopen" id="foldopen00294" data-start="{" data-end="}">
 <div class="line"><a id="l00294" name="l00294"></a><span class="lineno"><a class="line" href="classmata_1_1utils_1_1SynchronizedExistentialIterator.html#ad0186d81f543b2208a435db927ae7a70">  294</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="classmata_1_1utils_1_1SynchronizedExistentialIterator.html#ad0186d81f543b2208a435db927ae7a70">reset</a>(<span class="keyword">const</span> size_t size = 0) {</div>
 <div class="line"><a id="l00295" name="l00295"></a><span class="lineno">  295</span>        <a class="code hl_class" href="classmata_1_1utils_1_1SynchronizedIterator.html">SynchronizedIterator</a>&lt;Iterator&gt;::reset(size);</div>
-<div class="line"><a id="l00296" name="l00296"></a><span class="lineno">  296</span>        <span class="comment">// The iterators of the previous round may be invalid by now, so drop them before anything copies them.</span></div>
+<div class="line"><a id="l00296" name="l00296"></a><span class="lineno">  296</span>        <span class="keywordflow">if</span> (size &gt; 0) { <span class="keyword">this</span>-&gt;currently_synchronized.reserve(size); }</div>
 <div class="line"><a id="l00297" name="l00297"></a><span class="lineno">  297</span>        <span class="keyword">this</span>-&gt;currently_synchronized.clear();</div>
-<div class="line"><a id="l00298" name="l00298"></a><span class="lineno">  298</span>        <span class="keyword">this</span>-&gt;next_minimum = Iterator{};</div>
-<div class="line"><a id="l00299" name="l00299"></a><span class="lineno">  299</span>        <span class="keywordflow">if</span> (size &gt; 0) { <span class="keyword">this</span>-&gt;currently_synchronized.reserve(size); }</div>
-<div class="line"><a id="l00300" name="l00300"></a><span class="lineno">  300</span>    }</div>
+<div class="line"><a id="l00298" name="l00298"></a><span class="lineno">  298</span>    }</div>
 </div>
-<div class="line"><a id="l00301" name="l00301"></a><span class="lineno">  301</span>};</div>
+<div class="line"><a id="l00299" name="l00299"></a><span class="lineno">  299</span>};</div>
 </div>
-<div class="line"><a id="l00302" name="l00302"></a><span class="lineno">  302</span> </div>
-<div class="line"><a id="l00303" name="l00303"></a><span class="lineno">  303</span><span class="comment">/**</span></div>
-<div class="line"><span class="lineno">  304</span><span class="comment"> * In order to make initialization of the sync. iterator nicer than inputting v.begin() and v.end()</span></div>
-<div class="line"><span class="lineno">  305</span><span class="comment"> * as the two parameters of the method push_back,</span></div>
-<div class="line"><span class="lineno">  306</span><span class="comment"> * this function wraps the method push_back,</span></div>
-<div class="line"><span class="lineno">  307</span><span class="comment"> * takes the iterator and v and extracts the v.begin() and v.end() from v.</span></div>
-<div class="line"><span class="lineno">  308</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno">  309</span><span class="comment"> * @note Templated on the concrete iterator type: &#39;SynchronizedExistentialIterator::push_back()&#39; does more than the one</span></div>
-<div class="line"><span class="lineno">  310</span><span class="comment"> *  in the base class, and the hierarchy is not polymorphic, so the base type must not appear in the signature.</span></div>
-<div class="line"><span class="lineno">  311</span><span class="comment"> */</span></div>
-<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span><span class="keyword">template</span> &lt;<span class="keyword">class</span> SynchronizedIteratorType, <span class="keyword">class</span> Container&gt;</div>
-<div class="foldopen" id="foldopen00313" data-start="{" data-end="}">
-<div class="line"><a id="l00313" name="l00313"></a><span class="lineno"><a class="line" href="namespacemata_1_1utils.html#a1160c8c2b28fd681409df315cb3af78e">  313</a></span><span class="keywordtype">void</span> <a class="code hl_function" href="namespacemata_1_1utils.html#a1160c8c2b28fd681409df315cb3af78e">push_back</a>(SynchronizedIteratorType&amp; i, <span class="keyword">const</span> Container&amp; container) {</div>
-<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>    i.push_back(container.begin(), container.end());</div>
-<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>}</div>
+<div class="line"><a id="l00300" name="l00300"></a><span class="lineno">  300</span> </div>
+<div class="line"><a id="l00301" name="l00301"></a><span class="lineno">  301</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno">  302</span><span class="comment"> * In order to make initialization of the sync. iterator nicer than inputting v.begin() and v.end()</span></div>
+<div class="line"><span class="lineno">  303</span><span class="comment"> * as the two parameters of the method push_back,</span></div>
+<div class="line"><span class="lineno">  304</span><span class="comment"> * this function wraps the method push_back,</span></div>
+<div class="line"><span class="lineno">  305</span><span class="comment"> * takes the iterator and v and extracts the v.begin() and v.end() from v.</span></div>
+<div class="line"><span class="lineno">  306</span><span class="comment"> *</span></div>
+<div class="line"><span class="lineno">  307</span><span class="comment"> * @note Templated on the concrete iterator type: &#39;SynchronizedExistentialIterator::push_back()&#39; does more than the one</span></div>
+<div class="line"><span class="lineno">  308</span><span class="comment"> *  in the base class, and the hierarchy is not polymorphic, so the base type must not appear in the signature.</span></div>
+<div class="line"><span class="lineno">  309</span><span class="comment"> */</span></div>
+<div class="line"><a id="l00310" name="l00310"></a><span class="lineno">  310</span><span class="keyword">template</span> &lt;<span class="keyword">class</span> SynchronizedIteratorType, <span class="keyword">class</span> Container&gt;</div>
+<div class="foldopen" id="foldopen00311" data-start="{" data-end="}">
+<div class="line"><a id="l00311" name="l00311"></a><span class="lineno"><a class="line" href="namespacemata_1_1utils.html#a1160c8c2b28fd681409df315cb3af78e">  311</a></span><span class="keywordtype">void</span> <a class="code hl_function" href="namespacemata_1_1utils.html#a1160c8c2b28fd681409df315cb3af78e">push_back</a>(SynchronizedIteratorType&amp; i, <span class="keyword">const</span> Container&amp; container) {</div>
+<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>    i.push_back(container.begin(), container.end());</div>
+<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>}</div>
 </div>
+<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span> </div>
+<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>} <span class="comment">// namespace mata::utils</span></div>
 <div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span> </div>
-<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span>} <span class="comment">// namespace mata::utils</span></div>
-<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span> </div>
-<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span><span class="preprocessor">#</span><span class="preprocessor">endif</span></div>
+<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span><span class="preprocessor">#</span><span class="preprocessor">endif</span></div>
 <div class="ttc" id="aassert_8hh_html_a4af30b3417865dbd189fcbd2926cfb1b"><div class="ttname"><a href="assert_8hh.html#a4af30b3417865dbd189fcbd2926cfb1b">MATA_ASSERT</a></div><div class="ttdeci">#define MATA_ASSERT(cond,...)</div><div class="ttdoc">Assert that a condition is true, and if not, print an error message and abort the program.</div><div class="ttdef"><b>Definition</b> <a href="assert_8hh_source.html#l00044">assert.hh:44</a></div></div>
 <div class="ttc" id="aclassmata_1_1utils_1_1SynchronizedExistentialIterator_html"><div class="ttname"><a href="classmata_1_1utils_1_1SynchronizedExistentialIterator.html">mata::utils::SynchronizedExistentialIterator</a></div><div class="ttdef"><b>Definition</b> <a href="#l00193">synchronized-iterator.hh:193</a></div></div>
 <div class="ttc" id="aclassmata_1_1utils_1_1SynchronizedExistentialIterator_html_a26e94ac149e5205057d93cf14dfa3325"><div class="ttname"><a href="classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a26e94ac149e5205057d93cf14dfa3325">mata::utils::SynchronizedExistentialIterator::advance</a></div><div class="ttdeci">bool advance()</div><div class="ttdoc">Advances all positions just above current_minimum, that is, to or above next_minimum.</div><div class="ttdef"><b>Definition</b> <a href="#l00217">synchronized-iterator.hh:217</a></div></div>
@@ -471,7 +469,7 @@ $(function(){initNavTree('synchronized-iterator_8hh_source.html','',''); });
 <div class="ttc" id="aclassmata_1_1utils_1_1SynchronizedUniversalIterator_html_adb6c8179ec8661432f7cf5582a2a445c"><div class="ttname"><a href="classmata_1_1utils_1_1SynchronizedUniversalIterator.html#adb6c8179ec8661432f7cf5582a2a445c">mata::utils::SynchronizedUniversalIterator::SynchronizedUniversalIterator</a></div><div class="ttdeci">SynchronizedUniversalIterator(const size_t size=0)</div><div class="ttdef"><b>Definition</b> <a href="#l00185">synchronized-iterator.hh:185</a></div></div>
 <div class="ttc" id="aconceptmata_1_1Printable_html"><div class="ttname"><a href="conceptmata_1_1Printable.html">mata::Printable</a></div><div class="ttdoc">A concept for a value with a printed form.</div><div class="ttdef"><b>Definition</b> <a href="concepts_8hh_source.html#l00047">concepts.hh:47</a></div></div>
 <div class="ttc" id="anamespacemata_1_1utils_html"><div class="ttname"><a href="namespacemata_1_1utils.html">mata::utils</a></div><div class="ttdoc">SparseSet.h Implements a class template of a sparse set of unsigned integers.</div><div class="ttdef"><b>Definition</b> <a href="arg-of_8hh_source.html#l00010">arg-of.hh:10</a></div></div>
-<div class="ttc" id="anamespacemata_1_1utils_html_a1160c8c2b28fd681409df315cb3af78e"><div class="ttname"><a href="namespacemata_1_1utils.html#a1160c8c2b28fd681409df315cb3af78e">mata::utils::push_back</a></div><div class="ttdeci">void push_back(SynchronizedIteratorType &amp;i, const Container &amp;container)</div><div class="ttdoc">In order to make initialization of the sync.</div><div class="ttdef"><b>Definition</b> <a href="#l00313">synchronized-iterator.hh:313</a></div></div>
+<div class="ttc" id="anamespacemata_1_1utils_html_a1160c8c2b28fd681409df315cb3af78e"><div class="ttname"><a href="namespacemata_1_1utils.html#a1160c8c2b28fd681409df315cb3af78e">mata::utils::push_back</a></div><div class="ttdeci">void push_back(SynchronizedIteratorType &amp;i, const Container &amp;container)</div><div class="ttdoc">In order to make initialization of the sync.</div><div class="ttdef"><b>Definition</b> <a href="#l00311">synchronized-iterator.hh:311</a></div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->

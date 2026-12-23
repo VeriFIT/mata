@@ -1,5 +1,7 @@
 var NAVTREEINDEX27 =
 {
+"structmata_1_1ClosedSet.html#a6f515626cbf911f7c97a14d4545500d7":[14,0,0,40,24],
+"structmata_1_1ClosedSet.html#a774856271d28496c800ac1b5b46fa62e":[12,0,0,40,15],
 "structmata_1_1ClosedSet.html#a774856271d28496c800ac1b5b46fa62e":[14,0,0,40,15],
 "structmata_1_1ClosedSet.html#a78d4b53e54eafc848209c515c677a45c":[12,0,0,40,25],
 "structmata_1_1ClosedSet.html#a78d4b53e54eafc848209c515c677a45c":[14,0,0,40,25],
@@ -247,7 +249,5 @@ var NAVTREEINDEX27 =
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html#a72fb858660e7f4d2c322aeaaff3ad18e":[14,0,0,0,0,0,2,0],
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html#aa0204e8f063bb5ff4877787569b4a26e":[12,0,0,0,0,0,2,1],
 "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html#aa0204e8f063bb5ff4877787569b4a26e":[14,0,0,0,0,0,2,1],
-"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html":[12,0,0,0,0,2,0],
-"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html":[14,0,0,0,0,2,0],
-"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a1ed2d4c8076790bce1101e219ed637f5":[12,0,0,0,0,2,0,4]
+"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html":[12,0,0,0,0,2,0]
 };

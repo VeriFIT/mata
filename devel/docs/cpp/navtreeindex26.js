@@ -1,5 +1,7 @@
 var NAVTREEINDEX26 =
 {
+"namespacemembers_func.html":[12,1,1,0],
+"namespacemembers_func_b.html":[12,1,1,1],
 "namespacemembers_func_c.html":[12,1,1,2],
 "namespacemembers_func_d.html":[12,1,1,3],
 "namespacemembers_func_e.html":[12,1,1,4],
@@ -247,7 +249,5 @@ var NAVTREEINDEX26 =
 "structmata_1_1ClosedSet.html#a5b2fe81975d5b8345fd15e26c9f2abfb":[14,0,0,40,32],
 "structmata_1_1ClosedSet.html#a664c38a5c13bc4b4a68556ccfa1ab63a":[12,0,0,40,5],
 "structmata_1_1ClosedSet.html#a664c38a5c13bc4b4a68556ccfa1ab63a":[14,0,0,40,5],
-"structmata_1_1ClosedSet.html#a6f515626cbf911f7c97a14d4545500d7":[12,0,0,40,24],
-"structmata_1_1ClosedSet.html#a6f515626cbf911f7c97a14d4545500d7":[14,0,0,40,24],
-"structmata_1_1ClosedSet.html#a774856271d28496c800ac1b5b46fa62e":[12,0,0,40,15]
+"structmata_1_1ClosedSet.html#a6f515626cbf911f7c97a14d4545500d7":[12,0,0,40,24]
 };

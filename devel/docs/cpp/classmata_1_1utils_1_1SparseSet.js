@@ -40,7 +40,6 @@ var classmata_1_1utils_1_1SparseSet =
     [ "rename", "classmata_1_1utils_1_1SparseSet.html#a3f448255a07bcf2d161fd982b4962688", null ],
     [ "reserve", "classmata_1_1utils_1_1SparseSet.html#a436cc0c56bfe1129dbcac1034e532171", null ],
     [ "size", "classmata_1_1utils_1_1SparseSet.html#a259cb5a711406a8c3e5d937eb9350cca", null ],
-    [ "sizes_consistent", "classmata_1_1utils_1_1SparseSet.html#aa51f3208ad93f88630faf1194e9dd4b5", null ],
     [ "sort", "classmata_1_1utils_1_1SparseSet.html#a47fdc9eea42b6975cdc835bb2e08810e", null ],
     [ "truncate", "classmata_1_1utils_1_1SparseSet.html#a6cdeae8dd0ba505874283c6d41a91418", null ],
     [ "are_disjoint", "classmata_1_1utils_1_1SparseSet.html#ad9753a320b52686b6763091de2a32e45", null ],

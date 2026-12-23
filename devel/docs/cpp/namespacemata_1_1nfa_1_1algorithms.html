@@ -702,7 +702,6 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Inclusion implemented by antichain algorithms. </p>
-<p><code>EPSILON</code> is read as an ordinary synchronized symbol; the public <code><a class="el" href="namespacemata_1_1nfa.html#ac000949d29ea22977cf1442a7f5b43d2" title="Checks inclusion of languages of two NFAs: smaller and bigger (smaller &lt;= bigger).">nfa::is_included()</a></code> and <code><a class="el" href="namespacemata_1_1nfa.html#ae6aab8dd3ecd35e7926222e5af9c77c3" title="Perform equivalence check of two NFAs: lhs and rhs.">nfa::are_equivalent()</a></code> wrappers remove epsilon transitions before calling this algorithm.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">smaller</td><td><a class="el" href="namespacemata_1_1nfa.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFA derives from.">Automaton</a> which language should be included in the bigger one </td></tr>
@@ -830,7 +829,6 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>check universality based on subset construction with antichains. </p>
-<p><code>EPSILON</code> is read as an ordinary letter; <code><a class="el" href="classmata_1_1nfa_1_1Nfa.html#a57fccf876a85bb13166d35575872d4f5" title="Check whether the language of the automaton is universal.">Nfa::is_universal()</a></code> removes epsilon transitions first.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">aut</td><td><a class="el" href="namespacemata_1_1nfa.html#afb751881e44c1b7816ff936d490f3e71" title="The base every NFA derives from.">Automaton</a> which universality is checked </td></tr>

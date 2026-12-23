@@ -3,6 +3,8 @@ var classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace =
     [ "begin_marker_nfa", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html#a02a94d53cd217d157dadb7988414a34b", null ],
     [ "begin_marker_nfa", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html#ab3a71c70a5c88d3843eecd3b08a766bf", null ],
     [ "begin_marker_nft", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html#a4712fb2f5a649ef95213c99b7be59965", null ],
+    [ "end_marker_dfa", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html#ae335029e6d40b1de551270a9bf67382b", null ],
+    [ "end_marker_dft", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html#ad9589a094c9ad26316eb272f564dc02e", null ],
     [ "generic_marker_dfa", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html#a0efe47d60d0dbf58fe7ec9dc8953a400", null ],
     [ "generic_marker_dfa", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html#a0e50fd2a20531b85c75f87315c18edc0", null ],
     [ "marker_nft", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html#a6ea34aef24f3d9cac63333994be3b5e1", null ],
