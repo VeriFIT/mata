@@ -4,7 +4,7 @@ var searchData=
   ['macrostate_5f_1',['macrostate_',['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#ab0e14f959eb708065380969bd9cb5270',1,'mata::nfa::internal::MacrostateSymbolPosts']]],
   ['macrostate_5fsignature_2',['macrostate_signature',['../namespacemata_1_1nfa_1_1algorithms.html#a1ab8d5734f3ba3c2293a7b71066e4f07',1,'mata::nfa::algorithms::macrostate_signature()'],['../namespacemata_1_1nfaintv_1_1algorithms.html#a1ab8d5734f3ba3c2293a7b71066e4f07',1,'mata::nfaintv::algorithms::macrostate_signature(const StateSet &amp;macrostate)']]],
   ['macrostatediscover_3',['MacrostateDiscover',['../namespacemata_1_1nfaintv_1_1algorithms.html#aa34500587a35a7fb5d024c2083c41b68',1,'mata::nfaintv::algorithms']]],
-  ['macrostatepost_4',['MacrostatePost',['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html',1,'mata::nfaintv::internal']]],
+  ['macrostatepost_4',['MacrostatePost',['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html',1,'MacrostatePost'],['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html#a491831d8281e5b06fb012b31382ec959',1,'mata::nfaintv::internal::MacrostatePost::MacrostatePost()']]],
   ['macrostatesymbolposts_5',['MacrostateSymbolPosts',['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html',1,'MacrostateSymbolPosts'],['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#aca481caff6c83d25a6cc942b27411707',1,'mata::nfa::internal::MacrostateSymbolPosts::MacrostateSymbolPosts()']]],
   ['main_20branches_6',['Main branches',['../branches.html#main-branches',1,'']]],
   ['maintainers_7',['For maintainers',['../contributing.html#for-maintainers',1,'']]],

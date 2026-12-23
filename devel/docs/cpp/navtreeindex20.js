@@ -1,5 +1,17 @@
 var NAVTREEINDEX20 =
 {
+"classmata_1_1utils_1_1SmallOrdVector.html#af1f393594409fb7eb252ef992b996a32":[14,0,0,9,5,49],
+"classmata_1_1utils_1_1SmallOrdVector.html#af38ce1af42d538f410180c265518d4f0":[12,0,0,9,5,8],
+"classmata_1_1utils_1_1SmallOrdVector.html#af38ce1af42d538f410180c265518d4f0":[14,0,0,9,5,8],
+"classmata_1_1utils_1_1SmallOrdVector.html#af4511a483ddecb17a6c1f10721925118":[12,0,0,9,5,56],
+"classmata_1_1utils_1_1SmallOrdVector.html#af4511a483ddecb17a6c1f10721925118":[14,0,0,9,5,56],
+"classmata_1_1utils_1_1SmallOrdVector.html#af6900e5925cce77bdb1012983608ef21":[12,0,0,9,5,69],
+"classmata_1_1utils_1_1SmallOrdVector.html#af6900e5925cce77bdb1012983608ef21":[14,0,0,9,5,69],
+"classmata_1_1utils_1_1SmallOrdVector.html#af6b62885fe3bf9b0986a617c6a23bc0d":[12,0,0,9,5,51],
+"classmata_1_1utils_1_1SmallOrdVector.html#af6b62885fe3bf9b0986a617c6a23bc0d":[14,0,0,9,5,51],
+"classmata_1_1utils_1_1SmallOrdVector.html#afc5380afa64b233d0df01a147616974b":[12,0,0,9,5,36],
+"classmata_1_1utils_1_1SmallOrdVector.html#afc5380afa64b233d0df01a147616974b":[14,0,0,9,5,36],
+"classmata_1_1utils_1_1SparseSet.html":[12,0,0,9,6],
 "classmata_1_1utils_1_1SparseSet.html":[14,0,0,9,6],
 "classmata_1_1utils_1_1SparseSet.html#a0f9317f3dc2daa366c77e7637a93b62c":[12,0,0,9,6,32],
 "classmata_1_1utils_1_1SparseSet.html#a0f9317f3dc2daa366c77e7637a93b62c":[14,0,0,9,6,32],
@@ -237,17 +249,5 @@ var NAVTREEINDEX20 =
 "classmata_1_1utils_1_1TwoDimensionalMap.html#af1f9ae0a7b28fae4ac04b18f29796275":[14,0,0,9,10,22],
 "classmata_1_1utils_1_1TwoDimensionalMap.html#af935e042d6212dd24be4848e0c689345":[12,0,0,9,10,16],
 "classmata_1_1utils_1_1TwoDimensionalMap.html#af935e042d6212dd24be4848e0c689345":[14,0,0,9,10,16],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html":[12,0,0,9,0,1],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html":[14,0,0,9,0,1],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a02169aabfc316366774e42f0b7571a50":[12,0,0,9,0,1,7],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a02169aabfc316366774e42f0b7571a50":[14,0,0,9,0,1,7],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a1120295c015d0811ecbd40b4cb61655e":[12,0,0,9,0,1,1],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a1120295c015d0811ecbd40b4cb61655e":[14,0,0,9,0,1,1],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a5f0ca732a2d06c5c224cce6ec61d8c89":[12,0,0,9,0,1,5],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a5f0ca732a2d06c5c224cce6ec61d8c89":[14,0,0,9,0,1,5],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a76b66eab0c04567ff71b15c58a414c33":[12,0,0,9,0,1,2],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a76b66eab0c04567ff71b15c58a414c33":[14,0,0,9,0,1,2],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a77c5f923a9d05edce8dc0a8641448896":[12,0,0,9,0,1,9],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a77c5f923a9d05edce8dc0a8641448896":[14,0,0,9,0,1,9],
-"classmata_1_1utils_1_1detail_1_1BitSpan.html#a7fcdd56a0e4c90eb2bce957430eeb4e7":[12,0,0,9,0,1,10]
+"classmata_1_1utils_1_1detail_1_1BitSpan.html":[12,0,0,9,0,1]
 };

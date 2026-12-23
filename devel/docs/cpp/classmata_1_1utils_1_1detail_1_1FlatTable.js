@@ -12,6 +12,7 @@ var classmata_1_1utils_1_1detail_1_1FlatTable =
     [ "entries", "classmata_1_1utils_1_1detail_1_1FlatTable.html#ae94b8852144b4eab41f1bc7385e094b2", null ],
     [ "find", "classmata_1_1utils_1_1detail_1_1FlatTable.html#aa604c8ec08d14abfa8c1fe54678caca7", null ],
     [ "insert", "classmata_1_1utils_1_1detail_1_1FlatTable.html#a5c4b1a4bdff23252b7751f79d839e872", null ],
+    [ "insert_with_hash", "classmata_1_1utils_1_1detail_1_1FlatTable.html#a046a94a246f4dda6065aeaea02cb0149", null ],
     [ "operator=", "classmata_1_1utils_1_1detail_1_1FlatTable.html#ac9a6f67046a9a1770e90165284e598be", null ],
     [ "operator=", "classmata_1_1utils_1_1detail_1_1FlatTable.html#acb4a1620e356d18df65cb009ffa64346", null ],
     [ "operator[]", "classmata_1_1utils_1_1detail_1_1FlatTable.html#abf8ec81d45e64a2ba42026ff77a3ffc8", null ],
