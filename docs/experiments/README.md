@@ -34,6 +34,7 @@ Before starting a performance or design change, check here whether it has been t
 | [EXP-21][exp-21]                        | Bit-row simulation dispatch with dense budgets       | adopted           |
 | [EXP-22][exp-22]                        | Fused construction of both noodlify projections      | rejected          |
 | [EXP-23][exp-23]                        | Forward bisimulation as the NFT reduce pre-merge     | rejected          |
+| [EXP-24][exp-24]                        | Epsilon removal, image emptiness and cache hashing   | rejected          |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -56,6 +57,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-21]: 21-bit-row-simulation-dispatch/README.md
 [exp-22]: 22-noodlify-projection-fusion/README.md
 [exp-23]: 23-nft-bisimulation-premerge/README.md
+[exp-24]: 24-noodlify-post-projection/README.md
 
 ## Adding a record
 
