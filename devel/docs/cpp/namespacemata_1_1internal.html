@@ -149,6 +149,10 @@ Functions</h2></td></tr>
 <tr class="memitem:a9148d348a0325c9fe6d83963da70f790" id="r_a9148d348a0325c9fe6d83963da70f790"><td class="memTemplParams" colspan="2">template&lt;typename Targets, typename AddOwn, typename AddPost, typename Write&gt; </td></tr>
 <tr class="memitem:a9148d348a0325c9fe6d83963da70f790 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9148d348a0325c9fe6d83963da70f790">unite_epsilon_closures</a> (const std::span&lt; const Targets *const &gt; successors, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;final, AddOwn &amp;&amp;add_own, AddPost &amp;&amp;add_post, Write &amp;&amp;write)</td></tr>
 <tr class="memdesc:a9148d348a0325c9fe6d83963da70f790"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the closure post of every component of the epsilon graph <code class="param">successors</code> and adds the states whose closure holds a final state to <code class="param">final</code>.  <br /></td></tr>
+<tr class="memitem:ab47d28925c0398c2087a0ea75332ba8c" id="r_ab47d28925c0398c2087a0ea75332ba8c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab47d28925c0398c2087a0ea75332ba8c">insert_frontier_target</a> (std::vector&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;states, const <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> state)</td></tr>
+<tr class="memdesc:ab47d28925c0398c2087a0ea75332ba8c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Insert <code class="param">state</code> into the frontier set <code class="param">states:</code> in order while it is small, appended with duplicates afterwards.  <br /></td></tr>
+<tr class="memitem:a8dbb9505eb668b7de603a58f4aa0d5dd" id="r_a8dbb9505eb668b7de603a58f4aa0d5dd"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8dbb9505eb668b7de603a58f4aa0d5dd">sort_and_deduplicate_frontier</a> (std::vector&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;states, std::vector&lt; uint64_t &gt; &amp;words)</td></tr>
+<tr class="memdesc:a8dbb9505eb668b7de603a58f4aa0d5dd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sort and deduplicate the frontier set <code class="param">states</code>, through the reused bitmap <code class="param">words</code> when it is dense.  <br /></td></tr>
 <tr class="memitem:ae4b837a11c99bfbbb029e1600c8ae603" id="r_ae4b837a11c99bfbbb029e1600c8ae603"><td class="memTemplParams" colspan="2">template&lt;class Posts, class TargetsOf&gt; </td></tr>
 <tr class="memitem:ae4b837a11c99bfbbb029e1600c8ae603 template"><td class="memItemLeft"><a class="el" href="namespacemata.html#a80df479a6368a9ae1edd6b64fd62a70a">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae4b837a11c99bfbbb029e1600c8ae603">unite_target_sets</a> (const Posts &amp;<a class="el" href="namespacemata_1_1posts.html">posts</a>, TargetsOf &amp;&amp;targets_of, std::vector&lt; uint64_t &gt; &amp;words, std::vector&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;buffer)</td></tr>
 <tr class="memdesc:ae4b837a11c99bfbbb029e1600c8ae603"><td class="mdescLeft">&#160;</td><td class="mdescRight">The union of the target sets <code class="param">targets_of</code> gives for the elements of <code class="param">posts</code>.  <br /></td></tr>
@@ -157,6 +161,10 @@ Functions</h2></td></tr>
 Variables</h2></td></tr>
 <tr class="memitem:a0aa11071bb785a36fb8782cf528166cf" id="r_a0aa11071bb785a36fb8782cf528166cf"><td class="memItemLeft">constexpr uint32_t&#160;</td><td class="memItemRight"><a class="el" href="#a0aa11071bb785a36fb8782cf528166cf">NO_COMPONENT</a> {std::numeric_limits&lt;uint32_t&gt;::max()}</td></tr>
 <tr class="memdesc:a0aa11071bb785a36fb8782cf528166cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks a state that is in no epsilon component.  <br /></td></tr>
+<tr class="memitem:a9efa104bec843eabd78b753810bd0495" id="r_a9efa104bec843eabd78b753810bd0495"><td class="memItemLeft">constexpr size_t&#160;</td><td class="memItemRight"><a class="el" href="#a9efa104bec843eabd78b753810bd0495">MIN_GATHERED_FRONTIER_TARGETS</a> {32}</td></tr>
+<tr class="memdesc:a9efa104bec843eabd78b753810bd0495"><td class="mdescLeft">&#160;</td><td class="mdescRight">Frontier sets with fewer states are kept sorted and duplicate-free on insertion.  <br /></td></tr>
+<tr class="memitem:ad2fdc9a752fce299e99d3dd692f133ed" id="r_ad2fdc9a752fce299e99d3dd692f133ed"><td class="memItemLeft">constexpr size_t&#160;</td><td class="memItemRight"><a class="el" href="#ad2fdc9a752fce299e99d3dd692f133ed">MAX_FRONTIER_BITMAP_WORDS</a> {1'024}</td></tr>
+<tr class="memdesc:ad2fdc9a752fce299e99d3dd692f133ed"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bound of the frontier bitmap (8 KiB).  <br /></td></tr>
 </table>
 <a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
 <a id="a187df78939238dd689de0f9daae2e62b" name="a187df78939238dd689de0f9daae2e62b"></a>
@@ -432,6 +440,41 @@ template&lt;typename Targets&gt; </div>
 
 </div>
 </div>
+<a id="ab47d28925c0398c2087a0ea75332ba8c" name="ab47d28925c0398c2087a0ea75332ba8c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab47d28925c0398c2087a0ea75332ba8c">&#9670;&#160;</a></span>insert_frontier_target()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void insert_frontier_target </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>states</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a></td>          <td class="paramname"><span class="paramname"><em>state</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Insert <code class="param">state</code> into the frontier set <code class="param">states:</code> in order while it is small, appended with duplicates afterwards. </p>
+
+<p class="definition">Definition at line <a class="el" href="unite-target-sets_8hh_source.html#l00026">26</a> of file <a class="el" href="unite-target-sets_8hh_source.html">unite-target-sets.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="unite-target-sets_8hh_source.html#l00036">sort_and_deduplicate_frontier()</a>.</p>
+
+</div>
+</div>
 <a id="a46213c59940068a4fbbb41d5ba856a6d" name="a46213c59940068a4fbbb41d5ba856a6d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a46213c59940068a4fbbb41d5ba856a6d">&#9670;&#160;</a></span>operator|()</h2>
 
@@ -491,6 +534,43 @@ template&lt;typename Targets&gt; </div>
 <p>Turn degrees in slots 1..n into write cursors. Filling advances each cursor to the end of its row, leaving the CSR offsets in place without a second O(n) array. </p>
 
 <p class="definition">Definition at line <a class="el" href="graph-index_8hh_source.html#l00035">35</a> of file <a class="el" href="graph-index_8hh_source.html">graph-index.hh</a>.</p>
+
+</div>
+</div>
+<a id="a8dbb9505eb668b7de603a58f4aa0d5dd" name="a8dbb9505eb668b7de603a58f4aa0d5dd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8dbb9505eb668b7de603a58f4aa0d5dd">&#9670;&#160;</a></span>sort_and_deduplicate_frontier()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sort_and_deduplicate_frontier </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>states</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; uint64_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>words</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sort and deduplicate the frontier set <code class="param">states</code>, through the reused bitmap <code class="param">words</code> when it is dense. </p>
+
+<p class="definition">Definition at line <a class="el" href="unite-target-sets_8hh_source.html#l00036">36</a> of file <a class="el" href="unite-target-sets_8hh_source.html">unite-target-sets.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="unite-target-sets_8hh_source.html#l00036">sort_and_deduplicate_frontier()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="unite-target-sets_8hh_source.html#l00026">insert_frontier_target()</a>, <a class="el" href="unite-target-sets_8hh_source.html#l00036">sort_and_deduplicate_frontier()</a>, and <a class="el" href="unite-target-sets_8hh_source.html#l00066">unite_target_sets()</a>.</p>
 
 </div>
 </div>
@@ -617,11 +697,65 @@ template&lt;class Posts, class TargetsOf&gt; </div>
 <p>The union of the target sets <code class="param">targets_of</code> gives for the elements of <code class="param">posts</code>. </p>
 <p>One set is copied and two are merged. More are marked in a bitmap over the words spanning the targets when there are no more words than targets, which costs the targets and the words instead of a sort; otherwise they are sorted once. <code class="param">words</code> and <code class="param">buffer</code> are reused scratch. </p>
 
-<p class="definition">Definition at line <a class="el" href="unite-target-sets_8hh_source.html#l00028">28</a> of file <a class="el" href="unite-target-sets_8hh_source.html">unite-target-sets.hh</a>.</p>
+<p class="definition">Definition at line <a class="el" href="unite-target-sets_8hh_source.html#l00066">66</a> of file <a class="el" href="unite-target-sets_8hh_source.html">unite-target-sets.hh</a>.</p>
+
+<p class="reference">References <a class="el" href="unite-target-sets_8hh_source.html#l00036">sort_and_deduplicate_frontier()</a>.</p>
 
 </div>
 </div>
 <a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="ad2fdc9a752fce299e99d3dd692f133ed" name="ad2fdc9a752fce299e99d3dd692f133ed"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad2fdc9a752fce299e99d3dd692f133ed">&#9670;&#160;</a></span>MAX_FRONTIER_BITMAP_WORDS</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">size_t MAX_FRONTIER_BITMAP_WORDS {1'024}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Bound of the frontier bitmap (8 KiB). </p>
+
+<p class="definition">Definition at line <a class="el" href="unite-target-sets_8hh_source.html#l00023">23</a> of file <a class="el" href="unite-target-sets_8hh_source.html">unite-target-sets.hh</a>.</p>
+
+</div>
+</div>
+<a id="a9efa104bec843eabd78b753810bd0495" name="a9efa104bec843eabd78b753810bd0495"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9efa104bec843eabd78b753810bd0495">&#9670;&#160;</a></span>MIN_GATHERED_FRONTIER_TARGETS</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">size_t MIN_GATHERED_FRONTIER_TARGETS {32}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Frontier sets with fewer states are kept sorted and duplicate-free on insertion. </p>
+
+<p class="definition">Definition at line <a class="el" href="unite-target-sets_8hh_source.html#l00021">21</a> of file <a class="el" href="unite-target-sets_8hh_source.html">unite-target-sets.hh</a>.</p>
+
+</div>
+</div>
 <a id="a0aa11071bb785a36fb8782cf528166cf" name="a0aa11071bb785a36fb8782cf528166cf"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0aa11071bb785a36fb8782cf528166cf">&#9670;&#160;</a></span>NO_COMPONENT</h2>
 

@@ -1,5 +1,10 @@
 var NAVTREEINDEX28 =
 {
+"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html":[14,0,0,0,0,2,0],
+"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a1ed2d4c8076790bce1101e219ed637f5":[12,0,0,0,0,2,0,4],
+"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a1ed2d4c8076790bce1101e219ed637f5":[14,0,0,0,0,2,0,4],
+"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a408b8c1fcf5e57cd5f1417a3745f01e5":[12,0,0,0,0,2,0,1],
+"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a408b8c1fcf5e57cd5f1417a3745f01e5":[14,0,0,0,0,2,0,1],
 "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a66767e1556a70128959227529ef09792":[12,0,0,0,0,2,0,2],
 "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a66767e1556a70128959227529ef09792":[14,0,0,0,0,2,0,2],
 "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a848b70835d2e932b760b753aa6a85eb3":[12,0,0,0,0,2,0,3],
@@ -244,10 +249,5 @@ var NAVTREEINDEX28 =
 "structmata_1_1nft_1_1internal_1_1PostQuery.html#ac5f8d452e9b0935625720ef4e47fb7ba":[14,0,0,5,1,2,2],
 "structmata_1_1nft_1_1internal_1_1PostQuery.html#ac7216fa189ae5d2baffde41f39235357":[12,0,0,5,4,2,5],
 "structmata_1_1nft_1_1internal_1_1PostQuery.html#ac7216fa189ae5d2baffde41f39235357":[14,0,0,5,1,2,5],
-"structmata_1_1nft_1_1internal_1_1PostQuery.html#ae05720587e57df1a84030b5200a61fc9":[12,0,0,5,4,2,6],
-"structmata_1_1nft_1_1internal_1_1PostQuery.html#ae05720587e57df1a84030b5200a61fc9":[14,0,0,5,1,2,6],
-"structmata_1_1nft_1_1internal_1_1PostStop.html":[12,0,0,5,4,1],
-"structmata_1_1nft_1_1internal_1_1PostStop.html":[14,0,0,5,1,1],
-"structmata_1_1nft_1_1internal_1_1PostStop.html#a773a198779654a1bb1261b2b17d432c4":[12,0,0,5,4,1,2],
-"structmata_1_1nft_1_1internal_1_1PostStop.html#a773a198779654a1bb1261b2b17d432c4":[14,0,0,5,1,1,2]
+"structmata_1_1nft_1_1internal_1_1PostQuery.html#ae05720587e57df1a84030b5200a61fc9":[12,0,0,5,4,2,6]
 };
