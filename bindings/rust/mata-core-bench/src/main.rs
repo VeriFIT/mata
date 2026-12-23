@@ -490,17 +490,28 @@ fn call_rust<K: Kind>(spec: &Spec<K::Cpp, K>, work: &mut [K]) -> RustOut {
 		.unwrap_or_else(|payload| forward_or_skip(payload))
 }
 
-/// Runs the operation once, turning the glue's skip sentinel into a `Skipped` signal.
+/// Runs the operation once, turning the glue's skip sentinel into an error for the caller.
+///
+/// # Errors
+/// The sentinel, when the input does not apply to the operation.
 fn run_one_checked<K: Kind + Clone>(
 	spec: &Spec<K::Cpp, K>,
 	inputs: &Inputs<K>,
 	variant: Variant,
 	keep: bool,
-) -> (f64, Option<Canon>) {
+) -> Result<(f64, Option<Canon>), &'static str> {
 	std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-		run_once(spec, inputs, variant, keep)
+		Ok(run_once(spec, inputs, variant, keep))
 	}))
-	.unwrap_or_else(|payload| forward_or_skip(payload))
+	.unwrap_or_else(|payload| {
+		if payload
+			.downcast_ref::<&str>()
+			.is_some_and(|m| *m == "SKIPPED_INPUT")
+		{
+			return Err("SKIPPED_INPUT");
+		}
+		forward_or_skip(payload)
+	})
 }
 
 fn median(times: &mut [f64]) -> f64 {
@@ -654,7 +665,13 @@ fn run<K: Kind + Clone>(spec: &Spec<K::Cpp, K>, group_path: &Path, options: &Run
 	let mut results: Vec<Option<Canon>> = vec![None, None];
 	for i in 0..2 {
 		let index = (i + offset) % 2;
-		let (elapsed, canon) = run_one_checked(spec, &inputs, variants[index], true);
+		let (elapsed, canon) = match run_one_checked(spec, &inputs, variants[index], true) {
+			Ok(outcome) => outcome,
+			Err(reason) => {
+				report["skip"] = json!(reason);
+				return report;
+			}
+		};
 		times[index].push(elapsed);
 		results[index] = canon;
 	}
