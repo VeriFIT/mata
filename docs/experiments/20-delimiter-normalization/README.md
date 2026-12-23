@@ -28,6 +28,11 @@ candidate, cheaper shifting, or duplicate suppression improve the solver further
   two-target swap, and construct interval posts with ordered `append()` rather than the generic builder.
 - [`counter-boolvector.patch`](counter-boolvector.patch): replace three `std::vector<char>` membership arrays in
   delimiter-chain counting with `BoolVector`.
+- [`pre-reduction-gate.patch`](pre-reduction-gate.patch): use the pre-reduction chain-count winner immediately only
+  when it is at least twice as good as the next candidate; otherwise retain the full comparison.
+- [`no-adjacent-fast-path.patch`](no-adjacent-fast-path.patch): skip shifting when no adjacent delimiters exist.
+- [`noodler-smallest.patch`](noodler-smallest.patch) and [`noodler-largest.patch`](noodler-largest.patch): use the
+  existing lazy enumerator's smallest-first or largest-first noodle order in Noodler.
 
 Bidirectional reduction was also evaluated by changing the Noodler parameter from `forward` to `bidirectional`
 without changing Mata. It lost all four kaluza instances gained by #1294, so no Mata patch was kept for it.
@@ -70,6 +75,14 @@ uses the best of three runs per instance and PAR-2 for unfinished instances. The
 | Shifting specializations     | Exact output; end-to-end effect neutral or slower                                            | Not advanced: isolated gains did not survive normalization |
 | `BoolVector` counter storage | Normalization 4.288 → 4.136 s; counter is only 1.79% of normalization                        | Not advanced: too small to justify a solver run            |
 | Bidirectional reduction      | About 10% fewer kaluza noodles                                                               | 85 → 81 solved; PAR-2 3988 → 4476 s; geomean 1.049         |
+| Pre-reduction selection gate | Pre-counts choose the same winner on all 22 dumps; normalization 3.810 → 3.428 s             | 85 → 85; PAR-2 3928.1 → 3927.0 s; geomean 1.001            |
+| No-adjacency fast path       | Canonical noodles preserved; normalization 4.278 → 4.241 s                                   | Not advanced: 0.85% is below the useful effect threshold   |
+| Smallest noodle first        | No answer disagreements                                                                      | 85 → 81 solved; PAR-2 3956.1 → 4471.5 s; geomean 1.058     |
+| Largest noodle first         | No answer disagreements                                                                      | 85 → 68 solved; PAR-2 3948.4 → 6123.7 s; geomean 1.386     |
+
+Directly selecting the pre-reduction winner without a margin is not safe: one explicit/interval twin case produced 60
+versus 43 noodles. The archived gate therefore retains the full comparison for margins below 2×. Largest-first helped
+pyex and str_small_rw but was catastrophic on kaluza; there is no general-purpose order change here.
 
 A separate unconditional noodle-key deduplication emitted identical noodles on all measured larger products. It
 added hashing overhead and was rejected; duplicates observed on three small products did not justify the cost.

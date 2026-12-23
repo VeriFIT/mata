@@ -1,0 +1,93 @@
+diff --git a/src/applications/strings/noodlification-intv.cc b/src/applications/strings/noodlification-intv.cc
+index 87b57ca855..8cd74a8d48 100644
+--- a/src/applications/strings/noodlification-intv.cc
++++ b/src/applications/strings/noodlification-intv.cc
+@@ -909,19 +909,41 @@ std::optional<NfaIntv> order_delimiters(NfaIntv&& sides, const ParameterMap& par
+ 	if (sides.initial.empty()) { return std::nullopt; }
+ 	// Ordering keeps a word of every class of words that differ in the order of adjacent delimiters, so no order
+ 	//  empties a nonempty product.
+-	NfaIntv lhs_first{*finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON, EPSILON - 1}), params)};
++	NfaIntv lhs_first{nfaintv::order_adjacent_markers(sides, {EPSILON, EPSILON - 1})};
+ 	if (!internal::has_adjacent_delimiters(sides.num_of_states(), [&](const State state, const auto& visit) {
+ 			for_each_transition(sides, state, visit);
+ 		})) {
++		reduce_as_params_say(lhs_first, params);
+ 		return lhs_first;
+ 	}
+-	NfaIntv rhs_first{*finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON - 1, EPSILON}), params)};
+-	reduce_as_params_say(sides, params);
++	NfaIntv rhs_first{nfaintv::order_adjacent_markers(sides, {EPSILON - 1, EPSILON})};
++	// As in noodlification.cc: a clear pre-reduction margin selects immediately; near ties compare reduced products.
+ 	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
+ 	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
+ 	const double unordered_chains{count_delimiter_chains(sides)};
+-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(sides); }
+-	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
++	const double best_pre{std::min({lhs_first_chains, rhs_first_chains, unordered_chains})};
++	const double second_pre{std::min(
++		std::max(lhs_first_chains, rhs_first_chains),
++		std::min(std::max(lhs_first_chains, unordered_chains), std::max(rhs_first_chains, unordered_chains))
++	)};
++	if (2 * best_pre <= second_pre) {
++		NfaIntv* selected{&lhs_first};
++		if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) {
++			selected = &sides;
++		} else if (rhs_first_chains < lhs_first_chains) {
++			selected = &rhs_first;
++		}
++		reduce_as_params_say(*selected, params);
++		return std::move(*selected);
++	}
++	// Near ties need the exact post-reduction counts, as in noodlification.cc.
++	reduce_as_params_say(lhs_first, params);
++	reduce_as_params_say(rhs_first, params);
++	reduce_as_params_say(sides, params);
++	const double lhs_after{count_delimiter_chains(lhs_first)};
++	const double rhs_after{count_delimiter_chains(rhs_first)};
++	if (count_delimiter_chains(sides) < std::min(lhs_after, rhs_after)) { return std::move(sides); }
++	if (rhs_after < lhs_after) { return rhs_first; }
+ 	return lhs_first;
+ }
+ 
+diff --git a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+index 4ec6794d37..e437eeb404 100644
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -879,13 +879,33 @@ Nfa order_delimiters(Nfa&& product, const mata::nfa::ParameterMap& params) {
+ 		return lhs_first;
+ 	}
+ 	Nfa rhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON - 1, mata::nfa::EPSILON})};
+-	reduce_as_params_say(rhs_first, params);
+-	reduce_as_params_say(product, params);
++	// A clear pre-reduction margin selects immediately; otherwise all three products are reduced and compared.
+ 	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
+ 	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
+ 	const double unordered_chains{count_delimiter_chains(product)};
+-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(product); }
+-	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
++	const double best_pre{std::min({lhs_first_chains, rhs_first_chains, unordered_chains})};
++	const double second_pre{std::min(
++		std::max(lhs_first_chains, rhs_first_chains),
++		std::min(std::max(lhs_first_chains, unordered_chains), std::max(rhs_first_chains, unordered_chains))
++	)};
++	if (2 * best_pre <= second_pre) {
++		Nfa* selected{&lhs_first};
++		if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) {
++			selected = &product;
++		} else if (rhs_first_chains < lhs_first_chains) {
++			selected = &rhs_first;
++		}
++		reduce_as_params_say(*selected, params);
++		return std::move(*selected);
++	}
++	// Near ties need the exact post-reduction counts.
++	reduce_as_params_say(lhs_first, params);
++	reduce_as_params_say(rhs_first, params);
++	reduce_as_params_say(product, params);
++	const double lhs_after{count_delimiter_chains(lhs_first)};
++	const double rhs_after{count_delimiter_chains(rhs_first)};
++	if (count_delimiter_chains(product) < std::min(lhs_after, rhs_after)) { return std::move(product); }
++	if (rhs_after < lhs_after) { return rhs_first; }
+ 	return lhs_first;
+ }
+ 
