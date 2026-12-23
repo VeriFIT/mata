@@ -1,0 +1,48 @@
+diff --git a/src/applications/strings/noodlification-intv.cc b/src/applications/strings/noodlification-intv.cc
+index 87b57ca855..461f6d2718 100644
+--- a/src/applications/strings/noodlification-intv.cc
++++ b/src/applications/strings/noodlification-intv.cc
+@@ -907,14 +907,15 @@ std::optional<NfaIntv> order_delimiters(NfaIntv&& sides, const ParameterMap& par
+ std::optional<NfaIntv> order_delimiters(NfaIntv&& sides, const ParameterMap& params) {
+ 	sides.trim();
+ 	if (sides.initial.empty()) { return std::nullopt; }
++	if (!internal::has_adjacent_delimiters(sides.num_of_states(), [&](const State state, const auto& visit) {
++			for_each_transition(sides, state, visit);
++		})) {
++		// As in noodlification.cc: without adjacent delimiters, shifting is unnecessary.
++		return finish_product(std::move(sides), params);
++	}
+ 	// Ordering keeps a word of every class of words that differ in the order of adjacent delimiters, so no order
+ 	//  empties a nonempty product.
+ 	NfaIntv lhs_first{*finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON, EPSILON - 1}), params)};
+-	if (!internal::has_adjacent_delimiters(sides.num_of_states(), [&](const State state, const auto& visit) {
+-			for_each_transition(sides, state, visit);
+-		})) {
+-		return lhs_first;
+-	}
+ 	NfaIntv rhs_first{*finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON - 1, EPSILON}), params)};
+ 	reduce_as_params_say(sides, params);
+ 	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
+diff --git a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+index 4ec6794d37..22c0004bc3 100644
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -871,13 +871,15 @@ double count_delimiter_chains(const Nfa& aut) {
+  *  of each are chained and counted. Ties keep the left side's delimiter first, then the right side's.
+  */
+ Nfa order_delimiters(Nfa&& product, const mata::nfa::ParameterMap& params) {
+-	Nfa lhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON, mata::nfa::EPSILON - 1})};
+-	reduce_as_params_say(lhs_first, params);
+ 	if (!internal::has_adjacent_delimiters(product.num_of_states(), [&](const State state, const auto& visit) {
+ 			for_each_transition(product, state, visit);
+ 		})) {
+-		return lhs_first;
++		// Without adjacent delimiters, ordering is the identity: avoid the copy and trim of the shifting pass.
++		reduce_as_params_say(product, params);
++		return std::move(product);
+ 	}
++	Nfa lhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON, mata::nfa::EPSILON - 1})};
++	reduce_as_params_say(lhs_first, params);
+ 	Nfa rhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON - 1, mata::nfa::EPSILON})};
+ 	reduce_as_params_say(rhs_first, params);
+ 	reduce_as_params_say(product, params);
