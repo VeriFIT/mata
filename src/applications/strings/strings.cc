@@ -315,16 +315,14 @@ std::set<std::pair<int, int>> mata::applications::strings::get_word_lengths(cons
 	if (one_letter.num_of_states() == 0) { return {}; }
 
 	std::set<std::pair<int, int>> ret;
-	std::vector<int> handles(one_letter.num_of_states(), 0); // initialized to 0
+	std::vector<int> handles(one_letter.num_of_states(), -1);
 	MATA_ASSERT(one_letter.initial.size() == 1);
 	std::optional<nfa::State> curr_state = *one_letter.initial.begin();
-	std::set<nfa::State> visited;
 	int cnt = 0; // handle counter
 	int loop_size = 0; // loop size
 	int loop_start = -1; // cnt where the loop starts
 
 	while (curr_state.has_value()) {
-		visited.insert(curr_state.value());
 		handles[curr_state.value()] = cnt++;
 		const nfa::StatePost post = one_letter.delta[curr_state.value()];
 
@@ -332,7 +330,7 @@ std::set<std::pair<int, int>> mata::applications::strings::get_word_lengths(cons
 		MATA_ASSERT(post.size() <= 1);
 		for (const SymbolPost& move : post) {
 			MATA_ASSERT(move.targets.size() == 1);
-			if (nfa::State target = *move.targets.begin(); !visited.contains(target)) {
+			if (nfa::State target = *move.targets.begin(); handles[target] < 0) {
 				curr_state = target;
 			} else {
 				curr_state.reset();
