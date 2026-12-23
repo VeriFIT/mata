@@ -14,6 +14,7 @@
 #include "mata/nftintv/operations.hh"
 #include "mata/utils/assert.hh"
 
+#include "delimiter-chains.hh"
 #include "merge-noodles.hh"
 #include "reachability.hh"
 #include "segment-trim.hh"
@@ -880,6 +881,55 @@ std::optional<NfaIntv> finish_product(NfaIntv&& product, const ParameterMap& par
 	return std::move(product);
 }
 
+/// Calls `visit(delimiter, target)` for every transition of @p state of @p aut, as in noodlification.cc: delimiter 0
+///  for EPSILON, 1 for EPSILON - 1, @c std::nullopt for a letter.
+void for_each_transition(const NfaIntv& aut, const State state, const auto& visit) {
+	static const std::set<Symbol> delimiters{EPSILON - 1, EPSILON};
+	for (const IntervalPost::Entry& entry : aut.delta[state]) {
+		split_by_epsilons(
+			entry.interval(), delimiters,
+			[&](Interval) {
+				for (const State target : entry.targets) { visit(std::nullopt, target); }
+			},
+			[&](const Symbol delimiter) {
+				const unsigned index{delimiter == EPSILON ? 0U : 1U};
+				for (const State target : entry.targets) { visit(index, target); }
+			}
+		);
+	}
+}
+
+double count_delimiter_chains(const NfaIntv& aut) {
+	return internal::count_delimiter_chains(
+		aut.num_of_states(), aut.initial, [&](const State state) { return aut.final.contains(state); },
+		[&](const State state, const auto& visit) { for_each_transition(aut, state, visit); }
+	);
+}
+
+/// As @c order_delimiters() of noodlification.cc: @p sides trimmed and reduced as @p params say, with the order of
+///  adjacent delimiters that leaves the fewest noodles; std::nullopt if empty.
+std::optional<NfaIntv> order_delimiters(NfaIntv&& sides, const ParameterMap& params) {
+	sides.trim();
+	if (sides.initial.empty()) { return std::nullopt; }
+	std::optional<NfaIntv> lhs_first{
+		finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON, EPSILON - 1}), params)
+	};
+	// Without adjacent delimiters no order refuses a word, so lhs_first is nonempty.
+	if (!internal::has_adjacent_delimiters(sides.num_of_states(), [&](const State state, const auto& visit) {
+			for_each_transition(sides, state, visit);
+		})) {
+		return lhs_first;
+	}
+	std::optional<NfaIntv> rhs_first{
+		finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON - 1, EPSILON}), params)
+	};
+	reduce_as_params_say(sides, params);
+	return internal::fewest_delimiter_chains(
+		std::move(lhs_first), std::move(rhs_first), std::move(sides),
+		[](const NfaIntv& aut) { return count_delimiter_chains(aut); }
+	);
+}
+
 // The delimiters of transducer noodlification, as in noodlification.cc: EPSILON is the padding of transducers and
 //  EPSILON - 1 their DONT_CARE.
 constexpr Symbol INPUT_DELIMITER{EPSILON - 2};
@@ -1386,8 +1436,10 @@ std::vector<NoodleWithEpsilonsCounter> noodlify_for_equation(
 		concatenate_with(lhs_automata, EPSILON), concatenate_with(rhs_automata, EPSILON - 1), EPSILON - 1
 	)};
 	const auto enabled{[&](const std::string& key) { return utils::haskey(params, key) && params.at(key) == "true"; }};
-	if (enabled("order_delimiters")) { sides = nfaintv::order_adjacent_markers(sides, {EPSILON, EPSILON - 1}); }
-	std::optional<NfaIntv> product{finish_product(std::move(sides), params)};
+	std::optional<NfaIntv> product{
+		enabled("order_delimiters") ? order_delimiters(std::move(sides), params)
+									: finish_product(std::move(sides), params)
+	};
 	if (!product) { return {}; }
 	NoodleEnumerator enumerator{*product, {EPSILON, EPSILON - 1}, include_empty, NoodleEnumerator::Mode::MultEps};
 	std::vector<NoodleWithEpsilonsCounter> noodles{};

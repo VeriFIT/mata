@@ -22,6 +22,7 @@
 #include "mata/utils/assert.hh"
 #include "mata/utils/utils.hh"
 
+#include "delimiter-chains.hh"
 #include "merge-noodles.hh"
 #include "reachability.hh"
 #include "segment-trim.hh"
@@ -860,6 +861,56 @@ std::vector<seg_nfa::Noodle> seg_nfa::noodlify_for_equation(
 }
 
 namespace {
+/// Calls `visit(delimiter, target)` for every transition of @p state of @p aut: delimiter 0 for EPSILON, 1 for
+///  EPSILON - 1, @c std::nullopt for a letter.
+void for_each_transition(const Nfa& aut, const State state, const auto& visit) {
+	for (const SymbolPost& symbol_post : aut.delta[state]) {
+		std::optional<unsigned> delimiter{};
+		if (symbol_post.symbol == mata::nfa::EPSILON) {
+			delimiter = 0;
+		} else if (symbol_post.symbol == mata::nfa::EPSILON - 1) {
+			delimiter = 1;
+		}
+		for (const State target : symbol_post.targets) { visit(delimiter, target); }
+	}
+}
+
+double count_delimiter_chains(const Nfa& aut) {
+	return internal::count_delimiter_chains(
+		aut.num_of_states(), aut.initial, [&](const State state) { return aut.final.contains(state); },
+		[&](const State state, const auto& visit) { for_each_transition(aut, state, visit); }
+	);
+}
+
+/**
+ * The trimmed nonempty @p product reduced as @p params say, with the delimiters adjacent in a word in the order that
+ *  leaves the fewest noodles: the left side's delimiter first, the right side's first, or both orders kept. Which one
+ *  leaves the fewest depends on the equation, and the noodles can differ by orders of magnitude, so the delimiter
+ *  transitions of each are chained and counted. Ties keep the left side's delimiter first, then the right side's.
+ *  An order that empties the product (internal::fewest_delimiter_chains()) is never kept.
+ */
+Nfa order_delimiters(Nfa&& product, const mata::nfa::ParameterMap& params) {
+	const auto ordered{[&](const std::vector<mata::Symbol>& markers) -> std::optional<Nfa> {
+		Nfa result{order_adjacent_markers(product, markers)};
+		if (result.is_lang_empty()) { return std::nullopt; }
+		reduce_as_params_say(result, params);
+		return result;
+	}};
+	std::optional<Nfa> lhs_first{ordered({mata::nfa::EPSILON, mata::nfa::EPSILON - 1})};
+	// Without adjacent delimiters no order refuses a word, so lhs_first is nonempty.
+	if (!internal::has_adjacent_delimiters(product.num_of_states(), [&](const State state, const auto& visit) {
+			for_each_transition(product, state, visit);
+		})) {
+		return std::move(*lhs_first);
+	}
+	std::optional<Nfa> rhs_first{ordered({mata::nfa::EPSILON - 1, mata::nfa::EPSILON})};
+	reduce_as_params_say(product, params);
+	return internal::fewest_delimiter_chains(
+		std::move(lhs_first), std::move(rhs_first), std::move(product),
+		[](const Nfa& aut) { return count_delimiter_chains(aut); }
+	);
+}
+
 /// The product of both sides of an equation whose noodles noodlify_for_equation() computes; std::nullopt if empty.
 std::optional<Nfa> equation_product(
 	const std::vector<std::shared_ptr<Nfa>>& lhs_automata,
@@ -881,10 +932,7 @@ std::optional<Nfa> equation_product(
 
 	// After `trim()` every state lies on an accepting path, so the language is empty iff nothing is left.
 	if (product_pres_eps_trans.initial.empty()) { return std::nullopt; }
-	if (is_enabled(params, "order_delimiters")) {
-		product_pres_eps_trans =
-			order_adjacent_markers(product_pres_eps_trans, {mata::nfa::EPSILON, mata::nfa::EPSILON - 1});
-	}
+	if (is_enabled(params, "order_delimiters")) { return order_delimiters(std::move(product_pres_eps_trans), params); }
 	reduce_as_params_say(product_pres_eps_trans, params);
 	return product_pres_eps_trans;
 }

@@ -813,22 +813,37 @@ TEST_CASE("mata::nfa::SegNfa::noodlify_for_equation() keeps the solutions with o
 		}
 		return seg_nfa::noodlify_for_equation(lhs_automata, rhs_automata, false, params);
 	}};
-	// Ordering the delimiters leaves fewer noodles on the first equation, more on the second, the solutions on both.
+	// Ordering the delimiters leaves fewer noodles on the first equation and keeps both orders on the second, where
+	//  either order alone would leave more noodles; the solutions stay, whichever side is the left one.
 	const std::vector<std::string> lhs{"(a|b)*", "(a|b)*"};
 	const std::vector<std::vector<std::string>> rhs_of_equations{{"(a|b)*", "a(a|b)*"}, {"(a|b)*", "(a|b)*", "(a|b)*"}};
+	const auto ordered{[&](const std::vector<std::string>& left, const std::vector<std::string>& right) {
+		return noodlify(left, right, {{"reduce", "forward"}, {"order_delimiters", "true"}}).size();
+	}};
 	for (const std::vector<std::string>& rhs : rhs_of_equations) {
-		const auto plain{noodlify(lhs, rhs, {{"reduce", "forward"}})};
-		for (const auto& [order, merge] :
-			 std::vector<std::pair<std::string, std::string>>{{"true", "false"}, {"false", "true"}, {"true", "true"}}) {
-			INFO(rhs.size() << " right side variables, order_delimiters " << order << ", merge_noodles " << merge);
-			const auto changed{
-				noodlify(lhs, rhs, {{"reduce", "forward"}, {"order_delimiters", order}, {"merge_noodles", merge}})
-			};
-			CHECK(solutions(changed, lhs.size(), rhs.size()) == solutions(plain, lhs.size(), rhs.size()));
+		for (const auto& [left, right] : {std::pair{lhs, rhs}, std::pair{rhs, lhs}}) {
+			const auto plain{noodlify(left, right, {{"reduce", "forward"}})};
+			for (const auto& [order, merge] : std::vector<std::pair<std::string, std::string>>{
+					 {"true", "false"}, {"false", "true"}, {"true", "true"}
+				 }) {
+				INFO(
+					left.size() << " = " << right.size() << " variables, order_delimiters " << order
+								<< ", merge_noodles " << merge
+				);
+				const auto changed{noodlify(
+					left, right, {{"reduce", "forward"}, {"order_delimiters", order}, {"merge_noodles", merge}}
+				)};
+				CHECK(solutions(changed, left.size(), right.size()) == solutions(plain, left.size(), right.size()));
+			}
+			CHECK(ordered(left, right) <= plain.size());
 		}
 	}
 	CHECK(noodlify(lhs, rhs_of_equations.front(), {{"reduce", "forward"}}).size() == 3);
-	CHECK(noodlify(lhs, rhs_of_equations.front(), {{"reduce", "forward"}, {"order_delimiters", "true"}}).size() == 2);
+	// The order kept does not depend on which side is the left one.
+	CHECK(ordered(lhs, rhs_of_equations.front()) == 2);
+	CHECK(ordered(rhs_of_equations.front(), lhs) == 2);
+	CHECK(ordered(lhs, rhs_of_equations.back()) == 3);
+	CHECK(ordered(rhs_of_equations.back(), lhs) == 3);
 }
 
 TEST_CASE("mata::nfa::seg_nfa::merge_noodles() drops a noodle subsumed in the segment in which two noodles differ") {
