@@ -64,6 +64,8 @@ impl StateSetTable {
 	}
 
 	/// Hash of `states`. It also prefetches its slot.
+	// The prefetching body that uses `self` exists only on x86_64; keep the lint there.
+	#[cfg_attr(not(target_arch = "x86_64"), allow(clippy::unused_self))]
 	#[inline]
 	pub(super) fn key_of(&self, states: &[Chunk]) -> u32 {
 		// Hash the states, in two independent chains of multiplications for speed.
