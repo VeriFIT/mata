@@ -50,5 +50,5 @@ int main(int, char** argv) {
 			}
 		}
 	}
-	std::printf("%zu\t%zu\t%.4f\t%.4f\n", n, diff, base, cand);
+	std::printf("%zu\t%zu\t%.4f\t%.4f\n", n, diff, base / 2, cand / 2);
 }

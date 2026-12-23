@@ -51,7 +51,7 @@ def job(name):
                 rows.append(
                     (
                         name,
-                        os.path.basename(b),
+                        b,
                         rep,
                         res or "ERR",
                         round(time.monotonic() - start, 3),

@@ -4,6 +4,7 @@ Usage: dump.py <instance-list> <timeout> ; $SMT_BENCH is the smt-bench checkout,
 import concurrent.futures
 import os
 import resource
+import shutil
 import subprocess
 import sys
 import time
@@ -20,7 +21,9 @@ def limit():
 def run(item):
     index, name = item
     d = os.path.join(OUT, f"i{index}")
-    os.makedirs(d, exist_ok=True)
+    if os.path.isdir(d):
+        shutil.rmtree(d)
+    os.makedirs(d)
     env = dict(os.environ, MATA_DUMP_PROJ=d, MATA_DUMP_NOODLIFY=d, MATA_DUMP_APPLY=d)
     start = time.monotonic()
     try:

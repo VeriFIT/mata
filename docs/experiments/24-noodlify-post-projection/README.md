@@ -54,13 +54,13 @@ wall time, and one repeated projection is reused inside a transducer product onl
 
 ## Stage costs
 
-[`replay.cc`](replay.cc) times each stage per dumped transducer. Across 150,570 projections:
+[`replay.cc`](tools/replay.cc) times each stage per dumped transducer. Across 150,570 projections:
 
-| Stage                   | Total   | Share |
-| ----------------------- | ------- | ----- |
-| `project_to()`          | 9.7 s   | 4 %   |
-| `remove_epsilon()`      | 18.5 s  | 8 %   |
-| `reduce()` (simulation) | 150.2 s | 88 %  |
+| Stage                   | Total   | Share  |
+| ----------------------- | ------- | ------ |
+| `project_to()`          | 9.7 s   | 5.4 %  |
+| `remove_epsilon()`      | 18.5 s  | 10.4 % |
+| `reduce()` (simulation) | 150.2 s | 84.2 % |
 
 71 % of the simulation time goes to calls that shrink the automaton by less than 1 %.
 [`reduce-bisimulation.cc`](tools/reduce-bisimulation.cc) compares the simulation quotient with an identical-successor
@@ -70,20 +70,20 @@ That candidate is not part of this record; it is [PR #1306][pr1306].
 [`reduce-per-instance.tsv`](tools/reduce-per-instance.tsv) aggregates its per-call rows (call counts, simulation and
 bisimulation times, states and transitions) per instance. [`ab1.csv`](tools/ab1.csv) and [`ab2.csv`](tools/ab2.csv)
 are its solver A/B runs, analyzed by
-[`analyze.py`](analyze.py) (`analyze.py <csv> <timeout>`).
+[`analyze.py`](tools/analyze.py) (`analyze.py <csv> <timeout>`).
 
-## Rejected candidates
+## Candidate results
 
 ### Fusing EPSILON removal into the projection
 
-Not applicable to these inputs: **none** of the 150,570 explicit projections contains an EPSILON transition, so
-`remove_epsilon()` always copies its input here (its `p` and `e` columns of `replay.cc` are equal on every row).
-There is no closure to fuse.
+The corpus does not rule this out: **65,316 of the 150,570 explicit projections (43.4 %) contain an EPSILON
+transition**. Counting those transitions, rather than comparing only the state counts before and after removal, shows
+that fusion remains unevaluated; equal state counts alone could hide removed edges.
 
 The cheaper variant, the in-place rvalue `Nfa::remove_epsilon()` member instead of the copying free function, is in
-[`epsilon-inplace.cc`](epsilon-inplace.cc): 150,570 calls, FNV-1a fingerprints of the results identical (including
-initial/final domains), and no faster — base 114.9 s, candidate 120.3 s (ratio 1.047) for
-`remove_epsilon(project_to(...))` on both levels.
+[`epsilon-inplace.cc`](tools/epsilon-inplace.cc): 150,570 calls, FNV-1a fingerprints of the results identical
+(including initial/final domains), and no faster — base 57.45 s, candidate 60.15 s (ratio 1.047), averaged over two
+rounds, for `remove_epsilon(project_to(...))` on both levels. This variant is rejected.
 
 ### Emptiness-only `Nft::apply(Nfa)`
 
@@ -94,7 +94,7 @@ to be exact about a case that never occurs here, and it could skip only 3 % of t
 
 ### Hash-first interval projection cache
 
-[`interval-cache-stages.cc`](interval-cache-stages.cc) instruments `projection()` of `noodlification-intv.cc` on the
+[`interval-cache-stages.cc`](tools/interval-cache-stages.cc) instruments `projection()` of `noodlification-intv.cc` on the
 same transducers converted with `NftIntv::from_nft`, one `ProjectionCache` per instance, in call order:
 
 | Stage                   | Total   |
@@ -119,8 +119,9 @@ collide on every such key, so it is abandoned rather than archived.
 
 ## Conclusion
 
-The operation to attack after EXP-22 is the simulation quotient, not the projection's construction, its EPSILON
-removal, the image's emptiness or the cache key. [PR #1306][pr1306] does that for the explicit path. The same
-question is open for the interval path's `nfaintv::reduce()`.
+The simulation quotient is the largest measured stage, and [PR #1306][pr1306] addresses it on the explicit path. The
+in-place rvalue EPSILON removal, emptiness-only image operation and hash-first cache key are rejected by these
+measurements. Projection/EPSILON-removal fusion is not: 43.4 % of the projections have an EPSILON transition, so that
+variant needs a separate experiment. The same reduction question is open for the interval path's `nfaintv::reduce()`.
 
 [pr1306]: https://github.com/VeriFIT/mata/pull/1306

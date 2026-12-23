@@ -66,7 +66,7 @@ int main_(char** argv) {
 	std::string file, dir;
 	auto cache{std::make_unique<ProjectionCache>()};
 	while (std::getline(list, file)) {
-		const std::string d{file.substr(0, file.find('/'))};
+		const std::string d{std::filesystem::path{file}.parent_path().string()};
 		if (d != dir) {
 			dir = d;
 			cache = std::make_unique<ProjectionCache>();

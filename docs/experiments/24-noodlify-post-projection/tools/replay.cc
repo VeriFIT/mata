@@ -36,6 +36,16 @@ static unsigned long long fnv(const nfa::Nfa& a) {
 	return h;
 }
 
+static size_t num_epsilon_transitions(const nfa::Nfa& a) {
+	size_t count{};
+	for (nfa::State s{0}; s < a.delta.num_of_states(); ++s) {
+		for (const auto& sp : a.delta[s]) {
+			if (sp.symbol == EPSILON) { count += sp.targets.size(); }
+		}
+	}
+	return count;
+}
+
 template <typename F> static double best_of(F&& f, int r = reps) {
 	double best{1e30};
 	for (int i{0}; i < r; ++i) {
@@ -64,8 +74,8 @@ int main(int, char** argv) {
 				const double te{best_of([&] { e = nfa::remove_epsilon(p); })};
 				const double tr{best_of([&] { r = nfa::reduce(e); })};
 				std::printf(
-					"\t%.3e\t%.3e\t%.3e\t%zu\t%zu\t%zu\t%016llx", tp, te, tr, p.num_of_states(), e.num_of_states(),
-					r.num_of_states(), fnv(p)
+					"\t%.3e\t%.3e\t%.3e\t%zu\t%zu\t%zu\t%016llx\t%zu", tp, te, tr, p.num_of_states(), e.num_of_states(),
+					r.num_of_states(), fnv(p), num_epsilon_transitions(p)
 				);
 			}
 			std::printf("\n");
