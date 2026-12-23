@@ -41,27 +41,18 @@ fn main() {
 	link_mimalloc();
 }
 
-/// Pulls the static malloc overrides even when only libc names are used by the benchmark.
-/// An archive (not the amalgamated object) lets one definition serve the bridge and both engines.
+/// Links the same allocator `mata-sys` linked, after this crate's own `libmata.a`: the glue objects
+/// pulled from it need the malloc overrides, and an archive already processed is not revisited.
+/// Without any (`MATA_USE_MIMALLOC=OFF` or Emscripten), nothing to link.
 fn link_mimalloc() {
-	println!("cargo::rerun-if-env-changed=MIMALLOC_LIB_DIR");
-	let dir = env::var_os("MIMALLOC_LIB_DIR")
-		.map(PathBuf::from)
-		.or_else(|| {
-			let output = std::process::Command::new("pkg-config")
-				.args(["--variable=libdir", "mimalloc"])
-				.output()
-				.ok()
-				.filter(|output| output.status.success())?;
-			Some(PathBuf::from(
-				String::from_utf8_lossy(&output.stdout).trim(),
-			))
-		});
-	let dir = dir
-		.filter(|dir| dir.join("libmimalloc.a").is_file())
-		.expect("libmimalloc.a not found; set MIMALLOC_LIB_DIR to the static library's directory");
-	println!("cargo::rustc-link-search=native={}", dir.display());
-	println!("cargo::rustc-link-lib=static=mimalloc");
+	let (Ok(dir), Ok(kind)) = (
+		env::var("DEP_MATA_MIMALLOC_LIBDIR"),
+		env::var("DEP_MATA_MIMALLOC_KIND"),
+	) else {
+		return;
+	};
+	println!("cargo::rustc-link-search=native={dir}");
+	println!("cargo::rustc-link-lib={kind}=mimalloc");
 	let symbol = if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
 		"_mi_malloc"
 	} else {
