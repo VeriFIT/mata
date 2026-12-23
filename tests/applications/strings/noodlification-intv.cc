@@ -342,6 +342,38 @@ TEST_CASE("seg_nfaintv::noodlify_for_equation() equals seg_nfa with ordered deli
 	CHECK(num_of_noodles > 100);
 }
 
+TEST_CASE("seg_nfaintv::noodlify_for_equation() keeps a nonempty product when an order of delimiters empties it") {
+	// The operands' own EPSILON and EPSILON - 1 transitions read as delimiters. The product of the first equation
+	//  accepts only EPSILON EPSILON-1, which the right side's delimiter first refuses; that of the second only
+	//  EPSILON-1 EPSILON, which the left side's first refuses; that of the third only words both orders refuse.
+	const auto empty_word{std::make_shared<NfaIntv>(1)};
+	empty_word->initial.insert(0);
+	empty_word->final.insert(0);
+	const auto one_symbol{[](const Symbol symbol) {
+		const auto aut{std::make_shared<NfaIntv>(2)};
+		aut->initial.insert(0);
+		aut->final.insert(1);
+		aut->delta.add(0, Interval{symbol}, 1);
+		return aut;
+	}};
+	const auto epsilon{one_symbol(EPSILON)};
+	const auto epsilon_minus_one{one_symbol(EPSILON - 1)};
+	using Side = std::vector<std::shared_ptr<NfaIntv>>;
+	const std::vector<std::pair<Side, Side>> equations{
+		{{empty_word}, {epsilon, empty_word}},
+		{{epsilon_minus_one, empty_word}, {empty_word}},
+		{{epsilon_minus_one, empty_word}, {epsilon, empty_word}},
+	};
+	for (const char* const reduce : {"false", "forward"}) {
+		for (size_t equation{0}; equation < equations.size(); ++equation) {
+			INFO("equation " << equation << ", reduce " << reduce);
+			const auto& [lhs, rhs]{equations[equation]};
+			REQUIRE(check_equation(lhs, rhs, false, {{"reduce", reduce}}) > 0);
+			CHECK(check_equation(lhs, rhs, false, {{"reduce", reduce}, {"order_delimiters", "true"}}) > 0);
+		}
+	}
+}
+
 TEST_CASE("seg_nfaintv::noodlify_for_equation() equals seg_nfa on character classes") {
 	NfaIntv letters{sigma_star({'a', 'z'})};
 	NfaIntv digits{2};

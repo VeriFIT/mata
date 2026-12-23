@@ -907,22 +907,23 @@ double count_delimiter_chains(const NfaIntv& aut) {
 std::optional<NfaIntv> order_delimiters(NfaIntv&& sides, const ParameterMap& params) {
 	sides.trim();
 	if (sides.initial.empty()) { return std::nullopt; }
-	// Ordering keeps a word of every class of words that differ in the order of adjacent delimiters, so no order
-	//  empties a nonempty product.
-	NfaIntv lhs_first{*finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON, EPSILON - 1}), params)};
+	std::optional<NfaIntv> lhs_first{
+		finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON, EPSILON - 1}), params)
+	};
+	// Without adjacent delimiters no order refuses a word, so lhs_first is nonempty.
 	if (!internal::has_adjacent_delimiters(sides.num_of_states(), [&](const State state, const auto& visit) {
 			for_each_transition(sides, state, visit);
 		})) {
 		return lhs_first;
 	}
-	NfaIntv rhs_first{*finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON - 1, EPSILON}), params)};
+	std::optional<NfaIntv> rhs_first{
+		finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON - 1, EPSILON}), params)
+	};
 	reduce_as_params_say(sides, params);
-	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
-	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
-	const double unordered_chains{count_delimiter_chains(sides)};
-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(sides); }
-	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
-	return lhs_first;
+	return internal::fewest_delimiter_chains(
+		std::move(lhs_first), std::move(rhs_first), std::move(sides),
+		[](const NfaIntv& aut) { return count_delimiter_chains(aut); }
+	);
 }
 
 // The delimiters of transducer noodlification, as in noodlification.cc: EPSILON is the padding of transducers and

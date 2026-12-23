@@ -865,28 +865,32 @@ double count_delimiter_chains(const Nfa& aut) {
 }
 
 /**
- * The trimmed @p product reduced as @p params say, with the delimiters adjacent in a word in the order that leaves
- *  the fewest noodles: the left side's delimiter first, the right side's first, or both orders kept. Which one leaves
- *  the fewest depends on the equation, and the noodles can differ by orders of magnitude, so the delimiter transitions
- *  of each are chained and counted. Ties keep the left side's delimiter first, then the right side's.
+ * The trimmed nonempty @p product reduced as @p params say, with the delimiters adjacent in a word in the order that
+ *  leaves the fewest noodles: the left side's delimiter first, the right side's first, or both orders kept. Which one
+ *  leaves the fewest depends on the equation, and the noodles can differ by orders of magnitude, so the delimiter
+ *  transitions of each are chained and counted. Ties keep the left side's delimiter first, then the right side's.
+ *  An order that empties the product (internal::fewest_delimiter_chains()) is never kept.
  */
 Nfa order_delimiters(Nfa&& product, const mata::nfa::ParameterMap& params) {
-	Nfa lhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON, mata::nfa::EPSILON - 1})};
-	reduce_as_params_say(lhs_first, params);
+	const auto ordered{[&](const std::vector<mata::Symbol>& markers) -> std::optional<Nfa> {
+		Nfa result{order_adjacent_markers(product, markers)};
+		if (result.is_lang_empty()) { return std::nullopt; }
+		reduce_as_params_say(result, params);
+		return result;
+	}};
+	std::optional<Nfa> lhs_first{ordered({mata::nfa::EPSILON, mata::nfa::EPSILON - 1})};
+	// Without adjacent delimiters no order refuses a word, so lhs_first is nonempty.
 	if (!internal::has_adjacent_delimiters(product.num_of_states(), [&](const State state, const auto& visit) {
 			for_each_transition(product, state, visit);
 		})) {
-		return lhs_first;
+		return std::move(*lhs_first);
 	}
-	Nfa rhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON - 1, mata::nfa::EPSILON})};
-	reduce_as_params_say(rhs_first, params);
+	std::optional<Nfa> rhs_first{ordered({mata::nfa::EPSILON - 1, mata::nfa::EPSILON})};
 	reduce_as_params_say(product, params);
-	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
-	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
-	const double unordered_chains{count_delimiter_chains(product)};
-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(product); }
-	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
-	return lhs_first;
+	return internal::fewest_delimiter_chains(
+		std::move(lhs_first), std::move(rhs_first), std::move(product),
+		[](const Nfa& aut) { return count_delimiter_chains(aut); }
+	);
 }
 
 /// The product of both sides of an equation whose noodles noodlify_for_equation() computes; std::nullopt if empty.

@@ -5,8 +5,10 @@
 #ifndef MATA_APPLICATIONS_STRINGS_DELIMITER_CHAINS_HH_
 #define MATA_APPLICATIONS_STRINGS_DELIMITER_CHAINS_HH_
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "mata/types.hh"
@@ -118,6 +120,31 @@ double count_delimiter_chains(
 		next_entries.clear();
 	}
 	return chains;
+}
+
+/**
+ * @brief Of the products with the left side's delimiter first, the right side's first, and the unordered one, the one
+ *  with the fewest delimiter chains; ties keep @p lhs_first, then @p rhs_first.
+ *
+ * The operands' own EPSILON and EPSILON - 1 transitions read as delimiters, so an order can empty the nonempty
+ *  @p unordered; an empty order, @c std::nullopt, is never kept.
+ * @param count_chains Called as `count_chains(aut)`; the delimiter chains of `aut` (count_delimiter_chains()).
+ */
+template <class Aut, class CountChains>
+Aut fewest_delimiter_chains(
+	std::optional<Aut>&& lhs_first, std::optional<Aut>&& rhs_first, Aut&& unordered, const CountChains& count_chains
+) {
+	// Empty orders rank after every nonempty product, even one whose count overflows to infinity.
+	const auto rank{[&](const std::optional<Aut>& aut) {
+		return aut ? std::pair{false, count_chains(*aut)} : std::pair{true, 0.0};
+	}};
+	const std::pair<bool, double> lhs_first_rank{rank(lhs_first)};
+	const std::pair<bool, double> rhs_first_rank{rank(rhs_first)};
+	if (std::pair{false, count_chains(unordered)} < std::min(lhs_first_rank, rhs_first_rank)) {
+		return std::move(unordered);
+	}
+	if (rhs_first_rank < lhs_first_rank) { return std::move(*rhs_first); }
+	return std::move(*lhs_first);
 }
 
 } // namespace mata::applications::strings::internal
