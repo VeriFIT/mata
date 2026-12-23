@@ -1,0 +1,42 @@
+diff --git a/src/applications/strings/noodlification-intv.cc b/src/applications/strings/noodlification-intv.cc
+index 87b57ca855..6a50dce5aa 100644
+--- a/src/applications/strings/noodlification-intv.cc
++++ b/src/applications/strings/noodlification-intv.cc
+@@ -916,11 +916,13 @@ std::optional<NfaIntv> order_delimiters(NfaIntv&& sides, const ParameterMap& par
+ 		return lhs_first;
+ 	}
+ 	NfaIntv rhs_first{*finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON - 1, EPSILON}), params)};
+-	reduce_as_params_say(sides, params);
+ 	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
+ 	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
+-	const double unordered_chains{count_delimiter_chains(sides)};
+-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(sides); }
++	// As in noodlification.cc: the unordered product needs a check only when the two ordered counts tie.
++	if (lhs_first_chains == rhs_first_chains) {
++		reduce_as_params_say(sides, params);
++		if (count_delimiter_chains(sides) < lhs_first_chains) { return std::move(sides); }
++	}
+ 	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
+ 	return lhs_first;
+ }
+diff --git a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+index 4ec6794d37..7466e860ea 100644
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -880,11 +880,13 @@ Nfa order_delimiters(Nfa&& product, const mata::nfa::ParameterMap& params) {
+ 	}
+ 	Nfa rhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON - 1, mata::nfa::EPSILON})};
+ 	reduce_as_params_say(rhs_first, params);
+-	reduce_as_params_say(product, params);
+ 	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
+ 	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
+-	const double unordered_chains{count_delimiter_chains(product)};
+-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(product); }
++	// Check the unordered product on ties, where the order has no effect; skip its third reduction on clear wins.
++	if (lhs_first_chains == rhs_first_chains) {
++		reduce_as_params_say(product, params);
++		if (count_delimiter_chains(product) < lhs_first_chains) { return std::move(product); }
++	}
+ 	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
+ 	return lhs_first;
+ }
