@@ -115,8 +115,6 @@ Functions</h2></td></tr>
 <tr class="memdesc:a04f62701790bad38cba7ee8da26c7083"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepend to <code class="param">cex</code> the symbols and the smaller states of the search steps that lead from an initial node to <code class="param">node_idx</code>.  <br /></td></tr>
 <tr class="memitem:adf76d992ad5dd012b69bb966332fcdbc" id="r_adf76d992ad5dd012b69bb966332fcdbc"><td class="memItemLeft"><a class="el" href="structmata_1_1nfa_1_1internal_1_1Blocks.html">Blocks</a>&#160;</td><td class="memItemRight"><a class="el" href="#adf76d992ad5dd012b69bb966332fcdbc">bisimulation</a> (const <a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> &amp;aut, size_t max_work=std::numeric_limits&lt; size_t &gt;::max())</td></tr>
 <tr class="memdesc:adf76d992ad5dd012b69bb966332fcdbc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Coarsest forward bisimulation of <code class="param">aut</code>, by refining signatures; each round recomputes only the states whose successors moved.  <br /></td></tr>
-<tr class="memitem:a109d92ef2c6ef0f0489ee297092647ef" id="r_a109d92ef2c6ef0f0489ee297092647ef"><td class="memItemLeft"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a>&#160;</td><td class="memItemRight"><a class="el" href="#a109d92ef2c6ef0f0489ee297092647ef">reduce_bisimulation</a> (<a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> aut)</td></tr>
-<tr class="memdesc:a109d92ef2c6ef0f0489ee297092647ef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Quotient of <code class="param">aut</code> by its coarsest forward bisimulation, after merging the states with identical successors.  <br /></td></tr>
 <tr class="memitem:abda20f0a9265e57fc99eac374ad1daef" id="r_abda20f0a9265e57fc99eac374ad1daef"><td class="memItemLeft"><a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abda20f0a9265e57fc99eac374ad1daef">connect_concatenation</a> (<a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;delta, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;lhs_final, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;rhs_initial, const <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;rhs_final, const <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> offset, const size_t num_of_states)</td></tr>
 <tr class="memdesc:abda20f0a9265e57fc99eac374ad1daef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connect the operands of an in-place concatenation whose rhs delta is already appended at <code class="param">offset</code>.  <br /></td></tr>
 <tr class="memitem:ad168e5f493e883f7822672f4ee83dae7" id="r_ad168e5f493e883f7822672f4ee83dae7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad168e5f493e883f7822672f4ee83dae7">remove_epsilon_preserving_states</a> (<a class="el" href="namespacemata_1_1nfa.html#af2ea6e9474ac52d1ad21eefee7ae295c">Delta</a> &amp;delta, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata_1_1nfa.html#af2ccb30ddd63e3ff5a135eb902f2b934">State</a> &gt; &amp;final, <a class="el" href="namespacemata.html#a50fb6a6d4e205026dc120f9d2feefee4">Symbol</a> epsilon)</td></tr>
@@ -251,26 +249,6 @@ Functions</h2></td></tr>
 
 <p>Compute a product, synchronizing every symbol when <code class="param">first_epsilon</code> is <code>std::nullopt</code>. </p>
 <p>Otherwise, symbols at or above <code class="param">first_epsilon</code> move one side only, as in the public product. </p>
-
-</div>
-</div>
-<a id="a109d92ef2c6ef0f0489ee297092647ef" name="a109d92ef2c6ef0f0489ee297092647ef"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a109d92ef2c6ef0f0489ee297092647ef">&#9670;&#160;</a></span>reduce_bisimulation()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a> reduce_bisimulation </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="classmata_1_1nfa_1_1Nfa.html">Nfa</a></td>          <td class="paramname"><span class="paramname"><em>aut</em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Quotient of <code class="param">aut</code> by its coarsest forward bisimulation, after merging the states with identical successors. </p>
-<p>Bisimilar states are simulation equivalent, so the result has at least the states of <a class="el" href="namespacemata_1_1nfa.html#a9c5f8f2e9759e148b0efffa135e15dae" title="Reduce the size of the automaton.">reduce()</a>, but it keeps every transition to a target simulated by another target of the same symbol post. It costs O(m) per refinement round instead of the O(n m) of the simulation. </p>
 
 </div>
 </div>
