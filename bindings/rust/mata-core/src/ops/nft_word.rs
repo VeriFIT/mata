@@ -737,6 +737,46 @@ pub fn sorted_initial(nft: &Nft) -> Vec<State> {
 	initial
 }
 
+/// Distributes `options` into a per-tape mask and, for `Levels`, owned per-level words replacing `words`.
+/// `None` keeps the caller's words.
+///
+/// # Errors
+/// When the mask length differs or a mapped level is out of range.
+/// The resolved words (owned only for `Levels`) with the per-tape mask.
+pub(crate) type ResolvedPostOptions = (Option<Vec<Vec<Symbol>>>, Vec<bool>);
+
+pub(crate) fn resolve_post_options(
+	num_levels: usize,
+	words: &[Vec<Symbol>],
+	options: PostOptions<'_>,
+) -> Result<ResolvedPostOptions, WordQueryError> {
+	match options {
+		PostOptions::All => Ok((None, vec![true; words.len()])),
+		PostOptions::Selected(mask) => {
+			if mask.len() != words.len() {
+				return Err(WordQueryError(
+					"post: level mask has the wrong length".to_owned(),
+				));
+			}
+			Ok((None, mask.to_vec()))
+		}
+		PostOptions::Levels(level_words) => {
+			let mut per_level = vec![Vec::new(); num_levels];
+			let mut selected = vec![false; num_levels];
+			for &(level, ref word) in level_words {
+				if level as usize >= num_levels {
+					return Err(WordQueryError(
+						"post: word level is out of range".to_owned(),
+					));
+				}
+				per_level[level as usize].clone_from(word);
+				selected[level as usize] = true;
+			}
+			Ok((Some(per_level), selected))
+		}
+	}
+}
+
 /// The multiword post over zero-level states. `options` selects all tapes, a tape mask, or a word-to-level
 /// mapping. The returned states and visited states are sorted and unique, as libmata's `StateSet`.
 ///
@@ -758,33 +798,8 @@ pub fn post_words(
 			"post: source states must be on level 0".to_owned(),
 		));
 	}
-	let owned;
-	let (words, mask) = match options {
-		PostOptions::All => (words, vec![true; words.len()]),
-		PostOptions::Selected(mask) => {
-			if mask.len() != words.len() {
-				return Err(WordQueryError(
-					"post: level mask has the wrong length".to_owned(),
-				));
-			}
-			(words, mask.to_vec())
-		}
-		PostOptions::Levels(level_words) => {
-			let mut per_level = vec![Vec::new(); nft.levels.num_levels];
-			let mut selected = vec![false; nft.levels.num_levels];
-			for &(level, ref word) in level_words {
-				if level as usize >= nft.levels.num_levels {
-					return Err(WordQueryError(
-						"post: word level is out of range".to_owned(),
-					));
-				}
-				per_level[level as usize].clone_from(word);
-				selected[level as usize] = true;
-			}
-			owned = per_level;
-			(&owned[..], selected)
-		}
-	};
+	let (owned, mask) = resolve_post_options(nft.levels.num_levels, words, options)?;
+	let words: &[Vec<Symbol>] = owned.as_deref().unwrap_or(words);
 	let stop = PostStop {
 		at_final: false,
 		match_prefix: false,

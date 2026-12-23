@@ -108,12 +108,6 @@ impl WordSearchTarget for NftIntv {
 	}
 }
 
-fn numbered(aut: &NftIntv) -> (AlphabetPartition, crate::Nft) {
-	let partition = AlphabetPartition::new(&[aut], &[], JumpClasses::Singletons);
-	let nft = partition.to_nft(aut);
-	(partition, nft)
-}
-
 /// Owning shortlex interval-word iterator. The boxed NFT keeps the explicit lazy search's borrow alive.
 #[derive(Debug)]
 pub struct NftIntvWordsLazy {
@@ -167,20 +161,35 @@ pub fn post_words(
 	jump_mode: JumpMode,
 	early_exit: Option<nft_word::EarlyExit<'_>>,
 ) -> Result<PostResult, WordQueryError> {
-	let (partition, nft) = numbered(aut);
-	let words: Vec<_> = words
-		.iter()
-		.map(|word| partition.to_number_word(word))
-		.collect();
-	nft_word::post_words(
-		&nft,
+	if words.len() != aut.levels.num_levels {
+		return Err(WordQueryError(format!(
+			"Invalid number of tracks. Expected {}.",
+			aut.levels.num_levels
+		)));
+	}
+	if states.iter().any(|&state| aut.levels.get(state) != 0) {
+		return Err(WordQueryError(
+			"post: source states must be on level 0".to_owned(),
+		));
+	}
+	// The direct interval search skips the partition, whose jump splitting is proportional to the symbols.
+	let (owned, mask) = nft_word::resolve_post_options(aut.levels.num_levels, words, options)?;
+	let words: &[Vec<Symbol>] = owned.as_deref().unwrap_or(words);
+	let stop = nft_word::PostStop {
+		at_final: false,
+		match_prefix: false,
+		early_exit,
+	};
+	let (result, _) = nft_word::post_by_words(
+		aut,
 		states,
-		&words,
-		options,
+		words,
+		&mask,
 		epsilon_closure_after,
 		jump_mode,
-		early_exit,
-	)
+		stop,
+	);
+	Ok(result)
 }
 
 /// Exact or prefix tuple-word membership with concrete input symbols.
@@ -407,12 +416,26 @@ pub fn read_word_by_levels(
 	words: &[Vec<Symbol>],
 	jump_mode: JumpMode,
 ) -> Result<SmallStateSet, WordQueryError> {
-	let (partition, nft) = numbered(aut);
-	let words: Vec<_> = words
-		.iter()
-		.map(|word| partition.to_number_word(word))
-		.collect();
-	nft_word::read_word_by_levels(&nft, &words, jump_mode)
+	if words.len() != aut.levels.num_levels {
+		return Err(WordQueryError(format!(
+			"Invalid number of tracks. Expected {}.",
+			aut.levels.num_levels
+		)));
+	}
+	// The direct interval search skips the partition, whose jump splitting is proportional to the symbols.
+	let initial = {
+		let mut initial: Vec<State> = aut.initial.as_slice().to_vec();
+		initial.sort_unstable();
+		initial
+	};
+	let mask = vec![true; words.len()];
+	let stop = nft_word::PostStop {
+		at_final: false,
+		match_prefix: false,
+		early_exit: None,
+	};
+	let (result, _) = nft_word::post_by_words(aut, &initial, words, &mask, true, jump_mode, stop);
+	Ok(result.states)
 }
 
 /// Reads a flat concrete tape-interleaved word.
@@ -515,6 +538,63 @@ mod tests {
 				is_in_lang_by_levels(&aut, &words, false, JumpMode::RepeatSymbol, true)
 					.expect("valid tapes"),
 				expected,
+				"words {words:?}"
+			);
+		}
+	}
+
+	#[test]
+	fn post_words_translates_level_words() {
+		let mut aut = NftIntv::with_states(1, 2);
+		aut.initial.insert(0);
+		let middle = aut.add_state_with_level(1);
+		aut.add_transition(0, Interval::new(5, 7), middle);
+		let finish = aut.add_state();
+		aut.add_transition(middle, Interval::singleton(5), finish);
+		aut.final_.insert(finish);
+		// A level word is a concrete symbol; before the direct search it went through the partition as a
+		// class number, and a class with a different index silently read another symbol (or none).
+		let options = PostOptions::Levels(&[(0, vec![5]), (1, vec![5])]);
+		assert_eq!(
+			post_words(
+				&aut,
+				&[0],
+				&[vec![], vec![]],
+				options,
+				true,
+				JumpMode::RepeatSymbol,
+				None
+			)
+			.expect("valid tapes")
+			.states,
+			SmallStateSet::from_sorted(&[finish]),
+		);
+	}
+
+	#[test]
+	fn direct_read_word_by_levels_correlates_the_partitioned_search() {
+		let mut aut = NftIntv::with_states(1, 2);
+		aut.initial.insert(0);
+		let middle = aut.add_state_with_level(1);
+		aut.add_transition(0, Interval::new(1, 3), middle);
+		let finish = aut.add_state();
+		aut.add_transition(middle, Interval::singleton(1), finish);
+		aut.final_.insert(finish);
+		for words in [&[vec![2], vec![1]], &[vec![1], vec![2]]] {
+			let partition = super::super::partition::AlphabetPartition::new(
+				&[&aut],
+				&[],
+				super::super::partition::JumpClasses::Singletons,
+			);
+			let nft = partition.to_nft(&aut);
+			let numbered: Vec<_> = words
+				.iter()
+				.map(|word| partition.to_number_word(word))
+				.collect();
+			assert_eq!(
+				read_word_by_levels(&aut, words, JumpMode::RepeatSymbol).expect("valid tapes"),
+				crate::ops::nft_word::read_word_by_levels(&nft, &numbered, JumpMode::RepeatSymbol)
+					.expect("valid tapes"),
 				"words {words:?}"
 			);
 		}
