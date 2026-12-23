@@ -1,0 +1,44 @@
+diff --git a/src/applications/strings/noodlification-intv.cc b/src/applications/strings/noodlification-intv.cc
+index 87b57ca855..600d44cee5 100644
+--- a/src/applications/strings/noodlification-intv.cc
++++ b/src/applications/strings/noodlification-intv.cc
+@@ -916,11 +916,14 @@ std::optional<NfaIntv> order_delimiters(NfaIntv&& sides, const ParameterMap& par
+ 		return lhs_first;
+ 	}
+ 	NfaIntv rhs_first{*finish_product(nfaintv::order_adjacent_markers(sides, {EPSILON - 1, EPSILON}), params)};
+-	reduce_as_params_say(sides, params);
+ 	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
+ 	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
+-	const double unordered_chains{count_delimiter_chains(sides)};
+-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(sides); }
++	const double best_ordered{std::min(lhs_first_chains, rhs_first_chains)};
++	// As in noodlification.cc: only near ties need the third, unordered reduction.
++	if (std::max(lhs_first_chains, rhs_first_chains) <= 2 * best_ordered) {
++		reduce_as_params_say(sides, params);
++		if (count_delimiter_chains(sides) < best_ordered) { return std::move(sides); }
++	}
+ 	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
+ 	return lhs_first;
+ }
+diff --git a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+index 4ec6794d37..5870653399 100644
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -880,11 +880,14 @@ Nfa order_delimiters(Nfa&& product, const mata::nfa::ParameterMap& params) {
+ 	}
+ 	Nfa rhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON - 1, mata::nfa::EPSILON})};
+ 	reduce_as_params_say(rhs_first, params);
+-	reduce_as_params_say(product, params);
+ 	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
+ 	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
+-	const double unordered_chains{count_delimiter_chains(product)};
+-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(product); }
++	const double best_ordered{std::min(lhs_first_chains, rhs_first_chains)};
++	// Unordered products only win on equations whose two orders are near ties. Avoid the third reduction on clear wins.
++	if (std::max(lhs_first_chains, rhs_first_chains) <= 2 * best_ordered) {
++		reduce_as_params_say(product, params);
++		if (count_delimiter_chains(product) < best_ordered) { return std::move(product); }
++	}
+ 	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
+ 	return lhs_first;
+ }

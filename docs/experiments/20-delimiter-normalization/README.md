@@ -1,0 +1,118 @@
+---
+id: EXP-20
+title: Structural choices and cheaper normalization for equation delimiters
+status: rejected
+date: 2026-12-23
+base: 2889acf79ad4fb2413f6c963467f985bc5a0ea7e (strings-delimiter-order-choice)
+related: ["PR #1283", "PR #1294"]
+tags: [noodlification, delimiters, normalization, reduction, performance]
+---
+
+# EXP-20: Structural choices and cheaper normalization for equation delimiters
+
+## Question
+
+PR #1283 orders adjacent delimiters in equation products. PR #1294 chooses among the left-first,
+right-first, and unordered products by counting delimiter chains. Can per-position ordering, a cheaper third
+candidate, cheaper shifting, or duplicate suppression improve the solver further?
+
+## What was tried
+
+- [`per-level.patch`](per-level.patch): flip the order independently for each delimiter row and column, using
+  repeated forward reduction and delimiter-chain counts. The row/column version reduces noodles substantially on
+  product dumps, but evaluating every flip costs another reduction.
+- [`near-tie-gate.patch`](near-tie-gate.patch): skip the unordered reduction when the ordered counts differ by more
+  than a factor of two.
+- [`exact-tie-gate.patch`](exact-tie-gate.patch): skip the unordered reduction whenever the ordered counts differ.
+- [`shifting-specializations.patch`](shifting-specializations.patch): specialize two-marker rank lookup, use a
+  two-target swap, and construct interval posts with ordered `append()` rather than the generic builder.
+- [`counter-boolvector.patch`](counter-boolvector.patch): replace three `std::vector<char>` membership arrays in
+  delimiter-chain counting with `BoolVector`.
+
+Bidirectional reduction was also evaluated by changing the Noodler parameter from `forward` to `bidirectional`
+without changing Mata. It lost all four kaluza instances gained by #1294, so no Mata patch was kept for it.
+
+## Method
+
+[`tools/perstate.cc`](tools/perstate.cc) evaluates per-state and per-row/column delimiter orders on dumped equation
+products. Its `ROWS=1` mode measures the row/column search; its default mode measures greedy per-state flips. The
+22 input products come from nfa-bench's `z3-noodler-reduce` corpus, selecting `*equation_product*.mata` files that
+contain both `4294967294` and `<eps>`.
+
+[`tools/normalize.cc`](tools/normalize.cc) runs the PR's internal normalization on each product, either printing the
+result or timing it for 35 ms per batch. Compile it once with `IMPL_FILE="noodlification.cc"` and once with
+`IMPL_FILE="noodlification-intv.cc"` and `-DINTERVAL`, against each build's headers, source directory and
+`libmata.a`. The exact command is:
+
+```sh
+g++ -O3 -DNDEBUG -std=gnu++23 -Iinclude -Ibuild/rel/include -I3rdparty/simlib/include \
+  -Isrc/applications/strings -DIMPL_FILE='"noodlification.cc"' tools/normalize.cc build/rel/src/libmata.a \
+  -o normalize-explicit
+# Replace IMPL_FILE by "noodlification-intv.cc" and add -DINTERVAL for the interval probe.
+```
+
+[`tools/noodle-diff.cc`](tools/noodle-diff.cc) prints every noodle, including its segment automata and counters.
+It is compared byte-for-byte on the three feasible small kaluza products. Larger products are not used as an exact
+output oracle when enumeration exceeds 30 s.
+
+For the solver, Noodler was built from the same private Noodler tree against the PR base and each candidate Mata
+workspace. [`tools/ab.py`](tools/ab.py) runs 188 instances (115 with changed noodles and 73 controls), three
+alternating repetitions, 60 s per instance and an 8 GiB address-space limit, one pinned CPU per worker. The analyzer
+uses the best of three runs per instance and PAR-2 for unfinished instances. There were no sat/unsat disagreements.
+
+## Results
+
+| Variant                      | Product/normalization result                                                                 | Solver result                                              |
+| ---------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Per-row/column order         | Fewer noodles on dumps: kaluza 0.945, str_small_rw 0.38–0.72, pyex 0.73–0.87 of best uniform | 85 → 85 solved; PAR-2 3956.7 → 3954.5 s; geomean 0.987     |
+| Near-tie gate (2×)           | Normalization 3.998 → 3.228 s                                                                | 85 → 85; PAR-2 4009.3 → 4008.3 s; geomean 0.999            |
+| Exact-tie gate               | Normalization 5.152 → 3.646 s                                                                | 85 → 85; PAR-2 3949.1 → 3945.1 s; geomean 0.992            |
+| Shifting specializations     | Exact output; end-to-end effect neutral or slower                                            | Not advanced: isolated gains did not survive normalization |
+| `BoolVector` counter storage | Normalization 4.288 → 4.136 s; counter is only 1.79% of normalization                        | Not advanced: too small to justify a solver run            |
+| Bidirectional reduction      | About 10% fewer kaluza noodles                                                               | 85 → 81 solved; PAR-2 3988 → 4476 s; geomean 1.049         |
+
+A separate unconditional noodle-key deduplication emitted identical noodles on all measured larger products. It
+added hashing overhead and was rejected; duplicates observed on three small products did not justify the cost.
+
+The exact-tie and near-tie gates passed all 80,440 focused assertions and the full release suite (940 passed, four
+skipped, 6,781,828 assertions). The exact-tie gate also produced byte-identical noodles on the three feasible small
+products. The solver results, not those microbenchmarks, decide acceptance.
+
+## Reproducing
+
+Apply the selected patch to the recorded base and build release `libmata.a`. Build the normalization probe against
+that tree and against the unpatched base. Interleave their invocations on one CPU:
+
+```sh
+export BENCH=/path/to/smt-bench/bench
+export OUT=$PWD/.tmp/exp20
+mkdir -p "$OUT"
+cd <automata-lib-bench>
+python3 scripts/cpu_slots.py --cpus 1 --memory 4 -- bash -c '
+  mapfile -t products < /path/to/both.txt
+  for round in {1..4}; do
+    for variant in base new new base; do
+      taskset -c "$ALB_CPUS" "$OUT/normalize-explicit-$variant" time "${products[@]}"
+    done
+  done'
+```
+
+Build Noodler with `-DFETCHCONTENT_SOURCE_DIR_MATA=/absolute/path/to/the/base-or-candidate-mata-workspace`, copy
+each solver to `$OUT/z3-off` and `$OUT/z3-on`, and run its test binary with `NOODLER_E2E_Z3` pointing at the built
+solver. Then:
+
+```sh
+export OUT=$PWD/.tmp/exp20 BENCH=/path/to/smt-bench/bench
+python3 tools/ab.py tools/ab-instances.csv "$OUT/results.csv" 3 60
+python3 tools/analyze.py "$OUT/results.csv" 60
+```
+
+The archived CSV describes the same 188-instance corpus. `BENCH` supplies the corresponding SMT-LIB files;
+`OUT/z3-off` and `OUT/z3-on` must exist. The driver does not contain machine-specific repository paths.
+
+## Conclusion
+
+Keep #1294 unchanged. The structural search can reduce noodles, but repeated reductions erase the benefit. Avoiding
+one candidate reduction is measurable in a microbenchmark but has no resolved solver effect. The counter and shifting
+micro-optimizations are too small or lose in end-to-end normalization. Revisit only with a cheap order heuristic that
+avoids evaluating every candidate, or with evidence that solver search order rather than normalization dominates.

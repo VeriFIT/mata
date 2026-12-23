@@ -1,0 +1,25 @@
+diff --git a/src/applications/strings/delimiter-chains.hh b/src/applications/strings/delimiter-chains.hh
+index 1527c5be0c..48d7f32e12 100644
+--- a/src/applications/strings/delimiter-chains.hh
++++ b/src/applications/strings/delimiter-chains.hh
+@@ -10,6 +10,7 @@
+ #include <vector>
+ 
+ #include "mata/types.hh"
++#include "mata/utils/utils.hh"
+ 
+ namespace mata::applications::strings::internal {
+ 
+@@ -58,9 +59,9 @@ double count_delimiter_chains(
+ 	//  delimiters of a path of an equation product are bounded, so the rounds end; the bound guards other automata.
+ 	std::vector<double> entering(num_of_states, 0.0);
+ 	std::vector<double> reaching(num_of_states, 0.0);
+-	std::vector<char> is_entry(num_of_states, 0);
+-	std::vector<char> is_touched(num_of_states, 0);
+-	std::vector<char> reached(num_of_states, 0);
++	mata::BoolVector is_entry(num_of_states, false);
++	mata::BoolVector is_touched(num_of_states, false);
++	mata::BoolVector reached(num_of_states, false);
+ 	std::vector<State> entries{};
+ 	std::vector<State> next_entries{};
+ 	std::vector<State> touched{};

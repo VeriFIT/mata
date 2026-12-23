@@ -1,0 +1,189 @@
+diff --git a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+index 4ec6794d37..f415377d25 100644
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -3,6 +3,8 @@
+  */
+ 
+ #include <algorithm>
++#include <cstdlib>
++#include <limits>
+ #include <map>
+ #include <random>
+ #include <ranges>
+@@ -864,11 +866,147 @@ double count_delimiter_chains(const Nfa& aut) {
+ 	);
+ }
+ 
++/// The delimiters of the left and of the right side read before each state of the trimmed @p product. A product of
++///  two concatenations reaches each state after the same numbers of them.
++std::vector<std::pair<size_t, size_t>> delimiter_levels(const Nfa& product) {
++	constexpr size_t unreached{std::numeric_limits<size_t>::max()};
++	std::vector<std::pair<size_t, size_t>> level(product.num_of_states(), {unreached, unreached});
++	std::vector<State> worklist(product.initial.begin(), product.initial.end());
++	for (const State state : worklist) { level[state] = {0, 0}; }
++	while (!worklist.empty()) {
++		const State state{worklist.back()};
++		worklist.pop_back();
++		for_each_transition(product, state, [&](const std::optional<unsigned> delimiter, const State target) {
++			if (level[target].first != unreached) { return; }
++			level[target] = level[state];
++			if (delimiter == 0U) { ++level[target].first; }
++			if (delimiter == 1U) { ++level[target].second; }
++			worklist.push_back(target);
++		});
++	}
++	return level;
++}
++
++/**
++ * @p product keeping one order of every block of adjacent delimiters: the right side's delimiter first if
++ *  @p right_first holds for the state the block starts at, the left side's otherwise.
++ *
++ * Each side of the product moves alone, so the two orders of a block lead to the same state, and every word keeps a
++ *  word with the same solutions whatever the order chosen at each state.
++ */
++Nfa order_blocks(const Nfa& product, const std::vector<bool>& right_first) {
++	// A state of the result is a state of @p product with the order chosen at the start of the current block and the
++	//  rank of its last delimiter: slot 0 outside a block, 1 + 2 * order + rank inside one.
++	constexpr size_t num_of_slots{5};
++	const auto rank = [](const unsigned delimiter, const bool order) -> size_t {
++		return delimiter == 0U ? order : !order;
++	};
++	Nfa result{};
++	std::vector<State> copy_of(product.num_of_states() * num_of_slots, mata::nfa::Limits::max_state);
++	std::vector<std::pair<State, size_t>> worklist{};
++	const auto copy = [&](const State state, const size_t slot) {
++		State& copied{copy_of[state * num_of_slots + slot]};
++		if (copied == mata::nfa::Limits::max_state) {
++			copied = result.add_state();
++			worklist.emplace_back(state, slot);
++			if (product.final.contains(state)) { result.final.insert(copied); }
++		}
++		return copied;
++	};
++	for (const State state : product.initial) { result.initial.insert(copy(state, 0)); }
++	std::vector<State> targets{};
++	while (!worklist.empty()) {
++		const auto [state, slot]{worklist.back()};
++		worklist.pop_back();
++		const State source{copy_of[state * num_of_slots + slot]};
++		const bool order{slot == 0 ? right_first[state] : ((slot - 1) / 2) == 1};
++		for (const SymbolPost& symbol_post : product.delta[state]) {
++			size_t target_slot{0};
++			if (symbol_post.symbol == mata::nfa::EPSILON || symbol_post.symbol == mata::nfa::EPSILON - 1) {
++				const size_t delimiter_rank{rank(symbol_post.symbol == mata::nfa::EPSILON ? 0U : 1U, order)};
++				if (slot != 0 && delimiter_rank < (slot - 1) % 2) { continue; }
++				target_slot = 1 + 2 * static_cast<size_t>(order) + delimiter_rank;
++			}
++			targets.clear();
++			for (const State target : symbol_post.targets) { targets.push_back(copy(target, target_slot)); }
++			std::ranges::sort(targets);
++			result.delta.mutable_state_post(source).push_back(
++				SymbolPost{symbol_post.symbol, std::span<const State>{targets}}
++			);
++		}
++	}
++	result.trim();
++	return result;
++}
++
++/**
++ * Improves @p best, the product with one order of delimiters everywhere (the right side's first if @p right_first),
++ *  by flipping the order at all states with the same number of left delimiters read, and then at all states with the
++ *  same number of right delimiters read, keeping each flip that leaves fewer chains.
++ *
++ * The best order varies along the equation: on the products of z3-noodler's equations, the noodles of the best
++ *  per-level orders are up to 2.6 times fewer than those of either order everywhere. Each flip reduces the product
++ *  once more, so the search runs only when the noodles outnumber the transitions it reduces.
++ */
++void order_per_level(
++	const Nfa& product, const bool right_first, const mata::nfa::ParameterMap& params, Nfa& best, double& best_chains
++) {
++	const size_t num_of_states{product.num_of_states()};
++	const std::vector<std::pair<size_t, size_t>> level{delimiter_levels(product)};
++	// The levels of the states where a delimiter leads to the other one, where an order is a choice.
++	std::vector<bool> is_row(num_of_states + 1, false);
++	std::vector<bool> is_column(num_of_states + 1, false);
++	std::vector<size_t> rows{};
++	std::vector<size_t> columns{};
++	for (State state{0}; state < num_of_states; ++state) {
++		bool decides{false};
++		for_each_transition(product, state, [&](const std::optional<unsigned> delimiter, const State target) {
++			if (!delimiter || decides) { return; }
++			for_each_transition(product, target, [&](const std::optional<unsigned> next, State) {
++				decides = decides || (next && *next != *delimiter);
++			});
++		});
++		if (!decides) { continue; }
++		const auto [row, column]{level[state]};
++		if (!is_row[row]) {
++			is_row[row] = true;
++			rows.push_back(row);
++		}
++		if (!is_column[column]) {
++			is_column[column] = true;
++			columns.push_back(column);
++		}
++	}
++	const double num_of_flips{static_cast<double>(rows.size() + columns.size())};
++	if (best_chains <= num_of_flips * static_cast<double>(product.delta.num_of_transitions())) { return; }
++	std::vector<bool> flipped_row(num_of_states + 1, false);
++	std::vector<bool> flipped_column(num_of_states + 1, false);
++	std::vector<bool> order(num_of_states);
++	const auto try_flip = [&](std::vector<bool>& flipped, const size_t index) {
++		flipped[index] = !flipped[index];
++		for (State state{0}; state < num_of_states; ++state) {
++			order[state] = (right_first != flipped_row[level[state].first]) != flipped_column[level[state].second];
++		}
++		Nfa candidate{order_blocks(product, order)};
++		reduce_as_params_say(candidate, params);
++		const double chains{count_delimiter_chains(candidate)};
++		if (chains < best_chains) {
++			best = std::move(candidate);
++			best_chains = chains;
++		} else {
++			flipped[index] = !flipped[index];
++		}
++	};
++	for (const size_t row : rows) { try_flip(flipped_row, row); }
++	for (const size_t column : columns) { try_flip(flipped_column, column); }
++}
++
+ /**
+  * The trimmed @p product reduced as @p params say, with the delimiters adjacent in a word in the order that leaves
+- *  the fewest noodles: the left side's delimiter first, the right side's first, or both orders kept. Which one leaves
+- *  the fewest depends on the equation, and the noodles can differ by orders of magnitude, so the delimiter transitions
+- *  of each are chained and counted. Ties keep the left side's delimiter first, then the right side's.
++ *  the fewest noodles: the left side's delimiter first, the right side's first, an order chosen per level by
++ *  order_per_level(), or both orders kept. Which one leaves the fewest depends on the equation, and the noodles can
++ *  differ by orders of magnitude, so the delimiter transitions of each are chained and counted. Ties keep the left
++ *  side's delimiter first, then the right side's.
+  */
+ Nfa order_delimiters(Nfa&& product, const mata::nfa::ParameterMap& params) {
+ 	Nfa lhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON, mata::nfa::EPSILON - 1})};
+@@ -880,13 +1018,19 @@ Nfa order_delimiters(Nfa&& product, const mata::nfa::ParameterMap& params) {
+ 	}
+ 	Nfa rhs_first{order_adjacent_markers(product, {mata::nfa::EPSILON - 1, mata::nfa::EPSILON})};
+ 	reduce_as_params_say(rhs_first, params);
+-	reduce_as_params_say(product, params);
++	Nfa unordered{product};
++	reduce_as_params_say(unordered, params);
+ 	const double lhs_first_chains{count_delimiter_chains(lhs_first)};
+ 	const double rhs_first_chains{count_delimiter_chains(rhs_first)};
+-	const double unordered_chains{count_delimiter_chains(product)};
+-	if (unordered_chains < std::min(lhs_first_chains, rhs_first_chains)) { return std::move(product); }
+-	if (rhs_first_chains < lhs_first_chains) { return rhs_first; }
+-	return lhs_first;
++	const double unordered_chains{count_delimiter_chains(unordered)};
++	const bool right_first{rhs_first_chains < lhs_first_chains};
++	Nfa best{right_first ? std::move(rhs_first) : std::move(lhs_first)};
++	double best_chains{std::min(lhs_first_chains, rhs_first_chains)};
++	if (std::getenv("MATA_NO_LEVEL_ORDER") == nullptr) {
++		order_per_level(product, right_first, params, best, best_chains);
++	}
++	if (unordered_chains < best_chains) { return unordered; }
++	return best;
+ }
+ 
+ /// The product of both sides of an equation whose noodles noodlify_for_equation() computes; std::nullopt if empty.
