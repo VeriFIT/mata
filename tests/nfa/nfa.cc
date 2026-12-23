@@ -4902,6 +4902,16 @@ TEST_CASE("mata::nfa::internal::reduce_bisimulation()") {
 		CHECK(result.num_of_states() == 3);
 		CHECK(nfa::are_equivalent(aut, result));
 	}
+	SECTION("merges bisimilar states with different successor IDs") {
+		Nfa aut;
+		aut.initial = {0, 1};
+		aut.delta.add(0, 'a', 0);
+		aut.delta.add(1, 'a', 1);
+		aut.final = {0, 1};
+		const Nfa result{nfa::internal::reduce_bisimulation(aut)};
+		CHECK(result.num_of_states() == 1);
+		CHECK(nfa::are_equivalent(aut, result));
+	}
 	SECTION("keeps the language, without the simulation quotient's transition pruning") {
 		// 2 and 3 are not bisimilar, but every word of 2 is a word of 3: reduce() can drop the target 2.
 		Nfa aut;
