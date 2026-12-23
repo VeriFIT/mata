@@ -1971,11 +1971,12 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 	return BitRowRelation{num_of_states, std::move(simulators)};
 }
 
-/// A tiny transition alphabet gives the dense rows nothing to prune from: they lose to the simulation engine
-///  well below the smallest measured winning count of 12 symbols (noodles-unsat-6, S=4, loses 4x).
-constexpr size_t BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS{8};
+/// A small transition alphabet gives the dense rows few states to prune from: they lose to the simulation engine
+///  below the smallest measured winning count of 12 symbols (noodles-unsat-6, S=4, loses 4x; equation products of
+///  kaluza in z3-noodler, S=8, lose up to 11x).
+constexpr size_t BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS{12};
 /// A wide transition alphabet costs one with_symbol AND per state and distinct symbol; measured winners top
-///  out at 46k symbol words (german-protocol) and the only measured losers have fewer than 8 symbols.
+///  out at 46k symbol words (german-protocol) and the measured losers have fewer than 12 symbols.
 constexpr size_t BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS{size_t{1} << 16};
 /// Word budgets of the dense dispatch, see BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS.
 constexpr size_t BIT_ROW_SIMULATION_MAX_DENSE_WORDS{size_t{1} << 20};
@@ -1993,7 +1994,7 @@ bool computes_bit_row_simulation(const Automaton& aut) {
 	}
 	// Beyond the sparse budgets, the dense rows still win when their cost stays bounded: the with_symbol AND
 	// of every state over every distinct symbol, and the match ANDs of every transition (str_replace_all205,
-	// all_all); a tiny alphabet gives rows no states to prune from (noodles-unsat-6 loses 4x).
+	// all_all); a small alphabet gives rows few states to prune from (see BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS).
 	const size_t num_of_symbols{aut.delta.get_used_symbols_vec().size()};
 	if (num_of_symbols < BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS) { return false; }
 	return num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_WORDS &&
