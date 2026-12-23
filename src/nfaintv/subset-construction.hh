@@ -58,6 +58,9 @@ NfaIntv complement_brzozowski(const NfaIntv& aut, std::span<const Interval> alph
  */
 class MacrostatePost {
   public:
+	/// @p compute_hash: also hash the united targets for insert_with_hash(); off for callers that only read them.
+	explicit MacrostatePost(const bool compute_hash = false) : compute_hash_{compute_hash} {}
+
 	/**
 	 * @brief Calls @p f(piece, targets) for the pieces of @p macrostate in increasing order until it returns false.
 	 *
@@ -79,6 +82,7 @@ class MacrostatePost {
 			for (const Entry* const entry : entries_) {
 				StateSet targets{StateSet::with_reserved(entry->targets.size())};
 				std::ranges::copy(entry->targets, std::back_inserter(targets));
+				if (compute_hash_) { emitted_targets_hash_ = mata::utils::hash_range(targets.begin(), targets.end()); }
 				if (!f(entry->interval(), targets)) { return false; }
 			}
 			return true;
@@ -99,15 +103,24 @@ class MacrostatePost {
 			if (pending.has_value() && internal::touches(pending->hi, lo) && pending_targets == targets) {
 				pending->hi = static_cast<Symbol>(hi);
 			} else {
-				if (pending.has_value() && !f(*pending, pending_targets)) { return false; }
+				if (pending.has_value()) {
+					emitted_targets_hash_ = pending_targets_hash_;
+					if (!f(*pending, pending_targets)) { return false; }
+				}
 				pending = Interval{static_cast<Symbol>(lo), static_cast<Symbol>(hi)};
 				pending_targets = std::move(targets);
+				pending_targets_hash_ = targets_hash_;
 			}
 			lo = hi + 1;
 			std::erase_if(active_, [lo](const Entry* const entry) { return entry->hi < lo; });
 		}
-		return !pending.has_value() || f(*pending, pending_targets);
+		if (!pending.has_value()) { return true; }
+		emitted_targets_hash_ = pending_targets_hash_;
+		return f(*pending, pending_targets);
 	}
+
+	/// The hash of the targets of the last emitted piece, computed while they were united.
+	uint32_t targets_hash() const { return static_cast<uint32_t>(emitted_targets_hash_); }
 
   private:
 	using Entry = IntervalPost::Entry;
@@ -118,11 +131,13 @@ class MacrostatePost {
 		if (active_.size() == 1) {
 			StateSet united{StateSet::with_reserved(active_[0]->targets.size())};
 			std::ranges::copy(active_[0]->targets, std::back_inserter(united));
+			if (compute_hash_) { targets_hash_ = mata::utils::hash_range(united.begin(), united.end()); }
 			return united;
 		}
 		if (active_.size() == 2) {
 			StateSet united{StateSet::with_reserved(active_[0]->targets.size() + active_[1]->targets.size())};
 			std::ranges::set_union(active_[0]->targets, active_[1]->targets, std::back_inserter(united));
+			if (compute_hash_) { targets_hash_ = mata::utils::hash_range(united.begin(), united.end()); }
 			return united;
 		}
 		size_t num_of_targets{0};
@@ -138,16 +153,28 @@ class MacrostatePost {
 		std::vector<State> united{};
 		united.reserve(num_of_targets);
 		if (num_of_words <= num_of_targets) {
+			targets_hash_ = compute_hash_ ? mata::utils::HASH_SEED : 0;
 			words_.assign(num_of_words, 0);
 			for (const Entry* const entry : active_) {
 				for (const State target : entry->targets) {
 					words_[(target / 64) - first_word] |= uint64_t{1} << (target % 64);
 				}
 			}
-			for (size_t word_idx{0}; word_idx < num_of_words; ++word_idx) {
-				const auto word_base{static_cast<State>((first_word + word_idx) * 64)};
-				for (uint64_t word{words_[word_idx]}; word != 0; word &= word - 1) {
-					united.push_back(word_base + static_cast<State>(std::countr_zero(word)));
+			if (compute_hash_) {
+				for (size_t word_idx{0}; word_idx < num_of_words; ++word_idx) {
+					const auto word_base{static_cast<State>((first_word + word_idx) * 64)};
+					for (uint64_t word{words_[word_idx]}; word != 0; word &= word - 1) {
+						const State target{word_base + static_cast<State>(std::countr_zero(word))};
+						united.push_back(target);
+						targets_hash_ = mata::utils::hash_combine(targets_hash_, target);
+					}
+				}
+			} else {
+				for (size_t word_idx{0}; word_idx < num_of_words; ++word_idx) {
+					const auto word_base{static_cast<State>((first_word + word_idx) * 64)};
+					for (uint64_t word{words_[word_idx]}; word != 0; word &= word - 1) {
+						united.push_back(word_base + static_cast<State>(std::countr_zero(word)));
+					}
 				}
 			}
 		} else {
@@ -156,6 +183,7 @@ class MacrostatePost {
 			}
 			std::ranges::sort(united);
 			united.erase(std::ranges::unique(united).begin(), united.end());
+			if (compute_hash_) { targets_hash_ = mata::utils::hash_range(united.begin(), united.end()); }
 		}
 		return StateSet{utils::sorted_unique, std::move(united)};
 	}
@@ -163,6 +191,10 @@ class MacrostatePost {
 	std::vector<const Entry*> entries_{}; ///< The entries of the posts of the macrostate.
 	std::vector<const Entry*> active_{}; ///< The entries containing the current piece.
 	std::vector<uint64_t> words_{};
+	const bool compute_hash_;
+	size_t targets_hash_{0}; ///< Hash of the targets just united.
+	size_t pending_targets_hash_{0}; ///< Hash of pending_targets.
+	size_t emitted_targets_hash_{0}; ///< Hash of the targets of the last emitted piece.
 };
 
 } // namespace mata::nfaintv::internal

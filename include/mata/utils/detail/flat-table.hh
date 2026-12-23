@@ -31,7 +31,14 @@ template <class Entry, class KeyOf, class Hash, class IdType, class KeyEqual = s
 
 	/// The id of the entry with @p key and whether it is new; construct the entry only on a miss.
 	template <class Key, class... Args> [[gnu::always_inline]] std::pair<Id, bool> insert(Key&& key, Args&&... args) {
-		const auto hash{static_cast<uint32_t>(Hash{}(key))};
+		return insert_with_hash(
+			std::forward<Key>(key), static_cast<uint32_t>(Hash{}(key)), std::forward<Args>(args)...
+		);
+	}
+
+	/// insert() with @p hash already computed while building @p key (must equal Hash{}(key)).
+	template <class Key, class... Args>
+	[[gnu::always_inline]] std::pair<Id, bool> insert_with_hash(Key&& key, const uint32_t hash, Args&&... args) {
 		size_t slot{0};
 		if (!slots_.empty()) {
 			for (slot = hash & slot_mask(); slots_[slot].id != no_id; slot = (slot + 1) & slot_mask()) {
