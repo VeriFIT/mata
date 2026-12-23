@@ -249,6 +249,34 @@ TEST_CASE("mata::nft differential: the inclusion algorithms agree", "[differenti
 	CHECK(nondeterministic_inputs > 0);
 }
 
+TEST_CASE("mata::nft differential: bisimulation reduction keeps the relation and the levels", "[differential]") {
+	size_t num_of_merging_inputs{0};
+	for (unsigned seed{0}; seed < 200; ++seed) {
+		std::mt19937 rng{seed};
+		const size_t num_of_symbols{1 + seed % 2};
+		const size_t num_of_levels{1 + (seed / 2) % 3};
+		const Nft nft{random_nft(
+			rng, 1 + (seed / 6) % 4, num_of_symbols, num_of_levels, seed % 5 == 0, seed % 3 == 0, seed % 4 == 0
+		)};
+		INFO(describe(seed, nft));
+
+		StateRenaming renaming{};
+		const Nft reduced{reduce(nft, &renaming, {{"algorithm", "bisimulation"}})};
+		CHECK(bounded_tuples(reduced, num_of_symbols, 4) == bounded_tuples(nft, num_of_symbols, 4));
+		CHECK(are_equivalent(reduced, nft));
+		CHECK(reduced.levels.num_of_levels == nft.levels.num_of_levels);
+		REQUIRE(renaming.size() == nft.num_of_states());
+		for (State state{0}; state < nft.num_of_states(); ++state) {
+			CHECK(reduced.levels[renaming.at(state)] == nft.levels[state]);
+			if (nft.initial.contains(state)) { CHECK(reduced.initial.contains(renaming.at(state))); }
+			if (nft.final.contains(state)) { CHECK(reduced.final.contains(renaming.at(state))); }
+		}
+		if (reduced.num_of_states() < nft.num_of_states()) { ++num_of_merging_inputs; }
+	}
+	// The corpus has to merge states, or it checks nothing but the identity.
+	CHECK(num_of_merging_inputs > 50);
+}
+
 namespace {
 
 /// The reversal of @p nft built one reversed transition at a time, over the same state domain. Reversing the

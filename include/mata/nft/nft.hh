@@ -2206,7 +2206,12 @@ Nft determinize(const Nft& nft, SubsetMap* subset_map = nullptr);
  * @param[in] aut Automaton to reduce.
  * @param[out] state_renaming Mapping of original states to reduced states.
  * @param[in] params Optional parameters to control the reduction algorithm:
- * - "algorithm": "simulation".
+ * - "algorithm":
+ *   - "simulation": quotient by forward simulation equivalence, which also drops the transitions to a target that
+ *     another target of the same symbol simulates.
+ *   - "bisimulation": quotients by the coarsest forward and backward bisimulations, alternated until neither merges
+ *     states. Usually much faster than "simulation"; it keeps every transition of the merged states.
+ *   - "bisimulation-once": one backward quotient followed by one forward quotient.
  * @return Reduced automaton.
  */
 Nft reduce(

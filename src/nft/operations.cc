@@ -4,11 +4,13 @@
 
 #include <algorithm>
 #include <bit>
+#include <cstdint>
 #include <deque>
 #include <format>
 #include <iterator>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <queue>
 #include <ranges>
@@ -22,6 +24,7 @@
 #include "../simulation-bit-row.hh"
 #include "../simulation-class-rows.hh"
 #include "../unite-target-sets.hh"
+#include "mata/core/graph-index.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nft/algorithms.hh"
 #include "mata/nft/delta.hh"
@@ -274,6 +277,290 @@ Nft reduce_by_merge_and_simulation(const Nft& aut, StateRenaming& state_renaming
 	state_renaming.reserve(num_of_states);
 	for (State q{0}; q < num_of_states; ++q) { state_renaming[q] = merged_renaming.at(class_of[q]); }
 	return result;
+}
+
+/// Which neighbours a bisimulation compares: successors and finality, or predecessors and initiality.
+enum class BisimulationDirection : uint8_t { Forward, Backward };
+
+/// A partition of the states: the block of every state, blocks numbered by their smallest states.
+struct Blocks {
+	std::vector<State> block_of{};
+	size_t num_of_blocks{0};
+};
+
+/**
+ * @brief Coarsest bisimulation of @p aut in @p direction that keeps states on different levels apart.
+ *
+ * Signature refinement from the partition by `(level, final)` (forward) or `(level, initial)` (backward). The
+ *  signature of a state is the set of its (symbol, block of the neighbour) pairs. Every round recomputes only the
+ *  states one of whose neighbours moved to another block; a block keeps the states with its old signature.
+ */
+Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection direction) {
+	using Pair = std::pair<Symbol, State>;
+	const size_t num_of_states{aut.num_of_states()};
+	const bool forward{direction == BisimulationDirection::Forward};
+	// The (symbol, neighbour) pairs a state's signature reads, and the states whose signatures read a state.
+	std::vector<size_t> edge_offsets(num_of_states + 1, 0);
+	std::vector<size_t> reader_offsets(num_of_states + 1, 0);
+	for (const Transition& transition : aut.delta.transitions()) {
+		++edge_offsets[(forward ? transition.source : transition.target) + 1];
+		++reader_offsets[(forward ? transition.target : transition.source) + 1];
+	}
+	std::vector<Pair> edges(mata::internal::prepare_cursors(edge_offsets));
+	std::vector<State> readers(mata::internal::prepare_cursors(reader_offsets));
+	for (const Transition& transition : aut.delta.transitions()) {
+		const State owner{forward ? transition.source : transition.target};
+		const State neighbour{forward ? transition.target : transition.source};
+		edges[edge_offsets[owner + 1]++] = {transition.symbol, neighbour};
+		readers[reader_offsets[neighbour + 1]++] = owner;
+	}
+
+	std::vector<State> block_of(num_of_states);
+	std::vector<size_t> block_size{};
+	std::vector<State> initial_block{}; // By `2 * level + flag`.
+	for (State state{0}; state < num_of_states; ++state) {
+		const bool flag{forward ? aut.final.contains(state) : aut.initial.contains(state)};
+		const size_t key{2 * size_t{aut.levels[state]} + flag};
+		if (key >= initial_block.size()) { initial_block.resize(key + 1, Limits::max_state); }
+		if (initial_block[key] == Limits::max_state) {
+			initial_block[key] = static_cast<State>(block_size.size());
+			block_size.push_back(0);
+		}
+		block_of[state] = initial_block[key];
+		++block_size[block_of[state]];
+	}
+
+	// The signatures of one round's dirty states, back to back; a dirty state knows its [begin, end).
+	struct Dirty {
+		State block; // Of the state; blocks only change after the round's records are sorted.
+		size_t hash;
+		State state;
+		size_t begin;
+		size_t end;
+	};
+	std::vector<Pair> signatures{};
+	const auto signature_of = [&](const Dirty& entry) {
+		return std::span<const Pair>{signatures}.subspan(entry.begin, entry.end - entry.begin);
+	};
+	// Invariant: the states not being recomputed have the signature of their block, kept in an append-only arena.
+	std::vector<Pair> block_signature_arena{};
+	std::vector<std::pair<size_t, size_t>> block_signature(block_size.size(), {0, 0});
+	const auto block_signature_of = [&](const State block) {
+		const auto [begin, end]{block_signature[block]};
+		return std::span<const Pair>{block_signature_arena}.subspan(begin, end - begin);
+	};
+	const auto set_block_signature = [&](const State block, const std::span<const Pair> signature) {
+		block_signature[block] = {block_signature_arena.size(), block_signature_arena.size() + signature.size()};
+		block_signature_arena.insert(block_signature_arena.end(), signature.begin(), signature.end());
+	};
+
+	std::vector<State> dirty(num_of_states);
+	std::iota(dirty.begin(), dirty.end(), State{0});
+	std::vector<char> is_dirty(num_of_states, 1);
+	std::vector<State> next_dirty{};
+	std::vector<Dirty> hashed{};
+	std::vector<std::pair<size_t, size_t>> groups{}; // Equal signatures in a block: (first index in the run, size).
+	std::vector<size_t> group_of{};
+	std::vector<State> new_block{};
+
+	// Split the block of the dirty states in @p run by their signatures.
+	const auto split_block = [&](const std::span<const Dirty> run) {
+		const State block{run[0].block};
+		groups.clear();
+		group_of.resize(run.size());
+		for (size_t i{0}; i < run.size(); ++i) {
+			size_t group{groups.size()};
+			// Equal hashes are adjacent: search back over the groups of the same hash only.
+			for (size_t candidate{groups.size()};
+				 candidate-- > 0 && run[groups[candidate].first].hash == run[i].hash;) {
+				if (std::ranges::equal(signature_of(run[groups[candidate].first]), signature_of(run[i]))) {
+					group = candidate;
+					break;
+				}
+			}
+			if (group == groups.size()) { groups.emplace_back(i, 0); }
+			++groups[group].second;
+			group_of[i] = group;
+		}
+		// The group with the signature of the clean states keeps the block; without clean states, the largest one.
+		size_t keeper{groups.size()};
+		if (run.size() < block_size[block]) {
+			for (size_t candidate{0}; candidate < groups.size(); ++candidate) {
+				if (std::ranges::equal(signature_of(run[groups[candidate].first]), block_signature_of(block))) {
+					keeper = candidate;
+				}
+			}
+		} else {
+			keeper = 0;
+			for (size_t candidate{1}; candidate < groups.size(); ++candidate) {
+				if (groups[candidate].second > groups[keeper].second) { keeper = candidate; }
+			}
+			set_block_signature(block, signature_of(run[groups[keeper].first]));
+		}
+		new_block.assign(groups.size(), block);
+		for (size_t candidate{0}; candidate < groups.size(); ++candidate) {
+			if (candidate == keeper) { continue; }
+			new_block[candidate] = static_cast<State>(block_size.size());
+			block_size.push_back(0);
+			block_signature.emplace_back(0, 0);
+			set_block_signature(new_block[candidate], signature_of(run[groups[candidate].first]));
+		}
+		for (size_t i{0}; i < run.size(); ++i) {
+			const State target_block{new_block[group_of[i]]};
+			if (target_block == block) { continue; }
+			const State state{run[i].state};
+			--block_size[block];
+			++block_size[target_block];
+			block_of[state] = target_block;
+			for (size_t reader{reader_offsets[state]}; reader < reader_offsets[state + 1]; ++reader) {
+				next_dirty.push_back(readers[reader]);
+			}
+		}
+	};
+
+	while (!dirty.empty()) {
+		signatures.clear();
+		hashed.clear();
+		for (const State state : dirty) {
+			// A singleton block cannot split, and only its own split reads its signature.
+			if (block_size[block_of[state]] == 1) { continue; }
+			const size_t begin{signatures.size()};
+			for (size_t edge{edge_offsets[state]}; edge < edge_offsets[state + 1]; ++edge) {
+				signatures.emplace_back(edges[edge].first, block_of[edges[edge].second]);
+			}
+			const auto signature{signatures.begin() + static_cast<std::ptrdiff_t>(begin)};
+			std::sort(signature, signatures.end());
+			signatures.erase(std::unique(signature, signatures.end()), signatures.end());
+			size_t hash{signatures.size() - begin};
+			for (size_t i{begin}; i < signatures.size(); ++i) {
+				if constexpr (sizeof(Symbol) == 4 && sizeof(State) == 4) {
+					const uint64_t packed{(uint64_t{signatures[i].first} << 32) | signatures[i].second};
+					hash = hash_combine(hash, packed);
+				} else {
+					hash = hash_combine(hash_combine(hash, signatures[i].first), signatures[i].second);
+				}
+			}
+			hashed.push_back(
+				Dirty{.block = block_of[state], .hash = hash, .state = state, .begin = begin, .end = signatures.size()}
+			);
+		}
+		// The dirty states of a block become adjacent, sorted by hash.
+		std::ranges::sort(hashed, {}, [](const Dirty& entry) { return std::pair{entry.block, entry.hash}; });
+		next_dirty.clear();
+		const auto same_block = [](const Dirty& lhs, const Dirty& rhs) { return lhs.block == rhs.block; };
+		for (const auto run : hashed | std::views::chunk_by(same_block)) { split_block(run); }
+		for (const State state : dirty) { is_dirty[state] = 0; }
+		dirty.clear();
+		for (const State state : next_dirty) {
+			if (!is_dirty[state]) {
+				is_dirty[state] = 1;
+				dirty.push_back(state);
+			}
+		}
+	}
+
+	Blocks blocks{.block_of = std::move(block_of), .num_of_blocks = 0};
+	std::vector<State> renumbered(block_size.size(), Limits::max_state);
+	for (State& block : blocks.block_of) {
+		State& renumbered_block{renumbered[block]};
+		if (renumbered_block == Limits::max_state) { renumbered_block = static_cast<State>(blocks.num_of_blocks++); }
+		block = renumbered_block;
+	}
+	return blocks;
+}
+
+/**
+ * @brief Quotient of @p aut by its coarsest bisimulation @p blocks in @p direction.
+ *
+ * A block has the transitions of all its members. Forward bisimilar states have the same (symbol, target block)
+ *  pairs, so the first member of a block has them all; backward bisimilar ones need the union.
+ */
+Nft quotient_by_bisimulation(const Nft& aut, const Blocks& blocks, const BisimulationDirection direction) {
+	const size_t num_of_states{aut.num_of_states()};
+	Nft result{Nft::with_levels(aut.levels.num_of_levels)};
+	// Blocks are numbered by their smallest states, so the first member of each block comes in block order.
+	std::vector<size_t> member_offsets(blocks.num_of_blocks + 1, 0);
+	for (State state{0}; state < num_of_states; ++state) {
+		const State block{blocks.block_of[state]};
+		if (block == result.num_of_states()) { result.add_state_with_level(aut.levels[state]); }
+		++member_offsets[block + 1];
+	}
+	std::vector<State> members(mata::internal::prepare_cursors(member_offsets));
+	for (State state{0}; state < num_of_states; ++state) {
+		members[member_offsets[blocks.block_of[state] + 1]++] = state;
+	}
+
+	std::vector<std::pair<Symbol, State>> moves{};
+	std::vector<State> targets{};
+	for (State block{0}; block < blocks.num_of_blocks; ++block) {
+		StatePost& post{result.delta.mutable_state_post(block)};
+		if (direction == BisimulationDirection::Forward) {
+			// The representative's posts are already sorted by symbol; only mapped targets need deduplication.
+			for (const SymbolPost& symbol_post : aut.delta[members[member_offsets[block]]]) {
+				targets.clear();
+				for (const State target : symbol_post.targets) { targets.push_back(blocks.block_of[target]); }
+				std::ranges::sort(targets);
+				targets.erase(std::ranges::unique(targets).begin(), targets.end());
+				post.push_back(SymbolPost{symbol_post.symbol, std::span<const State>{targets}});
+			}
+			continue;
+		}
+		moves.clear();
+		for (size_t member{member_offsets[block]}; member < member_offsets[block + 1]; ++member) {
+			for (const SymbolPost& symbol_post : aut.delta[members[member]]) {
+				for (const State target : symbol_post.targets) {
+					moves.emplace_back(symbol_post.symbol, blocks.block_of[target]);
+				}
+			}
+		}
+		std::ranges::sort(moves);
+		moves.erase(std::ranges::unique(moves).begin(), moves.end());
+		for (auto move{moves.begin()}; move != moves.end();) {
+			const Symbol symbol{move->first};
+			targets.clear();
+			for (; move != moves.end() && move->first == symbol; ++move) { targets.push_back(move->second); }
+			post.push_back(SymbolPost{symbol, std::span<const State>{targets}});
+		}
+	}
+	for (const State state : aut.initial) { result.initial.insert(blocks.block_of[state]); }
+	for (const State state : aut.final) { result.final.insert(blocks.block_of[state]); }
+	result.alphabets = aut.alphabets;
+	return result;
+}
+
+/**
+ * @brief Reduce @p aut by alternating forward and backward bisimulation quotients until neither merges states.
+ *
+ * A quotient by the coarsest bisimulation in one direction is minimal in that direction, so the reduction stops once
+ *  the other direction merges nothing either.
+ * @param[out] renaming The state of the result of every state of @p aut.
+ */
+Nft reduce_by_bisimulation(
+	const Nft& aut, std::vector<State>& renaming, const size_t max_directions = std::numeric_limits<size_t>::max()
+) {
+	renaming.resize(aut.num_of_states());
+	std::iota(renaming.begin(), renaming.end(), State{0});
+	Nft reduced{};
+	const Nft* current{&aut};
+	BisimulationDirection direction{
+		max_directions == 2 ? BisimulationDirection::Backward : BisimulationDirection::Forward
+	};
+	for (size_t num_of_stable_directions{0}, directions{0}; num_of_stable_directions < 2 && directions < max_directions;
+		 ++directions) {
+		const Blocks blocks{coarsest_bisimulation(*current, direction)};
+		if (blocks.num_of_blocks == current->num_of_states()) {
+			++num_of_stable_directions;
+		} else {
+			reduced = quotient_by_bisimulation(*current, blocks, direction);
+			current = &reduced;
+			for (State& state : renaming) { state = blocks.block_of[state]; }
+			num_of_stable_directions = 1;
+		}
+		direction = direction == BisimulationDirection::Forward ? BisimulationDirection::Backward
+																: BisimulationDirection::Forward;
+	}
+	if (current == &aut) { return aut; }
+	return reduced;
 }
 
 /// Get targets of the epsilon transitions of @p state.
@@ -2133,6 +2420,15 @@ Nft mata::nft::reduce(const Nft& aut, StateRenaming* state_renaming, const Param
 	std::unordered_map<State, State> reduced_state_map;
 	if (const std::string& algorithm = params.at("algorithm"); "simulation" == algorithm) {
 		result = reduce_by_merge_and_simulation(aut, reduced_state_map);
+	} else if ("bisimulation" == algorithm || "bisimulation-once" == algorithm) {
+		std::vector<State> renaming{};
+		result = reduce_by_bisimulation(
+			aut, renaming, algorithm == "bisimulation-once" ? 2 : std::numeric_limits<size_t>::max()
+		);
+		if (state_renaming) {
+			reduced_state_map.reserve(renaming.size());
+			for (State state{0}; state < renaming.size(); ++state) { reduced_state_map[state] = renaming[state]; }
+		}
 	} else {
 		throw std::runtime_error(
 			std::string{__func__} + " received an unknown value of the \"algorithm\" key: " + algorithm

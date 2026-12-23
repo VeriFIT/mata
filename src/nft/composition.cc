@@ -1172,13 +1172,10 @@ class GeneratedStatesNormalizer {
 	}
 };
 
-/// The generic part of @c CompositionNormalization::Full, run after the composer's own normalization.
-void normalize_fully(Nft& result, const JumpMode jump_mode) {
+/// The generic part of @c CompositionNormalization::Full, run after composition.
+void normalize_fully(Nft& result) {
 	std::shared_ptr<AlphabetLevels> alphabets{result.alphabets};
-	// `remove_epsilon()` takes every transition for one level long.
-	if (jump_mode == JumpMode::NoJump) { result.remove_epsilon(); }
-	result.trim();
-	result = reduce(result);
+	result = reduce(result, nullptr, {{"algorithm", "bisimulation-once"}});
 	result.alphabets = std::move(alphabets);
 }
 } // namespace
@@ -2348,6 +2345,10 @@ std::optional<Nft> compose_fast_with(
 		}
 	};
 
+	// The one-sided fast EPSILON moves of one expansion; reused to avoid allocating per expanded state.
+	std::vector<State> lhs_only_targets;
+	std::vector<std::pair<State, EpsilonFilterMode>> rhs_only_targets;
+
 	/**
 	 * @brief Process potential fast EPSILON transitions (transitions over EPSILON,
 	 * between two zero-level states).
@@ -2379,45 +2380,30 @@ std::optional<Nft> compose_fast_with(
 		// Without an EPSILON post on either side there is no fast EPSILON transition, and nothing to allocate for.
 		if (!lhs_eps_exists && !rhs_eps_exists) { return; }
 
-		StateSet filtered_lhs_fast_eps_targets{lhs_src};
-		StateSet filtered_rhs_fast_eps_targets{rhs_src};
-		if (lhs_eps_exists && lhs.levels.num_of_levels != 1) {
-			std::copy_if(
-				lhs_eps_post_it->targets.cbegin(), lhs_eps_post_it->targets.cend(),
-				std::back_inserter(filtered_lhs_fast_eps_targets), [&](State s) { return lhs.levels[s] == 0; }
-			);
-		}
-		if (rhs_eps_exists && rhs.levels.num_of_levels != 1) {
-			std::copy_if(
-				rhs_eps_post_it->targets.cbegin(), rhs_eps_post_it->targets.cend(),
-				std::back_inserter(filtered_rhs_fast_eps_targets), [&](State s) { return rhs.levels[s] == 0; }
-			);
-		}
-
-		if (filtered_lhs_fast_eps_targets.size() == 1 && filtered_rhs_fast_eps_targets.size() == 1) {
-			// There are no fast EPSILON transitions to process.
-			return;
-		}
-
-		// The one-sided fast EPSILON moves the filter allows, with the filter mode of their targets.
-		std::vector<State> lhs_only_targets;
-		std::vector<std::pair<State, EpsilonFilterMode>> rhs_only_targets;
-		if (epsilon_filter_mode == EpsilonFilterMode::LhsMayMoveAlone) {
-			for (const State lhs_target : filtered_lhs_fast_eps_targets) {
-				if (lhs_target != lhs_src) { lhs_only_targets.push_back(lhs_target); }
+		// The one-sided fast EPSILON moves the filter allows, with the filter mode of their targets. A fast move goes
+		//  to another zero-level state; one-level operands have none.
+		lhs_only_targets.clear();
+		rhs_only_targets.clear();
+		if (lhs_eps_exists && lhs.levels.num_of_levels != 1 &&
+			epsilon_filter_mode == EpsilonFilterMode::LhsMayMoveAlone) {
+			for (const State lhs_target : lhs_eps_post_it->targets) {
+				if (lhs_target != lhs_src && lhs.levels[lhs_target] == 0) { lhs_only_targets.push_back(lhs_target); }
 			}
 		}
-		for (const State rhs_target : filtered_rhs_fast_eps_targets) {
-			if (rhs_target == rhs_src) { continue; }
+		if (rhs_eps_exists && rhs.levels.num_of_levels != 1) {
 			if (const std::optional<EpsilonFilterMode> next_mode = epsilon_filter_step(
 					epsilon_filter_mode, EpsilonFilterAction::SilentRhsOnlyMove, lhs_has_a_silent_lhs_only_move,
 					lhs_gets_stuck_without_moving
 				)) {
-				rhs_only_targets.emplace_back(rhs_target, *next_mode);
+				for (const State rhs_target : rhs_eps_post_it->targets) {
+					if (rhs_target != rhs_src && rhs.levels[rhs_target] == 0) {
+						rhs_only_targets.emplace_back(rhs_target, *next_mode);
+					}
+				}
 			}
 		}
 		if (lhs_only_targets.empty() && rhs_only_targets.empty()) {
-			// The filter refused every fast EPSILON move.
+			// No fast EPSILON transition, or the filter refused every one.
 			return;
 		}
 
@@ -2721,21 +2707,24 @@ Nft compose_fast_checked(
 	check_sync_level_in_range(caller, "lhs", lhs, lhs_sync_level);
 	check_sync_level_in_range(caller, "rhs", rhs, rhs_sync_level);
 	check_result_num_of_levels(caller, lhs, rhs, 1, project_out_sync_levels);
-	const bool normalize_generated{
-		normalization == CompositionNormalization::GeneratedOnly || normalization == CompositionNormalization::Full
+	const bool small_full{
+		normalization == CompositionNormalization::Full && lhs.num_of_states() <= 8 && rhs.num_of_states() <= 8
 	};
-	// Operands that read as they are race both directions only when the caller asks for the trimmed result: on most
-	//  compositions the forward one is the cheaper, and the turns of the reverted one are wasted there.
+	const bool normalize_generated{normalization == CompositionNormalization::GeneratedOnly || small_full};
+	// Trimmed and fully reduced results race both directions: on most compositions the forward one is the cheaper,
+	//  and the turns of the reverted one are wasted there.
 	const auto compose_plain = [&]() {
-		if (normalization == CompositionNormalization::Trim) {
+		if (normalization == CompositionNormalization::Trim ||
+			(normalization == CompositionNormalization::Full && !small_full)) {
 			return compose_fast_trimmed(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels);
 		}
-		return compose_fast_at_once(
-			lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated
-		);
+		Nft plain{
+			compose_fast_at_once(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated)
+		};
+		if (small_full && !project_out_sync_levels) { plain.trim(); }
+		return plain;
 	};
 	Nft result{};
-	bool may_have_jumps{false};
 	if (jump_mode == JumpMode::NoJump) {
 		if (check_operands) {
 			check_no_jump_shape(caller, "lhs", lhs);
@@ -2752,20 +2741,19 @@ Nft compose_fast_checked(
 		if (!lhs_operand.has_jumps() && !rhs_operand.has_jumps()) {
 			result = compose_plain();
 		} else {
-			may_have_jumps = true;
 			result = compose_fast_at_once(
 				lhs_operand, rhs_operand, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated
 			);
-			if (normalization == CompositionNormalization::Trim && !project_out_sync_levels) { result.trim(); }
+			if ((normalization == CompositionNormalization::Trim || normalization == CompositionNormalization::Full) &&
+				!project_out_sync_levels) {
+				result.trim();
+			}
 		}
 	}
 	result.alphabets = compose_alphabets(
 		lhs, rhs, OrdVector<Level>{lhs_sync_level}, OrdVector<Level>{rhs_sync_level}, project_out_sync_levels
 	);
-	// A result with jumps reads them in the jump mode of the operands, unlike remove_epsilon().
-	if (normalization == CompositionNormalization::Full) {
-		normalize_fully(result, may_have_jumps && result.contains_jump_transitions() ? jump_mode : JumpMode::NoJump);
-	}
+	if (normalization == CompositionNormalization::Full) { normalize_fully(result); }
 	return result;
 }
 } // namespace
@@ -4213,9 +4201,12 @@ std::optional<Nft> compose_directly(
 	}
 				   .compose()};
 	// A projected result is trimmed, as the pipeline one is.
-	if (project_out_sync_levels || normalization == CompositionNormalization::Trim) { result.trim(); }
+	if (project_out_sync_levels || normalization == CompositionNormalization::Trim ||
+		normalization == CompositionNormalization::Full) {
+		result.trim();
+	}
 	result.alphabets = compose_alphabets(lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
-	if (normalization == CompositionNormalization::Full) { normalize_fully(result, jump_mode); }
+	if (normalization == CompositionNormalization::Full) { normalize_fully(result); }
 	return result;
 }
 } // namespace
@@ -4333,11 +4324,11 @@ Nft algorithms::compose_general_reference(
 
 	result.alphabets = compose_alphabets(lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
 	// The general composer generates no states of its own, so only `Full` and `Trim` have anything to do.
-	if (normalization == CompositionNormalization::Full) {
-		normalize_fully(result, jump_mode);
-	} else if (normalization == CompositionNormalization::Trim && !project_out_sync_levels) {
+	if ((normalization == CompositionNormalization::Trim || normalization == CompositionNormalization::Full) &&
+		!project_out_sync_levels) {
 		result.trim();
 	}
+	if (normalization == CompositionNormalization::Full) { normalize_fully(result); }
 
 	return result;
 }
