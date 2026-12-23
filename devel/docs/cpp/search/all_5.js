@@ -40,7 +40,7 @@ var searchData=
   ['first_5fepsilon_5fit_37',['first_epsilon_it',['../classmata_1_1posts_1_1Post.html#a1e894a6280c81abe0362aa17532c6de2',1,'mata::posts::Post']]],
   ['first_5fsuccessor_38',['first_successor',['../structmata_1_1internal_1_1TarjanNodeData.html#acf6cd5ff4ce7c07ec6486efd9851afe5',1,'mata::internal::TarjanNodeData']]],
   ['first_5fword_39',['first_word',['../structmata_1_1utils_1_1detail_1_1BitmapWindow.html#ad990b36e2f64aea232d6106876a1b58b',1,'mata::utils::detail::BitmapWindow']]],
-  ['first_5fword_5f_40',['first_word_',['../classmata_1_1nfa_1_1internal_1_1ResidualBits.html#a3dfef9f3dda4372e5661d749c0c1fd37',1,'mata::nfa::internal::ResidualBits']]],
+  ['first_5fword_5f_40',['first_word_',['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#a3dfef9f3dda4372e5661d749c0c1fd37',1,'mata::nfa::internal::MacrostateSymbolPosts::first_word_'],['../classmata_1_1nfa_1_1internal_1_1ResidualBits.html#a3dfef9f3dda4372e5661d749c0c1fd37',1,'mata::nfa::internal::ResidualBits::first_word_']]],
   ['fits_41',['fits',['../classmata_1_1utils_1_1detail_1_1PairGrid.html#a6f1c08fcb397ba721652ba0965fdb022',1,'mata::utils::detail::PairGrid']]],
   ['fixes_42',['Bug Fixes',['../contributing.html#bug-fixes',1,'']]],
   ['flat_2dtable_2ehh_43',['flat-table.hh',['../flat-table_8hh.html',1,'']]],

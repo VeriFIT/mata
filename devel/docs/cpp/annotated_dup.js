@@ -76,6 +76,7 @@ var annotated_dup =
           [ "Node", "structmata_1_1nfa_1_1internal_1_1Node.html", "structmata_1_1nfa_1_1internal_1_1Node" ],
           [ "Step", "structmata_1_1nfa_1_1internal_1_1Step.html", "structmata_1_1nfa_1_1internal_1_1Step" ],
           [ "ProcessedAntichain", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain.html", "classmata_1_1nfa_1_1internal_1_1ProcessedAntichain" ],
+          [ "MacrostateSymbolPosts", "classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html", "classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts" ],
           [ "ResidualBits", "classmata_1_1nfa_1_1internal_1_1ResidualBits.html", "classmata_1_1nfa_1_1internal_1_1ResidualBits" ]
         ] ],
         [ "Nfa", "classmata_1_1nfa_1_1Nfa.html", "classmata_1_1nfa_1_1Nfa" ],
@@ -183,7 +184,8 @@ var annotated_dup =
         [ "TuplePrinter&lt; Tuple, 1 &gt;", "structmata_1_1utils_1_1TuplePrinter_3_01Tuple_00_011_01_4.html", "structmata_1_1utils_1_1TuplePrinter_3_01Tuple_00_011_01_4" ]
       ] ],
       [ "simulation", "namespacemata_1_1simulation.html", [
-        [ "BitRowRelation", "classmata_1_1simulation_1_1BitRowRelation.html", "classmata_1_1simulation_1_1BitRowRelation" ]
+        [ "BitRowRelation", "classmata_1_1simulation_1_1BitRowRelation.html", "classmata_1_1simulation_1_1BitRowRelation" ],
+        [ "ClassSimulationRows", "classmata_1_1simulation_1_1ClassSimulationRows.html", "classmata_1_1simulation_1_1ClassSimulationRows" ]
       ] ],
       [ "Alphabet", "classmata_1_1Alphabet.html", "classmata_1_1Alphabet" ],
       [ "IntAlphabet", "classmata_1_1IntAlphabet.html", "classmata_1_1IntAlphabet" ],

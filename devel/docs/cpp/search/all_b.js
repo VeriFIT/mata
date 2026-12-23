@@ -49,7 +49,7 @@ var searchData=
   ['list_46',['List',['../deprecated.html',1,'Deprecated List'],['../todo.html',1,'Todo List']]],
   ['lists_47',['Lists',['../script-language.html#lists',1,'']]],
   ['lo_48',['lo',['../structmata_1_1nfaintv_1_1IntervalPost_1_1Entry.html#a48e65c6204e37714d9017a0f711298c7',1,'mata::nfaintv::IntervalPost::Entry::lo'],['../structmata_1_1nfaintv_1_1IntervalPostBuilder_1_1Item.html#a48e65c6204e37714d9017a0f711298c7',1,'mata::nfaintv::IntervalPostBuilder::Item::lo'],['../structmata_1_1nfaintv_1_1Interval.html#a48e65c6204e37714d9017a0f711298c7',1,'mata::nfaintv::Interval::lo'],['../structmata_1_1nftintv_1_1internal_1_1LabelledTarget.html#a48e65c6204e37714d9017a0f711298c7',1,'mata::nftintv::internal::LabelledTarget::lo']]],
-  ['load_49',['load',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a78f61ac2dd03bcba8e09ca20cd7d68e3',1,'mata::posts::DeltaTransitions::const_iterator']]],
+  ['load_49',['load',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a78f61ac2dd03bcba8e09ca20cd7d68e3',1,'mata::posts::DeltaTransitions::const_iterator::load()'],['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#a02e68001c5be89c1dcd0516afe6aaa83',1,'mata::nfa::internal::MacrostateSymbolPosts::load()']]],
   ['loading_20does_50',['What loading does',['../script-language.html#what-loading-does',1,'']]],
   ['log_5fverbosity_51',['LOG_VERBOSITY',['../namespacemata.html#ae616a42f5bbff8b0a18d7175996ee832',1,'mata']]],
   ['loops_20and_20recursion_52',['Loops and recursion',['../script-language.html#loops-and-recursion',1,'']]],

@@ -23,5 +23,6 @@ var namespacemata_1_1internal =
     [ "prepare_cursors", "namespacemata_1_1internal.html#ac84c0dd6410b6296d11c97ab46a806a2", null ],
     [ "tarjan_scc_discover", "namespacemata_1_1internal.html#a0db22dfb3992b85e723cbc0af05053de", null ],
     [ "unite_epsilon_closures", "namespacemata_1_1internal.html#a9148d348a0325c9fe6d83963da70f790", null ],
+    [ "unite_target_sets", "namespacemata_1_1internal.html#ae4b837a11c99bfbbb029e1600c8ae603", null ],
     [ "NO_COMPONENT", "namespacemata_1_1internal.html#a0aa11071bb785a36fb8782cf528166cf", null ]
 ];

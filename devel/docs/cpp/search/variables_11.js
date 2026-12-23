@@ -18,6 +18,6 @@ var searchData=
   ['rhs_5fstate_15',['rhs_state',['../structCompositionKey.html#a0423befac35c5d3e5132b397efa4ce8c',1,'CompositionKey::rhs_state'],['../structCompositionKey_3_01false_01_4.html#a0423befac35c5d3e5132b397efa4ce8c',1,'CompositionKey&lt; false &gt;::rhs_state']]],
   ['rhs_5fsync_5fprops_5f_16',['rhs_sync_props_',['../classFastComposer.html#a808249ac6260ed67348860c8e773fb8f',1,'FastComposer']]],
   ['right_17',['right',['../structmata_1_1ta_1_1detail_1_1ProductState.html#affab4d2908f418abad128942bb9aa1b7',1,'mata::ta::detail::ProductState::right'],['../structmata_1_1ta_1_1detail_1_1RulePair.html#aa022cff9934a1a99bd77c49ca6a135a2',1,'mata::ta::detail::RulePair::right']]],
-  ['rows_5f_18',['rows_',['../classmata_1_1simulation_1_1BitRowRelation.html#a5801640d7d0411aaa3e2e1af20bc7d7a',1,'mata::simulation::BitRowRelation']]],
+  ['rows_5f_18',['rows_',['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#ac991d1db3ada1cd99078a2b506c8fbd5',1,'mata::nfa::internal::MacrostateSymbolPosts::rows_'],['../classmata_1_1simulation_1_1BitRowRelation.html#a5801640d7d0411aaa3e2e1af20bc7d7a',1,'mata::simulation::BitRowRelation::rows_'],['../classmata_1_1simulation_1_1ClassSimulationRows.html#ac991d1db3ada1cd99078a2b506c8fbd5',1,'mata::simulation::ClassSimulationRows::rows_']]],
   ['rule_19',['rule',['../structmata_1_1ta_1_1detail_1_1RulePosition.html#ae4abe10a177ea1b9f33ccc323ffc04bf',1,'mata::ta::detail::RulePosition']]]
 ];

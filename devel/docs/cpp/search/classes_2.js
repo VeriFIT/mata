@@ -7,11 +7,12 @@ var searchData=
   ['chain_3c_20targets_20_3e_4',['Chain&lt; Targets &gt;',['../structmata_1_1posts_1_1internal_1_1Chain_3_01Targets_01_4.html',1,'mata::posts::internal']]],
   ['checkpoint_5',['Checkpoint',['../structmata_1_1Mintermization_1_1Checkpoint.html',1,'mata::Mintermization']]],
   ['chunk_6',['Chunk',['../structmata_1_1NameStore_1_1Chunk.html',1,'mata::NameStore']]],
-  ['closedset_7',['ClosedSet',['../structmata_1_1ClosedSet.html',1,'mata']]],
-  ['compositionkey_8',['CompositionKey',['../structCompositionKey.html',1,'']]],
-  ['compositionkey_3c_20false_20_3e_9',['CompositionKey&lt; false &gt;',['../structCompositionKey_3_01false_01_4.html',1,'']]],
-  ['compositionschedule_10',['CompositionSchedule',['../structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html',1,'CompositionSchedule'],['../structmata_1_1nftintv_1_1algorithms_1_1CompositionSchedule.html',1,'CompositionSchedule']]],
-  ['const_5fiterator_11',['const_iterator',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html',1,'DeltaTransitions&lt; D &gt;::const_iterator'],['../classmata_1_1posts_1_1PostMoves_1_1const__iterator.html',1,'PostMoves&lt; P &gt;::const_iterator'],['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html',1,'SuccessorCursor&lt; P, Arity &gt;::const_iterator']]],
-  ['cursor_12',['Cursor',['../classmata_1_1nfaintv_1_1Delta_1_1Cursor.html',1,'mata::nfaintv::Delta']]],
-  ['cursoroperand_13',['CursorOperand',['../classCursorOperand.html',1,'']]]
+  ['classsimulationrows_7',['ClassSimulationRows',['../classmata_1_1simulation_1_1ClassSimulationRows.html',1,'mata::simulation']]],
+  ['closedset_8',['ClosedSet',['../structmata_1_1ClosedSet.html',1,'mata']]],
+  ['compositionkey_9',['CompositionKey',['../structCompositionKey.html',1,'']]],
+  ['compositionkey_3c_20false_20_3e_10',['CompositionKey&lt; false &gt;',['../structCompositionKey_3_01false_01_4.html',1,'']]],
+  ['compositionschedule_11',['CompositionSchedule',['../structmata_1_1nft_1_1algorithms_1_1CompositionSchedule.html',1,'CompositionSchedule'],['../structmata_1_1nftintv_1_1algorithms_1_1CompositionSchedule.html',1,'CompositionSchedule']]],
+  ['const_5fiterator_12',['const_iterator',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html',1,'DeltaTransitions&lt; D &gt;::const_iterator'],['../classmata_1_1posts_1_1PostMoves_1_1const__iterator.html',1,'PostMoves&lt; P &gt;::const_iterator'],['../classmata_1_1posts_1_1SuccessorCursor_1_1const__iterator.html',1,'SuccessorCursor&lt; P, Arity &gt;::const_iterator']]],
+  ['cursor_13',['Cursor',['../classmata_1_1nfaintv_1_1Delta_1_1Cursor.html',1,'mata::nfaintv::Delta']]],
+  ['cursoroperand_14',['CursorOperand',['../classCursorOperand.html',1,'']]]
 ];

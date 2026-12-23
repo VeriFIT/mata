@@ -18,7 +18,7 @@ var searchData=
   ['arity_5fof_15',['arity_of',['../namespacemata_1_1posts.html#a37d53f095603df7090992c8c29ef80c4',1,'mata::posts']]],
   ['at_5ffinal_16',['at_final',['../structmata_1_1nft_1_1internal_1_1PostStop.html#aa9d123c327a2fa771ab6798751ecd71a',1,'mata::nft::internal::PostStop']]],
   ['attributes_17',['attributes',['../classmata_1_1nfa_1_1Nfa.html#a9940a10e012e8478a15cdf1833875f49',1,'mata::nfa::Nfa']]],
-  ['aut_5f_18',['aut_',['../classmata_1_1applications_1_1strings_1_1ShortestWordsMap.html#aea68cba5fe381c8c9f3e634bbe8a9b5a',1,'mata::applications::strings::ShortestWordsMap']]],
+  ['aut_5f_18',['aut_',['../classmata_1_1applications_1_1strings_1_1ShortestWordsMap.html#aea68cba5fe381c8c9f3e634bbe8a9b5a',1,'mata::applications::strings::ShortestWordsMap::aut_'],['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#a667daf162d6f1ede197e469cc3b7d1cf',1,'mata::nfa::internal::MacrostateSymbolPosts::aut_']]],
   ['automaton_19',['automaton',['../structmata_1_1applications_1_1strings_1_1seg__nfa_1_1NoodleSegment.html#a06615535dcdbca8dbecf18ab07fc3094',1,'mata::applications::strings::seg_nfa::NoodleSegment::automaton'],['../structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a848b70835d2e932b760b753aa6a85eb3',1,'mata::applications::strings::seg_nfaintv::NoodleSegment::automaton']]],
   ['automaton_5f_20',['automaton_',['../classmata_1_1applications_1_1strings_1_1seg__nfa_1_1Segmentation.html#a7704986c28acb79cefa9a0ef5bd42bad',1,'mata::applications::strings::seg_nfa::Segmentation']]],
   ['automaton_5ftype_21',['automaton_type',['../classmata_1_1IntermediateAut.html#a85a0b8fb7c2f551d8fd2085f3c193f3f',1,'mata::IntermediateAut']]]

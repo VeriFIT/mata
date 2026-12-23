@@ -65,6 +65,6 @@ var searchData=
   ['rollback_62',['rollback',['../classmata_1_1Mintermization.html#a5db20079a1b392e068940005eeee396b',1,'mata::Mintermization']]],
   ['room_5ffor_63',['room_for',['../classmata_1_1parser_1_1MataWriter.html#a82247a48677ab106fe3b2f042d4b193d',1,'mata::parser::MataWriter']]],
   ['root_64',['root',['../classmata_1_1FormulaGraph.html#ac4597c45d22d36bfd557641df21e3dd7',1,'mata::FormulaGraph']]],
-  ['row_5fof_65',['row_of',['../classmata_1_1utils_1_1detail_1_1PairGrid.html#ab501aa45093f6d8a3739edd1cc1cb72f',1,'mata::utils::detail::PairGrid']]],
+  ['row_5fof_65',['row_of',['../classmata_1_1utils_1_1detail_1_1PairGrid.html#ab501aa45093f6d8a3739edd1cc1cb72f',1,'mata::utils::detail::PairGrid::row_of()'],['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#a82a8380f353f3a15e29cc006798b9989',1,'mata::nfa::internal::MacrostateSymbolPosts::row_of(const Symbol symbol)'],['../classmata_1_1nfa_1_1internal_1_1MacrostateSymbolPosts.html#a23480b96987ec1a1200ef1d0067f9619',1,'mata::nfa::internal::MacrostateSymbolPosts::row_of(const std::vector&lt; Symbol &gt;::const_iterator symbol_it)']]],
   ['run_66',['run',['../classFastComposer.html#ad0da1a254b9ada64640b402ca1e320de',1,'FastComposer']]]
 ];

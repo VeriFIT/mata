@@ -149,6 +149,9 @@ Functions</h2></td></tr>
 <tr class="memitem:a9148d348a0325c9fe6d83963da70f790" id="r_a9148d348a0325c9fe6d83963da70f790"><td class="memTemplParams" colspan="2">template&lt;typename Targets, typename AddOwn, typename AddPost, typename Write&gt; </td></tr>
 <tr class="memitem:a9148d348a0325c9fe6d83963da70f790 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9148d348a0325c9fe6d83963da70f790">unite_epsilon_closures</a> (const std::span&lt; const Targets *const &gt; successors, <a class="el" href="classmata_1_1utils_1_1SparseSet.html">utils::SparseSet</a>&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;final, AddOwn &amp;&amp;add_own, AddPost &amp;&amp;add_post, Write &amp;&amp;write)</td></tr>
 <tr class="memdesc:a9148d348a0325c9fe6d83963da70f790"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the closure post of every component of the epsilon graph <code class="param">successors</code> and adds the states whose closure holds a final state to <code class="param">final</code>.  <br /></td></tr>
+<tr class="memitem:ae4b837a11c99bfbbb029e1600c8ae603" id="r_ae4b837a11c99bfbbb029e1600c8ae603"><td class="memTemplParams" colspan="2">template&lt;class Posts, class TargetsOf&gt; </td></tr>
+<tr class="memitem:ae4b837a11c99bfbbb029e1600c8ae603 template"><td class="memItemLeft"><a class="el" href="namespacemata.html#a80df479a6368a9ae1edd6b64fd62a70a">StateSet</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae4b837a11c99bfbbb029e1600c8ae603">unite_target_sets</a> (const Posts &amp;<a class="el" href="namespacemata_1_1posts.html">posts</a>, TargetsOf &amp;&amp;targets_of, std::vector&lt; uint64_t &gt; &amp;words, std::vector&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;buffer)</td></tr>
+<tr class="memdesc:ae4b837a11c99bfbbb029e1600c8ae603"><td class="mdescLeft">&#160;</td><td class="mdescRight">The union of the target sets <code class="param">targets_of</code> gives for the elements of <code class="param">posts</code>.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -577,6 +580,44 @@ template&lt;typename Targets, typename AddOwn, typename AddPost, typename Write&
 </dl>
 
 <p class="definition">Definition at line <a class="el" href="epsilon-components_8hh_source.html#l00120">120</a> of file <a class="el" href="epsilon-components_8hh_source.html">epsilon-components.hh</a>.</p>
+
+</div>
+</div>
+<a id="ae4b837a11c99bfbbb029e1600c8ae603" name="ae4b837a11c99bfbbb029e1600c8ae603"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae4b837a11c99bfbbb029e1600c8ae603">&#9670;&#160;</a></span>unite_target_sets()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;class Posts, class TargetsOf&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="namespacemata.html#a80df479a6368a9ae1edd6b64fd62a70a">StateSet</a> unite_target_sets </td>
+          <td>(</td>
+          <td class="paramtype">const Posts &amp;</td>          <td class="paramname"><span class="paramname"><em>posts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">TargetsOf &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>targets_of</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; uint64_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>words</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="namespacemata.html#a5bda81a831f5c251887389b284acf64e">State</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>buffer</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The union of the target sets <code class="param">targets_of</code> gives for the elements of <code class="param">posts</code>. </p>
+<p>One set is copied and two are merged. More are marked in a bitmap over the words spanning the targets when there are no more words than targets, which costs the targets and the words instead of a sort; otherwise they are sorted once. <code class="param">words</code> and <code class="param">buffer</code> are reused scratch. </p>
+
+<p class="definition">Definition at line <a class="el" href="unite-target-sets_8hh_source.html#l00028">28</a> of file <a class="el" href="unite-target-sets_8hh_source.html">unite-target-sets.hh</a>.</p>
 
 </div>
 </div>

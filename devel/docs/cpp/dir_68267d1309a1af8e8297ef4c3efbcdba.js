@@ -10,5 +10,7 @@ var dir_68267d1309a1af8e8297ef4c3efbcdba =
     [ "explicit-section-reader.hh", "explicit-section-reader_8hh.html", "explicit-section-reader_8hh" ],
     [ "intern-table.hh", "intern-table_8hh.html", "intern-table_8hh" ],
     [ "mata-writer.hh", "mata-writer_8hh.html", "mata-writer_8hh" ],
-    [ "simulation-bit-row.hh", "simulation-bit-row_8hh.html", "simulation-bit-row_8hh" ]
+    [ "simulation-bit-row.hh", "simulation-bit-row_8hh.html", "simulation-bit-row_8hh" ],
+    [ "simulation-class-rows.hh", "simulation-class-rows_8hh.html", "simulation-class-rows_8hh" ],
+    [ "unite-target-sets.hh", "unite-target-sets_8hh.html", "unite-target-sets_8hh" ]
 ];
