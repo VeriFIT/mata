@@ -1,0 +1,24 @@
+diff --git a/src/smt/theory_str_noodler/decision_procedure.cpp b/src/smt/theory_str_noodler/decision_procedure.cpp
+index 0cdb9d342..cf3e154c6 100644
+--- a/src/smt/theory_str_noodler/decision_procedure.cpp
++++ b/src/smt/theory_str_noodler/decision_procedure.cpp
+@@ -269,10 +269,15 @@ namespace smt::noodler {
+          * i_l-th left var (i.e. left_side_vars[i_l]) and the second element i_r = noodle[i].second[1] tell us that
+          * it belongs to the i_r-th division of the right side (i.e. right_side_division[i_r])
+          **/
+-        auto noodles = mata::applications::strings::seg_nfa::noodlify_for_equation(left_side_automata,
+-                                                                    right_side_automata,
+-                                                                    false,
+-                                                                    {{"reduce", "forward"}, {"order_delimiters", "true"}});
++        const auto order_kind = left_side_automata.size() + right_side_automata.size() > 16
++            ? mata::applications::strings::seg_nfa::NoodleOrder::Kind::LargestFirst
++            : mata::applications::strings::seg_nfa::NoodleOrder::Kind::Forward;
++        std::vector<mata::applications::strings::seg_nfa::NoodleWithEpsilonsCounter> noodles;
++        for (auto noodle : mata::applications::strings::seg_nfa::noodlify_for_equation_lazy(
++                 left_side_automata, right_side_automata, false,
++                 {{"reduce", "forward"}, {"order_delimiters", "true"}}, {.kind = order_kind})) {
++            noodles.push_back(std::move(noodle));
++        }
+         bool more_than_one_noodle = noodles.size() > 1;
+ 
+         for (const auto &noodle : noodles) {

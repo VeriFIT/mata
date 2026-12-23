@@ -1,0 +1,21 @@
+diff --git a/src/smt/theory_str_noodler/decision_procedure.cpp b/src/smt/theory_str_noodler/decision_procedure.cpp
+index 0cdb9d342..20d03ab91 100644
+--- a/src/smt/theory_str_noodler/decision_procedure.cpp
++++ b/src/smt/theory_str_noodler/decision_procedure.cpp
+@@ -4,6 +4,7 @@
+ #include <functional>
+ #include <ranges>
+ #include <numeric> 
++#include <random>
+ 
+ #include <mata/applications/strings.hh>
+ #include "util.h"
+@@ -273,6 +274,8 @@ namespace smt::noodler {
+                                                                     right_side_automata,
+                                                                     false,
+                                                                     {{"reduce", "forward"}, {"order_delimiters", "true"}});
++        std::mt19937 generator{ 0 };
++        std::shuffle(noodles.begin(), noodles.end(), generator);
+         bool more_than_one_noodle = noodles.size() > 1;
+ 
+         for (const auto &noodle : noodles) {

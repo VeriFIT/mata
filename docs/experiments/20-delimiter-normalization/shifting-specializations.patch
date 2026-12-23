@@ -1,0 +1,59 @@
+diff --git a/src/nfa/operations.cc b/src/nfa/operations.cc
+index 35e9742182..e6a7324408 100644
+--- a/src/nfa/operations.cc
++++ b/src/nfa/operations.cc
+@@ -953,6 +953,11 @@ Nfa mata::nfa::order_adjacent_markers(const Nfa& aut, const std::vector<Symbol>&
+ 	const size_t none{markers.size()};
+ 	const size_t num_of_ranks{markers.size() + 1};
+ 	const auto rank_of = [&](const Symbol symbol) {
++		if (markers.size() == 2) {
++			if (symbol == markers[0]) { return size_t{0}; }
++			if (symbol == markers[1]) { return size_t{1}; }
++			return none;
++		}
+ 		const auto marker{std::ranges::find(markers, symbol)};
+ 		return marker == markers.end() ? none : static_cast<size_t>(marker - markers.begin());
+ 	};
+@@ -993,9 +998,8 @@ Nfa mata::nfa::order_adjacent_markers(const Nfa& aut, const std::vector<Symbol>&
+ 			}
+ 			// Distinct targets have distinct copies; only their order needs restoring.
+ 			std::ranges::sort(targets);
+-			result.delta.mutable_state_post(source).push_back(
+-				SymbolPost{symbol_post.symbol, std::span<const State>{targets}}
+-			);
++			// Input symbols are sorted, so Delta appends instead of binary-searching and copying the new post.
++			result.delta.add(source, symbol_post.symbol, std::span<const State>{targets});
+ 		}
+ 	}
+ 	result.trim();
+diff --git a/src/nfaintv/operations.cc b/src/nfaintv/operations.cc
+index a86a7f5e1d..53f864ae06 100644
+--- a/src/nfaintv/operations.cc
++++ b/src/nfaintv/operations.cc
+@@ -518,20 +518,23 @@ NfaIntv mata::nfaintv::order_adjacent_markers(const NfaIntv& aut, const std::vec
+ 		return copied;
+ 	};
+ 	for (const State state : aut.initial) { result.initial.insert(copy(state, none)); }
+-	IntervalPostBuilder builder{};
+ 	while (!worklist.empty()) {
+ 		const auto [state, last_rank]{worklist.back()};
+ 		worklist.pop_back();
+ 		const State source{copy_of[state * num_of_ranks + last_rank]};
++		IntervalPost ordered_post{};
+ 		for (const IntervalPost::Entry& entry : aut.delta[state]) {
+ 			for_each_piece(entry, [&](const Interval interval, const size_t rank) {
+ 				if (rank != none && last_rank != none && rank < last_rank) { return; }
++				Targets targets{};
+ 				for (const State target : entry.targets) {
+-					builder.add(interval, copy(target, lowest_rank[target] < rank ? rank : none));
++					targets.insert(copy(target, lowest_rank[target] < rank ? rank : none));
+ 				}
++				// Input intervals are sorted: append instead of sorting and sweeping the same items again.
++				ordered_post.append(interval, std::move(targets));
+ 			});
+ 		}
+-		if (!builder.empty()) { result.delta.mutable_post(source) = builder.build(); }
++		result.delta.mutable_post(source) = std::move(ordered_post);
+ 	}
+ 	result.trim();
+ 	return result;
