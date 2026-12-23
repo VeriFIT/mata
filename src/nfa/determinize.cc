@@ -1001,25 +1001,28 @@ class StateSetTable {
 
 	struct Key {
 		ChunkSpan states;
-		uint32_t hash;
+		uint32_t hash; ///< Indexes the slot.
+		uint64_t hash64; ///< Full-width mix of the same chains: the gate of the chunk comparison.
 	};
 
 	/// Key of @p states. It also prefetches the slot.
 	Key key_of(const ChunkSpan states) const {
-		// Hash the states, in two independent chains of multiplications for speed.
+		// Hash the states, in two independent chains of multiplications for speed. Both chains make up the 64-bit
+		//  hash; their mix makes the 32-bit slot index.
 		uint64_t bits_hash = states.size() * GOLDEN;
 		uint64_t words_hash = mata::utils::HASH_SEED;
 		for (const Chunk& chunk : states) {
 			bits_hash = (std::rotl(bits_hash, 23) ^ chunk.bits) * GOLDEN;
 			words_hash = (std::rotl(words_hash, 23) ^ chunk.word) * GOLDEN;
 		}
-		const auto hash = static_cast<uint32_t>(mata::utils::hash_mix(bits_hash ^ std::rotl(words_hash, 32)));
+		const uint64_t hash64 = bits_hash ^ std::rotl(words_hash, 32);
+		const auto hash = static_cast<uint32_t>(mata::utils::hash_mix(hash64));
 
 		// The slot is likely a cache miss: fetch it now, so the miss overlaps with the work before its lookup.
 #if defined(__GNUC__) || defined(__clang__) // A builtin of GCC and Clang (standard C++ has no prefetch)
 		__builtin_prefetch(&table_[hash & (table_.size() - 1)]);
 #endif
-		return Key{states, hash};
+		return Key{states, hash, hash64};
 	}
 
 	/// Id of @p states, and whether it is new. @p states must not point into the table.
@@ -1031,7 +1034,9 @@ class StateSetTable {
 		// Linear probing, until the set or an empty slot.
 		for (; table_[slot].id != NO_ID; slot = (slot + 1) & slot_mask) {
 			const Slot found = table_[slot];
-			if (found.hash == key.hash && std::ranges::equal(chunks(found.id), key.states)) {
+			// The 64-bit hash gates the chunk comparison: a hit compares the whole set, so gate it on a full-width
+			//  hash of the same chains.
+			if (found.hash == key.hash && found.hash64 == key.hash64 && std::ranges::equal(chunks(found.id), key.states)) {
 				return {found.id, false};
 			}
 		}
@@ -1040,7 +1045,7 @@ class StateSetTable {
 		// Not chunks_.insert() (GCC keeps it out of line, slower); C++23 append_range() would do, but GCC 14 lacks it.
 		for (const Chunk& chunk : key.states) { chunks_.push_back(chunk); }
 		offsets_.push_back(chunks_.size());
-		table_[slot] = Slot{id, key.hash};
+		table_[slot] = Slot{id, key.hash, key.hash64};
 		if (2 * size() > table_.size()) { rehash(2 * table_.size()); }
 		return {id, true};
 	}
@@ -1049,11 +1054,12 @@ class StateSetTable {
 	/// A slot: an id and its hash, so that most probes need not read the sets.
 	struct Slot {
 		uint32_t id; ///< NO_ID if the slot is empty.
-		uint32_t hash;
+		uint32_t hash; ///< The slot index.
+		uint64_t hash64; ///< The full-width hash of the set.
 	};
 
 	static constexpr size_t INITIAL_SLOTS = 64;
-	static constexpr Slot EMPTY_SLOT = {NO_ID, 0};
+	static constexpr Slot EMPTY_SLOT = {NO_ID, 0, 0};
 
 	std::vector<Chunk> chunks_ = {};
 	std::vector<size_t> offsets_ = {0}; ///< Set i is chunks_[offsets_[i] .. offsets_[i + 1]).
@@ -1479,7 +1485,7 @@ class FourRussiansDeterminizer {
 		successors.posts.clear();
 		successors.num_of_chunks = 0;
 		post_->for_each_post(macrostates_.chunks(macrostate), [&](const ClassId class_id, const ChunkSpan targets) {
-			successors.posts.push_back(Successor{class_id, StateSetTable::Key{targets, 0}}); // Hashed below.
+			successors.posts.push_back(Successor{class_id, StateSetTable::Key{targets, 0, 0}}); // Hashed below.
 			successors.num_of_chunks += targets.size();
 			return true;
 		});
