@@ -14,6 +14,7 @@
 #include "mata/nftintv/operations.hh"
 #include "mata/utils/assert.hh"
 
+#include "../../nfa/bisimulation-internal.hh"
 #include "delimiter-chains.hh"
 #include "merge-noodles.hh"
 #include "reachability.hh"
@@ -1201,11 +1202,16 @@ std::optional<TransducerProduct> transducer_product(
 	return TransducerProduct{.nfa = std::move(intersection_nfa), .levels = std::move(levels)};
 }
 
+NfaIntv reduce_bisimulation(NfaIntv aut) {
+	const nfaintv::AlphabetPartition partition{{aut}};
+	return partition.from_nfa(nfa::internal::reduce_bisimulation(partition.to_nfa(aut)));
+}
+
 /// Reduces the trimmed projection @p projected, which has EPSILON transitions only if @p has_epsilon; see projection().
 NfaIntv reduced_projection(NfaIntv projected, const bool has_epsilon) {
-	if (has_epsilon) { projected = nfaintv::remove_epsilon(nfaintv::reduce(projected)); }
+	if (has_epsilon) { projected = nfaintv::remove_epsilon(reduce_bisimulation(std::move(projected))); }
 	if (std::optional<NfaIntv> minimal{minimal_if_smaller(projected)}) { return std::move(*minimal); }
-	return nfaintv::reduce(projected);
+	return reduce_bisimulation(std::move(projected));
 }
 
 /**
@@ -1289,10 +1295,10 @@ class ProjectionCache {
  * The language of nfa::reduce(nfa::remove_epsilon(nft::project_to(transducer, level))), as noodlification.cc builds
  *  it, built differently: every transition (x, y) becomes one edge over x or y between level-0 states, EPSILON
  *  included, and a jump [a,b] one edge over [a,b] on either side. The result is reduced before the removal of EPSILON
- *  too, which the simulation quotient allows as it keeps the language with EPSILON read as a letter. For Noodler's
- *  per-symbol transducers, project_to() and the EPSILON closure have tens of times more transitions than the
- *  transducer. A projection forgets the other track, so it is often far from minimal after the simulation
- *  reduction; it is replaced by its minimal DFA when that is smaller, see minimal_if_smaller(). The reductions are
+ *  too, which a language-preserving quotient allows as it keeps the language with EPSILON read as a letter. For
+ *  Noodler's per-symbol transducers, project_to() and the EPSILON closure have tens of times more transitions than the
+ *  transducer. A projection forgets the other track, so it is often far from minimal after its reductions; it is
+ *  replaced by its minimal DFA when that is smaller, see minimal_if_smaller(). The reductions are
  *  cached per thread, see ProjectionCache.
  */
 NfaIntv projection(const NftIntv& transducer, const Level level) {
