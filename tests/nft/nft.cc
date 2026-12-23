@@ -3437,6 +3437,57 @@ TEST_CASE("mata::nft::Nft::read_word[_by_levels]()") {
 		CHECK(nft.read_word(Word{}) == StateSet{0, 1});
 		CHECK(nft.read_word_by_levels({{}, {}, {}}) == StateSet{0, 1});
 	}
+
+	SECTION("large frontiers around the deduplication cutoff match post()") {
+		for (const State num_targets : {State{31}, State{32}, State{33}}) {
+			Nft large{Nft::with_levels(1, num_targets + 2, {0, 1})};
+			for (const State source : {State{0}, State{1}}) {
+				for (State target{2}; target < num_targets + 2; ++target) { large.delta.add(source, 'a', target); }
+			}
+			INFO("targets per source " << num_targets);
+			CHECK(
+				large.read_word_by_levels({{'a'}}) ==
+				large.post(StateSet{large.initial.begin(), large.initial.end()}, 'a')
+			);
+		}
+	}
+
+	SECTION("strictly increasing large frontiers match post()") {
+		constexpr State num_targets{40};
+		Nft large{Nft::with_levels(1, num_targets + 1, {0})};
+		for (State target{1}; target <= num_targets; ++target) { large.delta.add(0, 'a', target); }
+		CHECK(
+			large.read_word_by_levels({{'a'}}) == large.post(StateSet{large.initial.begin(), large.initial.end()}, 'a')
+		);
+	}
+
+	SECTION("large DONT_CARE frontiers match post()") {
+		constexpr State num_targets{40};
+		Nft large{Nft::with_levels(1, num_targets + 2, {0, 1})};
+		for (const State source : {State{0}, State{1}}) {
+			for (State target{2}; target < num_targets + 2; ++target) {
+				large.delta.add(source, 'a', target);
+				large.delta.add(source, 'b', target);
+			}
+		}
+		large.delta.add(0, DONT_CARE, 2);
+		CHECK(
+			large.read_word_by_levels({{DONT_CARE}}) ==
+			large.post(StateSet{large.initial.begin(), large.initial.end()}, DONT_CARE)
+		);
+	}
+
+	SECTION("sparse large frontiers match post()") {
+		constexpr State num_targets{32};
+		constexpr State target_stride{256};
+		Nft large{Nft::with_levels(1, 2 + num_targets * target_stride, {0, 1})};
+		for (const State source : {State{0}, State{1}}) {
+			for (State i{0}; i < num_targets; ++i) { large.delta.add(source, 'a', 2 + i * target_stride); }
+		}
+		CHECK(
+			large.read_word_by_levels({{'a'}}) == large.post(StateSet{large.initial.begin(), large.initial.end()}, 'a')
+		);
+	}
 }
 
 TEST_CASE("mata::nft::fw-direct-simulation()") { // {{{
