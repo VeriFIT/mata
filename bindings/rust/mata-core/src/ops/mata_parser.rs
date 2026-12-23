@@ -1033,8 +1033,7 @@ pub(super) fn construct_staged<S: BuildHasher>(
 		.filter(|section| section.kind == "NFA-bits")
 		.collect();
 	let mut bit_automata = bitvector::build_with_names(&bit_sections)?.into_iter();
-	let mut owned = alphabet.as_deref().cloned();
-	let result = with_symbols(owned.as_mut().or(alphabet), |symbols| {
+	let result = with_symbols(alphabet, |symbols| {
 		sections
 			.iter()
 			.enumerate()
