@@ -11,6 +11,7 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -325,6 +326,7 @@ const ParameterMap RESIDUAL_AFTER{{"algorithm", "residual"}, {"type", "after"}, 
 const ParameterMap RESIDUAL_WITH{{"algorithm", "residual"}, {"type", "with"}, {"direction", "forward"}};
 const ParameterMap CLASSICAL{{"algorithm", "classical"}};
 const ParameterMap BRZOZOWSKI{{"algorithm", "brzozowski"}};
+const ParameterMap HOPCROFT{{"algorithm", "hopcroft"}};
 const ParameterMap HOPCROFT_NONDET{{"algorithm", "hopcroft_nondet"}};
 const ParameterMap NAIVE{{"algorithm", "naive"}};
 const ParameterMap ANTICHAINS{{"algorithm", "antichains"}};
@@ -387,6 +389,15 @@ void check_nfa_properties(
 	// The language and the state count alone can also be met by an NFA, so require a DFA unconditionally.
 	CHECK(hopcroft.is_deterministic());
 	if (!brzozowski.final.empty()) { CHECK(hopcroft.num_of_states() == brzozowski.num_of_states()); }
+
+	// "hopcroft" itself keeps its precondition (#734): it rejects exactly the nondeterministic inputs with
+	//  std::invalid_argument. On a deterministic input it preserves the language; it does not trim, so an
+	//  untrimmed input may stay non-minimal and only the language, not the state count, is checked.
+	if (nfa.is_deterministic()) {
+		CHECK(same_language_on(minimize(nfa, HOPCROFT), nfa, words));
+	} else {
+		CHECK_THROWS_AS(minimize(nfa, HOPCROFT), std::invalid_argument);
+	}
 
 	// A deterministic copy is needed by the deterministic shortcut of the complement below.
 	Nfa deterministic{determinize(nfa)};
@@ -738,7 +749,8 @@ TEST_CASE("mata::nfa differential: the forward simulation is the greatest fixpoi
 	for (unsigned seed{0}; seed < 400; ++seed) { check_simulation(seed); }
 }
 
-// minimize(nfa, "hopcroft_nondet") on the raw random NFA is checked above since #734 fixed its input normalization.
+// The raw-NFA properties of minimize() with "hopcroft" (precondition) and "hopcroft_nondet" (input normalization)
+//  are checked above (#734, #901).
 
 // A hidden sweep over larger automata and longer words; the tagged-out default run stays fast.
 TEST_CASE("mata::nfa differential: larger sweep", "[.differential-sweep]") {
