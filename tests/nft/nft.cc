@@ -3930,6 +3930,18 @@ TEST_CASE("mata::nft::reduce() by bisimulation") {
 		CHECK(are_equivalent(exhaustive_transitions, transitions_only));
 	}
 
+	SECTION("a level outside the declared range is rejected") {
+		const Nft parsed{
+			builder::parse_from_mata(std::string{"@NFT-explicit\n%LevelsNum 2\n%Levels q:3\n%Initial q\n%Final q\n"})
+		};
+		Nft missing{Nft::with_levels(Levels{2, {0, 0}}, 2, {0}, {1})};
+		missing.levels.resize(1);
+		for (const char* const algorithm : {"bisimulation", "bisimulation-once"}) {
+			CHECK_THROWS_AS(reduce(parsed, nullptr, {{"algorithm", algorithm}}), std::invalid_argument);
+			CHECK_THROWS_AS(reduce(missing, nullptr, {{"algorithm", algorithm}}), std::invalid_argument);
+		}
+	}
+
 	SECTION("many levels do not make distance seeding quadratic") {
 		constexpr size_t num_of_levels{10'000};
 		std::vector<Level> levels(num_of_levels + 1, 0);

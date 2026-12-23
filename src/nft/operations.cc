@@ -328,9 +328,19 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 		levels_at_distance.clear();
 	};
 	const auto add_to_block = [&](const State state) {
-		State& block{block_of_level[aut.levels[state]]};
+		if (state >= aut.levels.size()) {
+			throw std::invalid_argument("bisimulation: state " + std::to_string(state) + " has no level");
+		}
+		const Level level{aut.levels[state]};
+		if (level >= aut.levels.num_of_levels) {
+			throw std::invalid_argument(
+				"bisimulation: state " + std::to_string(state) + " has level " + std::to_string(level) +
+				" outside the declared range"
+			);
+		}
+		State& block{block_of_level[level]};
 		if (block == Limits::max_state) {
-			levels_at_distance.push_back(aut.levels[state]);
+			levels_at_distance.push_back(level);
 			block = static_cast<State>(block_size.size());
 			block_size.push_back(0);
 		}
