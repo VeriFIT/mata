@@ -1,10 +1,12 @@
 //! Printing an automaton as Graphviz DOT (libmata's `Nfa::print_to_dot`) and in the `.mata` format
 //! (`Nfa::print_to_mata`), with optional named alphabets and numeric symbols otherwise.
 
-use std::collections::{HashMap, hash_map::Entry};
 use std::sync::PoisonError;
 
+use hashbrown::HashTable;
+
 use super::nft_alphabet::{Alphabet, AlphabetError, AlphabetLevels};
+use crate::hash::hash_mix;
 use crate::nft::Level;
 use crate::{DONT_CARE, EPSILON, Nfa, Nft, State, Symbol};
 
@@ -23,28 +25,29 @@ enum SymbolNamer<'a> {
 
 struct SymbolNames<'a> {
 	source: SymbolNamer<'a>,
-	cache: HashMap<(Symbol, Level), String>,
+	/// The printed names by [`SymbolNames::key`]: a name is looked up and quoted once per printing.
+	cache: HashTable<(u64, String)>,
 }
 
 impl<'a> SymbolNames<'a> {
 	fn numeric() -> Self {
 		SymbolNames {
 			source: SymbolNamer::Numeric,
-			cache: HashMap::new(),
+			cache: HashTable::new(),
 		}
 	}
 
 	fn single(alphabet: &'a Alphabet) -> Self {
 		SymbolNames {
 			source: SymbolNamer::Single(alphabet),
-			cache: HashMap::new(),
+			cache: HashTable::new(),
 		}
 	}
 
 	fn levels(alphabets: &'a AlphabetLevels) -> Self {
 		SymbolNames {
 			source: SymbolNamer::Levels(alphabets),
-			cache: HashMap::new(),
+			cache: HashTable::new(),
 		}
 	}
 
@@ -63,33 +66,61 @@ impl<'a> SymbolNames<'a> {
 		)
 	}
 
+	/// The name of `symbol` on `level`, as the alphabet gives it.
 	fn name(&mut self, symbol: Symbol, level: Level) -> Result<&str, AlphabetError> {
-		let key = (
-			symbol,
-			if matches!(self.source, SymbolNamer::Levels(_)) {
-				level
-			} else {
-				0
-			},
-		);
-		let name = match self.cache.entry(key) {
-			Entry::Occupied(entry) => entry.into_mut(),
-			Entry::Vacant(entry) => {
-				let name = match self.source {
-					SymbolNamer::Numeric | SymbolNamer::Single(Alphabet::Int) => {
-						unreachable!("numeric symbols are formatted directly")
-					}
-					SymbolNamer::Single(alphabet) => reverse_translate_symbol(alphabet, symbol)?,
-					SymbolNamer::Levels(alphabets) => {
-						let alphabet = alphabets.for_level(Some(level))?;
-						let alphabet = alphabet.lock().unwrap_or_else(PoisonError::into_inner);
-						reverse_translate_symbol(&alphabet, symbol)?
-					}
-				};
-				entry.insert(name)
-			}
+		self.cached(symbol, level, false)
+	}
+
+	/// The name of `symbol` on `level`, quoted for the `.mata` format.
+	fn mata_name(&mut self, symbol: Symbol, level: Level) -> Result<&str, AlphabetError> {
+		self.cached(symbol, level, true)
+	}
+
+	/// Levels only distinguish names with per-level alphabets; the top bit tells quoted names apart.
+	fn key(&self, symbol: Symbol, level: Level, quoted: bool) -> u64 {
+		let level = if matches!(self.source, SymbolNamer::Levels(_)) {
+			u64::from(level)
+		} else {
+			0
 		};
-		Ok(name)
+		u64::from(quoted) << 63 | level << 32 | u64::from(symbol)
+	}
+
+	fn cached(
+		&mut self,
+		symbol: Symbol,
+		level: Level,
+		quoted: bool,
+	) -> Result<&str, AlphabetError> {
+		let key = self.key(symbol, level, quoted);
+		let hash = hash_mix(key);
+		if self.cache.find(hash, |entry| entry.0 == key).is_none() {
+			let name = match self.source {
+				SymbolNamer::Numeric | SymbolNamer::Single(Alphabet::Int) => {
+					unreachable!("numeric symbols are formatted directly")
+				}
+				SymbolNamer::Single(alphabet) => reverse_translate_symbol(alphabet, symbol)?,
+				SymbolNamer::Levels(alphabets) => {
+					let alphabet = alphabets.for_level(Some(level))?;
+					let alphabet = alphabet.lock().unwrap_or_else(PoisonError::into_inner);
+					reverse_translate_symbol(&alphabet, symbol)?
+				}
+			};
+			let name = if quoted {
+				let mut text = String::with_capacity(name.len());
+				push_quoted_symbol_name(&mut text, &name);
+				text
+			} else {
+				name
+			};
+			self.cache
+				.insert_unique(hash, (key, name), |entry| hash_mix(entry.0));
+		}
+		let entry = self
+			.cache
+			.find(hash, |entry| entry.0 == key)
+			.expect("cached above");
+		Ok(&entry.1)
 	}
 }
 
@@ -102,16 +133,16 @@ fn reverse_translate_symbol(alphabet: &Alphabet, symbol: Symbol) -> Result<Strin
 fn push_number(out: &mut String, number: impl Into<u64>) {
 	let mut number = number.into();
 	let mut digits = [0u8; 20];
-	let mut start = digits.len();
+	let mut end = digits.len();
 	loop {
-		start -= 1;
-		digits[start] = b'0' + (number % 10) as u8;
+		end -= 1;
+		digits[end] = b'0' + (number % 10) as u8;
 		number /= 10;
 		if number == 0 {
 			break;
 		}
 	}
-	for &digit in &digits[start..] {
+	for &digit in &digits[end..] {
 		out.push(char::from(digit));
 	}
 }
@@ -415,6 +446,8 @@ fn push_quoted_symbol_name(out: &mut String, name: &str) {
 	out.push('"');
 }
 
+/// Appends the `.mata` label of `symbol`, quoting it when the tokenizer would otherwise split or
+/// reinterpret it.
 fn push_mata_symbol(
 	out: &mut String,
 	symbol: Symbol,
@@ -429,7 +462,7 @@ fn push_mata_symbol(
 	} else if names.is_numeric() {
 		push_number(out, symbol);
 	} else {
-		push_quoted_symbol_name(out, names.name(symbol, level)?);
+		out.push_str(names.mata_name(symbol, level)?);
 	}
 	Ok(())
 }
@@ -453,8 +486,9 @@ fn print_nfa_mata(aut: &Nfa, mut names: SymbolNames<'_>) -> Result<String, Alpha
 		}
 		out.push('\n');
 	}
+	// The label resolves once per line; the `qSOURCE SYMBOL qTARGET` line is written per target.
 	for (source, post) in aut.delta.posts().iter().enumerate() {
-		for move_ in post.iter() {
+		for move_ in post.iter().filter(|move_| !move_.targets.is_empty()) {
 			for &target in &move_.targets {
 				out.push('q');
 				push_number(&mut out, source as State);
@@ -578,12 +612,12 @@ fn print_nft_mata(aut: &Nft, mut names: SymbolNames<'_>) -> Result<String, Alpha
 	push_number(&mut out, aut.levels.num_levels as u64);
 	out.push('\n');
 	for (source, post) in aut.aut.delta.posts().iter().enumerate() {
-		for move_ in post.iter() {
+		for move_ in post.iter().filter(|move_| !move_.targets.is_empty()) {
+			let level = aut.levels.levels[source];
 			for &target in &move_.targets {
 				out.push('q');
 				push_number(&mut out, source as State);
 				out.push(' ');
-				let level = aut.levels.levels[source];
 				push_mata_symbol(&mut out, move_.symbol, level, true, &mut names)?;
 				out.push_str(" q");
 				push_number(&mut out, target);
