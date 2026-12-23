@@ -3930,6 +3930,16 @@ TEST_CASE("mata::nft::reduce() by bisimulation") {
 		CHECK(are_equivalent(exhaustive_transitions, transitions_only));
 	}
 
+	SECTION("many levels do not make distance seeding quadratic") {
+		constexpr size_t num_of_levels{10'000};
+		std::vector<Level> levels(num_of_levels + 1, 0);
+		for (State state{1}; state < num_of_levels; ++state) { levels[state] = state; }
+		Nft nft{Nft::with_levels(Levels{num_of_levels, std::move(levels)}, num_of_levels + 1, {0}, {num_of_levels})};
+		for (State state{0}; state < num_of_levels; ++state) { nft.delta.add(state, 'a', state + 1); }
+		const Nft reduced{reduce(nft, nullptr, {{"algorithm", "bisimulation-once"}})};
+		CHECK(reduced.num_of_states() == num_of_levels + 1);
+	}
+
 	SECTION("empty automaton") {
 		const Nft reduced{reduce(Nft{}, &state_renaming, {{"algorithm", "bisimulation"}})};
 		CHECK(reduced.num_of_states() == 0);

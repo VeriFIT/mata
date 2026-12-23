@@ -321,11 +321,16 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 	const auto& flagged_states{forward ? aut.final : aut.initial};
 	std::vector<State> block_of(num_of_states, Limits::max_state);
 	std::vector<size_t> block_size{};
-	std::vector<State> block_of_level{}; // Of the current distance.
-	const auto start_distance = [&]() { block_of_level.assign(aut.levels.num_of_levels, Limits::max_state); };
+	std::vector<State> block_of_level(aut.levels.num_of_levels, Limits::max_state); // Of the current distance.
+	std::vector<Level> levels_at_distance{};
+	const auto start_distance = [&]() {
+		for (const Level level : levels_at_distance) { block_of_level[level] = Limits::max_state; }
+		levels_at_distance.clear();
+	};
 	const auto add_to_block = [&](const State state) {
 		State& block{block_of_level[aut.levels[state]]};
 		if (block == Limits::max_state) {
+			levels_at_distance.push_back(aut.levels[state]);
 			block = static_cast<State>(block_size.size());
 			block_size.push_back(0);
 		}
