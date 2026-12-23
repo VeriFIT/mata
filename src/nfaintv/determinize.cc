@@ -102,9 +102,12 @@ std::pair<State, bool> insert_macrostate(
 	MacrostateTable& macrostates,
 	const NfaIntv& aut,
 	SubsetMap* const subset_map,
-	StateSet&& macrostate
+	StateSet&& macrostate,
+	const std::optional<uint32_t> hash = std::nullopt
 ) {
-	const auto [state, inserted]{macrostates.insert(std::move(macrostate))};
+	const auto [state, inserted]{
+		hash ? macrostates.insert_with_hash(std::move(macrostate), *hash) : macrostates.insert(std::move(macrostate))
+	};
 	if (inserted) {
 		result.add_state();
 		if (aut.final.intersects_with(macrostates[state])) { result.final.insert(state); }
@@ -127,7 +130,7 @@ NfaIntv determinize_subsets(
 		return result;
 	}
 	std::vector<State> worklist{initial_res};
-	internal::MacrostatePost post{};
+	internal::MacrostatePost post{true};
 	while (!worklist.empty()) {
 		const State state_res{worklist.back()};
 		worklist.pop_back();
@@ -139,8 +142,9 @@ NfaIntv determinize_subsets(
 				return clip.for_each_part(piece, [&](const Interval part) {
 					bool inserted{false};
 					if (target_res == UNSEEN) {
-						std::tie(target_res, inserted) =
-							insert_macrostate(result, macrostates, aut, subset_map, std::move(targets));
+						std::tie(target_res, inserted) = insert_macrostate(
+							result, macrostates, aut, subset_map, std::move(targets), post.targets_hash()
+						);
 						if (inserted) { worklist.push_back(target_res); }
 					}
 					result.delta.mutable_post(state_res).append(part, Targets{target_res});
