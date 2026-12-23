@@ -17,6 +17,7 @@
 #include <span>
 #include <stdexcept>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 
 #include "../intern-table.hh"
@@ -291,9 +292,10 @@ struct Blocks {
 /**
  * @brief Coarsest bisimulation of @p aut in @p direction that keeps states on different levels apart.
  *
- * Signature refinement from the partition by `(level, final)` (forward) or `(level, initial)` (backward). The
- *  signature of a state is the set of its (symbol, block of the neighbour) pairs. Every round recomputes only the
- *  states one of whose neighbours moved to another block; a block keeps the states with its old signature.
+ * Signature refinement from the partition by level and by the distance to the final states (forward) or from the
+ * initial states (backward). The signature of a state is the set of its (symbol, block of the neighbour) pairs. Every
+ * round recomputes only the states one of whose neighbours moved to another block; a block keeps the states with its
+ * old signature.
  */
 Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection direction) {
 	using Pair = std::pair<Symbol, State>;
@@ -315,19 +317,71 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 		readers[reader_offsets[neighbour + 1]++] = owner;
 	}
 
-	std::vector<State> block_of(num_of_states);
+	// Bisimilar states have equal distances: a shortest path of one is matched by a path of the other. The refinement
+	//  would find the distances itself, but at the cost of a round per step.
+	const auto& flagged_states{forward ? aut.final : aut.initial};
+	std::vector<State> block_of(num_of_states, Limits::max_state);
 	std::vector<size_t> block_size{};
-	std::vector<State> initial_block{}; // By `2 * level + flag`.
-	for (State state{0}; state < num_of_states; ++state) {
-		const bool flag{forward ? aut.final.contains(state) : aut.initial.contains(state)};
-		const size_t key{2 * size_t{aut.levels[state]} + flag};
-		if (key >= initial_block.size()) { initial_block.resize(key + 1, Limits::max_state); }
-		if (initial_block[key] == Limits::max_state) {
-			initial_block[key] = static_cast<State>(block_size.size());
+	// The declared number of levels can be far above the number of states, so only levels below the latter get a table
+	//  entry. The rare higher levels go through a map.
+	const size_t direct_levels{std::min<size_t>(aut.levels.num_of_levels, num_of_states)};
+	std::vector<State> block_of_level(direct_levels, Limits::max_state); // Of the current distance.
+	std::unordered_map<Level, State> block_of_high_level{};
+	std::vector<Level> levels_at_distance{};
+	const auto start_distance = [&]() {
+		for (const Level level : levels_at_distance) {
+			if (level < direct_levels) {
+				block_of_level[level] = Limits::max_state;
+			} else {
+				block_of_high_level.at(level) = Limits::max_state;
+			}
+		}
+		levels_at_distance.clear();
+	};
+	const auto block_for_level = [&](const Level level) -> State& {
+		if (level < direct_levels) { return block_of_level[level]; }
+		return block_of_high_level.try_emplace(level, Limits::max_state).first->second;
+	};
+	const auto add_to_block = [&](const State state) {
+		if (state >= aut.levels.size()) {
+			throw std::invalid_argument("bisimulation: state " + std::to_string(state) + " has no level");
+		}
+		const Level level{aut.levels[state]};
+		if (level >= aut.levels.num_of_levels) {
+			throw std::invalid_argument(
+				"bisimulation: state " + std::to_string(state) + " has level " + std::to_string(level) +
+				" outside the declared range"
+			);
+		}
+		State& block{block_for_level(level)};
+		if (block == Limits::max_state) {
+			levels_at_distance.push_back(level);
+			block = static_cast<State>(block_size.size());
 			block_size.push_back(0);
 		}
-		block_of[state] = initial_block[key];
-		++block_size[block_of[state]];
+		block_of[state] = block;
+		++block_size[block];
+	};
+	std::vector<State> frontier(flagged_states.begin(), flagged_states.end());
+	std::vector<State> next_frontier{};
+	start_distance();
+	for (const State state : frontier) { add_to_block(state); }
+	while (!frontier.empty()) {
+		start_distance();
+		next_frontier.clear();
+		for (const State state : frontier) {
+			for (size_t reader{reader_offsets[state]}; reader < reader_offsets[state + 1]; ++reader) {
+				const State next{readers[reader]};
+				if (block_of[next] != Limits::max_state) { continue; }
+				add_to_block(next);
+				next_frontier.push_back(next);
+			}
+		}
+		std::swap(frontier, next_frontier);
+	}
+	// The states with no path share the infinite distance.
+	for (State state{0}; state < num_of_states; ++state) {
+		if (block_of[state] == Limits::max_state) { add_to_block(state); }
 	}
 
 	// The signatures of one round's dirty states, back to back; a dirty state knows its [begin, end).

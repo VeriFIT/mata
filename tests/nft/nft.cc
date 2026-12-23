@@ -3930,6 +3930,54 @@ TEST_CASE("mata::nft::reduce() by bisimulation") {
 		CHECK(are_equivalent(exhaustive_transitions, transitions_only));
 	}
 
+	SECTION("a level outside the declared range is rejected") {
+		const Nft parsed{
+			builder::parse_from_mata(std::string{"@NFT-explicit\n%LevelsNum 2\n%Levels q:3\n%Initial q\n%Final q\n"})
+		};
+		Nft missing{Nft::with_levels(Levels{2, {0, 0}}, 2, {0}, {1})};
+		missing.levels.resize(1);
+		for (const char* const algorithm : {"bisimulation", "bisimulation-once"}) {
+			CHECK_THROWS_AS(reduce(parsed, nullptr, {{"algorithm", algorithm}}), std::invalid_argument);
+			CHECK_THROWS_AS(reduce(missing, nullptr, {{"algorithm", algorithm}}), std::invalid_argument);
+		}
+	}
+
+	SECTION("unused declared levels do not determine storage") {
+		const Nft nft{
+			builder::parse_from_mata(std::string{"@NFT-explicit\n%LevelsNum 100000000\n%Initial q\n%Final q\n"})
+		};
+		for (const char* const algorithm : {"bisimulation", "bisimulation-once"}) {
+			const Nft reduced{reduce(nft, nullptr, {{"algorithm", algorithm}})};
+			CHECK(reduced.num_of_states() == 1);
+		}
+	}
+
+	SECTION("used levels above the number of states are kept apart") {
+		constexpr Level high{99'999'998};
+		// States 1 and 2 are bisimilar; state 3 differs from them only in its level.
+		Nft nft{Nft::with_levels(Levels{100'000'000, {0, high, high, high + 1, 0}}, 5, {0}, {4})};
+		for (State state{1}; state <= 3; ++state) {
+			nft.delta.add(0, 'a', state);
+			nft.delta.add(state, 'b', 4);
+		}
+		for (const char* const algorithm : {"bisimulation", "bisimulation-once"}) {
+			const Nft reduced{reduce(nft, nullptr, {{"algorithm", algorithm}})};
+			CHECK(reduced.num_of_states() == 4);
+			CHECK(std::ranges::count(reduced.levels, high) == 1);
+			CHECK(std::ranges::count(reduced.levels, high + 1) == 1);
+		}
+	}
+
+	SECTION("many levels do not make distance seeding quadratic") {
+		constexpr size_t num_of_levels{10'000};
+		std::vector<Level> levels(num_of_levels + 1, 0);
+		for (State state{1}; state < num_of_levels; ++state) { levels[state] = state; }
+		Nft nft{Nft::with_levels(Levels{num_of_levels, std::move(levels)}, num_of_levels + 1, {0}, {num_of_levels})};
+		for (State state{0}; state < num_of_levels; ++state) { nft.delta.add(state, 'a', state + 1); }
+		const Nft reduced{reduce(nft, nullptr, {{"algorithm", "bisimulation-once"}})};
+		CHECK(reduced.num_of_states() == num_of_levels + 1);
+	}
+
 	SECTION("empty automaton") {
 		const Nft reduced{reduce(Nft{}, &state_renaming, {{"algorithm", "bisimulation"}})};
 		CHECK(reduced.num_of_states() == 0);
