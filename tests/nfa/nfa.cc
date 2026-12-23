@@ -4714,6 +4714,45 @@ TEST_CASE("mata::nfa::reduce_size_by_simulation()") {
 		CHECK(are_equivalent(result, nfa));
 	}
 
+	SECTION("bisimilar copies of a large mostly deterministic automaton give the quotient by the simulation") {
+		// Large enough for the bisimulation before the simulation; copied cycles do not have identical successors.
+		std::mt19937 gen{13};
+		constexpr State part_size{400};
+		std::uniform_int_distribution<State> state_dist{0, part_size - 1};
+		for (size_t iteration{0}; iteration < 3; ++iteration) {
+			Nfa nfa(2 * part_size);
+			nfa.initial = {0, part_size};
+			for (State state{0}; state < part_size; ++state) {
+				if (gen() % 5 == 0) {
+					nfa.final.insert(state);
+					nfa.final.insert(state + part_size);
+				}
+				for (const Symbol symbol : {Symbol{'a'}, Symbol{'b'}, Symbol{'c'}}) {
+					// One symbol post in about fifty has two targets.
+					for (size_t num_of_targets{gen() % 50 == 0 ? 2U : 1U}; num_of_targets > 0; --num_of_targets) {
+						const State target{state_dist(gen)};
+						nfa.delta.add(state, symbol, target);
+						nfa.delta.add(state + part_size, symbol, target + part_size);
+					}
+				}
+			}
+
+			const auto relation{algorithms::compute_relation(nfa)};
+			std::vector<size_t> quot_proj;
+			relation.get_symmetric_quotient_projection(quot_proj);
+			StateRenaming expected_renaming;
+			const Nfa expected{
+				algorithms::quotient_by_simulation(nfa, relation, quot_proj, nullptr, &expected_renaming)
+			};
+
+			INFO("iteration " << iteration);
+			const Nfa result{reduce(nfa, &state_renaming)};
+			CHECK(result.is_identical(expected));
+			CHECK(state_renaming == expected_renaming);
+			CHECK(result.num_of_states() <= part_size);
+		}
+	}
+
 	SECTION("automata with one target per symbol post give the quotient by the simulation") {
 		// Partial, possibly with several initial states, dead and unreachable states: none of it may change the
 		//  result, its numbering, or the state renaming.

@@ -29,6 +29,7 @@
 #include "mata/nfa/nfa.hh"
 
 #include "../intern-table.hh"
+#include "bisimulation-internal.hh"
 
 using namespace mata::nfa;
 using mata::SubsetMap;
@@ -2004,15 +2005,10 @@ Nfa expand_class_representatives(const Nfa& aut, const SymbolClasses& classes) {
 	return expanded;
 }
 
-/// Partition of the states into blocks, numbered by their smallest states.
-struct Blocks {
-	std::vector<State> block_of;
-	std::vector<State> first_state; ///< The smallest state of every block.
-};
+} // namespace
 
-/// Coarsest forward bisimulation of @p aut, by refining signatures; each round recomputes only the states whose
-///  successors moved.
-Blocks bisimulation(const Nfa& aut) {
+mata::nfa::internal::Blocks mata::nfa::internal::bisimulation(const Nfa& aut, const size_t max_work) {
+	size_t work = 0;
 	const size_t num_of_states = aut.num_of_states();
 	std::vector<std::vector<State>> predecessors(num_of_states);
 	for (State q = 0; q < num_of_states; ++q) {
@@ -2111,7 +2107,11 @@ Blocks bisimulation(const Nfa& aut) {
 	// Split the blocks of the dirty states until no state is dirty.
 	while (!dirty.empty()) {
 		hashed.clear();
-		for (const State q : dirty) { hashed.emplace_back(compute_signature(q), q); }
+		for (const State q : dirty) {
+			for (const SymbolPost& symbol_post : aut.delta[q]) { work += symbol_post.targets.size(); }
+			hashed.emplace_back(compute_signature(q), q);
+		}
+		if (work > max_work) { return {}; }
 		// The dirty states of a block become adjacent, sorted by hash.
 		std::ranges::sort(hashed, {}, [&](const auto& entry) {
 			return std::pair{block_of[entry.second], entry.first};
@@ -2144,6 +2144,10 @@ Blocks bisimulation(const Nfa& aut) {
 	}
 	return blocks;
 }
+
+namespace {
+using mata::nfa::internal::bisimulation;
+using mata::nfa::internal::Blocks;
 
 /// @p aut with each block merged into one state, which has the transitions of its first state.
 Nfa block_automaton(const Nfa& aut, const Blocks& blocks) {
