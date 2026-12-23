@@ -1,0 +1,40 @@
+--- a/src/nfa/operations.cc
++++ b/src/nfa/operations.cc
+@@ -1853,21 +1853,6 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
+ 				}
+ 			}
+ 		}
+-		// Index nonzero words of sparse predecessor rows. A full row uses the contiguous OR instead.
+-		std::vector<size_t> predecessor_word_begin(num_of_rows + 1, 0);
+-		std::vector<State> predecessor_words;
+-		if (num_of_words > 1) {
+-			predecessor_words.reserve(num_of_target_rows);
+-			for (size_t index{0}; index < num_of_rows; ++index) {
+-				const size_t begin{predecessor_words.size()};
+-				const auto predecessors_row{row_of(std::as_const(a_predecessors), index)};
+-				for (size_t w{0}; w < num_of_words; ++w) {
+-					if (predecessors_row[w] != 0) { predecessor_words.push_back(static_cast<State>(w)); }
+-				}
+-				if (predecessor_words.size() - begin == num_of_words) { predecessor_words.resize(begin); }
+-				predecessor_word_begin[index + 1] = predecessor_words.size();
+-			}
+-		}
+ 
+ 		// Only the row of a state whose successor lost a simulator can lose a simulator, so only those are rechecked.
+ 		std::vector<State> to_check(num_of_states);
+@@ -1909,15 +1894,6 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
+ 									symbol_row, word, static_cast<size_t>(std::countr_zero(bits))
+ 								)};
+ 								const auto a_predecessors_row{row_of(std::as_const(a_predecessors), index)};
+-								if (const size_t begin{predecessor_word_begin[index]},
+-									end{predecessor_word_begin[index + 1]};
+-									begin != end) {
+-									for (size_t i{begin}; i < end; ++i) {
+-										const State w{predecessor_words[i]};
+-										matching[w] |= a_predecessors_row[w];
+-									}
+-									continue;
+-								}
+ 								for (size_t w{0}; w < num_of_words; ++w) { matching[w] |= a_predecessors_row[w]; }
+ 							}
+ 						}

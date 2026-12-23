@@ -1,0 +1,43 @@
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -3,6 +3,10 @@
+  */
+ 
+ #include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <filesystem>
++#include <fstream>
+ #include <map>
+ #include <memory>
+ #include <random>
+@@ -190,6 +194,21 @@ bool seg_nfa::NoodleSegment::is_epsilon_only() const {
+ namespace {
+ using FinalTrimmer = internal::FinalTrimmer<Nfa>;
+ 
++/// Writes @p useful to the next file in the directory MATA_DUMP_SEGMENTS. Not a template: all callers share the index.
++void dump_segment(const Nfa& useful) {
++	const char* directory{std::getenv("MATA_DUMP_SEGMENTS")};
++	if (directory == nullptr || useful.num_of_states() < 100) { return; }
++	static size_t segment_index{0};
++	const auto path{std::filesystem::path{directory} / ("seg-" + std::to_string(segment_index++) + ".mata")};
++	std::ofstream stream{path};
++	useful.print_to_mata(stream);
++	stream.close();
++	if (!stream) {
++		std::fprintf(stderr, "Could not write segment %s\n", path.c_str());
++		std::abort();
++	}
++}
++
+ /**
+  * Calls @p emit with each initial state s of @p segment and the segment of s in reduce(@p useful), where @p useful is
+  *  trim(segment, all initial states, final states) with the renaming @p to_useful, or std::nullopt if s is not useful.
+@@ -207,6 +226,7 @@ void share_per_initial_state(
+ 	const bool include_empty,
+ 	Emit emit
+ ) {
++	dump_segment(useful);
+ 	mata::nfa::StateRenaming to_reduced;
+ 	const auto reduced{std::make_shared<const Nfa>(mata::nfa::algorithms::reduce_simulation(useful, to_reduced))};
+ 	// Trim already identified the connected states. Intersect on the smaller side unless missing pairs are needed.
