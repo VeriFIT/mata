@@ -800,6 +800,9 @@ fn run_process(arguments: &[String], output_file: &Path) -> Result<(i32, Vec<u8>
 		ReductionError::Runtime(format!("cannot prepare solver error output: {error}"))
 	})?;
 	let status = Command::new(&arguments[0])
+		// External solvers are not instrumented; a sanitizer-preloaded environment (used by the
+		//  sanitizer CI jobs) kills them at startup, so spawn them with it stripped.
+		.env_remove("LD_PRELOAD")
 		.args(&arguments[1..])
 		.stdin(Stdio::null())
 		.stdout(Stdio::from(output))
@@ -1216,7 +1219,7 @@ pub fn reduce_qbf(nfa: &Nfa, solver: &str, epsilon: &str) -> Result<Nfa> {
 	reduce_exactly(nfa, Mode::QbfNfa, solver, epsilon)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, not(target_os = "emscripten")))]
 mod tests {
 	use std::path::Path;
 
@@ -1240,6 +1243,9 @@ mod tests {
 			// A child writes the script: a writable descriptor opened here could leak into a concurrent
 			// test's fork and make exec fail with ETXTBSY.
 			let mut writer = std::process::Command::new("/bin/sh")
+				// Under the sanitizer jobs the test binary is preloaded with the ASan runtime, which a
+				//  non-instrumented child cannot handle; spawn the script writer with a clean environment.
+				.env_remove("LD_PRELOAD")
 				.args(["-c", "cat > \"$1\" && chmod 700 \"$1\"", "sh"])
 				.arg(&path)
 				.stdin(std::process::Stdio::piped())
