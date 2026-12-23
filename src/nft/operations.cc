@@ -17,6 +17,7 @@
 #include <span>
 #include <stdexcept>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 
 #include "../intern-table.hh"
@@ -321,11 +322,25 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 	const auto& flagged_states{forward ? aut.final : aut.initial};
 	std::vector<State> block_of(num_of_states, Limits::max_state);
 	std::vector<size_t> block_size{};
-	std::vector<State> block_of_level(aut.levels.num_of_levels, Limits::max_state); // Of the current distance.
+	// The declared number of levels can be far above the number of states, so only levels below the latter get a table
+	//  entry. The rare higher levels go through a map.
+	const size_t direct_levels{std::min<size_t>(aut.levels.num_of_levels, num_of_states)};
+	std::vector<State> block_of_level(direct_levels, Limits::max_state); // Of the current distance.
+	std::unordered_map<Level, State> block_of_high_level{};
 	std::vector<Level> levels_at_distance{};
 	const auto start_distance = [&]() {
-		for (const Level level : levels_at_distance) { block_of_level[level] = Limits::max_state; }
+		for (const Level level : levels_at_distance) {
+			if (level < direct_levels) {
+				block_of_level[level] = Limits::max_state;
+			} else {
+				block_of_high_level.at(level) = Limits::max_state;
+			}
+		}
 		levels_at_distance.clear();
+	};
+	const auto block_for_level = [&](const Level level) -> State& {
+		if (level < direct_levels) { return block_of_level[level]; }
+		return block_of_high_level.try_emplace(level, Limits::max_state).first->second;
 	};
 	const auto add_to_block = [&](const State state) {
 		if (state >= aut.levels.size()) {
@@ -338,7 +353,7 @@ Blocks coarsest_bisimulation(const Nft& aut, const BisimulationDirection directi
 				" outside the declared range"
 			);
 		}
-		State& block{block_of_level[level]};
+		State& block{block_for_level(level)};
 		if (block == Limits::max_state) {
 			levels_at_distance.push_back(level);
 			block = static_cast<State>(block_size.size());

@@ -3942,6 +3942,32 @@ TEST_CASE("mata::nft::reduce() by bisimulation") {
 		}
 	}
 
+	SECTION("unused declared levels do not determine storage") {
+		const Nft nft{
+			builder::parse_from_mata(std::string{"@NFT-explicit\n%LevelsNum 100000000\n%Initial q\n%Final q\n"})
+		};
+		for (const char* const algorithm : {"bisimulation", "bisimulation-once"}) {
+			const Nft reduced{reduce(nft, nullptr, {{"algorithm", algorithm}})};
+			CHECK(reduced.num_of_states() == 1);
+		}
+	}
+
+	SECTION("used levels above the number of states are kept apart") {
+		constexpr Level high{99'999'998};
+		// States 1 and 2 are bisimilar; state 3 differs from them only in its level.
+		Nft nft{Nft::with_levels(Levels{100'000'000, {0, high, high, high + 1, 0}}, 5, {0}, {4})};
+		for (State state{1}; state <= 3; ++state) {
+			nft.delta.add(0, 'a', state);
+			nft.delta.add(state, 'b', 4);
+		}
+		for (const char* const algorithm : {"bisimulation", "bisimulation-once"}) {
+			const Nft reduced{reduce(nft, nullptr, {{"algorithm", algorithm}})};
+			CHECK(reduced.num_of_states() == 4);
+			CHECK(std::ranges::count(reduced.levels, high) == 1);
+			CHECK(std::ranges::count(reduced.levels, high + 1) == 1);
+		}
+	}
+
 	SECTION("many levels do not make distance seeding quadratic") {
 		constexpr size_t num_of_levels{10'000};
 		std::vector<Level> levels(num_of_levels + 1, 0);
