@@ -187,7 +187,7 @@ class RegexParser {
 			if (is_final) { nfa.final.insert(state); }
 			if (moves.empty()) { continue; }
 			std::ranges::sort(moves);
-			// A named subrange instead of structured bindings: GCC 16.0.1 on the CI crashes in cp_finish_decl on the
+			// A named subrange instead of structured bindings: GCC 16.0.1 crashes in cp_finish_decl on the
 			//  latter with _GLIBCXX_DEBUG.
 			const auto duplicates{std::ranges::unique(moves)};
 			moves.erase(duplicates.begin(), duplicates.end());
