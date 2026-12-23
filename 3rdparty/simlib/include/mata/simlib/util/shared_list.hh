@@ -54,16 +54,15 @@ private:
 				assert(pos_->sublist_);
 
 				iter_ = pos_->sublist_->begin();
-			} else {
-				iter_ = typename T::const_iterator();
 			}
 
 			return *this;
 		}
 
 		Iterator operator++(int) const {return ++Iterator(pos_);}
-		bool operator==(const Iterator& rhs) const {return iter_ == rhs.iter_;}
-		bool operator!=(const Iterator& rhs) const {return iter_ != rhs.iter_;}
+		// The end has no list, and iterators of different containers must not be compared.
+		bool operator==(const Iterator& rhs) const {return pos_ == rhs.pos_ && (!pos_ || iter_ == rhs.iter_);}
+		bool operator!=(const Iterator& rhs) const {return !(*this == rhs);}
 		const size_t& operator*() const {return *iter_;}
 	}; // struct Iterator
 

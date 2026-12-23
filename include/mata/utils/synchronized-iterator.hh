@@ -293,8 +293,10 @@ template <typename Iterator> class SynchronizedExistentialIterator : public Sync
 
 	void reset(const size_t size = 0) {
 		SynchronizedIterator<Iterator>::reset(size);
-		if (size > 0) { this->currently_synchronized.reserve(size); }
+		// The iterators of the previous round may be invalid by now, so drop them before anything copies them.
 		this->currently_synchronized.clear();
+		this->next_minimum = Iterator{};
+		if (size > 0) { this->currently_synchronized.reserve(size); }
 	}
 };
 
