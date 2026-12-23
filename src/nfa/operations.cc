@@ -3116,7 +3116,7 @@ Nfa mata::nfa::algorithms::reduce_simulation(
 			for (State q{0}; q < num_of_states; ++q) {
 				for (const SymbolPost& symbol_post : nfa.delta[q]) {
 					++num_of_posts;
-					num_of_nondeterministic_posts += symbol_post.targets.size() > 1 ? 1 : 0;
+					num_of_nondeterministic_posts += symbol_post.targets.size() > 1 ? size_t{1} : size_t{0};
 				}
 			}
 			if (num_of_nondeterministic_posts * MIN_POSTS_PER_NONDETERMINISTIC_POST < num_of_posts) {
