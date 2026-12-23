@@ -98,7 +98,8 @@ template <typename Number> class SparseSet {
 			sparse_.resize(u, 0);
 			domain_size_ = u;
 		}
-		MATA_ASSERT(consistent());
+		MATA_ASSERT(sizes_consistent());
+		MATA_EXPENSIVE_ASSERT(consistent());
 	}
 
 	bool contains(const Number val) const {
@@ -106,7 +107,8 @@ template <typename Number> class SparseSet {
 	}
 
 	void insert(const Number val) {
-		MATA_ASSERT(consistent());
+		MATA_ASSERT(sizes_consistent());
+		MATA_EXPENSIVE_ASSERT(consistent());
 
 		if (!contains(val)) {
 			if (static_cast<size_t>(val) >= domain_size_) { reserve(static_cast<size_t>(val) + 1); }
@@ -115,7 +117,8 @@ template <typename Number> class SparseSet {
 			++size_;
 		}
 
-		MATA_ASSERT(consistent());
+		MATA_ASSERT(sizes_consistent() && contains(val));
+		MATA_EXPENSIVE_ASSERT(consistent());
 	}
 
 	/**
@@ -225,10 +228,14 @@ template <typename Number> class SparseSet {
 
 	// Things
 
+	/// The O(1) part of @c consistent(), cheap enough for every insertion.
+	bool sizes_consistent() const {
+		return domain_size_ >= size_ && dense_.size() == size_ && sparse_.size() >= domain_size_;
+	}
+
 	// Tests the basic invariant of the sparse set.
 	bool consistent() const {
-		return domain_size_ >= size_ && (max() < domain_size_ || (size_ == 0 && domain_size_ == 0)) &&
-			   dense_.size() == size_ && sparse_.size() >= domain_size_;
+		return sizes_consistent() && (max() < domain_size_ || (size_ == 0 && domain_size_ == 0));
 	}
 
 	/**
