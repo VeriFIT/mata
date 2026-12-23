@@ -96,10 +96,61 @@ pub(crate) fn check(text: &str, prebound: &[(String, State)]) -> Value {
 	for aut in &constructed.nfas {
 		rust_words.extend(canonical(aut));
 	}
-	let ok_maps = constructed.state_maps.first().is_some_and(|m| m == &map);
-	let mut expected_words = expected[..rust_words.len()].to_vec();
-	super::super::sort_initial_final(&mut expected_words);
-	let automata_equal = expected_words == rust_words;
+	// The C++ side flattens each automaton as n, the initials, the finals, the per-state posts, then its
+	// own state map (the entry count, then per entry the name length, its bytes and its state). Decode it
+	// forward, so both sides' automata and maps are compared per automaton.
+	let mut at = 0usize;
+	let mut ok_maps = expected.len() >= constructed.nfas.len();
+	let mut automata_equal = expected.len() >= constructed.nfas.len();
+	for (index, aut) in constructed.nfas.iter().enumerate() {
+		let mut words = Vec::new();
+		if at >= expected.len() {
+			ok_maps = false;
+			automata_equal = false;
+			break;
+		}
+		let n = expected[at] as usize;
+		words.push(expected[at]);
+		at += 1;
+		for _ in 0..2 {
+			let size = *expected.get(at).unwrap_or(&0) as usize;
+			words.push(*expected.get(at).unwrap_or(&0));
+			at += 1;
+			words.extend_from_slice(expected.get(at..at + size).unwrap_or(&[]));
+			at += size;
+		}
+		for _ in 0..n {
+			let post_size = *expected.get(at).unwrap_or(&0) as usize;
+			words.push(*expected.get(at).unwrap_or(&0));
+			at += 1;
+			for _ in 0..post_size {
+				let targets = *expected.get(at + 1).unwrap_or(&0) as usize;
+				words.extend_from_slice(expected.get(at..at + 2 + targets).unwrap_or(&[]));
+				at += 2 + targets;
+			}
+		}
+		super::super::sort_initial_final(&mut words);
+		automata_equal = automata_equal && words == canonical(aut);
+		let count = *expected.get(at).unwrap_or(&0) as usize;
+		at += 1;
+		let mut cpp_map = HashMap::<String, State>::new();
+		for _ in 0..count {
+			let name_len = *expected.get(at).unwrap_or(&0) as usize;
+			let name = expected
+				.get(at + 1..at + 1 + name_len)
+				.map(|bytes| {
+					bytes
+						.iter()
+						.map(|&word| char::from_u32(word).unwrap_or('\u{FFFD}'))
+						.collect::<String>()
+				})
+				.unwrap_or_default();
+			let state = *expected.get(at + 1 + name_len).unwrap_or(&0);
+			cpp_map.insert(name, State::from(state));
+			at += 1 + name_len + 1;
+		}
+		ok_maps = ok_maps && cpp_map == *constructed.state_maps.get(index).unwrap_or(&map);
+	}
 	json!({"ok": ok_maps && automata_equal, "maps": map.len(), "map": map, "returned_maps": constructed.state_maps, "states": constructed.nfas.len(), "expected": expected, "rust": rust_words})
 }
 
