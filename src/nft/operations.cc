@@ -121,7 +121,9 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 		}
 		reduced[q] = reduced[q_repr_state];
 	}
-	const simulation::ClassSimulationRows class_rows{aut, sim_relation, representative_of_class};
+	const simulation::ClassSimulationRows class_rows{aut, sim_relation, representative_of_class, [&](const State s) {
+														 return reduced[quot_proj[s]];
+													 }};
 	std::vector<uint64_t> class_mask(class_rows.num_of_words(), 0);
 
 	for (State q = 0; q < num_of_states; ++q) {

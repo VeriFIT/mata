@@ -21,16 +21,19 @@ namespace mata::simulation {
  *  word at a time.
  *
  * quotient_by() keeps a target class of a post only if no other target class of the post simulates it, which takes
- *  the square of the width of the post in queries of the relation. When the posts are wide enough for these squares to
- *  add up to several times the square of the number of classes, the relation among the classes is read once into
- *  rows of bits instead (bit j of row i: class j simulates class i, i != j), and a post is the and of a row with the
- *  set of its target classes per target. Otherwise nothing is built.
+ *  the square of the number of distinct target classes in queries of the relation. When the posts are wide enough for
+ *  these squares to add up to several times the square of the number of classes, the relation among the classes is read
+ * once into rows of bits instead (bit j of row i: class j simulates class i, i != j), and a post is the and of a row
+ * with the set of its target classes per target. Otherwise nothing is built.
  */
 class ClassSimulationRows {
   public:
-	template <class Automaton, class Relation>
+	template <class Automaton, class Relation, class ClassOf>
 	ClassSimulationRows(
-		const Automaton& aut, const Relation& sim_relation, const std::vector<State>& representative_of_class
+		const Automaton& aut,
+		const Relation& sim_relation,
+		const std::vector<State>& representative_of_class,
+		ClassOf&& class_of
 	) {
 		constexpr size_t max_classes{8'192}; // Rows of at most 8 MiB.
 		const size_t num_of_classes{representative_of_class.size()};
@@ -41,6 +44,21 @@ class ClassSimulationRows {
 			for (const auto& symbol_post : aut.delta[q]) {
 				const size_t width{symbol_post.targets.size()};
 				if (width >= MIN_WIDTH) { pairwise_work += width * width; }
+			}
+			if (pairwise_work >= 4 * rows_work) { break; }
+		}
+		if (pairwise_work < 4 * rows_work) { return; }
+		// The raw widths only upper-bound the old loop, which first deduplicates the target classes. Now that the
+		//  rows look profitable, pay for the exact count: many targets sharing a class can shrink the work arbitrarily.
+		pairwise_work = 0;
+		for (const State q : representative_of_class) {
+			for (const auto& symbol_post : aut.delta[q]) {
+				const size_t width{symbol_post.targets.size()};
+				if (width < MIN_WIDTH) { continue; }
+				SmallStateSet distinct_classes{};
+				for (const State target : symbol_post.targets) { distinct_classes.insert(class_of(target)); }
+				const size_t distinct{distinct_classes.size()};
+				pairwise_work += distinct * distinct;
 			}
 			if (pairwise_work >= 4 * rows_work) { break; }
 		}

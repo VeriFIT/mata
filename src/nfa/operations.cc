@@ -3122,7 +3122,9 @@ Nfa quotient_by(
 			reduced[q] = reduced[q_repr];
 		}
 	}
-	const mata::simulation::ClassSimulationRows class_rows{aut, sim_relation, representative_of_class};
+	const mata::simulation::ClassSimulationRows class_rows{
+		aut, sim_relation, representative_of_class, [&](const State s) { return reduced[s]; }
+	};
 	std::vector<uint64_t> class_mask(class_rows.num_of_words(), 0);
 
 	for (State q = 0; q < num_of_states; ++q) {
