@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <format>
 #include <initializer_list>
+#include <optional>
 #include <random>
 #include <set>
 #include <utility>
@@ -4253,6 +4254,69 @@ TEST_CASE("mata::nft::compose() normalization of the generated states (issue #81
 			compose(lhs, rhs, 1, 0, true, JumpMode::NoJump, CompositionMode::General, CompositionNormalization::Full)
 		};
 		check_same_relation(general_full, full);
+	}
+
+	SECTION("Full trims the result of every composer") {
+		// Synchronizing on c leads both operands to states without a path to a final state.
+		const auto lhs_with = [&](const bool with_jumps, const size_t num_of_extra_states) {
+			Nft lhs{5, {0}, {2}, Levels(2, 5)};
+			if (with_jumps) {
+				lhs.delta.add(0, x, 2);
+				lhs.delta.add(0, c, 4);
+			} else {
+				lhs.levels[1] = 1;
+				lhs.levels[3] = 1;
+				lhs.delta.add(0, a, 1);
+				lhs.delta.add(1, x, 2);
+				lhs.delta.add(0, a, 3);
+				lhs.delta.add(3, c, 4);
+			}
+			for (size_t i{0}; i < num_of_extra_states; ++i) { lhs.add_state_with_level(0); }
+			return lhs;
+		};
+		Nft rhs{5, {0}, {2}, Levels(2, 5)};
+		rhs.levels[1] = 1;
+		rhs.levels[3] = 1;
+		rhs.delta.add(0, x, 1);
+		rhs.delta.add(1, d, 2);
+		rhs.delta.add(0, c, 3);
+		rhs.delta.add(3, d, 4);
+		// With more than eight states, the fast composer takes another path.
+		for (const size_t num_of_extra_states : {size_t{0}, size_t{8}}) {
+			for (const bool with_jumps : {false, true}) {
+				const Nft lhs{lhs_with(with_jumps, num_of_extra_states)};
+				for (const bool project_out : {false, true}) {
+					CAPTURE(num_of_extra_states, with_jumps, project_out);
+					const auto check_trimmed = [&](const Nft& full, const Nft& raw) {
+						CHECK(full.num_of_states() == Nft{full}.trim().num_of_states());
+						check_same_relation(raw, full);
+					};
+					const OrdVector<Level> lhs_sync{1};
+					const OrdVector<Level> rhs_sync{0};
+					const JumpMode jump_mode{JumpMode::RepeatSymbol};
+					const Nft raw{algorithms::compose_general_reference(
+						lhs, rhs, lhs_sync, rhs_sync, project_out, jump_mode, CompositionNormalization::None
+					)};
+					check_trimmed(
+						algorithms::compose_fast(
+							lhs, rhs, 1, 0, project_out, jump_mode, CompositionNormalization::Full
+						),
+						raw
+					);
+					check_trimmed(
+						algorithms::compose_general_reference(
+							lhs, rhs, lhs_sync, rhs_sync, project_out, jump_mode, CompositionNormalization::Full
+						),
+						raw
+					);
+					const std::optional<Nft> direct{algorithms::compose_general_direct(
+						lhs, rhs, lhs_sync, rhs_sync, project_out, jump_mode, CompositionNormalization::Full
+					)};
+					REQUIRE(direct.has_value());
+					check_trimmed(*direct, raw);
+				}
+			}
+		}
 	}
 
 	// The general composition generates no states of its own.

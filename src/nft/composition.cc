@@ -2718,9 +2718,11 @@ Nft compose_fast_checked(
 			(normalization == CompositionNormalization::Full && !small_full)) {
 			return compose_fast_trimmed(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels);
 		}
-		return compose_fast_at_once(
-			lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated
-		);
+		Nft plain{
+			compose_fast_at_once(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated)
+		};
+		if (small_full && !project_out_sync_levels) { plain.trim(); }
+		return plain;
 	};
 	Nft result{};
 	if (jump_mode == JumpMode::NoJump) {
@@ -2742,7 +2744,10 @@ Nft compose_fast_checked(
 			result = compose_fast_at_once(
 				lhs_operand, rhs_operand, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated
 			);
-			if (normalization == CompositionNormalization::Trim && !project_out_sync_levels) { result.trim(); }
+			if ((normalization == CompositionNormalization::Trim || normalization == CompositionNormalization::Full) &&
+				!project_out_sync_levels) {
+				result.trim();
+			}
 		}
 	}
 	result.alphabets = compose_alphabets(
@@ -4196,7 +4201,10 @@ std::optional<Nft> compose_directly(
 	}
 				   .compose()};
 	// A projected result is trimmed, as the pipeline one is.
-	if (project_out_sync_levels || normalization == CompositionNormalization::Trim) { result.trim(); }
+	if (project_out_sync_levels || normalization == CompositionNormalization::Trim ||
+		normalization == CompositionNormalization::Full) {
+		result.trim();
+	}
 	result.alphabets = compose_alphabets(lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
 	if (normalization == CompositionNormalization::Full) { normalize_fully(result); }
 	return result;
@@ -4316,11 +4324,11 @@ Nft algorithms::compose_general_reference(
 
 	result.alphabets = compose_alphabets(lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
 	// The general composer generates no states of its own, so only `Full` and `Trim` have anything to do.
-	if (normalization == CompositionNormalization::Full) {
-		normalize_fully(result);
-	} else if (normalization == CompositionNormalization::Trim && !project_out_sync_levels) {
+	if ((normalization == CompositionNormalization::Trim || normalization == CompositionNormalization::Full) &&
+		!project_out_sync_levels) {
 		result.trim();
 	}
+	if (normalization == CompositionNormalization::Full) { normalize_fully(result); }
 
 	return result;
 }
