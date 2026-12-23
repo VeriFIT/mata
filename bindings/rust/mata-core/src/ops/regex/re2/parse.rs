@@ -906,7 +906,8 @@ impl ParseState<'_> {
 		let mut first = true;
 		while *pos < text.len() && (text[*pos] != b']' || first) {
 			if text[*pos] == b'-'
-				&& !first && self.flags & PERL_X == 0
+				&& !first
+				&& self.flags & PERL_X == 0
 				&& (text.len() - *pos == 1 || text[*pos + 1] != b']')
 			{
 				let mut after = *pos + 1;

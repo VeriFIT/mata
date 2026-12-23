@@ -555,7 +555,8 @@ impl Compiler<'_> {
 			}
 			let fold = foldascii
 				&& !((lo <= a && z <= hi)
-					|| hi < a || z < lo
+					|| hi < a
+					|| z < lo
 					|| (Rune::from(b'Z') < lo && hi < Rune::from(b'a')));
 			self.add_rune_range(lo, hi, fold);
 		}

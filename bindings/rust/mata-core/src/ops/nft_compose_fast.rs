@@ -182,7 +182,8 @@ impl<'a> CursorOperand<'a> {
 					}
 					if end > source_level as usize + 1
 						&& !(symbol_post.symbol == EPSILON
-							&& end == num_levels && source_level == 0)
+							&& end == num_levels
+							&& source_level == 0)
 					{
 						operand.has_jumps = true;
 						operand.jumps_after_sync |= source_level == sync_level + 1;
@@ -213,7 +214,8 @@ impl<'a> CursorOperand<'a> {
 					};
 					let is_jump = end > source_level as usize + 1
 						&& !(symbol_post.symbol == EPSILON
-							&& end == num_levels && source_level == 0);
+							&& end == num_levels
+							&& source_level == 0);
 					let needs_cursor =
 						is_jump && source_level <= sync_level && end > sync_level as usize;
 					if !needs_cursor {
@@ -1003,6 +1005,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 	}
 
 	#[allow(clippy::too_many_arguments)]
+	#[allow(clippy::too_many_lines, reason = "one function, as in libmata")]
 	fn combine_targets(
 		&mut self,
 		composition_state: State,
@@ -1072,27 +1075,29 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 				)
 			};
 		let moving_jumps = moving_nft.jumps_after_sync();
-		let add_moving_targets =
-			|composer: &mut Self, post: &mut SymbolPost, moving_post: &SymbolPost| {
-				for &moving_target in &moving_post.targets {
-					let mut target_level = composition_target_level;
-					if moving_jumps {
-						target_level = ((composition_state_level as usize
-							+ moving_nft.end_of(moving_target)
+		let add_moving_targets = |composer: &mut Self,
+		                          post: &mut SymbolPost,
+		                          moving_post: &SymbolPost| {
+			for &moving_target in &moving_post.targets {
+				let mut target_level = composition_target_level;
+				if moving_jumps {
+					target_level =
+						((composition_state_level as usize + moving_nft.end_of(moving_target)
 							- moving_sync_level as usize
-							- 1) % composer.result.levels.num_levels) as Level;
-					}
-					for &static_target in static_targets {
-						post.targets.insert(composer.create_composition_state(
-							moving_target,
-							static_target,
-							target_level,
-							moving_is_lhs,
-							EpsilonFilterMode::LhsMayMoveAlone,
-						));
-					}
+							- 1)
+							% composer.result.levels.num_levels) as Level;
 				}
-			};
+				for &static_target in static_targets {
+					post.targets.insert(composer.create_composition_state(
+						moving_target,
+						static_target,
+						target_level,
+						moving_is_lhs,
+						EpsilonFilterMode::LhsMayMoveAlone,
+					));
+				}
+			}
+		};
 		if moving_targets.len() == 1 {
 			for moving_post in moving_nft.post(moving_targets[0]).iter() {
 				let mut post = SymbolPost::new(moving_post.symbol);
@@ -1530,6 +1535,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		self.create_epsilon_transition_with_target(composition_state, target);
 	}
 
+	#[allow(clippy::too_many_lines, reason = "one function, as in libmata")]
 	fn model_waiting(
 		&mut self,
 		composition_root: State,
@@ -1551,7 +1557,8 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 				waiting_after
 			} else {
 				0
-			}) + usize::from(!self.project_out);
+			})
+			+ usize::from(!self.project_out);
 		if running_nft.num_levels() == 1 {
 			self.model_one_level_waiting(
 				composition_root,
@@ -2042,7 +2049,8 @@ fn has_no_cursor_jumps(nft: &Nft, jump_mode: JumpMode) -> bool {
 					&& (end <= source_level + 1
 						|| (jump_mode == JumpMode::RepeatSymbol
 							&& post.symbol == EPSILON
-							&& end == num_levels && source_level == 0))
+							&& end == num_levels
+							&& source_level == 0))
 			})
 		})
 	})

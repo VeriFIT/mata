@@ -902,7 +902,8 @@ fn explicit_nft_impl<S: BuildHasher>(
 		None => 2,
 		Some([token]) => decimal(token.text())
 			.filter(|&n| n != 0 && n as usize <= MAX_LEVELS)
-			.ok_or_else(|| ParseError::new("invalid %LevelsNum"))? as usize,
+			.ok_or_else(|| ParseError::new("invalid %LevelsNum"))?
+			as usize,
 		_ => return Err(ParseError::new("expected a single %LevelsNum")),
 	};
 	let mut names = StateNames::new(section.body_ends.len());

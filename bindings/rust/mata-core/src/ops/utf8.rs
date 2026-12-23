@@ -95,7 +95,8 @@ impl Nfa {
 										debug_assert_eq!(s1 & 0xf8, 0xf0);
 										debug_assert_eq!(s4 & 0xc0, 0x80);
 										let symbol = ((s1 & 0x07) << 18)
-											| ((s2 & 0x3f) << 12) | ((s3 & 0x3f) << 6)
+											| ((s2 & 0x3f) << 12)
+											| ((s3 & 0x3f) << 6)
 											| (s4 & 0x3f);
 										if !(0x1_0000..=0x10_ffff).contains(&symbol) {
 											continue;

@@ -324,9 +324,12 @@ impl Arena {
 			if matches!(
 				self[a].op,
 				Op::Alternate
-					| Op::Concat | Op::Star
-					| Op::Plus | Op::Quest
-					| Op::Repeat | Op::Capture
+					| Op::Concat
+					| Op::Star
+					| Op::Plus
+					| Op::Quest
+					| Op::Repeat
+					| Op::Capture
 			) {
 				for (&a2, &b2) in a_subs.iter().zip(b_subs) {
 					if !self.top_equal(a2, b2) {

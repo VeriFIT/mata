@@ -50,6 +50,7 @@ def ranges_literal(ranges):
 
 
 def write_groups(out, rust_name, table):
+    out.append("#[rustfmt::skip]")
     out.append(f"pub(super) static {rust_name}: [Group; {len(table)}] = [")
     for name, sign, ranges in table:
         escaped = name.replace("\\", "\\\\")
@@ -84,6 +85,7 @@ def main():
         "}",
         "",
         "/// Fold orbits: `(lo, hi, delta)`, where delta is an offset or one of the even/odd markers.",
+        "#[rustfmt::skip]",
         f"pub(super) static CASEFOLD: [(u32, u32, i32); {len(casefold)}] = [",
     ]
     for start in range(0, len(casefold), 4):

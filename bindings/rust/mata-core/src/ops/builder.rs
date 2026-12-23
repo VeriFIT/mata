@@ -117,7 +117,8 @@ impl Mt19937 {
 				let joined =
 					(self.state[i] & 0x8000_0000) | (self.state[(i + 1) % 624] & 0x7fff_ffff);
 				self.state[i] = self.state[(i + 397) % 624]
-					^ (joined >> 1) ^ if joined & 1 == 1 { 0x9908_b0df } else { 0 };
+					^ (joined >> 1)
+					^ if joined & 1 == 1 { 0x9908_b0df } else { 0 };
 			}
 			self.index = 0;
 		}

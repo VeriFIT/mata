@@ -163,7 +163,8 @@ pub fn has_no_cursor_jumps(nft: &Nft, jump_mode: JumpMode) -> bool {
 					|| (end > source_level + 1
 						&& !(jump_mode == JumpMode::RepeatSymbol
 							&& symbol_post.symbol == EPSILON
-							&& end == num_levels && source_level == 0))
+							&& end == num_levels
+							&& source_level == 0))
 				{
 					return false;
 				}

@@ -9,6 +9,7 @@ pub(super) struct Group {
 }
 
 /// Fold orbits: `(lo, hi, delta)`, where delta is an offset or one of the even/odd markers.
+#[rustfmt::skip]
 pub(super) static CASEFOLD: [(u32, u32, i32); 367] = [
 	(65, 90, 32), (97, 106, -32), (107, 107, 8_383), (108, 114, -32),
 	(115, 115, 268), (116, 122, -32), (181, 181, 743), (192, 214, 32),
@@ -104,6 +105,7 @@ pub(super) static CASEFOLD: [(u32, u32, i32); 367] = [
 	(93_792, 93_823, -32), (125_184, 125_217, 34), (125_218, 125_251, -34),
 ];
 
+#[rustfmt::skip]
 pub(super) static PERL_GROUPS: [Group; 6] = [
 	Group { name: "\\d", sign: 1, ranges: &[
 		(48, 57),
@@ -125,6 +127,7 @@ pub(super) static PERL_GROUPS: [Group; 6] = [
 	] },
 ];
 
+#[rustfmt::skip]
 pub(super) static POSIX_GROUPS: [Group; 28] = [
 	Group { name: "[:alnum:]", sign: 1, ranges: &[
 		(48, 57), (65, 90), (97, 122),
@@ -212,6 +215,7 @@ pub(super) static POSIX_GROUPS: [Group; 28] = [
 	] },
 ];
 
+#[rustfmt::skip]
 pub(super) static UNICODE_GROUPS: [Group; 197] = [
 	Group { name: "Adlam", sign: 1, ranges: &[
 		(125_184, 125_259), (125_264, 125_273), (125_278, 125_279),

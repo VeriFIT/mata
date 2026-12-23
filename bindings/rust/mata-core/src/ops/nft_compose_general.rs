@@ -499,7 +499,8 @@ impl<'a> DirectOperand<'a> {
 			[self.cursors.ends_begin[cursor]..self.cursors.ends_begin[cursor + 1]];
 		let (source, index) = self.cursor_of(place);
 		ends.binary_search(&(self.level_at[position] as usize + 1))
-			.is_err() || self.nft.aut.delta.state_post(source)[index].targets.len() == 1
+			.is_err()
+			|| self.nft.aut.delta.state_post(source)[index].targets.len() == 1
 	}
 
 	fn single_read_symbol(&self, place: State) -> Symbol {
