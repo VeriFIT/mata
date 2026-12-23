@@ -31,6 +31,7 @@ Before starting a performance or design change, check here whether it has been t
 | [EXP-18][exp-18]                        | Flat maps for residual reduction and NFT composition | rejected          |
 | [EXP-19][exp-19]                        | Automatic minimization in chain composition          | rejected          |
 | [EXP-20][exp-20]                        | Delimiter order choices and normalization            | rejected          |
+| [EXP-21][exp-21]                        | Bit-row simulation dispatch with dense budgets       | adopted           |
 | [EXP-22][exp-22]                        | Fused construction of both noodlify projections      | rejected          |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
@@ -51,6 +52,7 @@ Before starting a performance or design change, check here whether it has been t
 [exp-18]: 18-residual-and-composition-flat-maps/README.md
 [exp-19]: 19-chain-auto-variants/README.md
 [exp-20]: 20-delimiter-normalization/README.md
+[exp-21]: 21-bit-row-simulation-dispatch/README.md
 [exp-22]: 22-noodlify-projection-fusion/README.md
 
 ## Adding a record
