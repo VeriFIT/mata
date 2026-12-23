@@ -334,8 +334,12 @@ impl<'a> Projection<'a> {
 		self.stored_moves.truncate(num_unique);
 		self.moves_begin[src_state as usize] = moves_start;
 		self.moves_end[src_state as usize] = num_unique;
-		for index in moves_start..num_unique {
-			self.mark_reachable(move_target(self.stored_moves[index]));
+		let targets: Vec<State> = self.stored_moves[moves_start..num_unique]
+			.iter()
+			.map(|&stored| move_target(stored))
+			.collect();
+		for state in targets {
+			self.mark_reachable(state);
 		}
 	}
 

@@ -373,8 +373,7 @@ impl<'a> Projection<'a> {
 	) {
 		output_moves.clear();
 		if copied == NO_STATE {
-			for index in self.moves_begin[source]..self.moves_end[source] {
-				let planned = self.stored_moves[index];
+			for planned in &self.stored_moves[self.moves_begin[source]..self.moves_end[source]] {
 				let new_target = old_to_new[planned.target as usize];
 				if new_target != NO_STATE {
 					output_moves.push(Move {

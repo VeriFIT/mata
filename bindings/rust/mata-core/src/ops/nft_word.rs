@@ -248,8 +248,8 @@ impl Positions for InternedPositions {
 		let begin = id as usize * self.width;
 		self.scratch
 			.copy_from_slice(&self.tuples[begin..begin + self.width]);
-		for used in first..last {
-			self.scratch[used] += 1;
+		for slot in &mut self.scratch[first..last] {
+			*slot += 1;
 		}
 		{
 			let tuple = self.scratch.clone();
