@@ -16,7 +16,7 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn main() {
-	println!("cargo::rustc-check-cfg=cfg(mata_generator_support)");
+	println!("cargo::rustc-check-cfg=cfg(mata_generator_support, mata_libcpp)");
 	println!("cargo::rerun-if-changed=cpp");
 	println!("cargo::rerun-if-env-changed=MATA_CMAKE_BUILD_TYPE");
 	// Documentation needs no native code, matching `mata-sys`; `rustdoc` never links the externs.
@@ -46,6 +46,16 @@ fn main() {
 	}
 	if env::var("DEP_MATA_SYS_HAS_GENERATOR_SUPPORT").as_deref() == Ok("1") {
 		println!("cargo::rustc-cfg=mata_generator_support");
+	}
+	// macOS and Emscripten compile the C++ side with libc++ (the only stdlib clang defaults to there,
+	//  and the only one Emscripten ships): its containers and algorithms permute SparseSet insertion
+	//  order and draw from `uniform_int_distribution` differently than the libstdc++ behavior the
+	//  mata-core sort and generator code mimics, so differential tests have to normalize there.
+	if matches!(
+		env::var("CARGO_CFG_TARGET_OS").as_deref(),
+		Ok("emscripten" | "macos")
+	) {
+		println!("cargo::rustc-cfg=mata_libcpp");
 	}
 	build.compile("mata-core-bench-cpp");
 	// The glue calls into libmata, so libmata has to come after it on the link line; mata-sys's own link

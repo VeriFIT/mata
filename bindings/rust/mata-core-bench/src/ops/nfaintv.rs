@@ -892,10 +892,10 @@ mod tests {
 		assert_eq!(cpp_canon, rust_canon, "{}", spec.name);
 	}
 
-	/// The Emscripten build links libc++, whose containers and algorithms permute SparseSet insertion
-	/// order differently than the libstdc++ the mata-core sort code mimics: compare serialized output
-	/// as a sorted multiset of lines there, which keeps the check independent of the endpoint order.
-	#[cfg(target_arch = "wasm32")]
+	/// The libc++ builds (macOS, Emscripten) permute `SparseSet` insertion order differently than
+	/// the libstdc++ the mata-core sort code mimics: compare serialized output as a sorted multiset
+	/// of lines there, which keeps the check independent of the endpoint order.
+	#[cfg(mata_libcpp)]
 	fn canon_text(canon: Canon) -> Canon {
 		match canon {
 			Canon::Text(Ok(text)) => {
@@ -918,7 +918,7 @@ mod tests {
 		}
 	}
 
-	#[cfg(not(target_arch = "wasm32"))]
+	#[cfg(not(mata_libcpp))]
 	fn canon_text(canon: Canon) -> Canon {
 		canon
 	}
@@ -941,7 +941,7 @@ mod tests {
 		for spec in specs() {
 			// libc++ draws from `uniform_int_distribution` differently than the libstdc++ behavior the
 			// Rust generator mimics, so the two sides legitimately produce different automata there.
-			#[cfg(target_arch = "wasm32")]
+			#[cfg(mata_libcpp)]
 			if spec.name == "nfaintv-random" {
 				continue;
 			}
