@@ -5,6 +5,7 @@
 #include <array>
 #include <deque>
 #include <set>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -223,4 +224,16 @@ TEST_CASE("mata::nft::normalize_prefixes preserves seeded bounded relations", "[
 		INFO("seed " << seed);
 		CHECK(bounded_tuples(normalized, 128, 3) == bounded_tuples(nft, 128, 3));
 	}
+}
+
+TEST_CASE("mata::nft::normalize_prefixes rejects missing levels", "[nft][normalization]") {
+	Nft nft{Nft::with_levels(1, 2)};
+	nft.initial.insert(0);
+	nft.final.insert(1);
+	nft.delta.add(0, 'a', 1);
+	Nft surplus{nft};
+	surplus.levels.resize(5);
+	CHECK(bounded_tuples(normalize_prefixes(surplus), 128, 2) == bounded_tuples(nft, 128, 2));
+	nft.levels.resize(1);
+	CHECK_THROWS_AS(normalize_prefixes(nft), std::invalid_argument);
 }

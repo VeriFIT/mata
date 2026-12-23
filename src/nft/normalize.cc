@@ -445,7 +445,6 @@ Nft mata::nft::normalize_prefixes(
 		throw std::invalid_argument("normalize_prefixes: EPSILON and DONT_CARE cannot be retained epsilon markers");
 	}
 	Nft original{aut};
-	original.levels.resize(aut.num_of_states());
 	internal::validate_nft_levels(original, "normalize_prefixes");
 	original.unwind_jumps_inplace({DONT_CARE}, jump_mode);
 	original.trim();
