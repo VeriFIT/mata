@@ -28,6 +28,7 @@
 #include "../intern-table.hh"
 #include "../simulation-bit-row.hh"
 #include "../simulation-class-rows.hh"
+#include "bisimulation-internal.hh"
 #include "epsilon-internal.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/delta.hh"
@@ -3016,48 +3017,23 @@ Nfa quotient_by(
 	const mata::BoolVector* states,
 	StateRenaming* state_renaming
 );
-} // namespace
 
-Nfa mata::nfa::algorithms::reduce_simulation(
-	const Nfa& aut, StateRenaming& state_renaming, const ReductionDirection direction
-) {
-	// Backward simulation of `aut` is forward simulation of its reversal; both reversals keep the state numbers,
-	//  so the renaming of the forward quotient maps the original states as well.
-	if (direction == ReductionDirection::Backward) {
-		return revert(reduce_simulation(revert(aut), state_renaming, ReductionDirection::Forward));
-	}
-	const auto reduce_by_simulation = [](const Nfa& nfa, StateRenaming& renaming) {
-		// The simulation engine costs the product of the numbers of states and transitions even when it finds no
-		//  pair to merge; Hopcroft's refinement gives the same quotient in O(m log n) here.
-		if (has_one_target_posts(nfa)) { return quotient_by_bisimulation(nfa, renaming); }
-		std::vector<size_t> quot_proj;
-		if (simulation::computes_bit_row_simulation(nfa)) {
-			const auto sim_relation{simulation::bit_row_fw_direct_simulation(nfa)};
-			sim_relation.get_symmetric_quotient_projection(quot_proj);
-			return quotient_by(nfa, sim_relation, quot_proj, nullptr, &renaming);
-		}
-		const auto sim_relation = algorithms::compute_partition_relation(
-			nfa, ParameterMap{{"relation", "simulation"}, {"direction", "forward"}}
-		);
-		sim_relation.get_symmetric_quotient_projection(quot_proj);
-		return quotient_by_simulation(nfa, sim_relation, quot_proj, nullptr, &renaming);
-	};
+/// Automata whose simulation costs fewer state-transition pairs are reduced without bisimulation first.
+constexpr size_t MIN_BISIMULATION_COST{size_t{1} << 20};
+/// Bisimulation is skipped once one symbol post in this many has several targets: on the measured inputs, it merged
+///  little beyond identical successors there, while it paid off on mostly deterministic ones.
+constexpr size_t MIN_POSTS_PER_NONDETERMINISTIC_POST{20};
+/// Transitions per transition and state that bisimulation may read before it gives up.
+constexpr size_t BISIMULATION_WORK_FACTOR{8};
 
-	// The simulation costs the product of the numbers of states and transitions, so the classes of states with
-	//  identical successors, often half of an automaton built by a union or a loop, are merged first. They are
-	//  simulation equivalent and numbered by their smallest states, so the quotient by the simulation of the
-	//  merged automaton is the quotient of `aut` itself, with the same numbering.
-	const std::vector<State> class_of{identical_successor_classes(aut, aut.num_of_states())};
-	const size_t num_of_states{aut.num_of_states()};
-	const size_t num_of_classes{num_of_states == 0 ? 0 : static_cast<size_t>(std::ranges::max(class_of)) + 1};
-	if (num_of_classes == num_of_states) { return reduce_by_simulation(aut, state_renaming); }
-
+/// The quotient of @p aut by @p class_of, whose classes are numbered by their smallest states.
+Nfa merge_classes(const Nfa& aut, const std::vector<State>& class_of, const size_t num_of_classes) {
 	Nfa merged{num_of_classes};
 	std::vector<bool> is_built(num_of_classes, false);
 	std::vector<State> targets;
 	const size_t min_bitmap_targets{min_class_bitmap_targets(num_of_classes)};
 	std::vector<uint64_t> class_bitmap;
-	for (State q{0}; q < num_of_states; ++q) {
+	for (State q{0}; q < aut.num_of_states(); ++q) {
 		const State merged_q{class_of[q]};
 		if (aut.initial[q]) { merged.initial.insert(merged_q); }
 		if (is_built[merged_q]) { continue; }
@@ -3081,13 +3057,87 @@ Nfa mata::nfa::algorithms::reduce_simulation(
 			merged_post.push_back(SymbolPost{symbol_post.symbol, std::span<const State>{targets}});
 		}
 	}
+	return merged;
+}
 
+/// @p reduce of the quotient of @p aut by @p class_of, classes of simulation equivalent states numbered by their
+///  smallest states: the quotient by the simulation of the merged automaton is the quotient of @p aut itself, with the
+///  same numbering.
+template <class Reduce>
+Nfa reduce_merged(
+	const Nfa& aut,
+	const std::vector<State>& class_of,
+	const size_t num_of_classes,
+	StateRenaming& state_renaming,
+	const Reduce& reduce
+) {
 	StateRenaming merged_renaming;
-	Nfa result{reduce_by_simulation(merged, merged_renaming)};
+	Nfa result{reduce(merge_classes(aut, class_of, num_of_classes), merged_renaming)};
 	state_renaming.clear();
-	state_renaming.reserve(num_of_states);
-	for (State q{0}; q < num_of_states; ++q) { state_renaming[q] = merged_renaming.at(class_of[q]); }
+	state_renaming.reserve(aut.num_of_states());
+	for (State q{0}; q < aut.num_of_states(); ++q) { state_renaming[q] = merged_renaming.at(class_of[q]); }
 	return result;
+}
+} // namespace
+
+Nfa mata::nfa::algorithms::reduce_simulation(
+	const Nfa& aut, StateRenaming& state_renaming, const ReductionDirection direction
+) {
+	// Backward simulation of `aut` is forward simulation of its reversal; both reversals keep the state numbers,
+	//  so the renaming of the forward quotient maps the original states as well.
+	if (direction == ReductionDirection::Backward) {
+		return revert(reduce_simulation(revert(aut), state_renaming, ReductionDirection::Forward));
+	}
+	const auto simulate = [](const Nfa& nfa, StateRenaming& renaming) {
+		std::vector<size_t> quot_proj;
+		if (simulation::computes_bit_row_simulation(nfa)) {
+			const auto sim_relation{simulation::bit_row_fw_direct_simulation(nfa)};
+			sim_relation.get_symmetric_quotient_projection(quot_proj);
+			return quotient_by(nfa, sim_relation, quot_proj, nullptr, &renaming);
+		}
+		const auto sim_relation = algorithms::compute_partition_relation(
+			nfa, ParameterMap{{"relation", "simulation"}, {"direction", "forward"}}
+		);
+		sim_relation.get_symmetric_quotient_projection(quot_proj);
+		return quotient_by_simulation(nfa, sim_relation, quot_proj, nullptr, &renaming);
+	};
+	const auto reduce_by_simulation = [&](const Nfa& nfa, StateRenaming& renaming) {
+		// The simulation engine costs the product of the numbers of states and transitions even when it finds no
+		//  pair to merge; Hopcroft's refinement gives the same quotient in O(m log n) here.
+		if (has_one_target_posts(nfa)) { return quotient_by_bisimulation(nfa, renaming); }
+		// Bisimilar states are simulation equivalent, and the coarsest bisimulation also merges states whose
+		//  successors differ up to bisimilar targets, in a few rounds on mostly deterministic automata, such as
+		//  unions of regular expressions, whose simulation costs far more.
+		const size_t num_of_states{nfa.num_of_states()};
+		const size_t num_of_transitions{nfa.delta.num_of_transitions()};
+		if (num_of_states * num_of_transitions >= MIN_BISIMULATION_COST) {
+			size_t num_of_posts{0};
+			size_t num_of_nondeterministic_posts{0};
+			for (State q{0}; q < num_of_states; ++q) {
+				for (const SymbolPost& symbol_post : nfa.delta[q]) {
+					++num_of_posts;
+					num_of_nondeterministic_posts += symbol_post.targets.size() > 1 ? 1 : 0;
+				}
+			}
+			if (num_of_nondeterministic_posts * MIN_POSTS_PER_NONDETERMINISTIC_POST < num_of_posts) {
+				const internal::Blocks blocks{
+					internal::bisimulation(nfa, BISIMULATION_WORK_FACTOR * (num_of_transitions + num_of_states))
+				};
+				if (!blocks.block_of.empty() && blocks.first_state.size() < num_of_states) {
+					return reduce_merged(nfa, blocks.block_of, blocks.first_state.size(), renaming, simulate);
+				}
+			}
+		}
+		return simulate(nfa, renaming);
+	};
+
+	// The simulation costs the product of the numbers of states and transitions, so the classes of states with
+	//  identical successors, often half of an automaton built by a union or a loop, are merged first.
+	const std::vector<State> class_of{identical_successor_classes(aut, aut.num_of_states())};
+	const size_t num_of_states{aut.num_of_states()};
+	const size_t num_of_classes{num_of_states == 0 ? 0 : static_cast<size_t>(std::ranges::max(class_of)) + 1};
+	if (num_of_classes == num_of_states) { return reduce_by_simulation(aut, state_renaming); }
+	return reduce_merged(aut, class_of, num_of_classes, state_renaming, reduce_by_simulation);
 }
 
 namespace {
