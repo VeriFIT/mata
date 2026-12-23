@@ -39,7 +39,11 @@ fn main() {
 	if !env::var("MATA_CMAKE_BUILD_TYPE").is_ok_and(|ty| ty.eq_ignore_ascii_case("Debug")) {
 		build.define("NDEBUG", None);
 	}
-	// The lazy word enumeration needs libmata's `std::generator` support, which Emscripten lacks.
+	// Emscripten: libmata throws with WebAssembly exceptions (mata-sys sets `-fwasm-exceptions`); the
+	// glue's try/catch can only interoperate with them when compiled the same way.
+	if env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "emscripten") {
+		build.flag("-fwasm-exceptions");
+	}
 	if env::var("DEP_MATA_SYS_HAS_GENERATOR_SUPPORT").as_deref() == Ok("1") {
 		println!("cargo::rustc-cfg=mata_generator_support");
 	}

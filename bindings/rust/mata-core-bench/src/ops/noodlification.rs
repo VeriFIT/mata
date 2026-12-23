@@ -329,33 +329,48 @@ fn nfa_spec<const KIND: u32, const ORDER: u32, const SEED: u64>(name: &'static s
 }
 
 pub(super) fn specs() -> Vec<OpSpec> {
-	vec![
+	let mut specs = vec![
 		nfa_spec::<0, 0, 0>("noodle_segmentation"),
 		nfa_spec::<1, 0, 0>("noodle_single"),
 		nfa_spec::<2, 0, 0>("noodle_include_empty"),
+		nfa_spec::<3, 0, 0>("noodle_multi"),
+		nfa_spec::<4, 0, 0>("noodle_equation_ref"),
+		nfa_spec::<5, 0, 0>("noodle_equation_ptr"),
+		nfa_spec::<6, 0, 0>("noodle_equation_multi"),
+		nfa_spec::<7, 0, 0>("noodle_equation_interval"),
+		nfa_spec::<8, 0, 0>("noodle_equation_interval_multi"),
+	];
+	specs.extend(lazy_specs());
+	specs
+}
+
+// Lazy enumeration needs libmata's `std::generator` support, which Emscripten lacks (the C++ glue
+// throws, so the fixtures cannot run there).
+#[cfg(mata_generator_support)]
+fn lazy_specs() -> Vec<OpSpec> {
+	vec![
 		nfa_spec::<1, 1, 0>("noodle_single_lazy_forward"),
 		nfa_spec::<1, 2, 0>("noodle_single_lazy_reverse"),
 		nfa_spec::<1, 3, 0>("noodle_single_lazy_smallest"),
 		nfa_spec::<1, 4, 0>("noodle_single_lazy_largest"),
 		nfa_spec::<1, 5, 24>("noodle_single_lazy_random"),
-		nfa_spec::<3, 0, 0>("noodle_multi"),
 		nfa_spec::<3, 1, 0>("noodle_multi_lazy_forward"),
 		nfa_spec::<3, 2, 0>("noodle_multi_lazy_reverse"),
 		nfa_spec::<3, 3, 0>("noodle_multi_lazy_smallest"),
 		nfa_spec::<3, 4, 0>("noodle_multi_lazy_largest"),
 		nfa_spec::<3, 5, 24>("noodle_multi_lazy_random"),
 		nfa_spec::<3, 5, 2026>("noodle_multi_lazy_random_second_seed"),
-		nfa_spec::<4, 0, 0>("noodle_equation_ref"),
 		nfa_spec::<4, 1, 0>("noodle_equation_ref_lazy_forward"),
 		nfa_spec::<4, 5, 24>("noodle_equation_ref_lazy"),
-		nfa_spec::<5, 0, 0>("noodle_equation_ptr"),
 		nfa_spec::<5, 2, 0>("noodle_equation_ptr_lazy"),
-		nfa_spec::<6, 0, 0>("noodle_equation_multi"),
 		nfa_spec::<6, 1, 0>("noodle_equation_multi_lazy_forward"),
 		nfa_spec::<6, 5, 24>("noodle_equation_multi_lazy"),
-		nfa_spec::<7, 0, 0>("noodle_equation_interval"),
-		nfa_spec::<8, 0, 0>("noodle_equation_interval_multi"),
 	]
+}
+
+#[cfg(not(mata_generator_support))]
+fn lazy_specs() -> Vec<OpSpec> {
+	Vec::new()
 }
 
 fn rust_nft<const KIND: u32, const ORDER: u32, const SEED: u64>(nft: &Nft) -> Vec<u32> {
@@ -434,15 +449,28 @@ fn nft_spec<const KIND: u32, const ORDER: u32, const SEED: u64>(name: &'static s
 }
 
 pub(super) fn nft_specs() -> Vec<NftSpec> {
-	vec![
+	let mut specs = vec![
 		nft_spec::<0, 0, 0>("noodle_transducer"),
 		nft_spec::<1, 0, 0>("noodle_transducer_general"),
-		nft_spec::<0, 1, 0>("noodle_transducer_lazy_forward"),
-		nft_spec::<0, 5, 24>("noodle_transducer_lazy_random"),
 		nft_spec::<2, 0, 0>("noodle_transducer_interval"),
 		nft_spec::<3, 0, 0>("noodle_transducer_interval_unreduced"),
 		nft_spec::<4, 0, 0>("noodle_transducer_interval_general"),
+	];
+	specs.extend(nft_lazy_specs());
+	specs
+}
+
+#[cfg(mata_generator_support)]
+fn nft_lazy_specs() -> Vec<NftSpec> {
+	vec![
+		nft_spec::<0, 1, 0>("noodle_transducer_lazy_forward"),
+		nft_spec::<0, 5, 24>("noodle_transducer_lazy_random"),
 	]
+}
+
+#[cfg(not(mata_generator_support))]
+fn nft_lazy_specs() -> Vec<NftSpec> {
+	Vec::new()
 }
 
 #[cfg(test)]
