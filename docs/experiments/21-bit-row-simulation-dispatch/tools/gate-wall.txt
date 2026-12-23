@@ -1,0 +1,9 @@
+instance07075 instance07075.mata states=470 transitions=18309 median_ms=116.226
+instance11594 instance11594.mata states=721 transitions=19910 median_ms=118.313
+all_all all_all.mata states=3290 transitions=129517 median_ms=7945.44
+noodles-unsat-6-equation_product-178 noodles-unsat-6-equation_product-178.mata states=4105 transitions=8138 median_ms=958.542
+str-rep-all-str_replace_all205-apply_language-1 str-rep-all-str_replace_all205-apply_language-1.mata states=7878 transitions=27397 median_ms=135.908
+german-protocol german-protocol.mata states=5033 transitions=12208 median_ms=319.484
+issuu_id_nofallback_16074 terminate called after throwing an instance of 'std::runtime_error'
+  what():  The number of sections in the input file is '2'. Required is '1'.
+

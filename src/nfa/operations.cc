@@ -1970,13 +1970,34 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 	return BitRowRelation{num_of_states, std::move(simulators)};
 }
 
+/// A tiny transition alphabet gives the dense rows nothing to prune from: they lose to the simulation engine
+///  well below the smallest measured winning count of 12 symbols (noodles-unsat-6, S=4, loses 4x).
+constexpr size_t BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS{8};
+/// A wide transition alphabet costs one with_symbol AND per state and distinct symbol; measured winners top
+///  out at 46k symbol words (german-protocol) and the only measured losers have fewer than 8 symbols.
+constexpr size_t BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS{size_t{1} << 16};
+/// Word budgets of the dense dispatch, see BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS.
+constexpr size_t BIT_ROW_SIMULATION_MAX_DENSE_WORDS{size_t{1} << 20};
+constexpr size_t BIT_ROW_SIMULATION_MAX_DENSE_TRANSITION_WORDS{size_t{1} << 24};
+
 /// Is bit_row_fw_direct_simulation() expected to be faster than the simulation engine on @p aut?
 bool computes_bit_row_simulation(const Automaton& aut) {
 	const size_t num_of_states{aut.num_of_states()};
 	const size_t words_per_row{(num_of_states + 63) / 64};
-	return num_of_states <= BIT_ROW_SIMULATION_MAX_STATES ||
-		   (num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_SPARSE_WORDS &&
-			aut.delta.num_of_transitions() <= BIT_ROW_SIMULATION_SPARSE_DEGREE * num_of_states);
+	const size_t num_of_transitions{aut.delta.num_of_transitions()};
+	if (num_of_states <= BIT_ROW_SIMULATION_MAX_STATES ||
+		(num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_SPARSE_WORDS &&
+		 num_of_transitions <= BIT_ROW_SIMULATION_SPARSE_DEGREE * num_of_states)) {
+		return true;
+	}
+	// Beyond the sparse budgets, the dense rows still win when their cost stays bounded: the with_symbol AND
+	// of every state over every distinct symbol, and the match ANDs of every transition (str_replace_all205,
+	// all_all); a tiny alphabet gives rows no states to prune from (noodles-unsat-6 loses 4x).
+	const size_t num_of_symbols{aut.delta.get_used_symbols_vec().size()};
+	if (num_of_symbols < BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS) { return false; }
+	return num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_WORDS &&
+		   num_of_symbols * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS &&
+		   num_of_transitions * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_TRANSITION_WORDS;
 }
 
 } // namespace mata::simulation
