@@ -1036,7 +1036,8 @@ class StateSetTable {
 			const Slot found = table_[slot];
 			// The 64-bit hash gates the chunk comparison: a hit compares the whole set, so gate it on a full-width
 			//  hash of the same chains.
-			if (found.hash == key.hash && found.hash64 == key.hash64 && std::ranges::equal(chunks(found.id), key.states)) {
+			if (found.hash == key.hash && found.hash64 == key.hash64 &&
+				std::ranges::equal(chunks(found.id), key.states)) {
 				return {found.id, false};
 			}
 		}
