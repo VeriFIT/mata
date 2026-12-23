@@ -731,6 +731,7 @@ class SuccessorUnion {
 			std::iota(all_classes_.begin(), all_classes_.end(), ClassId{0});
 		} else {
 			word_accumulator_.assign(num_of_words, 0);
+			touched_bits_.assign((num_of_words + 63) / 64, 0);
 		}
 	}
 
@@ -770,7 +771,7 @@ class SuccessorUnion {
 	std::vector<uint64_t> dense_accumulator_ = {}; ///< (class x word) bits, or empty if too large.
 	std::vector<ClassId> all_classes_ = {}; ///< All classes, if dense_accumulator_ is used.
 	std::vector<uint64_t> word_accumulator_ = {}; ///< Per-word bits for buckets of three or more lists.
-	std::vector<uint64_t> touched_words_ = {}; ///< Non-zero words of word_accumulator_.
+	std::vector<uint64_t> touched_bits_ = {}; ///< Bit w set: word w of word_accumulator_ is non-zero.
 	/// Unions of the current posts (reserved up front, so they do not move).
 	std::vector<Chunk> union_chunks_ = {};
 
@@ -889,36 +890,30 @@ class SuccessorUnion {
 
 	/// Unite the lists of the bucket starting at the link @p first in word_accumulator_.
 	ChunkSpan unite_bucket(const uint32_t first) {
-		touched_words_.clear();
-		uint64_t min_word = std::numeric_limits<uint64_t>::max();
-		uint64_t max_word = 0;
-		// OR the lists into word_accumulator_, noting the touched words and their range.
+		// (Bits set here are cleared by take() below, so the vector needs no per-call reset.)
+		// OR the lists into word_accumulator_, noting each touched word in the bitmap.
 		for (uint32_t link = first; link != NO_ID; link = link_next_[link]) {
 			for (const Chunk& chunk : entries_.chunks(*link_lists_[link])) {
-				if (word_accumulator_[chunk.word] == 0) {
-					touched_words_.push_back(chunk.word);
-					min_word = std::min(min_word, chunk.word);
-					max_word = std::max(max_word, chunk.word);
-				}
+				touched_bits_[chunk.word >> 6] |= uint64_t{1} << (chunk.word & 63);
 				word_accumulator_[chunk.word] |= chunk.bits;
 			}
 		}
 
-		// Read the touched words out in order by a scan of their range or by a sort, whichever is cheaper.
+		// Read the touched words out in order: walk the touched-words bitmap, no sort and no range scan.
 		const size_t first_chunk = union_chunks_.size();
 		const auto take = [this](const uint64_t word) {
 			union_chunks_.push_back(Chunk{word_accumulator_[word], word});
 			word_accumulator_[word] = 0;
+			touched_bits_[word >> 6] &= ~(uint64_t{1} << (word & 63));
 		};
-		const size_t num_of_touched = touched_words_.size();
-
-		if (max_word - min_word + 1 <= std::max(8 * num_of_touched, sort_cost(num_of_touched))) {
-			for (uint64_t word = min_word; word <= max_word; ++word) {
-				if (word_accumulator_[word] != 0) { take(word); }
+		const size_t num_of_touched_words = touched_bits_.size();
+		for (size_t index = 0; index < num_of_touched_words; ++index) {
+			uint64_t bits = touched_bits_[index];
+			while (bits != 0) {
+				const uint64_t word = 64 * index + static_cast<uint64_t>(std::countr_zero(bits));
+				bits &= bits - 1;
+				take(word);
 			}
-		} else {
-			std::sort(touched_words_.begin(), touched_words_.end());
-			for (const uint64_t word : touched_words_) { take(word); }
 		}
 
 		return ChunkSpan{union_chunks_}.subspan(first_chunk);
