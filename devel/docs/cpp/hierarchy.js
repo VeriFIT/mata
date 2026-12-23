@@ -15,6 +15,8 @@ var hierarchy =
       [ "OnTheFlyAlphabet", "classmata_1_1OnTheFlyAlphabet.html", null ]
     ] ],
     [ "AlphabetLevels", "classmata_1_1AlphabetLevels.html", null ],
+    [ "FinalTrimmer&lt; Automaton &gt;", "classmata_1_1applications_1_1strings_1_1internal_1_1FinalTrimmer.html", null ],
+    [ "Reachability", "classmata_1_1applications_1_1strings_1_1internal_1_1Reachability.html", null ],
     [ "ReluctantReplace", "classmata_1_1applications_1_1strings_1_1replace_1_1ReluctantReplace.html", null ],
     [ "NoodleOrder", "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1NoodleOrder.html", null ],
     [ "NoodleSegment", "structmata_1_1applications_1_1strings_1_1seg__nfa_1_1NoodleSegment.html", null ],

@@ -9,6 +9,7 @@ var searchData=
   ['post_5f_6',['post_',['../classmata_1_1posts_1_1SuccessorCursor.html#a1b0dd5d5d5f33b09e521675d3db01665',1,'mata::posts::SuccessorCursor::post_'],['../classmata_1_1posts_1_1SuccessorCursor.html#a1b0dd5d5d5f33b09e521675d3db01665',1,'mata::posts::SuccessorCursor&lt; P, 1 &gt;::post_']]],
   ['posts_7',['posts',['../structCursorOperand_1_1PlacePosts.html#a45f571929b9ac54efb4a4b86e4e3744b',1,'CursorOperand::PlacePosts']]],
   ['posts_5f_8',['posts_',['../classmata_1_1nfaintv_1_1Delta.html#a007848d1e39d5f1254ceb498af02227b',1,'mata::nfaintv::Delta::posts_'],['../classFastComposer.html#a7f8021df07af3d893d76de6f0c45a9fb',1,'FastComposer::posts_']]],
-  ['prefix_5f_9',['prefix_',['../classmata_1_1parser_1_1StateNameMap.html#ac40547df8729ee679c91f27653aa58b1',1,'mata::parser::StateNameMap']]],
-  ['project_5fout_5f_10',['project_out_',['../classFastComposer.html#a295b10d62b189ffcbbdef1ce3354a0b8',1,'FastComposer']]]
+  ['predecessors_5f_9',['predecessors_',['../classmata_1_1applications_1_1strings_1_1internal_1_1FinalTrimmer.html#ab60b878ab95faac7ebac2b3c0fcfba6a',1,'mata::applications::strings::internal::FinalTrimmer']]],
+  ['prefix_5f_10',['prefix_',['../classmata_1_1parser_1_1StateNameMap.html#ac40547df8729ee679c91f27653aa58b1',1,'mata::parser::StateNameMap']]],
+  ['project_5fout_5f_11',['project_out_',['../classFastComposer.html#a295b10d62b189ffcbbdef1ce3354a0b8',1,'FastComposer']]]
 ];

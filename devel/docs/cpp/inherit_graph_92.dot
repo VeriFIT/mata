@@ -5,5 +5,5 @@ digraph "Graphical Class Hierarchy"
   edge [fontname=Helvetica,fontsize=10,labelfontname=Helvetica,labelfontsize=10];
   node [fontname=Helvetica,fontsize=10,shape=box,height=0.2,width=0.4];
   rankdir="LR";
-  Node0 [id="Node000000",label="Move",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1Move.html",tooltip="A move out of the depth-2 relation: a symbol and one target state."];
+  Node0 [id="Node000000",label="Mintermization::MintermPartition",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$structmata_1_1Mintermization_1_1MintermPartition.html",tooltip="The minterm partition of a sequence of source BDDs together with the incidence between the two."];
 }

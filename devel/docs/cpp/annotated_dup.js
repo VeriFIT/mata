@@ -16,6 +16,10 @@ var annotated_dup =
             [ "NoodleSegment", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment" ],
             [ "TransducerNoodleElement", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1TransducerNoodleElement.html", "structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1TransducerNoodleElement" ]
           ] ],
+          [ "internal", "namespacemata_1_1applications_1_1strings_1_1internal.html", [
+            [ "Reachability", "classmata_1_1applications_1_1strings_1_1internal_1_1Reachability.html", "classmata_1_1applications_1_1strings_1_1internal_1_1Reachability" ],
+            [ "FinalTrimmer", "classmata_1_1applications_1_1strings_1_1internal_1_1FinalTrimmer.html", "classmata_1_1applications_1_1strings_1_1internal_1_1FinalTrimmer" ]
+          ] ],
           [ "ShortestWordsMap", "classmata_1_1applications_1_1strings_1_1ShortestWordsMap.html", "classmata_1_1applications_1_1strings_1_1ShortestWordsMap" ]
         ] ]
       ] ],

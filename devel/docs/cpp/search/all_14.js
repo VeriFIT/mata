@@ -31,11 +31,12 @@ var searchData=
   ['used_5flevels_28',['used_levels',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#a7ab0d636e8d8ee764295f5eacbed9040',1,'mata::nft::internal::PostQuery']]],
   ['used_5fwords_29',['used_words',['../structmata_1_1nft_1_1internal_1_1PostQuery.html#aabf55fa58524dfffabeafa728a0e7cc5',1,'mata::nft::internal::PostQuery']]],
   ['usedkeys_30',['UsedKeys',['../namespacemata_1_1internal.html#a4de2e4dae590a823eb79a54f99b09235a4ef7c36b99aec427afedc92a6125d56f',1,'mata::internal']]],
-  ['uses_5fstate_31',['uses_state',['../classmata_1_1posts_1_1DeltaBase.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6',1,'mata::posts::DeltaBase']]],
-  ['using_20the_20library_32',['Using the library',['../index.html#using-the-library',1,'']]],
-  ['using_20the_20python_20binding_33',['Using the Python binding',['../index.html#using-the-python-binding',1,'']]],
-  ['using_20the_20rust_20binding_34',['Using the Rust binding',['../index.html#using-the-rust-binding',1,'']]],
-  ['utf_35',['Utf',['../classmata_1_1IntermediateAut.html#afb50be5f2cfe68592ed862c74fa32eb9afe4ae0da1acbaf08002e9386a705b416',1,'mata::IntermediateAut']]],
-  ['utf8_36',['Utf8',['../re2parser_8hh.html#a2b0bc3d01afe63513db0197f4105c808a81f91ccd37ce1d232cbfc1520374319d',1,'re2parser.hh']]],
-  ['utils_2ehh_37',['utils.hh',['../utils_8hh.html',1,'']]]
+  ['useful_5f_31',['useful_',['../classmata_1_1applications_1_1strings_1_1internal_1_1FinalTrimmer.html#adab1847162829fa9578eff7d14276e7b',1,'mata::applications::strings::internal::FinalTrimmer']]],
+  ['uses_5fstate_32',['uses_state',['../classmata_1_1posts_1_1DeltaBase.html#ab6ae4c6b9383e1b3f92b87f3fc4f7ff6',1,'mata::posts::DeltaBase']]],
+  ['using_20the_20library_33',['Using the library',['../index.html#using-the-library',1,'']]],
+  ['using_20the_20python_20binding_34',['Using the Python binding',['../index.html#using-the-python-binding',1,'']]],
+  ['using_20the_20rust_20binding_35',['Using the Rust binding',['../index.html#using-the-rust-binding',1,'']]],
+  ['utf_36',['Utf',['../classmata_1_1IntermediateAut.html#afb50be5f2cfe68592ed862c74fa32eb9afe4ae0da1acbaf08002e9386a705b416',1,'mata::IntermediateAut']]],
+  ['utf8_37',['Utf8',['../re2parser_8hh.html#a2b0bc3d01afe63513db0197f4105c808a81f91ccd37ce1d232cbfc1520374319d',1,'re2parser.hh']]],
+  ['utils_2ehh_38',['utils.hh',['../utils_8hh.html',1,'']]]
 ];
