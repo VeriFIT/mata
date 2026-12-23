@@ -19,6 +19,10 @@ fn main() {
 	println!("cargo::rustc-check-cfg=cfg(mata_generator_support)");
 	println!("cargo::rerun-if-changed=cpp");
 	println!("cargo::rerun-if-env-changed=MATA_CMAKE_BUILD_TYPE");
+	// Documentation needs no native code, matching `mata-sys`; `rustdoc` never links the externs.
+	if env::var_os("DOCS_RS").is_some() {
+		return;
+	}
 	let include = env::var("DEP_MATA_INCLUDE").expect("mata-sys exports libmata's headers");
 	let mut files = Vec::new();
 	sources(Path::new("cpp"), &mut files);
