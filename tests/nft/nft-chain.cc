@@ -468,6 +468,41 @@ TEST_CASE("Mata::nft::is_compose_chain_lang_empty decides chains with more tuple
 	}
 }
 
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty lets an operand move alone before its left side") {
+	// Reads any word over a and b, and writes any word over them of the same length.
+	Nft any{Nft::with_levels(2, 1, {0}, {0})};
+	for (const mata::Symbol input : std::array<mata::Symbol, 2>{'a', 'b'}) {
+		for (const mata::Symbol output : std::array<mata::Symbol, 2>{'a', 'b'}) {
+			any.insert_word(0, {input, output}, 0);
+		}
+	}
+	// Writes `count` symbols `written` without reading, then reads `read` without writing.
+	const auto delayed = [](const size_t count, const mata::Symbol written, const mata::Symbol read) {
+		Nft nft{Nft::with_levels(2, count + 2, {0}, {static_cast<State>(count + 1)})};
+		for (State state{0}; state < count; ++state) { nft.insert_word(state, {EPSILON, written}, state + 1); }
+		nft.insert_word(static_cast<State>(count), {read, EPSILON}, static_cast<State>(count + 1));
+		return nft;
+	};
+	// More tuples than the first search visits, and a chain that it decides.
+	for (const size_t count : {size_t{3}, size_t{12'000}}) {
+		CAPTURE(count);
+		const std::vector<std::vector<Nft>> empty_chains{
+			{any, delayed(count, 'a', 'c')},
+			{any, delayed(count, 'c', 'a'), any},
+			{any, delayed(count, 'a', 'c'), any},
+			{any, delayed(1, 'a', 'a'), delayed(count, 'a', 'c')}
+		};
+		for (size_t index{0}; index < empty_chains.size(); ++index) {
+			CAPTURE(index);
+			CHECK(is_compose_chain_lang_empty(empty_chains[index]));
+		}
+		CHECK_FALSE(is_compose_chain_lang_empty(std::array{any, delayed(count, 'a', 'b')}));
+		CHECK_FALSE(is_compose_chain_lang_empty(std::array{any, any, delayed(count, 'a', 'b')}));
+		// The middle operand has to write what the last one reads: both have to move alone first.
+		CHECK_FALSE(is_compose_chain_lang_empty(std::array{any, delayed(1, 'a', 'b'), delayed(count, 'x', 'a')}));
+	}
+}
+
 TEST_CASE("Mata::nft::is_compose_chain_lang_empty explores all initial tuples") {
 	Nft first{Nft::with_levels(2, 3, {0, 1}, {2})};
 	Nft second{Nft::with_levels(2, 2, {0, 1}, {0, 1})};

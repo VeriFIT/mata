@@ -441,13 +441,29 @@ template <bool Filtered> class LazyEmptiness {
 		return false;
 	}
 
+	/// The operand from which on moves have to start. One that is not final and reads only EPSILON has to move alone at
+	///  some point, and nothing to its left can reach it until then, so the moves of its left side can wait; as
+	///  @c rhs_must_move in @c Product::expand().
+	size_t first_to_move() const {
+		for (size_t index{length_ - 1}; index > 0; --index) {
+			const StatePost& post{chain_[index]->delta[current_[index]]};
+			if (post.size() == 1 && has_epsilon(post) && !chain_[index]->final.contains(current_[index])) {
+				return index;
+			}
+		}
+		return 0;
+	}
+
 	bool expand(const size_t number) {
 		const std::span<const State> source{tuple(number)};
 		current_.assign(source.begin(), source.end());
-		for (const SymbolPost& edge : chain_[0]->delta[current_[0]]) {
-			if (take(0, edge)) { return true; }
+		const size_t first{first_to_move()};
+		if (first == 0) {
+			for (const SymbolPost& edge : chain_[0]->delta[current_[0]]) {
+				if (take(0, edge)) { return true; }
+			}
 		}
-		for (size_t index{1}; index < length_; ++index) {
+		for (size_t index{std::max(first, size_t{1})}; index < length_; ++index) {
 			const StatePost& post{chain_[index]->delta[current_[index]]};
 			if (has_epsilon(post) && take(index, post.back())) { return true; }
 		}
