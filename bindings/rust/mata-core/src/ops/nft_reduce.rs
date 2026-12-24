@@ -2,6 +2,7 @@
 //! `reduce_by_merge_and_simulation` and `reduce_size_by_simulation`, and by bisimulation (algorithms "bisimulation"
 //! and "bisimulation-once").
 
+use std::collections::HashMap;
 use std::ops::Range;
 
 use crate::ops::simulation::{
@@ -191,6 +192,63 @@ struct Dirty {
 	signature: Range<usize>, // In the round's signatures.
 }
 
+/// The per-distance-layer tables of the seeded partition: the block of each level at the current distance.
+struct DistanceSeeding {
+	block_of_level: Vec<State>,
+	block_of_high_level: HashMap<Level, State>,
+	levels_at_distance: Vec<Level>,
+	direct_levels: usize,
+}
+
+impl DistanceSeeding {
+	/// Resets the levels of the previous layer for the next one.
+	fn start_distance(&mut self) {
+		for &level in &self.levels_at_distance {
+			if (level as usize) < self.direct_levels {
+				self.block_of_level[level as usize] = State::MAX;
+			} else {
+				self.block_of_high_level.insert(level, State::MAX);
+			}
+		}
+		self.levels_at_distance.clear();
+	}
+
+	/// Adds `state` on `level` to the block of the level, or creates it.
+	///
+	/// # Panics
+	///
+	/// When `state` has no level, or its level is outside the declared range.
+	fn add_state(
+		&mut self,
+		aut: &Nft,
+		block_of: &mut [State],
+		block_size: &mut Vec<usize>,
+		state: State,
+	) {
+		assert!(
+			(state as usize) < aut.levels.levels.len(),
+			"bisimulation: state {state} has no level"
+		);
+		let level = aut.levels.levels[state as usize];
+		assert!(
+			(level as usize) < aut.levels.num_levels,
+			"bisimulation: state {state} has level {level} outside the declared range"
+		);
+		let block = if (level as usize) < self.direct_levels {
+			&mut self.block_of_level[level as usize]
+		} else {
+			self.block_of_high_level.entry(level).or_insert(State::MAX)
+		};
+		if *block == State::MAX {
+			self.levels_at_distance.push(level);
+			*block = block_size.len() as State;
+			block_size.push(0);
+		}
+		block_of[state as usize] = *block;
+		block_size[*block as usize] += 1;
+	}
+}
+
 /// The partition under refinement, with the buffers of one round.
 struct Refinement {
 	block_of: Vec<State>,
@@ -208,27 +266,51 @@ struct Refinement {
 }
 
 impl Refinement {
-	/// The partition by (level, final) forward or (level, initial) backward.
-	fn new(aut: &Nft, direction: BisimulationDirection) -> Self {
+	/// The partition by level and by the distance to the final states (forward) or from the initial states
+	/// (backward).
+	fn new(aut: &Nft, direction: BisimulationDirection, neighbours: &Neighbours) -> Self {
 		let flagged = match direction {
 			BisimulationDirection::Forward => &aut.aut.final_,
 			BisimulationDirection::Backward => &aut.aut.initial,
 		};
 		let num_states = aut.num_states();
-		let mut block_of = Vec::with_capacity(num_states);
+		// Bisimilar states have equal distances: a shortest path of one is matched by a path of the other. The
+		// refinement would find the distances itself, but at the cost of a round per step.
+		let mut block_of = vec![State::MAX; num_states];
+		// The declared number of levels can be far above the number of states, so only levels below the latter get a
+		// table entry. The rare higher levels go through a map.
+		let direct_levels = aut.levels.num_levels.min(num_states);
+		let mut seed = DistanceSeeding {
+			block_of_level: vec![State::MAX; direct_levels], // Of the current distance.
+			block_of_high_level: HashMap::new(),
+			levels_at_distance: Vec::new(),
+			direct_levels,
+		};
 		let mut block_size: Vec<usize> = Vec::new();
-		let mut initial_block: Vec<State> = Vec::new(); // By `2 * level + flag`.
-		for (state, &level) in aut.levels.levels.iter().enumerate().take(num_states) {
-			let key = 2 * level as usize + usize::from(flagged.contains(state as State));
-			if key >= initial_block.len() {
-				initial_block.resize(key + 1, State::MAX);
+		let mut frontier: Vec<State> = flagged.iter().collect();
+		let mut next_frontier: Vec<State> = Vec::new();
+		for &state in &frontier {
+			seed.add_state(aut, &mut block_of, &mut block_size, state);
+		}
+		while !frontier.is_empty() {
+			seed.start_distance();
+			next_frontier.clear();
+			for &state in &frontier {
+				for &next in neighbours.readers_of(state) {
+					if block_of[next as usize] != State::MAX {
+						continue;
+					}
+					seed.add_state(aut, &mut block_of, &mut block_size, next);
+					next_frontier.push(next);
+				}
 			}
-			if initial_block[key] == State::MAX {
-				initial_block[key] = block_size.len() as State;
-				block_size.push(0);
+			std::mem::swap(&mut frontier, &mut next_frontier);
+		}
+		// The states with no path share the infinite distance.
+		for state in 0..num_states as State {
+			if block_of[state as usize] == State::MAX {
+				seed.add_state(aut, &mut block_of, &mut block_size, state);
 			}
-			block_of.push(initial_block[key]);
-			block_size[initial_block[key] as usize] += 1;
 		}
 		Refinement {
 			block_of,
@@ -400,14 +482,15 @@ impl Refinement {
 }
 
 /// libmata's NFT `coarsest_bisimulation`: the coarsest bisimulation in `direction` that keeps states on different
-/// levels apart, refining signatures from the partition by (level, final) forward or (level, initial) backward.
+/// levels apart, refining signatures from the partition by level and by the distance to the final states (forward) or
+/// from the initial states (backward).
 ///
 /// Every round recomputes only the states one of whose neighbours moved to another block; a block keeps the states
 /// with its old signature.
 fn coarsest_bisimulation(aut: &Nft, direction: BisimulationDirection) -> Blocks {
 	let num_states = aut.num_states();
 	let neighbours = Neighbours::new(aut, direction);
-	let mut refinement = Refinement::new(aut, direction);
+	let mut refinement = Refinement::new(aut, direction, &neighbours);
 	let mut dirty: Vec<State> = (0..num_states as State).collect();
 	let mut is_dirty = vec![true; num_states];
 	let mut next_dirty: Vec<State> = Vec::new();
@@ -460,10 +543,9 @@ fn quotient_by_bisimulation(aut: &Nft, blocks: &Blocks, direction: BisimulationD
 	}
 	let mut members = vec![0u32; num_states];
 	let mut cursor = member_offsets.clone();
-	for state in 0..num_states {
-		let block = blocks.block_of[state] as usize;
-		members[cursor[block]] = state as State;
-		cursor[block] += 1;
+	for (state, &block) in blocks.block_of.iter().enumerate().take(num_states) {
+		members[cursor[block as usize]] = state as State;
+		cursor[block as usize] += 1;
 	}
 
 	let mut moves: Vec<(u32, u32)> = Vec::new();
@@ -523,12 +605,20 @@ fn quotient_by_bisimulation(aut: &Nft, blocks: &Blocks, direction: BisimulationD
 /// libmata's `mata::nft::reduce` with algorithm `"bisimulation"`: alternate forward and backward bisimulation
 /// quotients until neither merges states. `max_directions == 2` (`"bisimulation-once"`, used by Full composition)
 /// starts backward and runs one round of each.
+///
+/// # Panics
+///
+/// When a state has no level, or a level outside the declared number of levels.
 #[must_use]
 pub fn reduce_by_bisimulation(aut: &Nft, max_directions: usize) -> Nft {
 	reduce_by_bisimulation_with_renaming(aut, max_directions).0
 }
 
 /// [`reduce_by_bisimulation`] with the reduced state of every state of `aut`, composed over the rounds.
+///
+/// # Panics
+///
+/// See [`reduce_by_bisimulation`].
 #[must_use]
 pub fn reduce_by_bisimulation_with_renaming(
 	aut: &Nft,
@@ -571,8 +661,9 @@ pub fn reduce_by_bisimulation_with_renaming(
 
 #[cfg(test)]
 mod tests {
-	use super::{Nft, compute_relation, reduce};
+	use super::{Nft, compute_relation, reduce, reduce_by_bisimulation};
 	use crate::ops::simulation::SimulationRelation;
+	use crate::{Level, State};
 
 	#[test]
 	fn identical_successors_do_not_merge_across_levels() {
@@ -604,5 +695,76 @@ mod tests {
 		assert!(relation.get(1, 0) && !relation.get(0, 1));
 		assert!(!relation.get(2, 4) && !relation.get(4, 2));
 		assert!((0..5).all(|state| relation.get(state, state)));
+	}
+
+	/// The `max_directions` of libmata's `"bisimulation"` and `"bisimulation-once"`.
+	const BISIMULATIONS: [usize; 2] = [usize::MAX, 2];
+
+	#[test]
+	#[should_panic(expected = "state 0 has level 3 outside the declared range")]
+	fn bisimulation_rejects_a_level_outside_the_declared_range() {
+		let mut nft = Nft::with_states(1, 2);
+		nft.levels.levels[0] = 3;
+		nft.aut.initial.insert(0);
+		nft.aut.final_.insert(0);
+		let _ = reduce_by_bisimulation(&nft, 2);
+	}
+
+	#[test]
+	#[should_panic(expected = "state 1 has no level")]
+	fn bisimulation_rejects_a_state_without_a_level() {
+		let mut nft = Nft::with_states(2, 2);
+		nft.aut.initial.insert(0);
+		nft.aut.final_.insert(1);
+		nft.aut.delta.add(0, 1, 1);
+		nft.levels.levels.truncate(1);
+		let _ = reduce_by_bisimulation(&nft, 2);
+	}
+
+	#[test]
+	fn bisimulation_keeps_levels_above_the_number_of_states_apart() {
+		const HIGH: Level = 99_999_998;
+		// States 1 and 2 are bisimilar; state 3 differs from them only in its level.
+		let mut nft = Nft::with_states(5, 100_000_000);
+		for (state, level) in [(1, HIGH), (2, HIGH), (3, HIGH + 1)] {
+			nft.levels.set(state, level);
+			nft.aut.delta.add(0, 1, state);
+			nft.aut.delta.add(state, 2, 4);
+		}
+		nft.aut.initial.insert(0);
+		nft.aut.final_.insert(4);
+		for max_directions in BISIMULATIONS {
+			let reduced = reduce_by_bisimulation(&nft, max_directions);
+			assert_eq!(reduced.levels.levels, [0, HIGH, HIGH + 1, 0]);
+		}
+	}
+
+	#[test]
+	fn bisimulation_keeps_a_chain_through_many_levels() {
+		const NUM_LEVELS: State = 10_000;
+		let mut nft = Nft::with_states(NUM_LEVELS as usize + 1, NUM_LEVELS as usize);
+		for state in 0..NUM_LEVELS {
+			nft.levels.set(state, state);
+			nft.aut.delta.add(state, 1, state + 1);
+		}
+		nft.aut.initial.insert(0);
+		nft.aut.final_.insert(NUM_LEVELS);
+		assert_eq!(reduce_by_bisimulation(&nft, 2).levels, nft.levels);
+	}
+
+	#[test]
+	fn bisimulation_merges_unreachable_and_useless_states() {
+		// No path reaches states 2 and 3 or leaves them, so both have the infinite distance.
+		let mut nft = Nft::with_states(4, 1);
+		nft.aut.initial.insert(0);
+		nft.aut.final_.insert(1);
+		nft.aut.delta.add(0, 1, 1);
+		for max_directions in BISIMULATIONS {
+			assert_eq!(reduce_by_bisimulation(&nft, max_directions).num_states(), 3);
+		}
+		assert_eq!(
+			reduce_by_bisimulation(&Nft::with_states(0, 1), 2).num_states(),
+			0
+		);
 	}
 }
