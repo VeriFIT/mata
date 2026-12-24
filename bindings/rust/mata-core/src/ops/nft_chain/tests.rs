@@ -424,7 +424,8 @@ fn lazy_emptiness_falls_back_on_a_move_branching_in_every_operand() {
 			nft
 		})
 		.collect();
-	let mut lazy = LazyEmptiness::new(&chain, SearchBudget::WHOLE_CHAIN);
+	let pointers: Vec<&Nft> = chain.iter().collect();
+	let mut lazy = LazyEmptiness::<false>::new(&pointers, &[], SearchBudget::WHOLE_CHAIN);
 	assert!(lazy.visit_initial(0).is_ok());
 	let number = lazy.work.pop().expect("the initial tuple");
 	assert!(lazy.expand(number).is_err());
@@ -539,13 +540,18 @@ fn a_failed_operand_minimization_lowers_the_budget_of_the_next_operands_only() {
 #[test]
 fn random_chains_agree_between_composition_application_and_emptiness() {
 	let words = short_words();
-	let (mut empty, mut nonempty) = (0, 0);
+	let (mut empty, mut nonempty, mut untrimmed) = (0, 0, 0);
 	for seed in 0..150 {
 		let chain = random_chain(seed);
 		let composed = compose_chain(&chain).unwrap();
 		assert!(is_trimmed(&composed), "seed {seed}");
 		let is_empty = is_compose_chain_lang_empty(&chain).unwrap();
 		assert_eq!(is_empty, composed.aut.is_lang_empty(), "seed {seed}");
+		// The short search decides chains this small, so run the one over the useful states on its own.
+		let pointers: Vec<&Nft> = chain.iter().collect();
+		let filtered = is_trimmed_chain_empty(&pointers, SearchBudget::UNLIMITED).unwrap();
+		assert_eq!(filtered, is_empty, "seed {seed}");
+		untrimmed += usize::from(!chain.iter().all(is_trimmed));
 		if is_empty {
 			empty += 1;
 		} else {
@@ -563,4 +569,5 @@ fn random_chains_agree_between_composition_application_and_emptiness() {
 		}
 	}
 	assert!(empty > 20 && nonempty > 20, "{empty} {nonempty}");
+	assert!(untrimmed > 20, "{untrimmed}");
 }

@@ -398,10 +398,14 @@ impl SearchBudget {
 	};
 }
 
-/// Emptiness of the composition of a chain of trimmed operands by a depth-first search over tuples of
-/// level-0 states that stops at the first accepting tuple (libmata's `LazyEmptiness` of `chain.cc`).
-struct LazyEmptiness<'c> {
-	chain: &'c [Nft],
+/// Emptiness of the composition of a chain by a depth-first search over tuples of level-0 states that stops at
+/// the first accepting tuple (libmata's `LazyEmptiness` of `chain.cc`). With `FILTERED`, the search skips the
+/// states that are not `useful`, so it takes exactly the arcs of the trimmed operands without building them.
+/// The filter only prunes the search, which decides the same without it.
+struct LazyEmptiness<'c, const FILTERED: bool> {
+	chain: &'c [&'c Nft],
+	/// The useful states of each operand, only if `FILTERED`.
+	useful: &'c [Vec<bool>],
 	budget: SearchBudget,
 	steps: usize,
 	length: usize,
@@ -412,10 +416,11 @@ struct LazyEmptiness<'c> {
 	current: Vec<State>,
 }
 
-impl<'c> LazyEmptiness<'c> {
-	fn new(chain: &'c [Nft], budget: SearchBudget) -> Self {
+impl<'c, const FILTERED: bool> LazyEmptiness<'c, FILTERED> {
+	fn new(chain: &'c [&'c Nft], useful: &'c [Vec<bool>], budget: SearchBudget) -> Self {
 		LazyEmptiness {
 			chain,
+			useful,
 			budget,
 			steps: 0,
 			length: chain.len(),
@@ -424,6 +429,11 @@ impl<'c> LazyEmptiness<'c> {
 			work: Vec::new(),
 			current: vec![0; chain.len()],
 		}
+	}
+
+	#[inline]
+	fn is_useful(&self, index: usize, state: State) -> bool {
+		!FILTERED || self.useful[index][state as usize]
 	}
 
 	fn step(&mut self) -> Result<(), BudgetExceeded> {
@@ -487,11 +497,17 @@ impl<'c> LazyEmptiness<'c> {
 	/// Takes the pair arcs of operand `index` whose input is `edge`, each passing its output on.
 	fn take(&mut self, index: usize, edge: &'c SymbolPost) -> Result<bool, BudgetExceeded> {
 		let chain = self.chain;
-		let operand = &chain[index];
+		let operand = chain[index];
 		let source = self.current[index];
 		for &mid in &edge.targets {
+			if !self.is_useful(index, mid) {
+				continue;
+			}
 			for output in operand.aut.delta.state_post(mid).iter() {
 				for &target in &output.targets {
+					if !self.is_useful(index, target) {
+						continue;
+					}
 					self.step()?;
 					self.current[index] = target;
 					if self.pass(index + 1, output.symbol)? {
@@ -530,6 +546,9 @@ impl<'c> LazyEmptiness<'c> {
 		}
 		let chain = self.chain;
 		for state in &chain[index].aut.initial {
+			if !self.is_useful(index, state) {
+				continue;
+			}
 			self.step()?;
 			self.current[index] = state;
 			if self.visit_initial(index + 1)? {
@@ -552,17 +571,31 @@ impl<'c> LazyEmptiness<'c> {
 	}
 }
 
-/// Whether the composition of `chain` is empty, by [`LazyEmptiness`] (libmata's `is_lazy_chain_empty`).
-fn is_lazy_chain_empty(chain: &[&Nft], budget: SearchBudget) -> Result<bool, BudgetExceeded> {
-	let trimmed: Vec<Nft> = chain
+/// Whether the composition of `chain` is empty, by [`LazyEmptiness`] over the useful states of its operands
+/// (libmata's `is_lazy_chain_empty`).
+fn is_trimmed_chain_empty(chain: &[&Nft], budget: SearchBudget) -> Result<bool, BudgetExceeded> {
+	let useful: Vec<Vec<bool>> = chain
 		.iter()
-		.map(|&nft| {
-			let mut trimmed = nft.clone();
-			trimmed.trim();
-			trimmed
-		})
+		.map(|nft| nft.aut.get_useful_states())
 		.collect();
-	LazyEmptiness::new(&trimmed, budget).decide()
+	if useful.iter().flatten().all(|&is_useful| is_useful) {
+		LazyEmptiness::<false>::new(chain, &[], budget).decide()
+	} else {
+		LazyEmptiness::<true>::new(chain, &useful, budget).decide()
+	}
+}
+
+/// [`is_trimmed_chain_empty`] after a short search of the operands as they are, which decides most chains in
+/// fewer steps than it takes to find the useful states.
+fn is_lazy_chain_empty(chain: &[&Nft], budget: SearchBudget) -> Result<bool, BudgetExceeded> {
+	let states: usize = chain.iter().map(|nft| nft.num_states()).sum();
+	let probe = SearchBudget {
+		steps: 1_024 + states / 16,
+		..SearchBudget::UNLIMITED
+	};
+	LazyEmptiness::<false>::new(chain, &[], probe)
+		.decide()
+		.or_else(|BudgetExceeded| is_trimmed_chain_empty(chain, budget))
 }
 
 /// The minimal automaton of `nft` if its subset construction stays within `budget` macrostates; `None` when its
