@@ -3,6 +3,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -226,6 +227,14 @@ template <bool Image> class Product {
 	}
 };
 
+/// The work a @c LazyEmptiness may do before it throws std::runtime_error.
+struct SearchBudget {
+	size_t tuples{10'000};
+	/// Pair arcs taken in all: one move propagates through every operand, so a few tuples can already branch into
+	///  exponentially many combinations (bakery and take-away sequences of autosat-liveness and lstar-psynth-games).
+	size_t steps{4'000'000};
+};
+
 /**
  * Emptiness of the composition of a chain of trimmed operands, decided by a depth-first search over tuples of
  *  level-0 states that stops at the first tuple where every component is final. As the delayed composition of OpenFst
@@ -240,10 +249,7 @@ template <bool Image> class Product {
  *  trimmed operands, without building them. Otherwise every operand is trim and no arc is tested.
  */
 template <bool Filtered> class LazyEmptiness {
-	static constexpr size_t search_cap{10'000};
-	/// Pair arcs taken in all: one move propagates through every operand, so a few tuples can already branch into
-	///  exponentially many combinations (bakery and take-away sequences of autosat-liveness and lstar-psynth-games).
-	static constexpr size_t step_cap{4'000'000};
+	SearchBudget budget_;
 	static constexpr size_t bitmap_cap{64 * 1'024 * 8};
 	/// Searches that end within this many tuples compare them directly instead of indexing them.
 	static constexpr size_t linear_tuples{8};
@@ -404,7 +410,7 @@ template <bool Filtered> class LazyEmptiness {
 		// A large product of a dead chain can have few useful states; a Kleenex sequence or an autosat-liveness
 		//  operand exhausts the search, and one move can already find many tuples. Do not duplicate that search: let
 		//  the pairwise fold finish it.
-		if (number >= search_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+		if (number >= budget_.tuples) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 		return false;
 	}
 
@@ -425,7 +431,7 @@ template <bool Filtered> class LazyEmptiness {
 			for (const SymbolPost& output : operand.delta[mid]) {
 				for (const State target : output.targets) {
 					if (!is_useful(index, target)) { continue; }
-					if (++steps_ > step_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+					if (++steps_ > budget_.steps) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 					current_[index] = target;
 					if (pass(index + 1, output.symbol)) { return true; }
 				}
@@ -453,7 +459,7 @@ template <bool Filtered> class LazyEmptiness {
 		if (index == length_) { return visit(); }
 		for (const State state : chain_[index]->initial) {
 			if (!is_useful(index, state)) { continue; }
-			if (++steps_ > step_cap) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+			if (++steps_ > budget_.steps) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 			current_[index] = state;
 			if (visit_initial(index + 1)) { return true; }
 		}
@@ -463,14 +469,15 @@ template <bool Filtered> class LazyEmptiness {
   public:
 	/// @p useful holds the useful states of each operand, and @p num_of_useful their number.
 	LazyEmptiness(
-		const std::span<const Nft> chain,
+		const std::span<const Nft* const> chain,
 		[[maybe_unused]] std::vector<BoolVector> useful,
-		const std::span<const size_t> num_of_useful
+		const std::span<const size_t> num_of_useful,
+		const SearchBudget budget
 	)
-		: length_{chain.size()},
+		: budget_{budget},
+		  chain_(chain.begin(), chain.end()),
+		  length_{chain.size()},
 		  current_(chain.size()) {
-		chain_.reserve(length_);
-		for (const Nft& nft : chain) { chain_.push_back(&nft); }
 		if constexpr (Filtered) { useful_ = std::move(useful); }
 		initialize_bitmap(num_of_useful);
 	}
@@ -489,20 +496,20 @@ template <bool Filtered> class LazyEmptiness {
 };
 
 /// Emptiness of the composition of @p chain by @c LazyEmptiness: a chain of trim operands tests no arc.
-bool is_lazy_chain_empty(const std::span<const Nft> chain) {
+bool is_lazy_chain_empty(const std::span<const Nft* const> chain, const SearchBudget budget) {
 	std::vector<BoolVector> useful{};
 	useful.reserve(chain.size());
 	std::vector<size_t> num_of_useful{};
 	num_of_useful.reserve(chain.size());
 	bool trim{true};
-	for (const Nft& nft : chain) {
-		const BoolVector& states{useful.emplace_back(nft.get_useful_states())};
+	for (const Nft* const nft : chain) {
+		const BoolVector& states{useful.emplace_back(nft->get_useful_states())};
 		const auto count{std::ranges::count_if(states, [](const uint8_t is_useful) { return is_useful != 0; })};
 		num_of_useful.push_back(static_cast<size_t>(count));
 		trim = trim && num_of_useful.back() == states.size();
 	}
-	if (trim) { return LazyEmptiness<false>{chain, std::move(useful), num_of_useful}.is_empty(); }
-	return LazyEmptiness<true>{chain, std::move(useful), num_of_useful}.is_empty();
+	if (trim) { return LazyEmptiness<false>{chain, std::move(useful), num_of_useful, budget}.is_empty(); }
+	return LazyEmptiness<true>{chain, std::move(useful), num_of_useful, budget}.is_empty();
 }
 
 // Iterated binary composition loses the alphabets as soon as one operand has none.
@@ -515,7 +522,8 @@ const utils::OrdVector<Level> rhs_sync{0};
 
 /// The minimal automaton of @p nft if its subset construction stays within @p budget macrostates.
 /// foma 80b8d657, constructions.c (fsm_compose()) minimizes both operands by fsm_minimize(); this is its bounded form.
-std::optional<Nft> minimize_within(const Nft& nft, const size_t budget) {
+std::optional<Nft> minimize_within(const Nft& nft, const size_t budget, bool* const budget_exceeded) {
+	if (budget_exceeded) { *budget_exceeded = false; }
 	// Operands of a chain have no jumps or DONT_CARE, so the flat automaton reads the relation as it is.
 	nfa::Nfa flat{nft.to_nfa_copy()};
 	flat.trim();
@@ -525,7 +533,10 @@ std::optional<Nft> minimize_within(const Nft& nft, const size_t budget) {
 		flat = nfa::determinize(flat, nullptr, [&](const nfa::Nfa&, State, const StateSet&) {
 			return ++discovered <= budget;
 		});
-		if (discovered > budget) { return std::nullopt; }
+		if (discovered > budget) {
+			if (budget_exceeded) { *budget_exceeded = true; }
+			return std::nullopt;
+		}
 		flat.trim();
 	}
 	Nft result{internal::from_flat_by_distance(nfa::algorithms::minimize_hopcroft(flat), 2)};
@@ -542,6 +553,7 @@ class Shrinker {
 	static constexpr size_t large_cap{100'000};
 	bool retry_{false};
 	size_t failed_size_{0};
+	bool operand_budget_failed_{false};
 
   public:
 	std::optional<Nft> shrink(const Nft& nft, const ChainMinimization mode, const bool operand) {
@@ -556,7 +568,12 @@ class Shrinker {
 		const size_t size{nft.num_of_states()};
 		if (operand ? size > operand_cap : size > (retry_ ? large_cap : small_cap)) { return std::nullopt; }
 		if (!operand && size < 4 * failed_size_) { return std::nullopt; }
-		std::optional<Nft> minimized{minimize_within(nft, 4 * size)};
+		// A failed 4x operand construction makes another 4x attempt on its sibling a poor bet. Intermediates keep the
+		// full budget: their successful deep constructions are what keeps long sequences small.
+		const size_t budget{operand && operand_budget_failed_ ? size : 4 * size};
+		bool budget_exceeded{false};
+		std::optional<Nft> minimized{minimize_within(nft, budget, &budget_exceeded)};
+		operand_budget_failed_ = operand_budget_failed_ || (operand && budget_exceeded);
 		if (minimized && minimized->num_of_states() < size) { retry_ = true; }
 		if (minimized && 4 * minimized->num_of_states() < 3 * size) { return minimized; }
 		if (!operand) { failed_size_ = size; }
@@ -575,6 +592,34 @@ std::optional<Nft> compose_pair_within(const Nft& lhs, const Nft& rhs) {
 	return std::move(*result).trim();
 }
 
+/// Emptiness of the composition of @p chain, which is too large for the search of whole tuples: composes all operands
+///  but the last and searches the last composition instead of building it. Both operands are minimized first only when
+///  they are nondeterministic operands of @p chain, as in @c compose_chain(). Otherwise a search as long as the
+///  operands usually decides sooner than a minimization, above all of the composed prefix.
+bool is_folded_chain_empty(const std::span<const Nft> chain) {
+	if (chain.size() == 1) { return chain.front().is_lang_empty(); }
+	constexpr size_t unlimited{std::numeric_limits<size_t>::max()};
+	const Nft& rhs{chain.back()};
+	std::optional<Nft> prefix{};
+	if (chain.size() > 2) { prefix = compose_chain(chain.first(chain.size() - 1)); }
+	const Nft& lhs{prefix ? *prefix : chain.front()};
+	if (prefix || lhs.is_deterministic() || rhs.is_deterministic()) {
+		try {
+			return is_lazy_chain_empty(
+				std::array{&lhs, &rhs},
+				{.tuples = unlimited, .steps = lhs.delta.num_of_transitions() + rhs.delta.num_of_transitions()}
+			);
+		} catch (const std::runtime_error&) {} // Search the minimized operands.
+	}
+	Shrinker shrinker;
+	const std::optional<Nft> small_lhs{shrinker.shrink(lhs, ChainMinimization::Auto, !prefix)};
+	const std::optional<Nft> small_rhs{shrinker.shrink(rhs, ChainMinimization::Auto, true)};
+	return is_lazy_chain_empty(
+		std::array{small_lhs ? &*small_lhs : &lhs, small_rhs ? &*small_rhs : &rhs},
+		{.tuples = unlimited, .steps = unlimited}
+	);
+}
+
 } // namespace
 
 Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
@@ -588,9 +633,12 @@ Nft compose_chain(const std::span<const Nft> chain) { return compose_chain(chain
 bool is_compose_chain_lang_empty(const std::span<const Nft> chain) {
 	std::vector<Nft> unwound{};
 	const std::span<const Nft> operands{validate_chain(chain, unwound)};
+	std::vector<const Nft*> pointers{};
+	pointers.reserve(operands.size());
+	for (const Nft& nft : operands) { pointers.push_back(&nft); }
 	try {
-		return is_lazy_chain_empty(operands);
-	} catch (const std::runtime_error&) { return compose_chain(operands).is_lang_empty(); }
+		return is_lazy_chain_empty(pointers, SearchBudget{});
+	} catch (const std::runtime_error&) { return is_folded_chain_empty(operands); }
 }
 
 Nft compose_chain(const std::span<const Nft> chain, const ChainMinimization minimization) {

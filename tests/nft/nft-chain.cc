@@ -424,6 +424,50 @@ TEST_CASE("Mata::nft::is_compose_chain_lang_empty handles epsilon tapes and sing
 	CHECK_THROWS_AS(is_compose_chain_lang_empty(std::array{Nft::with_levels(1)}), std::invalid_argument);
 }
 
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty decides chains with more tuples than its first search visits") {
+	// The identity on the words a^n with n % period == remainder.
+	const auto cycle = [](const size_t period, const State remainder) {
+		Nft nft{Nft::with_levels(2, period, {0}, {remainder})};
+		for (State state{0}; state < period; ++state) {
+			nft.insert_word(state, {'a', 'a'}, static_cast<State>((state + 1) % period));
+		}
+		return nft;
+	};
+	const Nft identity{cycle(1, 0)};
+	// The composition of two cycles visits the least common multiple of their periods, over 20,000 tuples.
+	const Nft even{cycle(202, 0)};
+	const Nft odd{cycle(204, 1)};
+	const Nft long_cycle{cycle(12'000, 11'999)};
+	const Nft no_final_reached{[&] {
+		Nft nft{long_cycle};
+		nft.final.clear();
+		nft.final.insert(nft.add_state_with_level(0));
+		return nft;
+	}()};
+
+	const std::vector<std::vector<Nft>> empty_chains{
+		{even, odd}, {identity, even, odd}, {even, odd, identity}, {even, identity, odd}, {identity, no_final_reached}
+	};
+	const std::vector<std::vector<Nft>> nonempty_chains{
+		{long_cycle},
+		{long_cycle, identity},
+		{identity, long_cycle},
+		{identity, identity, long_cycle},
+		{cycle(201, 200), cycle(203, 202)},
+		{cycle(201, 200), identity, cycle(203, 202)}
+	};
+	for (size_t index{0}; index < empty_chains.size(); ++index) {
+		CAPTURE(index);
+		CHECK(is_compose_chain_lang_empty(empty_chains[index]));
+		CHECK(compose_chain(empty_chains[index]).is_lang_empty());
+	}
+	for (size_t index{0}; index < nonempty_chains.size(); ++index) {
+		CAPTURE(index);
+		CHECK_FALSE(is_compose_chain_lang_empty(nonempty_chains[index]));
+		CHECK_FALSE(compose_chain(nonempty_chains[index]).is_lang_empty());
+	}
+}
+
 TEST_CASE("Mata::nft::is_compose_chain_lang_empty explores all initial tuples") {
 	Nft first{Nft::with_levels(2, 3, {0, 1}, {2})};
 	Nft second{Nft::with_levels(2, 2, {0, 1}, {0, 1})};
