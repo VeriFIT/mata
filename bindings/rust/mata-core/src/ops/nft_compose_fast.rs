@@ -9,6 +9,7 @@ use crate::{EPSILON, SmallStateSet, SparseSet, State, StatePost, Symbol, SymbolP
 
 use super::nft_normalize::{GeneratedKind, GeneratedStates, normalize_generated};
 use super::nft_structural::revert;
+use super::product::{NO_VALUE, PairMap};
 
 const NO_STATE: State = State::MAX;
 const ROUND_END_SHARING_STATES: usize = 1 << 12;
@@ -436,43 +437,6 @@ impl<'a, O: Operand> SynchronizationProperties<'a, O> {
 	}
 }
 
-struct PairMap {
-	values: Vec<State>,
-	rhs_states: usize,
-}
-
-impl PairMap {
-	fn new(lhs_states: usize, rhs_states: usize) -> Self {
-		PairMap {
-			values: vec![NO_STATE; lhs_states * rhs_states],
-			rhs_states,
-		}
-	}
-
-	fn index(&self, lhs: State, rhs: State) -> usize {
-		lhs as usize * self.rhs_states + rhs as usize
-	}
-
-	fn get(&self, lhs: State, rhs: State) -> State {
-		self.values[self.index(lhs, rhs)]
-	}
-
-	fn insert(&mut self, lhs: State, rhs: State, state: State) {
-		let index = self.index(lhs, rhs);
-		self.values[index] = state;
-	}
-
-	fn insert_if_absent(&mut self, lhs: State, rhs: State, state: State) -> (State, bool) {
-		let index = self.index(lhs, rhs);
-		if self.values[index] == NO_STATE {
-			self.values[index] = state;
-			(state, true)
-		} else {
-			(self.values[index], false)
-		}
-	}
-}
-
 #[derive(Clone, Copy)]
 struct CompositionKey {
 	lhs_state: State,
@@ -567,8 +531,8 @@ struct FastComposer<'a, O: Operand, const USE_FILTER: bool> {
 	rhs_props: SynchronizationProperties<'a, O>,
 	result: Nft,
 	generated: Option<GeneratedStates>,
-	composition_storage: PairMap,
-	rhs_moved_alone_storage: Option<PairMap>,
+	composition_storage: PairMap<false>,
+	rhs_moved_alone_storage: Option<PairMap<false>>,
 	waiting_state_storage: HashMap<WaitingKey, State>,
 	padding_suffix_storage: HashMap<PaddingSuffixKey, State>,
 	worklist: VecDeque<CompositionKey>,
@@ -576,7 +540,7 @@ struct FastComposer<'a, O: Operand, const USE_FILTER: bool> {
 	chains_epsilon_in_one_jump: bool,
 	round_end_sharing: RoundEndSharing,
 	rhs_representatives: Option<SameMoveRepresentatives<'a>>,
-	single_pair_round_ends: Option<PairMap>,
+	single_pair_round_ends: Option<PairMap<false>>,
 	round_end_states: HashMap<Vec<State>, State>,
 	round_end_pairs: Vec<(State, State)>,
 	round_end_key: Vec<State>,
@@ -677,7 +641,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		self.advance(max_states).then(|| self.finish())
 	}
 
-	fn storage_for(&mut self, mode: EpsilonFilterMode) -> &mut PairMap {
+	fn storage_for(&mut self, mode: EpsilonFilterMode) -> &mut PairMap<false> {
 		if USE_FILTER && mode == EpsilonFilterMode::RhsMovedAlone {
 			return self
 				.rhs_moved_alone_storage
@@ -921,7 +885,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		let existing = self
 			.storage_for(EpsilonFilterMode::LhsMayMoveAlone)
 			.get(lhs_state, rhs_state);
-		if existing != NO_STATE {
+		if existing != NO_VALUE {
 			return existing;
 		}
 		let lhs_post = self.lhs.post(lhs_state);
@@ -2201,6 +2165,26 @@ mod tests {
 					.is_in_lang_by_levels(&words, false, JumpMode::NoJump, false)
 					.unwrap()
 			);
+		}
+	}
+
+	#[test]
+	fn composition_storage_grows_with_the_reached_pairs_only() {
+		// The identity on the word 1^50000. A table of all pairs of its states would take 40 GB.
+		const LAST: State = 100_000;
+		let mut identity = Nft::with_states(LAST as usize + 1, 2);
+		identity.aut.initial.insert(0);
+		identity.aut.final_.insert(LAST);
+		for state in 0..LAST {
+			identity.levels.set(state, state % 2);
+			identity.aut.add_transition(state, 1, state + 1);
+		}
+		for result in [
+			compose_at_once(&identity, &identity, 1, 0, true, false),
+			compose_trimmed(&identity, &identity, 1, 0, true),
+		] {
+			assert_eq!(result.num_states(), identity.num_states());
+			assert!(!result.aut.is_lang_empty());
 		}
 	}
 }

@@ -774,7 +774,7 @@ struct DirectGeneralComposer<'a> {
 	next_kept_of_owner: [Vec<usize>; NUMBER_OF_OWNERS],
 	same_flags_until: Vec<usize>,
 	last_kept: Vec<usize>,
-	configurations: PairMap,
+	configurations: PairMap<false>,
 	configuration_of: Vec<Configuration>,
 	levels: Vec<Level>,
 	initial: SparseSet,

@@ -100,7 +100,7 @@ struct Builder<'a, 'm, F> {
 	product_map: Option<&'m mut ProductMap>,
 	repeat: bool,
 	result: NftIntv,
-	plain_states: PairMap,
+	plain_states: PairMap<false>,
 	dont_care_states: HashMap<(State, State), State>,
 	epsilon_states: HashMap<(State, State), State>,
 	sinks: Vec<State>,
