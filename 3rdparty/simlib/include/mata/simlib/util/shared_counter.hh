@@ -33,7 +33,7 @@ public:
 	typedef std::uint32_t Count;
 	typedef CachingArrayAllocator<Count> Allocator;
 	/// Per (label, state) the counter slot, encoded by @c key_of() as row and column bit fields.
-	typedef std::vector<size_t> Key;
+	typedef std::vector<std::uint32_t> Key;
 	typedef std::vector<std::pair<size_t, size_t>> LabelMap;
 
 private:

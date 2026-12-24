@@ -340,9 +340,17 @@ protected:
 
 	PreRange pre(size_t label, size_t state) const
 	{
-		const size_t* offset = &this->pre_offsets_[label*this->lts_.states() + state];
+		const std::uint32_t* offset = &this->pre_offsets_[label*this->lts_.states() + state];
 
 		return PreRange{this->pre_.data() + offset[0], this->pre_.data() + offset[1]};
+	}
+
+	static void check_fits_32_bits(size_t value)
+	{
+		if (value > std::numeric_limits<std::uint32_t>::max())
+		{
+			throw std::length_error("simulation: too many states, transitions or counters");
+		}
 	}
 
 	/// Flattens the predecessors of the LTS; needs @c key_.
@@ -350,6 +358,7 @@ protected:
 	{
 		const size_t states = this->lts_.states();
 
+		size_t offset = 0;
 		this->pre_offsets_.reserve(this->lts_.labels()*states + 1);
 		this->pre_offsets_.push_back(0);
 
@@ -357,11 +366,13 @@ protected:
 		{
 			for (auto& sources : this->lts_.pre(a))
 			{
-				this->pre_offsets_.push_back(this->pre_offsets_.back() + sources.size());
+				offset += sources.size();
+				this->pre_offsets_.push_back(static_cast<std::uint32_t>(offset));
 			}
 		}
 
-		this->pre_.reserve(this->pre_offsets_.back());
+		check_fits_32_bits(offset);
+		this->pre_.reserve(offset);
 
 		for (size_t a = 0; a < this->lts_.labels(); ++a)
 		{
@@ -370,7 +381,7 @@ protected:
 				for (auto& q : sources)
 				{
 					this->pre_.push_back(Pre{
-						static_cast<std::uint32_t>(q), static_cast<std::uint32_t>(this->key_[a*states + q])
+						static_cast<std::uint32_t>(q), this->key_[a*states + q]
 					});
 				}
 			}
@@ -787,13 +798,13 @@ private:
 
 	std::vector<StateListElem> index_;
 	RemoveQueue queue_;
-	std::vector<size_t> key_;
+	SharedCounter::Key key_;
 	std::vector<std::pair<size_t, size_t>> label_map_;
 
 	// The predecessors of state q by label a are pre_[pre_offsets_[i] .. pre_offsets_[i + 1]), i = a*states + q:
 	//  the refinement mostly walks them, and finds the states with their counter keys in one array.
 	std::vector<Pre> pre_;
-	std::vector<size_t> pre_offsets_;
+	std::vector<std::uint32_t> pre_offsets_;
 
 	// Scratch buffers reused across the calls of one simulation: a call allocates nothing and clears
 	//  only the entries it set, instead of zeroing a vector the size of the automaton or of the
@@ -856,7 +867,7 @@ public:
 		std::vector<SmartSet> delta1;
         this->lts_.build_delta1(delta1);
 
-		this->key_.resize(this->lts_.labels()*this->lts_.states(), static_cast<size_t>(-1));
+		this->key_.resize(this->lts_.labels()*this->lts_.states(), std::numeric_limits<std::uint32_t>::max());
 		this->label_map_.resize(this->lts_.labels());
 
 		size_t x = 0;
@@ -869,16 +880,14 @@ public:
 
 			for (auto& q : delta1[a])
 			{
-				this->key_[a*this->lts_.states() + q] = SharedCounter::key_of(x++, this->row_size_);
+				this->key_[a*this->lts_.states() + q] =
+					static_cast<std::uint32_t>(SharedCounter::key_of(x++, this->row_size_));
 			}
 		}
 
-		if (std::max(this->lts_.states(), SharedCounter::key_of(x, this->row_size_)) >
-			std::numeric_limits<std::uint32_t>::max())
-		{
-			throw std::length_error("simulation: too many states or counters");
-		}
-
+		// checked before the keys are used
+		check_fits_32_bits(this->lts_.states());
+		check_fits_32_bits(SharedCounter::key_of(x, this->row_size_));
 		this->build_flat_pre();
 
 		// initilize patition-relation
@@ -1008,7 +1017,7 @@ public:
 		}
 
 		// From now on, the keys are taken from pre_: free the table, as large as pre_offsets_.
-		std::vector<size_t>().swap(this->key_);
+		SharedCounter::Key().swap(this->key_);
 	}
 
 	void run()
