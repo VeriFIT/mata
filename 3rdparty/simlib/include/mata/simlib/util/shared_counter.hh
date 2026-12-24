@@ -33,7 +33,7 @@ public:
 	typedef std::uint32_t Count;
 	typedef CachingArrayAllocator<Count> Allocator;
 	/// Per (label, state) the counter slot, encoded by @c key_of() as row and column bit fields.
-	typedef std::vector<size_t> Key;
+	typedef std::vector<std::uint32_t> Key;
 	typedef std::vector<std::pair<size_t, size_t>> LabelMap;
 
 private:
@@ -170,11 +170,9 @@ public:
 
 	}
 
-	size_t decr(size_t label, size_t state) {
+	/// Decrements the counter with the key @p index (see key_of()) and returns its new value.
+	size_t decr(size_t index) {
 
-		assert(label*this->states_ + state < this->key_.size());
-
-		size_t index = this->key_[label*this->states_ + state];
 		size_t rowIndex = this->row_index(index);
 		size_t colIndex = this->col_index(index);
 
