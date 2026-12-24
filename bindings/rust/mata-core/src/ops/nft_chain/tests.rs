@@ -269,8 +269,8 @@ fn bounded_minimization_rejects_an_incomplete_dfa() {
 	let mut operand = nft(3, &[0], &[1, 2]);
 	word(&mut operand, 0, &[A, B], 1);
 	word(&mut operand, 0, &[A, B], 2);
-	assert!(minimize_within(&operand, 2).is_none());
-	let shrunk = minimize_within(&operand, 3).unwrap();
+	assert!(minimize_within(&operand, 2).is_err());
+	let shrunk = minimize_within(&operand, 3).unwrap().unwrap();
 	assert!(relates(&shrunk, &[A], &[B]));
 	assert!(!relates(&shrunk, &[A], &[]));
 }
@@ -424,7 +424,7 @@ fn lazy_emptiness_falls_back_on_a_move_branching_in_every_operand() {
 			nft
 		})
 		.collect();
-	let mut lazy = LazyEmptiness::new(&chain);
+	let mut lazy = LazyEmptiness::new(&chain, SearchBudget::WHOLE_CHAIN);
 	assert!(lazy.visit_initial(0).is_ok());
 	let number = lazy.work.pop().expect("the initial tuple");
 	assert!(lazy.expand(number).is_err());
@@ -443,6 +443,97 @@ fn lazy_emptiness_explores_all_initial_tuples() {
 	let empty_first = nft(3, &[0, 1], &[2]);
 	let empty_second = nft(2, &[0, 1], &[0, 1]);
 	assert!(is_compose_chain_lang_empty(&[empty_first, empty_second]).unwrap());
+}
+
+#[test]
+fn emptiness_decides_chains_with_more_tuples_than_the_first_search_visits() {
+	// The identity on the words a^n with n % period == remainder.
+	let cycle = |period: usize, remainder: State| {
+		let mut cycle = nft(period, &[0], &[remainder]);
+		for state in 0..period {
+			word(
+				&mut cycle,
+				state as State,
+				&[A, A],
+				((state + 1) % period) as State,
+			);
+		}
+		cycle
+	};
+	let identity = cycle(1, 0);
+	// The composition of two cycles visits the least common multiple of their periods, over 20,000 tuples.
+	let (even, odd) = (cycle(202, 0), cycle(204, 1));
+	let long_cycle = cycle(12_000, 11_999);
+	let mut no_final_reached = long_cycle.clone();
+	no_final_reached.aut.final_.clear();
+	let unreachable = no_final_reached.add_state();
+	no_final_reached.aut.final_.insert(unreachable);
+
+	let check = |chain: &[&Nft], empty: bool| {
+		let chain: Vec<Nft> = chain.iter().map(|&nft| nft.clone()).collect();
+		assert_eq!(is_compose_chain_lang_empty(&chain).unwrap(), empty);
+		assert_eq!(is_folded_chain_empty(&chain).unwrap(), empty);
+		assert_eq!(compose_chain(&chain).unwrap().aut.is_lang_empty(), empty);
+	};
+	check(&[&even, &odd], true);
+	check(&[&identity, &even, &odd], true);
+	check(&[&even, &odd, &identity], true);
+	check(&[&even, &identity, &odd], true);
+	check(&[&identity, &no_final_reached], true);
+	check(&[&long_cycle], false);
+	check(&[&long_cycle, &identity], false);
+	check(&[&identity, &long_cycle], false);
+	check(&[&identity, &identity, &long_cycle], false);
+	let (odd_period, odd_sibling) = (cycle(201, 200), cycle(203, 202));
+	check(&[&odd_period, &odd_sibling], false);
+	check(&[&odd_period, &identity, &odd_sibling], false);
+
+	// Two nondeterministic operands are minimized before the last search.
+	let from_two_states = |period: usize, remainder: State| {
+		let mut operand = cycle(period, remainder);
+		operand.aut.initial.insert(2);
+		operand
+	};
+	check(&[&from_two_states(202, 0), &from_two_states(204, 1)], true);
+	check(&[&from_two_states(202, 0), &from_two_states(204, 2)], false);
+}
+
+#[test]
+fn a_failed_operand_minimization_lowers_the_budget_of_the_next_operands_only() {
+	// The words whose n-th symbol from the end is A: 2^n macrostates.
+	let nth_from_end = |n: usize| {
+		let mut operand = nft(n + 1, &[0], &[n as State]);
+		word(&mut operand, 0, &[A, A], 0);
+		word(&mut operand, 0, &[B, B], 0);
+		word(&mut operand, 0, &[A, A], 1);
+		for state in 1..n as State {
+			word(&mut operand, state, &[A, A], state + 1);
+			word(&mut operand, state, &[B, B], state + 1);
+		}
+		operand
+	};
+	let hard = nth_from_end(10);
+	let shrinks = |shrinker: &mut Shrinker, nft: &Nft, operand: bool| {
+		let shrunk = shrinker
+			.shrink(nft, ChainMinimization::Auto, operand)
+			.unwrap();
+		matches!(shrunk, Cow::Owned(_))
+	};
+	let mut shrinker = Shrinker::default();
+	assert!(!shrinks(&mut shrinker, &hard, false));
+	assert!(!shrinker.operand_budget_failed, "an intermediate");
+	assert!(!shrinks(&mut shrinker, &hard, true));
+	assert!(shrinker.operand_budget_failed);
+
+	// Copies of one self-loop still shrink within their own number of states.
+	let mut copies = nft(20, &[0], &(0..20).collect::<Vec<State>>());
+	for target in 0..20 {
+		word(&mut copies, 0, &[A, A], target);
+		if target != 0 {
+			word(&mut copies, target, &[A, A], target);
+		}
+	}
+	assert!(shrinks(&mut shrinker, &copies, true));
 }
 
 #[test]

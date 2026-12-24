@@ -373,13 +373,36 @@ impl<'a, const IMAGE: bool> Product<'a, IMAGE> {
 	}
 }
 
-/// The lazy search went over its budget.
+/// A search or a construction went over its budget.
+#[derive(Debug)]
 struct BudgetExceeded;
+
+/// The work a [`LazyEmptiness`] may do before it gives up.
+#[derive(Clone, Copy)]
+struct SearchBudget {
+	tuples: usize,
+	/// Pair arcs taken in all: one move propagates through every operand, so a few tuples can already branch
+	/// into exponentially many combinations.
+	steps: usize,
+}
+
+impl SearchBudget {
+	/// For the search over the tuples of a whole chain.
+	const WHOLE_CHAIN: Self = SearchBudget {
+		tuples: 10_000,
+		steps: 4_000_000,
+	};
+	const UNLIMITED: Self = SearchBudget {
+		tuples: usize::MAX,
+		steps: usize::MAX,
+	};
+}
 
 /// Emptiness of the composition of a chain of trimmed operands by a depth-first search over tuples of
 /// level-0 states that stops at the first accepting tuple (libmata's `LazyEmptiness` of `chain.cc`).
 struct LazyEmptiness<'c> {
 	chain: &'c [Nft],
+	budget: SearchBudget,
 	steps: usize,
 	length: usize,
 	/// The tuples found so far, `length` states each, numbered by their order.
@@ -390,15 +413,10 @@ struct LazyEmptiness<'c> {
 }
 
 impl<'c> LazyEmptiness<'c> {
-	/// The number of tuples beyond which the pairwise fold finishes the search.
-	const SEARCH_CAP: usize = 10_000;
-	/// Pair arcs taken in all: one move propagates through every operand, so a few tuples can already branch
-	/// into exponentially many combinations.
-	const STEP_CAP: usize = 4_000_000;
-
-	fn new(chain: &'c [Nft]) -> Self {
+	fn new(chain: &'c [Nft], budget: SearchBudget) -> Self {
 		LazyEmptiness {
 			chain,
+			budget,
 			steps: 0,
 			length: chain.len(),
 			tuples: Vec::new(),
@@ -410,7 +428,7 @@ impl<'c> LazyEmptiness<'c> {
 
 	fn step(&mut self) -> Result<(), BudgetExceeded> {
 		self.steps += 1;
-		if self.steps > Self::STEP_CAP {
+		if self.steps > self.budget.steps {
 			Err(BudgetExceeded)
 		} else {
 			Ok(())
@@ -443,7 +461,7 @@ impl<'c> LazyEmptiness<'c> {
 		{
 			return Ok(true);
 		}
-		if self.ids.len() > Self::SEARCH_CAP {
+		if number >= self.budget.tuples {
 			return Err(BudgetExceeded);
 		}
 		Ok(false)
@@ -534,11 +552,26 @@ impl<'c> LazyEmptiness<'c> {
 	}
 }
 
-fn minimize_within(nft: &Nft, budget: usize) -> Option<Nft> {
+/// Whether the composition of `chain` is empty, by [`LazyEmptiness`] (libmata's `is_lazy_chain_empty`).
+fn is_lazy_chain_empty(chain: &[&Nft], budget: SearchBudget) -> Result<bool, BudgetExceeded> {
+	let trimmed: Vec<Nft> = chain
+		.iter()
+		.map(|&nft| {
+			let mut trimmed = nft.clone();
+			trimmed.trim();
+			trimmed
+		})
+		.collect();
+	LazyEmptiness::new(&trimmed, budget).decide()
+}
+
+/// The minimal automaton of `nft` if its subset construction stays within `budget` macrostates; `None` when its
+/// language is empty.
+fn minimize_within(nft: &Nft, budget: usize) -> Result<Option<Nft>, BudgetExceeded> {
 	let mut flat = nft.aut.clone();
 	flat.trim();
 	if flat.num_states() == 0 {
-		return None;
+		return Ok(None);
 	}
 	if !flat.is_deterministic() {
 		let mut discovered = 0;
@@ -547,18 +580,19 @@ fn minimize_within(nft: &Nft, budget: usize) -> Option<Nft> {
 			discovered <= budget
 		});
 		if discovered > budget {
-			return None;
+			return Err(BudgetExceeded);
 		}
 		flat.trim();
 	}
 	let minimized = minimize_hopcroft(&flat).expect("a trimmed DFA");
-	Some(from_flat_by_distance(minimized, 2))
+	Ok(Some(from_flat_by_distance(minimized, 2)))
 }
 
 #[derive(Default)]
 struct Shrinker {
 	retry: bool,
 	failed_size: usize,
+	operand_budget_failed: bool,
 }
 
 impl Shrinker {
@@ -586,12 +620,23 @@ impl Shrinker {
 		if size > cap || (!operand && size < 4 * self.failed_size) {
 			return Ok(Cow::Borrowed(nft));
 		}
-		if let Some(minimized) = minimize_within(nft, 4 * size) {
-			let reduced = minimized.num_states();
-			self.retry |= reduced < size;
-			if 4 * reduced < 3 * size {
-				return Ok(Cow::Owned(minimized));
+		// A failed 4x construction of an operand makes another one on its sibling a poor bet. Intermediates keep the
+		// full budget: their successful deep constructions are what keeps long sequences small.
+		let budget = if operand && self.operand_budget_failed {
+			size
+		} else {
+			4 * size
+		};
+		match minimize_within(nft, budget) {
+			Ok(Some(minimized)) => {
+				let reduced = minimized.num_states();
+				self.retry |= reduced < size;
+				if 4 * reduced < 3 * size {
+					return Ok(Cow::Owned(minimized));
+				}
 			}
+			Ok(None) => {}
+			Err(BudgetExceeded) => self.operand_budget_failed |= operand,
 		}
 		if !operand {
 			self.failed_size = size;
@@ -690,8 +735,39 @@ pub fn compose_chain_with_minimization(
 	Ok(result)
 }
 
-/// Whether the composition of `chain` is empty, by an on-the-fly search over tuples of the trimmed operands
-/// that falls back to [`compose_chain`] once over its budget (libmata's
+/// Whether the composition of `chain`, which is too large for the search of whole tuples, is empty: composes all
+/// operands but the last and searches the last composition instead of building it (libmata's
+/// `is_folded_chain_empty`). Both sides are minimized first only when they are nondeterministic operands of
+/// `chain`, as in [`compose_chain`]. Otherwise a search as long as the operands usually decides sooner than a
+/// minimization, above all of the composed prefix.
+fn is_folded_chain_empty(chain: &[Nft]) -> Result<bool, ChainError> {
+	let (rhs, init) = chain.split_last().expect("a validated chain");
+	let prefix = match init {
+		[] => return Ok(rhs.aut.is_lang_empty()),
+		[_] => None,
+		_ => Some(compose_chain(init)?),
+	};
+	let lhs = prefix.as_ref().unwrap_or(&init[0]);
+	if prefix.is_some() || lhs.is_deterministic() || rhs.is_deterministic() {
+		let budget = SearchBudget {
+			steps: lhs.aut.delta.num_transitions() + rhs.aut.delta.num_transitions(),
+			..SearchBudget::UNLIMITED
+		};
+		if let Ok(empty) = is_lazy_chain_empty(&[lhs, rhs], budget) {
+			return Ok(empty);
+		}
+	}
+	let mut shrinker = Shrinker::default();
+	let small_lhs = shrinker.shrink(lhs, ChainMinimization::Auto, prefix.is_none())?;
+	let small_rhs = shrinker.shrink(rhs, ChainMinimization::Auto, true)?;
+	Ok(
+		is_lazy_chain_empty(&[&small_lhs, &small_rhs], SearchBudget::UNLIMITED)
+			.expect("an unlimited budget"),
+	)
+}
+
+/// Whether the composition of `chain` is empty, by an on-the-fly search over tuples of the trimmed operands;
+/// once over its budget, composes all operands but the last and searches only the last composition (libmata's
 /// `mata::nft::is_compose_chain_lang_empty`).
 ///
 /// # Errors
@@ -699,20 +775,10 @@ pub fn compose_chain_with_minimization(
 /// Under the same conditions as [`compose_chain`].
 pub fn is_compose_chain_lang_empty(chain: &[Nft]) -> Result<bool, ChainError> {
 	let operands = validate_chain(chain)?;
-	let lazy = {
-		let trimmed: Vec<Nft> = operands
-			.iter()
-			.map(|nft| {
-				let mut trimmed = nft.clone();
-				trimmed.trim();
-				trimmed
-			})
-			.collect();
-		LazyEmptiness::new(&trimmed).decide()
-	};
-	match lazy {
+	let pointers: Vec<&Nft> = operands.iter().collect();
+	match is_lazy_chain_empty(&pointers, SearchBudget::WHOLE_CHAIN) {
 		Ok(empty) => Ok(empty),
-		Err(BudgetExceeded) => Ok(compose_chain(&operands)?.aut.is_lang_empty()),
+		Err(BudgetExceeded) => is_folded_chain_empty(&operands),
 	}
 }
 
