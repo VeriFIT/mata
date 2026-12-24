@@ -562,31 +562,78 @@ pub(crate) const NO_VALUE: State = State::MAX;
 /// The largest matrix [`PairMap`] allocates, in bytes (libmata's `MaxMatrixBytes`).
 const MAX_MATRIX_BYTES: usize = 200_000_000;
 
-/// The size of libmata's `SparseRow`: a pointer and two 32-bit counters.
-const SPARSE_ROW_BYTES: usize = 16;
+/// The largest number of first keys [`PairMap`] allocates a row for (libmata's bound, for its 16-byte rows).
+const MAX_ROWS: usize = MAX_MATRIX_BYTES / 16;
 
 /// The initial capacity of a sparse row, a power of two.
 const MIN_SPARSE_ROW_CAPACITY: usize = 4;
 
-/// libmata's `utils::TwoDimensionalMap<State>`: the product states of pairs of states and, if `TRACK_INVERTED`,
-/// the pairs of the product states.
+/// A row turns dense once its sparse slots would take more than this fraction of the bytes of the dense row.
+const DENSE_ROW_FRACTION: usize = 8;
+
+/// The product states of pairs of states and, if `TRACK_INVERTED`, the pairs of the product states: libmata's
+/// `utils::TwoDimensionalMap<State>`, except that the rows of its matrix start sparse. A product often reaches
+/// only a few pairs per row, and zeroing whole rows for them can cost as much as the rest of the product.
 pub(crate) struct PairMap<const TRACK_INVERTED: bool = true> {
 	storage: Storage,
 	/// The pair of each product state, indexed by the product state; empty unless `TRACK_INVERTED`.
 	inverted: Vec<(State, State)>,
 }
 
-/// Where a [`PairMap`] keeps its pairs, chosen by the dimensions as libmata chooses.
+/// Where a [`PairMap`] keeps its pairs, chosen by the dimensions.
 enum Storage {
-	/// Rows allocated on first use, of `second_dim_size` cells holding the value plus one (zero: none).
-	Matrix {
-		rows: Vec<Option<Box<[State]>>>,
+	/// The second keys per first key.
+	Rows {
+		rows: Vec<Row>,
 		second_dim_size: usize,
+		/// The most slots of a sparse row; unbounded when a matrix would exceed [`MAX_MATRIX_BYTES`].
+		max_sparse_capacity: usize,
 	},
-	/// A small open-addressing table of the second keys per first key.
-	SparseRows(Vec<SparseRow>),
 	/// One table of all pairs, packed into 64 bits.
 	Hash(HashTable<(u64, State)>),
+}
+
+/// The values of the pairs with one first key.
+enum Row {
+	Sparse(SparseRow),
+	/// A cell per second key holding the value plus one (zero: none).
+	Dense(Box<[State]>),
+}
+
+impl Row {
+	#[inline]
+	fn get(&self, key: State) -> State {
+		match self {
+			Row::Dense(cells) => cells[key as usize].wrapping_sub(1),
+			Row::Sparse(row) => row.get(key),
+		}
+	}
+
+	/// The value of `key`, or [`NO_VALUE`] after inserting `value` for it.
+	#[inline]
+	fn insert(
+		&mut self,
+		key: State,
+		value: State,
+		second_dim_size: usize,
+		max_sparse_capacity: usize,
+	) -> State {
+		if let Row::Sparse(row) = self {
+			if let Some(existing) = row.insert(key, value, max_sparse_capacity) {
+				return existing;
+			}
+			*self = Row::Dense(row.to_dense(second_dim_size));
+		}
+		let Row::Dense(cells) = self else {
+			unreachable!("the row is dense by now")
+		};
+		let cell = &mut cells[key as usize];
+		let existing = cell.wrapping_sub(1);
+		if existing == NO_VALUE {
+			*cell = value + 1;
+		}
+		existing
+	}
 }
 
 /// A slot of a sparse row: a second key, [`NO_VALUE`] when empty, and its value.
@@ -600,8 +647,8 @@ struct SparseSlot {
 #[derive(Default)]
 struct SparseRow {
 	/// A power of two of slots, or none before the first insertion.
-	slots: Vec<SparseSlot>,
-	size: usize,
+	slots: Box<[SparseSlot]>,
+	size: u32,
 	/// 64 minus log2 of the number of slots.
 	shift: u32,
 }
@@ -619,41 +666,72 @@ impl SparseRow {
 		index
 	}
 
-	fn empty_slots(capacity: usize) -> Vec<SparseSlot> {
-		vec![
-			SparseSlot {
-				key: NO_VALUE,
-				value: 0
-			};
-			capacity
-		]
+	#[inline]
+	fn get(&self, key: State) -> State {
+		if self.slots.is_empty() {
+			return NO_VALUE;
+		}
+		let slot = self.slots[self.find(key)];
+		if slot.key == key {
+			slot.value
+		} else {
+			NO_VALUE
+		}
 	}
 
-	/// The slot of `key`, added without a value if the row does not have it, and whether it was added.
-	fn claim(&mut self, key: State) -> (&mut SparseSlot, bool) {
-		if self.slots.is_empty() {
-			self.slots = Self::empty_slots(MIN_SPARSE_ROW_CAPACITY);
-			self.shift = 64 - MIN_SPARSE_ROW_CAPACITY.trailing_zeros();
-		}
-		let mut index = self.find(key);
-		if self.slots[index].key == key {
-			return (&mut self.slots[index], false);
-		}
-		if 2 * (self.size + 1) > self.slots.len() {
-			let new_slots = Self::empty_slots(2 * self.slots.len());
-			let old_slots = std::mem::replace(&mut self.slots, new_slots);
-			self.shift -= 1;
-			for slot in old_slots {
-				if slot.key != NO_VALUE {
-					let new_index = self.find(slot.key);
-					self.slots[new_index] = slot;
-				}
+	/// The value of `key`, or [`NO_VALUE`] after inserting `value` for it; `None`, inserting nothing, if the row
+	/// would need more than `max_capacity` slots for it.
+	fn insert(&mut self, key: State, value: State, max_capacity: usize) -> Option<State> {
+		if !self.slots.is_empty() {
+			let index = self.find(key);
+			if self.slots[index].key == key {
+				return Some(self.slots[index].value);
 			}
-			index = self.find(key);
+			if 2 * (self.size as usize + 1) <= self.slots.len() {
+				self.slots[index] = SparseSlot { key, value };
+				self.size += 1;
+				return Some(NO_VALUE);
+			}
 		}
-		self.slots[index].key = key;
+		if !self.grow(max_capacity) {
+			return None;
+		}
+		let index = self.find(key);
+		self.slots[index] = SparseSlot { key, value };
 		self.size += 1;
-		(&mut self.slots[index], true)
+		Some(NO_VALUE)
+	}
+
+	/// Doubles the slots, unless they would be more than `max_capacity`.
+	fn grow(&mut self, max_capacity: usize) -> bool {
+		let capacity = (2 * self.slots.len()).max(MIN_SPARSE_ROW_CAPACITY);
+		if capacity > max_capacity {
+			return false;
+		}
+		let empty = SparseSlot {
+			key: NO_VALUE,
+			value: 0,
+		};
+		let old_slots =
+			std::mem::replace(&mut self.slots, vec![empty; capacity].into_boxed_slice());
+		self.shift = 64 - capacity.trailing_zeros();
+		for slot in old_slots {
+			if slot.key != NO_VALUE {
+				let index = self.find(slot.key);
+				self.slots[index] = slot;
+			}
+		}
+		true
+	}
+
+	fn to_dense(&self, second_dim_size: usize) -> Box<[State]> {
+		let mut cells = vec![0; second_dim_size].into_boxed_slice();
+		for slot in &self.slots {
+			if slot.key != NO_VALUE {
+				cells[slot.key as usize] = slot.value + 1;
+			}
+		}
+		cells
 	}
 }
 
@@ -661,23 +739,24 @@ impl<const TRACK_INVERTED: bool> PairMap<TRACK_INVERTED> {
 	/// The map for first keys below `first_dim_size` and second keys below `second_dim_size`.
 	pub(crate) fn new(first_dim_size: usize, second_dim_size: usize) -> Self {
 		let max_num_of_cells = MAX_MATRIX_BYTES / size_of::<State>();
-		let storage =
-			if second_dim_size == 0 || first_dim_size <= max_num_of_cells / second_dim_size {
-				Storage::Matrix {
-					rows: std::iter::repeat_with(|| None)
-						.take(first_dim_size)
-						.collect(),
-					second_dim_size,
-				}
-			} else if first_dim_size <= MAX_MATRIX_BYTES / SPARSE_ROW_BYTES {
-				Storage::SparseRows(
-					std::iter::repeat_with(SparseRow::default)
-						.take(first_dim_size)
-						.collect(),
-				)
-			} else {
-				Storage::Hash(HashTable::new())
-			};
+		let fits_matrix =
+			second_dim_size == 0 || first_dim_size <= max_num_of_cells / second_dim_size;
+		let storage = if fits_matrix || first_dim_size <= MAX_ROWS {
+			let dense_row_bytes = second_dim_size * size_of::<State>();
+			Storage::Rows {
+				rows: std::iter::repeat_with(|| Row::Sparse(SparseRow::default()))
+					.take(first_dim_size)
+					.collect(),
+				second_dim_size,
+				max_sparse_capacity: if fits_matrix {
+					dense_row_bytes / (DENSE_ROW_FRACTION * size_of::<SparseSlot>())
+				} else {
+					usize::MAX
+				},
+			}
+		} else {
+			Storage::Hash(HashTable::new())
+		};
 		PairMap {
 			storage,
 			inverted: Vec::new(),
@@ -688,22 +767,7 @@ impl<const TRACK_INVERTED: bool> PairMap<TRACK_INVERTED> {
 	#[inline]
 	pub(crate) fn get(&self, first: State, second: State) -> State {
 		match &self.storage {
-			Storage::Matrix { rows, .. } => match &rows[first as usize] {
-				None => NO_VALUE,
-				Some(row) => row[second as usize].wrapping_sub(1),
-			},
-			Storage::SparseRows(rows) => {
-				let row = &rows[first as usize];
-				if row.slots.is_empty() {
-					return NO_VALUE;
-				}
-				let slot = row.slots[row.find(second)];
-				if slot.key == second {
-					slot.value
-				} else {
-					NO_VALUE
-				}
-			}
+			Storage::Rows { rows, .. } => rows[first as usize].get(second),
 			Storage::Hash(table) => {
 				let key = pack(first, second);
 				table
@@ -716,26 +780,8 @@ impl<const TRACK_INVERTED: bool> PairMap<TRACK_INVERTED> {
 	/// Inserts `value` for `(first, second)`, which has none.
 	#[inline]
 	pub(crate) fn insert(&mut self, first: State, second: State, value: State) {
-		match &mut self.storage {
-			Storage::Matrix {
-				rows,
-				second_dim_size,
-			} => {
-				let row = rows[first as usize]
-					.get_or_insert_with(|| vec![0; *second_dim_size].into_boxed_slice());
-				row[second as usize] = value + 1;
-			}
-			Storage::SparseRows(rows) => {
-				let (slot, added) = rows[first as usize].claim(second);
-				debug_assert!(added);
-				slot.value = value;
-			}
-			Storage::Hash(table) => {
-				let key = pack(first, second);
-				table.insert_unique(hash_mix(key), (key, value), |&(k, _)| hash_mix(k));
-			}
-		}
-		self.track(first, second, value);
+		let (_, inserted) = self.insert_if_absent(first, second, value);
+		debug_assert!(inserted);
 	}
 
 	/// Inserts `value` for `(first, second)` unless it has a value; the value it has then, and whether `value`
@@ -747,49 +793,33 @@ impl<const TRACK_INVERTED: bool> PairMap<TRACK_INVERTED> {
 		second: State,
 		value: State,
 	) -> (State, bool) {
-		match &mut self.storage {
-			Storage::Matrix {
+		let existing = match &mut self.storage {
+			Storage::Rows {
 				rows,
 				second_dim_size,
-			} => {
-				let row = rows[first as usize]
-					.get_or_insert_with(|| vec![0; *second_dim_size].into_boxed_slice());
-				let cell = &mut row[second as usize];
-				if *cell != 0 {
-					return (*cell - 1, false);
-				}
-				*cell = value + 1;
-			}
-			Storage::SparseRows(rows) => {
-				let (slot, added) = rows[first as usize].claim(second);
-				if !added {
-					return (slot.value, false);
-				}
-				slot.value = value;
-			}
+				max_sparse_capacity,
+			} => rows[first as usize].insert(second, value, *second_dim_size, *max_sparse_capacity),
 			Storage::Hash(table) => {
 				let key = pack(first, second);
 				match table.entry(hash_mix(key), |&(k, _)| k == key, |&(k, _)| hash_mix(k)) {
-					Entry::Occupied(entry) => return (entry.get().1, false),
+					Entry::Occupied(entry) => entry.get().1,
 					Entry::Vacant(entry) => {
 						entry.insert((key, value));
+						NO_VALUE
 					}
 				}
 			}
+		};
+		if existing != NO_VALUE {
+			return (existing, false);
 		}
-		self.track(first, second, value);
+		if TRACK_INVERTED {
+			if self.inverted.len() <= value as usize {
+				self.inverted.resize(value as usize + 1, (0, 0));
+			}
+			self.inverted[value as usize] = (first, second);
+		}
 		(value, true)
-	}
-
-	#[inline]
-	fn track(&mut self, first: State, second: State, value: State) {
-		if !TRACK_INVERTED {
-			return;
-		}
-		if self.inverted.len() <= value as usize {
-			self.inverted.resize(value as usize + 1, (0, 0));
-		}
-		self.inverted[value as usize] = (first, second);
 	}
 }
 
@@ -882,7 +912,13 @@ mod tests {
 	fn pair_map_sparse_rows_grow() {
 		// Too large for the matrix: one sparse row per first key.
 		let mut map = <PairMap>::new(100_000, 100_000);
-		assert!(matches!(map.storage, Storage::SparseRows(_)));
+		assert!(matches!(
+			&map.storage,
+			Storage::Rows {
+				max_sparse_capacity: usize::MAX,
+				..
+			}
+		));
 		let mut value = 0;
 		for first in [0, 7, 99_999] {
 			for second in (0..100_000).step_by(997) {
@@ -905,21 +941,32 @@ mod tests {
 
 	#[test]
 	fn pair_map_keeps_the_first_value_in_every_storage() {
-		let mut matrix = PairMap::<false>::new(100, 100);
-		assert!(matches!(matrix.storage, Storage::Matrix { .. }));
+		let is_dense = |map: &PairMap<false>, first: usize| match &map.storage {
+			Storage::Rows { rows, .. } => matches!(rows[first], Row::Dense(_)),
+			Storage::Hash(_) => false,
+		};
+		let mut always_dense = PairMap::<false>::new(10, 50);
+		let mut turns_dense = PairMap::<false>::new(10, 1_000);
 		let mut sparse = PairMap::<false>::new(100_000, 100_000);
-		assert!(matches!(sparse.storage, Storage::SparseRows(_)));
-		let mut hash = PairMap::<false>::new(MAX_MATRIX_BYTES / SPARSE_ROW_BYTES + 1, 100);
+		let mut hash = PairMap::<false>::new(MAX_ROWS + 1, 100);
 		assert!(matches!(hash.storage, Storage::Hash(_)));
-		for map in [&mut matrix, &mut sparse, &mut hash] {
-			for (value, second) in (0..50).enumerate() {
-				let value = value as State;
+		for (map, first_dense) in [
+			(&mut always_dense, 0),
+			(&mut turns_dense, 16),
+			(&mut sparse, State::MAX),
+			(&mut hash, State::MAX),
+		] {
+			for second in 0..49 {
+				let value = 48 - second;
 				assert_eq!(map.insert_if_absent(3, second, value), (value, true));
 				assert_eq!(map.insert_if_absent(3, second, 77), (value, false));
-				assert_eq!(map.get(3, second), value);
+				assert_eq!(is_dense(map, 3), second >= first_dense);
+				for earlier in 0..=second {
+					assert_eq!(map.get(3, earlier), 48 - earlier);
+				}
+				assert_eq!(map.get(3, second + 1), NO_VALUE);
+				assert_eq!(map.get(4, second), NO_VALUE);
 			}
-			assert_eq!(map.get(3, 50), NO_VALUE);
-			assert_eq!(map.get(4, 0), NO_VALUE);
 		}
 	}
 
