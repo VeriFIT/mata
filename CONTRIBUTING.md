@@ -194,6 +194,8 @@ for (auto it{ xyz.begin() }; it < xyz_end ; ++it) // Note: Using prefix is more 
 - To work on several changes at once, `just workspace <name>` creates a separate working copy with builds of its own in
   `.workspaces/<name>`, based on `devel`. `just workspace-remove <name>` removes it together with its builds.
 - The main entry point is `include/mata/nfa/nfa.hh`, `include/mata/nft/nft.hh`, etc.
+- While editing C++ code, `just cpp syntax` checks that the changed sources and headers compile without building them.
+  It also takes the files to check: `just cpp syntax src/nfa/operations.cc`. Build and run the tests before committing.
 
 <!-- TODO: - Set `DEBUG=1` environment variable for printing debug messages to `debug.log` file -->
 

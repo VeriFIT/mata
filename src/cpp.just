@@ -33,6 +33,79 @@ build-lib MODE=BUILD_MODE: && (compile-db MODE)
 build-werror MODE=BUILD_MODE: && (compile-db MODE)
 	CXX='{{ CXX }}' make -C '{{ ROOT }}' '{{ MODE }}-werror' BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}' JOBS='{{ JOBS }}'
 
+# Check that FILES compile without generating code, which takes a fraction of a build. FILES are sources and headers;
+# without any, the changed ones are checked. The flags come from the BUILD_MODE build, which is configured if needed.
+[positional-arguments]
+syntax *FILES:
+	#!/usr/bin/env python3
+	import json, os, shlex, subprocess, sys
+	from concurrent.futures import ThreadPoolExecutor
+	from pathlib import Path
+
+	root = Path('{{ ROOT }}')
+	build = Path('{{ BUILD_ROOT }}/{{ BUILD_MODE }}/{{ CXX }}')
+	database = build / 'compile_commands.json'
+	if not database.exists():
+	    build_type = {'debug': 'Debug', 'release': 'Release', 'release-debuginfo': 'RelWithDebInfo'}.get('{{ BUILD_MODE }}')
+	    if build_type is None:
+	        sys.exit("error: build the mode '{{ BUILD_MODE }}' first")
+	    subprocess.run(['cmake', '-S', root, '-B', build, '-DCMAKE_CXX_COMPILER={{ CXX }}',
+	                    f'-DCMAKE_BUILD_TYPE={build_type}'], check=True, stdout=subprocess.DEVNULL)
+
+	if sys.argv[1:]:
+	    files = [Path('{{ invocation_directory() }}', name).resolve() for name in sys.argv[1:]]
+	else:
+	    git = lambda *args: subprocess.run(['git', '-C', root, *args], check=True, capture_output=True, text=True).stdout
+	    changed = git('diff', '--name-only', '--relative', '--diff-filter=d', 'HEAD')
+	    changed += git('ls-files', '--others', '--exclude-standard')
+	    files = [root / name for name in changed.splitlines() if name.endswith(('.cc', '.hh'))
+	             and name.startswith(('include/', 'src/', 'tests/', 'tests-integration/src/', 'examples/'))]
+
+	def read_commands():
+	    return {Path(entry['file']): entry for entry in json.loads(database.read_text())}
+	def directories(paths):
+	    return {path.relative_to(root).parts[0] for path in paths if path.is_relative_to(root)}
+	commands = read_commands()
+	if (directories(files) & {'tests', 'tests-integration', 'examples'}) - directories(commands):
+	    # Configured by 'build-lib', without the include paths of the tests and examples.
+	    subprocess.run(['cmake', '-S', root, '-B', build, '-DBUILD_TESTING=ON', '-DMATA_BUILD_EXAMPLES=ON'],
+	                   check=True, stdout=subprocess.DEVNULL)
+	    commands = read_commands()
+
+	def flags_for(path):
+	    # Headers and new sources are not in the database; the closest source has the flags they need. For the
+	    # headers of the library, that is a source of the library.
+	    near = root / 'src' / path.relative_to(root / 'include/mata') if path.is_relative_to(root / 'include/mata') else path
+	    known = path if path in commands else max(commands, key=lambda c: len(os.path.commonpath([c, near])))
+	    args = shlex.split(commands[known]['command'])
+	    if Path(args[0]).name == 'ccache':
+	        del args[0]
+	    del args[args.index('-o'):args.index('-o') + 2]
+	    return [arg for arg in args if arg != '-c' and arg != commands[known]['file']], commands[known]['directory']
+
+	def check(path):
+	    if not path.is_file():
+	        return path, 1, f'error: no such file: {path}\n'
+	    args, directory = flags_for(path)
+	    # Included rather than compiled, as '#pragma once' warns in a main file.
+	    code = f'#include "{path}"\n' if path.suffix != '.cc' else None
+	    args += ['-fsyntax-only'] + (['-x', 'c++', '-'] if code else [str(path)])
+	    if 'clang' in Path(args[0]).name:
+	        # The Nix compiler wrapper adds linker flags.
+	        args.append('-Wno-unused-command-line-argument')
+	    done = subprocess.run(args, cwd=directory, input=code or '', stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+	    return path, done.returncode, done.stdout
+
+	failed = False
+	with ThreadPoolExecutor(int('{{ JOBS }}')) as pool:
+	    for path, code, output in pool.map(check, files):
+	        print(output, end='')
+	        print('FAILED' if code else 'ok', os.path.relpath(path, root), flush=True)
+	        failed |= code != 0
+	if not files:
+	    print('No changed sources or headers.')
+	sys.exit(failed)
+
 # Run cppcheck over the compilation database of the build.
 check MODE=BUILD_MODE:
 	CXX='{{ CXX }}' make -C '{{ ROOT }}' check BUILD_DIR='{{ BUILD_ROOT }}/{{ MODE }}/{{ CXX }}'
