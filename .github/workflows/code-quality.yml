@@ -1,6 +1,9 @@
 name: Code Quality
 on:
+  # Drafts run a short set of jobs on Linux only. A draft cannot be merged, and marking it as ready for review starts
+  #  the full set, which has all the required checks.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 # A new push to a pull request supersedes the run of the previous one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,7 +16,7 @@ jobs:
       #  still executed.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         compiler: [gcc, clang]
     steps:
       - uses: actions/checkout@v6
@@ -37,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         compiler: [gcc, clang]
     steps:
       - uses: actions/checkout@v6
@@ -61,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         compiler: [gcc, clang]
     steps:
       - uses: actions/checkout@v6
@@ -92,6 +95,7 @@ jobs:
       - name: Test the library
         run: make test
   run-tests-cpp-windows:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -124,9 +128,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         python-version: ["3.13"]
-        install-type: ["src", "tarball"]
+        install-type: ${{ fromJSON(github.event.pull_request.draft && '["src"]' || '["src", "tarball"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -164,7 +168,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     defaults:
       run:
         working-directory: bindings/rust
@@ -200,6 +204,7 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
   check-msrv-rust:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -221,6 +226,7 @@ jobs:
       - name: Check the Rust bindings on the minimum supported Rust version
         run: cargo check --workspace --all-targets --all-features
   run-tests-rust-wasm:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -383,7 +389,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         compiler: [gcc, clang]
     needs: [warnings-base, warnings-new]
     steps:
@@ -452,11 +458,17 @@ jobs:
         run: nix flake check --no-build --print-build-logs
       # `nix-build` consumes the check names from this output, so a check added to the flake later gets its own
       #  runner without anyone remembering this workflow.
+      # Drafts only check the formatting.
       - name: List the checks
         id: list
         shell: bash
+        env:
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           checks="$(nix eval --json .#checks.x86_64-linux --apply builtins.attrNames)"
+          if [ "$DRAFT" = true ]; then
+            checks="$(jq --compact-output 'map(select(startswith("treefmt")))' <<<"$checks")"
+          fi
           echo "checks=$checks" >> "$GITHUB_OUTPUT"
   # Builds and tests one check per runner; a failing one shows up as its own red job instead of a line in the
   #  serial `nix flake check` output.
@@ -489,6 +501,7 @@ jobs:
         run: nix build --no-link --print-build-logs ".#checks.x86_64-linux.\"$CHECK\""
   # The only check of uv.lock, which only the development shells are built from.
   nix-devshells:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -507,10 +520,11 @@ jobs:
       - name: Build the development shells
         run: nix build --no-link --print-build-logs .#devShells.x86_64-linux.{default,clang,gcc}
   # One check for the whole Nix side under the name pull requests merged on before. It runs even when a job it
-  #  needs failed and fails itself then: a skipped job would count as passed for a required status check.
+  #  needs failed and fails itself then: a skipped job would count as passed for a required status check. It is only
+  #  skipped on drafts, which cannot be merged.
   nix-flake-check:
     needs: [nix-build, nix-devshells]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: Require every Nix job to pass
@@ -569,6 +583,7 @@ jobs:
           cargo test --workspace --all-features --target x86_64-unknown-linux-gnu
   # The default build has 32-bit states; the 64-bit escape hatch has to keep building and passing too.
   state-bits-64:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     env:
       # Also read by the Makefile target that builds the library for the Python binding, and by its tests.
@@ -606,6 +621,7 @@ jobs:
       - name: Test the Python bindings
         run: make -C bindings/python test
   expensive-asserts:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -641,7 +657,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     steps:
       - uses: actions/checkout@v6
         with:

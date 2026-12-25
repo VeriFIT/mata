@@ -1,12 +1,18 @@
 name: Code Coverage
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     # Also run on pushes to the branches PRs are based on, so Codecov has an up-to-date report for the actual
     #  latest commit on the base branch to compare PRs against (see #323).
     branches: [master, devel]
+# A new push to a pull request supersedes the run of the previous one. Runs on branches are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 jobs:
   code-coverage:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
