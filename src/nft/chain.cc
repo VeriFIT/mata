@@ -442,9 +442,10 @@ class LazyEmptiness {
 		// A large product of a dead chain can have few useful states; a Kleenex sequence or an autosat-liveness
 		//  operand exhausts the search, and one move can already find many tuples. Do not duplicate that search: let
 		//  the pairwise fold finish it.
-		if (number - num_of_useless_tuples_ >= budget_.tuples) {
-			throw std::runtime_error("lazy chain search exceeded its budget");
-		}
+		const auto exceeds_budget = [&] { return number + 1 - num_of_useless_tuples_ > budget_.tuples; };
+		// Large operands reach this budget before the step limit.
+		if (exceeds_budget() && !pruned_) { prune(); }
+		if (exceeds_budget()) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 		return false;
 	}
 

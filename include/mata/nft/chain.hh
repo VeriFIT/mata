@@ -53,8 +53,8 @@ Nft compose_chain(std::span<const Nft> chain, ChainMinimization minimization);
  *  accepting tuple, without building the intermediate relations.
  *
  * A move starts with a pair arc of one operand; each non-EPSILON output is read by a pair arc of the next operand.
- *  A tuple whose components are all final is accepting. The operands are trimmed first. A budgeted search falls back
- *  to the eager composition, so every chain is answered.
+ *  A tuple whose components are all final is accepting. Only a long search looks for the useless states of the
+ *  operands, to skip them. A budgeted search falls back to the eager composition, so every chain is answered.
  *
  * @throws std::invalid_argument Under the same conditions as @c compose_chain(std::span<const Nft>).
  */
