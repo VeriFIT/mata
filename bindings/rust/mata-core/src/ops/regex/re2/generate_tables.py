@@ -36,7 +36,8 @@ def groups(source, table):
         ranges = []
         for array, count in ((r16, n16), (r32, n32)):
             if array != "0":
-                assert len(found[array]) == int(count), array
+                if len(found[array]) != int(count):
+                    raise ValueError(f"{array} has {len(found[array])} ranges instead of {count}")
                 ranges.extend(found[array])
         result.append((name.replace("\\\\", "\\"), int(sign), ranges))
     return result

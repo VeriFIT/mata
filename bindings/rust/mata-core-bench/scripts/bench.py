@@ -87,6 +87,17 @@ def sample(items, cap):
     return [items[int(i * step)] for i in range(cap)]
 
 
+def run_binary(binary, arguments, timeout=None):
+    """Runs mata-core-bench, without a shell, and captures its output."""
+    return subprocess.run(
+        [str(binary), *arguments],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
 def cmd_corpus(args):
     out = Path(args.out)
     by_family = {}
@@ -105,13 +116,7 @@ def cmd_corpus(args):
         if target.exists():
             return job, "ok"
         try:
-            done = subprocess.run(
-                [str(args.binary), "prep", str(target), *paths],
-                capture_output=True,
-                text=True,
-                timeout=args.timeout,
-                check=False,
-            )
+            done = run_binary(args.binary, ["prep", str(target), *paths], args.timeout)
         except subprocess.TimeoutExpired:
             return job, "timeout"
         return job, "ok" if done.returncode == 0 else "error: " + done.stderr.strip()[-200:]
@@ -128,8 +133,9 @@ def cmd_corpus(args):
 
 
 def operations(binary):
-    listed = subprocess.run([str(binary), "list"], capture_output=True, text=True, check=True).stdout
-    return {name: int(arity) for name, arity, *_ in (line.split() for line in listed.splitlines())}
+    listed = run_binary(binary, ["list"])
+    listed.check_returncode()
+    return {name: int(arity) for name, arity, *_ in (line.split() for line in listed.stdout.splitlines())}
 
 
 def units(corpus, arity, families):
@@ -159,84 +165,85 @@ def units(corpus, arity, families):
             yield family, corpus / group, 0, ";".join(sources)
 
 
-def cmd_run(args):
-    corpus = Path(args.corpus)
-    arities = operations(args.binary)
-    out = Path(args.out)
-    done = set()
-    if out.exists():
-        for line in out.read_text().splitlines():
-            record = json.loads(line)
-            done.add((record["op"], record["instance"], record["member"]))
-    # Runs that timed out in an earlier (check-only) run: the timing run would only time out again.
-    hopeless = set()
-    for path in args.skip_timeouts_from or []:
-        for line in Path(path).read_text().splitlines():
-            record = json.loads(line)
-            if "timeout" in record:
-                hopeless.add((record["op"], record["instance"], record["member"]))
-    cpus = sorted(os.sched_getaffinity(0))
-    jobs = min(args.jobs or len(cpus), len(cpus))
-    free_cpus = queue.Queue()
-    for cpu in cpus[:jobs]:
-        free_cpus.put(cpu)
+def recorded_runs(path, only_timeouts=False):
+    """(op, instance, member) of the runs in a results file."""
+    records = (json.loads(line) for line in Path(path).read_text().splitlines())
+    return {(r["op"], r["instance"], r["member"]) for r in records if not only_timeouts or "timeout" in r}
 
+
+def select_runs(args):
+    """(op, family, group file, member, source) of the runs asked for and not to be skipped."""
+    arities = operations(args.binary)
+    skipped = recorded_runs(args.out) if Path(args.out).exists() else set()
+    # Runs that timed out in an earlier (check-only) run: the timing run would only time out again.
+    for path in args.skip_timeouts_from or []:
+        skipped |= recorded_runs(path, only_timeouts=True)
     todo = []
     for op in args.op:
         if op not in arities:
             sys.exit(f"unknown operation {op}; mata-core-bench list names {sorted(arities)}")
         by_family = {}
-        for unit in units(corpus, arities[op], args.family):
+        for unit in units(Path(args.corpus), arities[op], args.family):
             by_family.setdefault(unit[0], []).append(unit)
         for family_units in by_family.values():
             for family, group, member, source in sample(family_units, args.cap):
-                key = (op, str(group), member)
-                if key not in done and key not in hopeless:
+                if (op, str(group), member) not in skipped:
                     todo.append((op, family, group, member, source))
+    return todo
+
+
+def run_one(args, item):
+    """The record of one run."""
+    op, family, group, member, source = item
+    arguments = [
+        "run",
+        op,
+        str(group),
+        "--member",
+        str(member),
+        "--budget",
+        str(args.budget),
+    ]
+    if args.check_only:
+        arguments.append("--check-only")
+    if args.control:
+        arguments.append("--control")
+    record = {"op": op, "instance": str(group), "member": member}
+    try:
+        done = run_binary(args.binary, arguments, args.timeout)
+        if done.returncode == 0 and done.stdout.strip():
+            record = json.loads(done.stdout)
+        else:
+            record["error"] = (done.stderr.strip() or f"exit {done.returncode}")[-300:]
+    except subprocess.TimeoutExpired:
+        record["timeout"] = args.timeout
+    record["family"] = family
+    record["source"] = source
+    return record
+
+
+def cmd_run(args):
+    cpus = sorted(os.sched_getaffinity(0))
+    jobs = min(args.jobs or len(cpus), len(cpus))
+    free_cpus = queue.Queue()
+    for cpu in cpus[:jobs]:
+        free_cpus.put(cpu)
+    todo = select_runs(args)
 
     def work(item):
-        op, family, group, member, source = item
         cpu = free_cpus.get()
         try:
             os.sched_setaffinity(0, {cpu})
-            command = [
-                str(args.binary),
-                "run",
-                op,
-                str(group),
-                "--member",
-                str(member),
-                "--budget",
-                str(args.budget),
-            ]
-            if args.check_only:
-                command.append("--check-only")
-            if args.control:
-                command.append("--control")
-            record = {"op": op, "instance": str(group), "member": member}
-            try:
-                done = subprocess.run(
-                    command,
-                    capture_output=True,
-                    text=True,
-                    timeout=args.timeout,
-                    check=False,
-                )
-                if done.returncode == 0 and done.stdout.strip():
-                    record = json.loads(done.stdout)
-                else:
-                    record["error"] = (done.stderr.strip() or f"exit {done.returncode}")[-300:]
-            except subprocess.TimeoutExpired:
-                record["timeout"] = args.timeout
-            record["family"] = family
-            record["source"] = source
-            return record
+            return run_one(args, item)
         finally:
             os.sched_setaffinity(0, cpus)
             free_cpus.put(cpu)
 
     print(f"{len(todo)} runs on {jobs} CPUs {cpus[:jobs]}", file=sys.stderr)
-    with out.open("a") as sink, concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+    with (
+        Path(args.out).open("a") as sink,
+        concurrent.futures.ThreadPoolExecutor(jobs) as pool,
+    ):
         for count, record in enumerate(pool.map(work, todo), 1):
             sink.write(json.dumps(record) + "\n")
             sink.flush()

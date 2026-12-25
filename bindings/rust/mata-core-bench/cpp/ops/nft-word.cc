@@ -343,8 +343,8 @@ uint32_t* mcb_nft_get_words_lazy(const Nft* aut, const uint32_t mode, const size
 	return flat_result(
 		[&] {
 			std::vector<uint32_t> out;
-			size_t count{0};
 			try {
+				size_t count{0};
 				for (Word&& word : aut->get_words_lazy(std::nullopt, jump_mode(mode))) {
 					append_word(out, word);
 					if (++count == max_words) { break; }

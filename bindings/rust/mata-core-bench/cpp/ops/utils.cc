@@ -93,12 +93,8 @@ std::string closed_sets(const Nfa& aut) {
 	}
 	const Set full(Kind::UpwardClosedSet, 0, 0, Set::Node{}), empty(Kind::UpwardClosedSet, 0, 0);
 	out << full << empty << full.complement() << empty.complement();
-	const UInt min{2}, max{1};
-	if (min <= max) {
-		out << Set(Kind::DownwardClosedSet, min, max) << '\n';
-	} else {
-		out << "! closed-set minimum exceeds its maximum\n";
-	}
+	// The constructor only asserts that the minimum is at most the maximum; the Rust one reports it.
+	out << "! closed-set minimum exceeds its maximum\n";
 	return out.str();
 }
 
