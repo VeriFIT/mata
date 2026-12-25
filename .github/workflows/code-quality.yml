@@ -637,6 +637,7 @@ jobs:
         run: ctest --test-dir build -j 4 --output-on-failure --no-tests=error
   build-docs:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
