@@ -459,14 +459,11 @@ pub(crate) fn search_by_words<P: Positions, T: WordSearchTarget>(
 				let consumed = $consumed;
 				let is_new = visited.mark(id, target);
 				if is_new {
-					let hit = if query.stop.at_final {
-						search.nft.levels().get(target) == 0
-							&& (query.stop.match_prefix
-								|| (query.end_reachable && id == positions.end_id()))
-							&& search.nft.is_final(target)
-					} else {
-						false
-					};
+					let hit = query.stop.at_final
+						&& search.nft.levels().get(target) == 0
+						&& (query.stop.match_prefix
+							|| (query.end_reachable && id == positions.end_id()))
+						&& search.nft.is_final(target);
 					if hit {
 						*stopped = true;
 					} else if let Some(early_exit) = query.stop.early_exit {
