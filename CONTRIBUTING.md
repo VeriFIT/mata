@@ -191,6 +191,8 @@ for (auto it{ xyz.begin() }; it < xyz_end ; ++it) // Note: Using prefix is more 
 
 ## Development Tips {#development-tips}
 
+- To work on several changes at once, `just workspace <name>` creates a separate working copy with builds of its own in
+  `.workspaces/<name>`, based on `devel`. `just workspace-remove <name>` removes it together with its builds.
 - The main entry point is `include/mata/nfa/nfa.hh`, `include/mata/nft/nft.hh`, etc.
 
 <!-- TODO: - Set `DEBUG=1` environment variable for printing debug messages to `debug.log` file -->
