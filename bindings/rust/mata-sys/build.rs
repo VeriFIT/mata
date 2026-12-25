@@ -201,6 +201,9 @@ fn build_mata(build_type: &str, emscripten: bool) -> PathBuf {
 	}
 
 	let mut config = cmake::Config::new(&source);
+	if let Some(generator) = configured_generator() {
+		config.generator(generator);
+	}
 	if emscripten {
 		config
 			.cflag(WASM_EXCEPTIONS)
@@ -224,6 +227,18 @@ fn build_mata(build_type: &str, emscripten: bool) -> PathBuf {
 		.define("CMAKE_INSTALL_LIBDIR", "lib")
 		.define("CMAKE_INSTALL_INCLUDEDIR", "include")
 		.build()
+}
+
+/// The generator of the existing build directory, when `CMAKE_GENERATOR` is set: the cmake crate would pass that one,
+/// and CMake refuses to change the generator of a build directory.
+fn configured_generator() -> Option<String> {
+	env::var_os("CMAKE_GENERATOR")?;
+	let out_dir = env::var_os("OUT_DIR").expect("cargo sets OUT_DIR");
+	let cache = fs::read_to_string(Path::new(&out_dir).join("build/CMakeCache.txt")).ok()?;
+	cache
+		.lines()
+		.find_map(|line| line.strip_prefix("CMAKE_GENERATOR:INTERNAL="))
+		.map(str::to_owned)
 }
 
 /// Whether a CMake toolchain file was given, in a variable that the cmake crate reads.
