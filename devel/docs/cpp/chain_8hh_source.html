@@ -150,8 +150,8 @@ $(function(){initNavTree('chain_8hh_source.html','',''); });
 <div class="line"><span class="lineno">   53</span><span class="comment"> *  accepting tuple, without building the intermediate relations.</span></div>
 <div class="line"><span class="lineno">   54</span><span class="comment"> *</span></div>
 <div class="line"><span class="lineno">   55</span><span class="comment"> * A move starts with a pair arc of one operand; each non-EPSILON output is read by a pair arc of the next operand.</span></div>
-<div class="line"><span class="lineno">   56</span><span class="comment"> *  A tuple whose components are all final is accepting. The operands are trimmed first. A budgeted search falls back</span></div>
-<div class="line"><span class="lineno">   57</span><span class="comment"> *  to the eager composition, so every chain is answered.</span></div>
+<div class="line"><span class="lineno">   56</span><span class="comment"> *  A tuple whose components are all final is accepting. Only a long search looks for the useless states of the</span></div>
+<div class="line"><span class="lineno">   57</span><span class="comment"> *  operands, to skip them. A budgeted search falls back to the eager composition, so every chain is answered.</span></div>
 <div class="line"><span class="lineno">   58</span><span class="comment"> *</span></div>
 <div class="line"><span class="lineno">   59</span><span class="comment"> * @throws std::invalid_argument Under the same conditions as @c compose_chain(std::span&lt;const Nft&gt;).</span></div>
 <div class="line"><span class="lineno">   60</span><span class="comment"> */</span></div>

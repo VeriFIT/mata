@@ -1874,7 +1874,7 @@ template&lt;typename... Nfts, typename = AreAllOfType&lt;const Nft&amp;, Nfts...
 </div><div class="memdoc">
 
 <p>Whether the composition of <code class="param">chain</code> is empty, decided by an on-the-fly search that stops at the first accepting tuple, without building the intermediate relations. </p>
-<p>A move starts with a pair arc of one operand; each non-EPSILON output is read by a pair arc of the next operand. A tuple whose components are all final is accepting. The operands are trimmed first. A budgeted search falls back to the eager composition, so every chain is answered.</p>
+<p>A move starts with a pair arc of one operand; each non-EPSILON output is read by a pair arc of the next operand. A tuple whose components are all final is accepting. Only a long search looks for the useless states of the operands, to skip them. A budgeted search falls back to the eager composition, so every chain is answered.</p>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
     <tr><td class="paramname">std::invalid_argument</td><td>Under the same conditions as <code><a class="el" href="#ac338aab678e6e144ef45237c2dfa27cf" title="Compose tape 1 of each NFT in chain with tape 0 of its successor.">compose_chain(std::span&lt;const Nft&gt;)</a></code>. </td></tr>
