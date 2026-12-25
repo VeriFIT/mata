@@ -97,6 +97,37 @@ workspace-remove NAME:
 		git -C "$main" worktree remove "$path"
 	fi
 
+# List the workspaces in '.workspaces' and the entries of '.tmp' in which nothing changed for DAYS days. With '--apply',
+# also remove them; '.workspaces' entries that 'just workspace' did not create are only listed.
+[positional-arguments]
+clean-old DAYS='30' APPLY='':
+	#!/usr/bin/env bash
+	set -euo pipefail
+	days="$1" apply="$2"
+	[[ "$days" =~ ^[0-9]+$ ]] || { echo "error: DAYS must be a number, got '$days'" >&2; exit 1; }
+	[[ -z "$apply" || "$apply" == --apply ]] || { echo "error: unknown option '$apply'" >&2; exit 1; }
+	main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+	here="$(git rev-parse --show-toplevel)"
+	for entry in "$main"/.workspaces/* "$main"/.tmp/*; do
+		[[ -e "$entry" && "$entry" != "$here" ]] || continue
+		# Version control touches its own files in every workspace, so they say nothing about its use.
+		recent="$(find "$entry" \( -name .jj -o -name .git \) -prune -o -newermt "$days days ago" -print -quit)"
+		[[ -z "$recent" ]] || continue
+		note=''
+		if [[ "$entry" == "$main"/.workspaces/* && ! -d "$entry/.jj" && ! -f "$entry/.git" ]]; then
+			note=' (not a workspace, kept)'
+		fi
+		echo "$(du --summarize --human-readable "$entry" | cut --fields=1) ${entry#"$main"/}$note"
+		[[ -n "$apply" && -z "$note" ]] || continue
+		case "$entry" in
+			"$main"/.workspaces/*)
+				'{{ just_executable() }}' --justfile '{{ justfile() }}' workspace-remove "${entry##*/}" ||
+					echo "kept ${entry#"$main"/}" >&2 ;;
+			*) rm -rf -- "$entry" ;;
+		esac
+	done
+	[[ -n "$apply" ]] || echo "Nothing was removed. Remove all of the above with 'just clean-old $days --apply'."
+
 # TODO: Implement.
 ci:
 	@! echo "Unimplemented"
