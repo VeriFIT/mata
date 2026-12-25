@@ -20,6 +20,11 @@
             printf '%s\n' "$NIX_CFLAGS_COMPILE_BEFORE" "$NIX_CFLAGS_COMPILE" "$NIX_CXXSTDLIB_COMPILE" \
               "$NIX_HARDENING_ENABLE" "$NIX_ENFORCE_NO_NATIVE"
           '';
+          # Limits how many compilers run at once over all builds of the user, e.g. in several worktrees.
+          compileSlot = pkgs.writeScript "compile-slot" ''
+            #!${lib.getExe pkgs.perl}
+            ${builtins.readFile ./compile-slot.pl}
+          '';
           devShellEnv =
             {
               compiler ? "gcc",
@@ -51,6 +56,8 @@
                   CMAKE_PREFIX_PATH = "${pkgs.mimalloc.dev}";
 
                   CCACHE_COMPILERCHECK = "${ccacheCompilerCheck} %compiler%";
+                  # Runs only the compilations that miss the cache, so cache hits never wait for a slot.
+                  CCACHE_PREFIX = "${compileSlot}";
                   # Share debug builds between worktrees, too. Their debug information may then name the sources of
                   #  the worktree that compiled the object first.
                   CCACHE_NOHASHDIR = "1";
@@ -69,6 +76,10 @@
                     *) CCACHE_BASEDIR="$REPO_ROOT" ;;
                   esac
                   export CCACHE_BASEDIR
+
+                  # As the slots are shared, every build may ask for all of them.
+                  if [ -z "''${COMPILE_SLOTS-}" ]; then COMPILE_SLOTS=$((($(nproc) * 7 + 7) / 8)); fi
+                  export COMPILE_SLOTS JOBS="''${JOBS:-$COMPILE_SLOTS}"
 
                   # Prepend a clangd allowed to query the dev shells' Nix cc-wrappers for system include
                   # paths. Stock clangd refuses to execute the wrapper named in 'compile_commands.json',

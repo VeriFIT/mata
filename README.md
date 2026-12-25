@@ -68,6 +68,10 @@ C++ builds in the development shell go through `ccache`, whose cache is shared b
 inside the main checkout. To build without it, set `MATA_USE_CCACHE=OFF` for `make` or `just`, or pass
 `-DMATA_USE_CCACHE=OFF` to CMake.
 
+At most `COMPILE_SLOTS` compilers started through `ccache` run at once, counted over all builds of the user. The default
+is seven eighths of the cores. As parallel builds share the slots, `JOBS` defaults to the same number in the shell. Set
+`COMPILE_SLOTS=0` to remove the limit.
+
 ### Download pre-built binaries from GitHub {#download-pre-built-binaries-from-github}
 
 You can download pre-built binaries from the [releases](https://github.com/VeriFIT/mata/releases) page on GitHub.
