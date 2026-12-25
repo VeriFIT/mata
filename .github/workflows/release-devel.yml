@@ -20,8 +20,6 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.merge_commit_sha }}
       - uses: ./.github/workflows/actions/docs
-        with:
-          os: ${{ matrix.os }}
   run-tests-cpp:
     if: github.event.pull_request.merged == true
     runs-on: ${{ matrix.os }}
