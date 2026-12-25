@@ -520,17 +520,35 @@ impl<'c, const FILTERED: bool> LazyEmptiness<'c, FILTERED> {
 		Ok(false)
 	}
 
+	/// The operand from which on moves have to start. One that is not final and reads only [`EPSILON`] has to move
+	/// alone at some point, and nothing to its left can reach it until then, so the moves of its left side can
+	/// wait.
+	fn first_to_move(&self) -> usize {
+		(1..self.length)
+			.rev()
+			.find(|&index| {
+				let aut = &self.chain[index].aut;
+				let state = self.current[index];
+				let post = aut.delta.state_post(state);
+				post.len() == 1 && has_epsilon(post) && !aut.final_.contains(state)
+			})
+			.unwrap_or(0)
+	}
+
 	fn expand(&mut self, number: usize) -> Result<bool, BudgetExceeded> {
 		let length = self.length;
 		self.current
 			.copy_from_slice(&self.tuples[number * length..(number + 1) * length]);
 		let chain = self.chain;
-		for edge in chain[0].aut.delta.state_post(self.current[0]).iter() {
-			if self.take(0, edge)? {
-				return Ok(true);
+		let first = self.first_to_move();
+		if first == 0 {
+			for edge in chain[0].aut.delta.state_post(self.current[0]).iter() {
+				if self.take(0, edge)? {
+					return Ok(true);
+				}
 			}
 		}
-		for (index, operand) in chain.iter().enumerate().skip(1) {
+		for (index, operand) in chain.iter().enumerate().skip(first.max(1)) {
 			let post = operand.aut.delta.state_post(self.current[index]);
 			if has_epsilon(post) && self.take(index, &post[post.len() - 1])? {
 				return Ok(true);

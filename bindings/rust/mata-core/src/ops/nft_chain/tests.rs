@@ -500,6 +500,43 @@ fn emptiness_decides_chains_with_more_tuples_than_the_first_search_visits() {
 }
 
 #[test]
+fn emptiness_lets_an_operand_move_alone_before_its_left_side() {
+	// Reads any word over A and B, and writes any word over them of the same length.
+	let mut any = nft(1, &[0], &[0]);
+	for input in [A, B] {
+		for output in [A, B] {
+			word(&mut any, 0, &[input, output], 0);
+		}
+	}
+	// Writes `count` symbols `written` without reading, then reads `read` without writing.
+	let delayed = |count: State, written: Symbol, read: Symbol| {
+		let mut operand = nft(count as usize + 2, &[0], &[count + 1]);
+		for state in 0..count {
+			word(&mut operand, state, &[EPSILON, written], state + 1);
+		}
+		word(&mut operand, count, &[read, EPSILON], count + 1);
+		operand
+	};
+	let check = |chain: &[Nft], empty: bool| {
+		assert_eq!(is_compose_chain_lang_empty(chain).unwrap(), empty);
+	};
+	// A chain that the first search decides, and more tuples than it visits.
+	for count in [3, 12_000] {
+		check(&[any.clone(), delayed(count, A, C)], true);
+		check(&[any.clone(), delayed(count, C, A), any.clone()], true);
+		check(&[any.clone(), delayed(count, A, C), any.clone()], true);
+		check(&[any.clone(), delayed(1, A, A), delayed(count, A, C)], true);
+		check(&[any.clone(), delayed(count, A, B)], false);
+		check(&[any.clone(), any.clone(), delayed(count, A, B)], false);
+		// The middle operand has to write what the last one reads: both have to move alone first.
+		check(
+			&[any.clone(), delayed(1, A, B), delayed(count, X, A)],
+			false,
+		);
+	}
+}
+
+#[test]
 fn a_failed_operand_minimization_lowers_the_budget_of_the_next_operands_only() {
 	// The words whose n-th symbol from the end is A: 2^n macrostates.
 	let nth_from_end = |n: usize| {
