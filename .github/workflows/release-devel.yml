@@ -84,6 +84,8 @@ jobs:
       - uses: ./.github/workflows/actions/bump-version
         with:
           prerelease: true
+          # Pull requests from forks do not get the secret.
+          github-token: ${{ secrets.RELEASE_PAT || github.token }}
   deploy-website:
     needs: release-dev
     permissions:

@@ -9,6 +9,11 @@ inputs:
     description: "If true, create a prerelease tag (e.g., 1.0.0-dev.1) instead of a regular release tag (e.g., 1.0.0)."
     required: false
     default: "false"
+  github-token:
+    description: >-
+      Token that creates the tag. The default workflow token may not tag a commit whose workflow files differ from those at the tip of its branch, which happens when another pull request changes them before the tests finish.
+    required: false
+    default: ${{ github.token }}
 outputs:
   new-tag:
     description: "The inferred/created tag (as a git tag, e.g., v1.2.3 or v1.2.3-dev.1)."
@@ -20,7 +25,7 @@ runs:
       id: bump
       uses: anothrNick/github-tag-action@1.75.0
       env:
-        GITHUB_TOKEN: ${{ github.token }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
         DEFAULT_BRANCH: "master"
         RELEASE_BRANCHES: ${{ inputs.prerelease == 'true' && 'devel' || 'master' }}
         DEFAULT_BUMP: "patch"
