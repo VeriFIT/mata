@@ -222,7 +222,9 @@ Testing</h2>
 <h1 class="doxsection"><a class="anchor" id="development-tips"></a>
 Development Tips</h1>
 <ul>
+<li>To work on several changes at once, <span class="tt">just workspace &lt;name&gt;</span> creates a separate working copy with builds of its own in <span class="tt">.workspaces/&lt;name&gt;</span>, based on <span class="tt">devel</span>. <span class="tt">just workspace-remove &lt;name&gt;</span> removes it together with its builds.</li>
 <li>The main entry point is <span class="tt"><a class="el" href="nfa_8hh.html" title="Nondeterministic Finite Automata including structures, transitions and algorithms.">include/mata/nfa/nfa.hh</a></span>, <span class="tt"><a class="el" href="nft_8hh.html" title="Nondeterministic Finite Transducers including structures, transitions and algorithms.">include/mata/nft/nft.hh</a></span>, etc.</li>
+<li>While editing C++ code, <span class="tt">just cpp syntax</span> checks that the changed sources and headers compile without building them. It also takes the files to check: <span class="tt">just cpp syntax src/nfa/operations.cc</span>. Build and run the tests before committing.</li>
 </ul>
 <h1 class="doxsection"><a class="anchor" id="for-maintainers"></a>
 For maintainers</h1>
