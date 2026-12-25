@@ -61,7 +61,17 @@ syntax *FILES:
 	    files = [root / name for name in changed.splitlines() if name.endswith(('.cc', '.hh'))
 	             and name.startswith(('include/', 'src/', 'tests/', 'tests-integration/src/', 'examples/'))]
 
-	commands = {Path(entry['file']): entry for entry in json.loads(database.read_text())}
+	def read_commands():
+	    return {Path(entry['file']): entry for entry in json.loads(database.read_text())}
+	def directories(paths):
+	    return {path.relative_to(root).parts[0] for path in paths if path.is_relative_to(root)}
+	commands = read_commands()
+	if (directories(files) & {'tests', 'tests-integration', 'examples'}) - directories(commands):
+	    # Configured by 'build-lib', without the include paths of the tests and examples.
+	    subprocess.run(['cmake', '-S', root, '-B', build, '-DBUILD_TESTING=ON', '-DMATA_BUILD_EXAMPLES=ON'],
+	                   check=True, stdout=subprocess.DEVNULL)
+	    commands = read_commands()
+
 	def flags_for(path):
 	    # Headers and new sources are not in the database; the closest source has the flags they need. For the
 	    # headers of the library, that is a source of the library.
