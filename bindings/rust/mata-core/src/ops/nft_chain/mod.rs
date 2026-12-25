@@ -399,15 +399,22 @@ impl SearchBudget {
 }
 
 /// Emptiness of the composition of a chain by a depth-first search over tuples of level-0 states that stops at
-/// the first accepting tuple (libmata's `LazyEmptiness` of `chain.cc`). With `FILTERED`, the search skips the
-/// states that are not `useful`, so it takes exactly the arcs of the trimmed operands without building them.
-/// The filter only prunes the search, which decides the same without it.
-struct LazyEmptiness<'c, const FILTERED: bool> {
+/// the first accepting tuple (libmata's `LazyEmptiness` of `chain.cc`).
+///
+/// Useless states only prolong the search, they never change its answer. Most searches end in less time than it
+/// takes to find the useful states, so the search looks for them only once it takes long, and skips the others
+/// from then on.
+struct LazyEmptiness<'c> {
 	chain: &'c [&'c Nft],
-	/// The useful states of each operand, only if `FILTERED`.
-	useful: &'c [Vec<bool>],
+	/// The useful states of each operand. Empty before the search is pruned, and if every operand is trim.
+	useful: Vec<Vec<bool>>,
 	budget: SearchBudget,
 	steps: usize,
+	/// Once the search takes more steps, it finds the useful states if it has not yet, and otherwise gives up.
+	step_limit: usize,
+	pruned: bool,
+	/// Tuples with useless states found before the search was pruned: they do not count towards the budget.
+	num_useless_tuples: usize,
 	length: usize,
 	/// The tuples found so far, `length` states each, numbered by their order.
 	tuples: Vec<State>,
@@ -416,13 +423,17 @@ struct LazyEmptiness<'c, const FILTERED: bool> {
 	current: Vec<State>,
 }
 
-impl<'c, const FILTERED: bool> LazyEmptiness<'c, FILTERED> {
-	fn new(chain: &'c [&'c Nft], useful: &'c [Vec<bool>], budget: SearchBudget) -> Self {
+impl<'c> LazyEmptiness<'c> {
+	fn new(chain: &'c [&'c Nft], budget: SearchBudget) -> Self {
+		let num_states: usize = chain.iter().map(|nft| nft.num_states()).sum();
 		LazyEmptiness {
 			chain,
-			useful,
+			useful: Vec::new(),
 			budget,
 			steps: 0,
+			step_limit: budget.steps.min(1_024 + num_states / 16),
+			pruned: false,
+			num_useless_tuples: 0,
 			length: chain.len(),
 			tuples: Vec::new(),
 			ids: HashTable::new(),
@@ -433,20 +444,60 @@ impl<'c, const FILTERED: bool> LazyEmptiness<'c, FILTERED> {
 
 	#[inline]
 	fn is_useful(&self, index: usize, state: State) -> bool {
-		!FILTERED || self.useful[index][state as usize]
+		self.useful.is_empty() || self.useful[index][state as usize]
 	}
 
+	fn are_useful(&self, states: &[State]) -> bool {
+		self.useful
+			.iter()
+			.zip(states)
+			.all(|(useful, &state)| useful[state as usize])
+	}
+
+	/// Skips the useless states from now on. The tuples found so far may have some.
+	#[cold]
+	fn prune(&mut self) {
+		self.pruned = true;
+		self.step_limit = self.budget.steps;
+		let useful: Vec<Vec<bool>> = self
+			.chain
+			.iter()
+			.map(|nft| nft.aut.get_useful_states())
+			.collect();
+		if useful.iter().flatten().all(|&is_useful| is_useful) {
+			return;
+		}
+		self.useful = useful;
+		self.num_useless_tuples = self
+			.tuples
+			.chunks_exact(self.length)
+			.filter(|tuple| !self.are_useful(tuple))
+			.count();
+	}
+
+	#[inline]
 	fn step(&mut self) -> Result<(), BudgetExceeded> {
 		self.steps += 1;
-		if self.steps > self.budget.steps {
-			Err(BudgetExceeded)
-		} else {
-			Ok(())
+		if self.steps > self.step_limit {
+			if self.pruned || self.steps > self.budget.steps {
+				return Err(BudgetExceeded);
+			}
+			self.prune();
 		}
+		Ok(())
 	}
 
-	/// Records the current tuple; whether every component is final.
+	/// Whether the search exceeds its budget with tuple `number`, without the tuples known to be useless.
+	fn exceeds_tuples(&self, number: usize) -> bool {
+		number + 1 - self.num_useless_tuples > self.budget.tuples
+	}
+
+	/// Records the current tuple unless it has useless states; whether every component is final.
 	fn visit(&mut self) -> Result<bool, BudgetExceeded> {
+		// The move during which the search was pruned may have started in useless states.
+		if !self.are_useful(&self.current) {
+			return Ok(false);
+		}
 		let length = self.length;
 		let number = self.tuples.len() / length;
 		let tuples = &self.tuples;
@@ -471,7 +522,11 @@ impl<'c, const FILTERED: bool> LazyEmptiness<'c, FILTERED> {
 		{
 			return Ok(true);
 		}
-		if number >= self.budget.tuples {
+		// Large operands reach this budget before the step limit.
+		if self.exceeds_tuples(number) && !self.pruned {
+			self.prune();
+		}
+		if self.exceeds_tuples(number) {
 			return Err(BudgetExceeded);
 		}
 		Ok(false)
@@ -581,39 +636,13 @@ impl<'c, const FILTERED: bool> LazyEmptiness<'c, FILTERED> {
 			return Ok(false);
 		}
 		while let Some(number) = self.work.pop() {
-			if self.expand(number)? {
+			let tuple = &self.tuples[number * self.length..(number + 1) * self.length];
+			if self.are_useful(tuple) && self.expand(number)? {
 				return Ok(false);
 			}
 		}
 		Ok(true)
 	}
-}
-
-/// Whether the composition of `chain` is empty, by [`LazyEmptiness`] over the useful states of its operands
-/// (libmata's `is_lazy_chain_empty`).
-fn is_trimmed_chain_empty(chain: &[&Nft], budget: SearchBudget) -> Result<bool, BudgetExceeded> {
-	let useful: Vec<Vec<bool>> = chain
-		.iter()
-		.map(|nft| nft.aut.get_useful_states())
-		.collect();
-	if useful.iter().flatten().all(|&is_useful| is_useful) {
-		LazyEmptiness::<false>::new(chain, &[], budget).decide()
-	} else {
-		LazyEmptiness::<true>::new(chain, &useful, budget).decide()
-	}
-}
-
-/// [`is_trimmed_chain_empty`] after a short search of the operands as they are, which decides most chains in
-/// fewer steps than it takes to find the useful states.
-fn is_lazy_chain_empty(chain: &[&Nft], budget: SearchBudget) -> Result<bool, BudgetExceeded> {
-	let states: usize = chain.iter().map(|nft| nft.num_states()).sum();
-	let probe = SearchBudget {
-		steps: 1_024 + states / 16,
-		..SearchBudget::UNLIMITED
-	};
-	LazyEmptiness::<false>::new(chain, &[], probe)
-		.decide()
-		.or_else(|BudgetExceeded| is_trimmed_chain_empty(chain, budget))
 }
 
 /// The minimal automaton of `nft` if its subset construction stays within `budget` macrostates; `None` when its
@@ -804,7 +833,7 @@ fn is_folded_chain_empty(chain: &[Nft]) -> Result<bool, ChainError> {
 			steps: lhs.aut.delta.num_transitions() + rhs.aut.delta.num_transitions(),
 			..SearchBudget::UNLIMITED
 		};
-		if let Ok(empty) = is_lazy_chain_empty(&[lhs, rhs], budget) {
+		if let Ok(empty) = LazyEmptiness::new(&[lhs, rhs], budget).decide() {
 			return Ok(empty);
 		}
 	}
@@ -812,12 +841,13 @@ fn is_folded_chain_empty(chain: &[Nft]) -> Result<bool, ChainError> {
 	let small_lhs = shrinker.shrink(lhs, ChainMinimization::Auto, prefix.is_none())?;
 	let small_rhs = shrinker.shrink(rhs, ChainMinimization::Auto, true)?;
 	Ok(
-		is_lazy_chain_empty(&[&small_lhs, &small_rhs], SearchBudget::UNLIMITED)
+		LazyEmptiness::new(&[&small_lhs, &small_rhs], SearchBudget::UNLIMITED)
+			.decide()
 			.expect("an unlimited budget"),
 	)
 }
 
-/// Whether the composition of `chain` is empty, by an on-the-fly search over tuples of the trimmed operands;
+/// Whether the composition of `chain` is empty, by an on-the-fly search over tuples of states of the operands;
 /// once over its budget, composes all operands but the last and searches only the last composition (libmata's
 /// `mata::nft::is_compose_chain_lang_empty`).
 ///
@@ -827,7 +857,7 @@ fn is_folded_chain_empty(chain: &[Nft]) -> Result<bool, ChainError> {
 pub fn is_compose_chain_lang_empty(chain: &[Nft]) -> Result<bool, ChainError> {
 	let operands = validate_chain(chain)?;
 	let pointers: Vec<&Nft> = operands.iter().collect();
-	match is_lazy_chain_empty(&pointers, SearchBudget::WHOLE_CHAIN) {
+	match LazyEmptiness::new(&pointers, SearchBudget::WHOLE_CHAIN).decide() {
 		Ok(empty) => Ok(empty),
 		Err(BudgetExceeded) => is_folded_chain_empty(&operands),
 	}

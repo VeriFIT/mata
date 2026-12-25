@@ -425,7 +425,7 @@ fn lazy_emptiness_falls_back_on_a_move_branching_in_every_operand() {
 		})
 		.collect();
 	let pointers: Vec<&Nft> = chain.iter().collect();
-	let mut lazy = LazyEmptiness::<false>::new(&pointers, &[], SearchBudget::WHOLE_CHAIN);
+	let mut lazy = LazyEmptiness::new(&pointers, SearchBudget::WHOLE_CHAIN);
 	assert!(lazy.visit_initial(0).is_ok());
 	let number = lazy.work.pop().expect("the initial tuple");
 	assert!(lazy.expand(number).is_err());
@@ -537,6 +537,72 @@ fn emptiness_lets_an_operand_move_alone_before_its_left_side() {
 }
 
 #[test]
+fn emptiness_ignores_useless_states_in_short_and_long_searches() {
+	// The identity on the words a^n with n % period == remainder, after `unused` states without moves. Each state
+	// also leads to a dead end by the same symbol, and an unreachable state to the final one.
+	let cycle = |unused: State, period: State, remainder: State| {
+		let (dead, first) = (unused, unused + 1);
+		let unreachable = first + period;
+		let mut cycle = nft(unreachable as usize + 1, &[first], &[first + remainder]);
+		for state in 0..period {
+			word(&mut cycle, first + state, &[A, A], dead);
+			word(
+				&mut cycle,
+				first + state,
+				&[A, A],
+				first + (state + 1) % period,
+			);
+		}
+		word(&mut cycle, unreachable, &[C, C], first + remainder);
+		cycle
+	};
+	for unused in [0, 1_000] {
+		for period in [4, 50] {
+			let even = cycle(unused, period, 0);
+			let odd = cycle(unused, period + 2, 1);
+			let coprime = cycle(unused, period + 1, 1);
+			let check = |chain: &[&Nft], empty: bool| {
+				let chain: Vec<Nft> = chain.iter().map(|&nft| nft.clone()).collect();
+				assert_eq!(is_compose_chain_lang_empty(&chain).unwrap(), empty);
+			};
+			check(&[&even, &odd], true);
+			check(&[&even, &coprime, &odd], true);
+			check(&[&even, &coprime], false);
+			check(&[&coprime, &even], false);
+		}
+	}
+}
+
+#[test]
+fn emptiness_does_not_count_useless_tuples_of_large_operands() {
+	// So many states that the search finds more tuples than its budget before it looks for useless states.
+	let (unused, dead_ends): (State, State) = (200_000, 12_000);
+	let initial = unused + dead_ends;
+	let (middle, last) = (initial + 1, initial + 2);
+	let mut first = nft(last as usize + 1, &[initial], &[]);
+	for dead_end in unused..initial {
+		word(&mut first, initial, &[A, A], dead_end);
+	}
+	let mut second = nft(1, &[0], &[0]);
+	word(&mut second, 0, &[A, A], 0);
+	// The first search answers, without the fallback.
+	let check = |first: &Nft, second: &Nft, empty: bool| {
+		for chain in [&[first, second][..], &[second, first, second]] {
+			let answer = LazyEmptiness::new(chain, SearchBudget::WHOLE_CHAIN).decide();
+			assert_eq!(answer.expect("within the budget"), empty);
+		}
+	};
+	check(&first, &second, true);
+	// The only way to the final state starts after the dead ends.
+	word(&mut first, initial, &[A, A], middle);
+	word(&mut first, middle, &[A, B], last);
+	first.aut.final_.insert(last);
+	check(&first, &second, true);
+	word(&mut second, 0, &[B, B], 0);
+	check(&first, &second, false);
+}
+
+#[test]
 fn a_failed_operand_minimization_lowers_the_budget_of_the_next_operands_only() {
 	// The words whose n-th symbol from the end is A: 2^n macrostates.
 	let nth_from_end = |n: usize| {
@@ -584,10 +650,26 @@ fn random_chains_agree_between_composition_application_and_emptiness() {
 		assert!(is_trimmed(&composed), "seed {seed}");
 		let is_empty = is_compose_chain_lang_empty(&chain).unwrap();
 		assert_eq!(is_empty, composed.aut.is_lang_empty(), "seed {seed}");
-		// The short search decides chains this small, so run the one over the useful states on its own.
+		// Chains this small end before the search looks for useless states, so let it look for them earlier.
 		let pointers: Vec<&Nft> = chain.iter().collect();
-		let filtered = is_trimmed_chain_empty(&pointers, SearchBudget::UNLIMITED).unwrap();
-		assert_eq!(filtered, is_empty, "seed {seed}");
+		for step_limit in 0..6 {
+			let mut search = LazyEmptiness::new(&pointers, SearchBudget::UNLIMITED);
+			search.step_limit = step_limit;
+			assert_eq!(
+				search.decide().unwrap(),
+				is_empty,
+				"seed {seed} {step_limit}"
+			);
+		}
+		for tuples in 0..6 {
+			let budget = SearchBudget {
+				tuples,
+				..SearchBudget::UNLIMITED
+			};
+			if let Ok(answer) = LazyEmptiness::new(&pointers, budget).decide() {
+				assert_eq!(answer, is_empty, "seed {seed} {tuples}");
+			}
+		}
 		untrimmed += usize::from(!chain.iter().all(is_trimmed));
 		if is_empty {
 			empty += 1;
