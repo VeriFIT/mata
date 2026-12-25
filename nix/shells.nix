@@ -12,6 +12,14 @@
             "rustc"
             "rustfmt"
           ];
+          # Identifies the compiler for ccache. The compiler wrappers of Nix take flags from the environment, including
+          #  the include paths of dependencies. ccache does not hash these on its own, and would return objects built
+          #  against another version of a dependency.
+          ccacheCompilerCheck = pkgs.writeShellScript "ccache-compiler-check" ''
+            realpath -- "$1"
+            printf '%s\n' "$NIX_CFLAGS_COMPILE_BEFORE" "$NIX_CFLAGS_COMPILE" "$NIX_CXXSTDLIB_COMPILE" \
+              "$NIX_HARDENING_ENABLE" "$NIX_ENFORCE_NO_NATIVE"
+          '';
           devShellEnv =
             {
               compiler ? "gcc",
@@ -41,6 +49,11 @@
                   UV_PYTHON_DOWNLOADS = "never";
                   MIMALLOC_LIB_DIR = "${pkgs.mimalloc}/lib";
                   CMAKE_PREFIX_PATH = "${pkgs.mimalloc.dev}";
+
+                  CCACHE_COMPILERCHECK = "${ccacheCompilerCheck} %compiler%";
+                  # Share debug builds between worktrees, too. Their debug information may then name the sources of
+                  #  the worktree that compiled the object first.
+                  CCACHE_NOHASHDIR = "1";
                 };
 
                 # The Python packages of the Nix build inputs would shadow the locked ones in `pythonEnv`.
@@ -48,6 +61,14 @@
                   unset PYTHONPATH
                   REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || jj root)"
                   export REPO_ROOT
+
+                  # Paths below the main checkout are hashed as relative, so that worktrees inside of it share the cache.
+                  CCACHE_BASEDIR="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+                  case "$CCACHE_BASEDIR" in
+                    */.git) CCACHE_BASEDIR="''${CCACHE_BASEDIR%/.git}" ;;
+                    *) CCACHE_BASEDIR="$REPO_ROOT" ;;
+                  esac
+                  export CCACHE_BASEDIR
 
                   # Prepend a clangd allowed to query the dev shells' Nix cc-wrappers for system include
                   # paths. Stock clangd refuses to execute the wrapper named in 'compile_commands.json',
@@ -89,6 +110,7 @@
                   [
                     lldb
                     gcovr
+                    ccache
                     just
                     valgrind
                     mimalloc

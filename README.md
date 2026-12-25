@@ -64,6 +64,9 @@ nix develop github:VeriFIT/mata
 The development shell includes Cargo, rustc, Clippy, and rustfmt from a lockfile-pinned stable Rust toolchain.
 The Python environment of the development shell is built from `uv.lock`, the same versions `uv sync` installs, with the
 bindings installed editable from the checkout. Build their extensions in place with `just bindings python build`.
+C++ builds in the development shell go through `ccache`, whose cache is shared by all Git worktrees and `jj` workspaces
+inside the main checkout. To build without it, set `MATA_USE_CCACHE=OFF` for `make` or `just`, or pass
+`-DMATA_USE_CCACHE=OFF` to CMake.
 
 ### Download pre-built binaries from GitHub {#download-pre-built-binaries-from-github}
 
