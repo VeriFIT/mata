@@ -503,6 +503,62 @@ TEST_CASE("Mata::nft::is_compose_chain_lang_empty lets an operand move alone bef
 	}
 }
 
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty ignores useless states in short and long searches") {
+	// The identity on the words a^n with n % period == remainder, after @p unused states without moves. Each state also
+	//  leads to a dead end by the same symbol, and an unreachable state to the final one.
+	const auto cycle = [](const State unused, const size_t period, const State remainder) {
+		const State dead{unused};
+		const State first{unused + 1};
+		Nft nft{Nft::with_levels(2, first + period, {first}, {first + remainder})};
+		const State unreachable{nft.add_state_with_level(0)};
+		for (State state{0}; state < period; ++state) {
+			nft.insert_word(first + state, {'a', 'a'}, dead);
+			nft.insert_word(first + state, {'a', 'a'}, static_cast<State>(first + (state + 1) % period));
+		}
+		nft.insert_word(unreachable, {'c', 'c'}, first + remainder);
+		return nft;
+	};
+	// Many unused states make the pairs of all states too many for a bitmap, but not the pairs of the useful states.
+	for (const State unused : {State{0}, State{1'000}}) {
+		// The searches visit the least common multiple of the periods, or period^2 tuples up to the first common word.
+		for (const size_t period : {size_t{4}, size_t{50}}) {
+			CAPTURE(unused, period);
+			const Nft even{cycle(unused, period, 0)};
+			const Nft odd{cycle(unused, period + 2, 1)};
+			const Nft coprime{cycle(unused, period + 1, 1)};
+			CHECK(is_compose_chain_lang_empty(std::array{even, odd}));
+			CHECK(is_compose_chain_lang_empty(std::array{even, coprime, odd}));
+			CHECK_FALSE(is_compose_chain_lang_empty(std::array{even, coprime}));
+			CHECK_FALSE(is_compose_chain_lang_empty(std::array{coprime, even}));
+		}
+	}
+}
+
+TEST_CASE("Mata::nft::is_compose_chain_lang_empty finds many useless tuples of large operands") {
+	// So many states that the search finds more tuples than its budget before it looks for useless states.
+	constexpr State unused{200'000};
+	constexpr State num_of_dead_ends{12'000};
+	constexpr State initial{unused + num_of_dead_ends};
+	Nft first{Nft::with_levels(2, initial + 1, {initial}, {})};
+	for (State dead_end{unused}; dead_end < initial; ++dead_end) { first.insert_word(initial, {'a', 'a'}, dead_end); }
+	Nft second{Nft::with_levels(2, 1, {0}, {0})};
+	second.insert_word(0, {'a', 'a'}, 0);
+	CHECK(is_compose_chain_lang_empty(std::array{first, second}));
+	CHECK(is_compose_chain_lang_empty(std::array{second, first, second}));
+
+	// The only way to the final state starts after the dead ends.
+	const State middle{first.add_state_with_level(0)};
+	const State last{first.add_state_with_level(0)};
+	first.insert_word(initial, {'a', 'a'}, middle);
+	first.insert_word(middle, {'a', 'b'}, last);
+	first.final.insert(last);
+	CHECK(is_compose_chain_lang_empty(std::array{first, second}));
+	CHECK(is_compose_chain_lang_empty(std::array{second, first, second}));
+	second.insert_word(0, {'b', 'b'}, 0);
+	CHECK_FALSE(is_compose_chain_lang_empty(std::array{first, second}));
+	CHECK_FALSE(is_compose_chain_lang_empty(std::array{second, first, second}));
+}
+
 TEST_CASE("Mata::nft::is_compose_chain_lang_empty explores all initial tuples") {
 	Nft first{Nft::with_levels(2, 3, {0, 1}, {2})};
 	Nft second{Nft::with_levels(2, 2, {0, 1}, {0, 1})};

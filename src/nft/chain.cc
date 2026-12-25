@@ -236,7 +236,7 @@ struct SearchBudget {
 };
 
 /**
- * Emptiness of the composition of a chain of trimmed operands, decided by a depth-first search over tuples of
+ * Emptiness of the composition of a chain of operands, decided by a depth-first search over tuples of
  *  level-0 states that stops at the first tuple where every component is final. As the delayed composition of OpenFst
  *  1.8.5 (src/include/fst/compose.h, ComposeFst) expands a state only when it is asked for, no tuple beyond that point
  *  is built, and no intermediate relation is.
@@ -245,17 +245,22 @@ struct SearchBudget {
  *  operand, EPSILON for the others). Each non-EPSILON output is then read by a pair arc of the next operand, until an
  *  output is EPSILON or leaves the last operand.
  *
- * With @p Filtered, an operand may have useless states: the search skips them, so it takes exactly the arcs of the
- *  trimmed operands, without building them. Otherwise every operand is trim and no arc is tested.
+ * Useless states only prolong the search, they never change its answer. Most searches end in less time than it takes to
+ *  find the useful states, so the search looks for them only once it takes long, and skips the others from then on.
  */
-template <bool Filtered> class LazyEmptiness {
+class LazyEmptiness {
 	SearchBudget budget_;
 	static constexpr size_t bitmap_cap{64 * 1'024 * 8};
 	/// Searches that end within this many tuples compare them directly instead of indexing them.
 	static constexpr size_t linear_tuples{8};
 	size_t steps_{0};
+	/// Once the search takes more steps, it finds the useful states if it has not yet, and otherwise gives up.
+	size_t step_limit_{0};
+	bool pruned_{false};
+	/// Tuples with useless states found before the search was pruned: they do not count towards the budget.
+	size_t num_of_useless_tuples_{0};
 	std::vector<const Nft*> chain_{};
-	/// The useful states of each operand, only with @p Filtered.
+	/// The useful states of each operand. Empty before the search is pruned, and if every operand is trim.
 	std::vector<BoolVector> useful_{};
 	size_t length_;
 	/// The tuples found so far, @c length_ states each, numbered by their order.
@@ -291,56 +296,80 @@ template <bool Filtered> class LazyEmptiness {
 	std::vector<size_t> work_{};
 	std::vector<State> current_{};
 	std::vector<size_t> radices_{};
-	/// The number of each useful state among the useful states of its operand, as trimming renames them, only for
-	///  the operands with useless states.
+	/// The number of each useful state among the useful states of its operand, as trimming renames them. Only for the
+	///  operands with useless states, in a bitmap allocated after the search was pruned.
 	std::vector<std::vector<State>> ranks_{};
 	/// Tuples the bitmap can index, or 0 when it cannot index them all.
 	size_t bitmap_domain_{0};
 	std::vector<bool> visited_{};
 
-	/// @p num_of_useful holds the number of states of each operand once trimmed.
-	void initialize_bitmap(const std::span<const size_t> num_of_useful) {
+	/// @p num_of_states holds the number of states of each operand the bitmap has to tell apart.
+	void initialize_bitmap(const std::span<const size_t> num_of_states) {
+		bitmap_domain_ = 0;
 		size_t domain{1};
-		for (const size_t states : num_of_useful) {
+		for (const size_t states : num_of_states) {
 			if (states == 0 || domain > bitmap_cap / states) { return; }
 			domain *= states;
 		}
 		if (domain < 64) { return; }
-		radices_.assign(num_of_useful.begin(), num_of_useful.end());
-		if constexpr (Filtered) {
-			ranks_.resize(length_);
-			for (size_t index{0}; index < length_; ++index) {
-				const BoolVector& useful{useful_[index]};
-				if (num_of_useful[index] == useful.size()) { continue; }
-				std::vector<State>& ranks{ranks_[index]};
-				ranks.resize(useful.size());
-				for (State state{0}, rank{0}; state < useful.size(); ++state) {
-					ranks[state] = rank;
-					rank += useful[state] != 0;
-				}
+		radices_.assign(num_of_states.begin(), num_of_states.end());
+		bitmap_domain_ = domain;
+	}
+
+	/// Skip the useless states from now on. The tuples found so far may have some.
+	[[gnu::noinline]] void prune() {
+		pruned_ = true;
+		step_limit_ = budget_.steps;
+		std::vector<BoolVector> useful{};
+		useful.reserve(length_);
+		std::vector<size_t> num_of_useful{};
+		num_of_useful.reserve(length_);
+		bool trim{true};
+		for (const Nft* const nft : chain_) {
+			const BoolVector& states{useful.emplace_back(nft->get_useful_states())};
+			const auto count{std::ranges::count_if(states, [](const uint8_t is_useful) { return is_useful != 0; })};
+			num_of_useful.push_back(static_cast<size_t>(count));
+			trim = trim && num_of_useful.back() == states.size();
+		}
+		if (trim) { return; }
+		useful_ = std::move(useful);
+		for (size_t number{0}, found{tuples_.size() / length_}; number < found; ++number) {
+			num_of_useless_tuples_ += !are_useful(tuple(number));
+		}
+		if (!visited_.empty()) { return; } // The bitmap in use tells all states apart.
+		initialize_bitmap(num_of_useful);
+		if (bitmap_domain_ == 0) { return; }
+		ranks_.resize(length_);
+		for (size_t index{0}; index < length_; ++index) {
+			const BoolVector& states{useful_[index]};
+			if (num_of_useful[index] == states.size()) { continue; }
+			std::vector<State>& ranks{ranks_[index]};
+			ranks.resize(states.size());
+			for (State state{0}, rank{0}; state < states.size(); ++state) {
+				ranks[state] = rank;
+				rank += states[state] != 0;
 			}
 		}
-		bitmap_domain_ = domain;
 	}
 
 	size_t compact_key(const std::span<const State> states) const {
 		size_t key{0};
 		for (size_t i{0}; i < length_; ++i) {
-			if constexpr (Filtered) {
-				key = key * radices_[i] + (ranks_[i].empty() ? states[i] : ranks_[i][states[i]]);
-			} else {
-				key = key * radices_[i] + states[i];
-			}
+			key = key * radices_[i] + (ranks_.empty() || ranks_[i].empty() ? states[i] : ranks_[i][states[i]]);
 		}
 		return key;
 	}
 
 	bool is_useful(const size_t index, const State state) const {
-		if constexpr (Filtered) {
-			return useful_[index][state] != 0;
-		} else {
-			return true;
+		return useful_.empty() || useful_[index][state] != 0;
+	}
+
+	bool are_useful(const std::span<const State> states) const {
+		if (useful_.empty()) { return true; }
+		for (size_t index{0}; index < length_; ++index) {
+			if (useful_[index][states[index]] == 0) { return false; }
 		}
+		return true;
 	}
 
 	/// Zero the bitmap only once it costs at most 64 B per tuple found: most searches end after a few tuples.
@@ -351,7 +380,8 @@ template <bool Filtered> class LazyEmptiness {
 	[[gnu::noinline]] void switch_to_bitmap() {
 		visited_.resize(bitmap_domain_);
 		for (size_t number{0}, found{tuples_.size() / length_}; number < found; ++number) {
-			visited_[compact_key(tuple(number))] = true;
+			// Useless states have no rank of their own.
+			if (are_useful(tuple(number))) { visited_[compact_key(tuple(number))] = true; }
 		}
 		ids_ = {};
 	}
@@ -375,8 +405,10 @@ template <bool Filtered> class LazyEmptiness {
 		return std::span{tuples_}.subspan(number * length_, length_);
 	}
 
-	/// Record @c current_; whether every component is final.
+	/// Record @c current_ unless it has useless states; whether every component is final.
 	bool visit() {
+		// The move during which the search was pruned may have started in useless states.
+		if (!are_useful(current_)) { return false; }
 		size_t number;
 		if (!visited_.empty()) {
 			if (!claim_compact_tuple()) { return false; }
@@ -410,8 +442,17 @@ template <bool Filtered> class LazyEmptiness {
 		// A large product of a dead chain can have few useful states; a Kleenex sequence or an autosat-liveness
 		//  operand exhausts the search, and one move can already find many tuples. Do not duplicate that search: let
 		//  the pairwise fold finish it.
-		if (number >= budget_.tuples) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+		const auto exceeds_budget = [&] { return number + 1 - num_of_useless_tuples_ > budget_.tuples; };
+		// Large operands reach this budget before the step limit.
+		if (exceeds_budget() && !pruned_) { prune(); }
+		if (exceeds_budget()) { throw std::runtime_error("lazy chain search exceeded its budget"); }
 		return false;
+	}
+
+	void count_step() {
+		if (++steps_ <= step_limit_) { return; }
+		if (pruned_ || steps_ > budget_.steps) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+		prune();
 	}
 
 	/// Let operand @p index read @p symbol, written by its left neighbour, and pass its output on.
@@ -431,7 +472,7 @@ template <bool Filtered> class LazyEmptiness {
 			for (const SymbolPost& output : operand.delta[mid]) {
 				for (const State target : output.targets) {
 					if (!is_useful(index, target)) { continue; }
-					if (++steps_ > budget_.steps) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+					count_step();
 					current_[index] = target;
 					if (pass(index + 1, output.symbol)) { return true; }
 				}
@@ -475,7 +516,7 @@ template <bool Filtered> class LazyEmptiness {
 		if (index == length_) { return visit(); }
 		for (const State state : chain_[index]->initial) {
 			if (!is_useful(index, state)) { continue; }
-			if (++steps_ > budget_.steps) { throw std::runtime_error("lazy chain search exceeded its budget"); }
+			count_step();
 			current_[index] = state;
 			if (visit_initial(index + 1)) { return true; }
 		}
@@ -483,19 +524,20 @@ template <bool Filtered> class LazyEmptiness {
 	}
 
   public:
-	/// @p useful holds the useful states of each operand, and @p num_of_useful their number.
-	LazyEmptiness(
-		const std::span<const Nft* const> chain,
-		[[maybe_unused]] std::vector<BoolVector> useful,
-		const std::span<const size_t> num_of_useful,
-		const SearchBudget budget
-	)
+	LazyEmptiness(const std::span<const Nft* const> chain, const SearchBudget budget)
 		: budget_{budget},
 		  chain_(chain.begin(), chain.end()),
 		  length_{chain.size()},
 		  current_(chain.size()) {
-		if constexpr (Filtered) { useful_ = std::move(useful); }
-		initialize_bitmap(num_of_useful);
+		std::vector<size_t> num_of_states{};
+		num_of_states.reserve(length_);
+		size_t all_states{0};
+		for (const Nft* const nft : chain) {
+			num_of_states.push_back(nft->num_of_states());
+			all_states += num_of_states.back();
+		}
+		step_limit_ = std::min(budget.steps, 1'024 + all_states / 16);
+		initialize_bitmap(num_of_states);
 	}
 	LazyEmptiness(const LazyEmptiness&) = delete;
 	LazyEmptiness& operator=(const LazyEmptiness&) = delete;
@@ -505,28 +547,11 @@ template <bool Filtered> class LazyEmptiness {
 		while (!work_.empty()) {
 			const size_t number{work_.back()};
 			work_.pop_back();
-			if (expand(number)) { return false; }
+			if (are_useful(tuple(number)) && expand(number)) { return false; }
 		}
 		return true;
 	}
 };
-
-/// Emptiness of the composition of @p chain by @c LazyEmptiness: a chain of trim operands tests no arc.
-bool is_lazy_chain_empty(const std::span<const Nft* const> chain, const SearchBudget budget) {
-	std::vector<BoolVector> useful{};
-	useful.reserve(chain.size());
-	std::vector<size_t> num_of_useful{};
-	num_of_useful.reserve(chain.size());
-	bool trim{true};
-	for (const Nft* const nft : chain) {
-		const BoolVector& states{useful.emplace_back(nft->get_useful_states())};
-		const auto count{std::ranges::count_if(states, [](const uint8_t is_useful) { return is_useful != 0; })};
-		num_of_useful.push_back(static_cast<size_t>(count));
-		trim = trim && num_of_useful.back() == states.size();
-	}
-	if (trim) { return LazyEmptiness<false>{chain, std::move(useful), num_of_useful, budget}.is_empty(); }
-	return LazyEmptiness<true>{chain, std::move(useful), num_of_useful, budget}.is_empty();
-}
 
 // Iterated binary composition loses the alphabets as soon as one operand has none.
 bool has_alphabets(const std::span<const Nft> chain) {
@@ -621,19 +646,19 @@ bool is_folded_chain_empty(const std::span<const Nft> chain) {
 	const Nft& lhs{prefix ? *prefix : chain.front()};
 	if (prefix || lhs.is_deterministic() || rhs.is_deterministic()) {
 		try {
-			return is_lazy_chain_empty(
+			return LazyEmptiness{
 				std::array{&lhs, &rhs},
 				{.tuples = unlimited, .steps = lhs.delta.num_of_transitions() + rhs.delta.num_of_transitions()}
-			);
+			}.is_empty();
 		} catch (const std::runtime_error&) {} // Search the minimized operands.
 	}
 	Shrinker shrinker;
 	const std::optional<Nft> small_lhs{shrinker.shrink(lhs, ChainMinimization::Auto, !prefix)};
 	const std::optional<Nft> small_rhs{shrinker.shrink(rhs, ChainMinimization::Auto, true)};
-	return is_lazy_chain_empty(
+	return LazyEmptiness{
 		std::array{small_lhs ? &*small_lhs : &lhs, small_rhs ? &*small_rhs : &rhs},
 		{.tuples = unlimited, .steps = unlimited}
-	);
+	}.is_empty();
 }
 
 } // namespace
@@ -653,7 +678,7 @@ bool is_compose_chain_lang_empty(const std::span<const Nft> chain) {
 	pointers.reserve(operands.size());
 	for (const Nft& nft : operands) { pointers.push_back(&nft); }
 	try {
-		return is_lazy_chain_empty(pointers, SearchBudget{});
+		return LazyEmptiness{pointers, SearchBudget{}}.is_empty();
 	} catch (const std::runtime_error&) { return is_folded_chain_empty(operands); }
 }
 
