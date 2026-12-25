@@ -58,10 +58,11 @@ clean: cpp::clean bindings::clean docs::clean site::clean
 
 # Create a workspace with its own working copy and builds in '.workspaces/NAME' of the main checkout, starting at BASE.
 # It is a jj workspace when the main checkout uses jj, and a Git worktree with a detached HEAD otherwise.
+[positional-arguments]
 workspace NAME BASE='':
 	#!/usr/bin/env bash
 	set -euo pipefail
-	name='{{ NAME }}' base='{{ BASE }}'
+	name="$1" base="$2"
 	[[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "error: invalid workspace name '$name'" >&2; exit 1; }
 	main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 	path="$main/.workspaces/$name"
@@ -76,10 +77,11 @@ workspace NAME BASE='':
 
 # Remove the workspace NAME created by 'just workspace', including its builds and other ignored files. Commits are kept;
 # uncommitted changes are kept as a commit by jj, while Git refuses to remove the workspace.
+[positional-arguments]
 workspace-remove NAME:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	name='{{ NAME }}'
+	name="$1"
 	[[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "error: invalid workspace name '$name'" >&2; exit 1; }
 	main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 	path="$main/.workspaces/$name"
