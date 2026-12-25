@@ -77,9 +77,13 @@
                   esac
                   export CCACHE_BASEDIR
 
-                  # As the slots are shared, every build may ask for all of them.
-                  if [ -z "''${COMPILE_SLOTS-}" ]; then COMPILE_SLOTS=$((($(nproc) * 7 + 7) / 8)); fi
-                  export COMPILE_SLOTS JOBS="''${JOBS:-$COMPILE_SLOTS}"
+                  # As the slots are shared, every build may ask for all of them. Without the limit,
+                  # 'JOBS' keeps its default, as Cargo rejects 0 jobs.
+                  default_jobs=$((($(nproc) * 7 + 7) / 8))
+                  export COMPILE_SLOTS="''${COMPILE_SLOTS:-$default_jobs}"
+                  if [ "$COMPILE_SLOTS" != 0 ]; then default_jobs="$COMPILE_SLOTS"; fi
+                  export JOBS="''${JOBS:-$default_jobs}"
+                  unset default_jobs
 
                   # Prepend a clangd allowed to query the dev shells' Nix cc-wrappers for system include
                   # paths. Stock clangd refuses to execute the wrapper named in 'compile_commands.json',

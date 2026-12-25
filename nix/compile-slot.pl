@@ -11,7 +11,10 @@ sub run { exec { $ARGV[0] } @ARGV or die "compile-slot: $ARGV[0]: $!\n" }
 my $slots = $ENV{COMPILE_SLOTS} // 0;
 run() unless $slots =~ /^[1-9][0-9]*$/;
 my $dir = $ENV{COMPILE_SLOTS_DIR} // (($ENV{XDG_RUNTIME_DIR} // '/tmp') . "/compile-slots-$<");
-mkdir $dir;
+mkdir $dir, 0700;
+# In '/tmp', another user may have created the directory, with links to our files in place of the locks.
+my @stat = lstat $dir;
+run() unless -d _ && $stat[4] == $< && !($stat[2] & 022);
 
 # Only the first in the queue looks for a free slot; the others sleep.
 open(my $queue, '>', "$dir/queue") or run();
