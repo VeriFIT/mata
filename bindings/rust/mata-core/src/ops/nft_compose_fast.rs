@@ -20,6 +20,60 @@ const SYNC_SYMBOL: u8 = 1;
 const SYNC_EPSILON: u8 = 2;
 const SYNC_UNDER_COMPUTATION: u8 = 4;
 
+/// Collects the targets of one symbol post. They mostly come in increasing order; the others are inserted in
+/// place while the post is short, and appended to a long post, which is sorted once in the end.
+struct SymbolPostBuilder {
+	symbol_post: SymbolPost,
+	unordered: bool,
+}
+
+impl SymbolPostBuilder {
+	/// Inserting in place moves half of the targets on average.
+	const MAX_SIZE_TO_INSERT_IN_PLACE: usize = 1024;
+
+	#[inline]
+	fn new(symbol: Symbol) -> Self {
+		Self {
+			symbol_post: SymbolPost::new(symbol),
+			unordered: false,
+		}
+	}
+
+	#[inline]
+	fn insert(&mut self, target: State) {
+		let targets = &mut self.symbol_post.targets;
+		if targets.last().is_none_or(|&last| last < target) {
+			targets.push_unordered(target);
+		} else {
+			self.insert_out_of_order(target);
+		}
+	}
+
+	#[inline(never)]
+	fn insert_out_of_order(&mut self, target: State) {
+		let targets = &mut self.symbol_post.targets;
+		if targets.len() < Self::MAX_SIZE_TO_INSERT_IN_PLACE {
+			targets.insert(target);
+		} else if targets.last() != Some(&target) {
+			targets.push_unordered(target);
+			self.unordered = true;
+		}
+	}
+
+	#[inline]
+	fn is_empty(&self) -> bool {
+		self.symbol_post.targets.is_empty()
+	}
+
+	#[inline]
+	fn build(mut self) -> SymbolPost {
+		if self.unordered {
+			self.symbol_post.targets.sort_and_dedup();
+		}
+		self.symbol_post
+	}
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum EpsilonFilterMode {
 	LhsMayMoveAlone,
@@ -669,9 +723,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		}
 		let symbol = symbol_post.symbol;
 		let existing = post.find_or_insert(symbol);
-		for &target in &symbol_post.targets {
-			existing.targets.insert(target);
-		}
+		existing.targets.insert_sorted(&symbol_post.targets);
 	}
 
 	fn create_epsilon_path(
@@ -977,7 +1029,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		rhs_sync_targets: &'a SmallStateSet,
 		symbol: Symbol,
 		reconnect: bool,
-		reconnection_post: &mut Option<SymbolPost>,
+		reconnection_post: &mut Option<SymbolPostBuilder>,
 	) {
 		let composition_state_level = self.result.levels.get(composition_state);
 		let composition_target_level = if reconnect {
@@ -998,15 +1050,15 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 							true,
 							EpsilonFilterMode::LhsMayMoveAlone,
 						);
-						post.targets.insert(target);
+						post.insert(target);
 					}
 				}
 				return;
 			}
-			let mut post = SymbolPost::new(symbol);
+			let mut post = SymbolPostBuilder::new(symbol);
 			for &lhs_target in lhs_sync_targets {
 				for &rhs_target in rhs_sync_targets {
-					post.targets.insert(self.create_composition_state(
+					post.insert(self.create_composition_state(
 						lhs_target,
 						rhs_target,
 						composition_target_level,
@@ -1015,7 +1067,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 					));
 				}
 			}
-			self.insert_symbol_post(composition_state, post);
+			self.insert_symbol_post(composition_state, post.build());
 			return;
 		}
 
@@ -1040,7 +1092,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 			};
 		let moving_jumps = moving_nft.jumps_after_sync();
 		let add_moving_targets = |composer: &mut Self,
-		                          post: &mut SymbolPost,
+		                          post: &mut SymbolPostBuilder,
 		                          moving_post: &SymbolPost| {
 			for &moving_target in &moving_post.targets {
 				let mut target_level = composition_target_level;
@@ -1052,7 +1104,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 							% composer.result.levels.num_levels) as Level;
 				}
 				for &static_target in static_targets {
-					post.targets.insert(composer.create_composition_state(
+					post.insert(composer.create_composition_state(
 						moving_target,
 						static_target,
 						target_level,
@@ -1064,9 +1116,9 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		};
 		if moving_targets.len() == 1 {
 			for moving_post in moving_nft.post(moving_targets[0]).iter() {
-				let mut post = SymbolPost::new(moving_post.symbol);
+				let mut post = SymbolPostBuilder::new(moving_post.symbol);
 				add_moving_targets(self, &mut post, moving_post);
-				self.insert_symbol_post(composition_state, post);
+				self.insert_symbol_post(composition_state, post.build());
 			}
 			return;
 		}
@@ -1075,11 +1127,11 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 			iter.push(&moving_nft.post(target).0);
 		}
 		while iter.advance() {
-			let mut post = SymbolPost::new(iter.symbol());
+			let mut post = SymbolPostBuilder::new(iter.symbol());
 			for moving_post in iter.synced() {
 				add_moving_targets(self, &mut post, moving_post);
 			}
-			self.insert_symbol_post(composition_state, post);
+			self.insert_symbol_post(composition_state, post.build());
 		}
 	}
 
@@ -1091,7 +1143,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		reconnect: bool,
 		reconnection_symbol: Symbol,
 	) {
-		let mut reconnection_post = reconnect.then(|| SymbolPost::new(reconnection_symbol));
+		let mut reconnection_post = reconnect.then(|| SymbolPostBuilder::new(reconnection_symbol));
 		let left = self.lhs.post(lhs_state);
 		let right = self.rhs.post(rhs_state);
 		let left_smaller = left.len() <= right.len();
@@ -1168,9 +1220,9 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 			&mut reconnection_post,
 		);
 		if let Some(post) = reconnection_post
-			&& !post.targets.is_empty()
+			&& !post.is_empty()
 		{
-			self.insert_symbol_post(composition_state, post);
+			self.insert_symbol_post(composition_state, post.build());
 		}
 	}
 
@@ -1183,7 +1235,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		is_dont_care_lhs: bool,
 		reconnect: bool,
 		reconnection_symbol: Symbol,
-		reconnection_post: &mut Option<SymbolPost>,
+		reconnection_post: &mut Option<SymbolPostBuilder>,
 	) {
 		let (dont_care_nft, other_nft) = if is_dont_care_lhs {
 			(self.lhs, self.rhs)
@@ -1324,7 +1376,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 			}
 		}
 		for copy_symbol_post in copy_post.iter() {
-			let mut post = SymbolPost::new(copy_symbol_post.symbol);
+			let mut post = SymbolPostBuilder::new(copy_symbol_post.symbol);
 			for &copy_target in &copy_symbol_post.targets {
 				let target_level = copy_nft.level(copy_target);
 				if copy_symbol_post.symbol == EPSILON
@@ -1351,8 +1403,8 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 					waiting_worklist.as_deref_mut(),
 				);
 			}
-			if !post.targets.is_empty() {
-				self.insert_symbol_post(composition_state, post);
+			if !post.is_empty() {
+				self.insert_symbol_post(composition_state, post.build());
 			}
 		}
 	}
@@ -1363,7 +1415,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 		symbol: Symbol,
 		copy_target: State,
 		context: &CopyContext<'a, O>,
-		post: &mut SymbolPost,
+		post: &mut SymbolPostBuilder,
 		waiting_worklist: Option<&mut Vec<(State, State)>>,
 	) {
 		let target_level = context.nft.level(copy_target);
@@ -1376,7 +1428,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 					.find(EPSILON)
 					.expect("an epsilon synchronization promised by its type");
 				for &sync_target in &epsilon_post.targets {
-					post.targets.insert(self.create_composition_state(
+					post.insert(self.create_composition_state(
 						sync_target,
 						context.stationary_state,
 						0,
@@ -1417,7 +1469,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 				context.mode,
 				waiting,
 			);
-			post.targets.insert(state);
+			post.insert(state);
 			return;
 		}
 		let state = if self.round_end_sharing != RoundEndSharing::NotApplicable
@@ -1436,7 +1488,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 				context.mode,
 			)
 		};
-		post.targets.insert(state);
+		post.insert(state);
 	}
 
 	fn model_one_level_waiting(
@@ -1457,9 +1509,9 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 			self.result.levels.num_levels - 1,
 			GeneratedKind::Padding,
 		);
-		let mut post = SymbolPost::new(EPSILON);
+		let mut post = SymbolPostBuilder::new(EPSILON);
 		for &target in &epsilon_post.targets {
-			post.targets.insert(self.create_composition_state(
+			post.insert(self.create_composition_state(
 				waiting_root,
 				target,
 				0,
@@ -1467,7 +1519,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 				mode,
 			));
 		}
-		self.insert_symbol_post(state, post);
+		self.insert_symbol_post(state, post.build());
 	}
 
 	fn initialize_waiting(
@@ -1558,7 +1610,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 				let common_path = num_epsilons.saturating_sub(1);
 				let synchronized_source_level =
 					self.result.levels.get(composition_state) + common_path as Level;
-				let mut post = SymbolPost::new(EPSILON);
+				let mut post = SymbolPostBuilder::new(EPSILON);
 				for &target in &epsilon_post.targets {
 					if running_level == 0
 						&& running_nft.num_levels() != 1
@@ -1569,7 +1621,7 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 					if num_epsilons == 0 && !is_last {
 						waiting.push((composition_state, target));
 					} else if is_last {
-						post.targets.insert(self.create_composition_state(
+						post.insert(self.create_composition_state(
 							waiting_root,
 							target,
 							0,
@@ -1585,15 +1637,15 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 							mode,
 							&mut waiting,
 						);
-						post.targets.insert(state);
+						post.insert(state);
 					}
 				}
-				if !post.targets.is_empty() {
+				if !post.is_empty() {
 					self.connect_epsilon_path(
 						composition_state,
 						common_path,
 						GeneratedKind::ProjectedBridge,
-						post,
+						post.build(),
 					);
 				}
 			} else if running_level == 0 && !first_transition {
@@ -1681,9 +1733,9 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 			self.result.levels.num_levels - 1,
 			GeneratedKind::Padding,
 		);
-		let mut post = SymbolPost::new(EPSILON);
+		let mut post = SymbolPostBuilder::new(EPSILON);
 		for target in lhs_only {
-			post.targets.insert(self.create_composition_state(
+			post.insert(self.create_composition_state(
 				target,
 				rhs_state,
 				0,
@@ -1692,10 +1744,9 @@ impl<'a, O: Operand, const USE_FILTER: bool> FastComposer<'a, O, USE_FILTER> {
 			));
 		}
 		for (target, next) in rhs_only {
-			post.targets
-				.insert(self.create_composition_state(lhs_state, target, 0, true, next));
+			post.insert(self.create_composition_state(lhs_state, target, 0, true, next));
 		}
-		self.insert_symbol_post(source, post);
+		self.insert_symbol_post(source, post.build());
 	}
 
 	fn process(&mut self, key: CompositionKey) {
@@ -2185,6 +2236,59 @@ mod tests {
 		] {
 			assert_eq!(result.num_states(), identity.num_states());
 			assert!(!result.aut.is_lang_empty());
+		}
+	}
+
+	#[test]
+	fn targets_of_long_posts_are_ordered() {
+		// The symbols 1 to 64 lead to `W` and all pairs of one LHS target, which numbers the pairs by the LHS
+		// target. The symbol `Z` then leads to `Y` and all pairs ordered by the RHS target, once for every state
+		// reading `Y`. A DONT_CARE of the LHS synchronizes with every symbol again.
+		const NUM_OF_TARGETS: State = 64;
+		const W: Symbol = 100;
+		const Y: Symbol = 101;
+		const Z: Symbol = 102;
+		for (num_of_repetitions, with_dont_care) in [(1, false), (3, false), (1, true), (3, true)] {
+			let mut lhs = Nft::with_states(1, 1);
+			let mut rhs = Nft::with_states(1, 2);
+			lhs.aut.initial.insert(0);
+			rhs.aut.initial.insert(0);
+			let rhs_targets: Vec<State> = (0..NUM_OF_TARGETS)
+				.map(|_| rhs.add_state_with_level(0))
+				.collect();
+			for &target in &rhs_targets {
+				rhs.aut.final_.insert(target);
+			}
+			let mut add_rhs_move = |sync_symbol, symbol| {
+				let middle = rhs.add_state_with_level(1);
+				rhs.aut.add_transition(0, sync_symbol, middle);
+				for &target in &rhs_targets {
+					rhs.aut.add_transition(middle, symbol, target);
+				}
+			};
+			for i in 0..NUM_OF_TARGETS {
+				let target = lhs.add_state_with_level(0);
+				lhs.aut.final_.insert(target);
+				lhs.aut.add_transition(0, i + 1, target);
+				lhs.aut.add_transition(0, Z, target);
+				if with_dont_care {
+					lhs.aut.add_transition(0, DONT_CARE, target);
+				}
+				add_rhs_move(i + 1, W);
+			}
+			for _ in 0..num_of_repetitions {
+				add_rhs_move(Z, Y);
+			}
+
+			let result = compose_fast_no_jump(&lhs, &rhs, 0, 0, true).unwrap();
+			assert_eq!(result.aut.initial.len(), 1);
+			let root = result.aut.initial.iter().next().unwrap();
+			let post = result.aut.delta.state_post(root);
+			assert_eq!(post.len(), 2);
+			let targets = &post.find(Y).unwrap().targets;
+			assert_eq!(targets.len(), (NUM_OF_TARGETS * NUM_OF_TARGETS) as usize);
+			assert!(targets.is_sorted_by(|a, b| a < b));
+			assert_eq!(targets, &post.find(W).unwrap().targets);
 		}
 	}
 }

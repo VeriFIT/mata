@@ -209,6 +209,12 @@ impl SmallStateSet {
 	#[inline]
 	pub fn push_back(&mut self, state: State) {
 		debug_assert!(self.last().is_none_or(|&last| last < state));
+		self.push_unordered(state);
+	}
+
+	/// Appends `state` in any order; the caller calls [`Self::sort_and_dedup`] before the set is used.
+	#[inline]
+	pub(crate) fn push_unordered(&mut self, state: State) {
 		let n = self.len as usize;
 		if n == self.capacity() {
 			self.reallocate(self.grown_capacity(n + 1));
@@ -255,6 +261,50 @@ impl SmallStateSet {
 		}
 		self.len += 1;
 		true
+	}
+
+	/// Restores the order after [`Self::push_unordered`].
+	pub(crate) fn sort_and_dedup(&mut self) {
+		let states = self.as_mut_slice();
+		states.sort_unstable();
+		let mut len = states.len().min(1);
+		for index in 1..states.len() {
+			if states[index] != states[len - 1] {
+				states[len] = states[index];
+				len += 1;
+			}
+		}
+		self.truncate(len);
+	}
+
+	/// Inserts `states`, sorted and unique, moving every larger state at most once.
+	pub(crate) fn insert_sorted(&mut self, states: &[State]) {
+		/// Up to this many states are inserted one by one, without an allocation.
+		const MAX_SIZE_TO_INSERT_IN_PLACE: usize = 16;
+		if states.len() <= MAX_SIZE_TO_INSERT_IN_PLACE {
+			for &state in states {
+				self.insert(state);
+			}
+			return;
+		}
+		if self.last().is_none_or(|&last| last < states[0]) {
+			self.extend_sorted(states);
+			return;
+		}
+		let missing: Vec<State> = states
+			.iter()
+			.copied()
+			.filter(|&state| !self.contains(state))
+			.collect();
+		let mut end = self.len();
+		self.extend_sorted(&missing);
+		let merged = self.as_mut_slice();
+		for (num_of_smaller, &state) in missing.iter().enumerate().rev() {
+			let index = merged[..end].partition_point(|&other| other < state);
+			merged.copy_within(index..end, index + num_of_smaller + 1);
+			merged[index + num_of_smaller] = state;
+			end = index;
+		}
 	}
 
 	/// Removes `state`; returns whether it was in the set.
@@ -351,6 +401,27 @@ impl<'a> IntoIterator for &'a SmallStateSet {
 #[cfg(test)]
 mod tests {
 	use super::SmallStateSet;
+
+	#[test]
+	fn inserts_sorted_states_as_a_union() {
+		let evens: Vec<u32> = (0..40).map(|i| 2 * i).collect();
+		for states in [
+			vec![],
+			vec![3, 4],
+			(0..20).map(|i| 5 * i).collect(),
+			(10..50).collect(),
+			(100..140).collect(),
+		] {
+			for before in [&[][..], &evens] {
+				let mut set = SmallStateSet::from_sorted(before);
+				set.insert_sorted(&states);
+				let mut expected = [before, &states].concat();
+				expected.sort_unstable();
+				expected.dedup();
+				assert_eq!(set.as_slice(), expected);
+			}
+		}
+	}
 
 	#[test]
 	fn stays_sorted_through_inline_and_heap() {
