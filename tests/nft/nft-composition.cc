@@ -4660,6 +4660,48 @@ TEST_CASE("mata::nft::compose_fast_no_jump() matches skewed posts in either orde
 	}
 }
 
+TEST_CASE("mata::nft::compose_fast_no_jump() orders the targets of long posts") {
+	// The symbols 1 to 64 lead to 'w' and all pairs of one LHS target, which numbers the pairs by the LHS target. The
+	//  symbol 'z' then leads to 'y' and all pairs ordered by the RHS target, once for every state reading 'y'.
+	constexpr State NUM_OF_TARGETS{64};
+	for (const size_t num_of_repetitions : {1u, 3u}) {
+		CAPTURE(num_of_repetitions);
+		Nft lhs{Nft::with_levels(1)};
+		Nft rhs{Nft::with_levels(2)};
+		const State lhs_root{lhs.add_state_with_level(0)};
+		const State rhs_root{rhs.add_state_with_level(0)};
+		lhs.initial.insert(lhs_root);
+		rhs.initial.insert(rhs_root);
+		std::vector<State> rhs_targets{};
+		for (State i{0}; i < NUM_OF_TARGETS; ++i) {
+			rhs_targets.push_back(rhs.add_state_with_level(0));
+			rhs.final.insert(rhs_targets.back());
+		}
+		const auto add_rhs_move = [&](const mata::Symbol sync_symbol, const mata::Symbol symbol) {
+			const State middle{rhs.add_state_with_level(1)};
+			rhs.delta.add(rhs_root, sync_symbol, middle);
+			for (const State target : rhs_targets) { rhs.delta.add(middle, symbol, target); }
+		};
+		for (State i{0}; i < NUM_OF_TARGETS; ++i) {
+			const State target{lhs.add_state_with_level(0)};
+			lhs.final.insert(target);
+			lhs.delta.add(lhs_root, i + 1, target);
+			lhs.delta.add(lhs_root, 'z', target);
+			add_rhs_move(i + 1, 'w');
+		}
+		for (size_t i{0}; i < num_of_repetitions; ++i) { add_rhs_move('z', 'y'); }
+
+		const Nft result{algorithms::compose_fast_no_jump(lhs, rhs, 0, 0, true)};
+		REQUIRE(result.initial.size() == 1);
+		const auto& post{result.delta[*result.initial.begin()]};
+		REQUIRE(post.size() == 2);
+		const auto& targets{post.find('y')->targets};
+		CHECK(targets.size() == size_t{NUM_OF_TARGETS} * NUM_OF_TARGETS);
+		CHECK(std::ranges::is_sorted(targets));
+		CHECK(targets == post.find('w')->targets);
+	}
+}
+
 TEST_CASE("mata::nft::compose_fast_no_jump() preserves reconnected synchronization relations - issue #817") {
 	const auto make_operand = [](const mata::Symbol first) {
 		Nft nft{Nft::with_levels(2)};

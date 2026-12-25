@@ -1398,6 +1398,43 @@ Nft compose(
 
 namespace algorithms {
 namespace {
+/// Collects the targets of one symbol post. They mostly come in increasing order; the others are inserted in place
+/// while the post is short, and appended to a long post, which is sorted once in the end.
+class SymbolPostBuilder {
+  public:
+	explicit SymbolPostBuilder(const Symbol symbol) : symbol_post_{symbol} {}
+
+	void insert(const State target) {
+		if (symbol_post_.targets.size() < max_size_to_insert_in_place) {
+			symbol_post_.insert(target);
+		} else {
+			append(target);
+		}
+	}
+
+	bool empty() const { return symbol_post_.targets.empty(); }
+
+	/// The symbol post, valid as long as the builder.
+	SymbolPost&& build() && {
+		if (unordered_) { symbol_post_.targets.sort_and_rmdupl(); }
+		return std::move(symbol_post_);
+	}
+
+  private:
+	/// Inserting in place moves half of the targets on average.
+	static constexpr size_t max_size_to_insert_in_place{1'024};
+
+	void append(const State target) {
+		const State last{symbol_post_.targets.back()};
+		if (last == target) { return; }
+		unordered_ |= target < last;
+		symbol_post_.targets.push_back(target);
+	}
+
+	SymbolPost symbol_post_;
+	bool unordered_{false};
+};
+
 /// The body of @c compose_fast(), with the EPSILON-composition filter compiled in only when @p UseFilter is set; the
 /// inputs are validated by the caller. With @p normalize_generated, the builder records the states it generates and
 /// normalizes the result on them (@c CompositionNormalization::GeneratedOnly). @p Operand is an @c Nft without jump
@@ -1818,8 +1855,7 @@ std::optional<Nft> compose_fast_with(
 		// predecessors to their successors, we simply perform the synchronization, note the reached targets,
 		// and remove (vanish) the synchronization level and its transition from the result NFT.
 		const bool vanish_sync_level = !reconnect && project_out_sync_levels;
-		std::optional<SymbolPost> reconnection_post{};
-		bool reconnection_targets_unordered{false};
+		std::optional<SymbolPostBuilder> reconnection_post{};
 		if (reconnect) { reconnection_post.emplace(reconnection_symbol); }
 
 		// Helper function to combine LHS and RHS targets over the given symbol.
@@ -1831,21 +1867,14 @@ std::optional<Nft> compose_fast_with(
 				if (reconnect) {
 					for (const State lhs_sync_target : lhs_sync_targets) {
 						for (const State rhs_sync_target : rhs_sync_targets) {
-							const State target{
+							reconnection_post->insert(
 								create_composition_state(lhs_sync_target, rhs_sync_target, composition_target_level)
-							};
-							if (!reconnection_post->targets.empty()) {
-								if (reconnection_post->targets.back() == target) { continue; }
-								if (reconnection_post->targets.back() > target) {
-									reconnection_targets_unordered = true;
-								}
-							}
-							reconnection_post->targets.push_back(target);
+							);
 						}
 					}
 					return;
 				}
-				SymbolPost symbol_post{symbol};
+				SymbolPostBuilder symbol_post{symbol};
 				for (const State lhs_sync_target : lhs_sync_targets) {
 					for (const State rhs_sync_target : rhs_sync_targets) {
 						symbol_post.insert(
@@ -1853,7 +1882,7 @@ std::optional<Nft> compose_fast_with(
 						);
 					}
 				}
-				insert_symbol_post_to_delta(composition_state, std::move(symbol_post));
+				insert_symbol_post_to_delta(composition_state, std::move(symbol_post).build());
 				return;
 			}
 
@@ -1872,7 +1901,7 @@ std::optional<Nft> compose_fast_with(
 			const bool moving_jumps{jumps_after_sync(moving_nft)};
 
 			// The targets of one move of the moving side, each paired with every static target.
-			const auto add_moving_targets = [&](SymbolPost& symbol_post, const SymbolPost& moving_next_targets) {
+			const auto add_moving_targets = [&](SymbolPostBuilder& symbol_post, const SymbolPost& moving_next_targets) {
 				for (const State moving_next_target : moving_next_targets.targets) {
 					// A jump from the level after the vanished synchronization level spans as many result levels;
 					//  any other transition ends on the composition target level.
@@ -1896,9 +1925,9 @@ std::optional<Nft> compose_fast_with(
 			// Mostly one target: its post is already merged by symbol, so it needs no synchronized iteration.
 			if (moving_sync_targets.size() == 1) {
 				for (const SymbolPost& moving_next_targets : moving_nft.delta[moving_sync_targets.front()]) {
-					SymbolPost symbol_post{moving_next_targets.symbol};
+					SymbolPostBuilder symbol_post{moving_next_targets.symbol};
 					add_moving_targets(symbol_post, moving_next_targets);
-					insert_symbol_post_to_delta(composition_state, std::move(symbol_post));
+					insert_symbol_post_to_delta(composition_state, std::move(symbol_post).build());
 				}
 				return;
 			}
@@ -1909,11 +1938,11 @@ std::optional<Nft> compose_fast_with(
 			while (moving_sync_iterator.advance()) {
 				const std::vector<StatePost::const_iterator>& same_symbol_posts{moving_sync_iterator.get_current()};
 				MATA_ASSERT(!same_symbol_posts.empty());
-				SymbolPost symbol_post{same_symbol_posts[0]->symbol};
+				SymbolPostBuilder symbol_post{same_symbol_posts[0]->symbol};
 				for (const auto& moving_next_targets : same_symbol_posts) {
 					add_moving_targets(symbol_post, *moving_next_targets);
 				}
-				insert_symbol_post_to_delta(composition_state, std::move(symbol_post));
+				insert_symbol_post_to_delta(composition_state, std::move(symbol_post).build());
 			}
 		};
 
@@ -1971,9 +2000,8 @@ std::optional<Nft> compose_fast_with(
 
 		synchronization_on_dont_care(lhs_state, rhs_state, true);
 		synchronization_on_dont_care(rhs_state, lhs_state, false);
-		if (reconnection_post && !reconnection_post->targets.empty()) {
-			if (reconnection_targets_unordered) { reconnection_post->targets.sort_and_rmdupl(); }
-			insert_symbol_post_to_delta(composition_state, std::move(*reconnection_post));
+		if (reconnection_post && !reconnection_post->empty()) {
+			insert_symbol_post_to_delta(composition_state, std::move(*reconnection_post).build());
 		}
 	};
 
@@ -2022,7 +2050,7 @@ std::optional<Nft> compose_fast_with(
 			}
 		}
 		for (const SymbolPost& copy_symbol_post : copy_state_post) {
-			SymbolPost symbol_post{copy_symbol_post.symbol};
+			SymbolPostBuilder symbol_post{copy_symbol_post.symbol};
 			for (const State copy_target : copy_symbol_post.targets) {
 				if (copy_symbol_post.symbol == EPSILON && copy_state_level == 0 && copy_nft.levels.num_of_levels != 1 &&
 					copy_nft.levels[copy_target] == 0) {
@@ -2124,8 +2152,8 @@ std::optional<Nft> compose_fast_with(
 					}
 				}
 			}
-			if (!symbol_post.targets.empty()) {
-				insert_symbol_post_to_delta(composition_state, std::move(symbol_post));
+			if (!symbol_post.empty()) {
+				insert_symbol_post_to_delta(composition_state, std::move(symbol_post).build());
 			}
 		}
 	};
@@ -2203,7 +2231,7 @@ std::optional<Nft> compose_fast_with(
 			const StateSet new_composition_targets;
 			const State new_composition_state =
 				create_epsilon_transition_with_common_path(composition_root_state, result.levels.num_of_levels - 1);
-			SymbolPost symbol_post{EPSILON};
+			SymbolPostBuilder symbol_post{EPSILON};
 			for (const State epsilon_target : epsilon_target_it->targets) {
 				MATA_ASSERT(running_levels[epsilon_target] == 0);
 				symbol_post.insert(
@@ -2213,7 +2241,7 @@ std::optional<Nft> compose_fast_with(
 			// This function ensures that the transitions are added in the most optimal way.
 			// It creates one common path for all targets and then use only the last transitions of
 			// that path to connect to all targets.
-			insert_symbol_post_to_delta(new_composition_state, std::move(symbol_post));
+			insert_symbol_post_to_delta(new_composition_state, std::move(symbol_post).build());
 			return;
 		}
 
@@ -2265,7 +2293,7 @@ std::optional<Nft> compose_fast_with(
 				const Level synchronized_source_level{
 					static_cast<Level>(result.levels[composition_state] + common_path_length)
 				};
-				SymbolPost epsilon_symbol_post{EPSILON};
+				SymbolPostBuilder epsilon_symbol_post{EPSILON};
 				for (const State running_epsilon_target : running_epsilon_post_it->targets) {
 					if (running_state_level == 0 && running_num_of_levels != 1 &&
 						running_levels[running_epsilon_target] == 0) {
@@ -2306,10 +2334,10 @@ std::optional<Nft> compose_fast_with(
 						epsilon_symbol_post.insert(new_composition_state);
 					}
 				}
-				if (!epsilon_symbol_post.targets.empty()) {
+				if (!epsilon_symbol_post.empty()) {
 					connect_epsilon_path(
 						composition_state, common_path_length, GeneratedKind::ProjectedBridge,
-						std::move(epsilon_symbol_post)
+						std::move(epsilon_symbol_post).build()
 					);
 				}
 			} else if (running_state_level == 0 && !first_running_transition) {
@@ -2413,7 +2441,7 @@ std::optional<Nft> compose_fast_with(
 		const size_t common_path_len = result_num_of_levels - 1;
 		const State source = create_epsilon_transition_with_common_path(composition_state, common_path_len);
 
-		SymbolPost symbol_post{EPSILON};
+		SymbolPostBuilder symbol_post{EPSILON};
 		for (const State lhs_target : lhs_only_targets) {
 			symbol_post.insert(
 				create_composition_state(lhs_target, rhs_src, 0, true, EpsilonFilterMode::LhsMayMoveAlone)
@@ -2422,7 +2450,7 @@ std::optional<Nft> compose_fast_with(
 		for (const auto& [rhs_target, next_mode] : rhs_only_targets) {
 			symbol_post.insert(create_composition_state(lhs_src, rhs_target, 0, true, next_mode));
 		}
-		insert_symbol_post_to_delta(source, std::move(symbol_post));
+		insert_symbol_post_to_delta(source, std::move(symbol_post).build());
 	};
 
 	// Initialization of the main worklist.
