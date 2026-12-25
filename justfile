@@ -56,6 +56,45 @@ lint *ARGS: (cpp::lint BUILD_MODE ARGS)
 # Remove the build artifacts of the project, the bindings, and the documentation.
 clean: cpp::clean bindings::clean docs::clean site::clean
 
+# Create a workspace with its own working copy and builds in '.workspaces/NAME' of the main checkout, starting at BASE.
+# It is a jj workspace when the main checkout uses jj, and a Git worktree with a detached HEAD otherwise.
+workspace NAME BASE='':
+	#!/usr/bin/env bash
+	set -euo pipefail
+	name='{{ NAME }}' base='{{ BASE }}'
+	[[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "error: invalid workspace name '$name'" >&2; exit 1; }
+	main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+	path="$main/.workspaces/$name"
+	[[ ! -e "$path" ]] || { echo "error: '$path' already exists" >&2; exit 1; }
+	mkdir -p "$main/.workspaces"
+	if [[ -d "$main/.jj" ]] && command -v jj >/dev/null; then
+		jj workspace add --name "$name" --revision "${base:-devel@origin}" "$path"
+	else
+		git -C "$main" worktree add --detach "$path" "${base:-origin/devel}"
+	fi
+	echo "Created '$path'. Work there in its own development shell: cd '$path' && nix develop"
+
+# Remove the workspace NAME created by 'just workspace', including its builds and other ignored files. Commits are kept;
+# uncommitted changes are kept as a commit by jj, while Git refuses to remove the workspace.
+workspace-remove NAME:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	name='{{ NAME }}'
+	[[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "error: invalid workspace name '$name'" >&2; exit 1; }
+	main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+	path="$main/.workspaces/$name"
+	[[ -d "$path" ]] || { echo "error: no workspace '$path'" >&2; exit 1; }
+	if [[ -d "$path/.jj" ]]; then
+		# Snapshots the working copy, so that uncommitted changes survive as a commit.
+		change="$(jj -R "$path" log --no-graph --revisions '@ ~ empty()' --template 'change_id.short()')"
+		jj -R "$main" --ignore-working-copy workspace forget "$name"
+		rm -rf -- "$path"
+		git -C "$main" worktree prune
+		[[ -z "$change" ]] || echo "The uncommitted changes are kept in the jj change '$change'."
+	else
+		git -C "$main" worktree remove "$path"
+	fi
+
 # TODO: Implement.
 ci:
 	@! echo "Unimplemented"
