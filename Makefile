@@ -106,7 +106,7 @@ coverage:
 	cmake --build $(BUILD_DIR) --parallel $(MAKE_FLAGS)
 
 docs: debug
-	$(MAKE) -C $(BUILD_DIR) $(MAKE_FLAGS) docs
+	cmake --build $(BUILD_DIR) --parallel $(MAKE_FLAGS) --target docs
 
 # Runs tests
 test:
