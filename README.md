@@ -70,7 +70,8 @@ inside the main checkout. To build without it, set `MATA_USE_CCACHE=OFF` for `ma
 
 At most `COMPILE_SLOTS` compilers started through `ccache` run at once, counted over all builds of the user. The default
 is seven eighths of the cores. As parallel builds share the slots, `JOBS` defaults to the same number in the shell. Set
-`COMPILE_SLOTS=0` to remove the limit; `JOBS` then stays at seven eighths of the cores.
+`COMPILE_SLOTS=0` to remove the limit; `JOBS` then stays at seven eighths of the cores. When shells use
+different values, the largest one limits the total.
 
 ### Download pre-built binaries from GitHub {#download-pre-built-binaries-from-github}
 

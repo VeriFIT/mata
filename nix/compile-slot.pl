@@ -7,21 +7,25 @@ use Fcntl qw(:flock);
 $^F = 1023;
 
 sub run { exec { $ARGV[0] } @ARGV or die "compile-slot: $ARGV[0]: $!\n" }
+sub fail { die "compile-slot: $_[0] (COMPILE_SLOTS=0 builds without the limit)\n" }
 
 my $slots = $ENV{COMPILE_SLOTS} // 0;
-run() unless $slots =~ /^[1-9][0-9]*$/;
-my $dir = $ENV{COMPILE_SLOTS_DIR} // (($ENV{XDG_RUNTIME_DIR} // '/tmp') . "/compile-slots-$<");
-mkdir $dir, 0700;
-# In '/tmp', another user may have created the directory, with links to our files in place of the locks.
+$slots =~ /^(0|[1-9][0-9]*)$/ or fail("invalid COMPILE_SLOTS '$slots'");
+run() if $slots == 0;
+
+# Not in XDG_RUNTIME_DIR, which not every shell of the user has, nor in the home directory, which machines may share.
+my $dir = $ENV{COMPILE_SLOTS_DIR} // "/tmp/compile-slots-$<";
+mkdir $dir, 0700 or $!{EEXIST} or fail("$dir: $!");
+# Another user may have created the directory, with links to our files in place of the locks.
 my @stat = lstat $dir;
-run() unless -d _ && $stat[4] == $< && !($stat[2] & 022);
+-d _ && $stat[4] == $< && !($stat[2] & 022) or fail("$dir: not a private directory of the user");
 
 # Only the first in the queue looks for a free slot; the others sleep.
-open(my $queue, '>', "$dir/queue") or run();
-flock($queue, LOCK_EX) or run();
+open(my $queue, '>', "$dir/queue") or fail("$dir/queue: $!");
+flock($queue, LOCK_EX) or fail("$dir/queue: $!");
 while (1) {
 	for my $i (0 .. $slots - 1) {
-		open(my $slot, '>', "$dir/$i") or run();
+		open(my $slot, '>', "$dir/$i") or fail("$dir/$i: $!");
 		if (flock($slot, LOCK_EX | LOCK_NB)) {
 			close($queue);
 			run();
