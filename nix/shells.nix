@@ -49,11 +49,17 @@
                   UV_PYTHON_DOWNLOADS = "never";
                   MIMALLOC_LIB_DIR = "${pkgs.mimalloc}/lib";
                   CMAKE_PREFIX_PATH = "${pkgs.mimalloc.dev}";
+                  # Used for new build directories; the existing ones keep their generator.
+                  CMAKE_GENERATOR = "Ninja";
 
                   CCACHE_COMPILERCHECK = "${ccacheCompilerCheck} %compiler%";
                   # Share debug builds between worktrees, too. Their debug information may then name the sources of
                   #  the worktree that compiled the object first.
                   CCACHE_NOHASHDIR = "1";
+                }
+                // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+                  # Link with mold, which does not support Mach-O.
+                  NIX_CFLAGS_LINK = "-fuse-ld=mold";
                 };
 
                 # The Python packages of the Nix build inputs would shadow the locked ones in `pythonEnv`.
@@ -111,6 +117,7 @@
                     lldb
                     gcovr
                     ccache
+                    ninja
                     just
                     valgrind
                     mimalloc
@@ -143,6 +150,7 @@
 
                     uv
                   ]
+                  ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ mold ]
                   ++ (
                     if
                       pkgs.stdenv.hostPlatform.system != inputs.omniflake.unified.flake-utils.lib.system.aarch64-darwin
