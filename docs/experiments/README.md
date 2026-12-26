@@ -4,7 +4,10 @@ Records of experiments, mostly performance and design ideas, that did not make i
 nobody spends a week repeating an experiment that has already been run, and so that the conditions under which an
 idea becomes worth revisiting are written down.
 
-Before starting a performance or design change, check here whether it has been tried.
+Before starting a performance or design change, check here whether it has been tried. Smaller ideas without a record of
+their own are in [ideas.tsv](ideas.tsv), one row each with the measured result and the reason, e.g.
+`grep -iE 'bitmap|bit.?row' docs/experiments/ideas.tsv`. Their ratios are candidate / base time, on the code of
+November and December 2026.
 
 ## Index
 
@@ -72,7 +75,7 @@ Before starting a performance or design change, check here whether it has been t
 - Commit summaries, scripts and small inputs only. Raw measurements are not kept in the repository or referenced from
   it; instead, the record says how to regenerate them (the Reproducing section).
 - Discussion belongs to an issue or a GitHub Discussion; link it from the front matter.
-- Add the record to the index above.
+- Add the record to the index above. An idea that was rejected quickly only needs a row in `ideas.tsv`.
 
 ## Template
 

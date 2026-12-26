@@ -1,0 +1,91 @@
+area	idea	result	why rejected	worth retrying if	pull request
+allocator	pool backend for Delta blocks (MATA_DELTA_ALLOCATOR=pool) on compose	+13.6% total inside one mimalloc binary, loses 131/175; glibc-std 55.8 s -> mimalloc-std 35.4 s explains the earlier 12-17% win	does not beat mimalloc	-	-
+artmc	Force tree simulation reduction on shipped models (reduction-min-states below 16)	never fires at 16 (largest reducible automaton 13 states); forcing it on percolate costs 0.4-0.6 ms (2026-11-30)	No gain on shipped models; #1160's 55.8->5.7 ms collapse at threshold 16 is not reproducible on merged fixtures	Larger/deeper tree models (such percolate fixtures do not exist)	-
+artmc	Stop adaptive all-state CEGAR when the refinement predicate is language-included in the old predicates	gave wrong no-progress verdicts; fixed by 42e3c78934ba + 451e582f4893	Contained predicates still add state-residual fingerprints; stop only when a no-growth refinement repeats an earlier counterexample language	-	PR #1169
+bitmap	[[gnu::always_inline]] on NFA pair visitation	about 8% dense slowdown; removing it gave 0.998-1.006x	slower	-	#1271
+delta	DeltaBuilder stages keys until finish_state	invert_levels 0.95/1.02/0.99	no gain	-	-
+delta-storage	8-byte SymbolPost with a 31-bit handle into a global table	Delta heap -35.2% input, -14.8% product, -39.8% reduced; presburger-complement +71%, email-filter products +32%; param-inter intersection 1.151 (control 1.071); determinize 0.737, concat 0.871, union 0.635	intersection/inclusion 5-15% slower	untried alternative: 12 B post with an unaligned pointer and 2 inline targets	-
+delta-storage	target-vector pool shared across automata	96-99.8% of duplicate posts are inline 1-2-target sets; sharing across automata adds <= 2.4 pp	the corpus does not have the shape (devel 093463b8, 2026-12-01)	-	-
+graph-index	GraphIndex for minimize_hopcroft_nondet	refine_by_hopcroft is ~13 %	determinize + trim dominate	-	-
+graph-index	GraphIndex for the reduce LTS adapter	adapter <1 %, simlib ~75 %	not a hot spot	-	-
+hash	64-bit hash in StateSetTable slots	skipped only 338 of 22.5M comparisons (four-Russians B-2-lhs); wider slots reverted	cannot skip equality for equal keys	-	#1300
+inclusion	Build the per-symbol bit rows eagerly on the first big macrostate	tiny queries up to 2.4x slower	lazy building shipped (#1296)	-	-
+inclusion	Extend the 256-state dense masks of ProcessedAntichain	subset checks only ~4 % of the time	not the lever	-	-
+inclusion	Per-symbol bit rows for the bigger side of HKC	>=5 ms geomean 1.012	reverted, slower	-	-
+interval	Interval Noodler on families with single-symbol replaces or a single-letter alphabet	broader set 364.97 vs 356.03 s; no gain on escapeString (164 one-symbol replace_alls)	no ranges to exploit	identity-heavy or large-alphabet equation problems	-
+interval	Interval representation for minterm families	product ~10 % slower	24 B vs 16 B entries	char-code or large-alphabet inputs (2.2-2.8x faster there)	-
+interval	Native classical determinization as the default for interval NFAs	timed out where mata took 8 s	Four-Russians is needed on large nondeterministic inputs	-	-
+interval	Per-query widening for NFT word queries	100-800x slower	share the multiword search templates instead	-	-
+nfa-delta	More GraphIndex consumers (#811) in residual reduction, minimize, reduce	minimize spends ~13% in Hopcroft (determinize+trim dominate); reduce ~75% in the vendored SimulationEngine; residual reduction has its own incremental Predecessors	Profiled, no wins left	-	-
+nfa-inclusion	antichain dense masks beyond 256 states	subset checks are only ~4% of the inclusion profile	synchronized symbol posts dominate	a profile where subset checks dominate	-
+nfa-minimize	Assert equal state counts of minimize_hopcroft() and Brzozowski	{epsilon} with an unreachable final state: hopcroft 2 states, brzozowski 1	minimize_hopcroft() deliberately does not trim; use hopcroft_nondet for that comparison	-	PR #1313
+nfa-post	route the no-workspace post() through the workspace overload	8-11% slower over 30 pinned pairs (control 0.99x), also with EpsilonClosureOpt::None	PostWorkspace is constructed on every call	a hop without per-call construction is free (0.999-1.003, 20 pairs)	#1162
+nfa-predicates	drop the fingerprint push_back() in collapse_by_predicates()	only 63M Ir; 552M pair claims vs 31.7M fresh pairs dominate (false-A-0)	not a useful candidate	full-row fingerprint post-scans need their own evaluation	-
+nfa-predicates	sparse word hashing/promotion or chunked storage in collapse_by_predicates()	saves diagonal memory but regresses the filling-in control 12-26%	slower	-	-
+nfaintv-determinize	counted incremental union in MacrostatePost	397.8M target additions vs 417.3M targets read by recomputation, ~5% ceiling	the active entry set changes almost wholesale between pieces	-	-
+nft-apply	Nft::apply(Word): only switch Trim to untrimmed Auto	~1.5-2x	still superlinear	-	-
+nft-chain	4x determinization budget normally, 1x for everything (also intermediates) after one overrun	replace .902; sequence 1.152; noodlify .991; herman-linear_k12 1.455 vs .048 s	a later 1x retry is wasted; long sequences need the deep intermediate constructions. The operand-only variant shipped in #1321	-	PR #1321
+nft-chain	Alternate identical_successor_classes + revert quotient only after a minimization overrun	replace total 1.048; sequence total 1.170 with 3 timeouts; example1_k7 1.681 vs 0.291 s although 195,958 -> 92,179 states	slower and new timeouts	-	-
+nft-chain	Deferred backward racing in the chain Product (resumable Product::run_until)	pair total .71-.81 only from synthetic nth_from_end; replace 1.06-1.13 (never picks backward); hu_tn 1.8x, mkd-bul 1.5-1.8x, berkeley_k8 1.57x	real transducers regress	a predictor of the direction; static nondeterminism counts do not separate it (349/350 replace forward-wins also have forward ND > reverse ND)	-
+nft-chain	Eager reassociation: first bounded right pair, then complete the chain	noodlify 1.001/.999; sequence .889/1.038 vs control .960/.993; dna_regex_noalias_2 .248 -> .0078 s, but slt_prune20 and on_svoit_2m1_prune20 ~20x slower	large single losses	a cheap shape guard or a proven saving threshold	-
+nft-chain	Same quotient before every bounded determinization	noodlify geomean 2.069; sequence total 2.331	much slower	-	-
+nft-chain	direct n-way reachable tuple product for compose_chain	~1.4M tuples and the 8 GiB AS cap on kleenex dna_regex_noalias_2; eager finished in ~0.19 s	state explosion	a prefix/co-reachability bound on the expansion	#1225
+nft-chain-emptiness	Count useless tuples found before pruning towards the tuple budget	crh-tur_tur-crh_translate 9 -> 26 ms	too early fallback	-	-
+nft-chain-emptiness	Fallback order: always search first	115 of 700 noodlify files >10 % slower	both operands are nondeterministic there	-	-
+nft-chain-emptiness	Fallback order: minimize the composed prefix first	herman-linear_k12 45 -> 151 ms for a search of 0.5 ms	per-file losses hidden by good totals	-	-
+nft-chain-emptiness	Fallback order: never minimize after a composed prefix	ini2json_16341 185 -> 2,124 ms	minimizing the last operand matters	-	-
+nft-chain-emptiness	Semantic early exit: an operand without a useful state, or disjoint symbol sets	0 of 1,107 chains have such an operand	never fires; disjoint symbols do not prove emptiness (both sides may accept the empty synchronized tape)	-	-
+nft-chain-emptiness	Separate short search on untrimmed operands that restarts when it fails, with any of four budgets	87-129 of 700 noodlify files >10 % slower	restart repeats work; continuing in place shipped in #1324	-	PR #1324
+nft-compose	Deferred backward racing in compose() Auto with projected levels (1/R budget after a start budget)	start 4096, R 4: noodlify .549/.571 but sequence fold 1.232/1.080, replace 1.049, hy_tn 1.96x; start 2^16, R 8: noodlify .847, sequence 1.196	a state budget does not bound backward time; ALB/Noodler noodlify does not use compose() with projected levels	a direction predictor	-
+nft-compose	Deferred materialization of Full results as a view	forward quotient is 3.9 % of Full on replace and 0.7 % on noodlify	ceiling too small; no library code composes two Full results in a row	-	-
+nft-compose	Finishing-path 64-bit label signatures (Bloom-like lookahead) in RoundLookahead of direct-general composition	nft-compose-pair (2879) 1.005250955, nft-construct-replace (2580) 1.006969136; zero state or transition changes in 5,459 cases	prunes nothing on the real corpus and adds preprocessing	a corpus or profile with relevant, previously unfinishable product states, or much cheaper preprocessing; first count the instances whose output changes	-
+nft-compose	Synchronization-tape pruning of useless pairs in compose_fast_trimmed (not proposed)	four solver compositions 2.1-5.7 -> 0.28-0.94 s, kleenex sequence 0.60x; corpus >=20 ms 1.055x vs control 1.009, string pairs 1.25x, parametric 1.18x; unbounded up to 18x slower (giella: 335M pairs); transducer-plus at 150 s 77 -> 78 solved, htmlUnescape-escapeString 293 -> 88 s, escapeString-htmlUnescape 1.72x and htmlUnescape-htmlEscape 1.50x instructions	search is ~60 % of the instructions where nearly all states are useful; another direction wins and changes the result structure	a cheap predictor of the useful share, or enabling it only for transducer_product	-
+nft-compose	append-before-find in insert_symbol_post_to_delta	~10% slower	slower	-	-
+nft-compose	force TwoDimensionalMap sparse rows instead of the matrix	replace total 6.35 -> 7.99 s; large instances 0.79-0.83x	slower	-	-
+nft-compose	forced round-end sharing, generated-only normalization, delta reservation, synchronization-mask early exits, one-symbol synchronization fast path	large Omorfi > 45 s, or churn-heavy/unsafe (no separate numbers recorded)	slow or unsafe	-	-
+nft-compose	hoist stationary synchronization type/mask out of copy_transition through a new symbol accessor	Omorfi medians base 24.61 / candidate 26.28 / control 23.65 s	slower; rejected without a full run	-	-
+nft-compose	inline first pair in every TwoDimensionalMap sparse row	5,459 cases identical; pair total 14.687 -> 15.177 s (control 14.816), replace neutral; Omorfi medians base 22.51 / candidate 23.44 / control 23.33 s	larger rows and migration cost defeat fewer allocations	-	-
+nft-compose	one zeroed block for TwoDimensionalMap matrices up to 65,536 cells	+3% on smallest pair instances, -2% on large replace	extra branch in the hot lookup	-	-
+nft-compose	one-lookup insertion	flat (2026-12-11, seven sampled cases)	no gain	-	-
+nft-compose	reduced predecessor-index allocation	flat (2026-12-11, seven sampled cases)	no gain	-	-
+nft-compose	replace % num_of_levels by a compare in reads_jump_mode_alike/has_no_jump_shape	within 1%	noise	-	-
+nft-compose	sorted round-end joins	large replace ~17-20% slower (2026-12-11, seven sampled cases, byte-identical)	slower	-	-
+nft-compose	trim shortcut: get_terminating_states() and return when all states terminate	large-case medians base 12.485 s / candidate 12.885 s; samples byte-identical	slower	-	-
+nft-concat	reuse the owned RHS in concat	0.109 s vs 0.0638 s (24,449 assertions pass)	slower	-	-
+nft-full	Creation-time dead-pair pruning	median 0.4 %	not worth pursuing	-	-
+nft-full	Fuse trim into the first quotient	only 7.2 % of composed states are useful	rejected	-	-
+nft-full	Skip the backward bisimulation pass early	replace single_147: after 8 backward rounds 28,406 of 30,909 states are in non-singleton blocks though the final partition merges one pair; 386 noodlify passes merging <1 % cost only 109 ms of 4.4 s	no safe bound from the block count; small ceiling	exact distance seeding (shipped, #1320) is the useful form	-
+nft-full	Valmari/Paige-Tarjan refinement	signature refinement recomputes only ~3-4x m pairs	ceiling too small for the rewrite	-	-
+nft-full	coarsest_bisimulation: (symbol, block) packed in 64 bits	~30 % fewer refinement instructions, 1.00-1.03x time	instruction counts do not predict time here	-	-
+nft-full	coarsest_bisimulation: 16-byte sort records instead of 40	1.00-1.01x	no gain	-	-
+nft-full	coarsest_bisimulation: do not queue readers in singleton blocks	1.00-1.03x	no gain	-	-
+nft-full	minimize-based Full pipelines	>300 s	far too slow	-	-
+nft-full	normalize_prefixes() before reduction in Full	noodlify (868) median 1.037x (control 0.999), replace (50) 1.374x (control 0.993), size gain ~0.2-3 %; removing it gave replace total 0.715 / geomean 0.744x; prefix-only Full was 33 % larger	costs more than it saves	-	-
+nft-membership	Runtime layout branch inside the innermost lambda of a hot post search	up to 1.4x slower	Branch cost; use a generic lambda instantiated per layout	-	-
+nft-post	Early return in SmallOrdVector::insert(span) when the range equals the stored set	1024x1024 0.80 vs 0.80 ms; DONT_CARE query 0.84 vs 0.82 ms; 70k spread 1.9 vs 1.9 ms	neutral; likely not on the hot path (unverified)	-	-
+nft-post	Nft::post(): gather all targets, then bitmap/sort dedup	1024x1024 dense 0.80 -> 6.7 ms; DONT_CARE query 0.82 -> 6.05 ms; DONT_CARE transitions 0.40 -> 2.79 ms; closure 39/39 -> 47/45 us; 70k spread x16 1.9 -> 28 ms	the existing sorted range merge is already ~0.8 ns/target	only where the code inserts one target at a time or sorts every set	-
+nftintv	is_sorted pre-scan in IntervalPostBuilder::build	1.04x slower on overlap/dense	pre-scan + sort dominates on unsorted input	-	-
+nftintv	lazy entry_matches in expand_jump_post	1.04x slower	the guard never skips on this corpus	-	-
+noodlify	Batch the delimiter rewiring in transducer_product	68 us of 28 ms (chain of 40 inputs, reluctant replace-all)	not worth touching	-	-
+noodlify	Share the first-segment walk	byte-identical; best-of-7 0.98-1.02	no gain	-	-
+noodlify-delimiters	Fixed lhs-first or rhs-first delimiter order	rhs-first up to 1.9x fewer noodles (kaluza-4639 40 -> 21, small-rw_189-2310 35,346 -> 21,229), lhs-first 1.13x fewer on kaluza-3018	no fixed order is best; adaptive choice shipped in #1294	-	-
+noodlify-projection	Bisimulation only for the final interval reduction	69.707 s vs 43.195 s on the 83,255 epsilon calls	leaves the expensive pre-epsilon simulation; replacing both shipped in #1314	-	-
+noodlify-projection	Cache segment constructions keyed on (segment.automaton.get(), segment.initial)	all 105 completed-run keys distinct; repeats in 12-run logs had incompatible shapes	no repeats to hit; a recycled address is not value identity	value identity, or an ownership/generation-scoped owner with immutable inputs	-
+prefix-normalization	Direct StatePost construction	exact; Ir -0.08%, median 1.0010	no gain	-	-
+prefix-normalization	Integer-ID TokenArena	exact; normalize Ir 50.6M -> 52.4M on single61, median 1.0006	no gain	-	-
+prefix-normalization	Tarjan SCC order (one-pass acyclic, local worklists cyclic)	exact; Ir 50.6M -> 54.6M, 43 short cases total 1.068	slower	-	-
+prefix-normalization	has_no_movement() precheck	exact (918/918); replace geomean 1.0091, median 1.0209	slower	-	-
+reduce	Additional noodlification reduce gate for woorpje	segment reduce 0.6 s / 102k calls; product and projection reduces fire 0 times on 05_track_91	not a hot spot	-	PR #1312
+reduce	NFA bisimulation pre-merge without a gate	complement-big 12-20x slower	bisimulation cost not repaid	-	#1302
+reduce	Per-final simulation and connected-pair work (#207) as a whole-solver speedup	#1219 showed no measurable whole-solver win under load	No measurable end-to-end effect	-	PR #1219
+reduce	Predecessor replay cache for repeated (Block*, label) in process_remove()	repeated: 1.469369 % of key traversals, 1.071729 % of state visits, 1.543024 % of predecessor visits; five inputs hold 99.053631 % of the repeats	bookkeeping on every unique traversal is not paid back	a targeted mechanism for the few repetitive inputs with its own coverage and timing; reset per process_remove() call	-
+reduce	Scratch vector for modified blocks in fast_split()/split() (focused screen)	0.9831514143841293 vs same-binary control 0.9895823069252521	inconclusive: control variation hides it. Scratch reuse later landed with the block pool (EXP-15, ec3c879ee)	-	-
+reduce	fan-out gate (< 4) for the NFA bisimulation pre-merge	+15% on ARMC Bakery	selects the wrong inputs	-	#1302
+reduce	target_clones("popcnt","default") on bit_row_fw_direct_simulation	1.0147 (control 0.9966); whole-TU -mpopcnt gave 0.8529 on 24 inputs	the clone has two POPCNT sites, the flag build nine	check __popcountdi2 calls in the outlined refinement lambdas (unverified hypothesis)	-
+rust	Compute the antichain bit-row threshold eagerly with Delta::num_transitions()	+3.7% on small queries	num_transitions() is a pass over all posts; precheck iterator_work >= 4*num_states() first	-	-
+rust	Hopcroft-free interval minimality by naive full-signature refinement (iterate13)	Rust/C++ 1.136 and 1.121 versus 0.860 baseline	Slower than the baseline; the Hopcroft worklist gives 0.830/0.828	-	-
+rust	Move chain-emptiness pruning checks into #[cold] functions	1.047x versus 1.020x on short searches	Slower on the short searches it was meant to help	-	-
+rust	libmata-style compact linear-probing key table in the Rust chain product	length_formula +16.5%	Slower	-	-
+simlib	count hits per block before collecting states in split()	1.012x time	no gain	untested alternative: memoize walks of shared remove sets	-
+simlib	fast path for one-state blocks	they hold only 2-11% of removed states	too little to gain	-	-
+ta	16-sample homogeneity probe instead of checking every element	not a timing result; the exhaustive check keeps the small-case win at 0.573x	misses a differing final rule, corrupts the simulation, reads nullary children out of bounds	-	#1271
