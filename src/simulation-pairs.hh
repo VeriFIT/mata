@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "mata/relation.hh"
@@ -23,8 +24,8 @@ namespace mata::simulation {
 class PairRelation {
   public:
 	/// @param[in] representatives The smallest state of the class of every state.
-	/// @param[in] related Sorted pairs of representatives, the simulated one in the upper half.
-	PairRelation(std::vector<size_t> representatives, const std::vector<uint64_t>& related);
+	/// @param[in] related Sorted pairs of representatives, the simulated one first.
+	PairRelation(std::vector<size_t> representatives, const std::vector<std::pair<State, State>>& related);
 
 	void get_symmetric_quotient_projection(std::vector<size_t>& quot_proj) const { quot_proj = representatives_; }
 
