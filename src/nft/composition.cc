@@ -1437,7 +1437,8 @@ class SymbolPostBuilder {
 
 /// The body of @c compose_fast(), with the EPSILON-composition filter compiled in only when @p UseFilter is set; the
 /// inputs are validated by the caller. With @p normalize_generated, the builder records the states it generates and
-/// normalizes the result on them (@c CompositionNormalization::GeneratedOnly). @p Operand is an @c Nft without jump
+/// normalizes the result on them (@c CompositionNormalization::GeneratedOnly). The result is trimmed with
+/// @p trim_result, which @p project_out_sync_levels requires. @p Operand is an @c Nft without jump
 /// transitions (fast EPSILON transitions apart) or a @c CursorOperand, whose result reads its jumps in the jump mode
 /// of the operands; the result has no alphabets. @p schedule drives the construction: it is given a function that
 /// builds the result until it has more than the given number of states and returns whether the result is complete,
@@ -1451,8 +1452,10 @@ std::optional<Nft> compose_fast_with(
 	const Level rhs_sync_level,
 	const bool project_out_sync_levels,
 	const bool normalize_generated,
+	const bool trim_result,
 	Schedule&& schedule
 ) {
+	MATA_ASSERT(trim_result || !project_out_sync_levels);
 	// Number of Levels and States.
 	const size_t lhs_num_of_states = lhs.num_of_states();
 	const size_t rhs_num_of_states = rhs.num_of_states();
@@ -2599,9 +2602,8 @@ std::optional<Nft> compose_fast_with(
 
 	if (normalize_generated) {
 		// One compaction serves both the normalization and the trim.
-		GeneratedStatesNormalizer{result, generated, result_jump_mode(lhs)}.run(project_out_sync_levels);
-	} else if (project_out_sync_levels) {
-		// TODO: Make trim on demand.
+		GeneratedStatesNormalizer{result, generated, result_jump_mode(lhs)}.run(trim_result);
+	} else if (trim_result) {
 		// The composition builds every state forward from the initial ones.
 		result.trim_reachable();
 	}
@@ -2620,14 +2622,17 @@ std::optional<Nft> compose_fast_choosing_filter(
 	const Level rhs_sync_level,
 	const bool project_out_sync_levels,
 	const bool normalize_generated,
+	const bool trim_result,
 	Schedule&& schedule
 ) {
 	return can_move_alone(rhs) && can_move_alone(lhs)
 			   ? compose_fast_with<true>(
-					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, schedule
+					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated,
+					 trim_result, schedule
 				 )
 			   : compose_fast_with<false>(
-					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, schedule
+					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated,
+					 trim_result, schedule
 				 );
 }
 
@@ -2639,10 +2644,11 @@ Nft compose_fast_at_once(
 	const Level lhs_sync_level,
 	const Level rhs_sync_level,
 	const bool project_out_sync_levels,
-	const bool normalize_generated
+	const bool normalize_generated,
+	const bool trim_result
 ) {
 	std::optional<Nft> result{compose_fast_choosing_filter(
-		lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated,
+		lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, trim_result,
 		[](const auto& build_until) { return build_until(SIZE_MAX); }
 	)};
 	MATA_ASSERT(result.has_value());
@@ -2677,27 +2683,22 @@ Nft compose_fast_trimmed(
 	const Level rhs_sync_level,
 	const bool project_out_sync_levels
 ) {
-	// The composer trims a result without the synchronization levels itself.
-	const auto trimmed = [&](Nft& result) -> Nft& {
-		if (!project_out_sync_levels) { result.trim(); }
-		return result;
-	};
 	const auto compose_forward = [&](auto&& schedule) {
 		return compose_fast_choosing_filter(
-			lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, false, schedule
+			lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, false, true, schedule
 		);
 	};
 	size_t budget{INITIAL_DIRECTION_BUDGET};
 	if (std::optional<Nft> forward{compose_forward([&](const auto& build_forward) { return build_forward(budget); })};
 		forward.has_value()) {
-		return std::move(trimmed(*forward));
+		return std::move(*forward);
 	}
 	const Nft reverted_lhs{revert(lhs)};
 	const Nft reverted_rhs{revert(rhs)};
 	std::optional<Nft> forward{};
 	std::optional<Nft> backward{compose_fast_choosing_filter(
 		reverted_rhs, reverted_lhs, static_cast<Level>(rhs.levels.num_of_levels - 1 - rhs_sync_level),
-		static_cast<Level>(lhs.levels.num_of_levels - 1 - lhs_sync_level), project_out_sync_levels, false,
+		static_cast<Level>(lhs.levels.num_of_levels - 1 - lhs_sync_level), project_out_sync_levels, false, true,
 		[&](const auto& build_backward) {
 			if (build_backward(budget)) { return true; }
 			bool backward_finished{false};
@@ -2714,8 +2715,8 @@ Nft compose_fast_trimmed(
 			return backward_finished;
 		}
 	)};
-	if (forward.has_value()) { return std::move(trimmed(*forward)); }
-	return revert(trimmed(*backward));
+	if (forward.has_value()) { return std::move(*forward); }
+	return revert(*backward);
 }
 
 /// The body of @c compose_fast(), @c compose_fast_no_jump() and the fast path of @c compose(), which name themselves
@@ -2739,6 +2740,10 @@ Nft compose_fast_checked(
 		normalization == CompositionNormalization::Full && lhs.num_of_states() <= 8 && rhs.num_of_states() <= 8
 	};
 	const bool normalize_generated{normalization == CompositionNormalization::GeneratedOnly || small_full};
+	const bool trim_result{
+		project_out_sync_levels || normalization == CompositionNormalization::Trim ||
+		normalization == CompositionNormalization::Full
+	};
 	// Trimmed and fully reduced results race both directions: on most compositions the forward one is the cheaper,
 	//  and the turns of the reverted one are wasted there.
 	const auto compose_plain = [&]() {
@@ -2746,11 +2751,9 @@ Nft compose_fast_checked(
 			(normalization == CompositionNormalization::Full && !small_full)) {
 			return compose_fast_trimmed(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels);
 		}
-		Nft plain{
-			compose_fast_at_once(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated)
-		};
-		if (small_full && !project_out_sync_levels) { plain.trim(); }
-		return plain;
+		return compose_fast_at_once(
+			lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, trim_result
+		);
 	};
 	Nft result{};
 	if (jump_mode == JumpMode::NoJump) {
@@ -2770,12 +2773,9 @@ Nft compose_fast_checked(
 			result = compose_plain();
 		} else {
 			result = compose_fast_at_once(
-				lhs_operand, rhs_operand, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated
+				lhs_operand, rhs_operand, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated,
+				trim_result
 			);
-			if ((normalization == CompositionNormalization::Trim || normalization == CompositionNormalization::Full) &&
-				!project_out_sync_levels) {
-				result.trim();
-			}
 		}
 	}
 	result.alphabets = compose_alphabets(
