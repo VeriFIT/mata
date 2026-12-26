@@ -175,7 +175,7 @@ workspaces:
 		notes="$count unmerged commits$pr"
 		state='removable'
 		[[ "$count" == 0 ]] || state='unmerged '
-		if grep --quiet --extended-regexp "^${path//./\\.}(/|$)" <<< "$used"; then state='in use   '; fi
+		if [[ $'\n'"$used"$'\n' == *$'\n'"$path"[/$'\n']* ]]; then state='in use   '; fi
 		if [[ "$state" == removable && -n "$(find "$path" \( -name .jj -o -name .git \) -prune -o -newermt '1 day ago' \
 			-print -quit)" ]]; then state='recent   '; fi
 		echo "$state  $(du -sh "$path" | cut -f1)  ${path##*/}: $notes"
