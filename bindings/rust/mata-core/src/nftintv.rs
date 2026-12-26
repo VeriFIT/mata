@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use crate::nfaintv::NfaIntv;
 use crate::nft::{DEFAULT_LEVEL, InvalidLevels};
 use crate::ops::nft_word;
-use crate::ops::nftintv::partition::{AlphabetPartition, JumpClasses, post_from_symbols};
+use crate::ops::nftintv::partition::{AlphabetPartition, JumpClasses};
 use crate::{
 	JumpMode, Level, Levels, Nfa, Nft, Run, SmallStateSet, SparseSet, State, Symbol, SymbolPost,
 	Word,
@@ -94,12 +94,8 @@ impl NftIntv {
 	/// Converts an explicit NFT, merging touching symbols with equal targets.
 	#[must_use]
 	pub fn from_nft(nft: &Nft) -> Self {
-		let mut delta = Delta::with_states(nft.num_states());
-		for (source, post) in nft.aut.delta.posts().iter().enumerate() {
-			*delta.mutable_post(source as State) = post_from_symbols(post);
-		}
 		Self {
-			delta,
+			delta: Delta::from_explicit(&nft.aut.delta, nft.num_states(), Interval::singleton),
 			initial: nft.aut.initial.clone(),
 			final_: nft.aut.final_.clone(),
 			levels: if nft.levels.is_empty() {

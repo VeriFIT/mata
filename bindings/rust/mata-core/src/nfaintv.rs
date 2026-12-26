@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::{Deref, Index};
 
-use crate::{EPSILON, Nfa, SmallStateSet, SparseSet, State, Symbol, SymbolPost, Word};
+use crate::{EPSILON, Nfa, SmallStateSet, SparseSet, State, StatePost, Symbol, SymbolPost, Word};
 
 /// The NFT wildcard label. In an interval NFA this is an ordinary symbol, but its explicit
 /// singleton is not merged into the preceding interval.
@@ -169,6 +169,36 @@ impl IntervalPost {
 			post.append(at, targets);
 		}
 		Some(post)
+	}
+
+	/// The post of the explicit `post` with every symbol replaced by its `interval`, merging touching intervals
+	/// with equal targets.
+	///
+	/// # Panics
+	///
+	/// If an interval is not valid or does not lie above the previous one.
+	fn from_explicit(post: &StatePost, interval: impl Fn(Symbol) -> Interval) -> Self {
+		// Most posts have a single entry, for which a growing vector would allocate four.
+		let mut entries: Vec<IntervalPostEntry> = Vec::with_capacity(post.len().min(4));
+		for SymbolPost { symbol, targets } in post.iter().filter(|post| !post.targets.is_empty()) {
+			let interval = interval(*symbol);
+			assert!(interval.is_valid());
+			if let Some(last) = entries.last_mut() {
+				assert!(
+					last.interval.hi < interval.lo,
+					"overlapping interval append"
+				);
+				if touches(last.interval.hi, interval.lo) && last.targets == *targets {
+					last.interval.hi = interval.hi;
+					continue;
+				}
+			}
+			entries.push(IntervalPostEntry {
+				interval,
+				targets: targets.clone(),
+			});
+		}
+		Self(entries)
 	}
 
 	fn push(entries: &mut Vec<IntervalPostEntry>, interval: Interval, targets: SmallStateSet) {
@@ -546,6 +576,24 @@ impl Delta {
 		}
 	}
 
+	/// The relation of the explicit `delta` over `num_states` states with every symbol replaced by its
+	/// `interval`, merging touching intervals with equal targets.
+	pub(crate) fn from_explicit(
+		delta: &crate::Delta,
+		num_states: usize,
+		interval: impl Fn(Symbol) -> Interval,
+	) -> Self {
+		let mut posts = Vec::with_capacity(num_states);
+		posts.extend(
+			delta
+				.posts()
+				.iter()
+				.map(|post| IntervalPost::from_explicit(post, &interval)),
+		);
+		posts.resize_with(num_states.max(posts.len()), IntervalPost::new);
+		Self { posts }
+	}
+
 	/// Creates a relation from source-indexed posts.
 	#[must_use]
 	pub fn from_posts(posts: Vec<IntervalPost>) -> Self {
@@ -897,15 +945,11 @@ impl NfaIntv {
 	/// Converts an explicit NFA, merging adjacent equal posts without losing special labels.
 	#[must_use]
 	pub fn from_nfa(aut: &Nfa) -> Self {
-		let mut result = Self::with_states(aut.num_states());
-		for (input, output) in aut.delta.posts().iter().zip(result.delta.posts_mut()) {
-			for entry in input.iter().filter(|e| !e.targets.is_empty()) {
-				output.append(Interval::singleton(entry.symbol), entry.targets.clone());
-			}
+		Self {
+			delta: Delta::from_explicit(&aut.delta, aut.num_states(), Interval::singleton),
+			initial: aut.initial.iter().collect(),
+			final_: aut.final_.iter().collect(),
 		}
-		result.initial = aut.initial.iter().collect();
-		result.final_ = aut.final_.iter().collect();
-		result
 	}
 
 	/// Expands each interval symbol by symbol. Use [`AlphabetPartition`] for algorithms
@@ -1060,15 +1104,13 @@ impl AlphabetPartition {
 	/// Replaces elementary numbers by intervals and merges touching equal-target labels.
 	#[must_use]
 	pub fn from_nfa(&self, aut: &Nfa) -> NfaIntv {
-		let mut result = NfaIntv::with_states(aut.num_states());
-		for (input, output) in aut.delta.posts().iter().zip(result.delta.posts_mut()) {
-			for entry in input.iter().filter(|e| !e.targets.is_empty()) {
-				output.append(self.interval(entry.symbol), entry.targets.clone());
-			}
+		NfaIntv {
+			delta: Delta::from_explicit(&aut.delta, aut.num_states(), |number| {
+				self.interval(number)
+			}),
+			initial: aut.initial.iter().collect(),
+			final_: aut.final_.iter().collect(),
 		}
-		result.initial = aut.initial.iter().collect();
-		result.final_ = aut.final_.iter().collect();
-		result
 	}
 
 	/// The sorted unique elementary numbers covering `intervals`.

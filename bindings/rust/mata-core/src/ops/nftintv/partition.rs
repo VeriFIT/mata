@@ -3,7 +3,7 @@
 use crate::nfaintv::{Delta, Interval, NfaIntv};
 use crate::nft::DEFAULT_LEVEL;
 use crate::nftintv::NftIntv;
-use crate::{DONT_CARE, EPSILON, Level, Nfa, Nft, State, StatePost, Symbol, SymbolPost, Word};
+use crate::{DONT_CARE, EPSILON, Level, Nfa, Nft, State, Symbol, SymbolPost, Word};
 
 /// How labels of jumps are cut into classes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -138,15 +138,10 @@ impl AlphabetPartition {
 	/// Replaces class numbers by their intervals and merges touching equal-target labels.
 	#[must_use]
 	pub fn from_nft(&self, nft: &Nft) -> NftIntv {
-		let mut delta = Delta::with_states(nft.num_states());
-		for (source, post) in nft.aut.delta.posts().iter().enumerate() {
-			let result = delta.mutable_post(source as State);
-			for entry in post.iter() {
-				result.append(self.interval(entry.symbol), entry.targets.clone());
-			}
-		}
 		NftIntv {
-			delta,
+			delta: Delta::from_explicit(&nft.aut.delta, nft.num_states(), |number| {
+				self.interval(number)
+			}),
 			initial: nft.aut.initial.clone(),
 			final_: nft.aut.final_.clone(),
 			levels: if nft.levels.is_empty() {
@@ -288,13 +283,4 @@ fn cut_jumps(starts: &mut Vec<Symbol>, aut: &NftIntv) {
 			starts.push(last + 1);
 		}
 	}
-}
-
-/// Converts an explicit post back to interval entries without consulting a partition.
-pub(crate) fn post_from_symbols(post: &StatePost) -> crate::nfaintv::IntervalPost {
-	let mut result = crate::nfaintv::IntervalPost::default();
-	for entry in post.iter() {
-		result.append(Interval::singleton(entry.symbol), entry.targets.clone());
-	}
-	result
 }
