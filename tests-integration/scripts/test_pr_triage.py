@@ -169,6 +169,7 @@ class PrTriageTest(unittest.TestCase):
         status, stdout, stderr = self.run_triage(
             checks=[
                 check_page(
+                    check_run("failed", "FAILURE"),
                     check_run("timeout", "TIMED_OUT"),
                     check_run("waiting", status="PENDING"),
                     check_run("gate", "ACTION_REQUIRED"),
@@ -188,7 +189,8 @@ class PrTriageTest(unittest.TestCase):
         )
         self.assertEqual((status, stderr), (0, ""))
         self.assertIn(
-            f"Failures (2)\n    - timeout [TIMED_OUT] — {URL}/checks?check_run_id=timeout",
+            f"Failures (3)\n    - failed [FAILURE] — {URL}/checks?check_run_id=failed\n"
+            f"    - timeout [TIMED_OUT] — {URL}/checks?check_run_id=timeout",
             stdout,
         )
         self.assertIn(f"    - legacy [ERROR] — {URL}/checks", stdout)
