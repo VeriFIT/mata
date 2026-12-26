@@ -231,19 +231,20 @@ var NAVTREEINDEX =
 "classmata_1_1posts_1_1DeltaBase.html#adf341110cb6c803aff8721c8ad58926d",
 "classmata_1_1posts_1_1Post.html#a514affe27cc623fc5dccf1bf4648eb2a",
 "classmata_1_1posts_1_1PostMoves_1_1const__iterator.html#a14293f4615d4e38e02b25dd9e4caa878",
-"classmata_1_1ta_1_1RankedAlphabet.html#a06feb6f525bdd24a13c894a70732dbd1",
-"classmata_1_1utils_1_1OrdVector.html#a61772c77ad2abfbb296912e7281e154c",
-"classmata_1_1utils_1_1SmallOrdVector.html#af38ce1af42d538f410180c265518d4f0",
-"classmata_1_1utils_1_1detail_1_1BitSpan.html",
-"functions_func_h.html",
-"namespacemata_1_1internal.html#a187df78939238dd689de0f9daae2e62b",
-"namespacemata_1_1nfaintv_1_1algorithms.html#a383f18482d644de15c4bd830fac1efdc",
-"namespacemata_1_1nftintv.html#a5e953c57b36e903ec39d9dcbb5f22f55",
-"namespacemembers_func_c.html",
-"structmata_1_1ClosedSet.html#a774856271d28496c800ac1b5b46fa62e",
-"structmata_1_1applications_1_1strings_1_1seg__nfaintv_1_1NoodleSegment.html#a1ed2d4c8076790bce1101e219ed637f5",
-"structmata_1_1nft_1_1internal_1_1PostStop.html",
-"structmata_1_1ta_1_1Transition.html#ae28047aabe74c19e55fb6b7f40d2686e"
+"classmata_1_1ta_1_1Delta.html#a9e4fc18575443834184d9a36bc8b86f7",
+"classmata_1_1utils_1_1OrdVector.html#a4e4627c3c581025a21ea2e400ad582d1",
+"classmata_1_1utils_1_1SmallOrdVector.html#addc13a9b02b0d4849fb0f64158d64a41",
+"classmata_1_1utils_1_1TwoDimensionalMap.html#ae74153a834c1e15e86c4e10259ffb63aaf53df0293e169f562bc1d9a20e1d2589",
+"functions_b.html",
+"namespacemata_1_1applications_1_1strings_1_1seg__nfaintv.html#a07c4057943732cd8ff07005013d03fcc",
+"namespacemata_1_1nfaintv.html#adbb5ffbc5045dad53d2ff66aabdaafce",
+"namespacemata_1_1nftintv.html#a2a243ece8369e2ebca0d4af7120099d7",
+"namespacemata_1_1utils_1_1detail.html",
+"structmata_1_1ClosedSet.html#a4651c9ce89b7f0868d3398e5256ee1b2",
+"structmata_1_1applications_1_1strings_1_1seg__nfa_1_1TransducerNoodleElement.html",
+"structmata_1_1nft_1_1internal_1_1PostQuery.html#a7774bd555c48a436c00bf1b9501c60c2",
+"structmata_1_1ta_1_1TransducerTransition.html#abbceb00ac2a490ce9d592fe2520b16bb",
+"utils_8hh.html#afb5f5bfe5523c3a7e8a908a0a5a12139"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

@@ -164,6 +164,7 @@ var hierarchy =
     [ "Run", "structmata_1_1Run.html", null ],
     [ "BitRowRelation", "classmata_1_1simulation_1_1BitRowRelation.html", null ],
     [ "ClassSimulationRows", "classmata_1_1simulation_1_1ClassSimulationRows.html", null ],
+    [ "PairRelation", "classmata_1_1simulation_1_1PairRelation.html", null ],
     [ "SubsetMap", "classmata_1_1SubsetMap.html", null ],
     [ "SubsetMap::KeyOf", "structmata_1_1SubsetMap_1_1KeyOf.html", null ],
     [ "Delta", "classmata_1_1ta_1_1Delta.html", null ],

@@ -100,11 +100,15 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A relation on states as rows of bits: bit q of row p is whether q simulates p.  <a href="classmata_1_1simulation_1_1BitRowRelation.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ClassSimulationRows" id="r_ClassSimulationRows"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1simulation_1_1ClassSimulationRows.html">ClassSimulationRows</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The simulation among the classes of a quotient as rows of bits, to drop the simulated targets of wide posts a word at a time.  <a href="classmata_1_1simulation_1_1ClassSimulationRows.html#details">More...</a><br /></td></tr>
+<tr class="memitem:PairRelation" id="r_PairRelation"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1simulation_1_1PairRelation.html">PairRelation</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The part of a simulation that a quotient reads: the classes of mutually simulating states, and the simulation between targets of the same symbol post.  <a href="classmata_1_1simulation_1_1PairRelation.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a4eaecc7c325796e51841589ab378e66e" id="r_a4eaecc7c325796e51841589ab378e66e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a4eaecc7c325796e51841589ab378e66e">computes_bit_row_simulation</a> (const <a class="el" href="namespacemata.html#a3a9fe3faca78c5595e268f9d636001ad">Automaton</a> &amp;aut)</td></tr>
 <tr class="memitem:a10a2c677ae3102b098e806a09de31ef6" id="r_a10a2c677ae3102b098e806a09de31ef6"><td class="memItemLeft"><a class="el" href="classmata_1_1simulation_1_1BitRowRelation.html">BitRowRelation</a>&#160;</td><td class="memItemRight"><a class="el" href="#a10a2c677ae3102b098e806a09de31ef6">bit_row_fw_direct_simulation</a> (const <a class="el" href="namespacemata.html#a3a9fe3faca78c5595e268f9d636001ad">Automaton</a> &amp;aut, std::span&lt; const <a class="el" href="namespacemata.html#a7bc29ef86c92eec2d3d6cc26dd6b19f5">Level</a> &gt; levels={})</td></tr>
+<tr class="memitem:a5660f927fb888b8f01fa4a17af6bb25c" id="r_a5660f927fb888b8f01fa4a17af6bb25c"><td class="memItemLeft">std::optional&lt; <a class="el" href="classmata_1_1simulation_1_1PairRelation.html">PairRelation</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5660f927fb888b8f01fa4a17af6bb25c">pair_fw_direct_simulation</a> (const <a class="el" href="namespacemata.html#a3a9fe3faca78c5595e268f9d636001ad">Automaton</a> &amp;aut, std::span&lt; const <a class="el" href="namespacemata.html#a7bc29ef86c92eec2d3d6cc26dd6b19f5">Level</a> &gt; levels={})</td></tr>
+<tr class="memdesc:a5660f927fb888b8f01fa4a17af6bb25c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The forward direct simulation of <code class="param">aut</code> on the pairs that a quotient reads.  <br /></td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a10a2c677ae3102b098e806a09de31ef6" name="a10a2c677ae3102b098e806a09de31ef6"></a>
@@ -142,6 +146,37 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5660f927fb888b8f01fa4a17af6bb25c" name="a5660f927fb888b8f01fa4a17af6bb25c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5660f927fb888b8f01fa4a17af6bb25c">&#9670;&#160;</a></span>pair_fw_direct_simulation()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="classmata_1_1simulation_1_1PairRelation.html">PairRelation</a> &gt; pair_fw_direct_simulation </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="namespacemata.html#a3a9fe3faca78c5595e268f9d636001ad">Automaton</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>aut</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; const <a class="el" href="namespacemata.html#a7bc29ef86c92eec2d3d6cc26dd6b19f5">Level</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>levels</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The forward direct simulation of <code class="param">aut</code> on the pairs that a quotient reads. </p>
+<p>Every state gets a fingerprint such that a state has a subset of the bits of every state that simulates it. That rules out most pairs. The simulation is then the greatest fixpoint on the remaining pairs and those they depend on, which are few unless many states are similar. The simulation engine takes seconds to split large transducers without any simulating states into single states.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">levels</td><td>Levels of the states, which are simulated only by states on the same level; empty for an NFA. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><code>std::nullopt</code> if there are too many pairs, in which case the simulation engine is expected to be faster. </dd></dl>
 
 </div>
 </div>

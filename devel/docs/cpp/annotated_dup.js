@@ -186,7 +186,8 @@ var annotated_dup =
       ] ],
       [ "simulation", "namespacemata_1_1simulation.html", [
         [ "BitRowRelation", "classmata_1_1simulation_1_1BitRowRelation.html", "classmata_1_1simulation_1_1BitRowRelation" ],
-        [ "ClassSimulationRows", "classmata_1_1simulation_1_1ClassSimulationRows.html", "classmata_1_1simulation_1_1ClassSimulationRows" ]
+        [ "ClassSimulationRows", "classmata_1_1simulation_1_1ClassSimulationRows.html", "classmata_1_1simulation_1_1ClassSimulationRows" ],
+        [ "PairRelation", "classmata_1_1simulation_1_1PairRelation.html", "classmata_1_1simulation_1_1PairRelation" ]
       ] ],
       [ "Alphabet", "classmata_1_1Alphabet.html", "classmata_1_1Alphabet" ],
       [ "IntAlphabet", "classmata_1_1IntAlphabet.html", "classmata_1_1IntAlphabet" ],
