@@ -367,6 +367,47 @@ TEST_CASE("mata::nft::reduce() is the quotient by the simulation of large transd
 		nft.final.insert(0);
 	}
 
+	SECTION("similar states, whose many common targets are too many to compare for every pair") {
+		are_pairs_expected = false;
+		constexpr State num_of_similar{200};
+		constexpr State simulating{3 * num_of_similar};
+		constexpr State final_state{simulating + 1};
+		nft = Nft::with_levels(1);
+		for (State state{0}; state <= final_state; ++state) { nft.add_state_with_level(0); }
+		nft.initial.insert(0);
+		nft.final.insert(final_state);
+		for (State source{0}; source < num_of_similar; ++source) {
+			const State common{num_of_similar + source};
+			const State distinct{2 * num_of_similar + source};
+			for (State i{0}; i < num_of_similar; ++i) { nft.delta.add(source, 'a', num_of_similar + i); }
+			nft.delta.add(source, 'a', distinct);
+			// The distinct targets simulate each other, although their successors differ.
+			nft.delta.add(distinct, 'b', common);
+			nft.delta.add(distinct, 'b', simulating);
+			const Symbol symbol{'c' + static_cast<Symbol>(source)};
+			nft.delta.add(common, symbol, final_state);
+			nft.delta.add(simulating, symbol, final_state);
+		}
+	}
+
+	SECTION("states, which have to be compared with states with many more symbols") {
+		are_pairs_expected = false;
+		constexpr State num_of_simulated{200};
+		constexpr State source{num_of_simulated + 4};
+		constexpr State final_state{source + 1};
+		nft = Nft::with_levels(1);
+		for (State state{0}; state <= final_state; ++state) { nft.add_state_with_level(0); }
+		nft.initial.insert(source);
+		nft.final.insert(final_state);
+		for (State state{0}; state < source; ++state) {
+			nft.delta.add(source, 0, state);
+			if (state >= num_of_simulated) {
+				for (Symbol symbol{1}; symbol < 1'500; ++symbol) { nft.delta.add(state, symbol, final_state); }
+			}
+			nft.delta.add(state, 1'500, final_state);
+		}
+	}
+
 	const std::span<const Level> levels{nft.levels.data(), nft.levels.size()};
 	CHECK(mata::simulation::pair_fw_direct_simulation(nft, levels).has_value() == are_pairs_expected);
 

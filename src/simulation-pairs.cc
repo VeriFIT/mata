@@ -24,8 +24,8 @@ namespace {
 
 constexpr size_t NUM_OF_WORDS{8};
 constexpr uint32_t NONE{std::numeric_limits<uint32_t>::max()};
-/// The work is counted in tested pairs of states, per state and transition. The costliest measured transducers on which
-///  the pairs are faster than the simulation engine need 97 tests, most need fewer than 20.
+/// The work is counted in tested pairs of states, targets and symbols, per state and transition. The costliest measured
+///  transducers on which the pairs are faster than the simulation engine need 108 tests, most need fewer than 20.
 constexpr size_t MAX_WORK_PER_ELEMENT{128};
 /// The limit of the pairs of states with equal fingerprints, per state and transition. The engine is faster on the
 ///  measured transducers with at least 16 of them; those on which it is slower have at most 6.
@@ -297,7 +297,9 @@ class PairSimulation {
 		const auto simulating_end{aut_.delta[q].end()};
 		for (const auto& simulated : aut_.delta[p]) {
 			--work_left_;
-			while (simulating != simulating_end && simulating->symbol < simulated.symbol) { ++simulating; }
+			for (; simulating != simulating_end && simulating->symbol < simulated.symbol; ++simulating) {
+				--work_left_;
+			}
 			if (simulating == simulating_end || simulating->symbol != simulated.symbol) { return refute(index); }
 			for (const State target : simulated.targets) {
 				if (--work_left_ < 0) { return; } // The caller gives up.
