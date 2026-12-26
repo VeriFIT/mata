@@ -132,6 +132,55 @@ clean-old DAYS='30' APPLY='':
 	done
 	[[ -n "$apply" ]] || echo "Nothing was removed. Remove all of the above with 'just clean-old $days --apply'."
 
+# List the workspaces in '.workspaces' with their unmerged commits and pull requests, to see which can be removed.
+# 'removable': all commits are in 'devel@origin' or in a merged pull request, there are no uncommitted changes, no
+# process runs in the workspace, and nothing changed there for a day. Nothing is removed.
+workspaces:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+	merged="$(gh pr list --state merged --limit 500 --json number,headRefOid,headRefName \
+		--jq '.[] | "\(.headRefOid) \(.number) \(.headRefName)"')" ||
+		{ echo "warning: cannot list the merged pull requests" >&2; merged=''; }
+	used="$(readlink /proc/[0-9]*/cwd 2>/dev/null || true)"
+	for path in "$main"/.workspaces/*/; do
+		path="${path%/}"
+		if [[ -d "$path/.jj" ]]; then
+			# Without '--ignore-working-copy', so that uncommitted changes count as a commit.
+			commits="$(jj -R "$path" log --no-graph --revisions 'devel@origin..@ ~ empty()' --template 'commit_id ++ "\n"' \
+				2>&1)" || { echo "unknown    ${path##*/}: ${commits%%$'\n'*}"; continue; }
+			names="$(jj -R "$path" --ignore-working-copy log --no-graph --revisions 'devel@origin..@' \
+				--template 'local_bookmarks.map(|b| b.name()).join("\n") ++ "\n"')"
+		elif [[ -e "$path/.git" ]]; then
+			commits="$(git -C "$path" rev-list --no-merges origin/devel..HEAD)"
+			[[ -z "$(git -C "$path" status --porcelain)" ]] || commits+=$'\nuncommitted'
+			names="$(git -C "$path" branch --show-current)"
+		else
+			echo "unknown    ${path##*/}: not a workspace"; continue
+		fi
+		# A merged pull request covers its head and all commits before it.
+		pr=''
+		while read -r oid number name; do
+			[[ -n "$oid" ]] || continue
+			if [[ "$commits" == *"$oid"* ]]; then
+				pr=", #$number merged"
+				commits="$(grep --invert-match --line-regexp --fixed-strings \
+					--file=<(git -C "$main" rev-list "$oid") <<< "$commits" || true)"
+			elif [[ -z "$pr" ]] && grep --quiet --line-regexp --fixed-strings -- "$name" <<< "$names"; then
+				pr=", #$number merged with other commits"
+			fi
+		done <<< "$merged"
+		count="$(grep --count . <<< "$commits" || true)"
+		notes="$count unmerged commits$pr"
+		state='removable'
+		[[ "$count" == 0 ]] || state='unmerged '
+		if grep --quiet --extended-regexp "^${path//./\\.}(/|$)" <<< "$used"; then state='in use   '; fi
+		if [[ "$state" == removable && -n "$(find "$path" \( -name .jj -o -name .git \) -prune -o -newermt '1 day ago' \
+			-print -quit)" ]]; then state='recent   '; fi
+		echo "$state  $(du -sh "$path" | cut -f1)  ${path##*/}: $notes"
+	done
+	echo "Remove one with 'just workspace-remove NAME'."
+
 # Run CMD, which keeps SLOTS CPUs busy, once that many compile slots are free. All builds of the user share the slots.
 # CMD gets JOBS and the like set to SLOTS. For tests and other long commands, but not for measurements, which claim
 # their CPUs with 'scripts/cpu_slots.py' of automata-lib-bench. Example:
