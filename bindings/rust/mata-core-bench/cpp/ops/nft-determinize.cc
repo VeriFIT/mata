@@ -90,6 +90,7 @@ uint32_t* mcb_nft_is_universal_witness(const Nft* aut, size_t* len) {
 			const bool rejected = !universal && !aut->is_in_lang(witness.word);
 			// Any rejected word is a valid witness; antichain traversal order need not match.
 			std::vector<uint32_t> out{static_cast<uint32_t>(universal), static_cast<uint32_t>(rejected)};
+			out.insert(out.end(), witness.word.begin(), witness.word.end());
 			*len = out.size();
 			auto* result = new uint32_t[out.size()];
 			std::ranges::copy(out, result);
