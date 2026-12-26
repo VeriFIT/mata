@@ -685,4 +685,13 @@ mod tests {
 			assert_eq!(out, value.to_string());
 		}
 	}
+
+	#[test]
+	fn hexadecimal_formatter_handles_digit_boundaries() {
+		for value in [0, 1, 0xf, 0x10, 0xff, 0x100, 0x10_ffff, u32::MAX] {
+			let mut out = String::from("x");
+			push_hex(&mut out, value);
+			assert_eq!(out, format!("x{value:x}"));
+		}
+	}
 }

@@ -1,11 +1,13 @@
 //! Printing an automaton as Graphviz DOT (libmata's `Nfa::print_to_dot`) and in the `.mata` format
 //! (`Nfa::print_to_mata`), with optional named alphabets and numeric symbols otherwise.
 
+use std::fmt::Write as _;
 use std::sync::PoisonError;
 
 use hashbrown::HashTable;
 
 use super::nft_alphabet::{Alphabet, AlphabetError, AlphabetLevels};
+use super::push_u32;
 use crate::hash::hash_mix;
 use crate::nft::Level;
 use crate::{DONT_CARE, EPSILON, Nfa, Nft, State, Symbol};
@@ -129,24 +131,6 @@ fn reverse_translate_symbol(alphabet: &Alphabet, symbol: Symbol) -> Result<Strin
 	alphabet.reverse_translate_symbol(symbol)
 }
 
-/// Appends `number` in decimal.
-fn push_number(out: &mut String, number: impl Into<u64>) {
-	let mut number = number.into();
-	let mut digits = [0u8; 20];
-	let mut end = digits.len();
-	loop {
-		end -= 1;
-		digits[end] = b'0' + (number % 10) as u8;
-		number /= 10;
-		if number == 0 {
-			break;
-		}
-	}
-	for &digit in &digits[end..] {
-		out.push(char::from(digit));
-	}
-}
-
 /// Appends the DOT label of `symbol`.
 fn push_symbol(
 	out: &mut String,
@@ -170,11 +154,11 @@ fn push_symbol(
 		} else {
 			// Only printable ASCII characters translate.
 			out.push('<');
-			push_number(out, symbol);
+			push_u32(out, symbol);
 			out.push('>');
 		}
 	} else if names.is_numeric() {
-		push_number(out, symbol);
+		push_u32(out, symbol);
 	} else {
 		out.push_str(names.name(symbol, level)?);
 	}
@@ -248,7 +232,7 @@ fn print_dot(
 
 	for state in &aut.final_ {
 		is_state_drawn[state as usize] = true;
-		push_number(&mut out, state);
+		push_u32(&mut out, state);
 		out.push_str(" [shape=doublecircle];\n");
 	}
 
@@ -272,9 +256,9 @@ fn print_dot(
 			let edge_len = moves.partition_point(|&(other, _)| other == target);
 			let (edge, rest) = moves.split_at(edge_len);
 			moves = rest;
-			push_number(&mut out, source);
+			push_u32(&mut out, source);
 			out.push_str(" -> ");
-			push_number(&mut out, target);
+			push_u32(&mut out, target);
 			if max_label_length == 0 {
 				out.push_str(";\n");
 				continue;
@@ -323,7 +307,7 @@ fn print_dot(
 	// Circles for isolated states.
 	for (state, &drawn) in is_state_drawn.iter().enumerate() {
 		if !drawn {
-			push_number(&mut out, state as State);
+			push_u32(&mut out, state as State);
 			out.push_str(" [shape=circle];\n");
 		}
 	}
@@ -333,19 +317,19 @@ fn print_dot(
 	if let Some(levels) = levels {
 		out.push_str("forcelabels=true;\n");
 		for (state, &level) in levels.levels.iter().enumerate() {
-			push_number(&mut out, state as State);
+			push_u32(&mut out, state as State);
 			out.push_str(" [label=\"");
-			push_number(&mut out, state as State);
+			push_u32(&mut out, state as State);
 			out.push(':');
-			push_number(&mut out, level);
+			push_u32(&mut out, level);
 			out.push_str("\"];\n");
 		}
 	}
 	for state in &aut.initial {
 		out.push('i');
-		push_number(&mut out, state);
+		push_u32(&mut out, state);
 		out.push_str(" -> ");
-		push_number(&mut out, state);
+		push_u32(&mut out, state);
 		out.push_str(";\n");
 	}
 	out.push_str("}\n");
@@ -460,7 +444,7 @@ fn push_mata_symbol(
 	} else if nft_symbols && symbol == DONT_CARE {
 		out.push_str(DONT_CARE_NAME);
 	} else if names.is_numeric() {
-		push_number(out, symbol);
+		push_u32(out, symbol);
 	} else {
 		out.push_str(names.mata_name(symbol, level)?);
 	}
@@ -474,7 +458,7 @@ fn print_nfa_mata(aut: &Nfa, mut names: SymbolNames<'_>) -> Result<String, Alpha
 		out.push_str("%Initial");
 		for state in &aut.initial {
 			out.push_str(" q");
-			push_number(&mut out, state);
+			push_u32(&mut out, state);
 		}
 		out.push('\n');
 	}
@@ -482,7 +466,7 @@ fn print_nfa_mata(aut: &Nfa, mut names: SymbolNames<'_>) -> Result<String, Alpha
 		out.push_str("%Final");
 		for state in &aut.final_ {
 			out.push_str(" q");
-			push_number(&mut out, state);
+			push_u32(&mut out, state);
 		}
 		out.push('\n');
 	}
@@ -491,11 +475,11 @@ fn print_nfa_mata(aut: &Nfa, mut names: SymbolNames<'_>) -> Result<String, Alpha
 		for move_ in post.iter().filter(|move_| !move_.targets.is_empty()) {
 			for &target in &move_.targets {
 				out.push('q');
-				push_number(&mut out, source as State);
+				push_u32(&mut out, source as State);
 				out.push(' ');
 				push_mata_symbol(&mut out, move_.symbol, 0, false, &mut names)?;
 				out.push_str(" q");
-				push_number(&mut out, target);
+				push_u32(&mut out, target);
 				out.push('\n');
 			}
 		}
@@ -576,7 +560,7 @@ fn print_nft_mata(aut: &Nft, mut names: SymbolNames<'_>) -> Result<String, Alpha
 		out.push_str("%Initial");
 		for state in &aut.aut.initial {
 			out.push_str(" q");
-			push_number(&mut out, state);
+			push_u32(&mut out, state);
 		}
 		out.push('\n');
 	}
@@ -584,7 +568,7 @@ fn print_nft_mata(aut: &Nft, mut names: SymbolNames<'_>) -> Result<String, Alpha
 		out.push_str("%Final");
 		for state in &aut.aut.final_ {
 			out.push_str(" q");
-			push_number(&mut out, state);
+			push_u32(&mut out, state);
 		}
 		out.push('\n');
 	}
@@ -601,26 +585,24 @@ fn print_nft_mata(aut: &Nft, mut names: SymbolNames<'_>) -> Result<String, Alpha
 		for (state, &level) in aut.levels.levels.iter().enumerate() {
 			if live[state] {
 				out.push_str(" q");
-				push_number(&mut out, state as State);
+				push_u32(&mut out, state as State);
 				out.push(':');
-				push_number(&mut out, level);
+				push_u32(&mut out, level);
 			}
 		}
 		out.push('\n');
 	}
-	out.push_str("%LevelsNum ");
-	push_number(&mut out, aut.levels.num_levels as u64);
-	out.push('\n');
+	writeln!(out, "%LevelsNum {}", aut.levels.num_levels).expect("writing to a String cannot fail");
 	for (source, post) in aut.aut.delta.posts().iter().enumerate() {
 		for move_ in post.iter().filter(|move_| !move_.targets.is_empty()) {
 			let level = aut.levels.levels[source];
 			for &target in &move_.targets {
 				out.push('q');
-				push_number(&mut out, source as State);
+				push_u32(&mut out, source as State);
 				out.push(' ');
 				push_mata_symbol(&mut out, move_.symbol, level, true, &mut names)?;
 				out.push_str(" q");
-				push_number(&mut out, target);
+				push_u32(&mut out, target);
 				out.push('\n');
 			}
 		}

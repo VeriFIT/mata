@@ -47,36 +47,39 @@ pub mod ta;
 pub mod utf8;
 pub mod word;
 
+/// Appends `len` ASCII characters, which `next` gives from the last one. They go straight into the spare capacity,
+/// since copying a few of them from a buffer costs a `memcpy` call.
+#[inline]
+fn push_reversed_ascii(out: &mut String, len: usize, mut next: impl FnMut() -> u8) {
+	// SAFETY: only complete ASCII characters are added.
+	let bytes = unsafe { out.as_mut_vec() };
+	bytes.reserve(len);
+	for byte in bytes.spare_capacity_mut()[..len].iter_mut().rev() {
+		let character = next();
+		debug_assert!(character.is_ascii());
+		byte.write(character);
+	}
+	// SAFETY: the loop above initialized the next `len` bytes, which are reserved.
+	unsafe { bytes.set_len(bytes.len() + len) };
+}
+
 /// Appends `value` in lowercase hexadecimal without the `write!` formatting machinery.
 pub(crate) fn push_hex(out: &mut String, mut value: u32) {
 	const HEX: &[u8; 16] = b"0123456789abcdef";
-	let mut buffer = [0u8; 8];
-	let mut at = buffer.len();
-	loop {
-		at -= 1;
-		buffer[at] = HEX[(value & 0xf) as usize];
+	let len = value.checked_ilog2().map_or(1, |log| log / 4 + 1);
+	push_reversed_ascii(out, len as usize, || {
+		let digit = HEX[(value & 0xf) as usize];
 		value >>= 4;
-		if value == 0 {
-			break;
-		}
-	}
-	// SAFETY: `buffer[at..]` consists only of lowercase ASCII hexadecimal digits.
-	out.push_str(unsafe { std::str::from_utf8_unchecked(&buffer[at..]) });
+		digit
+	});
 }
 
 /// Appends `value` in decimal without the `write!` formatting machinery.
-pub(crate) fn push_u32(out: &mut String, value: u32) {
-	let mut buffer = [0u8; 10];
-	let mut at = buffer.len();
-	let mut value = value;
-	loop {
-		at -= 1;
-		buffer[at] = b'0' + (value % 10) as u8;
+pub(crate) fn push_u32(out: &mut String, mut value: u32) {
+	let len = value.checked_ilog10().map_or(1, |log| log + 1);
+	push_reversed_ascii(out, len as usize, || {
+		let digit = b'0' + (value % 10) as u8;
 		value /= 10;
-		if value == 0 {
-			break;
-		}
-	}
-	// SAFETY: `buffer[at..]` consists only of ASCII digits written by the loop above.
-	out.push_str(unsafe { std::str::from_utf8_unchecked(&buffer[at..]) });
+		digit
+	});
 }
