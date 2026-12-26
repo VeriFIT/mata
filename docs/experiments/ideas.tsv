@@ -52,6 +52,7 @@ nft-compose	reduced predecessor-index allocation	flat (2026-12-11, seven sampled
 nft-compose	replace % num_of_levels by a compare in reads_jump_mode_alike/has_no_jump_shape	within 1%	noise	-	-
 nft-compose	sorted round-end joins	large replace ~17-20% slower (2026-12-11, seven sampled cases, byte-identical)	slower	-	-
 nft-compose	trim shortcut: get_terminating_states() and return when all states terminate	large-case medians base 12.485 s / candidate 12.885 s; samples byte-identical	slower	-	-
+nft-compose	Collect the transitions of compose() in flat arrays, trim them there and build the Delta once, as compose_chain() does	against the same composition that trims a Delta by one backward search: geomeans of 0.82-1.13 by family for trimmed results that take over 10 ms, 0.97-1.42 for those under 1 ms, up to 2.3 on a file with 4096 symbols. 0.77 of the total time on six compositions recorded from z3-noodler, and a third less peak memory on three of them, but z3-noodler on 77 transducer-plus files: 1.014 of the total time (same binary 0.996), same search	most compositions are small and keep most of their transitions, which are then written twice; the solver does not get faster	compositions switch to flat arrays only once they are large, or memory is the limit	-
 nft-concat	reuse the owned RHS in concat	0.109 s vs 0.0638 s (24,449 assertions pass)	slower	-	-
 nft-full	Creation-time dead-pair pruning	median 0.4 %	not worth pursuing	-	-
 nft-full	Fuse trim into the first quotient	only 7.2 % of composed states are useful	rejected	-	-
