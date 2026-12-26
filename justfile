@@ -142,7 +142,12 @@ workspaces:
 	merged="$(gh pr list --state merged --limit 500 --json number,headRefOid,headRefName \
 		--jq '.[] | "\(.headRefOid) \(.number) \(.headRefName)"')" ||
 		{ echo "warning: cannot list the merged pull requests" >&2; merged=''; }
-	used="$(readlink /proc/[0-9]*/cwd 2>/dev/null || true)"
+	# The working directories of processes, at least the one of this shell. macOS has no '/proc'.
+	if [[ -d /proc/self ]]; then
+		used="$(readlink /proc/[0-9]*/cwd 2>/dev/null || true)"
+	else
+		used="$(lsof -w -d cwd -F n 2>/dev/null | sed -n 's/^n//p' || true)"
+	fi
 	for path in "$main"/.workspaces/*/; do
 		path="${path%/}"
 		if [[ -d "$path/.jj" ]]; then
@@ -178,6 +183,7 @@ workspaces:
 		if [[ $'\n'"$used"$'\n' == *$'\n'"$path"[/$'\n']* ]]; then state='in use   '; fi
 		if [[ "$state" == removable && -n "$(find "$path" \( -name .jj -o -name .git \) -prune -o -newermt '1 day ago' \
 			-print -quit)" ]]; then state='recent   '; fi
+		if [[ "$state" == removable && -z "$used" ]]; then state='unknown  ' notes+=', cannot list the processes'; fi
 		echo "$state  $(du -sh "$path" | cut -f1)  ${path##*/}: $notes"
 	done
 	echo "Remove one with 'just workspace-remove NAME'."
