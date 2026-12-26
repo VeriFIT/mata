@@ -40,7 +40,7 @@ For information on contributing to the Python bindings, refer to [`bindings/pyth
 In case you run into some unexpected behaviour, error or anything suspicious, either contact us directly through mail or
 [create a new issue](https://github.com/VeriFIT/mata/issues/new/choose).
 When creating a new issue, please, try to include everything necessary for us to know (such as the version, operating
-system, etc.) so we can sucessfully replicate the issue.
+system, etc.) so we can successfully replicate the issue.
 
 - Check the [wiki](https://github.com/VeriFIT/mata/wiki) for detailed documentation.
 - Look at existing issues and discussions for similar problems or questions.
