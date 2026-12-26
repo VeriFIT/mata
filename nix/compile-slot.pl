@@ -1,5 +1,6 @@
 # Runs a compiler once one of the compile slots shared by all builds of the user is free, on CPUs that no measurement
-# has claimed with 'scripts/cpu_slots.py' of automata-lib-bench.
+# has claimed with 'scripts/cpu_slots.py' of automata-lib-bench. With '--slots=N' as the first argument, runs any other
+# command that keeps N CPUs busy once N slots are free.
 use strict;
 use warnings;
 use Fcntl qw(:flock);
@@ -8,12 +9,27 @@ use POSIX ();
 # The compiler inherits the lock, which is so released when it exits, however it does.
 $^F = 1023;
 
-sub run { exec { $ARGV[0] } @ARGV or die "compile-slot: $ARGV[0]: $!\n" }
+my $wanted = @ARGV && $ARGV[0] =~ /^--slots=(.*)$/s ? $1 : undef;
+if (defined $wanted) {
+	shift @ARGV;
+	$wanted =~ /^[1-9][0-9]*$/ && @ARGV or die "usage: compile-slot --slots=N COMMAND...\n";
+}
+
+sub run {
+	if (defined $wanted) {
+		$ENV{$_} = $wanted for qw(JOBS CMAKE_BUILD_PARALLEL_LEVEL CTEST_PARALLEL_LEVEL CARGO_BUILD_JOBS);
+		# The compilers the command starts run in its slots; waiting for others could block forever.
+		$ENV{COMPILE_SLOTS} = 0;
+	}
+	exec { $ARGV[0] } @ARGV or die "compile-slot: $ARGV[0]: $!\n";
+}
 sub fail { die "compile-slot: $_[0] (COMPILE_SLOTS=0 builds without the limit)\n" }
 
 my $slots = $ENV{COMPILE_SLOTS} // 0;
 $slots =~ /^(0|[1-9][0-9]*)$/ or fail("invalid COMPILE_SLOTS '$slots'");
 run() if $slots == 0;
+$wanted //= 1;
+$wanted <= $slots or fail("$wanted slots wanted, but there are only $slots");
 
 # Not in XDG_RUNTIME_DIR, which not every shell of the user has, nor in the home directory, which machines may share.
 my $dir = $ENV{COMPILE_SLOTS_DIR} // "/tmp/compile-slots-$<";
@@ -52,27 +68,38 @@ sub pin {
 	syscall($number, 0, length $mask, $mask);
 }
 
-# Only the first in the queue looks for a free slot; the others sleep.
+# Only the first in the queue looks for free slots; the others sleep.
 open(my $queue, '>', "$dir/queue") or fail("$dir/queue: $!");
-flock($queue, LOCK_EX) or fail("$dir/queue: $!");
+sub enqueue { flock($queue, LOCK_EX) or fail("$dir/queue: $!") }
+sub let_others_pass { flock($queue, LOCK_UN); select(undef, undef, undef, $_[0]); enqueue() }
+enqueue();
+my %held;
+my $since = time;
 while (1) {
 	my @free = unclaimed();
-	if (@allowed && !@free) {
-		# Let others pass meanwhile: the claim may itself wait for a build inside of it.
-		flock($queue, LOCK_UN);
-		select(undef, undef, undef, 0.5);
-		flock($queue, LOCK_EX) or fail("$dir/queue: $!");
-		next;
-	}
 	my $restricted = @free < @allowed;
 	my $usable = $restricted && @free < $slots ? @free : $slots;
-	for my $i (0 .. $usable - 1) {
+	if ($usable < $wanted) {
+		# The claim may itself wait for a build inside of it.
+		%held = ();
+		let_others_pass(0.5);
+		$since = time;
+		next;
+	}
+	for my $i (grep { !$held{$_} } 0 .. $usable - 1) {
 		open(my $slot, '>', "$dir/$i") or fail("$dir/$i: $!");
-		if (flock($slot, LOCK_EX | LOCK_NB)) {
-			close($queue);
-			pin(@free) if $restricted;
-			run();
-		}
+		flock($slot, LOCK_EX | LOCK_NB) or next;
+		$held{$i} = $slot;
+		next if keys %held < $wanted;
+		close($queue);
+		pin(@free) if $restricted;
+		run();
+	}
+	if ($wanted > 1 && time - $since > 20) {
+		# Long commands hold the slots. Do not keep the compilers in the queue waiting for them, too.
+		%held = ();
+		let_others_pass(20);
+		$since = time;
 	}
 	select(undef, undef, undef, 0.02);
 }
