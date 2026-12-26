@@ -206,6 +206,10 @@ for (auto it{ xyz.begin() }; it < xyz_end ; ++it) // Note: Using prefix is more 
 
 The information in this section concerns only maintainers of the project.
 
+Use `python3 misc/pr-triage.py 123 124` with an authenticated `gh` to list review threads, review-body findings, reviewed
+commits, and CI outcomes without changing the pull requests. Add `--repo OWNER/REPO` to query another repository or to
+override `gh`'s current repository. Finding links open the original reviews; the command does not print their bodies.
+
 ### Versioning during PR merge {#versioning-during-pr-merge}
 
 By default (or when using a tag `#minor`), each merge automatically increases the `minor` version of the library
