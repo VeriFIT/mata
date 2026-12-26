@@ -151,6 +151,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           # Both legs build the binding below; the tests import the in-place build.
           install-binding: "false"
+      - name: Test the PR triage script
+        run: python3 -m unittest discover --start-directory tests-integration/scripts --pattern test_pr_triage.py
       - name: Write the released version to VERSION file
         shell: bash
         run: |
