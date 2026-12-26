@@ -96,18 +96,21 @@ Over eight seeds, the base takes 104-336 s there and forward pruning 99-262 s.
 ## Reproducing
 
 At the base revision, inside `nix develop`. `EXP` is the absolute path of this directory, and `OUT` an existing empty
-directory. This builds the libraries and the harnesses and runs the fuzzer:
+directory. This builds the libraries and the harnesses and runs the fuzzer. The harnesses have to link mimalloc: with
+the allocator of glibc, the base takes about twice the time in the table.
 
 ```sh
 (
 set -e
-cmake -S . -B build/exp26 -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build/exp26 -G Ninja -DCMAKE_BUILD_TYPE=Release
 library() {
     cmake --build build/exp26 --target libmata --parallel 8
     cp build/exp26/src/libmata.a "$OUT/libmata-$1.a"
 }
-harness() { g++ -std=c++23 -O3 -DNDEBUG -Iinclude -Ibuild/exp26/include -I3rdparty/simlib/include "$@"; }
+harness() { g++ -std=c++23 -O3 -DNDEBUG -Iinclude -Ibuild/exp26/include -I3rdparty/simlib/include "$@" "$mimalloc"; }
 library base
+mimalloc=$(grep --only-matching '/[^ ]*/libmimalloc[^ ]*\.a' build/exp26/build.ninja | head --lines=1)
+test -f "$mimalloc"
 harness -DMODE=Auto "$EXP/tools/compose.cc" "$OUT/libmata-base.a" -o "$OUT/compose-base"
 git apply "$EXP/capture.patch"
 library capture
