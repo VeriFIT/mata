@@ -1733,6 +1733,35 @@ constexpr size_t BIT_ROW_SIMULATION_DENSE_WORDS{size_t{1} << 15};
 /// See BIT_ROW_SIMULATION_DENSE_WORDS.
 constexpr size_t BIT_ROW_SIMULATION_DENSE_ROWS_PER_TARGET{4};
 
+/// The states in an order in which most states follow the targets of their transitions: the reverse finishing order of
+///  a depth-first search over @p predecessors that starts from @p roots, which contain every state.
+std::vector<State>
+	order_targets_first(const std::vector<std::vector<State>>& predecessors, const std::vector<State>& roots) {
+	std::vector<State> order(roots.size());
+	auto first{order.end()};
+	std::vector<bool> is_visited(roots.size(), false);
+	std::vector<std::pair<State, size_t>> stack; // A state and the index of its next predecessor.
+	for (const State root : roots) {
+		if (is_visited[root]) { continue; }
+		is_visited[root] = true;
+		stack.emplace_back(root, 0);
+		while (!stack.empty()) {
+			auto& [state, next]{stack.back()};
+			if (next == predecessors[state].size()) {
+				*--first = state;
+				stack.pop_back();
+				continue;
+			}
+			const State predecessor{predecessors[state][next++]};
+			if (!is_visited[predecessor]) {
+				is_visited[predecessor] = true;
+				stack.emplace_back(predecessor, 0);
+			}
+		}
+	}
+	return order;
+}
+
 } // namespace
 
 /**
@@ -1768,13 +1797,11 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 	std::vector<std::vector<State>> predecessors(num_of_states);
 	// The index of the symbol of each non-empty symbol post of each state.
 	std::vector<std::vector<size_t>> symbol_indices(num_of_states);
-	std::vector<std::uint64_t> final_states(num_of_words, 0);
 	// The row index_of(a) holds the states with a transition over a.
 	std::vector<std::uint64_t> with_symbol(symbols.size() * num_of_words, 0);
 	// The row index_of(a) holds the states with a transition over a to them.
 	std::vector<std::uint64_t> a_targets(symbols.size() * num_of_words, 0);
 	for (State q{0}; q < num_of_states; ++q) {
-		if (aut.final[q]) { set_bit(final_states, q); }
 		symbol_indices[q].reserve(aut.delta[q].size());
 		for (const SymbolPost& symbol_post : aut.delta[q]) {
 			if (symbol_post.empty()) { continue; }
@@ -1787,9 +1814,29 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 			}
 		}
 	}
-	// The row p holds the states q that simulate p. It starts with the states that are final if p is and have a
-	//  transition over every symbol p has one over: the first refinement would remove the others anyway, at the cost
-	//  of matching every target against all states.
+	// The states by the length of their shortest accepted word. The states without an accepted word come last.
+	constexpr State no_length{std::numeric_limits<State>::max()};
+	std::vector<State> shortest_lengths(num_of_states, no_length);
+	std::vector<State> by_length;
+	by_length.reserve(num_of_states);
+	for (const State q : aut.final) {
+		shortest_lengths[q] = 0;
+		by_length.push_back(q);
+	}
+	for (size_t next{0}; next < by_length.size(); ++next) {
+		const State target{by_length[next]};
+		for (const State source : predecessors[target]) {
+			if (shortest_lengths[source] != no_length) { continue; }
+			shortest_lengths[source] = shortest_lengths[target] + 1;
+			by_length.push_back(source);
+		}
+	}
+	for (State q{0}; q < num_of_states; ++q) {
+		if (shortest_lengths[q] == no_length) { by_length.push_back(q); }
+	}
+	// The row p holds the states q that simulate p. It starts with the states that have a transition over every symbol
+	//  p has one over and whose shortest accepted word is not longer than that of p, so they are final if p is. The
+	//  refinement would remove the others anyway, at the cost of matching every target against all states.
 	std::vector<std::uint64_t> simulators(num_of_states * num_of_words, 0);
 	// A zero version marks a reflexive-only row: it never changes again.
 	std::vector<std::uint32_t> simulators_version(num_of_states, 1);
@@ -1812,15 +1859,15 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 		level_states.resize(indices.size() * num_of_words, 0);
 		for (State q{0}; q < num_of_states; ++q) { set_bit(row_of(level_states, level_rows[q]), q); }
 	}
-	const std::uint64_t tail_mask{~std::uint64_t{0} >> ((64 - num_of_states % 64) % 64)};
-	for (State p{0}; p < num_of_states; ++p) {
-		const auto row{row_of(simulators, p)};
-		if (aut.final[p]) {
-			std::ranges::copy(final_states, row.begin());
-		} else {
-			std::ranges::fill(row, ~std::uint64_t{0});
-			row.back() = tail_mask;
+	std::vector<std::uint64_t> not_longer(num_of_words, 0);
+	auto next_longer{by_length.cbegin()};
+	for (const State p : by_length) {
+		for (; next_longer != by_length.cend() && shortest_lengths[*next_longer] <= shortest_lengths[p];
+			 ++next_longer) {
+			set_bit(not_longer, *next_longer);
 		}
+		const auto row{row_of(simulators, p)};
+		std::ranges::copy(not_longer, row.begin());
 		if (!level_rows.empty()) {
 			const auto same_level{row_of(std::as_const(level_states), level_rows[p])};
 			for (size_t word{0}; word < num_of_words; ++word) { row[word] &= same_level[word]; }
@@ -1870,20 +1917,21 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 		}
 
 		// Only the row of a state whose successor lost a simulator can lose a simulator, so only those are rechecked.
-		std::vector<State> to_check(num_of_states);
-		// 'std::ranges::iota' would read better, but it is unavailable in older libc++ releases, while CMake still
-		// supports Clang 18.
-		// NOLINTNEXTLINE(modernize-use-ranges)
-		std::iota(to_check.begin(), to_check.end(), State{0});
+		//  Rows of targets settle before the rows that depend on them, which are then rechecked less often. The queue
+		//  is a ring: it never holds a state twice.
+		std::vector<State> to_check{order_targets_first(predecessors, by_length)};
+		size_t first_to_check{0};
+		size_t num_to_check{num_of_states};
 		std::vector<bool> is_to_check(num_of_states, true);
 		std::vector<std::uint64_t> row(num_of_words);
 		// The row of an a-target t holds the a-predecessors of the simulators of t, computed when the simulators of t
 		//  had the version in matching_version: states sharing an a-successor reuse it until t loses a simulator.
 		std::vector<std::uint64_t> matching_rows(num_of_rows * num_of_words);
 		std::vector<std::uint32_t> matching_version(num_of_rows, 0);
-		while (!to_check.empty()) {
-			const State p{to_check.back()};
-			to_check.pop_back();
+		while (num_to_check != 0) {
+			const State p{to_check[first_to_check]};
+			first_to_check = first_to_check + 1 == num_of_states ? 0 : first_to_check + 1;
+			--num_to_check;
 			is_to_check[p] = false;
 			if (simulators_version[p] == 0) { continue; }
 			const auto p_row{row_of(simulators, p)};
@@ -1931,7 +1979,8 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 				for (const State predecessor : predecessors[p]) {
 					if (simulators_version[predecessor] != 0 && !is_to_check[predecessor]) {
 						is_to_check[predecessor] = true;
-						to_check.push_back(predecessor);
+						const size_t end{first_to_check + num_to_check++};
+						to_check[end < num_of_states ? end : end - num_of_states] = predecessor;
 					}
 				}
 			}
