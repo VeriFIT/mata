@@ -300,13 +300,13 @@ class PairSimulation {
 			while (simulating != simulating_end && simulating->symbol < simulated.symbol) { ++simulating; }
 			if (simulating == simulating_end || simulating->symbol != simulated.symbol) { return refute(index); }
 			for (const State target : simulated.targets) {
+				if (--work_left_ < 0) { return; } // The caller gives up.
 				if (simulating->targets.contains(target)) { continue; }
 				const size_t num_of_choices{choices_.size()};
 				for_each_candidate(target, simulating->targets, [&](const State candidate) {
 					choices_.emplace_back(target, candidate);
 				});
 				if (choices_.size() == num_of_choices) { return refute(index); }
-				if (work_left_ < 0) { return; } // The caller gives up.
 				choices_ends_.push_back(choices_.size());
 			}
 		}
