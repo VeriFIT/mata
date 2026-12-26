@@ -4,10 +4,10 @@ on:
   #  the full set, which has all the required checks.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-# A new push to a pull request supersedes the run of the previous one. Rerunning an old run waits instead: it would
-#  cancel the full run of a pull request that is no longer a draft, and still run only the jobs for drafts.
+# GitHub replaces a pending run in the same group even when cancel-in-progress is false.
+# Group reruns by run ID so an old draft rerun cannot displace a pending full run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.run_attempt > 1 && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.run_attempt == 1 }}
 jobs:
   warnings-base:

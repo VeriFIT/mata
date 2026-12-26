@@ -6,10 +6,10 @@ on:
     # Also run on pushes to the branches PRs are based on, so Codecov has an up-to-date report for the actual
     #  latest commit on the base branch to compare PRs against (see #323).
     branches: [master, devel]
-# A new push to a pull request supersedes the run of the previous one, but rerunning an old run does not (see
-#  code-quality.yml). Runs on branches are never cancelled.
+# Isolate reruns from new runs (see code-quality.yml). Keep branch pushes keyed by commit.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: >-
+    ${{ github.workflow }}-${{ github.run_attempt > 1 && github.run_id || github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.run_attempt == 1 }}
 jobs:
   code-coverage:
