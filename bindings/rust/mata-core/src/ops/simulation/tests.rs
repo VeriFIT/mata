@@ -1,8 +1,9 @@
 use super::{
 	SimulationRelation, bit_row_fw_direct_simulation, fw_direct_simulation,
-	identical_successor_classes, reduce, reduce_simulation,
+	identical_successor_classes, quotient_by, reduce, reduce_simulation,
 };
 use crate::delta::Transition;
+use crate::ops::reduce::symmetric_quotient_projection;
 use crate::{Nfa, State};
 
 fn nfa(
@@ -154,4 +155,49 @@ fn mutually_similar_states_are_merged() {
 	assert_eq!(reduced.num_states(), 2);
 	assert_eq!(reduced.final_.as_slice(), [1]);
 	assert_eq!(transitions(&reduced), [(0, 0, 1), (0, 1, 0), (1, 0, 1)]);
+}
+
+#[test]
+fn bisimilar_copies_give_the_quotient_by_the_simulation() {
+	// Large enough for the bisimulation before the simulation; copied cycles do not have identical successors.
+	const PART_SIZE: State = 1200;
+	let mut seed: u64 = 13;
+	let mut random = |bound: u64| {
+		seed = seed
+			.wrapping_mul(6_364_136_223_846_793_005)
+			.wrapping_add(1_442_695_040_888_963_407);
+		(seed >> 33) % bound
+	};
+	for iteration in 0..3 {
+		let mut aut = Nfa::with_states(2 * PART_SIZE as usize);
+		aut.initial.insert(0);
+		aut.initial.insert(PART_SIZE);
+		for state in 0..PART_SIZE {
+			if random(5) == 0 {
+				aut.final_.insert(state);
+				aut.final_.insert(state + PART_SIZE);
+			}
+			for symbol in 0..3 {
+				// One symbol post in about fifty has two targets.
+				for _ in 0..if random(50) == 0 { 2 } else { 1 } {
+					let target = random(u64::from(PART_SIZE)) as State;
+					aut.add_transition(state, symbol, target);
+					aut.add_transition(state + PART_SIZE, symbol, target + PART_SIZE);
+				}
+			}
+		}
+
+		assert!(aut.num_states() * aut.delta.num_transitions() >= super::MIN_BISIMULATION_COST);
+		let relation = fw_direct_simulation(&aut);
+		let projection = symmetric_quotient_projection(&relation);
+		let (expected, expected_renaming) = quotient_by(&aut, &relation, &projection);
+		let (reduced, renaming) = reduce_simulation(&aut);
+		assert_eq!(transitions(&reduced), transitions(&expected), "{iteration}");
+		assert_eq!(reduced.initial.as_slice(), expected.initial.as_slice());
+		assert_eq!(reduced.final_.as_slice(), expected.final_.as_slice());
+		assert!(reduced.num_states() <= PART_SIZE as usize);
+		for (state, &expected_state) in expected_renaming.iter().enumerate() {
+			assert_eq!(renaming.get(state as State), Some(expected_state));
+		}
+	}
 }

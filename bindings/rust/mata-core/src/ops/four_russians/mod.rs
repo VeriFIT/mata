@@ -23,7 +23,9 @@ use self::sets::{StateSetTable, TransitionBuffer};
 use self::symbols::SymbolClasses;
 use crate::ops::determinize::DeterminizationReduction;
 use crate::{Nfa, State, SymbolPost};
-pub(super) use reduction::{determinize_reduced_classically, determinize_reduced_four_russians};
+pub(super) use reduction::{
+	bisimulation, determinize_reduced_classically, determinize_reduced_four_russians,
+};
 
 /// Bits of a word of a set of states.
 const WORD_BITS: u32 = 64;

@@ -16,6 +16,7 @@ pub(crate) fn fw_direct_simulation_by_levels(aut: &Nfa, levels: &[Level]) -> Bin
 	simlib::fw_direct_simulation_by_levels(aut, levels)
 }
 
+use crate::ops::four_russians::bisimulation;
 use crate::ops::minimize::{has_one_target_posts, quotient_by_bisimulation};
 use crate::{Level, Nfa, SmallStateSet, State, StatePost, SymbolPost};
 
@@ -68,24 +69,49 @@ pub fn reduce(aut: &Nfa) -> Nfa {
 	reduce_simulation(aut).0
 }
 
+/// Automata whose simulation costs fewer state-transition pairs are reduced without bisimulation first. libmata
+/// starts at 2^20, where the bisimulation still costs more than it saves here.
+const MIN_BISIMULATION_COST: usize = 1 << 24;
+/// Bisimulation is skipped once one symbol post in this many has several targets: it merges little beyond
+/// identical successors there, while it pays off on mostly deterministic automata.
+const MIN_POSTS_PER_NONDETERMINISTIC_POST: usize = 20;
+/// Transitions per transition and state that bisimulation may read before it gives up.
+const BISIMULATION_WORK_FACTOR: usize = 8;
+
 /// libmata's `algorithms::reduce_simulation` in the forward direction: the reduced automaton and the reduced
 /// state of every state of `aut`.
 #[must_use]
 pub fn reduce_simulation(aut: &Nfa) -> (Nfa, StateRenaming) {
-	// The classes of states with identical successors are simulation equivalent and numbered by their smallest
-	//  states, so the quotient by the simulation of the merged automaton is the quotient of `aut` itself.
+	// The simulation costs the product of the numbers of states and transitions, so the classes of states with
+	//  identical successors, often half of an automaton built by a union or a loop, are merged first.
 	let num_states = aut.num_states();
 	let class_of = identical_successor_classes(aut, num_states);
 	let num_classes = class_of.iter().max().map_or(0, |&max| max as usize + 1);
 	if num_classes == num_states {
 		return reduce_by_simulation(aut);
 	}
+	reduce_merged(aut, &class_of, num_classes, reduce_by_simulation)
+}
 
+/// `reduce` of the quotient of `aut` by `class_of`, classes of simulation equivalent states numbered by their
+/// smallest states: the quotient by the simulation of the merged automaton is the quotient of `aut` itself, with
+/// the same numbering.
+fn reduce_merged(
+	aut: &Nfa,
+	class_of: &[State],
+	num_classes: usize,
+	reduce: impl FnOnce(&Nfa) -> (Nfa, StateRenaming),
+) -> (Nfa, StateRenaming) {
+	let (result, merged_renaming) = reduce(&merge_classes(aut, class_of, num_classes));
+	(result, merged_renaming.compose(class_of))
+}
+
+/// The quotient of `aut` by `class_of`, whose classes are numbered by their smallest states.
+fn merge_classes(aut: &Nfa, class_of: &[State], num_classes: usize) -> Nfa {
 	let mut merged = Nfa::with_states(num_classes);
 	let mut is_built = vec![false; num_classes];
 	let mut targets: Vec<State> = Vec::new();
-	for q in 0..num_states {
-		let merged_q = class_of[q];
+	for (q, &merged_q) in class_of.iter().enumerate() {
 		if aut.initial.contains(q as State) {
 			merged.initial.insert(merged_q);
 		}
@@ -114,17 +140,43 @@ pub fn reduce_simulation(aut: &Nfa) -> (Nfa, StateRenaming) {
 			});
 		}
 	}
-
-	let (result, merged_renaming) = reduce_by_simulation(&merged);
-	(result, merged_renaming.compose(&class_of))
+	merged
 }
 
 /// The quotient by the simulation, computed by the cheapest of libmata's methods for `aut`.
 fn reduce_by_simulation(aut: &Nfa) -> (Nfa, StateRenaming) {
 	// Hopcroft's refinement gives the same quotient when every symbol post has one target.
-	let (result, reduced) = if has_one_target_posts(aut) {
-		quotient_by_bisimulation(aut)
-	} else if computes_bit_row_simulation(aut) {
+	if has_one_target_posts(aut) {
+		return with_renaming(quotient_by_bisimulation(aut));
+	}
+	// Bisimilar states are simulation equivalent, and the coarsest bisimulation also merges states whose
+	//  successors differ up to bisimilar targets, in a few rounds on mostly deterministic automata, such as
+	//  unions of regular expressions, whose simulation costs far more.
+	let num_states = aut.num_states();
+	let num_transitions = aut.delta.num_transitions();
+	if num_states.saturating_mul(num_transitions) >= MIN_BISIMULATION_COST {
+		let mut num_posts = 0;
+		let mut num_nondeterministic_posts = 0;
+		for symbol_post in aut.delta.posts().iter().flat_map(|post| post.iter()) {
+			num_posts += 1;
+			num_nondeterministic_posts += usize::from(symbol_post.targets.len() > 1);
+		}
+		if num_nondeterministic_posts * MIN_POSTS_PER_NONDETERMINISTIC_POST < num_posts
+			&& let Some(blocks) = bisimulation(
+				aut,
+				BISIMULATION_WORK_FACTOR * (num_transitions + num_states),
+			)
+			&& blocks.first_state.len() < num_states
+		{
+			return reduce_merged(aut, &blocks.block_of, blocks.first_state.len(), simulate);
+		}
+	}
+	simulate(aut)
+}
+
+/// The quotient by the simulation relation, computed on bit rows or through simlib.
+fn simulate(aut: &Nfa) -> (Nfa, StateRenaming) {
+	with_renaming(if computes_bit_row_simulation(aut) {
 		let relation = bit_row_fw_direct_simulation(aut);
 		let quot_proj = relation.symmetric_quotient_projection();
 		quotient_by(aut, &relation, &quot_proj)
@@ -132,7 +184,10 @@ fn reduce_by_simulation(aut: &Nfa) -> (Nfa, StateRenaming) {
 		let relation = simlib::fw_direct_block_simulation(aut);
 		let quot_proj = relation.symmetric_quotient_projection();
 		quotient_by(aut, &relation, &quot_proj)
-	};
+	})
+}
+
+fn with_renaming((result, reduced): (Nfa, Vec<State>)) -> (Nfa, StateRenaming) {
 	// libmata fills the hash map even when its caller did not request a renaming.
 	let renaming = StateRenaming::from_states(reduced.len(), reduced.into_iter());
 	(result, renaming)

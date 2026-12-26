@@ -118,10 +118,10 @@ fn expand_class_representatives(aut: &Nfa, classes: &SymbolClasses) -> Nfa {
 }
 
 /// Partition of the states into blocks, numbered by their smallest states.
-struct Blocks {
-	block_of: Vec<State>,
+pub(in crate::ops) struct Blocks {
+	pub(in crate::ops) block_of: Vec<State>,
 	/// The smallest state of every block.
-	first_state: Vec<State>,
+	pub(in crate::ops) first_state: Vec<State>,
 }
 
 /// The hash of a signature (libmata's `hash_range` of 64-bit values).
@@ -279,8 +279,8 @@ impl Refinement<'_> {
 }
 
 /// Coarsest forward bisimulation of `aut`, by refining signatures; each round recomputes only the states
-/// whose successors moved.
-fn bisimulation(aut: &Nfa) -> Blocks {
+/// whose successors moved. `None` once the signatures have read more than `max_work` transitions.
+pub(in crate::ops) fn bisimulation(aut: &Nfa, max_work: usize) -> Option<Blocks> {
 	let num_of_states = aut.num_states();
 	let (predecessor_offsets, predecessors) = predecessors(aut);
 	let mut block_of = vec![0; num_of_states];
@@ -308,10 +308,20 @@ fn bisimulation(aut: &Nfa) -> Blocks {
 	let mut hashed: Vec<(u64, State)> = Vec::new();
 
 	// Split the blocks of the dirty states until no state is dirty.
+	let mut work = 0;
 	while !dirty.is_empty() {
 		hashed.clear();
 		for &q in &dirty {
+			work += aut
+				.delta
+				.state_post(q)
+				.iter()
+				.map(|post| post.targets.len())
+				.sum::<usize>();
 			hashed.push((refinement.compute_signature(q), q));
+		}
+		if work > max_work {
+			return None;
 		}
 		// The dirty states of a block become adjacent, sorted by hash.
 		hashed.sort_unstable_by_key(|&(hash, q)| (refinement.block_of[q as usize], hash));
@@ -355,7 +365,7 @@ fn bisimulation(aut: &Nfa) -> Blocks {
 		}
 		blocks.block_of[q] = *block;
 	}
-	blocks
+	Some(blocks)
 }
 
 /// `aut` with each block merged into one state, which has the transitions of its first state.
@@ -563,7 +573,7 @@ fn reduce_for_determinization<const TRACK_SUBSETS: bool>(
 	let restricted = (!classes.all_singletons())
 		.then(|| restrict_to_class_representatives(trimmed_aut, &classes));
 	let compressed = restricted.as_ref().unwrap_or(trimmed_aut);
-	let blocks = bisimulation(compressed);
+	let blocks = bisimulation(compressed, usize::MAX).expect("the work is not limited");
 	let num_of_blocks = blocks.first_state.len();
 
 	// Simulators of every block.
@@ -851,7 +861,8 @@ mod tests {
 		aut.add_transition(0, 0, 1);
 		aut.add_transition(1, 0, 2);
 		aut.add_transition(2, 0, 1);
-		let blocks = bisimulation(&aut);
+		assert!(bisimulation(&aut, 2).is_none());
+		let blocks = bisimulation(&aut, usize::MAX).unwrap();
 		assert_eq!(blocks.block_of, [0, 1, 1]);
 		assert_eq!(blocks.first_state, [0, 1]);
 	}
