@@ -255,6 +255,10 @@ template <bool Image> class Product {
 		);
 		const size_t num_of_states{states_.size()};
 		const size_t num_of_rounds{rounds_.size() - 1};
+		// States found after the last round was added are not in its check.
+		if (!Image && num_of_rounds > Limits::max_state - num_of_states) {
+			throw std::length_error("NFT chain: too many states");
+		}
 		const BoolVector useful{find_useful_states()};
 		const auto is_round_useful = [&](const size_t round) {
 			return std::ranges::any_of(arcs_of(round), [&](const Arc& arc) { return useful[arc.target] != 0; });
