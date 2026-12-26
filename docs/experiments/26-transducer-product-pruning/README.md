@@ -22,8 +22,8 @@ composition finds out in advance which pairs of states are useless and never bui
 Both patches add `CompositionMode::FastNoJumpPruned` and use it only in `transducer_product()`. After the race has built
 2^16 states, a backward search from the pairs of final states collects the pairs of zero-level states that can reach a
 final pair while reading the same word on the synchronization levels. The construction then skips the other pairs. The
-search ignores the other levels, so it keeps a superset of the useful pairs. Its work is limited to eight steps per
-state that the race may build.
+search ignores the other levels, so it keeps a superset of the useful pairs. Its work is limited to about eight steps
+per state that the race may build: the limit is checked only between two pairs, so the last pair can exceed it.
 
 - [`forward.patch`](forward.patch) prunes the forward construction.
 - [`backward.patch`](backward.patch) prunes the backward construction, which usually wins the race anyway. The result is

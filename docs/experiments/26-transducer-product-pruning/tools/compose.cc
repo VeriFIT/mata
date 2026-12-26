@@ -27,17 +27,22 @@ std::vector<Nft> read_nfts(const std::string& path) {
 	return nfts;
 }
 
-// FNV-1a over levels, initial and final states and ordered posts.
+// FNV-1a over levels, initial and final states and ordered posts, each list with its length.
 uint64_t fingerprint(const Nft& nft) {
 	uint64_t hash{0xcb'f2'9c'e4'84'22'23'25};
 	const auto mix = [&](const uint64_t value) { hash = (hash ^ value) * 0x1'00'00'00'01'b3; };
+	mix(nft.levels.num_of_levels);
+	mix(nft.initial.size());
 	for (const State state : nft.initial) { mix(state); }
-	mix(nft.num_of_states());
+	mix(nft.final.size());
 	for (const State state : nft.final) { mix(state); }
+	mix(nft.num_of_states());
 	for (State state{0}; state < nft.num_of_states(); ++state) {
 		mix(nft.levels[state]);
+		mix(nft.delta[state].size());
 		for (const auto& symbol_post : nft.delta[state]) {
 			mix(symbol_post.symbol);
+			mix(symbol_post.targets.size());
 			for (const State target : symbol_post.targets) { mix(target); }
 		}
 	}

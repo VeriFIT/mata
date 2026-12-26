@@ -29,7 +29,7 @@ def count(command):
             counters[fields[2].split(":")[0]] = float(fields[0])
     if len(counters) != 2:
         sys.exit(f"no counters for {command}: {result.stderr[-500:]}")
-    return result.stdout, int(counters["instructions"]), round(counters["task-clock"] / 1000, 2)
+    return result.stdout, int(counters["instructions"]), round(counters["task-clock"] / 1000, 5)
 
 
 def run(z3, path, seed, timeout, cpu):
@@ -79,9 +79,14 @@ def main():
         concurrent.futures.ThreadPoolExecutor(cpus.qsize()) as executor,
     ):
         print(*header.split(), sep="\t", file=out)
-        for rows in executor.map(job, enumerate(jobs)):
-            for row in rows:
-                print(*row, sep="\t", file=out, flush=True)
+        try:
+            for future in concurrent.futures.as_completed([executor.submit(job, item) for item in enumerate(jobs)]):
+                for row in future.result():
+                    print(*row, sep="\t", file=out, flush=True)
+        except SystemExit as error:
+            print(f"{error}\nstopping after the running jobs", file=sys.stderr, flush=True)
+            executor.shutdown(wait=False, cancel_futures=True)
+            sys.exit(1)
 
 
 if __name__ == "__main__":
