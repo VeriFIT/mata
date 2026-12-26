@@ -1,0 +1,43 @@
+name: Seed sanitizer ccache
+on:
+  push:
+    branches: [devel]
+permissions:
+  contents: read
+concurrency:
+  group: sanitizer-cache-devel
+  cancel-in-progress: false
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Choose the daily cache key
+        id: date
+        run: date -u '+day=%F' >> "$GITHUB_OUTPUT"
+      - name: Reuse the latest sanitizer cache
+        id: cache
+        uses: actions/cache@v5
+        with:
+          # Match ccache-action's path and key prefix in the pull-request job.
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-sanitizers-ubuntu-latest-seed-${{ steps.date.outputs.day }}
+          restore-keys: ccache-sanitizers-ubuntu-latest-
+      - uses: ./.github/workflows/actions/setup
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          os: ubuntu-latest
+      - name: Set up ccache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          max-size: 500M
+          restore: false
+          save: false
+      - uses: ./.github/workflows/actions/configure-sanitizers
+        if: steps.cache.outputs.cache-hit != 'true'
+      - name: Build unit tests and one example
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cmake --build build --target tests example01-simple --parallel 4

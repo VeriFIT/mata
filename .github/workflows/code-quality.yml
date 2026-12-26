@@ -563,12 +563,7 @@ jobs:
           max-size: 500M
           # The parts compile the same files, so one copy of the cache is enough.
           save: ${{ matrix.part == 'tests-1' }}
-      - name: Configure with sanitizers
-        run: |
-          cmake -B build -S . \
-            -DCMAKE_BUILD_TYPE=Debug \
-            -DMATA_SANITIZE=address,undefined \
-            -DMATA_BUILD_EXAMPLES=ON
+      - uses: ./.github/workflows/actions/configure-sanitizers
       # One example comes along to prove that a target linking the instrumented `libmata.a`
       #  still links: the sanitizer runtime has to reach dependents, not just the library.
       - name: Build unit tests and one example

@@ -1,0 +1,12 @@
+name: Configure sanitizer build
+description: Configure the ASan and UBSan build used by pull requests and the devel cache seed.
+runs:
+  using: composite
+  steps:
+    - name: Configure with sanitizers
+      shell: bash
+      run: |
+        cmake -B build -S . \
+          -DCMAKE_BUILD_TYPE=Debug \
+          -DMATA_SANITIZE=address,undefined \
+          -DMATA_BUILD_EXAMPLES=ON
