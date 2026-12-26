@@ -23,8 +23,7 @@
 #include "../intern-table.hh"
 #include "../nfa/epsilon-internal.hh"
 #include "../simulation-bit-row.hh"
-#include "../simulation-class-rows.hh"
-#include "../simulation-pairs.hh"
+#include "../simulation-quotient.hh"
 #include "../unite-target-sets.hh"
 #include "mata/core/graph-index.hh"
 #include "mata/nfa/algorithms.hh"
@@ -101,78 +100,6 @@ template <class Relation> Relation compute_fw_direct_simulation(const Nft& aut) 
 	}
 }
 
-/// Drops the targets of a symbol post that another target from another class of the simulation simulates.
-template <class Relation> class UnsimulatedTargets {
-  public:
-	/// @param[in] quot_proj The representative of the class of every state.
-	/// @param[in] reduced The class of every state.
-	/// @param[in] representative_of_class The representative of every class.
-	UnsimulatedTargets(
-		const Nft& aut,
-		const Relation& sim_relation,
-		const std::vector<size_t>& quot_proj,
-		const std::vector<State>& reduced,
-		const std::vector<State>& representative_of_class
-	)
-		: sim_relation_{sim_relation},
-		  quot_proj_{quot_proj},
-		  reduced_{reduced},
-		  class_rows_{aut, sim_relation, representative_of_class, [&](const State s) { return reduced[s]; }},
-		  class_mask_(class_rows_.num_of_words(), 0) {}
-
-	/// The classes of @p targets that are left.
-	SmallStateSet operator()(const SmallStateSet& targets) {
-		SmallStateSet kept;
-		if (class_rows_.applies_to(targets.size())) {
-			class_rows_.keep_unsimulated(targets, reduced_, class_mask_, kept);
-			return kept;
-		}
-		// Small sets, as the targets they come from: singletons stay inline and the result moves into the post.
-		SmallStateSet representatives;
-		for (const State s : targets) { representatives.insert(static_cast<State>(quot_proj_[s])); }
-		for (const State s : representatives) {
-			if (std::ranges::none_of(representatives, [&](const State p) {
-					return s != p && sim_relation_.get(s, p);
-				})) {
-				kept.insert(reduced_[s]);
-			}
-		}
-		return kept;
-	}
-
-  private:
-	const Relation& sim_relation_;
-	const std::vector<size_t>& quot_proj_;
-	const std::vector<State>& reduced_;
-	simulation::ClassSimulationRows class_rows_;
-	std::vector<uint64_t> class_mask_;
-};
-
-template <> class UnsimulatedTargets<simulation::PairRelation> {
-  public:
-	UnsimulatedTargets(
-		const Nft& aut,
-		const simulation::PairRelation& sim_relation,
-		const std::vector<size_t>& /*quot_proj*/,
-		const std::vector<State>& reduced,
-		const std::vector<State>& /*representative_of_class*/
-	)
-		: sim_relation_{sim_relation},
-		  reduced_{reduced},
-		  is_target_(aut.num_of_states(), 0) {}
-
-	SmallStateSet operator()(const SmallStateSet& targets) {
-		SmallStateSet kept;
-		sim_relation_.keep_unsimulated(targets, reduced_, is_target_, kept);
-		return kept;
-	}
-
-  private:
-	const simulation::PairRelation& sim_relation_;
-	const std::vector<State>& reduced_;
-	std::vector<char> is_target_;
-};
-
 template <class Relation>
 Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRenaming& state_renaming) {
 	Nft result;
@@ -199,7 +126,7 @@ Nft quotient_by_simulation(const Nft& aut, const Relation& sim_relation, StateRe
 		}
 		reduced[q] = reduced[q_repr_state];
 	}
-	UnsimulatedTargets<Relation> unsimulated_targets{aut, sim_relation, quot_proj, reduced, representative_of_class};
+	simulation::UnsimulatedTargets<Relation> unsimulated_targets{aut, sim_relation, reduced, representative_of_class};
 
 	for (State q = 0; q < num_of_states; ++q) {
 		const State q_class_state = reduced[q];

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <functional>
 #include <limits>
 #include <ranges>
 #include <unordered_map>
@@ -24,12 +25,14 @@ namespace {
 
 constexpr size_t NUM_OF_WORDS{8};
 constexpr uint32_t NONE{std::numeric_limits<uint32_t>::max()};
-/// The work is counted in tested pairs of states, targets and symbols, per state and transition. The costliest measured
-///  transducers on which the pairs are faster than the simulation engine need 108 tests, most need fewer than 20.
-constexpr size_t MAX_WORK_PER_ELEMENT{128};
-/// The limit of the pairs of states with equal fingerprints, per state and transition. The engine is faster on the
-///  measured transducers with at least 16 of them; those on which it is slower have at most 6.
-constexpr size_t MAX_GROUP_PAIRS_PER_ELEMENT{8};
+/// The work is counted in tested pairs of states, targets and symbols, per state and transition. The pairs are faster
+///  than the simulation engine up to about this work on the measured automata, most of which need fewer than 100 tests.
+constexpr size_t MAX_WORK_PER_ELEMENT{200};
+/// The limit of the pairs of states with equal fingerprints, per state and transition, above which the distances are
+///  added to the fingerprints.
+constexpr size_t MAX_GROUP_PAIRS_PER_ELEMENT{3};
+/// The same limit with the distances. Above it, many states are similar and the engine is faster.
+constexpr size_t MAX_DISTANCE_GROUP_PAIRS_PER_ELEMENT{2};
 /// Bounds the memory: a new pair is charged as this many tests.
 constexpr std::ptrdiff_t WORK_PER_NEW_PAIR{4};
 /// Smaller sets of targets are scanned, larger ones are indexed.
@@ -37,6 +40,10 @@ constexpr size_t MIN_INDEXED_TARGETS{64};
 constexpr size_t MAX_INTERSECTED_ROWS{8};
 
 using Fingerprint = std::array<uint64_t, NUM_OF_WORDS>;
+
+/// The first distance leads to a final state, the others to a state that reads a rare symbol.
+constexpr size_t NUM_OF_DISTANCES{5};
+using Distances = std::array<uint64_t, NUM_OF_DISTANCES>;
 
 /// A bijection which spreads the bits (the finalizer of SplitMix64).
 uint64_t mix(uint64_t x) {
@@ -67,41 +74,80 @@ struct SymbolMap {
 	}
 };
 
-/// The least fingerprints closed under the maps of all transitions.
-std::vector<Fingerprint> compute_fingerprints(const mata::Automaton& aut) {
-	const size_t num_of_states{aut.num_of_states()};
-	struct Incoming {
+/// The transitions into every state.
+struct IncomingTransitions {
+	struct Transition {
 		State source;
-		uint32_t map;
+		uint32_t symbol; ///< Index of the symbol in @c symbols.
 	};
-	// The transitions into the state q are at begin[q] .. begin[q + 1].
-	std::vector<size_t> begin(num_of_states + 1, 0);
-	std::vector<Symbol> symbols;
-	for (State state{0}; state < num_of_states; ++state) {
-		for (const auto& symbol_post : aut.delta[state]) {
-			symbols.push_back(symbol_post.symbol);
-			for (const State target : symbol_post.targets) { ++begin[target]; }
+
+	std::vector<Symbol> symbols{}; ///< Sorted.
+	std::vector<size_t> num_of_posts{}; ///< Of every symbol.
+	std::vector<Transition> transitions{};
+	std::vector<size_t> begin; ///< The transitions into the state q are at begin[q] .. begin[q + 1].
+
+	explicit IncomingTransitions(const mata::Automaton& aut) : begin(aut.num_of_states() + 1, 0) {
+		const size_t num_of_states{aut.num_of_states()};
+		for (State state{0}; state < num_of_states; ++state) {
+			for (const auto& symbol_post : aut.delta[state]) {
+				symbols.push_back(symbol_post.symbol);
+				for (const State target : symbol_post.targets) { ++begin[target]; }
+			}
+		}
+		std::ranges::sort(symbols);
+		symbols.erase(std::ranges::unique(symbols).begin(), symbols.end());
+		num_of_posts.assign(symbols.size(), 0);
+		size_t num_of_transitions{0};
+		for (size_t& position : begin) {
+			num_of_transitions += position;
+			position = num_of_transitions;
+		}
+		transitions.resize(num_of_transitions);
+		for (State state{0}; state < num_of_states; ++state) {
+			auto symbol{symbols.begin()};
+			for (const auto& symbol_post : aut.delta[state]) {
+				symbol = std::lower_bound(symbol, symbols.end(), symbol_post.symbol);
+				const auto index{static_cast<uint32_t>(symbol - symbols.begin())};
+				++num_of_posts[index];
+				for (const State target : symbol_post.targets) { transitions[--begin[target]] = {state, index}; }
+			}
 		}
 	}
-	size_t num_of_transitions{0};
-	for (size_t& position : begin) {
-		num_of_transitions += position;
-		position = num_of_transitions;
+
+	std::span<const Transition> into(const State state) const {
+		return std::span{transitions}.subspan(begin[state], begin[state + 1] - begin[state]);
 	}
-	std::ranges::sort(symbols);
-	symbols.erase(std::ranges::unique(symbols).begin(), symbols.end());
-	std::vector<Incoming> incoming(num_of_transitions);
-	for (State state{0}; state < num_of_states; ++state) {
-		auto symbol{symbols.begin()};
-		for (const auto& symbol_post : aut.delta[state]) {
-			symbol = std::lower_bound(symbol, symbols.end(), symbol_post.symbol);
-			const auto map{static_cast<uint32_t>(symbol - symbols.begin())};
-			for (const State target : symbol_post.targets) { incoming[--begin[target]] = {state, map}; }
+};
+
+/// The length of the shortest accepted word of every state, the maximum if there is none.
+std::vector<State> compute_shortest_lengths(const mata::Automaton& aut, const IncomingTransitions& incoming) {
+	constexpr State no_length{std::numeric_limits<State>::max()};
+	std::vector<State> lengths(aut.num_of_states(), no_length);
+	std::vector<State> queue;
+	queue.reserve(lengths.size());
+	for (const State state : aut.final) {
+		lengths[state] = 0;
+		queue.push_back(state);
+	}
+	for (size_t next{0}; next < queue.size(); ++next) {
+		const State target{queue[next]};
+		for (const auto& [source, _] : incoming.into(target)) {
+			if (lengths[source] != no_length) { continue; }
+			lengths[source] = lengths[target] + 1;
+			queue.push_back(source);
 		}
 	}
+	return lengths;
+}
+
+/// The least fingerprints closed under the maps of all transitions.
+std::vector<Fingerprint> compute_fingerprints(
+	const mata::Automaton& aut, const IncomingTransitions& incoming, const std::vector<State>& shortest_lengths
+) {
+	const size_t num_of_states{aut.num_of_states()};
 	std::vector<SymbolMap> maps;
-	maps.reserve(symbols.size());
-	for (const Symbol symbol : symbols) { maps.emplace_back(symbol); }
+	maps.reserve(incoming.symbols.size());
+	for (const Symbol symbol : incoming.symbols) { maps.emplace_back(symbol); }
 
 	std::vector<Fingerprint> fingerprints(num_of_states, Fingerprint{});
 	for (const State state : aut.final) {
@@ -109,6 +155,11 @@ std::vector<Fingerprint> compute_fingerprints(const mata::Automaton& aut) {
 	}
 	std::vector<State> changed(num_of_states);
 	for (State state{0}; state < num_of_states; ++state) { changed[state] = state; }
+	// Targets mostly before sources, so that few states change again. States without an accepted word come first: only
+	//  such states are their successors.
+	std::ranges::stable_sort(changed, {}, [&](const State state) {
+		return static_cast<State>(shortest_lengths[state] + 1);
+	});
 	std::vector<char> is_changed(num_of_states, 1);
 	std::vector<State> changed_next;
 	while (!changed.empty()) {
@@ -116,9 +167,8 @@ std::vector<Fingerprint> compute_fingerprints(const mata::Automaton& aut) {
 		for (const State target : changed) {
 			is_changed[target] = 0;
 			const Fingerprint fingerprint{fingerprints[target]};
-			for (size_t i{begin[target]}; i < begin[target + 1]; ++i) {
-				const auto& [source, map_index]{incoming[i]};
-				const SymbolMap& map{maps[map_index]};
+			for (const auto& [source, symbol] : incoming.into(target)) {
+				const SymbolMap& map{maps[symbol]};
 				uint64_t added{0};
 				for (size_t word{0}; word < NUM_OF_WORDS; ++word) {
 					const uint64_t image{
@@ -138,6 +188,64 @@ std::vector<Fingerprint> compute_fingerprints(const mata::Automaton& aut) {
 	return fingerprints;
 }
 
+/// For every state and several random weights of symbols, the least weight of a word that leads to a goal: to a final
+///  state, or to a state that reads one of the rarest symbols. A state that simulates another one reads all its words
+///  to a goal, so its weights are not greater. Unlike the bits, the weights also differ in large cycles.
+std::vector<Distances> compute_distances(const mata::Automaton& aut, const IncomingTransitions& incoming) {
+	const size_t num_of_states{aut.num_of_states()};
+	std::vector<uint32_t> rarest(incoming.symbols.size());
+	for (uint32_t symbol{0}; symbol < rarest.size(); ++symbol) { rarest[symbol] = symbol; }
+	const size_t num_of_rarest{std::min(rarest.size(), NUM_OF_DISTANCES - 1)};
+	std::ranges::partial_sort(
+		rarest, rarest.begin() + static_cast<std::ptrdiff_t>(num_of_rarest), {},
+		[&](const uint32_t symbol) { return std::pair{incoming.num_of_posts[symbol], symbol}; }
+	);
+
+	std::vector<Distances> distances(num_of_states);
+	for (Distances& of_state : distances) { of_state.fill(std::numeric_limits<uint64_t>::max()); }
+	std::vector<uint64_t> weights(incoming.symbols.size());
+	using Item = std::pair<uint64_t, State>; // The distance and the state.
+	std::vector<Item> queue;
+	for (size_t i{0}; i < 1 + num_of_rarest; ++i) {
+		for (size_t symbol{0}; symbol < weights.size(); ++symbol) {
+			// Weights of the same order do not hide long words behind cheap symbols. The sums fit into 64 bits.
+			const uint64_t random{mix((uint64_t{incoming.symbols[symbol]} * NUM_OF_DISTANCES) + i)};
+			weights[symbol] = (uint64_t{1} << 20) + (random >> 44);
+		}
+		queue.clear();
+		const auto add_goal{[&](const State state) {
+			distances[state][i] = 0;
+			queue.emplace_back(0, state);
+		}};
+		if (i == 0) {
+			for (const State state : aut.final) { add_goal(state); }
+		} else {
+			const Symbol goal{incoming.symbols[rarest[i - 1]]};
+			for (State state{0}; state < num_of_states; ++state) {
+				const auto& state_post{aut.delta[state]};
+				const auto symbol_post{state_post.find(goal)};
+				if (symbol_post != state_post.end() && !symbol_post->targets.empty()) { add_goal(state); }
+			}
+		}
+		// Dijkstra's algorithm. The queue is a heap from the start, as all its distances are zero.
+		while (!queue.empty()) {
+			std::ranges::pop_heap(queue, std::ranges::greater{}, &Item::first);
+			const auto [distance, target]{queue.back()};
+			queue.pop_back();
+			if (distance != distances[target][i]) { continue; }
+			for (const auto& [source, symbol] : incoming.into(target)) {
+				const uint64_t through{distance + weights[symbol]};
+				if (through < distances[source][i]) {
+					distances[source][i] = through;
+					queue.emplace_back(through, source);
+					std::ranges::push_heap(queue, std::ranges::greater{}, &Item::first);
+				}
+			}
+		}
+	}
+	return distances;
+}
+
 /// The greatest simulation on a set of pairs that grows by the pairs its members depend on.
 class PairSimulation {
   public:
@@ -147,18 +255,22 @@ class PairSimulation {
 		  num_of_elements_{aut.num_of_states() + aut.delta.num_of_transitions()},
 		  // Every pair, requirement and dependent is charged, so the limit also keeps their indices within 32 bits.
 		  work_left_{static_cast<std::ptrdiff_t>(std::min(MAX_WORK_PER_ELEMENT * num_of_elements_, size_t{1} << 31))},
-		  fingerprints_{compute_fingerprints(aut)} {}
+		  incoming_{aut},
+		  shortest_lengths_{compute_shortest_lengths(aut, incoming_)},
+		  fingerprints_{compute_fingerprints(aut, incoming_, shortest_lengths_)} {}
 
 	std::optional<PairRelation> compute() {
-		find_groups();
-		size_t num_of_group_pairs{0};
-		for (const auto group : groups_) { num_of_group_pairs += group.size() * group.size(); }
-		if (num_of_group_pairs > MAX_GROUP_PAIRS_PER_ELEMENT * num_of_elements_) { return std::nullopt; }
+		size_t num_of_group_pairs{find_groups()};
+		if (num_of_group_pairs > MAX_GROUP_PAIRS_PER_ELEMENT * num_of_elements_) {
+			distances_ = compute_distances(aut_, incoming_);
+			num_of_group_pairs = find_groups();
+			if (num_of_group_pairs > MAX_DISTANCE_GROUP_PAIRS_PER_ELEMENT * num_of_elements_) { return std::nullopt; }
+		}
 		work_left_ -= static_cast<std::ptrdiff_t>(num_of_group_pairs);
 		for (const auto group : groups_) {
 			for (const State p : group) {
 				for (const State q : group) {
-					if (p != q && may_simulate(p, q)) { add_pair(p, q); }
+					if (p != q && may_simulate(p, q)) { add_root(p, q); }
 				}
 			}
 		}
@@ -166,13 +278,21 @@ class PairSimulation {
 			for (const auto& symbol_post : aut_.delta[state]) {
 				if (symbol_post.targets.size() == 1) { continue; }
 				for (const State p : symbol_post.targets) {
-					for_each_candidate(p, symbol_post.targets, [&](const State q) { add_pair(p, q); });
+					for_each_candidate(p, symbol_post.targets, [&](const State q) { add_root(p, q); });
 					if (work_left_ < 0) { return std::nullopt; }
 				}
 			}
 		}
-		for (uint32_t index{0}; index < pairs_.size(); ++index) {
-			if (!pairs_[index].is_refuted) { expand(index); }
+		// Depth first: most pairs are refuted by a few others, which makes the rest of the pairs they led to needless.
+		while (!waiting_.empty()) {
+			const uint32_t index{waiting_.back()};
+			waiting_.pop_back();
+			if (pairs_[index].is_refuted) { continue; }
+			if (is_needed(index)) {
+				expand(index);
+			} else {
+				pairs_[index].is_skipped = true;
+			}
 			if (work_left_ < 0) { return std::nullopt; }
 		}
 		return make_relation();
@@ -185,6 +305,8 @@ class PairSimulation {
 		State q;
 		uint32_t first_dependent{NONE};
 		bool is_refuted{false};
+		bool is_root{false}; ///< The quotient reads the pair.
+		bool is_skipped{false}; ///< Not decided, as every pair that depends on it is refuted.
 	};
 	/// A target of @c p, with the pairs of it and a target of @c q over the same symbol as the choices.
 	struct Requirement {
@@ -206,31 +328,48 @@ class PairSimulation {
 
 	/// Whether the fingerprints admit that @p q simulates @p p.
 	bool may_simulate(const State p, const State q) const {
+		if (shortest_lengths_[q] > shortest_lengths_[p]) { return false; }
 		const Fingerprint& simulated{fingerprints_[p]};
 		const Fingerprint& simulating{fingerprints_[q]};
 		for (size_t word{0}; word < NUM_OF_WORDS; ++word) {
 			if ((simulated[word] & ~simulating[word]) != 0) { return false; }
 		}
+		if (!distances_.empty()) {
+			for (size_t i{0}; i < NUM_OF_DISTANCES; ++i) {
+				if (distances_[q][i] > distances_[p][i]) { return false; }
+			}
+		}
 		return (levels_.empty() || levels_[p] == levels_[q]) && (!aut_.final[p] || aut_.final[q]);
 	}
 
 	/// Groups the states that may simulate each other: they have equal levels, finality and fingerprints.
-	void find_groups() {
+	/// @return The number of pairs in the groups.
+	size_t find_groups() {
 		const size_t num_of_states{aut_.num_of_states()};
 		std::vector<std::pair<uint64_t, State>> by_hash;
 		by_hash.reserve(num_of_states);
 		for (State state{0}; state < num_of_states; ++state) {
 			uint64_t hash{(levels_.empty() ? 0 : uint64_t{levels_[state]} * 2) + (aut_.final[state] ? 1 : 0)};
 			for (const uint64_t word : fingerprints_[state]) { hash = mix(hash ^ word); }
+			if (!distances_.empty()) {
+				for (const uint64_t distance : distances_[state]) { hash = mix(hash ^ distance); }
+			}
 			by_hash.emplace_back(hash, state);
 		}
 		std::ranges::sort(by_hash);
+		by_hash_.clear();
 		by_hash_.reserve(num_of_states);
+		groups_.clear();
+		size_t num_of_pairs{0};
 		for (const auto& [_, state] : by_hash) { by_hash_.push_back(state); }
 		for (size_t begin{0}, end{0}; begin < num_of_states; begin = end) {
 			while (end < num_of_states && by_hash[end].first == by_hash[begin].first) { ++end; }
-			if (end - begin > 1) { groups_.push_back(std::span<const State>{by_hash_}.subspan(begin, end - begin)); }
+			if (end - begin > 1) {
+				groups_.push_back(std::span<const State>{by_hash_}.subspan(begin, end - begin));
+				num_of_pairs += (end - begin) * (end - begin);
+			}
 		}
+		return num_of_pairs;
 	}
 
 	size_t slot_of(const State p, const State q) const {
@@ -258,9 +397,21 @@ class PairSimulation {
 		if (index == NONE) {
 			index = static_cast<uint32_t>(pairs_.size());
 			pairs_.push_back({p, q});
+			waiting_.push_back(index);
 			work_left_ -= WORK_PER_NEW_PAIR;
 		}
 		return index;
+	}
+
+	void add_root(const State p, const State q) { pairs_[add_pair(p, q)].is_root = true; }
+
+	bool is_needed(const uint32_t index) {
+		if (pairs_[index].is_root) { return true; }
+		for (uint32_t i{pairs_[index].first_dependent}; i != NONE; i = dependents_[i].next) {
+			--work_left_;
+			if (!pairs_[requirements_[dependents_[i].requirement].pair].is_refuted) { return true; }
+		}
+		return false;
 	}
 
 	bool is_simulated(const State p, const State q) const {
@@ -297,6 +448,7 @@ class PairSimulation {
 		const auto simulating_end{aut_.delta[q].end()};
 		for (const auto& simulated : aut_.delta[p]) {
 			--work_left_;
+			if (simulated.targets.empty()) { continue; }
 			for (; simulating != simulating_end && simulating->symbol < simulated.symbol; ++simulating) {
 				--work_left_;
 			}
@@ -319,6 +471,10 @@ class PairSimulation {
 			for (; choice < choices_end; ++choice) {
 				const uint32_t chosen{add_pair(choices_[choice].first, choices_[choice].second)};
 				if (pairs_[chosen].is_refuted) { continue; }
+				if (pairs_[chosen].is_skipped) {
+					pairs_[chosen].is_skipped = false;
+					waiting_.push_back(chosen);
+				}
 				++num_of_choices;
 				dependents_.push_back({requirement, pairs_[chosen].first_dependent});
 				pairs_[chosen].first_dependent = static_cast<uint32_t>(dependents_.size() - 1);
@@ -406,7 +562,7 @@ class PairSimulation {
 		}
 		std::vector<std::pair<State, State>> related;
 		for (const Pair& pair : pairs_) {
-			if (pair.is_refuted) { continue; }
+			if (pair.is_refuted || pair.is_skipped) { continue; }
 			const auto p{static_cast<State>(representatives[pair.p])};
 			const auto q{static_cast<State>(representatives[pair.q])};
 			if (p != q) { related.emplace_back(p, q); }
@@ -420,10 +576,14 @@ class PairSimulation {
 	std::span<const Level> levels_;
 	size_t num_of_elements_; ///< States and transitions.
 	std::ptrdiff_t work_left_;
+	IncomingTransitions incoming_;
+	std::vector<State> shortest_lengths_;
 	std::vector<Fingerprint> fingerprints_;
+	std::vector<Distances> distances_{}; ///< Empty unless the fingerprints leave too many similar states.
 	std::vector<State> by_hash_{}; ///< States sorted by the hashes of their fingerprints, then by their numbers.
 	std::vector<std::span<const State>> groups_{}; ///< Groups of at least two states, in @c by_hash_.
 	std::vector<Pair> pairs_{};
+	std::vector<uint32_t> waiting_{}; ///< Stack of the pairs to expand.
 	std::vector<uint32_t> table_{}; ///< Open-addressing hash table of the indices of the pairs.
 	std::vector<Requirement> requirements_{};
 	std::vector<Dependent> dependents_{};

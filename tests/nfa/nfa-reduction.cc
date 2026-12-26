@@ -15,6 +15,7 @@
 #include "utils.hh"
 
 #include "../../src/nfa/bisimulation-internal.hh"
+#include "../../src/simulation-pairs.hh"
 #include "mata/applications/strings.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/builder.hh"
@@ -573,6 +574,71 @@ TEST_CASE("mata::nfa::reduce_size_by_simulation()") {
 		for (State q{padding}; q < padding + fanout; ++q) { CHECK(renaming.at(q) == padding); }
 		CHECK(renaming.at(padding + fanout) == padding + 1);
 		CHECK(are_equivalent(reduced, nfa));
+	}
+}
+
+TEST_CASE("mata::nfa::reduce() is the quotient by the simulation of large cyclic automata") {
+	// With few symbols, the automaton stays too large for bit rows even after merging bisimilar states.
+	constexpr size_t num_of_states{6'000};
+	std::mt19937 rng{42};
+	const auto draw = [&](const size_t bound) { return static_cast<State>(rng() % bound); };
+	Nfa nfa{num_of_states};
+	nfa.initial.insert(0);
+	const auto check_quotient = [&] {
+		const auto relation{compute_partition_relation(nfa, {{"relation", "simulation"}, {"direction", "forward"}})};
+		std::vector<size_t> representatives;
+		relation.get_symmetric_quotient_projection(representatives);
+		StateRenaming expected_renaming;
+		const Nfa expected{quotient_by_simulation(nfa, relation, representatives, nullptr, &expected_renaming)};
+		StateRenaming renaming;
+		CHECK(reduce(nfa, &renaming).is_identical(expected));
+		CHECK(renaming == expected_renaming);
+		return expected.num_of_states();
+	};
+
+	SECTION("few similar states") {
+		const bool has_posts_without_targets{GENERATE(false, true)};
+		// The states of a single cycle differ only in the distance to the final state.
+		const bool is_single_cycle{GENERATE(false, true)};
+		CAPTURE(has_posts_without_targets, is_single_cycle);
+		if (is_single_cycle) { nfa.final.insert(0); }
+		for (State state{0}; state < num_of_states; ++state) {
+			nfa.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
+			if (is_single_cycle) { continue; }
+			for (size_t i{0}; i < 2; ++i) { nfa.delta.add(state, 'a' + draw(3), draw(num_of_states)); }
+			if (draw(16) == 0) { nfa.final.insert(state); }
+		}
+		// Two states with different successors simulate each other: a target of the second one is simulated by the
+		//  common target.
+		for (State target{0}; target < 10; ++target) {
+			const State simulated{nfa.add_state()};
+			nfa.delta.add(simulated, 'a', target + 1);
+			nfa.delta.add(target, 'b', target + 1); // The simulated state is not bisimilar to the target.
+			const State first{nfa.add_state()};
+			const State second{nfa.add_state()};
+			nfa.delta.add(first, 'a', target);
+			nfa.delta.add(second, 'a', target);
+			nfa.delta.add(second, 'a', simulated);
+			if (has_posts_without_targets) {
+				// No transitions, so the states still simulate each other. No state reads 'd', the rarest symbol.
+				nfa.delta.mutable_state_post(second).emplace_back('b');
+				nfa.delta.mutable_state_post(second).emplace_back('d');
+			}
+		}
+		CHECK(mata::simulation::pair_fw_direct_simulation(nfa).has_value());
+		const size_t num_of_classes{check_quotient()};
+		CHECK(num_of_classes < nfa.num_of_states());
+		CHECK(num_of_classes > num_of_states / 2);
+	}
+
+	SECTION("all states are equivalent") {
+		for (State state{0}; state < num_of_states; ++state) {
+			nfa.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
+			nfa.delta.add(state, 'a', draw(num_of_states));
+			nfa.final.insert(state);
+		}
+		CHECK_FALSE(mata::simulation::pair_fw_direct_simulation(nfa).has_value());
+		CHECK(check_quotient() == 1);
 	}
 }
 

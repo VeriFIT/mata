@@ -359,12 +359,19 @@ TEST_CASE("mata::nft::reduce() is the quotient by the simulation of large transd
 		REQUIRE(num_of_added == 10);
 	}
 
-	SECTION("one cycle, whose states are too similar to compare only some pairs") {
-		are_pairs_expected = false;
+	SECTION("one cycle, whose states differ only in the distance to the final state") {
 		for (State state{0}; state < num_of_states; ++state) {
 			nft.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
 		}
 		nft.final.insert(0);
+	}
+
+	SECTION("one cycle of final states, which are too similar to compare only some pairs") {
+		are_pairs_expected = false;
+		for (State state{0}; state < num_of_states; ++state) {
+			nft.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
+			nft.final.insert(state);
+		}
 	}
 
 	SECTION("similar states, whose many common targets are too many to compare for every pair") {
