@@ -559,6 +559,7 @@ jobs:
       - name: Set up ccache
         uses: hendrikmuhs/ccache-action@v1
         with:
+          # Keep this prefix aligned with the cache seeded by sanitizer-cache.yml.
           key: sanitizers-ubuntu-latest
           max-size: 500M
           # The parts compile the same files, so one copy of the cache is enough.
