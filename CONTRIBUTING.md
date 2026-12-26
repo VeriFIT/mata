@@ -40,7 +40,7 @@ For information on contributing to the Python bindings, refer to [`bindings/pyth
 In case you run into some unexpected behaviour, error or anything suspicious, either contact us directly through mail or
 [create a new issue](https://github.com/VeriFIT/mata/issues/new/choose).
 When creating a new issue, please, try to include everything necessary for us to know (such as the version, operating
-system, etc.) so we can sucessfully replicate the issue.
+system, etc.) so we can successfully replicate the issue.
 
 - Check the [wiki](https://github.com/VeriFIT/mata/wiki) for detailed documentation.
 - Look at existing issues and discussions for similar problems or questions.
@@ -205,6 +205,10 @@ for (auto it{ xyz.begin() }; it < xyz_end ; ++it) // Note: Using prefix is more 
 ## For maintainers {#for-maintainers}
 
 The information in this section concerns only maintainers of the project.
+
+Use `python3 misc/pr-triage.py 123 124` with an authenticated `gh` to list review threads, review-body findings, reviewed
+commits, and CI outcomes without changing the pull requests. Add `--repo OWNER/REPO` to query another repository or to
+override `gh`'s current repository. Finding links open the original reviews; the command does not print their bodies.
 
 ### Versioning during PR merge {#versioning-during-pr-merge}
 
