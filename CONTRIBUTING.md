@@ -196,6 +196,8 @@ for (auto it{ xyz.begin() }; it < xyz_end ; ++it) // Note: Using prefix is more 
 
 - To work on several changes at once, `just workspace <name>` creates a separate working copy with builds of its own in
   `.workspaces/<name>`, based on `devel`. `just workspace-remove <name>` removes it together with its builds.
+- `just nix run <command>` runs a command in the Nix development shell like `nix develop --command`, but starts faster in
+  a working copy with changes.
 - Run commands that keep several CPUs busy for long, such as the whole test suite, with `just heavy <slots> <command>`,
   so that they share the CPUs with the other builds on the machine.
 - The main entry point is `include/mata/nfa/nfa.hh`, `include/mata/nft/nft.hh`, etc.
