@@ -46,8 +46,6 @@ uint64_t mix(uint64_t x) {
 	return x ^ (x >> 31);
 }
 
-uint64_t pack(const State p, const State q) { return (uint64_t{p} << 32) | q; }
-
 /// Maps the fingerprint of the target of a transition to the bits that its source gets: every word is rotated, masked
 ///  and gets one more bit. A larger fingerprint gives a larger image.
 struct SymbolMap {
@@ -236,7 +234,7 @@ class PairSimulation {
 	}
 
 	size_t slot_of(const State p, const State q) const {
-		return static_cast<size_t>(mix(pack(p, q))) & (table_.size() - 1);
+		return static_cast<size_t>(mix((uint64_t{p} << 32) ^ q)) & (table_.size() - 1);
 	}
 
 	/// The slot of the table with the pair, or the empty one where it belongs.
@@ -308,6 +306,7 @@ class PairSimulation {
 					choices_.emplace_back(target, candidate);
 				});
 				if (choices_.size() == num_of_choices) { return refute(index); }
+				if (work_left_ < 0) { return; } // The caller gives up.
 				choices_ends_.push_back(choices_.size());
 			}
 		}
@@ -403,12 +402,12 @@ class PairSimulation {
 				}
 			}
 		}
-		std::vector<uint64_t> related;
+		std::vector<std::pair<State, State>> related;
 		for (const Pair& pair : pairs_) {
 			if (pair.is_refuted) { continue; }
 			const auto p{static_cast<State>(representatives[pair.p])};
 			const auto q{static_cast<State>(representatives[pair.q])};
-			if (p != q) { related.push_back(pack(p, q)); }
+			if (p != q) { related.emplace_back(p, q); }
 		}
 		std::ranges::sort(related);
 		related.erase(std::ranges::unique(related).begin(), related.end());
@@ -436,13 +435,13 @@ class PairSimulation {
 
 } // namespace
 
-PairRelation::PairRelation(std::vector<size_t> representatives, const std::vector<uint64_t>& related)
+PairRelation::PairRelation(std::vector<size_t> representatives, const std::vector<std::pair<State, State>>& related)
 	: representatives_{std::move(representatives)},
 	  begin_(representatives_.size() + 1, 0) {
 	simulating_.reserve(related.size());
-	for (const uint64_t pair : related) {
-		++begin_[static_cast<size_t>(pair >> 32) + 1];
-		simulating_.push_back(static_cast<State>(pair));
+	for (const auto& [simulated, simulating] : related) {
+		++begin_[simulated + 1];
+		simulating_.push_back(simulating);
 	}
 	for (size_t state{1}; state < begin_.size(); ++state) { begin_[state] += begin_[state - 1]; }
 }

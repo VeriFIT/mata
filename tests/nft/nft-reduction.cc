@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "../../src/simulation-pairs.hh"
 #include "mata/alphabet.hh"
 #include "mata/nft/types.hh"
 #include "utils.hh"
@@ -314,13 +315,13 @@ TEST_CASE("mata::nft::fw-direct-simulation()") { // {{{
 
 TEST_CASE("mata::nft::reduce() is the quotient by the simulation of large transducers") {
 	// Large enough even after merging the states with identical successors, and with few symbols, so that the
-	// simulation
-	//  is not computed by rows of bits.
+	//  simulation is not computed by rows of bits.
 	constexpr size_t num_of_states{6'000};
 	const ParameterMap simulation_params{{"relation", "simulation"}, {"direction", "forward"}};
 	Nft nft{Nft::with_levels(2)};
 	for (State state{0}; state < num_of_states; ++state) { nft.add_state_with_level(state % 2); }
 	nft.initial.insert(0);
+	bool are_pairs_expected{true};
 
 	SECTION("acyclic with wide posts") {
 		std::mt19937 rng{42};
@@ -359,11 +360,15 @@ TEST_CASE("mata::nft::reduce() is the quotient by the simulation of large transd
 	}
 
 	SECTION("one cycle, whose states are too similar to compare only some pairs") {
+		are_pairs_expected = false;
 		for (State state{0}; state < num_of_states; ++state) {
 			nft.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
 		}
 		nft.final.insert(0);
 	}
+
+	const std::span<const Level> levels{nft.levels.data(), nft.levels.size()};
+	CHECK(mata::simulation::pair_fw_direct_simulation(nft, levels).has_value() == are_pairs_expected);
 
 	const auto relation{algorithms::compute_relation(nft, simulation_params)};
 	std::vector<size_t> representatives;
