@@ -6,6 +6,7 @@ mod interval;
 mod segmentation;
 mod shuffle;
 mod transducer;
+mod trimmer;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -128,8 +129,10 @@ pub fn segs_one_initial_final<A: SegmentAutomaton>(
 		} else {
 			aut.final_().as_slice()
 		};
+		let mut trimmer = None;
 		for &fin in finals {
-			let part = enumerator::build_part(aut, &[], first, last, fin);
+			let part =
+				enumerator::build_part(aut, &[], first, (!last).then_some(fin), &mut trimmer);
 			let inits = if first {
 				std::slice::from_ref(&unused_state)
 			} else {

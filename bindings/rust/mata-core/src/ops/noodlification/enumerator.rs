@@ -3,10 +3,11 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::ops::reduce::ReductionDirection;
-use crate::{Level, SparseSet, State, Symbol, delta::Transition};
+use crate::{Level, State, Symbol, delta::Transition};
 
-use super::segmentation::{SegmentIndex, reached_from};
+use super::segmentation::SegmentIndex;
 use super::shuffle::Shuffle;
+use super::trimmer::{FinalTrimmer, Reachability};
 use super::{
 	Noodle, NoodleOrder, NoodleSegment, NoodleWithEpsilonsCounter, SegmentAutomaton, empty_segment,
 	renamed_levels,
@@ -38,22 +39,38 @@ fn make_whole<A: SegmentAutomaton>(mut aut: A, mut levels: Vec<Level>) -> Option
 	Some(NoodleSegment::with_levels(aut, initial, levels))
 }
 
+/// The part of `aut` that ends in `fin`, or in any final state if `fin` is `None`. The parts of one automaton share
+/// `final_trimmer`, which is built on first use.
 pub(super) fn build_part<A: SegmentAutomaton>(
 	aut: &A,
 	levels: &[Level],
 	first: bool,
-	last: bool,
-	fin: State,
+	fin: Option<State>,
+	final_trimmer: &mut Option<FinalTrimmer>,
 ) -> Part<A> {
-	let finals = (!last).then(|| [fin].into_iter().collect());
-	let (trimmed, to_trimmed) = aut.trim_between(None, finals.as_ref());
+	let whole;
+	let (trimmed, trimmed_levels, to_trimmed) = if let Some(fin) = fin {
+		let final_trimmer = final_trimmer.get_or_insert_with(|| FinalTrimmer::new(aut));
+		let trimmed = final_trimmer.trim(aut, fin);
+		let trimmed_levels = if levels.is_empty() {
+			Vec::new()
+		} else {
+			let kept = final_trimmer.kept().iter();
+			kept.map(|&state| levels[state as usize]).collect()
+		};
+		(trimmed, trimmed_levels, final_trimmer.renaming())
+	} else {
+		let (trimmed, renaming) = aut.trim_between(None, None);
+		let trimmed_levels = renamed_levels(levels, &renaming, trimmed.num_states());
+		whole = renaming;
+		(trimmed, trimmed_levels, whole.as_slice())
+	};
 	if trimmed.initial().is_empty() {
 		return Part {
 			segment: None,
 			states: vec![State::MAX; if first { 1 } else { aut.initial().len() }],
 		};
 	}
-	let trimmed_levels = renamed_levels(levels, &to_trimmed, trimmed.num_states());
 	let (reduced, to_reduced, reduced_levels) =
 		trimmed.reduce_segment(&trimmed_levels, ReductionDirection::Forward);
 	if first {
@@ -110,6 +127,9 @@ pub(super) struct Enumerator<A> {
 	counter_len: usize,
 	initial_positions: Vec<usize>,
 	parts: HashMap<(usize, State), Part<A>>,
+	/// By segment, built for its first part.
+	trimmers: Vec<Option<FinalTrimmer>>,
+	reachability: Reachability,
 	reached_finals: HashMap<(usize, State), Vec<State>>,
 	sizes: HashMap<(*const A, State), usize>,
 	is_target: Vec<bool>,
@@ -135,6 +155,7 @@ impl<A: SegmentAutomaton> Enumerator<A> {
 	) -> Self {
 		let index = SegmentIndex::new(aut, epsilons);
 		let segments = index.split(aut, epsilons);
+		let trimmers = segments.iter().map(|_| None).collect();
 		let mut this = Self {
 			index,
 			segments,
@@ -150,6 +171,8 @@ impl<A: SegmentAutomaton> Enumerator<A> {
 			counter_len: epsilons.len(),
 			initial_positions: Vec::new(),
 			parts: HashMap::new(),
+			trimmers,
+			reachability: Reachability::default(),
 			reached_finals: HashMap::new(),
 			sizes: HashMap::new(),
 			is_target: Vec::new(),
@@ -187,11 +210,13 @@ impl<A: SegmentAutomaton> Enumerator<A> {
 		} else {
 			this.is_target.resize(aut.num_states(), false);
 			let first = &this.segments[0];
-			let reached = (!include_empty).then(|| reached_from(first, first.initial()));
+			if !include_empty {
+				this.reachability.walk(first, first.initial().as_slice());
+			}
 			let mut children = first
 				.final_()
 				.iter()
-				.filter(|&fin| reached.as_ref().is_none_or(|reached| reached[fin as usize]))
+				.filter(|&fin| include_empty || this.reachability.contains(fin))
 				.map(|fin| (this.unused, fin))
 				.collect::<Vec<_>>();
 			this.order_children(0, &mut children);
@@ -210,8 +235,8 @@ impl<A: SegmentAutomaton> Enumerator<A> {
 				&self.segments[depth],
 				&self.levels,
 				depth == 0,
-				depth + 1 == self.segments.len(),
-				fin,
+				(depth + 1 < self.segments.len()).then_some(fin),
+				&mut self.trimmers[depth],
 			)
 		});
 		let pos = if depth == 0 {
@@ -248,11 +273,8 @@ impl<A: SegmentAutomaton> Enumerator<A> {
 							.sizes
 							.entry((Arc::as_ptr(&segment.automaton), segment.initial))
 							.or_insert_with(|| {
-								let from = [segment.initial].into_iter().collect();
-								reached_from(&*segment.automaton, &from)
-									.into_iter()
-									.filter(|&reached| reached)
-									.count()
+								self.reachability
+									.walk(&*segment.automaton, &[segment.initial])
 							});
 						(size, key)
 					})
@@ -284,12 +306,11 @@ impl<A: SegmentAutomaton> Enumerator<A> {
 				.entry((depth, target))
 				.or_insert_with(|| {
 					let aut = &self.segments[depth];
-					let reachable = (!self.include_empty).then(|| {
-						let from: SparseSet = [target].into_iter().collect();
-						reached_from(aut, &from)
-					});
+					if !self.include_empty {
+						self.reachability.walk(aut, &[target]);
+					}
 					let reached =
-						|state: State| reachable.as_ref().is_none_or(|set| set[state as usize]);
+						|state: State| self.include_empty || self.reachability.contains(state);
 					if depth + 1 == self.segments.len() {
 						if self.include_empty || aut.final_().iter().any(reached) {
 							vec![self.unused]

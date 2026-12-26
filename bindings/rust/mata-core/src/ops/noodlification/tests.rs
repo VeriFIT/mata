@@ -303,3 +303,57 @@ fn interval_transducer_noodles_keep_copy_correlation_over_wide_labels() {
 			.unwrap()
 	);
 }
+
+/// One trimmer serves all final states of a segment, so nothing of an earlier call may leak into a later one.
+#[test]
+fn final_trimmer_repeats_trim_for_every_final_state() {
+	fn posts<A: SegmentAutomaton>(aut: &A) -> Vec<(State, Symbol, Symbol, Vec<State>)> {
+		let mut posts = Vec::new();
+		for state in 0..aut.num_states() as State {
+			aut.for_each_post(state, |lo, hi, targets| {
+				posts.push((state, lo, hi, targets.to_vec()));
+			});
+		}
+		posts
+	}
+	fn check<A: SegmentAutomaton>(aut: &A, with_final: impl Fn(State) -> A) {
+		let mut trimmer = trimmer::FinalTrimmer::new(aut);
+		let states = aut.num_states() as State;
+		for fin in (0..states).chain((0..states).rev()) {
+			let mut expected = with_final(fin);
+			let renaming = expected.trim_between(None, None).1;
+			expected.trim();
+			let result = trimmer.trim(aut, fin);
+			assert_eq!(posts(&result), posts(&expected));
+			assert_eq!(result.initial().as_slice(), expected.initial().as_slice());
+			assert_eq!(result.final_().as_slice(), expected.final_().as_slice());
+			assert_eq!(result.num_states(), expected.num_states());
+			assert_eq!(trimmer.renaming(), renaming);
+			assert_eq!(trimmer.kept().len(), expected.num_states());
+		}
+	}
+	let mut random = 1u32;
+	let mut below = |bound: u32| {
+		random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+		(random >> 16) % bound
+	};
+	for _ in 0..200 {
+		let states = 1 + below(12);
+		let mut aut = Nfa::with_states(states as usize);
+		for _ in 0..=below(3) {
+			aut.initial.insert(below(states));
+		}
+		for _ in 0..below(2 * states) {
+			aut.delta.add(below(states), below(3), below(states));
+		}
+		check(&aut, |fin| Nfa {
+			final_: [fin].into_iter().collect(),
+			..aut.clone()
+		});
+		let intervals = NfaIntv::from_nfa(&aut);
+		check(&intervals, |fin| NfaIntv {
+			final_: [fin].into_iter().collect(),
+			..intervals.clone()
+		});
+	}
+}

@@ -301,21 +301,3 @@ pub(super) fn split_by_epsilons(
 		}
 	})
 }
-
-pub(super) fn reached_from<A: SegmentAutomaton>(aut: &A, from: &SparseSet) -> Vec<bool> {
-	let mut reached = vec![false; aut.num_states()];
-	let mut stack = Vec::from(from.as_slice());
-	for state in from {
-		reached[state as usize] = true;
-	}
-	while let Some(state) = stack.pop() {
-		aut.for_each_post(state, |_, _, targets| {
-			for &target in targets {
-				if !std::mem::replace(&mut reached[target as usize], true) {
-					stack.push(target);
-				}
-			}
-		});
-	}
-	reached
-}
