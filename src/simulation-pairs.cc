@@ -221,7 +221,9 @@ std::vector<Distances> compute_distances(const mata::Automaton& aut, const Incom
 		} else {
 			const Symbol goal{incoming.symbols[rarest[i - 1]]};
 			for (State state{0}; state < num_of_states; ++state) {
-				if (aut.delta[state].find(goal) != aut.delta[state].end()) { add_goal(state); }
+				const auto& state_post{aut.delta[state]};
+				const auto symbol_post{state_post.find(goal)};
+				if (symbol_post != state_post.end() && !symbol_post->targets.empty()) { add_goal(state); }
 			}
 		}
 		// Dijkstra's algorithm. The queue is a heap from the start, as all its distances are zero.
@@ -445,6 +447,7 @@ class PairSimulation {
 		const auto simulating_end{aut_.delta[q].end()};
 		for (const auto& simulated : aut_.delta[p]) {
 			--work_left_;
+			if (simulated.targets.empty()) { continue; }
 			for (; simulating != simulating_end && simulating->symbol < simulated.symbol; ++simulating) {
 				--work_left_;
 			}

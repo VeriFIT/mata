@@ -589,8 +589,14 @@ TEST_CASE("mata::nfa::reduce() is the quotient by the simulation of large cyclic
 	bool are_pairs_expected{true};
 
 	SECTION("few similar states") {
+		const bool has_posts_without_targets{GENERATE(false, true)};
+		// The states of a single cycle differ only in the distance to the final state.
+		const bool is_single_cycle{GENERATE(false, true)};
+		CAPTURE(has_posts_without_targets, is_single_cycle);
+		if (is_single_cycle) { nfa.final.insert(0); }
 		for (State state{0}; state < num_of_states; ++state) {
 			nfa.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
+			if (is_single_cycle) { continue; }
 			for (size_t i{0}; i < 2; ++i) { nfa.delta.add(state, 'a' + draw(3), draw(num_of_states)); }
 			if (draw(16) == 0) { nfa.final.insert(state); }
 		}
@@ -599,11 +605,17 @@ TEST_CASE("mata::nfa::reduce() is the quotient by the simulation of large cyclic
 		for (State target{0}; target < 10; ++target) {
 			const State simulated{nfa.add_state()};
 			nfa.delta.add(simulated, 'a', target + 1);
+			nfa.delta.add(target, 'b', target + 1); // The simulated state is not bisimilar to the target.
 			const State first{nfa.add_state()};
 			const State second{nfa.add_state()};
 			nfa.delta.add(first, 'a', target);
 			nfa.delta.add(second, 'a', target);
 			nfa.delta.add(second, 'a', simulated);
+			if (has_posts_without_targets) {
+				// No transitions, so the states still simulate each other. No state reads 'd', the rarest symbol.
+				nfa.delta.mutable_state_post(second).emplace_back('b');
+				nfa.delta.mutable_state_post(second).emplace_back('d');
+			}
 		}
 	}
 
