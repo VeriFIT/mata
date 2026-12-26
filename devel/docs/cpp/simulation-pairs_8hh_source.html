@@ -149,10 +149,10 @@ $(function(){initNavTree('simulation-pairs_8hh_source.html','',''); });
 <div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span><span class="comment">/**</span></div>
 <div class="line"><span class="lineno">   53</span><span class="comment"> * @brief The forward direct simulation of @p aut on the pairs that a quotient reads.</span></div>
 <div class="line"><span class="lineno">   54</span><span class="comment"> *</span></div>
-<div class="line"><span class="lineno">   55</span><span class="comment"> * Every state gets a fingerprint such that a state has a subset of the bits of every state that simulates it. That</span></div>
-<div class="line"><span class="lineno">   56</span><span class="comment"> *  rules out most pairs. The simulation is then the greatest fixpoint on the remaining pairs and those they depend on,</span></div>
-<div class="line"><span class="lineno">   57</span><span class="comment"> *  which are few unless many states are similar. The simulation engine takes seconds to split large transducers without</span></div>
-<div class="line"><span class="lineno">   58</span><span class="comment"> *  any simulating states into single states.</span></div>
+<div class="line"><span class="lineno">   55</span><span class="comment"> * Every state gets a fingerprint that bounds the fingerprints of the states that simulate it, which rules out most</span></div>
+<div class="line"><span class="lineno">   56</span><span class="comment"> *  pairs. The simulation is then the greatest fixpoint on the remaining pairs and those they depend on, which are few</span></div>
+<div class="line"><span class="lineno">   57</span><span class="comment"> *  unless many states are similar. The simulation engine takes seconds to split large automata without any simulating</span></div>
+<div class="line"><span class="lineno">   58</span><span class="comment"> *  states into single states.</span></div>
 <div class="line"><span class="lineno">   59</span><span class="comment"> *</span></div>
 <div class="line"><span class="lineno">   60</span><span class="comment"> * @param[in] levels Levels of the states, which are simulated only by states on the same level; empty for an NFA.</span></div>
 <div class="line"><span class="lineno">   61</span><span class="comment"> * @return @c std::nullopt if there are too many pairs, in which case the simulation engine is expected to be faster.</span></div>

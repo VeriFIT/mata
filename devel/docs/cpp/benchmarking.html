@@ -150,10 +150,10 @@ Benchmarking in VeriFIT/mata</h1>
 </div><!-- fragment --><p>If you want to use Mata as a library called from external programs outside of the VeriFIT/Mata repository, also install Mata as a system library:</p>
 <div class="fragment"><div class="line">sudo make install</div>
 </div><!-- fragment --><p>We first explain how to compile the library and test binary sources in <span class="tt">./tests-integration/src/</span>. Next, we explain how to test the performance of Mata and profile Mata in the following sections.</p>
-<p>If you plan to use the existing benchmarking infrastructure in <span class="tt">./tests-integration/</span>, enter the Python environment in <span class="tt">./tests-integration/</span>:</p>
+<p>If you plan to use the existing benchmarking infrastructure in <span class="tt">./tests-integration/</span>, enter the Python environment in <span class="tt">./tests-integration/</span> (<span class="tt">pycobench</span> needs Python 3.14 or newer):</p>
 <div class="fragment"><div class="line">python3 -m venv .venv</div>
-<div class="line">pip3 install ./tests-integration/</div>
 <div class="line">source .venv/bin/activate</div>
+<div class="line">pip3 install ./tests-integration/</div>
 </div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="benchmarking-through-verifitmata-tests-integration"></a>
 Benchmarking through VeriFIT/mata <span class="tt">./tests-integration/</span></h2>
 <p>We provide a benchmarking infrastructure directly in VeriFIT/mata repository.</p>

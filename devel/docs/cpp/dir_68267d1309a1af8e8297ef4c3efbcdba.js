@@ -13,5 +13,6 @@ var dir_68267d1309a1af8e8297ef4c3efbcdba =
     [ "simulation-bit-row.hh", "simulation-bit-row_8hh.html", "simulation-bit-row_8hh" ],
     [ "simulation-class-rows.hh", "simulation-class-rows_8hh.html", "simulation-class-rows_8hh" ],
     [ "simulation-pairs.hh", "simulation-pairs_8hh.html", "simulation-pairs_8hh" ],
+    [ "simulation-quotient.hh", "simulation-quotient_8hh.html", "simulation-quotient_8hh" ],
     [ "unite-target-sets.hh", "unite-target-sets_8hh.html", "unite-target-sets_8hh" ]
 ];

@@ -22,6 +22,7 @@ var searchData=
   ['interval_19',['interval',['../structmata_1_1nfaintv_1_1IntervalTransition.html#ac2580d22b91673b765a8213c0b8de07c',1,'mata::nfaintv::IntervalTransition']]],
   ['is_5fearly_5fexit_5fconfig_20',['is_early_exit_config',['../structmata_1_1nft_1_1internal_1_1PostStop.html#ad7afe5a84d2b1531be3c018b3e5981b3',1,'mata::nft::internal::PostStop']]],
   ['is_5fend_5f_21',['is_end_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a7c3ab0e6a580aa91421f76acf462735f',1,'mata::posts::DeltaTransitions::const_iterator']]],
-  ['it_22',['it',['../structmata_1_1posts_1_1SuccessorCursor_1_1Position.html#ace2c9163c7621b87801eddaf0674b1bc',1,'mata::posts::SuccessorCursor::Position']]],
-  ['items_5f_23',['items_',['../classmata_1_1nfaintv_1_1IntervalPostBuilder.html#ae860b65fddf24345207a7c9f2d61c8d3',1,'mata::nfaintv::IntervalPostBuilder']]]
+  ['is_5ftarget_5f_22',['is_target_',['../classmata_1_1simulation_1_1UnsimulatedTargets_3_01PairRelation_01_4.html#ac64752e8af28c14e00460b390c490371',1,'mata::simulation::UnsimulatedTargets&lt; PairRelation &gt;']]],
+  ['it_23',['it',['../structmata_1_1posts_1_1SuccessorCursor_1_1Position.html#ace2c9163c7621b87801eddaf0674b1bc',1,'mata::posts::SuccessorCursor::Position']]],
+  ['items_5f_24',['items_',['../classmata_1_1nfaintv_1_1IntervalPostBuilder.html#ae860b65fddf24345207a7c9f2d61c8d3',1,'mata::nfaintv::IntervalPostBuilder']]]
 ];

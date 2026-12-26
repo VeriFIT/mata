@@ -10,12 +10,15 @@ var searchData=
   ['chunk_5fcapacity_5f_7',['chunk_capacity_',['../classmata_1_1NameStore.html#aec3276e5f67629a84dba134efc41188d',1,'mata::NameStore']]],
   ['chunk_5fsize_8',['CHUNK_SIZE',['../classmata_1_1parser_1_1MataWriter.html#a3a82a8a05d4dee6688eb2e36ae52dd28',1,'mata::parser::MataWriter']]],
   ['chunks_5f_9',['chunks_',['../classmata_1_1NameStore.html#a726d5f73881d9f53fe1a379cdad29c40',1,'mata::NameStore']]],
-  ['component_5fof_10',['component_of',['../structmata_1_1internal_1_1EpsilonComponents.html#a9dbb2852c43a23effe6d9ef31d5740c2',1,'mata::internal::EpsilonComponents']]],
-  ['composition_5fstate_11',['composition_state',['../structCompositionKey.html#aa18b1e732e3cca6b9f2c566b7722ca78',1,'CompositionKey::composition_state'],['../structCompositionKey_3_01false_01_4.html#aa18b1e732e3cca6b9f2c566b7722ca78',1,'CompositionKey&lt; false &gt;::composition_state']]],
-  ['compute_5fhash_5f_12',['compute_hash_',['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html#a35c9bf2f0146386dd155062981e6ee97',1,'mata::nfaintv::internal::MacrostatePost']]],
-  ['count_5fdirty_5f_13',['count_dirty_',['../classmata_1_1posts_1_1DeltaBase.html#ae1ddf5d5b129134a3733ae8f13505df8',1,'mata::posts::DeltaBase']]],
-  ['current_5fsuccessor_5fit_14',['current_successor_it',['../structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302',1,'mata::internal::TarjanNodeData']]],
-  ['currently_5fsynchronized_15',['currently_synchronized',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a79a0afcd1829ce29118115795f9b77f2',1,'mata::utils::SynchronizedExistentialIterator']]],
-  ['cursor_5f_16',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]],
-  ['cursors_5f_17',['cursors_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#af3e669e63a8007716667fe52f367b1b1',1,'mata::nft::internal::JumpSubsets']]]
+  ['class_5fmask_5f_10',['class_mask_',['../classmata_1_1simulation_1_1UnsimulatedTargets.html#a8fadbf8d32b5c3621868b76f89aebe55',1,'mata::simulation::UnsimulatedTargets::class_mask_'],['../classmata_1_1simulation_1_1UnsimulatedTargets.html#a8fadbf8d32b5c3621868b76f89aebe55',1,'mata::simulation::UnsimulatedTargets&lt; PairRelation &gt;::class_mask_']]],
+  ['class_5fof_5f_11',['class_of_',['../classmata_1_1simulation_1_1UnsimulatedTargets.html#a7067c7cbfecd01359f3c8600dd69fd68',1,'mata::simulation::UnsimulatedTargets::class_of_'],['../classmata_1_1simulation_1_1UnsimulatedTargets_3_01PairRelation_01_4.html#a7067c7cbfecd01359f3c8600dd69fd68',1,'mata::simulation::UnsimulatedTargets&lt; PairRelation &gt;::class_of_']]],
+  ['class_5frows_5f_12',['class_rows_',['../classmata_1_1simulation_1_1UnsimulatedTargets.html#a3fb6c9dbe31aad4ca77107fb0c08fd34',1,'mata::simulation::UnsimulatedTargets::class_rows_'],['../classmata_1_1simulation_1_1UnsimulatedTargets.html#a3fb6c9dbe31aad4ca77107fb0c08fd34',1,'mata::simulation::UnsimulatedTargets&lt; PairRelation &gt;::class_rows_']]],
+  ['component_5fof_13',['component_of',['../structmata_1_1internal_1_1EpsilonComponents.html#a9dbb2852c43a23effe6d9ef31d5740c2',1,'mata::internal::EpsilonComponents']]],
+  ['composition_5fstate_14',['composition_state',['../structCompositionKey.html#aa18b1e732e3cca6b9f2c566b7722ca78',1,'CompositionKey::composition_state'],['../structCompositionKey_3_01false_01_4.html#aa18b1e732e3cca6b9f2c566b7722ca78',1,'CompositionKey&lt; false &gt;::composition_state']]],
+  ['compute_5fhash_5f_15',['compute_hash_',['../classmata_1_1nfaintv_1_1internal_1_1MacrostatePost.html#a35c9bf2f0146386dd155062981e6ee97',1,'mata::nfaintv::internal::MacrostatePost']]],
+  ['count_5fdirty_5f_16',['count_dirty_',['../classmata_1_1posts_1_1DeltaBase.html#ae1ddf5d5b129134a3733ae8f13505df8',1,'mata::posts::DeltaBase']]],
+  ['current_5fsuccessor_5fit_17',['current_successor_it',['../structmata_1_1internal_1_1TarjanNodeData.html#a8ca7fdeb94da29e023f8c95692965302',1,'mata::internal::TarjanNodeData']]],
+  ['currently_5fsynchronized_18',['currently_synchronized',['../classmata_1_1utils_1_1SynchronizedExistentialIterator.html#a79a0afcd1829ce29118115795f9b77f2',1,'mata::utils::SynchronizedExistentialIterator']]],
+  ['cursor_5f_19',['cursor_',['../classmata_1_1posts_1_1DeltaTransitions_1_1const__iterator.html#a8870fb799191e9c1a654777792cd8c4b',1,'mata::posts::DeltaTransitions::const_iterator']]],
+  ['cursors_5f_20',['cursors_',['../classmata_1_1nft_1_1internal_1_1JumpSubsets.html#af3e669e63a8007716667fe52f367b1b1',1,'mata::nft::internal::JumpSubsets']]]
 ];

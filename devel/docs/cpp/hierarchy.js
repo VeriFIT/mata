@@ -165,6 +165,8 @@ var hierarchy =
     [ "BitRowRelation", "classmata_1_1simulation_1_1BitRowRelation.html", null ],
     [ "ClassSimulationRows", "classmata_1_1simulation_1_1ClassSimulationRows.html", null ],
     [ "PairRelation", "classmata_1_1simulation_1_1PairRelation.html", null ],
+    [ "UnsimulatedTargets&lt; Relation &gt;", "classmata_1_1simulation_1_1UnsimulatedTargets.html", null ],
+    [ "UnsimulatedTargets&lt; PairRelation &gt;", "classmata_1_1simulation_1_1UnsimulatedTargets_3_01PairRelation_01_4.html", null ],
     [ "SubsetMap", "classmata_1_1SubsetMap.html", null ],
     [ "SubsetMap::KeyOf", "structmata_1_1SubsetMap_1_1KeyOf.html", null ],
     [ "Delta", "classmata_1_1ta_1_1Delta.html", null ],

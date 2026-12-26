@@ -102,6 +102,9 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The simulation among the classes of a quotient as rows of bits, to drop the simulated targets of wide posts a word at a time.  <a href="classmata_1_1simulation_1_1ClassSimulationRows.html#details">More...</a><br /></td></tr>
 <tr class="memitem:PairRelation" id="r_PairRelation"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1simulation_1_1PairRelation.html">PairRelation</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The part of a simulation that a quotient reads: the classes of mutually simulating states, and the simulation between targets of the same symbol post.  <a href="classmata_1_1simulation_1_1PairRelation.html#details">More...</a><br /></td></tr>
+<tr class="memitem:UnsimulatedTargets" id="r_UnsimulatedTargets"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1simulation_1_1UnsimulatedTargets.html">UnsimulatedTargets</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the targets of a symbol post that another target from another class of the simulation simulates.  <a href="classmata_1_1simulation_1_1UnsimulatedTargets.html#details">More...</a><br /></td></tr>
+<tr class="memitem:UnsimulatedTargets_3C_20PairRelation_20_3E" id="r_UnsimulatedTargets_3C_20PairRelation_20_3E"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="classmata_1_1simulation_1_1UnsimulatedTargets_3_01PairRelation_01_4.html">UnsimulatedTargets&lt; PairRelation &gt;</a></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -169,7 +172,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The forward direct simulation of <code class="param">aut</code> on the pairs that a quotient reads. </p>
-<p>Every state gets a fingerprint such that a state has a subset of the bits of every state that simulates it. That rules out most pairs. The simulation is then the greatest fixpoint on the remaining pairs and those they depend on, which are few unless many states are similar. The simulation engine takes seconds to split large transducers without any simulating states into single states.</p>
+<p>Every state gets a fingerprint that bounds the fingerprints of the states that simulate it, which rules out most pairs. The simulation is then the greatest fixpoint on the remaining pairs and those they depend on, which are few unless many states are similar. The simulation engine takes seconds to split large automata without any simulating states into single states.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">levels</td><td>Levels of the states, which are simulated only by states on the same level; empty for an NFA. </td></tr>
