@@ -362,8 +362,8 @@ pub fn is_included_naive_with_witness(smaller: &Nfa, bigger: &Nfa) -> Option<cra
 		}
 		return Some(run);
 	}
-	let letters = merge(&used_symbols(&smaller.delta), &used_symbols(&bigger.delta));
-	let bigger_complement = complement_classical(bigger, &letters);
+	// A counterexample is a word of `smaller`, so the other letters of `bigger` need no complement.
+	let bigger_complement = complement_classical(bigger, &used_symbols(&smaller.delta));
 	let (product, pair_map) = product_by_impl(
 		smaller,
 		&bigger_complement,
@@ -382,18 +382,19 @@ pub fn is_included_naive_with_witness(smaller: &Nfa, bigger: &Nfa) -> Option<cra
 	})
 }
 
-/// Whether the language of `smaller` is included in that of `bigger`, over the symbols of both, EPSILON read
-/// as a letter (libmata's `algorithms::is_included_naive` without an alphabet or counterexample).
+/// Whether the language of `smaller` is included in that of `bigger`, EPSILON read as a letter (libmata's
+/// `algorithms::is_included_naive` without a counterexample).
 ///
 /// A deterministic epsilon-free `smaller` with an epsilon-free `bigger` searches the lazy language difference
-/// for a final state; any other input intersects `smaller` with the complement of `bigger`.
+/// for a final state; any other input intersects `smaller` with the complement of `bigger` over the letters of
+/// `smaller`, which spell every counterexample. libmata also complements over the other letters of `bigger`.
 #[must_use]
 pub fn is_included_naive(smaller: &Nfa, bigger: &Nfa) -> bool {
 	if smaller.final_.is_empty() {
 		return true;
 	}
-	let letters = merge(&used_symbols(&smaller.delta), &used_symbols(&bigger.delta));
 	if smaller.is_deterministic() && !contains_epsilon(smaller) && !contains_epsilon(bigger) {
+		let letters = merge(&used_symbols(&smaller.delta), &used_symbols(&bigger.delta));
 		// Every word over the letters has a run into a final state of such a `bigger`.
 		if !bigger.initial.is_empty()
 			&& bigger.final_.len() == bigger.num_states()
@@ -407,7 +408,7 @@ pub fn is_included_naive(smaller: &Nfa, bigger: &Nfa) -> bool {
 			.is_empty();
 	}
 
-	let bigger_complement = complement_classical(bigger, &letters);
+	let bigger_complement = complement_classical(bigger, &used_symbols(&smaller.delta));
 	if smaller.initial.is_empty()
 		|| bigger_complement.initial.is_empty()
 		|| bigger_complement.final_.is_empty()
@@ -580,6 +581,29 @@ mod tests {
 		let ab_nondet = nfa(3, &[0], &[1, 2], &[(0, 1, 1), (0, 1, 2), (0, 2, 1)]);
 		assert!(!is_included_naive(&ab_nondet, &a));
 		assert!(lang_difference(&ab_nondet, &a).delta.num_transitions() >= 2);
+	}
+
+	#[test]
+	fn naive_inclusion_ignores_letters_only_the_bigger_language_reads() {
+		// Two initial states make the smaller automaton nondeterministic.
+		let empty_word = nfa(2, &[0, 1], &[0, 1], &[]);
+		let a = nfa(3, &[0, 1], &[2], &[(0, 1, 2), (1, 1, 2)]);
+		let b_star = nfa(1, &[0], &[0], &[(0, 2, 0)]);
+		let b_plus = nfa(2, &[0], &[1], &[(0, 2, 1), (1, 2, 1)]);
+		let b_or_ab = nfa(3, &[0], &[1], &[(0, 1, 1), (0, 1, 2), (0, 2, 1), (2, 2, 1)]);
+		let nothing = nfa(2, &[], &[1], &[(0, 2, 1)]);
+		for (smaller, bigger, word) in [
+			(&empty_word, &b_star, None),
+			(&empty_word, &b_plus, Some(vec![])),
+			(&empty_word, &nothing, Some(vec![])),
+			(&a, &b_or_ab, None),
+			(&a, &b_star, Some(vec![1])),
+			(&a, &nothing, Some(vec![1])),
+		] {
+			assert_eq!(is_included_naive(smaller, bigger), word.is_none());
+			let witness = is_included_naive_with_witness(smaller, bigger);
+			assert_eq!(witness.map(|run| run.word), word);
+		}
 	}
 
 	#[test]
