@@ -558,16 +558,7 @@ fn trim_renaming(useful: &[bool]) -> (Vec<State>, usize) {
 /// left without targets (libmata's `defragment_in_place`).
 fn defragment_in_place(post: &mut StatePost, staying: &[bool], renaming: &[State]) {
 	for symbol_post in post.iter_mut() {
-		let targets = symbol_post.targets.as_mut_slice();
-		let mut kept = 0;
-		for read in 0..targets.len() {
-			let target = targets[read];
-			if staying[target as usize] {
-				targets[kept] = renaming[target as usize];
-				kept += 1;
-			}
-		}
-		symbol_post.targets.truncate(kept);
+		symbol_post.targets.defragment(staying, renaming);
 	}
 	post.retain(|symbol_post| !symbol_post.targets.is_empty());
 }

@@ -142,6 +142,20 @@ impl SmallStateSet {
 		}
 	}
 
+	/// Keeps the targets `staying` marks, renamed by the ascending `renaming`, in place.
+	pub(crate) fn defragment(&mut self, staying: &[bool], renaming: &[State]) {
+		let states = self.as_mut_slice();
+		let mut kept = 0;
+		for read in 0..states.len() {
+			let state = states[read] as usize;
+			if staying.get(state) == Some(&true) {
+				states[kept] = renaming[state];
+				kept += 1;
+			}
+		}
+		self.truncate(kept);
+	}
+
 	/// The number of states.
 	#[must_use]
 	#[inline]

@@ -201,6 +201,22 @@ impl IntervalPost {
 		Self(entries)
 	}
 
+	/// Keeps the targets `staying` marks, renamed by the ascending `renaming`, and merges the intervals this makes equal.
+	fn defragment(&mut self, staying: &[bool], renaming: &[State]) {
+		self.0.retain_mut(|entry| {
+			entry.targets.defragment(staying, renaming);
+			!entry.targets.is_empty()
+		});
+		self.0.dedup_by(|entry, last| {
+			let merges =
+				touches(last.interval.hi, entry.interval.lo) && last.targets == entry.targets;
+			if merges {
+				last.interval.hi = entry.interval.hi;
+			}
+			merges
+		});
+	}
+
 	fn push(entries: &mut Vec<IntervalPostEntry>, interval: Interval, targets: SmallStateSet) {
 		if let Some(last) = entries.last_mut() {
 			assert!(
@@ -767,6 +783,7 @@ impl Delta {
 				.filter(|(_, keep)| **keep)
 				.map(|(post, _)| {
 					let mut out = IntervalPost::new();
+					out.reserve(post.len().min(4));
 					for entry in post {
 						let mut targets = SmallStateSet::new();
 						for &target in &entry.targets {
@@ -784,9 +801,18 @@ impl Delta {
 		)
 	}
 
-	/// Keeps and renames selected states in place.
+	/// Keeps and renames selected states in place, like [`Self::defragmented`].
 	pub fn defragment(&mut self, staying: &[bool], renaming: &[State]) {
-		*self = self.defragmented(staying, renaming);
+		self.posts.truncate(staying.len());
+		let mut source = 0;
+		self.posts.retain_mut(|post| {
+			let stays = staying[source];
+			source += 1;
+			if stays {
+				post.defragment(staying, renaming);
+			}
+			stays
+		});
 	}
 
 	/// Drops trailing posts of states not mentioned by any transition.
@@ -1200,5 +1226,40 @@ mod tests {
 			Interval::singleton(DONT_CARE)
 		);
 		assert_eq!(partition.interval(EPSILON), Interval::singleton(EPSILON));
+	}
+
+	#[test]
+	fn trimming_merges_intervals_left_with_equal_targets() {
+		// Without the dead state 1, the three middle labels lead to the same targets; [0, 1] leads nowhere.
+		let mut aut = NfaIntv::with_states(4);
+		aut.initial.insert(0);
+		aut.final_.insert(3);
+		aut.add_transition(0, Interval::new(0, 1), 1);
+		aut.add_transition(0, Interval::new(2, 9), 2);
+		aut.add_transition(0, Interval::new(4, 5), 1);
+		aut.add_transition(0, Interval::new(20, 21), 3);
+		aut.add_transition(2, Interval::singleton(DONT_CARE - 1), 3);
+		aut.add_symbol_transition(2, DONT_CARE, 3);
+
+		let (copied, copied_renaming) = aut.trim_between(None, None);
+		let renaming = aut.trim_with_renaming();
+		assert_eq!(renaming, [0, State::MAX, 1, 2]);
+		assert_eq!(copied_renaming, renaming);
+		assert!(aut.is_identical(&copied));
+		assert!(aut.delta.posts().iter().all(IntervalPost::check_invariants));
+		let intervals = |state: State| -> Vec<Interval> {
+			aut.delta[state]
+				.iter()
+				.map(|entry| entry.interval)
+				.collect()
+		};
+		assert_eq!(intervals(0), [Interval::new(2, 9), Interval::new(20, 21)]);
+		assert_eq!(
+			intervals(1),
+			[
+				Interval::singleton(DONT_CARE - 1),
+				Interval::singleton(DONT_CARE)
+			]
+		);
 	}
 }
