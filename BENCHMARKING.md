@@ -64,8 +64,8 @@ If you plan to use the existing benchmarking infrastructure in `./tests-integrat
 
 ```sh
 python3 -m venv .venv
-pip3 install ./tests-integration/
 source .venv/bin/activate
+pip3 install ./tests-integration/
 ```
 
 ## Benchmarking through VeriFIT/mata `./tests-integration/` {#benchmarking-through-verifitmata-tests-integration}
