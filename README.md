@@ -76,6 +76,8 @@ At most `COMPILE_SLOTS` compilers started through `ccache` run at once, counted 
 is seven eighths of the cores. As parallel builds share the slots, `JOBS` defaults to the same number in the shell. Set
 `COMPILE_SLOTS=0` to remove the limit; `JOBS` then stays at seven eighths of the cores. When shells use
 different values, the largest one limits the total.
+Compilers also stay off the CPUs that measurements have claimed with `scripts/cpu_slots.py` of
+[automata-lib-bench](https://github.com/VeriFIT/automata-lib-bench) (Linux only), and wait when all are claimed.
 
 ### Download pre-built binaries from GitHub {#download-pre-built-binaries-from-github}
 
