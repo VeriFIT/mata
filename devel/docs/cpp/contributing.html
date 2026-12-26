@@ -112,7 +112,7 @@ Getting started</h1>
 </ol>
 <h1 class="doxsection"><a class="anchor" id="getting-help"></a>
 Getting Help</h1>
-<p>In case you run into some unexpected behaviour, error or anything suspicious, either contact us directly through mail or <a href="https://github.com/VeriFIT/mata/issues/new/choose">create a new issue</a>. When creating a new issue, please, try to include everything necessary for us to know (such as the version, operating system, etc.) so we can sucessfully replicate the issue.</p>
+<p>In case you run into some unexpected behaviour, error or anything suspicious, either contact us directly through mail or <a href="https://github.com/VeriFIT/mata/issues/new/choose">create a new issue</a>. When creating a new issue, please, try to include everything necessary for us to know (such as the version, operating system, etc.) so we can successfully replicate the issue.</p>
 <ul>
 <li>Check the <a href="https://github.com/VeriFIT/mata/wiki">wiki</a> for detailed documentation.</li>
 <li>Look at existing issues and discussions for similar problems or questions.</li>
@@ -229,6 +229,7 @@ Development Tips</h1>
 <h1 class="doxsection"><a class="anchor" id="for-maintainers"></a>
 For maintainers</h1>
 <p>The information in this section concerns only maintainers of the project.</p>
+<p>Use <span class="tt">python3 misc/pr-triage.py 123 124</span> with an authenticated <span class="tt">gh</span> to list review threads, review-body findings, reviewed commits, and CI outcomes without changing the pull requests. Add <span class="tt">--repo OWNER/REPO</span> to query another repository or to override <span class="tt">gh</span>'s current repository. Finding links open the original reviews; the command does not print their bodies.</p>
 <h2 class="doxsection"><a class="anchor" id="versioning-during-pr-merge"></a>
 Versioning during PR merge</h2>
 <p>By default (or when using a tag <span class="tt">#minor</span>), each merge automatically increases the <span class="tt">minor</span> version of the library (i.e., <span class="tt">v0.0.0 -&gt; v0.0.1</span> ). This can be overruled by using either tag <span class="tt">#major</span> (increasing the major version, i.e., <span class="tt">v0.1.0 -&gt; v0.2.0</span>) or <span class="tt">#generation</span> (increasing the generation version, i.e., <span class="tt">v0.0.0 -&gt; v1.0.0</span>). This tag is specified in the merge message.</p>
