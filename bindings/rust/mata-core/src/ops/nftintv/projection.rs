@@ -612,7 +612,8 @@ pub fn insert_levels(
 	};
 
 	let mut result = NftIntv {
-		delta: IntvDelta::with_states(aut.num_states()),
+		// Build the delta only after collecting the transitions.
+		delta: IntvDelta::new(),
 		initial: aut.initial.clone(),
 		final_: aut.final_.clone(),
 		levels: crate::nft::Levels {
@@ -623,7 +624,14 @@ pub fn insert_levels(
 	let mut transitions: Vec<IntervalTransition> = Vec::with_capacity(aut.delta.num_transitions());
 
 	// Inserted states before the first original level are shared by all intervals leaving that state.
-	let mut state_level_matrix: Vec<Vec<State>> = vec![Vec::new(); aut.num_states()];
+	let mut num_states = aut.num_states();
+	let mut state_level_matrix: Vec<Vec<State>> = vec![Vec::new(); num_states];
+	let mut add_state = |result: &mut NftIntv, level: Level| -> State {
+		let state = num_states as State;
+		num_states += 1;
+		result.levels.set(state, level);
+		state
+	};
 	let mut get_inner_state = |result: &mut NftIntv,
 	                           source: State,
 	                           inner_level: Level,
@@ -639,11 +647,11 @@ pub fn insert_levels(
 			if matrix[inner_state_index] != State::MAX {
 				return matrix[inner_state_index];
 			}
-			let inner_state = result.add_state_with_level(inner_level);
+			let inner_state = add_state(result, inner_level);
 			state_level_matrix[source as usize][inner_state_index] = inner_state;
 			return inner_state;
 		}
-		result.add_state_with_level(inner_level)
+		add_state(result, inner_level)
 	};
 	let label = |interval: Interval, inserted: bool, old_done: bool| -> Interval {
 		if !inserted
@@ -751,7 +759,7 @@ pub fn insert_levels(
 		}
 	}
 
-	result.delta = delta_of_transitions(result.num_states(), transitions);
+	result.delta = delta_of_transitions(num_states, transitions);
 	result
 }
 
