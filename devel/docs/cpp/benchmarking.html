@@ -97,6 +97,9 @@ $(function(){initNavTree('benchmarking.html','',''); });
 <h1 class="doxsection"><a class="anchor" id="repositories"></a>
 Repositories</h1>
 <dl class="section important"><dt>Important</dt><dd>For proper benchmarking of Mata (and comparison with other automata libraries), use <b><a href="https://github.com/VeriFIT/automata-lib-bench">VeriFIT/automata-lib-bench</a></b>, the preferred benchmarking infrastructure. The in-repository infrastructure in <span class="tt">./tests-integration/</span> described below is meant for quick local measurements, profiling and integration testing.</dd></dl>
+<p>To decide whether a change makes Mata faster or slower, use one command in <span class="tt">automata-lib-bench</span>:</p>
+<div class="fragment"><div class="line">just ab &lt;base revision&gt; &lt;new revision&gt; --fetch-from &lt;path to your clone of Mata&gt;</div>
+</div><!-- fragment --><p>It builds both revisions, claims CPUs, repeats the measurement until the result is clear, and prints a verdict. For the effect on Z3-Noodler, use <span class="tt">just ab</span> in <a href="https://github.com/VeriFIT/smt-bench">smt-bench</a>. Write a harness of your own only for what these cannot measure.</p>
 <p>We have several repositories for all the NFA benchmarks and the benchmarking infrastructure:</p>
 <ul>
 <li><b><a href="https://github.com/VeriFIT/automata-lib-bench">VeriFIT/automata-lib-bench</a></b><ul>
