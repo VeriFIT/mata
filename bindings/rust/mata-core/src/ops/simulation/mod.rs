@@ -69,6 +69,26 @@ pub fn reduce(aut: &Nfa) -> Nfa {
 	reduce_simulation(aut).0
 }
 
+/// Quotient by forward bisimulation, keeping transitions that only simulation would subsume.
+pub(crate) fn reduce_bisimulation(mut aut: Nfa) -> Nfa {
+	let num_states = aut.num_states();
+	if num_states == 0 {
+		return aut;
+	}
+	let class_of = identical_successor_classes(&aut, num_states);
+	let num_classes = class_of.iter().max().map_or(0, |&max| max as usize + 1);
+	if num_classes < num_states {
+		aut = merge_classes(&aut, &class_of, num_classes);
+	}
+	let blocks = bisimulation(&aut, usize::MAX).expect("the work is not limited");
+	let num_blocks = blocks.first_state.len();
+	if num_blocks == aut.num_states() {
+		aut
+	} else {
+		merge_classes(&aut, &blocks.block_of, num_blocks)
+	}
+}
+
 /// Automata whose simulation costs fewer state-transition pairs are reduced without bisimulation first. libmata
 /// starts at 2^20, where the bisimulation still costs more than it saves here.
 const MIN_BISIMULATION_COST: usize = 1 << 24;

@@ -1,6 +1,6 @@
 use super::{
 	SimulationRelation, bit_row_fw_direct_simulation, fw_direct_simulation,
-	identical_successor_classes, quotient_by, reduce, reduce_simulation,
+	identical_successor_classes, quotient_by, reduce, reduce_bisimulation, reduce_simulation,
 };
 use crate::delta::Transition;
 use crate::ops::reduce::symmetric_quotient_projection;
@@ -53,6 +53,26 @@ fn empty_automaton() {
 	let reduced = reduce(&Nfa::new());
 	assert_eq!(reduced.num_states(), 0);
 	assert!(reduced.initial.is_empty() && reduced.final_.is_empty());
+}
+
+#[test]
+fn bisimulation_reduction_merges_equivalent_cycles() {
+	let empty = reduce_bisimulation(Nfa::new());
+	assert_eq!(empty.num_states(), 0);
+
+	let aut = nfa(2, &[0, 1], &[0, 1], &[(0, 0, 0), (1, 0, 1)]);
+	let quotient = reduce_bisimulation(aut.clone());
+	assert_eq!(quotient.num_states(), 1);
+	assert!(crate::ops::inclusion::are_equivalent(&aut, &quotient));
+}
+
+#[test]
+fn bisimulation_reduction_keeps_subsumed_targets() {
+	let aut = subsumed_target();
+	let simulation = reduce(&aut);
+	let quotient = reduce_bisimulation(aut.clone());
+	assert!(crate::ops::inclusion::are_equivalent(&aut, &quotient));
+	assert!(quotient.delta.num_transitions() > simulation.delta.num_transitions());
 }
 
 #[test]

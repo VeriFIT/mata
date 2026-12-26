@@ -283,7 +283,7 @@ fn transducer_segment(
 			.expect("projection keeps exactly one tape")
 			.aut;
 		aut.remove_epsilon(EPSILON);
-		simulation::reduce(&aut)
+		simulation::reduce_bisimulation(aut)
 	};
 	let input_aut = projection(0);
 	let output_aut = projection(1);

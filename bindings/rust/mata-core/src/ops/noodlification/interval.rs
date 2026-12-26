@@ -34,6 +34,12 @@ fn reduce_interval_simulation(
 	(partition.from_nfa(&reduced), map)
 }
 
+fn reduce_interval_bisimulation(aut: &NfaIntv) -> NfaIntv {
+	let partition = AlphabetPartition::new(&[aut], &[]);
+	let reduced = crate::ops::simulation::reduce_bisimulation(partition.to_nfa(aut));
+	partition.from_nfa(&reduced)
+}
+
 fn minimize_interval(dfa: &NfaIntv) -> Option<NfaIntv> {
 	let partition = AlphabetPartition::new(&[dfa], &[]);
 	let explicit = partition.to_nfa(dfa);
@@ -532,13 +538,10 @@ fn reduce_projection(transducer: &NftIntv, tape: Level) -> NfaIntv {
 	}
 	aut.trim();
 	if epsilon {
-		aut = nfaintv::remove_epsilon(
-			&reduce_interval_simulation(&aut, ReductionDirection::Forward).0,
-			EPSILON,
-		);
+		// Treat epsilon as a label in the quotient to shrink the input to epsilon removal.
+		aut = nfaintv::remove_epsilon(&reduce_interval_bisimulation(&aut), EPSILON);
 	}
-	minimal_if_smaller(&aut)
-		.unwrap_or_else(|| reduce_interval_simulation(&aut, ReductionDirection::Forward).0)
+	minimal_if_smaller(&aut).unwrap_or_else(|| reduce_interval_bisimulation(&aut))
 }
 
 fn transducer_segment(segment: &NoodleSegment<NfaIntv>) -> TransducerSegment<NfaIntv, NftIntv> {
@@ -622,4 +625,35 @@ pub fn noodlify_for_transducer_intv_lazy(
 				Err(never) => match never {},
 			}
 		}))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn interval_projection_removes_epsilon_without_expanding_wide_labels() {
+		let mut transducer = NftIntv::with_states(5, 2);
+		transducer.initial.insert(0);
+		transducer.final_.insert(4);
+		transducer.levels.set(1, 1);
+		transducer.levels.set(3, 1);
+		let wide = Interval::new(100, 1_000_000);
+		transducer.add_transition(0, Interval::new(EPSILON, EPSILON), 1);
+		transducer.add_transition(1, Interval::new(7, 7), 2);
+		transducer.add_transition(2, wide, 3);
+		transducer.add_transition(3, Interval::new(8, 8), 4);
+
+		let input = reduce_projection(&transducer, 0);
+		assert!(input.is_in_lang(&[100], false));
+		assert!(input.is_in_lang(&[1_000_000], false));
+		assert!(!input.is_in_lang(&[99], false));
+		assert!(!input.is_in_lang(&[1_000_001], false));
+		assert!(!input.is_in_lang(&[], true));
+
+		let output = reduce_projection(&transducer, 1);
+		assert!(output.is_in_lang(&[7, 8], false));
+		assert!(!output.is_in_lang(&[8], true));
+		assert!(!output.is_in_lang(&[8, 7], true));
+	}
 }
