@@ -98,7 +98,8 @@ workspace-remove NAME:
 	fi
 
 # List the workspaces in '.workspaces' and the entries of '.tmp' in which nothing changed for DAYS days. With '--apply',
-# also remove them; '.workspaces' entries that 'just workspace' did not create are only listed.
+# also remove them; '.workspaces' entries that 'just workspace' did not create and '.tmp' entries with a repository or a
+# worktree inside, which may have uncommitted changes, are only listed.
 [positional-arguments]
 clean-old DAYS='30' APPLY='':
 	#!/usr/bin/env bash
@@ -116,8 +117,11 @@ clean-old DAYS='30' APPLY='':
 		note=''
 		if [[ "$entry" == "$main"/.workspaces/* && ! -d "$entry/.jj" && ! -f "$entry/.git" ]]; then
 			note=' (not a workspace, kept)'
+		elif [[ "$entry" == "$main"/.tmp/* && -n "$(find "$entry" \( -name .jj -o -name .git \) -print -quit)" ]]; then
+			note=' (contains a repository, kept)'
 		fi
-		echo "$(du --summarize --human-readable "$entry" | cut --fields=1) ${entry#"$main"/}$note"
+		# The tools of macOS have no long options.
+		echo "$(du -sh "$entry" | cut -f1) ${entry#"$main"/}$note"
 		[[ -n "$apply" && -z "$note" ]] || continue
 		case "$entry" in
 			"$main"/.workspaces/*)
