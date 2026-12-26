@@ -14,7 +14,7 @@ use crate::hash::hash_mix;
 use crate::nft::{DONT_CARE, JumpMode, Level, Nft};
 use crate::ops::nft_product;
 use crate::ops::word::{ClosureBuffers, EpsilonClosureOpt, OneShot, PostWorkspace, VisitedSet};
-use crate::{EPSILON, SmallStateSet, State, Symbol, SymbolPost, Word};
+use crate::{EPSILON, SmallStateSet, State, StatePost, Symbol, Word};
 
 /// The number of words or the level-to-word mapping did not match the NFT (`std::invalid_argument`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1048,11 +1048,78 @@ pub fn mk_word_from_level_word(
 	Ok(result)
 }
 
+pub(crate) trait SingleStepPost {
+	fn has_epsilon(&self) -> bool;
+	fn targets(&self, symbol: Symbol) -> Option<&SmallStateSet>;
+	fn all_targets(&self) -> impl Iterator<Item = &SmallStateSet>;
+}
+
+impl SingleStepPost for StatePost {
+	fn has_epsilon(&self) -> bool {
+		self.last().is_some_and(|post| post.symbol == EPSILON)
+	}
+
+	fn targets(&self, symbol: Symbol) -> Option<&SmallStateSet> {
+		self.find(symbol).map(|post| &post.targets)
+	}
+
+	fn all_targets(&self) -> impl Iterator<Item = &SmallStateSet> {
+		self.iter().map(|post| &post.targets)
+	}
+}
+
+const MIN_GATHERED_FRONTIER: usize = 32;
+
+fn normalize_frontier(frontier: &mut SmallStateSet, bitmap: &mut Vec<u64>) {
+	const MAX_BITMAP_WORDS: usize = 1024;
+	let states = frontier.as_slice();
+	if states.len() < MIN_GATHERED_FRONTIER || states.is_sorted_by(|lhs, rhs| lhs < rhs) {
+		return;
+	}
+	let (min, max) = states
+		.iter()
+		.fold((State::MAX, 0), |(min, max), &q| (min.min(q), max.max(q)));
+	let first_word = (min / 64) as usize;
+	let num_words = (max / 64) as usize - first_word + 1;
+	if num_words > states.len().min(MAX_BITMAP_WORDS) {
+		frontier.sort_and_dedup();
+		return;
+	}
+	bitmap.clear();
+	bitmap.resize(num_words, 0);
+	for &q in states {
+		bitmap[(q / 64) as usize - first_word] |= 1 << (q % 64);
+	}
+	frontier.truncate(0);
+	for (i, &word) in bitmap.iter().enumerate() {
+		let base = ((first_word + i) * 64) as State;
+		let mut bits = word;
+		while bits != 0 {
+			frontier.push_back(base + bits.trailing_zeros());
+			bits &= bits - 1;
+		}
+	}
+}
+
 /// NFA-like reading while every visited transition is a non-EPSILON single-level step. Returns `None` as soon as
 /// that no longer holds, or when a completed read would still need an EPSILON closure (libmata's fast path).
-fn read_word_single_step(nft: &Nft, words: &[Vec<Symbol>]) -> Option<SmallStateSet> {
+pub(crate) fn read_word_single_step<'a, P: SingleStepPost + 'a>(
+	levels: &crate::Levels,
+	initial: &[State],
+	words: &[Vec<Symbol>],
+	post_at: impl Fn(State) -> &'a P,
+) -> Option<SmallStateSet> {
+	let mut current = SmallStateSet::new();
+	for &state in initial {
+		if levels.get(state) != 0 {
+			return None;
+		}
+		current.push_unordered(state);
+	}
+	current.sort_and_dedup();
 	let mut positions = vec![0; words.len()];
-	let mut current = SmallStateSet::from_sorted(&sorted_initial(nft));
+	let mut next = SmallStateSet::new();
+	let mut bitmap = Vec::new();
 	let mut level = 0;
 	loop {
 		if level == 0
@@ -1061,18 +1128,7 @@ fn read_word_single_step(nft: &Nft, words: &[Vec<Symbol>]) -> Option<SmallStateS
 				.zip(words)
 				.all(|(&at, word)| at == word.len())
 		{
-			for &state in &current {
-				if nft
-					.aut
-					.delta
-					.state_post(state)
-					.last()
-					.is_some_and(|post| post.symbol == EPSILON)
-				{
-					return None;
-				}
-			}
-			return Some(current);
+			return (!current.iter().any(|&state| post_at(state).has_epsilon())).then_some(current);
 		}
 		if current.is_empty() {
 			return Some(current);
@@ -1083,47 +1139,43 @@ fn read_word_single_step(nft: &Nft, words: &[Vec<Symbol>]) -> Option<SmallStateS
 		} else {
 			EPSILON
 		};
-		let mut next = SmallStateSet::new();
+		let next_level = levels.next_level_after(level as Level);
+		next.truncate(0);
+		let mut add = |targets: &SmallStateSet| {
+			for &target in targets {
+				if levels.get(target) != next_level {
+					return false;
+				}
+				if next.len() < MIN_GATHERED_FRONTIER {
+					next.insert(target);
+				} else {
+					next.push_unordered(target);
+				}
+			}
+			true
+		};
 		for &state in &current {
-			let post = nft.aut.delta.state_post(state);
-			if post.last().is_some_and(|post| post.symbol == EPSILON) {
+			let post = post_at(state);
+			if post.has_epsilon() {
 				return None;
 			}
-			if symbol == EPSILON {
-				continue;
-			}
-			let next_level = nft.levels.next_level_after(level as Level);
-			let mut add = |symbol_post: &SymbolPost| {
-				for &target in &symbol_post.targets {
-					if nft.levels.get(target) != next_level {
-						return false;
-					}
-					next.insert(target);
-				}
-				true
-			};
 			if symbol == DONT_CARE {
-				for symbol_post in post.iter() {
-					if !add(symbol_post) {
-						return None;
-					}
-				}
-			} else {
-				if let Some(symbol_post) = post.find(symbol)
-					&& !add(symbol_post)
-				{
+				if !post.all_targets().all(&mut add) {
 					return None;
 				}
-				if let Some(symbol_post) = post.find(DONT_CARE)
-					&& !add(symbol_post)
-				{
-					return None;
-				}
+			} else if symbol != EPSILON
+				&& ![symbol, DONT_CARE]
+					.into_iter()
+					.filter_map(|symbol| post.targets(symbol))
+					.all(&mut add)
+			{
+				return None;
 			}
 		}
 		positions[level] += 1;
-		level = (level + 1) % words.len();
-		current = next;
+		level = next_level as usize;
+		normalize_frontier(&mut next, &mut bitmap);
+		std::mem::swap(&mut current, &mut next);
 	}
 }
 
@@ -1138,7 +1190,10 @@ pub fn read_word_by_levels(
 	jump_mode: JumpMode,
 ) -> Result<SmallStateSet, WordQueryError> {
 	check_words(nft, words)?;
-	if let Some(states) = read_word_single_step(nft, words) {
+	if let Some(states) =
+		read_word_single_step(&nft.levels, nft.aut.initial.as_slice(), words, |state| {
+			nft.aut.delta.state_post(state)
+		}) {
 		return Ok(states);
 	}
 	let initial = sorted_initial(nft);
@@ -2045,6 +2100,31 @@ mod tests {
 			n.aut.final_.insert(state);
 		}
 		n
+	}
+
+	#[test]
+	fn read_word_deduplicates_dense_and_sparse_frontiers() {
+		for (count, stride, sources) in
+			[(31, 1, 2), (32, 1, 2), (33, 1, 2), (40, 1, 1), (32, 256, 2)]
+		{
+			let states = (0..count).map(|i| 2 + i * stride).collect::<Vec<_>>();
+			let mut aut = Nft::with_states(states.last().copied().unwrap() as usize + 1, 1);
+			for source in 0..sources {
+				aut.aut.initial.insert(source);
+				for &target in &states {
+					aut.aut.add_transition(source, 1, target);
+				}
+			}
+			if sources == 2 {
+				aut.aut.add_transition(0, 2, states[0]);
+				aut.aut.add_transition(1, DONT_CARE, states[0]);
+			}
+			for symbol in [1, DONT_CARE] {
+				let reached =
+					read_word_by_levels(&aut, &[vec![symbol]], JumpMode::RepeatSymbol).unwrap();
+				assert_eq!(reached.as_slice(), states);
+			}
+		}
 	}
 
 	#[test]

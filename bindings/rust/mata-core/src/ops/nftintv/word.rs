@@ -3,11 +3,11 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::mem::ManuallyDrop;
 
-use crate::nfaintv::Interval;
+use crate::nfaintv::{Interval, IntervalPost};
 use crate::nftintv::NftIntv;
 use crate::ops::nft_product;
 use crate::ops::nft_word::{
-	self, PostOptions, PostQuery, PostResult, WordQueryError, WordSearchTarget,
+	self, PostOptions, PostQuery, PostResult, SingleStepPost, WordQueryError, WordSearchTarget,
 };
 use crate::{DONT_CARE, EPSILON, JumpMode, SmallStateSet, State, Symbol, Word};
 
@@ -105,6 +105,22 @@ impl WordSearchTarget for NftIntv {
 				}
 			}
 		}
+	}
+}
+
+impl SingleStepPost for IntervalPost {
+	fn has_epsilon(&self) -> bool {
+		self.entries()
+			.last()
+			.is_some_and(|entry| entry.interval.hi == EPSILON)
+	}
+
+	fn targets(&self, symbol: Symbol) -> Option<&SmallStateSet> {
+		self.find(symbol)
+	}
+
+	fn all_targets(&self) -> impl Iterator<Item = &SmallStateSet> {
+		self.entries().iter().map(|entry| &entry.targets)
 	}
 }
 
@@ -422,6 +438,12 @@ pub fn read_word_by_levels(
 			aut.levels.num_levels
 		)));
 	}
+	if let Some(states) =
+		nft_word::read_word_single_step(&aut.levels, aut.initial.as_slice(), words, |state| {
+			&aut.delta[state]
+		}) {
+		return Ok(states);
+	}
 	// The direct interval search skips the partition, whose jump splitting is proportional to the symbols.
 	let initial = {
 		let mut initial: Vec<State> = aut.initial.as_slice().to_vec();
@@ -598,6 +620,39 @@ mod tests {
 				"words {words:?}"
 			);
 		}
+	}
+
+	#[test]
+	fn read_word_unites_wide_interval_frontiers_and_closes_epsilon() {
+		let mut aut = NftIntv::with_states(1, 2);
+		aut.initial.insert(0);
+		let middles: Vec<_> = (0..40).map(|_| aut.add_state_with_level(1)).collect();
+		let ends: Vec<_> = (0..40).map(|_| aut.add_state()).collect();
+		for middle in middles {
+			aut.add_transition(0, Interval::new(1, 1_000_000), middle);
+			for &end in &ends {
+				aut.add_transition(middle, Interval::new(3, 5), end);
+			}
+		}
+		for first in [1, 1_000_000, DONT_CARE] {
+			let reached =
+				read_word_by_levels(&aut, &[vec![first], vec![4]], JumpMode::NoJump).unwrap();
+			assert_eq!(reached.as_slice(), ends);
+		}
+		let words = [vec![1], vec![2]];
+		assert!(
+			read_word_by_levels(&aut, &words, JumpMode::NoJump)
+				.unwrap()
+				.is_empty()
+		);
+
+		let mut expected = ends;
+		let finish = aut.add_state();
+		aut.add_transition(expected[0], Interval::singleton(EPSILON), finish);
+		expected.push(finish);
+		let reached =
+			read_word_by_levels(&aut, &[vec![1], vec![4]], JumpMode::RepeatSymbol).unwrap();
+		assert_eq!(reached.as_slice(), expected);
 	}
 
 	#[test]
