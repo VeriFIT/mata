@@ -29,6 +29,9 @@ For information on contributing to the Python bindings, refer to [`bindings/pyth
    up for review, or set its status to `Draft` when the PR is work-in-progress, and you do not want the PR to be
    reviewed yet.
    When the draft PR is finished and ready for review, switch the status to `Open` to indicate we should review the PR.
+   Drafts run only a short set of the code checks on Linux; marking the PR as ready runs all of them, including macOS
+   and Windows. To save CI time, keep the PR a draft until you do not expect to push more changes. Changes to the
+   website, the playground or the documentation of the bindings also build the website, for drafts too.
    Optionally, you can tag `@Adda0` (and any other contributors you explicitly want to review the PR) to request the
    review directly, be it an open PR or a draft.
 
