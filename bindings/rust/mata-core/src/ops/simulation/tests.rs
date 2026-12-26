@@ -1,6 +1,7 @@
 use super::{
-	SimulationRelation, bit_row_fw_direct_simulation, fw_direct_simulation,
-	identical_successor_classes, quotient_by, reduce, reduce_bisimulation, reduce_simulation,
+	SimulationRelation, bit_row_fw_direct_simulation, fw_direct_block_simulation,
+	fw_direct_simulation, identical_successor_classes, quotient_by, reduce, reduce_bisimulation,
+	reduce_simulation,
 };
 use crate::delta::Transition;
 use crate::ops::reduce::symmetric_quotient_projection;
@@ -99,6 +100,31 @@ fn simlib_simulation_refines_across_relation_words() {
 		for q in 0..71 {
 			// A simulator may reach the final loop earlier, but not later.
 			assert_eq!(relation.get(p, q), p <= q, "{p}, {q}");
+		}
+	}
+}
+
+#[test]
+fn simlib_simulation_agrees_with_bit_rows_across_labels() {
+	let mut aut = Nfa::with_states(72);
+	aut.final_.insert(71);
+	for q in 0..71 {
+		aut.add_transition(q, 9, q + 1);
+		if q % 3 == 0 {
+			aut.add_transition(q, 2, q);
+			aut.add_transition(q, 2, q + 1);
+		}
+		if q % 5 == 0 {
+			aut.add_transition(q, 7, 71);
+		}
+	}
+	aut.add_transition(71, 9, 71);
+
+	let blocks = fw_direct_block_simulation(&aut);
+	let bit_rows = bit_row_fw_direct_simulation(&aut);
+	for p in 0..aut.num_states() {
+		for q in 0..aut.num_states() {
+			assert_eq!(blocks.get(p, q), bit_rows.get(p, q), "({p}, {q})");
 		}
 	}
 }

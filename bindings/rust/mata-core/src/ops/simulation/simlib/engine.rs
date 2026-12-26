@@ -165,7 +165,6 @@ pub(super) struct SimulationEngine<'a> {
 	relation: SplittingRelation,
 	index: Vec<StateElem>,
 	queue: VecDeque<(usize, usize)>,
-	key: Vec<usize>,
 	label_map: Vec<(usize, usize)>,
 	pre_mask: Mask,
 	modified_mask: Mask,
@@ -183,18 +182,16 @@ impl<'a> SimulationEngine<'a> {
 	) -> Self {
 		let pool = CounterPool::new(lts.states);
 		let delta1 = lts.delta1();
-		let mut key = vec![NONE; lts.labels.len() * lts.states];
-		let mut label_map = Vec::with_capacity(lts.labels.len());
-		let mut slot = 0;
-		for (a, set) in delta1.iter().enumerate() {
-			let row_size = pool.row_size();
-			debug_assert!(set.len() > 0);
-			label_map.push((slot / row_size, (slot + set.len() - 1) / row_size + 1));
-			for q in set.iter() {
-				key[a * lts.states + q] = pool.key_of(slot);
-				slot += 1;
-			}
-		}
+		let row_size = pool.row_size();
+		let label_map = lts
+			.labels
+			.iter()
+			.zip(&delta1)
+			.map(|(label, set)| {
+				let slot = label.first_counter_slot;
+				(slot / row_size, (slot + set.len() - 1) / row_size + 1)
+			})
+			.collect();
 		let mut index = vec![StateElem::default(); lts.states];
 		let mut blocks = Blocks::default();
 		for (b, states) in partition.iter().enumerate() {
@@ -212,7 +209,6 @@ impl<'a> SimulationEngine<'a> {
 			lists: RemoveLists::default(),
 			blocks,
 			index,
-			key,
 			label_map,
 			relation: SplittingRelation::new(lts.states, &relation.build_index()),
 			queue: VecDeque::new(),
@@ -365,21 +361,22 @@ impl<'a> SimulationEngine<'a> {
 			let inset = std::mem::take(&mut self.blocks[b].inset);
 			for a in inset.iter() {
 				let label = &self.lts.labels[a];
-				for q in delta1[a].iter() {
+				for (slot, q) in (label.first_counter_slot..).zip(delta1[a].iter()) {
 					let count = label.post[q]
 						.iter()
 						.filter(|&&r| related.get(self.index[r as usize].block as usize))
 						.count();
 					if count != 0 {
-						counter.set(&mut self.pool, self.key[a * self.lts.states + q], count);
+						let key = self.pool.key_of(slot);
+						counter.set(&mut self.pool, key, count);
 					}
 				}
 				unmatched.assign_flat(&delta1[a]);
 				let mut cursor = Cursor::default();
 				while let Some(col) = cursor.next(row) {
 					for r in members(&self.index, self.blocks[col].head) {
-						for &q in &label.pre[r] {
-							unmatched.remove(q as usize);
+						for pred in &label.pre[r] {
+							unmatched.remove(pred.state as usize);
 						}
 					}
 				}
@@ -398,8 +395,8 @@ impl<'a> SimulationEngine<'a> {
 		self.pre_mask.grow(self.blocks.len);
 		self.pre_list.clear();
 		for q in members(&self.index, self.blocks[block].head) {
-			for &p in &self.lts.labels[label].pre[q] {
-				let b = self.index[p as usize].block as usize;
+			for pred in &self.lts.labels[label].pre[q] {
+				let b = self.index[pred.state as usize].block as usize;
 				if !self.pre_mask.get(b) {
 					self.pre_mask.set(b, true);
 					self.pre_list.push(b);
@@ -420,14 +417,12 @@ impl<'a> SimulationEngine<'a> {
 			if !large.contains(a) {
 				continue;
 			}
-			let keys = &self.key[a * self.lts.states..][..self.lts.states];
 			let pre = &self.lts.labels[a].pre;
 			let mut q = target.head;
 			loop {
-				for &p in &pre[q] {
-					let p = p as usize;
-					// SAFETY: every predecessor in the LTS is a state, and `keys` has one slot per state.
-					let key = unsafe { *keys.get_unchecked(p) };
+				for pred in &pre[q] {
+					let p = pred.state as usize;
+					let key = pred.counter_key as usize;
 					if source.counter.decr(&mut self.pool, key) == 0
 						&& self.lists.append(&mut source.remove[a], p)
 					{

@@ -6,6 +6,7 @@ mod relation;
 mod remove_lists;
 mod smart_set;
 
+use counter::CounterPool;
 use relation::Mask;
 pub use relation::{BinaryRelation, PartitionRelation};
 use smart_set::SmartSet;
@@ -20,31 +21,28 @@ use crate::{Level, Nfa, State, Symbol};
 
 const NONE: usize = usize::MAX;
 
-#[derive(Default)]
-struct StateLists {
+struct StateLists<T> {
 	starts: Vec<usize>,
-	values: Vec<u32>,
+	values: Vec<T>,
 }
 
-impl StateLists {
-	fn from_vecs(lists: Vec<Vec<u32>>) -> Self {
+impl<T> StateLists<T> {
+	fn from_vecs(lists: Vec<Vec<State>>, map: impl FnMut(State) -> T) -> Self {
 		let mut starts = Vec::with_capacity(lists.len() + 1);
 		starts.push(0);
 		for list in &lists {
 			starts.push(starts.last().expect("a zero offset") + list.len());
 		}
 		let mut values = Vec::with_capacity(*starts.last().expect("a zero offset"));
-		for mut list in lists {
-			values.append(&mut list);
-		}
+		values.extend(lists.into_iter().flatten().map(map));
 		Self { starts, values }
 	}
 }
 
-impl Index<usize> for StateLists {
-	type Output = [u32];
+impl<T> Index<usize> for StateLists<T> {
+	type Output = [T];
 
-	fn index(&self, index: usize) -> &[u32] {
+	fn index(&self, index: usize) -> &[T] {
 		// SAFETY: labels have one start offset per LTS state plus a sentinel, and callers index by an LTS state.
 		unsafe {
 			let start = *self.starts.get_unchecked(index);
@@ -56,13 +54,20 @@ impl Index<usize> for StateLists {
 
 #[derive(Default)]
 struct LabelBuilder {
-	post: Vec<Vec<u32>>,
-	pre: Vec<Vec<u32>>,
+	post: Vec<Vec<State>>,
+	pre: Vec<Vec<State>>,
+}
+
+#[derive(Clone, Copy)]
+struct Predecessor {
+	state: State,
+	counter_key: u32,
 }
 
 struct Label {
-	post: StateLists,
-	pre: StateLists,
+	post: StateLists<State>,
+	pre: StateLists<Predecessor>,
+	first_counter_slot: usize,
 }
 
 /// The transition lists indexed by label and state, and the incoming labels of each state.
@@ -100,24 +105,41 @@ impl ExplicitLts {
 			if pre.len() <= target {
 				pre.resize_with(target + 1, Vec::new);
 			}
-			post[source].push(target as u32);
-			pre[target].push(source as u32);
+			post[source].push(edge.target);
+			pre[target].push(edge.source);
 		}
 		let mut incoming: Vec<_> = (0..states)
 			.map(|_| SmartSet::with_range(labels.len()))
 			.collect();
-		for (a, label) in labels.iter_mut().enumerate() {
-			label.post.resize_with(states, Vec::new);
-			label.pre.resize_with(states, Vec::new);
-			for (labels, pre) in incoming.iter_mut().zip(&label.pre) {
-				labels.init(a, pre.len());
-			}
-		}
+		let pool = CounterPool::new(states);
+		let mut keys = vec![0; states];
+		let mut slot = 0;
 		let labels = labels
 			.into_iter()
-			.map(|label| Label {
-				post: StateLists::from_vecs(label.post),
-				pre: StateLists::from_vecs(label.pre),
+			.enumerate()
+			.map(|(a, mut label)| {
+				label.post.resize_with(states, Vec::new);
+				label.pre.resize_with(states, Vec::new);
+				let first_counter_slot = slot;
+				// Use the same state order as delta1, including when a label spans counter rows.
+				for (q, post) in label.post.iter().enumerate() {
+					if !post.is_empty() {
+						keys[q] = u32::try_from(pool.key_of(slot))
+							.expect("simulation counter key exceeds 32 bits");
+						slot += 1;
+					}
+				}
+				for (labels, pre) in incoming.iter_mut().zip(&label.pre) {
+					labels.init(a, pre.len());
+				}
+				Label {
+					post: StateLists::from_vecs(label.post, std::convert::identity),
+					pre: StateLists::from_vecs(label.pre, |state| Predecessor {
+						state,
+						counter_key: keys[state as usize],
+					}),
+					first_counter_slot,
+				}
 			})
 			.collect();
 		Self {
