@@ -766,8 +766,12 @@ impl Delta {
 			offsets
 				.windows(2)
 				.map(|p| {
-					builder.items.extend_from_slice(&moves[p[0]..p[1]]);
-					builder.build()
+					let entering = &mut moves[p[0]..p[1]];
+					entering.sort_unstable();
+					IntervalPost::from_sorted(entering.iter().copied()).unwrap_or_else(|| {
+						builder.items.extend_from_slice(entering);
+						builder.build()
+					})
 				})
 				.collect(),
 		)
