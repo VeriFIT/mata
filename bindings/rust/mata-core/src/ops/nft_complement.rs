@@ -11,7 +11,7 @@ use crate::nft::InvalidLevels;
 use crate::ops::inclusion::antichain::{Macrostate, ProcessedAntichain, macrostate_signature};
 use crate::ops::inclusion::are_disjoint;
 use crate::ops::nft_determinize::determinize;
-use crate::ops::nft_jump_subsets::{JumpSubsets, Successors, Unwinding};
+use crate::ops::nft_jump_subsets::{JumpSubsets, Unwinding};
 use crate::run::{Run, Word};
 use crate::{
 	DONT_CARE, EPSILON, JumpMode, Level, Nft, SparseSet, State, StatePost, Symbol, SymbolPost,
@@ -74,18 +74,18 @@ impl SubsetStates {
 		result: &mut Nft,
 		subsets: &JumpSubsets<'_>,
 		level: Level,
-		places: Vec<State>,
+		places: &[State],
 	) -> State {
 		if places.is_empty() {
 			// Sparse transducers with large alphabets take most of their moves to these sinks.
 			return *self.empty[level as usize].get_or_insert_with(|| {
 				let state = result.add_state_with_level(level);
-				self.sets.push(places);
+				self.sets.push(Vec::new());
 				self.worklist.push(state);
 				state
 			});
 		}
-		let hash = hash_range(&places);
+		let hash = hash_range(places);
 		let sets = &self.sets;
 		let map = &mut self.maps[level as usize];
 		if let Some(&(found, _)) = map.find(hash, |&(id, key_hash)| {
@@ -94,11 +94,11 @@ impl SubsetStates {
 			return found;
 		}
 		let state = result.add_state_with_level(level);
-		if level == 0 && subsets.has_final(&places) {
+		if level == 0 && subsets.has_final(places) {
 			result.aut.final_.insert(state);
 		}
 		map.insert_unique(hash, (state, hash), |&(_, hash)| hash);
-		self.sets.push(places);
+		self.sets.push(places.to_vec());
 		self.worklist.push(state);
 		state
 	}
@@ -121,36 +121,34 @@ fn determinize_jumps(aut: &Nft, symbols: &[Symbol]) -> Nft {
 	};
 	let mut initial = aut.aut.initial.as_slice().to_vec();
 	initial.sort_unstable();
-	let initial_res = states.state_of(&mut result, &subsets, 0, initial);
+	let initial_res = states.state_of(&mut result, &subsets, 0, &initial);
 	result.aut.initial.insert(initial_res);
 
-	let mut successors: Successors = Vec::new();
 	while let Some(source) = states.worklist.pop() {
 		let level = result.levels.get(source);
-		subsets.successors(&states.sets[source as usize], level, false, &mut successors);
-		let mut post = Vec::with_capacity(successors.len());
+		subsets.gather(&states.sets[source as usize], level);
+		let mut post = Vec::with_capacity(symbols.len());
 		let next_level = if level + 1 == num_levels {
 			0
 		} else {
 			level + 1
 		};
 		let may_skip = next_level != 0 && symbols.len() <= 1;
-		for (letter, mut targets) in successors.drain(..) {
-			let mut target_level = next_level;
-			if may_skip && subsets.reads_only(&targets, letter) {
-				let event_level = subsets.next_event_level(&targets, target_level);
-				targets = subsets.follow(&targets, event_level, letter);
-				target_level = if event_level == num_levels {
+		subsets.for_each_successor(false, |subsets, letter, targets| {
+			let target = if may_skip && subsets.reads_only(targets, letter) {
+				let event_level = subsets.next_event_level(targets, next_level);
+				let targets = subsets.follow(targets, event_level, letter);
+				let target_level = if event_level == num_levels {
 					0
 				} else {
 					event_level
 				};
-			}
-			post.push(SymbolPost::single(
-				letter,
-				states.state_of(&mut result, &subsets, target_level, targets),
-			));
-		}
+				states.state_of(&mut result, subsets, target_level, &targets)
+			} else {
+				states.state_of(&mut result, subsets, next_level, targets)
+			};
+			post.push(SymbolPost::single(letter, target));
+		});
 		*result.aut.delta.mutable_state_post(source) = StatePost(post);
 	}
 	result
@@ -521,7 +519,6 @@ fn is_universal_jumps<const WITNESS: bool>(nft: &Nft, symbols: &[Symbol]) -> (bo
 	let mut subsets = JumpSubsets::new(nft, symbols);
 	let mut search = UniversalSearch::<WITNESS>::new(&nft.aut.initial, nft.levels.num_levels);
 	let mut places = Vec::new();
-	let mut successors: Successors = Vec::new();
 	let mut steps: Vec<(Segment, Vec<State>)> = Vec::new();
 	while let Some((node, level)) = search.pop(&mut places) {
 		let event_level = subsets.next_event_level(&places, level);
@@ -548,12 +545,10 @@ fn is_universal_jumps<const WITNESS: bool>(nft: &Nft, symbols: &[Symbol]) -> (bo
 				steps.push((segment, subsets.follow(&places, event_level, symbol)));
 			}
 		} else {
-			subsets.successors(&places, level, true, &mut successors);
-			steps.extend(
-				successors
-					.drain(..)
-					.map(|(symbol, targets)| (Segment::letter(symbol), targets)),
-			);
+			subsets.gather(&places, level);
+			subsets.for_each_successor(true, |_, symbol, targets| {
+				steps.push((Segment::letter(symbol), targets.to_vec()));
+			});
 		}
 
 		for (segment, succ) in steps.drain(..) {
@@ -582,6 +577,38 @@ mod tests {
 		assert_eq!(witness.as_deref(), Some(expected));
 		let words = mk_level_word_from_word(nft, expected).expect("whole rounds");
 		assert!(!is_in_lang(nft, &words, JumpMode::RepeatSymbol).expect("one word per tape"));
+	}
+
+	#[test]
+	fn complement_keeps_wildcard_and_concrete_successors_separate_from_foreign_letters() {
+		let (low, foreign, high) = (7, 8, DONT_CARE - 1);
+		let mut nft = Nft::with_states(3, 2);
+		nft.aut.initial.insert(0);
+		nft.aut.final_.insert(0);
+		nft.levels.set(1, 1);
+		nft.levels.set(2, 1);
+		nft.aut.delta.add(0, DONT_CARE, 1);
+		nft.aut.delta.add(1, high, 0);
+		nft.aut.delta.add(0, high, 2);
+		nft.aut.delta.add(2, low, 0);
+		nft.aut.delta.add(0, foreign, 0);
+
+		let result = complement(&nft, &[low, high]).unwrap();
+		for (word, accepted) in [
+			([low, low], true),
+			([low, high], false),
+			([high, low], false),
+			([high, high], false),
+			([foreign, foreign], false),
+			([foreign, high], true),
+		] {
+			let words = mk_level_word_from_word(&result, &word).unwrap();
+			assert_eq!(
+				is_in_lang(&result, &words, JumpMode::RepeatSymbol).unwrap(),
+				accepted,
+				"{word:?}"
+			);
+		}
 	}
 
 	#[test]

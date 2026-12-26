@@ -12,9 +12,6 @@
 
 use crate::{DONT_CARE, Level, Nft, State, Symbol};
 
-/// The successors of a subset by letter, in the order of letters; empty for a symbol no place reads.
-pub(super) type Successors = Vec<(Symbol, Vec<State>)>;
-
 /// The level of `state`, also of a state past the level vector.
 fn level_of(nft: &Nft, state: State) -> Level {
 	nft.levels.levels.get(state as usize).copied().unwrap_or(0)
@@ -54,9 +51,11 @@ pub(super) struct JumpSubsets<'a> {
 	moves: Vec<(Symbol, State)>,
 	/// The cursor numbered `num_original_states + i` is `cursors[i]`: (target, label).
 	cursors: Vec<(State, Symbol)>,
-	letter_moves: Vec<(Symbol, State)>,
+	/// Pack the label above the target so a single integer comparison orders both.
+	letter_moves: Vec<u64>,
 	wildcard_targets: Vec<State>,
 	targets: Vec<State>,
+	merged_targets: Vec<State>,
 }
 
 impl<'a> JumpSubsets<'a> {
@@ -127,6 +126,7 @@ impl<'a> JumpSubsets<'a> {
 			letter_moves: Vec::new(),
 			wildcard_targets: Vec::new(),
 			targets: Vec::new(),
+			merged_targets: Vec::new(),
 		};
 		let posts = nft.aut.delta.posts();
 		// The cursors, sorted, so that a jump finds its own by a binary search.
@@ -220,16 +220,8 @@ impl<'a> JumpSubsets<'a> {
 		event_level
 	}
 
-	/// The subsets one level after `places` on `level`: over every symbol of the symbols, and, unless
-	/// `only_symbols`, over every other letter some place reads.
-	pub(super) fn successors(
-		&mut self,
-		places: &[State],
-		level: Level,
-		only_symbols: bool,
-		successors: &mut Successors,
-	) {
-		successors.clear();
+	/// Gathers the moves of `places` on `level` for [`Self::for_each_successor`].
+	pub(super) fn gather(&mut self, places: &[State], level: Level) {
 		self.letter_moves.clear();
 		self.wildcard_targets.clear();
 		for &place in places {
@@ -254,39 +246,55 @@ impl<'a> JumpSubsets<'a> {
 		self.letter_moves.dedup();
 		self.wildcard_targets.sort_unstable();
 		self.wildcard_targets.dedup();
+	}
 
+	/// Visits successors over the requested symbols and, unless `only_symbols`, over other letters with moves.
+	/// Each target set is borrowed from scratch storage; callers only copy the sets they keep.
+	pub(super) fn for_each_successor(
+		&mut self,
+		only_symbols: bool,
+		mut visit: impl FnMut(&Self, Symbol, &[State]),
+	) {
 		// The letters are the symbols merged with the letters of the moves.
 		let (mut symbol, mut letter_move) = (0, 0);
 		while symbol < self.symbols.len() || letter_move < self.letter_moves.len() {
 			let is_symbol = symbol < self.symbols.len()
 				&& (letter_move == self.letter_moves.len()
-					|| self.symbols[symbol] <= self.letter_moves[letter_move].0);
+					|| self.symbols[symbol]
+						<= (self.letter_moves[letter_move] >> State::BITS) as Symbol);
 			let letter = if is_symbol {
 				self.symbols[symbol]
 			} else {
-				self.letter_moves[letter_move].0
+				(self.letter_moves[letter_move] >> State::BITS) as Symbol
 			};
 			if is_symbol {
 				symbol += 1;
 			}
 			self.targets.clear();
-			while letter_move < self.letter_moves.len()
-				&& self.letter_moves[letter_move].0 == letter
-			{
-				self.targets.push(self.letter_moves[letter_move].1);
+			while let Some(&key) = self.letter_moves.get(letter_move) {
+				if (key >> State::BITS) as Symbol != letter {
+					break;
+				}
+				self.targets.push(key as State);
 				letter_move += 1;
 			}
 			if !is_symbol && only_symbols {
 				continue;
 			}
 			if is_symbol && !self.wildcard_targets.is_empty() {
-				// Both are sorted and duplicate-free.
-				successors.push((
-					letter,
-					crate::sync_iter::merge(&self.targets, &self.wildcard_targets),
-				));
+				if self.targets.is_empty() {
+					visit(self, letter, &self.wildcard_targets);
+				} else {
+					self.merged_targets.clear();
+					crate::sync_iter::merge_into(
+						&mut self.merged_targets,
+						&self.targets,
+						&self.wildcard_targets,
+					);
+					visit(self, letter, &self.merged_targets);
+				}
 			} else {
-				successors.push((letter, self.targets.clone()));
+				visit(self, letter, &self.targets);
 			}
 		}
 	}
@@ -296,7 +304,8 @@ impl<'a> JumpSubsets<'a> {
 		if self.is_wildcard(label) {
 			self.wildcard_targets.push(target);
 		} else {
-			self.letter_moves.push((label, target));
+			let key = (u64::from(label) << State::BITS) | u64::from(target);
+			self.letter_moves.push(key);
 		}
 	}
 
