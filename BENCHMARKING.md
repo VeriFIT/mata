@@ -8,6 +8,16 @@
 > infrastructure. The in-repository infrastructure in `./tests-integration/` described below is meant for quick local
 > measurements, profiling and integration testing.
 
+To decide whether a change makes Mata faster or slower, use one command in `automata-lib-bench`:
+
+```sh
+just ab <base revision> <new revision> --fetch-from <path to your clone of Mata>
+```
+
+It builds both revisions, claims CPUs, repeats the measurement until the result is clear, and prints a verdict. For the
+effect on Z3-Noodler, use `just ab` in [smt-bench](https://github.com/VeriFIT/smt-bench). Write a harness of your own only
+for what these cannot measure.
+
 We have several repositories for all the NFA benchmarks and the benchmarking infrastructure:
 
 - **[VeriFIT/automata-lib-bench](https://github.com/VeriFIT/automata-lib-bench)**
