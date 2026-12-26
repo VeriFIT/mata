@@ -1746,7 +1746,7 @@ std::vector<State>
 		is_visited[root] = true;
 		stack.emplace_back(root, 0);
 		while (!stack.empty()) {
-			auto& [state, next]{stack.back()};
+			auto& [state, next] = stack.back();
 			if (next == predecessors[state].size()) {
 				*--first = state;
 				stack.pop_back();
