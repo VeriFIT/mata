@@ -60,7 +60,7 @@ sudo make install
 We first explain how to compile the library and test binary sources in `./tests-integration/src/`.
 Next, we explain how to test the performance of Mata and profile Mata in the following sections.
 
-If you plan to use the existing benchmarking infrastructure in `./tests-integration/`, enter the Python environment in `./tests-integration/`:
+If you plan to use the existing benchmarking infrastructure in `./tests-integration/`, enter the Python environment in `./tests-integration/` (`pycobench` needs Python 3.14 or newer):
 
 ```sh
 python3 -m venv .venv
