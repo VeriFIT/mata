@@ -9,8 +9,7 @@ use super::composite::restrict;
 use super::inclusion::antichain::{Macrostate, ProcessedAntichain, macrostate_signature};
 use super::inclusion::{
 	InclusionAlgorithm, are_equivalent_epsilon_as_symbol, are_equivalent_epsilon_as_symbol_with,
-	is_included as nfa_is_included, is_included_epsilon_as_symbol,
-	is_included_epsilon_as_symbol_with_witness, used_symbols,
+	is_included_epsilon_as_symbol, is_included_epsilon_as_symbol_with_witness, used_symbols,
 };
 use super::lang_difference::is_included_naive as nfa_is_included_naive;
 use super::nft_complement::{accepting_run, complement, letters_of, repeat_word_for_path, span};
@@ -903,7 +902,8 @@ fn explore_node<'m, const WITNESS: bool>(
 
 /// Whether the relation of `smaller` is included in the relation of `bigger` (libmata's `nft::is_included`
 /// with no alphabet and the default `"antichains"` algorithm: `algorithms::is_included_antichains`).
-/// With EPSILON, uses naive whole-round inclusion, whose decisions respect tuple membership.
+/// EPSILON is an ordinary letter, as in [`are_equivalent`]: the flat relations are compared, so the operands may
+/// place EPSILON differently in equal tuples and not be included.
 ///
 /// # Errors
 ///
@@ -913,11 +913,12 @@ pub fn is_included(
 	bigger: &Nft,
 	jump_mode: JumpMode,
 ) -> Result<bool, InvalidLevels> {
-	is_included_impl::<false>(smaller, bigger, jump_mode).map(|(included, _)| included)
+	is_included_antichains_impl::<false>(smaller, bigger, jump_mode, None)
+		.map(|(included, _)| included)
 }
 
 /// [`is_included`] with a counterexample run through `smaller` on failure. Lazy jump cursors are marked by
-/// [`State::MAX`] on the path. With EPSILON, retains the naive inclusion witness semantics.
+/// [`State::MAX`] on the path.
 ///
 /// # Errors
 ///
@@ -927,51 +928,25 @@ pub fn is_included_with_witness(
 	bigger: &Nft,
 	jump_mode: JumpMode,
 ) -> Result<(bool, Option<Run>), InvalidLevels> {
-	is_included_impl::<true>(smaller, bigger, jump_mode)
+	is_included_antichains_impl::<true>(smaller, bigger, jump_mode, None)
 }
 
-fn is_included_impl<const WITNESS: bool>(
+/// libmata's `algorithms::is_included_antichains` with the `letters` of an alphabet, if any.
+fn is_included_antichains_impl<const WITNESS: bool>(
 	smaller: &Nft,
 	bigger: &Nft,
 	jump_mode: JumpMode,
+	letters: Option<&[Symbol]>,
 ) -> Result<(bool, Option<Run>), InvalidLevels> {
 	smaller.validate_levels("is_included_antichains")?;
 	bigger.validate_levels("is_included_antichains")?;
 	if std::ptr::eq(smaller, bigger) {
 		return Ok((true, None));
 	}
-	if has_epsilon(smaller) || has_epsilon(bigger) {
-		if !WITNESS {
-			return Ok((is_included_naive(smaller, bigger, jump_mode)?, None));
-		}
-		if is_included_naive(smaller, bigger, jump_mode)? {
-			return Ok((true, None));
-		}
-		if smaller.levels.num_levels != bigger.levels.num_levels {
-			return Ok((false, None));
-		}
-		let candidate = if let Some(symbols) = lazy_alphabet(smaller, bigger, jump_mode, None) {
-			let mut smaller_unwinding = LazyUnwinding::new::<true>(smaller, &symbols, jump_mode);
-			let mut bigger_unwinding = LazyUnwinding::new::<true>(bigger, &symbols, jump_mode);
-			is_included_lazily::<true>(&mut smaller_unwinding, &mut bigger_unwinding).1
-		} else {
-			is_included_epsilon_as_symbol_with_witness(&smaller.aut, &bigger.aut)
-		};
-		if let Some(run) = candidate {
-			let valid = mk_level_word_from_word(smaller, &run.word).is_ok_and(|words| {
-				is_in_lang(smaller, &words, jump_mode).expect("one word per tape")
-					&& !is_in_lang(bigger, &words, jump_mode).expect("one word per tape")
-			});
-			if valid {
-				return Ok((false, Some(run)));
-			}
-		}
-		return Ok((false, enumerated_witness(smaller, bigger, jump_mode)));
-	}
 	if smaller.levels.num_levels != bigger.levels.num_levels {
 		return Ok((false, None));
 	}
-	if let Some(symbols) = lazy_alphabet(smaller, bigger, jump_mode, None) {
+	if let Some(symbols) = lazy_alphabet(smaller, bigger, jump_mode, letters) {
 		let mut smaller_unwinding = LazyUnwinding::new::<WITNESS>(smaller, &symbols, jump_mode);
 		let mut bigger_unwinding = LazyUnwinding::new::<WITNESS>(bigger, &symbols, jump_mode);
 		return Ok(is_included_lazily::<WITNESS>(
@@ -1053,12 +1028,11 @@ pub fn is_included_naive(
 	bigger: &Nft,
 	jump_mode: JumpMode,
 ) -> Result<bool, InvalidLevels> {
-	is_included_naive_impl::<false>(smaller, bigger, jump_mode).map(|(included, _)| included)
+	is_included_naive_impl::<false>(smaller, bigger, jump_mode, None).map(|(included, _)| included)
 }
 
 /// Naive inclusion with a counterexample run on failure. As in libmata, the path is translated from product
-/// states when possible. With EPSILON, flat inclusion decides and the first shortlex counterexample is enumerated;
-/// its path is empty.
+/// states when possible.
 ///
 /// # Errors
 ///
@@ -1068,27 +1042,15 @@ pub fn is_included_naive_with_witness(
 	bigger: &Nft,
 	jump_mode: JumpMode,
 ) -> Result<(bool, Option<Run>), InvalidLevels> {
-	is_included_naive_impl::<true>(smaller, bigger, jump_mode)
+	is_included_naive_impl::<true>(smaller, bigger, jump_mode, None)
 }
 
-/// The first shortlex word accepted by `smaller` and rejected by `bigger`.
-fn enumerated_witness(smaller: &Nft, bigger: &Nft, jump_mode: JumpMode) -> Option<Run> {
-	smaller.get_words_lazy(None, jump_mode).find_map(|word| {
-		let word = word.ok()?;
-		let words = mk_level_word_from_word(smaller, &word).ok()?;
-		let accepted_smaller = is_in_lang(smaller, &words, jump_mode).expect("one word per tape");
-		let accepted_bigger = is_in_lang(bigger, &words, jump_mode).expect("one word per tape");
-		(accepted_smaller && !accepted_bigger).then_some(Run {
-			word,
-			path: Vec::new(),
-		})
-	})
-}
-
+/// libmata's `algorithms::is_included_naive` with the `letters` of an alphabet, if any.
 fn is_included_naive_impl<const WITNESS: bool>(
 	smaller: &Nft,
 	bigger: &Nft,
 	jump_mode: JumpMode,
+	letters: Option<&[Symbol]>,
 ) -> Result<(bool, Option<Run>), InvalidLevels> {
 	smaller.validate_levels("is_included_naive")?;
 	bigger.validate_levels("is_included_naive")?;
@@ -1096,26 +1058,21 @@ fn is_included_naive_impl<const WITNESS: bool>(
 		return Ok((true, None));
 	}
 	let bigger_wildcard = has_dont_care_transition(bigger);
-	let symbols = unwinding_symbols(
+	let symbols = symbols_or_inferred(
 		smaller,
 		bigger,
 		bigger_wildcard || has_dont_care_transition(smaller),
+		letters,
 	);
-	let epsilon = has_epsilon(smaller) || has_epsilon(bigger);
-	if epsilon {
-		if smaller.levels.num_levels != bigger.levels.num_levels {
-			return Ok((false, None));
-		}
-		let unwound_smaller = smaller.unwind_jumps(&symbols, jump_mode)?;
-		let mut flat_smaller = unwound_smaller.aut.clone();
-		let mut flat_bigger = bigger.to_nfa_update_copy(&symbols, jump_mode)?;
-		flat_smaller.remove_epsilon(EPSILON);
-		flat_bigger.remove_epsilon(EPSILON);
-		let included = nfa_is_included(&flat_smaller, &flat_bigger);
-		if included || !WITNESS {
-			return Ok((included, None));
-		}
-		return Ok((false, enumerated_witness(smaller, bigger, jump_mode)));
+	let mut complement_symbols = symbols.clone();
+	if (has_epsilon(smaller) || has_epsilon(bigger)) && complement_symbols.last() != Some(&EPSILON)
+	{
+		complement_symbols.push(EPSILON);
+	}
+	// libmata delegates whenever the complement alphabet contains EPSILON, even if only the explicit
+	// alphabet supplied it, because completion would invent EPSILON wildcard matches.
+	if complement_symbols.last() == Some(&EPSILON) && bigger_wildcard {
+		return is_included_antichains_impl::<WITNESS>(smaller, bigger, jump_mode, letters);
 	}
 
 	// Complement reads jumps in RepeatSymbol mode; spell out AppendDontCares padding first.
@@ -1124,7 +1081,7 @@ fn is_included_naive_impl<const WITNESS: bool>(
 	} else {
 		None
 	};
-	let complemented = complement(unwound.as_ref().unwrap_or(bigger), &symbols)?;
+	let complemented = complement(unwound.as_ref().unwrap_or(bigger), &complement_symbols)?;
 	let mut map = ProductMap::new();
 	let product = intersection(
 		smaller,
@@ -1269,78 +1226,16 @@ pub fn is_included_over(
 	let letters = letters.as_deref();
 	match algorithm {
 		NftInclusionAlgorithm::Antichains => {
-			is_included_antichains_over(smaller, bigger, jump_mode, letters)
+			is_included_antichains_impl::<false>(smaller, bigger, jump_mode, letters)
 		}
-		NftInclusionAlgorithm::Naive => is_included_naive_over(smaller, bigger, jump_mode, letters),
+		NftInclusionAlgorithm::Naive => {
+			is_included_naive_impl::<false>(smaller, bigger, jump_mode, letters)
+		}
 	}
+	.map(|(included, _)| included)
 }
 
-/// The literal `algorithms::is_included_naive` decision, including its EPSILON-as-letter behavior.
-fn is_included_naive_over(
-	smaller: &Nft,
-	bigger: &Nft,
-	jump_mode: JumpMode,
-	letters: Option<&[Symbol]>,
-) -> Result<bool, InvalidLevels> {
-	smaller.validate_levels("is_included_naive")?;
-	bigger.validate_levels("is_included_naive")?;
-	let symbols = symbols_or_inferred(
-		smaller,
-		bigger,
-		has_dont_care_transition(smaller) || has_dont_care_transition(bigger),
-		letters,
-	);
-	let mut complement_symbols = symbols.clone();
-	if (has_epsilon(smaller) || has_epsilon(bigger)) && complement_symbols.last() != Some(&EPSILON)
-	{
-		complement_symbols.push(EPSILON);
-	}
-	// libmata delegates whenever the complement alphabet contains EPSILON, even if only the explicit
-	// alphabet supplied it, because completion would invent EPSILON wildcard matches.
-	if complement_symbols.last() == Some(&EPSILON) && has_dont_care_transition(bigger) {
-		return is_included_antichains_over(smaller, bigger, jump_mode, letters);
-	}
-	// Complement reads jumps in RepeatSymbol mode; spell out AppendDontCares padding first.
-	let unwound = if jump_mode == JumpMode::AppendDontCares && bigger.contains_jump_transitions() {
-		Some(bigger.unwind_jumps(&symbols, jump_mode)?)
-	} else {
-		None
-	};
-	let complemented = complement(unwound.as_ref().unwrap_or(bigger), &complement_symbols)?;
-	let product = intersection(
-		smaller,
-		&complemented,
-		None,
-		jump_mode,
-		State::MAX,
-		State::MAX,
-	)?;
-	Ok(product.aut.is_lang_empty())
-}
-
-/// The literal `algorithms::is_included_antichains` decision: unlike [`is_included`], EPSILON stays an
-/// ordinary letter, as in libmata.
-fn is_included_antichains_over(
-	smaller: &Nft,
-	bigger: &Nft,
-	jump_mode: JumpMode,
-	letters: Option<&[Symbol]>,
-) -> Result<bool, InvalidLevels> {
-	smaller.validate_levels("is_included_antichains")?;
-	bigger.validate_levels("is_included_antichains")?;
-	if smaller.levels.num_levels != bigger.levels.num_levels {
-		return Ok(false);
-	}
-	if let Some(symbols) = lazy_alphabet(smaller, bigger, jump_mode, letters) {
-		let mut smaller_unwinding = LazyUnwinding::new::<false>(smaller, &symbols, jump_mode);
-		let mut bigger_unwinding = LazyUnwinding::new::<false>(bigger, &symbols, jump_mode);
-		return Ok(is_included_lazily::<false>(&mut smaller_unwinding, &mut bigger_unwinding).0);
-	}
-	Ok(is_included_epsilon_as_symbol(&smaller.aut, &bigger.aut))
-}
-
-/// The literal `algorithms::is_included_antichains` decision with a counterexample run: EPSILON stays an
-/// ordinary letter here too, so this never redirects to naive inclusion.
+/// [`is_included_with_witness`] with the `letters` of an alphabet, if any.
 ///
 /// # Errors
 ///
@@ -1351,21 +1246,7 @@ pub fn is_included_antichains_with_witness_over(
 	jump_mode: JumpMode,
 	letters: Option<&[Symbol]>,
 ) -> Result<(bool, Option<Run>), InvalidLevels> {
-	smaller.validate_levels("is_included_antichains")?;
-	bigger.validate_levels("is_included_antichains")?;
-	if smaller.levels.num_levels != bigger.levels.num_levels {
-		return Ok((false, None));
-	}
-	if let Some(symbols) = lazy_alphabet(smaller, bigger, jump_mode, letters) {
-		let mut smaller_unwinding = LazyUnwinding::new::<true>(smaller, &symbols, jump_mode);
-		let mut bigger_unwinding = LazyUnwinding::new::<true>(bigger, &symbols, jump_mode);
-		return Ok(is_included_lazily::<true>(
-			&mut smaller_unwinding,
-			&mut bigger_unwinding,
-		));
-	}
-	let witness = is_included_epsilon_as_symbol_with_witness(&smaller.aut, &bigger.aut);
-	Ok((witness.is_none(), witness))
+	is_included_antichains_impl::<true>(smaller, bigger, jump_mode, letters)
 }
 
 /// libmata's `nft::are_equivalent(lhs, rhs, alphabet, jump_mode, {{"algorithm", ...}})`, given the sorted, unique
@@ -1659,13 +1540,28 @@ mod tests {
 	}
 
 	#[test]
-	fn naive_inclusion_accepts_the_same_empty_tuple_after_epsilon_removal() {
-		let lhs = nft(&[0, 0], &[0], &[0], &[]);
-		let rhs = nft(&[0, 0], &[0], &[1], &[(0, EPSILON, 1)]);
-		assert!(is_included(&lhs, &rhs, JumpMode::RepeatSymbol).unwrap());
-		assert!(is_included_naive(&lhs, &rhs, JumpMode::RepeatSymbol).unwrap());
-		let (included, witness) =
-			is_included_naive_with_witness(&lhs, &rhs, JumpMode::RepeatSymbol).unwrap();
-		assert!(included && witness.is_none());
+	fn inclusion_keeps_the_tapes_of_epsilon_apart() {
+		// The words of (ab, epsilon) and (a, b) differ only by EPSILON.
+		let padded = nft(
+			&[0, 1, 0, 1, 0],
+			&[0],
+			&[4],
+			&[(0, 1, 1), (1, EPSILON, 2), (2, 2, 3), (3, EPSILON, 4)],
+		);
+		let plain = nft(&[0, 1, 0], &[0], &[2], &[(0, 1, 1), (1, 2, 2)]);
+		let mode = JumpMode::RepeatSymbol;
+		for (smaller, bigger) in [(&padded, &plain), (&plain, &padded)] {
+			assert!(!is_included(smaller, bigger, mode).unwrap());
+			assert!(!is_included_naive(smaller, bigger, mode).unwrap());
+			for (included, witness) in [
+				is_included_with_witness(smaller, bigger, mode).unwrap(),
+				is_included_naive_with_witness(smaller, bigger, mode).unwrap(),
+			] {
+				assert!(!included);
+				let words = mk_level_word_from_word(smaller, &witness.unwrap().word).unwrap();
+				assert!(is_in_lang(smaller, &words, mode).unwrap());
+				assert!(!is_in_lang(bigger, &words, mode).unwrap());
+			}
+		}
 	}
 }

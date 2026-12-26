@@ -23,8 +23,7 @@ fn numbered<'a>(
 
 /// Language inclusion over the symbols used by both operands.
 ///
-/// libmata's `nftintv::is_included` runs `nft::is_included` with the default `"antichains"` algorithm even when
-/// an operand uses EPSILON, which stays a letter there; it never redirects to the naive whole-round inclusion.
+/// EPSILON is an ordinary letter, as in libmata's `nftintv::is_included` and in the inclusion of explicit NFTs.
 ///
 /// # Errors
 /// When an operand has invalid levels.

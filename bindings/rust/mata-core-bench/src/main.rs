@@ -599,7 +599,8 @@ fn load_inputs<K: Kind>(
 	Ok(Inputs { cpp, rust })
 }
 
-/// Rust correctness and whether the native naive result is comparable, with native incompatibilities reported.
+/// Rust correctness and whether the native result is comparable. The decisions have to agree, and a counterexample
+/// has to separate the flat relations, where EPSILON is a letter; its tuple may still be in both.
 fn compare_nft_answer(
 	cpp: &Canon,
 	rust: &Canon,
@@ -609,6 +610,7 @@ fn compare_nft_answer(
 	let (
 		Canon::NftAnswer {
 			tuple_valid: cpp_tuple,
+			flat_valid: cpp_flat,
 			semantic_valid: cpp_semantic,
 			..
 		},
@@ -628,9 +630,12 @@ fn compare_nft_answer(
 	report["flat_ok"] = json!(rust_flat);
 	report["semantic_ok"] = json!(rust_semantic);
 	report["rust_out"] = rust.summary();
-	let time_comparable = decision_equal && *cpp_semantic && *cpp_tuple;
+	let time_comparable = decision_equal && *cpp_semantic && *cpp_flat;
 	report["time_comparable"] = json!(time_comparable);
-	Some((*rust_semantic && *rust_tuple, time_comparable))
+	Some((
+		*rust_semantic && *rust_flat && decision_equal,
+		time_comparable,
+	))
 }
 
 fn run<K: Kind + Clone>(spec: &Spec<K::Cpp, K>, group_path: &Path, options: &RunOptions) -> Value {

@@ -193,103 +193,17 @@ pub fn complement(aut: &Nft, requested_symbols: &[Symbol]) -> Result<Nft, Invali
 	Ok(result)
 }
 
-fn has_epsilon(nft: &Nft) -> bool {
-	nft.aut
-		.delta
-		.posts()
-		.iter()
-		.any(|post| post.last().is_some_and(|entry| entry.symbol == EPSILON))
-}
-
-pub(super) fn flat_post(aut: &crate::Nfa, states: &[State], symbol: Symbol) -> Vec<State> {
-	let mut result = Vec::new();
-	for &state in states {
-		let post = aut.delta.state_post(state);
-		if symbol == DONT_CARE {
-			for symbol_post in post.iter().filter(|post| post.symbol != EPSILON) {
-				result.extend_from_slice(&symbol_post.targets);
-			}
-			continue;
-		}
-		if let Some(symbol_post) = post.find(symbol) {
-			result.extend_from_slice(&symbol_post.targets);
-		}
-		if symbol != EPSILON
-			&& let Some(symbol_post) = post.find(DONT_CARE)
-		{
-			result.extend_from_slice(&symbol_post.targets);
-		}
-	}
-	result.sort_unstable();
-	result.dedup();
-	result
-}
-
-/// Universality of whole rounds over the epsilon-free flat language; node `.1` is the next tape index.
-fn is_universal_flat<const WITNESS: bool>(
-	nft: &Nft,
-	symbols: &[Symbol],
-) -> Result<(bool, Option<Word>), InvalidLevels> {
-	type Node = (Vec<State>, usize);
-	type Predecessor = Option<(Node, Symbol)>;
-	let mut aut = nft.to_nfa_update_copy(symbols, JumpMode::RepeatSymbol)?;
-	aut.remove_epsilon(EPSILON);
-	let num_levels = nft.levels.num_levels;
-	let mut initial = aut.initial.as_slice().to_vec();
-	initial.sort_unstable();
-	let initial: Node = (initial, 0);
-	let mut worklist = vec![initial.clone()];
-	let mut seen = std::collections::HashSet::from([initial.clone()]);
-	let mut predecessors = WITNESS.then(|| std::collections::HashMap::from([(initial, None)]));
-	while let Some(ref node @ (ref states, level)) = worklist.pop() {
-		if level == 0 && !states.iter().any(|state| aut.final_.contains(*state)) {
-			if !WITNESS {
-				return Ok((false, None));
-			}
-			let mut word = Vec::new();
-			let mut cursor = (*node).clone();
-			let predecessors = predecessors.as_mut().expect("witness predecessors");
-			while let Some(Some((previous, symbol))) = predecessors.remove(&cursor) {
-				word.push(symbol);
-				cursor = previous;
-			}
-			word.reverse();
-			return Ok((false, Some(word)));
-		}
-		for &symbol in symbols {
-			let next: Node = (flat_post(&aut, states, symbol), (level + 1) % num_levels);
-			if !seen.insert(next.clone()) {
-				continue;
-			}
-			if WITNESS {
-				let predecessor: Predecessor = Some(((*node).clone(), symbol));
-				predecessors
-					.as_mut()
-					.expect("witness predecessors")
-					.insert(next.clone(), predecessor);
-			}
-			worklist.push(next);
-		}
-	}
-	Ok((true, None))
-}
-
 /// Checks universality by complementing over `alphabet_symbols` and testing emptiness.
 ///
 /// # Errors
 ///
 /// See [`complement`].
 pub fn is_universal_naive(nft: &Nft, alphabet_symbols: &[Symbol]) -> Result<bool, InvalidLevels> {
-	if has_epsilon(nft) {
-		let mut symbols = letters_of(alphabet_symbols);
-		symbols.retain(|&symbol| symbol != EPSILON);
-		return is_universal_flat::<false>(nft, &symbols).map(|(answer, _)| answer);
-	}
 	Ok(complement(nft, alphabet_symbols)?.aut.is_lang_empty())
 }
 
 /// Checks universality by complementation, returning a shortest accepting run of the complement when
-/// nonuniversal. The path names states of the complement, not of `nft`; with EPSILON, only the word is returned.
+/// nonuniversal. The path names states of the complement, not of `nft`.
 ///
 /// # Errors
 ///
@@ -298,18 +212,6 @@ pub fn is_universal_naive_with_witness(
 	nft: &Nft,
 	alphabet_symbols: &[Symbol],
 ) -> Result<(bool, Option<Run>), InvalidLevels> {
-	if has_epsilon(nft) {
-		let mut symbols = letters_of(alphabet_symbols);
-		symbols.retain(|&symbol| symbol != EPSILON);
-		let (answer, word) = is_universal_flat::<true>(nft, &symbols)?;
-		return Ok((
-			answer,
-			word.map(|word| Run {
-				word,
-				path: Vec::new(),
-			}),
-		));
-	}
 	let witness = accepting_run(&complement(nft, alphabet_symbols)?);
 	Ok((witness.is_none(), witness))
 }
@@ -405,7 +307,7 @@ fn insert_minimal<T: Clone>(
 }
 
 /// libmata's `Nft::is_universal(alphabet)` with the default parameters ("antichains") over the sorted
-/// `alphabet_symbols`, and a rejected flat word when it is not universal.
+/// `alphabet_symbols`, and a rejected flat word when it is not universal. EPSILON is an ordinary letter.
 ///
 /// # Errors
 ///
@@ -414,23 +316,15 @@ pub fn is_universal_with_witness(
 	nft: &Nft,
 	alphabet_symbols: &[Symbol],
 ) -> Result<(bool, Option<Word>), InvalidLevels> {
-	if has_epsilon(nft) {
-		let (answer, run) = is_universal_naive_with_witness(nft, alphabet_symbols)?;
-		return Ok((answer, run.map(|run| run.word)));
-	}
 	is_universal_impl::<true>(nft, alphabet_symbols)
 }
 
-/// libmata's `Nft::is_universal(alphabet)`, without a counterexample. With EPSILON, uses the whole-round naive
-/// subset search instead of treating EPSILON as a literal tape symbol.
+/// [`is_universal_with_witness`] without the rejected word.
 ///
 /// # Errors
 ///
 /// See [`Nft::validate_levels`].
 pub fn is_universal(nft: &Nft, alphabet_symbols: &[Symbol]) -> Result<bool, InvalidLevels> {
-	if has_epsilon(nft) {
-		return is_universal_naive(nft, alphabet_symbols);
-	}
 	is_universal_impl::<false>(nft, alphabet_symbols).map(|(answer, _)| answer)
 }
 
@@ -736,21 +630,22 @@ mod tests {
 	}
 
 	#[test]
-	fn naive_universality_skips_epsilon_in_the_rejected_tuple() {
-		let mut nft = Nft::with_states(2, 2);
+	fn universality_keeps_the_tapes_of_epsilon_apart() {
+		// (77, epsilon)* rejects (7, 7), which differs from an accepted word only by EPSILON.
+		let mut nft = Nft::with_states(4, 2);
+		nft.levels.set(1, 1);
+		nft.levels.set(3, 1);
 		nft.aut.initial.insert(0);
-		nft.aut.final_.insert(1);
-		nft.aut.delta.add(0, EPSILON, 1);
+		nft.aut.final_.insert(0);
+		nft.aut.delta.add(0, 7, 1);
+		nft.aut.delta.add(1, EPSILON, 2);
+		nft.aut.delta.add(2, 7, 3);
+		nft.aut.delta.add(3, EPSILON, 0);
 		assert!(!is_universal(&nft, &[7]).unwrap());
-		let (default_universal, default_witness) = is_universal_with_witness(&nft, &[7]).unwrap();
-		assert!(!default_universal);
-		assert_ne!(default_witness.unwrap(), [] as [u32; 0]);
 		assert!(!is_universal_naive(&nft, &[7]).unwrap());
-		let (universal, witness) = is_universal_naive_with_witness(&nft, &[7]).unwrap();
+		assert_witness(&nft, &[7], &[7, 7]);
+		let (universal, run) = is_universal_naive_with_witness(&nft, &[7]).unwrap();
 		assert!(!universal);
-		let word = witness.unwrap().word;
-		assert_ne!(word, [] as [u32; 0]);
-		let words = mk_level_word_from_word(&nft, &word).unwrap();
-		assert!(!is_in_lang(&nft, &words, JumpMode::RepeatSymbol).unwrap());
+		assert_eq!(run.unwrap().word, [7, 7]);
 	}
 }

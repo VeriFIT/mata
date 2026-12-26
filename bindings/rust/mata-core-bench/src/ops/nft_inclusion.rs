@@ -1,9 +1,7 @@
 use mata_core::ops::inclusion::used_symbols;
-use mata_core::ops::nft_complement::{
-	is_universal, is_universal_naive, is_universal_naive_with_witness, letters_of,
-};
+use mata_core::ops::nft_complement::{is_universal, is_universal_naive_with_witness, letters_of};
 use mata_core::ops::nft_inclusion::{
-	is_included, is_included_naive, is_included_naive_with_witness, is_included_unwound,
+	is_included, is_included_naive_with_witness, is_included_unwound,
 	is_included_unwound_with_witness, is_included_with_witness,
 };
 use mata_core::ops::nft_word::{is_in_lang, mk_level_word_from_word};
@@ -83,30 +81,13 @@ impl NftAnswer {
 	}
 
 	/// Returns separate verdicts for tuple membership (EPSILON can be skipped), flat membership
-	/// (EPSILON is literal), and agreement with the boolean decision. Antichains is the reference without
-	/// EPSILON; the separate naive boolean query is the reference where antichains mishandles EPSILON.
+	/// (EPSILON is literal), and agreement with the separate boolean query by antichains.
 	pub(crate) fn validate(&self, lhs: &Nft, rhs: Option<&Nft>) -> (bool, bool, bool) {
 		let rhs = if self.unary_inclusion { Some(lhs) } else { rhs };
-		let has_epsilon = |nft: &Nft| {
-			nft.aut.delta.posts().iter().any(|post| {
-				post.last()
-					.is_some_and(|entry| entry.symbol == mata_core::EPSILON)
-			})
-		};
-		let epsilon = has_epsilon(lhs) || rhs.is_some_and(has_epsilon);
 		let reference = if let Some(rhs) = rhs {
-			if epsilon {
-				is_included_naive(lhs, rhs, self.jump_mode).expect("valid levels")
-			} else {
-				is_included(lhs, rhs, self.jump_mode).expect("valid levels")
-			}
+			is_included(lhs, rhs, self.jump_mode).expect("valid levels")
 		} else {
-			let alphabet = used_symbols(&lhs.aut.delta);
-			if epsilon {
-				is_universal_naive(lhs, &alphabet).expect("valid levels")
-			} else {
-				is_universal(lhs, &alphabet).expect("valid levels")
-			}
+			is_universal(lhs, &used_symbols(&lhs.aut.delta)).expect("valid levels")
 		};
 		let semantic_valid = self.answer == reference;
 		if !self.witness_requested {
@@ -413,6 +394,6 @@ mod tests {
 			witness_requested: true,
 			unary_inclusion: false,
 		};
-		assert_eq!(candidate.validate(&aut, None), (false, true, false));
+		assert_eq!(candidate.validate(&aut, None), (false, true, true));
 	}
 }
