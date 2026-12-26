@@ -97,9 +97,10 @@ struct KeyHash {
 	}
 };
 
+/// A state of the product. Its number in the table is its number in the product.
 struct Interned {
 	Key key;
-	State state;
+	State first_round; ///< The first of the rounds of the state, which are contiguous. Set when the state is expanded.
 };
 
 struct KeyOfInterned {
@@ -115,52 +116,73 @@ struct KeyOfInterned {
  *  OrderedExpand). Chains fold this pairwise and trim between steps: an n-way product of the same chain reaches
  *  tuples whose pairwise parts are already dead, and exhausted memory on a Kleenex sequence that pairwise
  *  composition finishes in a fraction of a second.
+ *
+ * The pair arcs are collected in flat arrays and trimmed there. Only the useful ones, often a small part, are then
+ *  written to a @c Delta, each post once and in its final size.
  */
 template <bool Image> class Product {
+	/// A transition that writes @c output, to a state of the product.
+	struct Arc {
+		Symbol output;
+		State target;
+		auto operator<=>(const Arc&) const = default;
+	};
+	/// The arcs of one source with the same input, up to the first arc of the next round. They leave a level-1 state of
+	///  the result, except in an @p Image, where they leave the source.
+	struct Round {
+		Symbol input;
+		State source;
+		State num_of_older_states; ///< States of the product found before the round: places its level-1 state.
+		size_t first_arc;
+	};
+
 	const Nft& lhs_;
 	const Nft& rhs_;
-	Nft result_{Nft::with_levels(size_t{Image ? 1U : 2U})};
 	// Keys in a vector, indexed by their hashes, as OpenFst 1.8.5 keeps the state tuples of ComposeFst
 	//  (src/include/fst/bi-table.h, CompactHashBiTable); open addressing also avoids a node allocation per key.
-	utils::detail::FlatTable<Interned, KeyOfInterned, KeyHash, uint32_t> ids_{};
-	std::vector<std::pair<Key, State>> work_{};
-	size_t arcs_{0};
+	utils::detail::FlatTable<Interned, KeyOfInterned, KeyHash, uint32_t> states_{};
+	std::vector<State> work_{};
+	std::vector<Round> rounds_{};
+	std::vector<Arc> arcs_{};
+	utils::SparseSet<State> initial_{};
+	utils::SparseSet<State> final_{};
 	size_t max_arcs_{std::numeric_limits<size_t>::max()};
 	struct TooManyArcs {};
 
 	State intern(const Key key) {
-		const auto [index, fresh]{ids_.insert(key, Limits::max_state)};
-		if (!fresh) { return ids_[index].state; }
-		const State state{result_.add_state()};
-		ids_[index].state = state;
-		work_.emplace_back(key, state);
+		const auto [state, fresh]{states_.insert(key, State{0})};
+		if (fresh) { work_.push_back(state); }
 		return state;
 	}
 
-	void expand(const Key key, const State id) {
-		if (lhs_.final.contains(key.lhs) && rhs_.final.contains(key.rhs)) { result_.final.insert(id); }
+	void expand(const State source) {
+		const Key key{states_[source].key};
+		if (lhs_.final.contains(key.lhs) && rhs_.final.contains(key.rhs)) { final_.insert(source); }
 		const StatePost& rhs_post{rhs_.delta[key.rhs]};
 		const bool rhs_epsilon{has_epsilon(rhs_post)};
-		// Share one level-1 state among all outputs of an input from this key.
-		State epsilon_mid{Limits::max_state};
-		const auto emit = [&](State& mid, const Symbol input, const Symbol output, const State target) {
-			if (++arcs_ > max_arcs_) { throw TooManyArcs{}; }
-			if constexpr (Image) {
-				result_.delta.add(id, output, target);
-			} else {
-				if (mid == Limits::max_state) {
-					mid = result_.add_state_with_level(1);
-					result_.delta.add(id, input, mid);
+		const size_t first_round{rounds_.size()};
+		states_[source].first_round = static_cast<State>(first_round);
+		// Inputs come in order and EPSILON is the last one, so the arcs of an input are contiguous.
+		const auto emit = [&](const Symbol input, const Symbol output, const State target) {
+			if (arcs_.size() == max_arcs_) { throw TooManyArcs{}; }
+			if (rounds_.size() == first_round || rounds_.back().input != input) {
+				// Every round but those of an Image becomes a state, next to the states of the keys.
+				if (rounds_.size() >= Limits::max_state - states_.size()) {
+					throw std::length_error("NFT chain: too many states");
 				}
-				result_.delta.add(mid, output, target);
+				rounds_.push_back(
+					{.input = input,
+					 .source = source,
+					 .num_of_older_states = static_cast<State>(states_.size()),
+					 .first_arc = arcs_.size()}
+				);
 			}
+			arcs_.push_back({.output = output, .target = target});
 		};
-		const auto rhs_rounds = [&](State& mid, const Symbol input, const SmallStateSet& rhs_mids, const State lhs) {
+		const auto rhs_rounds = [&](const Symbol input, const SmallStateSet& rhs_mids, const State lhs) {
 			for (const State rhs_mid : rhs_mids) {
 				for (const SymbolPost& output : rhs_.delta[rhs_mid]) {
-					for (const State rhs : output.targets) {
-						emit(mid, input, output.symbol, intern({lhs, rhs, false}));
-					}
+					for (const State rhs : output.targets) { emit(input, output.symbol, intern({lhs, rhs, false})); }
 				}
 			}
 		};
@@ -168,14 +190,14 @@ template <bool Image> class Product {
 		//  1.8.3, src/include/fst/compose-filter.h (AltSequenceComposeFilter::FilterArc, the mirror of
 		//  SequenceComposeFilter): after the left side moves alone, the right side may not. Without an EPSILON move
 		//  of the right side, the flag changes nothing and is dropped, so that the keys merge.
-		const auto lhs_moves = [&](State& mid, const Symbol input, const StatePost& outputs) {
+		const auto lhs_moves = [&](const Symbol input, const StatePost& outputs) {
 			if (has_epsilon(outputs)) {
 				for (const State lhs : outputs.back().targets) {
-					emit(mid, input, EPSILON, intern({lhs, key.rhs, rhs_epsilon}));
+					emit(input, EPSILON, intern({lhs, key.rhs, rhs_epsilon}));
 				}
 			}
 			match_labels(outputs, rhs_post, [&](const SmallStateSet& lhs_targets, const SmallStateSet& rhs_mids) {
-				for (const State lhs : lhs_targets) { rhs_rounds(mid, input, rhs_mids, lhs); }
+				for (const State lhs : lhs_targets) { rhs_rounds(input, rhs_mids, lhs); }
 			});
 		};
 		// A non-final right side with only EPSILON inputs has to move alone at some point, and nothing to its left
@@ -183,27 +205,140 @@ template <bool Image> class Product {
 		const bool rhs_must_move{rhs_post.size() == 1 && rhs_epsilon && !rhs_.final.contains(key.rhs)};
 		if (!rhs_must_move) {
 			if constexpr (Image) {
-				lhs_moves(epsilon_mid, EPSILON, lhs_.delta[key.lhs]);
+				lhs_moves(EPSILON, lhs_.delta[key.lhs]);
 			} else {
 				for (const SymbolPost& edge : lhs_.delta[key.lhs]) {
-					State mid{edge.symbol == EPSILON ? epsilon_mid : Limits::max_state};
-					for (const State lhs_mid : edge.targets) { lhs_moves(mid, edge.symbol, lhs_.delta[lhs_mid]); }
-					if (edge.symbol == EPSILON) { epsilon_mid = mid; }
+					for (const State lhs_mid : edge.targets) { lhs_moves(edge.symbol, lhs_.delta[lhs_mid]); }
 				}
 			}
 		}
-		if (!key.lhs_moved_alone && rhs_epsilon) { rhs_rounds(epsilon_mid, EPSILON, rhs_post.back().targets, key.lhs); }
+		if (!key.lhs_moved_alone && rhs_epsilon) { rhs_rounds(EPSILON, rhs_post.back().targets, key.lhs); }
 	}
 
 	void run() {
 		for (const State lhs : lhs_.initial) {
-			for (const State rhs : rhs_.initial) { result_.initial.insert(intern({lhs, rhs, false})); }
+			for (const State rhs : rhs_.initial) { initial_.insert(intern({lhs, rhs, false})); }
 		}
 		while (!work_.empty()) {
-			const auto [key, id]{work_.back()};
+			const State state{work_.back()};
 			work_.pop_back();
-			expand(key, id);
+			expand(state);
 		}
+	}
+
+	std::span<const Arc> arcs_of(const size_t round) const {
+		return std::span{arcs_}.subspan(
+			rounds_[round].first_arc, rounds_[round + 1].first_arc - rounds_[round].first_arc
+		);
+	}
+
+	/// The states that reach a final one. Every state is reachable.
+	BoolVector find_useful_states() const {
+		mata::internal::PredecessorIndex<State> index{};
+		index.offsets.resize(states_.size() + 1);
+		for (const Arc& arc : arcs_) { ++index.offsets[arc.target + 1]; }
+		index.sources.resize(mata::internal::prepare_cursors(index.offsets));
+		for (size_t round{0}; round + 1 < rounds_.size(); ++round) {
+			for (const Arc& arc : arcs_of(round)) {
+				index.sources[index.offsets[arc.target + 1]++] = rounds_[round].source;
+			}
+		}
+		return mata::internal::backward_reachable(index, final_);
+	}
+
+	/// The trimmed result. States keep the order in which the product found them, level-1 states included.
+	Nft finish() {
+		if (final_.empty()) { return Nft::with_levels(size_t{Image ? 1U : 2U}); }
+		// The end of the last round, and a source that ends the rounds of every state.
+		rounds_.push_back(
+			{.input = EPSILON, .source = Limits::max_state, .num_of_older_states = 0, .first_arc = arcs_.size()}
+		);
+		const size_t num_of_states{states_.size()};
+		const size_t num_of_rounds{rounds_.size() - 1};
+		const BoolVector useful{find_useful_states()};
+		const auto is_round_useful = [&](const size_t round) {
+			return std::ranges::any_of(arcs_of(round), [&](const Arc& arc) { return useful[arc.target] != 0; });
+		};
+
+		// Number the useful states and rounds.
+		std::vector<State> state_names(num_of_states, Limits::max_state);
+		std::vector<State> round_names(Image ? 0 : num_of_rounds, Limits::max_state);
+		State num_of_names{0};
+		for (size_t state{0}, round{0}; state <= num_of_states; ++state) {
+			if constexpr (!Image) {
+				for (; round < num_of_rounds && rounds_[round].num_of_older_states == state; ++round) {
+					if (is_round_useful(round)) { round_names[round] = num_of_names++; }
+				}
+			}
+			if (state < num_of_states && useful[state]) { state_names[state] = num_of_names++; }
+		}
+
+		Levels levels{size_t{Image ? 1U : 2U}, num_of_names, Level{0}};
+		DeltaBuilder builder{num_of_names};
+		std::vector<Arc> post{};
+		const auto build_post_of_round = [&](const size_t round) {
+			post.clear();
+			for (const Arc& arc : arcs_of(round)) {
+				if (useful[arc.target]) { post.push_back({.output = arc.output, .target = state_names[arc.target]}); }
+			}
+			if (post.size() > 1) {
+				std::ranges::sort(post);
+				const auto duplicates{std::ranges::unique(post)};
+				post.erase(duplicates.begin(), duplicates.end());
+			}
+			size_t num_of_outputs{0};
+			for (size_t arc{0}; arc < post.size(); ++arc) {
+				num_of_outputs += arc == 0 || post[arc].output != post[arc - 1].output;
+			}
+			builder.reserve_keys(num_of_outputs);
+			for (size_t arc{0}; arc < post.size();) {
+				const Symbol output{post[arc].output};
+				builder.begin_key(output);
+				for (; arc < post.size() && post[arc].output == output; ++arc) {
+					builder.push_sorted_target(post[arc].target);
+				}
+				builder.finish_key();
+			}
+		};
+		for (size_t state{0}, round{0}; state <= num_of_states; ++state) {
+			if constexpr (!Image) {
+				for (; round < num_of_rounds && rounds_[round].num_of_older_states == state; ++round) {
+					if (round_names[round] == Limits::max_state) { continue; }
+					levels[round_names[round]] = 1;
+					builder.begin_state(round_names[round]);
+					build_post_of_round(round);
+					builder.finish_state();
+				}
+			}
+			if (state == num_of_states || !useful[state]) { continue; }
+			builder.begin_state(state_names[state]);
+			const size_t first_round{states_[state].first_round};
+			if constexpr (Image) {
+				if (rounds_[first_round].source == state) { build_post_of_round(first_round); }
+			} else {
+				size_t end_round{first_round};
+				size_t num_of_inputs{0};
+				for (; rounds_[end_round].source == state; ++end_round) {
+					num_of_inputs += round_names[end_round] != Limits::max_state;
+				}
+				builder.reserve_keys(num_of_inputs);
+				for (size_t own_round{first_round}; own_round < end_round; ++own_round) {
+					if (round_names[own_round] == Limits::max_state) { continue; }
+					builder.begin_key(rounds_[own_round].input);
+					builder.push_sorted_target(round_names[own_round]);
+					builder.finish_key();
+				}
+			}
+			builder.finish_state();
+		}
+
+		const auto rename = [&](utils::SparseSet<State>& states) {
+			states.filter([&](const State state) { return useful[state] != 0; });
+			utils::SparseSet<State> renamed{};
+			for (const State state : states) { renamed.insert(state_names[state]); }
+			return renamed;
+		};
+		return Nft::with_levels(std::move(levels), builder.finish(), rename(initial_), rename(final_));
 	}
 
   public:
@@ -211,19 +346,19 @@ template <bool Image> class Product {
 	Product(const Product&) = delete;
 	Product& operator=(const Product&) = delete;
 
-	/// The untrimmed product.
+	/// The trimmed product.
 	Nft build() {
 		run();
-		return std::move(result_);
+		return finish();
 	}
 
-	/// The untrimmed product if it has at most @p max_arcs pair arcs.
+	/// The trimmed product if it has at most @p max_arcs pair arcs before trimming.
 	std::optional<Nft> build_within(const size_t max_arcs) {
 		max_arcs_ = max_arcs;
 		try {
 			run();
 		} catch (const TooManyArcs&) { return std::nullopt; }
-		return std::move(result_);
+		return finish();
 	}
 };
 
@@ -630,7 +765,7 @@ std::optional<Nft> compose_pair_within(const Nft& lhs, const Nft& rhs) {
 	};
 	if (!result) { return std::nullopt; }
 	result->alphabets = compose_alphabets(lhs, rhs, lhs_sync, rhs_sync);
-	return std::move(*result).trim();
+	return result;
 }
 
 /// Emptiness of the composition of @p chain, which is too large for the search of whole tuples: composes all operands
@@ -666,7 +801,7 @@ bool is_folded_chain_empty(const std::span<const Nft> chain) {
 Nft detail::compose_pair(const Nft& lhs, const Nft& rhs) {
 	Nft result{Product<false>{lhs, rhs}.build()};
 	result.alphabets = compose_alphabets(lhs, rhs, lhs_sync, rhs_sync);
-	return std::move(result).trim();
+	return result;
 }
 
 Nft compose_chain(const std::span<const Nft> chain) { return compose_chain(chain, ChainMinimization::Auto); }
@@ -723,7 +858,7 @@ Nft apply_chain(const std::span<const Nft> chain, const Word& input) {
 		last = next;
 	}
 	image.final.insert(last);
-	for (const Nft& nft : operands) { image = Product<true>{image, nft}.build().trim(); }
+	for (const Nft& nft : operands) { image = Product<true>{image, nft}.build(); }
 	if (has_alphabets(operands)) {
 		const AlphabetLevels& alphabets{*operands.back().alphabets};
 		image.alphabets =
