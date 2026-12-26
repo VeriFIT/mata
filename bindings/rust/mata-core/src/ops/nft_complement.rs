@@ -346,13 +346,8 @@ fn is_universal_impl<const WITNESS: bool>(
 /// One macrostate reached over `symbol`; `None` is the initial state.
 type UnwoundPredecessor = Option<(Vec<State>, Symbol)>;
 
-fn finish_witness(
-	mut word: Word,
-	symbol: Symbol,
-	num_levels: usize,
-	initial_symbol: Symbol,
-) -> Word {
-	word.push(symbol);
+/// The rejected word read backwards in `word`, filled up with `initial_symbol`.
+fn finish_witness(mut word: Word, num_levels: usize, initial_symbol: Symbol) -> Word {
 	word.reverse();
 	// A counterexample contains whole rounds of the tapes.
 	while !word.len().is_multiple_of(num_levels) {
@@ -430,14 +425,14 @@ fn is_universal_unwound<const WITNESS: bool>(
 			{
 				let witness = WITNESS.then(|| {
 					let mut trav = state;
-					let mut word = Word::new();
+					let mut word = vec![symbol];
 					while let Some((predecessor, label)) =
 						paths.as_mut().expect("witness paths")[&trav].clone()
 					{
 						word.push(label);
 						trav = predecessor;
 					}
-					finish_witness(word, symbol, aut.levels.num_levels, symbols[0])
+					finish_witness(word, aut.levels.num_levels, symbols[0])
 				});
 				return (false, witness);
 			}
@@ -521,20 +516,25 @@ fn is_universal_jumps<const WITNESS: bool>(nft: &Nft, symbols: &[Symbol]) -> (bo
 			);
 		}
 
-		for (segment @ (first, _, _), succ) in steps.drain(..) {
+		for (segment, succ) in steps.drain(..) {
 			// An empty subset rejects every continuation; otherwise only a round boundary must accept.
 			if succ.1.is_empty() || (succ.0 == 0 && !subsets.has_final(&succ.1)) {
 				let witness = WITNESS.then(|| {
 					let mut trav = node.clone();
 					let mut word = Word::new();
-					while let Some(Some((predecessor, (first, rest, length)))) =
-						paths.as_mut().expect("witness paths").remove(&trav)
-					{
-						word.push(first);
+					let mut step = segment;
+					loop {
+						let (first, rest, length) = step;
 						word.resize(word.len() + length - 1, rest);
+						word.push(first);
+						let Some(Some((predecessor, segment))) =
+							paths.as_mut().expect("witness paths").remove(&trav)
+						else {
+							break;
+						};
+						step = segment;
 						trav = predecessor;
 					}
-					word.push(first);
 					word.reverse();
 					while !word.len().is_multiple_of(nft.levels.num_levels) {
 						word.push(symbols[0]);
@@ -609,6 +609,31 @@ mod tests {
 		let (answer, witness) =
 			is_universal_with_witness(&nft, &[1, 2, DONT_CARE]).expect("valid levels");
 		assert!(answer && witness.is_none());
+	}
+
+	#[test]
+	fn universality_witness_reads_its_letters_in_order() {
+		// Rejects 1 2 and accepts 2 1, over single steps and next to a jump.
+		let mut nft = Nft::with_states(2, 1);
+		nft.aut.initial.insert(0);
+		nft.aut.final_.insert(0);
+		nft.aut.final_.insert(1);
+		nft.aut.delta.add(0, 1, 1);
+		nft.aut.delta.add(0, 2, 0);
+		nft.aut.delta.add(1, 1, 1);
+		assert_witness(&nft, &[1, 2], &[1, 2]);
+
+		let mut nft = Nft::with_states(3, 2);
+		nft.levels.set(1, 1);
+		nft.levels.set(2, 1);
+		nft.aut.initial.insert(0);
+		nft.aut.final_.insert(0);
+		nft.aut.delta.add(0, 1, 1);
+		nft.aut.delta.add(1, 1, 0);
+		nft.aut.delta.add(0, 2, 0);
+		nft.aut.delta.add(0, 2, 2);
+		nft.aut.delta.add(2, 1, 0);
+		assert_witness(&nft, &[1, 2], &[1, 2]);
 	}
 
 	#[test]
