@@ -4,10 +4,11 @@ on:
   #  the full set, which has all the required checks.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-# A new push to a pull request supersedes the run of the previous one.
+# A new push to a pull request supersedes the run of the previous one. Rerunning an old run waits instead: it would
+#  cancel the full run of a pull request that is no longer a draft, and still run only the jobs for drafts.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 jobs:
   warnings-base:
     runs-on: ${{ matrix.os }}
