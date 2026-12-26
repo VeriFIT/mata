@@ -51,6 +51,10 @@ fn main() {
 
 	println!("cargo::metadata=root={}", prefix.display());
 	println!("cargo::metadata=include={}", include.display());
+	println!(
+		"cargo::metadata=has_generator_support={}",
+		generator_support(&include)
+	);
 
 	// Let crates that depend on this one include Mata's headers from their own bridges.
 	cxx_build::CFG
@@ -84,6 +88,10 @@ fn main() {
 		if let Some((dir, kind)) = mimalloc_library(shim.get_compiler().path()) {
 			println!("cargo::rustc-link-search=native={}", dir.display());
 			println!("cargo::rustc-link-lib={kind}=mimalloc");
+			// So dependent build scripts link the same allocator again after their own `libmata.a`
+			//  instead of rediscovering it.
+			println!("cargo::metadata=mimalloc_libdir={}", dir.display());
+			println!("cargo::metadata=mimalloc_kind={kind}");
 		} else {
 			fail(
 				"the Mata in this prefix was built with MATA_USE_MIMALLOC=ON, but mimalloc is not \
@@ -97,6 +105,16 @@ fn main() {
 		for runtime in ["c++", "c++abi", "exceptions.js"] {
 			println!("cargo::rustc-link-lib={runtime}");
 		}
+	}
+}
+
+/// Whether Mata was built with `std::generator` support, recorded in `mata/config.hh` as 1 or 0.
+fn generator_support(include: &Path) -> &'static str {
+	let config = fs::read_to_string(include.join("mata/config.hh")).unwrap_or_default();
+	if config.contains("#define MATA_HAS_GENERATOR_SUPPORT 1") {
+		"1"
+	} else {
+		"0"
 	}
 }
 

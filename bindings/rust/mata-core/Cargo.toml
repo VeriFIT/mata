@@ -1,0 +1,20 @@
+[package]
+name = "mata-core"
+version = "0.1.0"
+description = "Experimental reimplementation of Mata's native C++ core in Rust, measured operation by operation"
+readme = "README.md"
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["algorithms", "mathematics"]
+# An experiment: the API follows libmata's, not the `mata` crate's, and is not stable.
+publish = false
+
+[dependencies]
+hashbrown.workspace = true
+
+[lints]
+workspace = true
