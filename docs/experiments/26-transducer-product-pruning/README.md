@@ -133,10 +133,13 @@ done here, or configure it with `-DCMAKE_DISABLE_FIND_PACKAGE_mata=ON -DFETCHCON
 With `FILES` set to the directory `formulae/QF_SLIA/20230331-transducer-plus` of smt-bench:
 
 ```sh
-mkdir "$OUT/captured"
-CAPTURE_COMPOSITIONS="$OUT/captured" "$OUT/z3-capture" model=false smt.random_seed=0 \
-    "$FILES/Duality/escapeString-htmlUnescape.smt2" # and htmlUnescape-escapeString.smt2 with seed 4
-for variant in base forward backward; do "$OUT/compose-$variant" "$OUT"/captured/*.mata > "$OUT/$variant.tsv"; done
+while read -r name seed; do
+    mkdir "$OUT/$name"
+    CAPTURE_COMPOSITIONS="$OUT/$name" "$OUT/z3-capture" model=false "smt.random_seed=$seed" "$FILES/Duality/$name.smt2"
+    for variant in base forward backward; do
+        "$OUT/compose-$variant" "$OUT/$name"/*.mata > "$OUT/$name-$variant.tsv"
+    done
+done <<< $'escapeString-htmlUnescape 0\nhtmlUnescape-escapeString 4'
 
 SOLVERS=("base=$OUT/z3-base" "forward=$OUT/z3-forward" "backward=$OUT/z3-backward")
 export CPUS=2,3
