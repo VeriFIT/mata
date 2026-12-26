@@ -152,7 +152,8 @@ workspaces:
 			names="$(jj -R "$path" --ignore-working-copy log --no-graph --revisions 'devel@origin..@' \
 				--template 'local_bookmarks.map(|b| b.name()).join("\n") ++ "\n"')"
 		elif [[ -e "$path/.git" ]]; then
-			commits="$(git -C "$path" rev-list --no-merges origin/devel..HEAD)"
+			# With merge commits, as they can have conflict resolutions that are in neither parent.
+			commits="$(git -C "$path" rev-list origin/devel..HEAD)"
 			[[ -z "$(git -C "$path" status --porcelain)" ]] || commits+=$'\nuncommitted'
 			names="$(git -C "$path" branch --show-current)"
 		else
