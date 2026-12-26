@@ -390,8 +390,16 @@ impl Deref for SmallStateSet {
 }
 
 impl PartialEq for SmallStateSet {
+	#[inline]
 	fn eq(&self, other: &Self) -> bool {
-		self.as_slice() == other.as_slice()
+		// Most sets have one or two states, for which comparing slices calls `memcmp`.
+		match (self.as_slice(), other.as_slice()) {
+			([lhs], [rhs]) => lhs == rhs,
+			([lhs_first, lhs_last], [rhs_first, rhs_last]) => {
+				lhs_first == rhs_first && lhs_last == rhs_last
+			}
+			(lhs, rhs) => lhs == rhs,
+		}
 	}
 }
 
