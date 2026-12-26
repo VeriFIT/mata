@@ -5110,13 +5110,11 @@ Nft random_nft_with_fast_epsilon(std::mt19937& rng, const size_t num_of_levels) 
 	}
 	return nft;
 }
-} // namespace
 
-TEST_CASE(
-	"mata::nft::compose() takes the fast composition on fast EPSILON transitions - issue #753", "[differential]"
-) {
+/// Compares the composition modes on the random NFTs of the seeds from @p first_seed to @p end_seed (excluded).
+void check_fast_composition_on_fast_epsilon(const unsigned first_seed, const unsigned end_seed) {
 	size_t num_of_nonempty{0};
-	for (unsigned seed{0}; seed < 150; ++seed) {
+	for (unsigned seed{first_seed}; seed < end_seed; ++seed) {
 		std::mt19937 rng{seed};
 		const size_t lhs_num_of_levels{2 + seed % 2};
 		const size_t rhs_num_of_levels{2 + (seed / 2) % 2};
@@ -5158,6 +5156,29 @@ TEST_CASE(
 		}
 	}
 	CHECK(num_of_nonempty > 0);
+}
+} // namespace
+
+// Several test cases, as CTest runs only whole test cases in parallel and these take minutes with sanitizers.
+TEST_CASE(
+	"mata::nft::compose() takes the fast composition on fast EPSILON transitions - issue #753, seeds from 0",
+	"[differential]"
+) {
+	check_fast_composition_on_fast_epsilon(0, 50);
+}
+
+TEST_CASE(
+	"mata::nft::compose() takes the fast composition on fast EPSILON transitions - issue #753, seeds from 50",
+	"[differential]"
+) {
+	check_fast_composition_on_fast_epsilon(50, 100);
+}
+
+TEST_CASE(
+	"mata::nft::compose() takes the fast composition on fast EPSILON transitions - issue #753, seeds from 100",
+	"[differential]"
+) {
+	check_fast_composition_on_fast_epsilon(100, 150);
 }
 
 TEST_CASE("mata::nft::compose() shares the states that end a round with the same continuation") {

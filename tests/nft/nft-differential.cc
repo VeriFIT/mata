@@ -563,13 +563,12 @@ OrdVector<Level> random_levels(std::mt19937& rng, const size_t num_of_levels, co
 	levels.resize(count);
 	return OrdVector<Level>{levels};
 }
-} // namespace
 
 // The direct general composition has to accept the relation of the pipeline it replaces, EPSILON placement included
 //  (are_equivalent() reads EPSILON as a letter), under every jump mode, also with DONT_CARE, which the pipeline
 //  matches with EPSILON too (#561), and with jump transitions. The EPSILON-erased tuples, which the comparison of the
 //  composition modes above uses, are compared as well, with the jumps unwound in the jump mode.
-TEST_CASE("mata::nft differential: the direct general composition is the pipeline one", "[differential]") {
+void check_direct_general_composition(const unsigned first_seed, const unsigned end_seed) {
 	size_t num_of_nonempty{0};
 	size_t num_of_nonempty_with_epsilon{0};
 	size_t num_of_nonempty_with_dont_care{0};
@@ -577,7 +576,7 @@ TEST_CASE("mata::nft differential: the direct general composition is the pipelin
 	// With jumps kept by the pipeline in an operand reading every aligned level, which product() has to continue.
 	size_t num_of_nonempty_with_kept_jumps{0};
 	size_t num_of_nonempty_multi_sync{0};
-	for (unsigned seed{0}; seed < 500; ++seed) {
+	for (unsigned seed{first_seed}; seed < end_seed; ++seed) {
 		std::mt19937 rng{seed};
 		const size_t num_of_symbols{1 + seed % 2};
 		const size_t lhs_num_of_levels{1 + draw(rng, 4)};
@@ -661,6 +660,20 @@ TEST_CASE("mata::nft differential: the direct general composition is the pipelin
 	CHECK(num_of_nonempty_with_jumps > 0);
 	CHECK(num_of_nonempty_with_kept_jumps > 0);
 	CHECK(num_of_nonempty_multi_sync > 0);
+}
+} // namespace
+
+// Several test cases, as CTest runs only whole test cases in parallel and these take minutes with sanitizers.
+TEST_CASE(
+	"mata::nft differential: the direct general composition is the pipeline one, seeds from 0", "[differential]"
+) {
+	check_direct_general_composition(0, 250);
+}
+
+TEST_CASE(
+	"mata::nft differential: the direct general composition is the pipeline one, seeds from 250", "[differential]"
+) {
+	check_direct_general_composition(250, 500);
 }
 
 // The direct general composition steps over the levels where the operands stay inside their jumps, and turns such a
