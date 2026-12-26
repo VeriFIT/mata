@@ -1,5 +1,7 @@
 //! [`SyncIter`]: libmata's `SynchronizedExistentialSymbolPostIterator`.
 
+use std::borrow::Cow;
+
 use crate::{State, SymbolPost};
 
 /// Iterates over the symbols of several state posts in increasing order; at each symbol,
@@ -128,6 +130,14 @@ impl<'a> SyncIter<'a> {
 			&mut self.unify_words,
 			&mut self.unify_buffer,
 		)
+	}
+
+	/// [`Self::unify_targets`], borrowed from the post when a single one is synchronized.
+	pub(crate) fn targets(&mut self) -> Cow<'a, [State]> {
+		match self.synced[..] {
+			[post] => Cow::Borrowed(post.targets.as_slice()),
+			_ => Cow::Owned(self.unify_targets()),
+		}
 	}
 }
 

@@ -2,6 +2,8 @@
 //! `lang_difference_dfa`) and the naive language checks built on subset constructions
 //! (`algorithms::is_included_naive`, `algorithms::is_universal_naive` with `Nfa::get_word_from_complement`).
 
+use std::borrow::Cow;
+
 use hashbrown::HashTable;
 use hashbrown::hash_table::Entry;
 
@@ -36,8 +38,8 @@ impl Interner {
 		}
 	}
 
-	/// The identifier of `set`, interning it if new; whether it was new.
-	fn intern(&mut self, set: Vec<State>) -> (u32, bool) {
+	/// The identifier of `set`, interning it if new; whether it was new. Only a new set is copied.
+	fn intern(&mut self, set: Cow<'_, [State]>) -> (u32, bool) {
 		let hash = hash_range(&set);
 		let sets = &mut self.sets;
 		match self.table.entry(
@@ -48,7 +50,7 @@ impl Interner {
 			Entry::Occupied(entry) => (entry.get().0, false),
 			Entry::Vacant(entry) => {
 				let id = sets.len() as u32;
-				sets.push(set);
+				sets.push(set.into_owned());
 				entry.insert((id, hash));
 				(id, true)
 			}
@@ -151,7 +153,7 @@ fn lang_difference_impl<const CALLBACK: bool>(
 	let sorted = |set: &SparseSet| {
 		let mut states = set.as_slice().to_vec();
 		states.sort_unstable();
-		states
+		Cow::Owned(states)
 	};
 	let included_initial = included_sets.intern(sorted(&included.initial)).0;
 	let excluded_initial = excluded_sets.intern(sorted(&excluded.initial)).0;
@@ -181,15 +183,12 @@ fn lang_difference_impl<const CALLBACK: bool>(
 		}
 		while included_iter.advance() {
 			let symbol = included_iter.symbol();
-			let included_targets = included_iter.unify_targets();
-			let excluded_advanced = excluded_iter.synchronize_with(symbol);
-			let excluded_targets = if excluded_advanced {
-				excluded_iter.unify_targets()
+			let included_targets = included_iter.targets();
+			let excluded_targets = if excluded_iter.synchronize_with(symbol) {
+				excluded_iter.targets()
 			} else {
-				Vec::new()
+				Cow::Borrowed(&[][..])
 			};
-			let is_final = intersects(&included.final_, &included_targets)
-				&& !intersects(&excluded.final_, &excluded_targets);
 			let included_target = included_sets.intern(included_targets).0;
 			let excluded_target = excluded_sets.intern(excluded_targets).0;
 			let (target, inserted) =
@@ -200,21 +199,19 @@ fn lang_difference_impl<const CALLBACK: bool>(
 				.mutable_state_post(macrostate)
 				.push(SymbolPost::single(symbol, target));
 			if inserted {
+				let included_targets = &included_sets.sets[included_target as usize];
+				let excluded_targets = &excluded_sets.sets[excluded_target as usize];
 				// libmata's condition: the excluded targets are the sink of the complement, or a set without
 				// a final state; the sink, empty, has no final state either.
-				if is_final {
+				if intersects(&included.final_, included_targets)
+					&& !intersects(&excluded.final_, excluded_targets)
+				{
 					result.final_.insert(target);
 					if stop_at_final {
 						return result;
 					}
 				}
-				if CALLBACK
-					&& !discover(
-						&result,
-						target,
-						&included_sets.sets[included_target as usize],
-						&excluded_sets.sets[excluded_target as usize],
-					) {
+				if CALLBACK && !discover(&result, target, included_targets, excluded_targets) {
 					return result;
 				}
 				worklist.push((included_target, excluded_target, target));
@@ -435,7 +432,7 @@ pub fn get_word_from_complement(aut: &Nfa, alphabet: &[crate::Symbol]) -> Option
 	let mut macrostates = Interner::new();
 	let mut initial = aut.initial.as_slice().to_vec();
 	initial.sort_unstable();
-	let initial = macrostates.intern(initial).0;
+	let initial = macrostates.intern(Cow::Owned(initial)).0;
 	let mut worklist = vec![initial];
 	let mut parents = vec![(initial, 0 as crate::Symbol)];
 	let mut iter = SyncIter::new();
@@ -456,8 +453,7 @@ pub fn get_word_from_complement(aut: &Nfa, alphabet: &[crate::Symbol]) -> Option
 			if letter < symbol {
 				return Some(witness_word(&parents, macrostate, letter));
 			}
-			let targets = iter.unify_targets();
-			let (target, is_new) = macrostates.intern(targets);
+			let (target, is_new) = macrostates.intern(iter.targets());
 			if is_new {
 				parents.push((macrostate, symbol));
 				if !intersects(&aut.final_, &macrostates.sets[target as usize]) {
@@ -503,7 +499,7 @@ pub fn is_universal_naive(aut: &Nfa, alphabet: &[crate::Symbol]) -> bool {
 	let mut macrostates = Interner::new();
 	let mut initial = aut.initial.as_slice().to_vec();
 	initial.sort_unstable();
-	let mut worklist: Vec<u32> = vec![macrostates.intern(initial).0];
+	let mut worklist: Vec<u32> = vec![macrostates.intern(Cow::Owned(initial)).0];
 	let mut iter = SyncIter::new();
 	while let Some(macrostate) = worklist.pop() {
 		iter.reset();
@@ -524,8 +520,7 @@ pub fn is_universal_naive(aut: &Nfa, alphabet: &[crate::Symbol]) -> bool {
 				// A letter without a transition: the sink of the completion accepts.
 				return false;
 			}
-			let targets = iter.unify_targets();
-			let (target, is_new) = macrostates.intern(targets);
+			let (target, is_new) = macrostates.intern(iter.targets());
 			if is_new {
 				if !intersects(&aut.final_, &macrostates.sets[target as usize]) {
 					return false;
