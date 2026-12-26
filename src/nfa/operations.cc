@@ -27,7 +27,7 @@
 #include "../epsilon-components.hh"
 #include "../intern-table.hh"
 #include "../simulation-bit-row.hh"
-#include "../simulation-class-rows.hh"
+#include "../simulation-quotient.hh"
 #include "bisimulation-internal.hh"
 #include "epsilon-internal.hh"
 #include "mata/nfa/algorithms.hh"
@@ -3096,6 +3096,10 @@ Nfa mata::nfa::algorithms::reduce_simulation(
 			sim_relation.get_symmetric_quotient_projection(quot_proj);
 			return quotient_by(nfa, sim_relation, quot_proj, nullptr, &renaming);
 		}
+		if (const auto sim_relation{simulation::pair_fw_direct_simulation(nfa)}; sim_relation.has_value()) {
+			sim_relation->get_symmetric_quotient_projection(quot_proj);
+			return quotient_by(nfa, *sim_relation, quot_proj, nullptr, &renaming);
+		}
 		const auto sim_relation = algorithms::compute_partition_relation(
 			nfa, ParameterMap{{"relation", "simulation"}, {"direction", "forward"}}
 		);
@@ -3186,11 +3190,9 @@ Nfa quotient_by(
 			reduced[q] = reduced[q_repr];
 		}
 	}
-	const mata::simulation::ClassSimulationRows class_rows{
-		aut, sim_relation, representative_of_class, [&](const State s) { return reduced[s]; }
+	mata::simulation::UnsimulatedTargets<Relation> unsimulated_targets{
+		aut, sim_relation, reduced, representative_of_class
 	};
-	std::vector<uint64_t> class_mask(class_rows.num_of_words(), 0);
-
 	for (State q = 0; q < num_of_states; ++q) {
 		if (!is_kept(q)) { continue; }
 		const State q_class_state = reduced[q];
@@ -3206,39 +3208,9 @@ Nfa quotient_by(
 			StatePost& q_class_post{result.delta.mutable_state_post(q_class_state)};
 			q_class_post.reserve(q_post.size());
 			for (const auto& q_trans : q_post) {
-				SmallStateSet representatives_class_states;
-				if (class_rows.applies_to(q_trans.targets.size())) {
-					class_rows.keep_unsimulated(q_trans.targets, reduced, class_mask, representatives_class_states);
-				} else {
-					// Small sets, as the targets they come from: singletons stay inline.
-					const SmallStateSet representatives_of_states_to = [&] {
-						SmallStateSet state_set;
-						for (const auto s : q_trans.targets) {
-							MATA_ASSERT(is_kept(s));
-							state_set.insert(representative[quot_proj[s]]);
-						}
-						return state_set;
-					}();
-
-					// get the class states of those representatives that are not simulated by another representative
-					// in representatives_of_states_to
-					for (const State s : representatives_of_states_to) {
-						bool is_state_important = true; // if true, we need to keep the transition from q to s
-						for (const State p : representatives_of_states_to) {
-							if (s != p && sim_relation.get(s, p)) { // if p (different from s) simulates s
-								is_state_important = false; // as p simulates s, the transition from q to s is not
-															// important to keep, as it is subsumed in transition
-															// from q to p
-								break;
-							}
-						}
-						if (is_state_important) { representatives_class_states.insert(reduced[s]); }
-					}
-				}
-
 				// q_trans.symbol is larger than the symbols added so far, as the state post of q is ordered.
 				MATA_ASSERT(q_class_post.empty() || q_class_post.back().symbol < q_trans.symbol);
-				q_class_post.push_back(SymbolPost(q_trans.symbol, std::move(representatives_class_states)));
+				q_class_post.push_back(SymbolPost(q_trans.symbol, unsimulated_targets(q_trans.targets)));
 			}
 
 			if (aut.final[q]) { // if q is final, then all states in its class are final => we make q_class_state final

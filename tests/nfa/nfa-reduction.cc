@@ -15,6 +15,7 @@
 #include "utils.hh"
 
 #include "../../src/nfa/bisimulation-internal.hh"
+#include "../../src/simulation-pairs.hh"
 #include "mata/applications/strings.hh"
 #include "mata/nfa/algorithms.hh"
 #include "mata/nfa/builder.hh"
@@ -574,6 +575,62 @@ TEST_CASE("mata::nfa::reduce_size_by_simulation()") {
 		CHECK(renaming.at(padding + fanout) == padding + 1);
 		CHECK(are_equivalent(reduced, nfa));
 	}
+}
+
+TEST_CASE("mata::nfa::reduce() is the quotient by the simulation of large cyclic automata") {
+	// Large enough even after merging the bisimilar states, and with few symbols, so that the simulation is not
+	// computed
+	//  by rows of bits.
+	constexpr size_t num_of_states{6'000};
+	std::mt19937 rng{42};
+	const auto draw = [&](const size_t bound) { return static_cast<State>(rng() % bound); };
+	Nfa nfa{num_of_states};
+	nfa.initial.insert(0);
+	bool are_pairs_expected{true};
+
+	SECTION("few similar states") {
+		for (State state{0}; state < num_of_states; ++state) {
+			nfa.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
+			for (size_t i{0}; i < 2; ++i) { nfa.delta.add(state, 'a' + draw(3), draw(num_of_states)); }
+			if (draw(16) == 0) { nfa.final.insert(state); }
+		}
+		// Two states with different successors simulate each other: a target of the second one is simulated by the
+		//  common target.
+		for (State target{0}; target < 10; ++target) {
+			const State simulated{nfa.add_state()};
+			nfa.delta.add(simulated, 'a', target + 1);
+			const State first{nfa.add_state()};
+			const State second{nfa.add_state()};
+			nfa.delta.add(first, 'a', target);
+			nfa.delta.add(second, 'a', target);
+			nfa.delta.add(second, 'a', simulated);
+		}
+	}
+
+	SECTION("all states are equivalent") {
+		are_pairs_expected = false;
+		for (State state{0}; state < num_of_states; ++state) {
+			nfa.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
+			nfa.delta.add(state, 'a', draw(num_of_states));
+			nfa.final.insert(state);
+		}
+	}
+
+	CHECK(mata::simulation::pair_fw_direct_simulation(nfa).has_value() == are_pairs_expected);
+	const auto relation{compute_partition_relation(nfa, {{"relation", "simulation"}, {"direction", "forward"}})};
+	std::vector<size_t> representatives;
+	relation.get_symmetric_quotient_projection(representatives);
+	StateRenaming expected_renaming;
+	const Nfa expected{quotient_by_simulation(nfa, relation, representatives, nullptr, &expected_renaming)};
+	if (are_pairs_expected) {
+		CHECK(expected.num_of_states() < nfa.num_of_states());
+		CHECK(expected.num_of_states() > num_of_states / 2);
+	} else {
+		CHECK(expected.num_of_states() == 1);
+	}
+	StateRenaming renaming;
+	CHECK(reduce(nfa, &renaming).is_identical(expected));
+	CHECK(renaming == expected_renaming);
 }
 
 TEST_CASE("mata::nfa::internal::reduce_bisimulation()") {

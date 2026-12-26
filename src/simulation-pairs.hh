@@ -52,10 +52,10 @@ class PairRelation {
 /**
  * @brief The forward direct simulation of @p aut on the pairs that a quotient reads.
  *
- * Every state gets a fingerprint such that a state has a subset of the bits of every state that simulates it. That
- *  rules out most pairs. The simulation is then the greatest fixpoint on the remaining pairs and those they depend on,
- *  which are few unless many states are similar. The simulation engine takes seconds to split large transducers without
- *  any simulating states into single states.
+ * Every state gets a fingerprint that bounds the fingerprints of the states that simulate it, which rules out most
+ *  pairs. The simulation is then the greatest fixpoint on the remaining pairs and those they depend on, which are few
+ *  unless many states are similar. The simulation engine takes seconds to split large automata without any simulating
+ *  states into single states.
  *
  * @param[in] levels Levels of the states, which are simulated only by states on the same level; empty for an NFA.
  * @return @c std::nullopt if there are too many pairs, in which case the simulation engine is expected to be faster.
