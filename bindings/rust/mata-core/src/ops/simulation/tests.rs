@@ -1,7 +1,7 @@
 use super::{
-	SimulationRelation, bit_row_fw_direct_simulation, fw_direct_block_simulation,
-	fw_direct_simulation, identical_successor_classes, quotient_by, reduce, reduce_bisimulation,
-	reduce_simulation,
+	SimulationRelation, bit_row_fw_direct_simulation, computes_bit_row_simulation,
+	fw_direct_block_simulation, fw_direct_simulation, identical_successor_classes, quotient_by,
+	reduce, reduce_bisimulation, reduce_simulation,
 };
 use crate::delta::Transition;
 use crate::ops::reduce::symmetric_quotient_projection;
@@ -125,6 +125,34 @@ fn simlib_simulation_agrees_with_bit_rows_across_labels() {
 	for p in 0..aut.num_states() {
 		for q in 0..aut.num_states() {
 			assert_eq!(blocks.get(p, q), bit_rows.get(p, q), "({p}, {q})");
+		}
+	}
+}
+
+#[test]
+fn dense_automata_take_bit_rows_from_twelve_symbols() {
+	const NUM_STATES: State = 300;
+	for num_symbols in [11, 12] {
+		let mut aut = Nfa::with_states(NUM_STATES as usize);
+		for q in 0..NUM_STATES {
+			if q % 7 == 0 {
+				aut.final_.insert(q);
+			}
+			for symbol in 0..num_symbols {
+				if (q + symbol) % 5 != 0 {
+					aut.add_transition(q, symbol, (q * 3 + symbol) % NUM_STATES);
+					aut.add_transition(q, symbol, (q + symbol * symbol) % NUM_STATES);
+				}
+			}
+		}
+
+		assert_eq!(computes_bit_row_simulation(&aut), num_symbols == 12);
+		let relation = fw_direct_simulation(&aut);
+		let blocks = fw_direct_block_simulation(&aut);
+		for p in 0..aut.num_states() {
+			for q in 0..aut.num_states() {
+				assert_eq!(relation.get(p, q), blocks.get(p, q), "({p}, {q})");
+			}
 		}
 	}
 }

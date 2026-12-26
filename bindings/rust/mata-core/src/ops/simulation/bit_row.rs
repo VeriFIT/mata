@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::SimulationRelation;
+use crate::ops::inclusion::used_symbols;
 use crate::{Level, Nfa, State};
 
 /// One mask per occupied level, indexed by the level rows of the states.
@@ -35,6 +36,15 @@ const SPARSE_DEGREE: usize = 4;
 const DENSE_WORDS: usize = 1 << 15;
 /// See [`DENSE_WORDS`].
 const DENSE_ROWS_PER_TARGET: usize = 4;
+/// Beyond the sparse budgets, a small alphabet gives the rows few states to prune from: the measured automata with
+/// fewer symbols lose to the simulation engine.
+const MIN_DENSE_SYMBOLS: usize = 12;
+/// Bounds the rows of the symbols: every state takes the conjunction with one per symbol it reads.
+const MAX_DENSE_SYMBOL_WORDS: usize = 1 << 16;
+/// Dense simulation is bounded to 8 MiB of simulator rows.
+const MAX_DENSE_WORDS: usize = 1 << 20;
+/// Bounds the conjunctions of a refinement round, one row per transition.
+const MAX_DENSE_TRANSITION_WORDS: usize = 1 << 24;
 
 /// A relation on states as rows of bits: bit `q` of row `p` is whether `q` simulates `p`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,10 +104,22 @@ impl SimulationRelation for BitRowRelation {
 #[must_use]
 pub fn computes_bit_row_simulation(aut: &Nfa) -> bool {
 	let num_states = aut.num_states();
+	if num_states <= MAX_STATES {
+		return true;
+	}
 	let words_per_row = num_states.div_ceil(64);
-	num_states <= MAX_STATES
-		|| (num_states * words_per_row <= MAX_SPARSE_WORDS
-			&& aut.delta.num_transitions() <= SPARSE_DEGREE * num_states)
+	let num_words = num_states * words_per_row;
+	// Counting the transitions and the symbols reads all posts, so the budgets known without them go first.
+	if num_words > MAX_DENSE_WORDS {
+		return false;
+	}
+	let num_transitions = aut.delta.num_transitions();
+	if num_words <= MAX_SPARSE_WORDS && num_transitions <= SPARSE_DEGREE * num_states {
+		return true;
+	}
+	num_transitions * words_per_row <= MAX_DENSE_TRANSITION_WORDS
+		&& (MIN_DENSE_SYMBOLS..=MAX_DENSE_SYMBOL_WORDS / words_per_row)
+			.contains(&used_symbols(&aut.delta).len())
 }
 
 #[inline]
