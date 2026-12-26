@@ -9,7 +9,7 @@ use super::composite::complement_classical;
 use super::inclusion::used_symbols;
 use super::product::product_by_impl;
 use super::structural::{contains_epsilon, without_epsilon};
-use crate::hash::{hash_mix, hash_range};
+use crate::hash::{equal_sequences, hash_mix, hash_range};
 use crate::sync_iter::{SyncIter, merge};
 use crate::{Nfa, SparseSet, State, SymbolPost};
 
@@ -42,7 +42,7 @@ impl Interner {
 		let sets = &mut self.sets;
 		match self.table.entry(
 			hash,
-			|&(id, h)| h == hash && sets[id as usize] == set,
+			|&(id, h)| h == hash && equal_sequences(&sets[id as usize], &set),
 			|&(_, h)| h,
 		) {
 			Entry::Occupied(entry) => (entry.get().0, false),

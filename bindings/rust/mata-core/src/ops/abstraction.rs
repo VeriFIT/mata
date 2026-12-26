@@ -12,7 +12,7 @@ use hashbrown::hash_table::Entry;
 use super::four_russians::determinize_four_russians;
 use super::inclusion::used_symbols;
 use super::structural::revert;
-use crate::hash::{hash_mix, hash_range};
+use crate::hash::{equal_sequences, hash_mix, hash_range};
 use crate::{Nfa, State};
 
 /// Which languages of the states [`collapse_by_length`] compares (libmata's `"languages"` parameter).
@@ -331,7 +331,11 @@ pub fn collapse_by_predicates(
 		block[state] = match renumbering.entry(
 			hash,
 			|&(block, h)| {
-				h == hash && fingerprints[representatives[block as usize]] == fingerprints[state]
+				h == hash
+					&& equal_sequences(
+						&fingerprints[representatives[block as usize]],
+						&fingerprints[state],
+					)
 			},
 			|&(_, h)| h,
 		) {
