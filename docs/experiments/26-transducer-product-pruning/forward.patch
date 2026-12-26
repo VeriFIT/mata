@@ -1,0 +1,671 @@
+diff --git a/bindings/python/libmata/nft/nft.pxd b/bindings/python/libmata/nft/nft.pxd
+index 7087ee6034..af6313bd32 100644
+--- a/bindings/python/libmata/nft/nft.pxd
++++ b/bindings/python/libmata/nft/nft.pxd
+@@ -26,6 +26,7 @@ cdef extern from "mata/nft/types.hh" namespace "mata::nft":
+         CompositionModeGeneral "mata::nft::CompositionMode::General"
+         CompositionModeFastNoJump "mata::nft::CompositionMode::FastNoJump"
+         CompositionModeAuto "mata::nft::CompositionMode::Auto"
++        CompositionModeFastNoJumpPruned "mata::nft::CompositionMode::FastNoJumpPruned"
+ 
+     cdef enum CCompositionNormalization "mata::nft::CompositionNormalization":
+         CompositionNormalizationNone "mata::nft::CompositionNormalization::None"
+diff --git a/bindings/python/libmata/nft/nft.pyi b/bindings/python/libmata/nft/nft.pyi
+index 00789cafae..3746b238e2 100644
+--- a/bindings/python/libmata/nft/nft.pyi
++++ b/bindings/python/libmata/nft/nft.pyi
+@@ -26,6 +26,7 @@ class CompositionMode(IntEnum):
+     General = 0
+     FastNoJump = 1
+     Auto = 2
++    FastNoJumpPruned = 3
+ 
+ class CompositionNormalization(IntEnum):
+     """How `compose()` normalizes its result; every mode keeps the relation and the level of every state."""
+diff --git a/bindings/python/libmata/nft/nft.pyx b/bindings/python/libmata/nft/nft.pyx
+index c1c976bb95..2b8e8d6663 100644
+--- a/bindings/python/libmata/nft/nft.pyx
++++ b/bindings/python/libmata/nft/nft.pyx
+@@ -56,6 +56,7 @@ class CompositionMode(IntEnum):
+     General = <int>mata_nft.CompositionModeGeneral
+     FastNoJump = <int>mata_nft.CompositionModeFastNoJump
+     Auto = <int>mata_nft.CompositionModeAuto
++    FastNoJumpPruned = <int>mata_nft.CompositionModeFastNoJumpPruned
+ 
+ 
+ class CompositionNormalization(IntEnum):
+diff --git a/include/mata/nft/types.hh b/include/mata/nft/types.hh
+index c8d4a651af..0d98be8f54 100644
+--- a/include/mata/nft/types.hh
++++ b/include/mata/nft/types.hh
+@@ -66,7 +66,12 @@
+ enum class CompositionMode : std::uint8_t {
+ 	General, ///< General composition mode for arbitrary number or synchronization levels and jump modes.
+ 	FastNoJump, ///< Fast composition mode for a single synchronization level and no jumps.
+-	Auto ///< Automatically select the best composition mode based on the parameters.
++	Auto, ///< Automatically select the best composition mode based on the parameters.
++	/// @c FastNoJump which also searches for the pairs of states whose synchronization levels lead to final states, and
++	///  skips the others, when the result is trimmed (@c CompositionNormalization::Trim or @c Full). This pays off when
++	///  either direction builds many times more states than the trim keeps; otherwise, the search only costs time. It
++	///  starts in large compositions only. @c NftIntv composes as under @c FastNoJump.
++	FastNoJumpPruned
+ };
+ 
+ /**
+diff --git a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+index 501b8181d3..c6ec21830a 100644
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -1087,7 +1087,7 @@ std::optional<Nfa> transducer_product(
+ 
+ 		intersection = mata::nft::compose(
+ 			concatenated_input_nft, intersection, 0, 0, false, mata::nft::JumpMode::NoJump,
+-			mata::nft::CompositionMode::Auto, mata::nft::CompositionNormalization::Trim
++			mata::nft::CompositionMode::FastNoJumpPruned, mata::nft::CompositionNormalization::Trim
+ 		);
+ 	}
+ 	intersection.trim();
+@@ -1101,7 +1101,7 @@ std::optional<Nfa> transducer_product(
+ 	add_self_loop_for_every_default_state(intersection, OUTPUT_DELIMITER);
+ 	intersection = mata::nft::compose(
+ 		concatenated_output_nft, intersection, 0, 1, false, mata::nft::JumpMode::NoJump,
+-		mata::nft::CompositionMode::Auto, mata::nft::CompositionNormalization::Trim
++		mata::nft::CompositionMode::FastNoJumpPruned, mata::nft::CompositionNormalization::Trim
+ 	);
+ 
+ 	if (intersection.final.empty()) { return {}; }
+diff --git a/src/nft/composition.cc b/src/nft/composition.cc
+index 82bc1d8bcb..16fdf81134 100644
+--- a/src/nft/composition.cc
++++ b/src/nft/composition.cc
+@@ -13,6 +13,7 @@
+ #include <optional>
+ #include <queue>
+ #include <ranges>
++#include <span>
+ #include <stdexcept>
+ #include <string_view>
+ #include <type_traits>
+@@ -1343,7 +1344,8 @@ Nft compose_fast_checked(
+ 	bool project_out_sync_levels,
+ 	JumpMode jump_mode,
+ 	CompositionNormalization normalization,
+-	bool check_operands
++	bool check_operands,
++	bool prune = false
+ );
+ } // namespace
+ } // namespace algorithms
+@@ -1362,6 +1364,7 @@ Nft compose(
+ 	validate_composition_request("compose", lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
+ 	switch (composition_mode) {
+ 		case CompositionMode::FastNoJump:
++		case CompositionMode::FastNoJumpPruned:
+ 			if (jump_mode != JumpMode::NoJump) {
+ 				throw std::invalid_argument("FastNoJump composition mode only supports NoJump jump mode.");
+ 			}
+@@ -1372,7 +1375,7 @@ Nft compose(
+ 			}
+ 			return algorithms::compose_fast_checked(
+ 				"compose", lhs, rhs, lhs_sync_levels.front(), rhs_sync_levels.front(), project_out_sync_levels,
+-				JumpMode::NoJump, normalization, true
++				JumpMode::NoJump, normalization, true, composition_mode == CompositionMode::FastNoJumpPruned
+ 			);
+ 		case CompositionMode::Auto:
+ 			// Operands that read alike under jump_mode keep to the no-jump shape and are not checked again.
+@@ -1435,6 +1438,240 @@ Nft compose(
+ 	bool unordered_{false};
+ };
+ 
++/**
++ * @brief The pairs of zero-level states of two operands from which both may reach a final state, reading the same word
++ *  on their synchronization levels.
++ *
++ * Every other pair is useless in the composition. The other levels and the EPSILON-composition filter are ignored, so a
++ *  pair of the set may be useless, too. The set is searched backward, in turns: it may have many more pairs than the
++ *  composition has states.
++ */
++class CoreachablePairs {
++  public:
++	/// Of the composition of @p lhs and @p rhs, which are given with their reverted versions.
++	CoreachablePairs(
++		const Nft& lhs,
++		const Nft& rhs,
++		const Nft& reverted_lhs,
++		const Nft& reverted_rhs,
++		const Level lhs_sync_level,
++		const Level rhs_sync_level
++	)
++		: lhs_{lhs, reverted_lhs, lhs_sync_level},
++		  rhs_{rhs, reverted_rhs, rhs_sync_level} {
++		if (lhs_.num_of_roots * rhs_.num_of_roots > MAX_NUM_OF_PAIRS) {
++			state_ = SearchState::GivenUp;
++			return;
++		}
++		pairs_.assign(lhs_.num_of_roots * rhs_.num_of_roots / 64 + 1, 0);
++		for (const State lhs_final : lhs.final) {
++			for (const State rhs_final : rhs.final) { add(lhs_.root_of[lhs_final], rhs_.root_of[rhs_final]); }
++		}
++	}
++
++	/// Continues the search for about @p max_work steps.
++	void search(const size_t max_work) {
++		if (state_ != SearchState::Running) { return; }
++		work_left_ = static_cast<std::ptrdiff_t>(max_work);
++		while (!stack_.empty()) {
++			if (work_left_ <= 0) { return; }
++			const auto [lhs_root, rhs_root]{stack_.back()};
++			stack_.pop_back();
++			if (!add_predecessors(lhs_root, rhs_root)) {
++				state_ = SearchState::GivenUp;
++				pairs_ = {};
++				stack_ = {};
++				return;
++			}
++		}
++		state_ = SearchState::Finished;
++	}
++
++	bool is_finished() const { return state_ == SearchState::Finished; }
++
++	/// Whether the zero-level @p lhs_state and @p rhs_state are a pair of the finished set.
++	bool contains(const State lhs_state, const State rhs_state) const {
++		return contains_roots(lhs_.root_of[lhs_state], rhs_.root_of[rhs_state]);
++	}
++
++	/// Whether @p lhs_state and @p rhs_state, not both zero-level, may end their round in a pair of the finished set.
++	/// Only states that have read the synchronization level and are on the last level, or ended the round, are checked.
++	bool may_end_round(const State lhs_state, const State rhs_state) const {
++		const bool lhs_ends{lhs_.is_on_last_level_after_sync(lhs_state)};
++		const bool rhs_ends{rhs_.is_on_last_level_after_sync(rhs_state)};
++		if (!(lhs_ends && (rhs_ends || rhs_.nft.levels[rhs_state] == 0)) &&
++			!(rhs_ends && lhs_.nft.levels[lhs_state] == 0)) {
++			return true;
++		}
++		return lhs_.any_end(lhs_state, lhs_ends, [&](const State lhs_root) {
++			return rhs_.any_end(rhs_state, rhs_ends, [&](const State rhs_root) {
++				return contains_roots(lhs_root, rhs_root);
++			});
++		});
++	}
++
++  private:
++	/// The largest table takes 32 MB.
++	static constexpr size_t MAX_NUM_OF_PAIRS{size_t{1} << 28};
++
++	enum class SearchState : uint8_t { Running, Finished, GivenUp };
++
++	/// A round of an operand: its symbol on the synchronization level and its source.
++	struct Round {
++		Symbol symbol;
++		State source;
++		auto operator<=>(const Round&) const = default;
++	};
++
++	struct Operand {
++		const Nft& nft;
++		const Nft& reverted;
++		Level sync_level;
++		size_t num_of_roots{0};
++		std::vector<State> root_of{}; ///< Numbers the zero-level states from 0.
++		std::vector<State> state_of{};
++		/// The rounds into a root are stored when the search reaches it first.
++		std::vector<std::pair<size_t, size_t>> rounds_into{};
++		std::vector<Round> rounds{};
++		std::vector<std::pair<State, Symbol>> stack{};
++
++		Operand(const Nft& nft, const Nft& reverted, const Level sync_level)
++			: nft{nft},
++			  reverted{reverted},
++			  sync_level{sync_level},
++			  root_of(nft.num_of_states()) {
++			for (State state{0}; state < root_of.size(); ++state) {
++				if (nft.levels[state] != 0) { continue; }
++				root_of[state] = static_cast<State>(num_of_roots++);
++				state_of.push_back(state);
++			}
++			rounds_into.assign(num_of_roots, {1, 0});
++		}
++
++		bool is_on_last_level_after_sync(const State state) const {
++			const Level level{nft.levels[state]};
++			return level > sync_level && level + size_t{1} == nft.levels.num_of_levels;
++		}
++
++		template <typename Predicate> bool any_end(const State state, const bool ends, Predicate&& predicate) const {
++			if (!ends) { return predicate(root_of[state]); }
++			for (const SymbolPost& symbol_post : nft.delta[state]) {
++				for (const State target : symbol_post.targets) {
++					if (predicate(root_of[target])) { return true; }
++				}
++			}
++			return false;
++		}
++
++		/// Stores the sorted rounds into @p root. Returns false if one has a jump other than a fast EPSILON transition,
++		/// or if there are too many.
++		bool find_rounds_into(const State root, std::ptrdiff_t& work_left) {
++			if (rounds_into[root].first <= rounds_into[root].second) { return true; }
++			const size_t num_of_levels{nft.levels.num_of_levels};
++			const size_t first{rounds.size()};
++			stack.emplace_back(state_of[root], EPSILON);
++			while (!stack.empty()) {
++				const auto [state, symbol]{stack.back()};
++				stack.pop_back();
++				const size_t end_level{nft.levels[state] == 0 ? num_of_levels : nft.levels[state]};
++				for (const SymbolPost& symbol_post : reverted.delta[state]) {
++					work_left -= static_cast<std::ptrdiff_t>(symbol_post.targets.size());
++					for (const State source : symbol_post.targets) {
++						const Level level{nft.levels[source]};
++						if (level + size_t{1} != end_level &&
++							(symbol_post.symbol != EPSILON || level != 0 || end_level != num_of_levels)) {
++							return false;
++						}
++						const Symbol sync_symbol{level == sync_level ? symbol_post.symbol : symbol};
++						if (level == 0) {
++							rounds.push_back({sync_symbol, root_of[source]});
++						} else {
++							stack.emplace_back(source, sync_symbol);
++						}
++					}
++				}
++				if (rounds.size() + stack.size() > MAX_NUM_OF_PAIRS / 8) { return false; }
++			}
++			const auto begin{rounds.begin() + static_cast<std::ptrdiff_t>(first)};
++			std::sort(begin, rounds.end());
++			rounds.erase(std::unique(begin, rounds.end()), rounds.end());
++			rounds_into[root] = {first, rounds.size()};
++			return true;
++		}
++
++		std::span<const Round> get_rounds_into(const State root) const {
++			return {rounds.data() + rounds_into[root].first, rounds.data() + rounds_into[root].second};
++		}
++	};
++
++	bool contains_roots(const State lhs_root, const State rhs_root) const {
++		const size_t pair{lhs_root * rhs_.num_of_roots + rhs_root};
++		return ((pairs_[pair / 64] >> (pair % 64)) & 1) != 0;
++	}
++
++	void add(const State lhs_root, const State rhs_root) {
++		--work_left_;
++		const size_t pair{lhs_root * rhs_.num_of_roots + rhs_root};
++		uint64_t& word{pairs_[pair / 64]};
++		const uint64_t bit{uint64_t{1} << (pair % 64)};
++		if ((word & bit) != 0) { return; }
++		word |= bit;
++		stack_.emplace_back(lhs_root, rhs_root);
++	}
++
++	bool add_predecessors(const State lhs_root, const State rhs_root) {
++		if (!lhs_.find_rounds_into(lhs_root, work_left_) || !rhs_.find_rounds_into(rhs_root, work_left_)) {
++			return false;
++		}
++		std::span<const Round> left{lhs_.get_rounds_into(lhs_root)};
++		std::span<const Round> right{rhs_.get_rounds_into(rhs_root)};
++		// EPSILON is the greatest symbol, DONT_CARE the second greatest one.
++		for (; !left.empty() && left.back().symbol == EPSILON; left = left.first(left.size() - 1)) {
++			add(left.back().source, rhs_root);
++		}
++		for (; !right.empty() && right.back().symbol == EPSILON; right = right.first(right.size() - 1)) {
++			add(lhs_root, right.back().source);
++		}
++		for (size_t i{left.size()}; i > 0 && left[i - 1].symbol == DONT_CARE; --i) {
++			for (const Round& round : right) { add(left[i - 1].source, round.source); }
++		}
++		for (size_t i{right.size()}; i > 0 && right[i - 1].symbol == DONT_CARE; --i) {
++			for (const Round& round : left) { add(round.source, right[i - 1].source); }
++		}
++		const bool left_smaller{left.size() <= right.size()};
++		const std::span<const Round> small{left_smaller ? left : right};
++		const std::span<const Round> large{left_smaller ? right : left};
++		const bool binary_search{large.size() / 8 > small.size()};
++		const auto precedes{[](const Round& round, const Symbol symbol) { return round.symbol < symbol; }};
++		work_left_ -= static_cast<std::ptrdiff_t>(small.size());
++		auto begin{large.begin()};
++		for (size_t i{0}; i < small.size() && begin != large.end();) {
++			const Symbol symbol{small[i].symbol};
++			if (binary_search) {
++				begin = std::lower_bound(begin, large.end(), symbol, precedes);
++			} else {
++				while (begin != large.end() && precedes(*begin, symbol)) { ++begin; }
++			}
++			auto end{begin};
++			while (end != large.end() && end->symbol == symbol) { ++end; }
++			for (; i < small.size() && small[i].symbol == symbol; ++i) {
++				for (auto other{begin}; other != end; ++other) {
++					left_smaller ? add(small[i].source, other->source) : add(other->source, small[i].source);
++				}
++			}
++			begin = end;
++		}
++		return true;
++	}
++
++	Operand lhs_;
++	Operand rhs_;
++	std::vector<uint64_t> pairs_{};
++	std::vector<std::pair<State, State>> stack_{};
++	std::ptrdiff_t work_left_{0};
++	SearchState state_{SearchState::Running};
++};
++
+ /// The body of @c compose_fast(), with the EPSILON-composition filter compiled in only when @p UseFilter is set; the
+ /// inputs are validated by the caller. With @p normalize_generated, the builder records the states it generates and
+ /// normalizes the result on them (@c CompositionNormalization::GeneratedOnly). @p Operand is an @c Nft without jump
+@@ -1443,7 +1680,7 @@ Nft compose(
+ /// builds the result until it has more than the given number of states and returns whether the result is complete,
+ /// which it may call again to continue. It returns whether to keep the result, which has to be complete then;
+ /// otherwise nothing is returned.
+-template <bool UseFilter, typename Operand, typename Schedule>
++template <bool UseFilter, typename Operand, typename Schedule, typename Pairs = std::nullptr_t>
+ std::optional<Nft> compose_fast_with(
+ 	const Operand& lhs,
+ 	const Operand& rhs,
+@@ -1451,7 +1688,8 @@ std::optional<Nft> compose_fast_with(
+ 	const Level rhs_sync_level,
+ 	const bool project_out_sync_levels,
+ 	const bool normalize_generated,
+-	Schedule&& schedule
++	Schedule&& schedule,
++	const Pairs coreachable_pairs = nullptr
+ ) {
+ 	// Number of Levels and States.
+ 	const size_t lhs_num_of_states = lhs.num_of_states();
+@@ -1639,6 +1877,19 @@ std::optional<Nft> compose_fast_with(
+ 		connect_epsilon_path(source, common_path_length, GeneratedKind::Padding, std::move(symbol_post));
+ 	};
+ 
++	/// A useless state of every level, the target of all transitions to the pairs that are not coreachable. A pair
++	/// whose post create_round_end_state() shares is never one of them: neither side is past the synchronization level.
++	std::vector<State> useless_states{};
++	const auto is_useless{[&](const State lhs_state, const State rhs_state, const Level level) {
++		if constexpr (std::is_null_pointer_v<Pairs>) {
++			return false;
++		} else {
++			if (!coreachable_pairs->is_finished()) { return false; }
++			return level == 0 ? !coreachable_pairs->contains(lhs_state, rhs_state)
++							  : !coreachable_pairs->may_end_round(lhs_state, rhs_state);
++		}
++	}};
++
+ 	/**
+ 	 * @brief Creates a new composition state for the given pair of states, if it does not already exist.
+ 	 *
+@@ -1665,6 +1916,12 @@ std::optional<Nft> compose_fast_with(
+ 			"Only zero-level configurations are split by the EPSILON filter mode"
+ 		);
+ 
++		if (is_useless(key.first, key.second, level)) {
++			if (useless_states.empty()) { useless_states.assign(result_num_of_levels, Limits::max_state); }
++			State& useless_state{useless_states[level]};
++			if (useless_state == Limits::max_state) { useless_state = result.add_state_with_level(level); }
++			return useless_state;
++		}
+ 		TwoDimensionalMap<State, false>& storage = storage_for(epsilon_filter_mode);
+ 		const State next_state = composition_state_to_add != Limits::max_state
+ 									 ? composition_state_to_add
+@@ -2462,16 +2719,20 @@ std::optional<Nft> compose_fast_with(
+ 	}
+ 
+ 	// The main loop of the composition algorithm, which stops between two configurations.
+-	const auto build_until = [&](const size_t max_num_of_states) -> bool {
++	const auto build_until = [&](const size_t max_num_of_states, size_t* const num_of_built_states = nullptr) -> bool {
+ 		while (not worklist.empty()) {
+ 			// Every added state is allocated in the delta, whose size is inline; Nft::num_of_states() is a call.
+-			if (result.delta.num_of_states() > max_num_of_states) { return false; }
++			if (result.delta.num_of_states() > max_num_of_states) {
++				if (num_of_built_states != nullptr) { *num_of_built_states = result.delta.num_of_states(); }
++				return false;
++			}
+ 			const CompositionKey<UseFilter> key{worklist.front()};
+ 			worklist.pop();
+ 			const State lhs_state{key.lhs_state};
+ 			const State rhs_state{key.rhs_state};
+ 			const EpsilonFilterMode epsilon_filter_mode{key.mode()};
+ 			const State composition_state{key.composition_state};
++			if (is_useless(lhs_state, rhs_state, result.levels[composition_state])) { continue; }
+ 			MATA_ASSERT(composition_state == storage_for(epsilon_filter_mode).get(lhs_state, rhs_state));
+ 			const Level lhs_level = lhs.levels[lhs_state];
+ 			const Level rhs_level = rhs.levels[rhs_state];
+@@ -2612,7 +2873,7 @@ std::optional<Nft> compose_fast_with(
+ /// Run @c compose_fast_with() with the EPSILON-composition filter if both operands can move alone. The filter refuses
+ ///  only a move of the LHS alone after one of the RHS alone; without both, it keeps every configuration in the
+ ///  LhsMayMoveAlone mode and refuses nothing, so the composition runs without its bookkeeping.
+-template <typename Operand, typename Schedule>
++template <typename Operand, typename Schedule, typename Pairs = std::nullptr_t>
+ std::optional<Nft> compose_fast_choosing_filter(
+ 	const Operand& lhs,
+ 	const Operand& rhs,
+@@ -2620,14 +2881,17 @@ std::optional<Nft> compose_fast_choosing_filter(
+ 	const Level rhs_sync_level,
+ 	const bool project_out_sync_levels,
+ 	const bool normalize_generated,
+-	Schedule&& schedule
++	Schedule&& schedule,
++	const Pairs coreachable_pairs = nullptr
+ ) {
+ 	return can_move_alone(rhs) && can_move_alone(lhs)
+ 			   ? compose_fast_with<true>(
+-					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, schedule
++					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, schedule,
++					 coreachable_pairs
+ 				 )
+ 			   : compose_fast_with<false>(
+-					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, schedule
++					 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated, schedule,
++					 coreachable_pairs
+ 				 );
+ }
+ 
+@@ -2653,6 +2917,9 @@ Nft compose_fast_at_once(
+ ///  takes milliseconds, so most compositions are built forward only.
+ constexpr size_t INITIAL_DIRECTION_BUDGET{size_t{1} << 16};
+ 
++/// The steps the search for coreachable pairs may take per state a direction may build; a step is that much cheaper.
++constexpr size_t SEARCH_WORK_PER_STATE{8};
++
+ /**
+  * @brief The trimmed fast composition of operands without jump transitions, built forward or as the reverse of the
+  *  composition of the reverted operands, whichever finishes first.
+@@ -2669,31 +2936,49 @@ Nft compose_fast_at_once(
+  *  composition builds at most a small multiple of the states of the cheaper direction. The forward composer then
+  *  runs inside the schedule of the reverted one, which keeps both ordinary functions: suspending the composer as a
+  *  coroutine makes every composition slower, also those that never take turns. The result has no alphabets.
++ *
++ * With @p prune, the search for the coreachable pairs takes turns, too, and the forward composition skips all other
++ *  pairs once it has finished.
+  */
+ Nft compose_fast_trimmed(
+ 	const Nft& lhs,
+ 	const Nft& rhs,
+ 	const Level lhs_sync_level,
+ 	const Level rhs_sync_level,
+-	const bool project_out_sync_levels
++	const bool project_out_sync_levels,
++	const bool prune
+ ) {
+ 	// The composer trims a result without the synchronization levels itself.
+ 	const auto trimmed = [&](Nft& result) -> Nft& {
+ 		if (!project_out_sync_levels) { result.trim(); }
+ 		return result;
+ 	};
++	std::optional<CoreachablePairs> pairs{};
++	size_t num_of_built_states{0};
+ 	const auto compose_forward = [&](auto&& schedule) {
+-		return compose_fast_choosing_filter(
+-			lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, false, schedule
+-		);
++		return pairs.has_value()
++				   ? compose_fast_choosing_filter(
++						 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, false, schedule,
++						 static_cast<const CoreachablePairs*>(&*pairs)
++					 )
++				   : compose_fast_choosing_filter(
++						 lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, false, schedule
++					 );
+ 	};
+ 	size_t budget{INITIAL_DIRECTION_BUDGET};
+-	if (std::optional<Nft> forward{compose_forward([&](const auto& build_forward) { return build_forward(budget); })};
++	if (std::optional<Nft> forward{compose_forward([&](const auto& build_forward) {
++			return build_forward(budget, &num_of_built_states);
++		})};
+ 		forward.has_value()) {
+ 		return std::move(trimmed(*forward));
+ 	}
+ 	const Nft reverted_lhs{revert(lhs)};
+ 	const Nft reverted_rhs{revert(rhs)};
++	if (prune) {
++		pairs.emplace(lhs, rhs, reverted_lhs, reverted_rhs, lhs_sync_level, rhs_sync_level);
++		// One state may have more transitions than the budget.
++		pairs->search(SEARCH_WORK_PER_STATE * std::max(budget, num_of_built_states));
++	}
+ 	std::optional<Nft> forward{};
+ 	std::optional<Nft> backward{compose_fast_choosing_filter(
+ 		reverted_rhs, reverted_lhs, static_cast<Level>(rhs.levels.num_of_levels - 1 - rhs_sync_level),
+@@ -2704,6 +2989,7 @@ Nft compose_fast_trimmed(
+ 			forward = compose_forward([&](const auto& build_forward) {
+ 				while (true) {
+ 					budget = budget > SIZE_MAX / 2 ? SIZE_MAX : budget * 2;
++					if (pairs.has_value()) { pairs->search(SEARCH_WORK_PER_STATE * std::min(budget, size_t{1} << 40)); }
+ 					if (build_forward(budget)) { return true; }
+ 					if (build_backward(budget)) {
+ 						backward_finished = true;
+@@ -2730,7 +3016,8 @@ Nft compose_fast_checked(
+ 	const bool project_out_sync_levels,
+ 	const JumpMode jump_mode,
+ 	const CompositionNormalization normalization,
+-	const bool check_operands
++	const bool check_operands,
++	const bool prune
+ ) {
+ 	check_sync_level_in_range(caller, "lhs", lhs, lhs_sync_level);
+ 	check_sync_level_in_range(caller, "rhs", rhs, rhs_sync_level);
+@@ -2744,7 +3031,7 @@ Nft compose_fast_checked(
+ 	const auto compose_plain = [&]() {
+ 		if (normalization == CompositionNormalization::Trim ||
+ 			(normalization == CompositionNormalization::Full && !small_full)) {
+-			return compose_fast_trimmed(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels);
++			return compose_fast_trimmed(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, prune);
+ 		}
+ 		Nft plain{
+ 			compose_fast_at_once(lhs, rhs, lhs_sync_level, rhs_sync_level, project_out_sync_levels, normalize_generated)
+diff --git a/src/nftintv/composition.cc b/src/nftintv/composition.cc
+index 0c49c29503..af1b4afa50 100644
+--- a/src/nftintv/composition.cc
++++ b/src/nftintv/composition.cc
+@@ -747,6 +747,7 @@ NftIntv compose(
+ 	validate_composition_request("compose", lhs, rhs, lhs_sync_levels, rhs_sync_levels, project_out_sync_levels);
+ 	switch (composition_mode) {
+ 		case CompositionMode::FastNoJump:
++		case CompositionMode::FastNoJumpPruned:
+ 			if (jump_mode != JumpMode::NoJump) {
+ 				throw std::invalid_argument("FastNoJump composition mode only supports NoJump jump mode.");
+ 			}
+diff --git a/tests/nft/nft-composition.cc b/tests/nft/nft-composition.cc
+index f687e2f9f9..70bdeef821 100644
+--- a/tests/nft/nft-composition.cc
++++ b/tests/nft/nft-composition.cc
+@@ -5,6 +5,7 @@
+ #include <catch2/matchers/catch_matchers_string.hpp>
+ 
+ #include <algorithm>
++#include <array>
+ #include <format>
+ #include <initializer_list>
+ #include <optional>
+@@ -4702,6 +4703,80 @@ TEST_CASE("mata::nft::compose_fast_no_jump() orders the targets of long posts") 
+ 	}
+ }
+ 
++TEST_CASE("mata::nft::compose() skips useless pairs under CompositionMode::FastNoJumpPruned") {
++	// Both operands go around a cycle over 's' at the start, and around another one before the final state. The first
++	//  cycles reach 281 * 283 pairs, which lead nowhere: their exits read different symbols. The last cycles are the
++	//  same for the reverted operands. Only the words that avoid the cycles remain.
++	constexpr std::array<size_t, 2> CYCLE_LENGTHS{281, 283};
++	const auto make_operand = [&](const size_t side) {
++		Nft nft{Nft::with_levels(2)};
++		// The synchronization level is the last one of the LHS and the first one of the RHS.
++		const auto add_move = [&](const State source, const mata::Symbol sync, const mata::Symbol other,
++								  const State target) {
++			const State middle{nft.add_state_with_level(1)};
++			nft.delta.add(source, side == 0 ? other : sync, middle);
++			nft.delta.add(middle, side == 0 ? sync : other, target);
++		};
++		const State initial{nft.add_state_with_level(0)};
++		const State middle{nft.add_state_with_level(0)};
++		const State final{nft.add_state_with_level(0)};
++		nft.initial.insert(initial);
++		nft.final.insert(final);
++		const mata::Symbol own{side == 0 ? mata::Symbol{'a'} : mata::Symbol{'b'}};
++		add_move(initial, 'x', own, middle);
++		add_move(middle, 'y', own, middle);
++		add_move(middle, 'x', own, final);
++		// Pairs that reach the final states only over DONT_CARE or EPSILON of one of the sides.
++		for (const size_t special_side : {size_t{0}, size_t{1}}) {
++			const bool is_special{side == special_side};
++			const State dont_care_source{nft.add_state_with_level(0)};
++			add_move(initial, 't' + static_cast<mata::Symbol>(special_side), own, dont_care_source);
++			add_move(dont_care_source, is_special ? DONT_CARE : mata::Symbol{'x'}, 'c', final);
++			const mata::Symbol before_epsilon{'v' + static_cast<mata::Symbol>(special_side)};
++			if (is_special) {
++				const State epsilon_source{nft.add_state_with_level(0)};
++				add_move(initial, before_epsilon, own, epsilon_source);
++				add_move(epsilon_source, EPSILON, 'e', final);
++			} else {
++				add_move(initial, before_epsilon, own, final);
++			}
++		}
++		for (const bool at_start : {true, false}) {
++			std::vector<State> cycle{};
++			for (size_t i{0}; i < CYCLE_LENGTHS[side]; ++i) { cycle.push_back(nft.add_state_with_level(0)); }
++			for (size_t i{0}; i < cycle.size(); ++i) { add_move(cycle[i], 's', own, cycle[(i + 1) % cycle.size()]); }
++			if (at_start) {
++				add_move(initial, 's', own, cycle[0]);
++				add_move(cycle[1], own, own, final);
++			} else {
++				add_move(initial, own, own, cycle[1]);
++				add_move(cycle[0], 's', own, final);
++			}
++		}
++		return nft;
++	};
++	const Nft lhs{make_operand(0)};
++	const Nft rhs{make_operand(1)};
++	for (const bool project_out : {false, true}) {
++		CAPTURE(project_out);
++		const auto compose_in = [&](const CompositionMode mode, const CompositionNormalization normalization) {
++			return compose(lhs, rhs, 1, 0, project_out, JumpMode::NoJump, mode, normalization);
++		};
++		Nft expected{compose_in(CompositionMode::FastNoJump, CompositionNormalization::None)};
++		if (!project_out) { CHECK(expected.num_of_states() > 281 * 283); }
++		expected.trim();
++		REQUIRE(!expected.final.empty());
++		const Nft pruned{compose_in(CompositionMode::FastNoJumpPruned, CompositionNormalization::Trim)};
++		CHECK(pruned.num_of_states() <= expected.num_of_states());
++		CHECK(are_equivalent(pruned, expected, nullptr, JumpMode::NoJump));
++		const Nft full{compose_in(CompositionMode::FastNoJumpPruned, CompositionNormalization::Full)};
++		CHECK(are_equivalent(full, expected, nullptr, JumpMode::NoJump));
++	}
++	CHECK_THROWS_AS(
++		compose(lhs, rhs, 1, 0, true, JumpMode::RepeatSymbol, CompositionMode::FastNoJumpPruned), std::invalid_argument
++	);
++}
++
+ TEST_CASE("mata::nft::compose_fast_no_jump() preserves reconnected synchronization relations - issue #817") {
+ 	const auto make_operand = [](const mata::Symbol first) {
+ 		Nft nft{Nft::with_levels(2)};
+@@ -4845,10 +4920,10 @@ TEST_CASE("mata::nft::compose() validates the whole request - issue #818") {
+ 
+ 	SECTION("unknown composition mode") {
+ 		using Catch::Matchers::ContainsSubstring;
+-		const auto invalid_mode{static_cast<CompositionMode>(3)};
++		const auto invalid_mode{static_cast<CompositionMode>(4)};
+ 		CHECK_THROWS_WITH(
+ 			compose(two_levels, two_levels, {1}, {0}, true, JumpMode::RepeatSymbol, invalid_mode),
+-			ContainsSubstring("composition mode") && ContainsSubstring("3")
++			ContainsSubstring("composition mode") && ContainsSubstring("4")
+ 		);
+ 	}
+ 
