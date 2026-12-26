@@ -121,9 +121,13 @@ jobs:
       - name: Configure
         run: cmake -B build -S . ${{ matrix.toolchain == 'mingw' && '-G Ninja' || '' }} -DCMAKE_BUILD_TYPE=Release
       - name: Build unit tests
+        env:
+          # Options of the MSVC compiler. MSBuild's '--parallel' only builds several projects at once, so without '/MP'
+          #  the files of a project are compiled one after another.
+          CL: /MP
         run: cmake --build build --config Release --target tests --parallel 4
       - name: Test the library
-        run: ctest --test-dir build --build-config Release --output-on-failure
+        run: ctest --test-dir build --build-config Release --parallel 4 --output-on-failure
   run-tests-python:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -536,6 +540,11 @@ jobs:
           test "${{ needs.nix-devshells.result }}" = success
   sanitizers:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The unit tests in two halves, and the Rust bindings.
+        part: [tests-1, tests-2, rust]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -552,6 +561,8 @@ jobs:
         with:
           key: sanitizers-ubuntu-latest
           max-size: 500M
+          # The parts compile the same files, so one copy of the cache is enough.
+          save: ${{ matrix.part == 'tests-1' }}
       - name: Configure with sanitizers
         run: |
           cmake -B build -S . \
@@ -561,19 +572,26 @@ jobs:
       # One example comes along to prove that a target linking the instrumented `libmata.a`
       #  still links: the sanitizer runtime has to reach dependents, not just the library.
       - name: Build unit tests and one example
+        if: matrix.part != 'rust'
         run: cmake --build build --target tests example01-simple --parallel 4
-      - name: Run unit tests under sanitizers
+      - name: Run half of the unit tests under sanitizers
+        if: matrix.part != 'rust'
         env:
           ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-        run: ctest --test-dir build -j 4 --output-on-failure --no-tests=error
+        # Every second test, starting with the first or the second one.
+        run: ctest --test-dir build -j 4 --output-on-failure --no-tests=error -I ${{ matrix.part == 'tests-1' && 1 || 2 }},,2
       # The Rust bindings against the instrumented library: the FFI gets ASan/UBSan coverage too.
-      - name: Install the instrumented Mata for the Rust bindings
-        run: cmake --install build --prefix "$PWD/mata-install"
+      - name: Build and install the instrumented Mata for the Rust bindings
+        if: matrix.part == 'rust'
+        run: |
+          cmake --build build --target libmata --parallel 4
+          cmake --install build --prefix "$PWD/mata-install"
       # `libmata.a` is instrumented but the Rust binaries are not, so the sanitizer runtimes are linked
       #  explicitly, and ASan, which has to come first, is preloaded into the test binaries only (`--target`
       #  keeps the build scripts, which cargo runs itself, out of it). Doctests get the same flags.
       - name: Run the Rust bindings under sanitizers
+        if: matrix.part == 'rust'
         working-directory: bindings/rust
         env:
           MATA_DIR: ${{ github.workspace }}/mata-install
