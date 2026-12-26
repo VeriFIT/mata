@@ -204,7 +204,8 @@ std::vector<Distances> compute_distances(const mata::Automaton& aut, const Incom
 	std::vector<Distances> distances(num_of_states);
 	for (Distances& of_state : distances) { of_state.fill(std::numeric_limits<uint64_t>::max()); }
 	std::vector<uint64_t> weights(incoming.symbols.size());
-	std::vector<std::pair<uint64_t, State>> queue;
+	using Item = std::pair<uint64_t, State>; // The distance and the state.
+	std::vector<Item> queue;
 	for (size_t i{0}; i < 1 + num_of_rarest; ++i) {
 		for (size_t symbol{0}; symbol < weights.size(); ++symbol) {
 			// Weights of the same order do not hide long words behind cheap symbols. The sums fit into 64 bits.
@@ -228,7 +229,7 @@ std::vector<Distances> compute_distances(const mata::Automaton& aut, const Incom
 		}
 		// Dijkstra's algorithm. The queue is a heap from the start, as all its distances are zero.
 		while (!queue.empty()) {
-			std::ranges::pop_heap(queue, std::ranges::greater{});
+			std::ranges::pop_heap(queue, std::ranges::greater{}, &Item::first);
 			const auto [distance, target]{queue.back()};
 			queue.pop_back();
 			if (distance != distances[target][i]) { continue; }
@@ -237,7 +238,7 @@ std::vector<Distances> compute_distances(const mata::Automaton& aut, const Incom
 				if (through < distances[source][i]) {
 					distances[source][i] = through;
 					queue.emplace_back(through, source);
-					std::ranges::push_heap(queue, std::ranges::greater{});
+					std::ranges::push_heap(queue, std::ranges::greater{}, &Item::first);
 				}
 			}
 		}
