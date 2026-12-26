@@ -1,0 +1,54 @@
+diff --git a/src/applications/strings/noodlification.cc b/src/applications/strings/noodlification.cc
+index 501b818..e73ed9f 100644
+--- a/src/applications/strings/noodlification.cc
++++ b/src/applications/strings/noodlification.cc
+@@ -3,6 +3,10 @@
+  */
+ 
+ #include <algorithm>
++#include <cstdlib>
++#include <format>
++#include <fstream>
++#include <iostream>
+ #include <map>
+ #include <memory>
+ #include <random>
+@@ -1019,6 +1023,22 @@ namespace {
+ constexpr Symbol INPUT_DELIMITER{nfa::EPSILON - 2};
+ constexpr Symbol OUTPUT_DELIMITER{nfa::EPSILON - 3};
+ 
++// Temporary: writes the operands of every composition into the directory $CAPTURE_COMPOSITIONS.
++void capture_composition(const Nft& lhs, const Nft& rhs, const std::string& track) {
++	static size_t num_of_captured{0};
++	const char* const directory{std::getenv("CAPTURE_COMPOSITIONS")};
++	if (directory == nullptr) { return; }
++	const std::string path{std::format("{}/{:05}-{}.mata", directory, num_of_captured++, track)};
++	std::ofstream out{path};
++	lhs.print_to_mata(out);
++	rhs.print_to_mata(out);
++	out.close();
++	if (!out) {
++		std::cerr << "cannot write " << path << std::endl;
++		std::abort();
++	}
++}
++
+ /// The segment automaton whose noodles noodlify_for_transducer() turns into transducer noodles; std::nullopt if its
+ ///  language is empty.
+ std::optional<Nfa> transducer_product(
+@@ -1085,6 +1105,7 @@ std::optional<Nfa> transducer_product(
+ 		// transition" of nft
+ 		add_self_loop_for_every_default_state(intersection, INPUT_DELIMITER);
+ 
++		capture_composition(concatenated_input_nft, intersection, "input");
+ 		intersection = mata::nft::compose(
+ 			concatenated_input_nft, intersection, 0, 0, false, mata::nft::JumpMode::NoJump,
+ 			mata::nft::CompositionMode::Auto, mata::nft::CompositionNormalization::Trim
+@@ -1099,6 +1120,7 @@ std::optional<Nfa> transducer_product(
+ 	// We also need to INPUT_DELIMITER as "epsilon transition" of the output nfa, so that we do not lose it.
+ 	add_self_loop_for_every_default_state(concatenated_output_nft, INPUT_DELIMITER);
+ 	add_self_loop_for_every_default_state(intersection, OUTPUT_DELIMITER);
++	capture_composition(concatenated_output_nft, intersection, "output");
+ 	intersection = mata::nft::compose(
+ 		concatenated_output_nft, intersection, 0, 1, false, mata::nft::JumpMode::NoJump,
+ 		mata::nft::CompositionMode::Auto, mata::nft::CompositionNormalization::Trim

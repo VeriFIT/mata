@@ -39,6 +39,7 @@ November and December 2026.
 | [EXP-23][exp-23]                        | Forward bisimulation as the NFT reduce pre-merge     | rejected          |
 | [EXP-24][exp-24]                        | Epsilon removal, image emptiness and cache hashing   | rejected          |
 | [EXP-25][exp-25]                        | Bit-row simulation on real woorpje segments          | rejected          |
+| [EXP-26][exp-26]                        | Skip useless states in transducer noodlification     | rejected          |
 
 [exp-3]: 3-antichain-iterator-universality/README.md
 [exp-4]: 4-residual-after-subset-index/README.md
@@ -63,6 +64,7 @@ November and December 2026.
 [exp-23]: 23-nft-bisimulation-premerge/README.md
 [exp-24]: 24-noodlify-post-projection/README.md
 [exp-25]: 25-sparse-bitrow-replay/README.md
+[exp-26]: 26-transducer-product-pruning/README.md
 
 ## Adding a record
 
