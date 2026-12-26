@@ -2020,9 +2020,8 @@ BitRowRelation bit_row_fw_direct_simulation(const Automaton& aut, const std::spa
 	return BitRowRelation{num_of_states, std::move(simulators)};
 }
 
-/// A small transition alphabet gives the dense rows few states to prune from: they lose to the simulation engine
-///  below the smallest measured winning count of 12 symbols (noodles-unsat-6, S=4, loses 4x; equation products of
-///  kaluza in z3-noodler, S=8, lose up to 11x).
+/// A small transition alphabet gives the rows few states to prune from. Above BIT_ROW_SIMULATION_MAX_SPARSE_WORDS, they
+///  then lose to the simulation engine on some automata of z3-noodler with 4 symbols, up to 5x.
 constexpr size_t BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS{12};
 /// A wide transition alphabet costs one with_symbol AND per state and distinct symbol; measured winners top
 ///  out at 46k symbol words (german-protocol) and the measured losers have fewer than 12 symbols.
@@ -2043,9 +2042,12 @@ bool computes_bit_row_simulation(const Automaton& aut) {
 	}
 	// Beyond the sparse budgets, the dense rows still win when their cost stays bounded: the with_symbol AND
 	// of every state over every distinct symbol, and the match ANDs of every transition (str_replace_all205,
-	// all_all); a small alphabet gives rows few states to prune from (see BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS).
+	// all_all); a small alphabet needs small rows as well (see BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS).
 	const size_t num_of_symbols{aut.delta.get_used_symbols_vec().size()};
-	if (num_of_symbols < BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS) { return false; }
+	if (num_of_symbols < BIT_ROW_SIMULATION_MIN_DENSE_SYMBOLS &&
+		num_of_states * words_per_row > BIT_ROW_SIMULATION_MAX_SPARSE_WORDS) {
+		return false;
+	}
 	return num_of_states * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_WORDS &&
 		   num_of_symbols * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_SYMBOL_WORDS &&
 		   num_of_transitions * words_per_row <= BIT_ROW_SIMULATION_MAX_DENSE_TRANSITION_WORDS;
