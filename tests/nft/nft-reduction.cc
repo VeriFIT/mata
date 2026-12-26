@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <limits>
 #include <optional>
+#include <random>
 #include <ranges>
 #include <sstream>
 #include <unordered_set>
@@ -310,6 +311,91 @@ TEST_CASE("mata::nft::fw-direct-simulation()") { // {{{
 		CHECK(reduced.levels.num_of_levels == 2);
 	}
 } // }}
+
+TEST_CASE("mata::nft::reduce() is the quotient by the simulation of large transducers") {
+	// Large enough even after merging the states with identical successors, and with few symbols, so that the
+	// simulation
+	//  is not computed by rows of bits.
+	constexpr size_t num_of_states{6'000};
+	const ParameterMap simulation_params{{"relation", "simulation"}, {"direction", "forward"}};
+	Nft nft{Nft::with_levels(2)};
+	for (State state{0}; state < num_of_states; ++state) { nft.add_state_with_level(state % 2); }
+	nft.initial.insert(0);
+
+	SECTION("acyclic with wide posts") {
+		std::mt19937 rng{42};
+		const auto draw = [&](const size_t bound) { return static_cast<size_t>(rng() % bound); };
+		for (State state{0}; state < num_of_states; ++state) {
+			if (draw(16) == 0) { nft.final.insert(state); }
+			const size_t num_of_later{(num_of_states - state) / 2};
+			for (size_t i{0}, degree{1 + draw(3)}; i < degree && num_of_later > 0; ++i) {
+				const Symbol symbol{'a' + static_cast<Symbol>(draw(3))};
+				nft.delta.add(state, symbol, static_cast<State>(state + 1 + (2 * draw(num_of_later))));
+			}
+		}
+		for (State source{0}; source < 4; ++source) {
+			for (size_t i{0}; i < 200; ++i) {
+				nft.delta.add(source, 'd', static_cast<State>(source + 1 + (2 * draw(2'000))));
+			}
+		}
+		// Two states with different successors simulate each other: a target of the second one is simulated by the
+		//  common target.
+		size_t num_of_added{0};
+		for (State target{0}; target < num_of_states && num_of_added < 10; ++target) {
+			if (nft.delta[target].size() < 2) { continue; }
+			++num_of_added;
+			const Level level{nft.levels[target]};
+			const State simulated{nft.add_state_with_level(level)};
+			nft.delta.mutable_state_post(simulated).push_back(SymbolPost{nft.delta[target].front()});
+			const State first{nft.add_state_with_level(1 - level)};
+			const State second{nft.add_state_with_level(1 - level)};
+			nft.delta.add(first, 'e', target);
+			nft.delta.add(second, 'e', target);
+			nft.delta.add(second, 'e', simulated);
+			nft.delta.add(first, 'f', target);
+			nft.delta.add(second, 'f', target);
+		}
+		REQUIRE(num_of_added == 10);
+	}
+
+	SECTION("one cycle, whose states are too similar to compare only some pairs") {
+		for (State state{0}; state < num_of_states; ++state) {
+			nft.delta.add(state, 'a', static_cast<State>((state + 1) % num_of_states));
+		}
+		nft.final.insert(0);
+	}
+
+	const auto relation{algorithms::compute_relation(nft, simulation_params)};
+	std::vector<size_t> representatives;
+	relation.get_symmetric_quotient_projection(representatives);
+	StateRenaming renaming;
+	const Nft reduced{reduce(nft, &renaming)};
+
+	size_t num_of_classes{0};
+	bool are_classes_same{true};
+	bool are_posts_same{true};
+	for (State state{0}; state < nft.num_of_states(); ++state) {
+		are_classes_same &= renaming.at(state) == renaming.at(static_cast<State>(representatives[state]));
+		if (representatives[state] != state) { continue; }
+		++num_of_classes;
+		StatePost expected;
+		for (const SymbolPost& symbol_post : nft.delta[state]) {
+			SmallStateSet targets;
+			for (const State target : symbol_post.targets) {
+				if (std::ranges::none_of(symbol_post.targets, [&](const State other) {
+						return representatives[target] != representatives[other] && relation.get(target, other);
+					})) {
+					targets.insert(renaming.at(target));
+				}
+			}
+			expected.push_back(SymbolPost{symbol_post.symbol, std::move(targets)});
+		}
+		are_posts_same &= reduced.delta[renaming.at(state)] == expected;
+	}
+	CHECK(are_classes_same);
+	CHECK(are_posts_same);
+	CHECK(reduced.num_of_states() == num_of_classes);
+}
 
 TEST_CASE("mata::nft::reduce_size_by_simulation()") {
 	Nft aut;
