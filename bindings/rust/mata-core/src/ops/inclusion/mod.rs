@@ -42,7 +42,7 @@ fn epsilon_free(nfa: &Nfa) -> Cow<'_, Nfa> {
 }
 
 /// Whether the sets share no state (libmata's `are_disjoint` of two sparse sets).
-fn are_disjoint(lhs: &SparseSet, rhs: &SparseSet) -> bool {
+pub(super) fn are_disjoint(lhs: &SparseSet, rhs: &SparseSet) -> bool {
 	let (smaller, bigger) = if lhs.len() > rhs.len() {
 		(rhs, lhs)
 	} else {

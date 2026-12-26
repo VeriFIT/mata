@@ -2,12 +2,16 @@
 //! symbols), `Nft::make_complete`, and `Nft::is_universal` (algorithm "antichains"), each with the subsets of
 //! `JumpSubsets` where they apply and the unwound copy otherwise.
 
+use std::borrow::Cow;
+
 use hashbrown::HashTable;
 
 use crate::hash::hash_range;
 use crate::nft::InvalidLevels;
+use crate::ops::inclusion::antichain::{Macrostate, ProcessedAntichain, macrostate_signature};
+use crate::ops::inclusion::are_disjoint;
 use crate::ops::nft_determinize::determinize;
-use crate::ops::nft_jump_subsets::{JumpSubsets, Successors};
+use crate::ops::nft_jump_subsets::{JumpSubsets, Successors, Unwinding};
 use crate::run::{Run, Word};
 use crate::{
 	DONT_CARE, EPSILON, JumpMode, Level, Nft, SparseSet, State, StatePost, Symbol, SymbolPost,
@@ -28,18 +32,30 @@ pub fn letters_of(symbols: &[Symbol]) -> Vec<Symbol> {
 }
 
 /// `aut` with its level vector cut or padded to its states and its jumps and [`DONT_CARE`] unwound over
-/// `symbols`.
-fn unwound(aut: &Nft, symbols: &[Symbol]) -> Result<Nft, InvalidLevels> {
+/// `symbols`, copied only when that changes something. `unwinding` is [`JumpSubsets::unwinding`] of both.
+fn unwound<'a>(
+	aut: &'a Nft,
+	symbols: &[Symbol],
+	unwinding: Unwinding,
+) -> Result<Cow<'a, Nft>, InvalidLevels> {
+	if unwinding == Unwinding::Nothing && aut.levels.levels.len() == aut.num_states() {
+		return Ok(Cow::Borrowed(aut));
+	}
 	let mut unwound = aut.clone();
 	unwound.levels.levels.resize(aut.num_states(), 0);
 	unwound.unwind_jumps_in_place(symbols, JumpMode::RepeatSymbol)?;
-	Ok(unwound)
+	Ok(Cow::Owned(unwound))
 }
 
 /// The determinization of `aut` completed over `symbols`, built over the unwound copy of `aut` (libmata's
 /// `determinize_unwound`).
-fn determinize_unwound(aut: &Nft, symbols: &[Symbol]) -> Result<Nft, InvalidLevels> {
-	let mut result = determinize(&unwound(aut, symbols)?);
+fn determinize_unwound(
+	aut: &Nft,
+	symbols: &[Symbol],
+	unwinding: Unwinding,
+) -> Result<Nft, InvalidLevels> {
+	let unwound = unwound(aut, symbols, unwinding)?;
+	let mut result = determinize(&unwound);
 	result.make_complete(symbols, None);
 	Ok(result)
 }
@@ -173,10 +189,11 @@ fn universal(num_levels: usize, symbols: &[Symbol]) -> Nft {
 pub fn complement(aut: &Nft, requested_symbols: &[Symbol]) -> Result<Nft, InvalidLevels> {
 	// A DONT_CARE next to other symbols is no letter: the result is complete over the others only.
 	let symbols = letters_of(requested_symbols);
-	let mut result = if JumpSubsets::applies(aut, &symbols) {
+	let unwinding = JumpSubsets::unwinding(aut, &symbols);
+	let mut result = if unwinding == Unwinding::Subsets {
 		determinize_jumps(aut, &symbols)
 	} else {
-		determinize_unwound(aut, &symbols)?
+		determinize_unwound(aut, &symbols, unwinding)?
 	};
 	// An automaton with no initial states accepts the empty language: its complement is the universal language.
 	if result.aut.initial.is_empty() {
@@ -277,35 +294,6 @@ pub(super) fn accepting_run(nft: &Nft) -> Option<Run> {
 	None
 }
 
-/// Whether sorted `subset` is included in sorted `superset`.
-fn includes(superset: &[State], subset: &[State]) -> bool {
-	if subset.len() > superset.len() {
-		return false;
-	}
-	let mut at = 0;
-	for &state in subset {
-		match superset[at..].binary_search(&state) {
-			Ok(found) => at += found + 1,
-			Err(_) => return false,
-		}
-	}
-	true
-}
-
-/// Inserts `succ` into the antichains `processed` and `worklist`: the elements it subsumes go, keeping the order of
-/// the others.
-fn insert_minimal<T: Clone>(
-	processed: &mut Vec<T>,
-	worklist: &mut Vec<T>,
-	succ: T,
-	subsumes: impl Fn(&T, &T) -> bool,
-) {
-	processed.retain(|other| !subsumes(&succ, other));
-	processed.push(succ.clone());
-	worklist.retain(|other| !subsumes(&succ, other));
-	worklist.push(succ);
-}
-
 /// libmata's `Nft::is_universal(alphabet)` with the default parameters ("antichains") over the sorted
 /// `alphabet_symbols`, and a rejected flat word when it is not universal. EPSILON is an ordinary letter.
 ///
@@ -336,24 +324,129 @@ fn is_universal_impl<const WITNESS: bool>(
 	let symbols = letters_of(alphabet_symbols);
 	// The subsets read jumps and DONT_CARE as the unwinding does; the unwound copy is left to the transducers they
 	//  do not cover, and to the alphabet {DONT_CARE}, whose letter post() reads as any symbol.
-	if symbols != [DONT_CARE] && JumpSubsets::applies(nft, &symbols) {
+	let unwinding = JumpSubsets::unwinding(nft, &symbols);
+	if symbols != [DONT_CARE] && unwinding == Unwinding::Subsets {
 		return Ok(is_universal_jumps::<WITNESS>(nft, &symbols));
 	}
-	let aut = unwound(nft, &symbols)?;
+	let aut = unwound(nft, &symbols, unwinding)?;
 	Ok(is_universal_unwound::<WITNESS>(&aut, &symbols))
 }
 
-/// One macrostate reached over `symbol`; `None` is the initial state.
-type UnwoundPredecessor = Option<(Vec<State>, Symbol)>;
+/// A word read from one macrostate to the next: `first`, then `rest` on each of the other `length - 1` levels.
+#[derive(Clone, Copy)]
+struct Segment {
+	first: Symbol,
+	rest: Symbol,
+	length: usize,
+}
 
-/// The rejected word read backwards in `word`, filled up with `initial_symbol`.
-fn finish_witness(mut word: Word, num_levels: usize, initial_symbol: Symbol) -> Word {
-	word.reverse();
-	// A counterexample contains whole rounds of the tapes.
-	while !word.len().is_multiple_of(num_levels) {
-		word.push(initial_symbol);
+impl Segment {
+	fn letter(symbol: Symbol) -> Self {
+		Segment {
+			first: symbol,
+			rest: symbol,
+			length: 1,
+		}
 	}
-	word
+}
+
+/// A macrostate of the universality check, emptied when dominated.
+struct UniversalNode {
+	level: Level,
+	states: Vec<State>,
+}
+
+impl Macrostate for UniversalNode {
+	#[inline]
+	fn bigger_set(&self) -> &[State] {
+		&self.states
+	}
+}
+
+/// The depth-first antichain search of the universality checks.
+struct UniversalSearch<const WITNESS: bool> {
+	nodes: Vec<UniversalNode>,
+	worklist: Vec<usize>,
+	/// The minimal macrostates of each level: those of different levels never dominate each other.
+	processed: Vec<ProcessedAntichain>,
+	/// The parent of node `i + 1` and the word read from it; only recorded for a witness.
+	steps: Vec<(usize, Segment)>,
+}
+
+impl<const WITNESS: bool> UniversalSearch<WITNESS> {
+	/// The search from the `initial` states, all on level 0.
+	fn new(initial: &SparseSet, num_levels: usize) -> Self {
+		let mut states = initial.as_slice().to_vec();
+		states.sort_unstable();
+		let mut search = UniversalSearch {
+			nodes: Vec::new(),
+			worklist: Vec::new(),
+			processed: vec![ProcessedAntichain::default(); num_levels],
+			steps: Vec::new(),
+		};
+		let signature = macrostate_signature(&states);
+		search.push(0, states, signature);
+		search
+	}
+
+	fn push(&mut self, level: Level, states: Vec<State>, signature: u64) {
+		let node = self.nodes.len();
+		self.nodes.push(UniversalNode { level, states });
+		self.processed[level as usize].insert(&self.nodes, node, signature);
+		self.worklist.push(node);
+	}
+
+	/// The next macrostate to explore and its level. Its states are copied to `states`, since a successor may
+	/// dominate and empty it.
+	fn pop(&mut self, states: &mut Vec<State>) -> Option<(usize, Level)> {
+		while let Some(node) = self.worklist.pop() {
+			let UniversalNode {
+				level,
+				states: node_states,
+			} = &self.nodes[node];
+			if !node_states.is_empty() {
+				states.clone_from(node_states);
+				return Some((node, *level));
+			}
+		}
+		None
+	}
+
+	/// Adds the nonempty macrostate `states` on `level`, read by `segment` from `parent`, unless dominated.
+	fn add(&mut self, parent: usize, segment: Segment, level: Level, states: Vec<State>) {
+		let signature = macrostate_signature(&states);
+		let processed = &mut self.processed[level as usize];
+		if processed.subsumes(&self.nodes, &states, signature) {
+			return;
+		}
+		processed.prune(&mut self.nodes, &states, signature, |dominated| {
+			dominated.states = Vec::new();
+		});
+		if WITNESS {
+			self.steps.push((parent, segment));
+		}
+		self.push(level, states, signature);
+	}
+
+	/// The word of whole rounds rejected after `segment` from `node`, filled up with `padding`.
+	fn rejected_word(&self, mut node: usize, segment: Segment, padding: Symbol) -> Option<Word> {
+		if !WITNESS {
+			return None;
+		}
+		let mut segments = vec![segment];
+		while node != 0 {
+			let (parent, segment) = self.steps[node - 1];
+			segments.push(segment);
+			node = parent;
+		}
+		let mut word = Word::new();
+		for segment in segments.iter().rev() {
+			word.push(segment.first);
+			word.resize(word.len() + segment.length - 1, segment.rest);
+		}
+		word.resize(word.len().next_multiple_of(self.processed.len()), padding);
+		Some(word)
+	}
 }
 
 /// The sorted union of the targets of `states` over `symbol` (libmata's `Nft::post` without an epsilon closure):
@@ -391,63 +484,24 @@ fn is_universal_unwound<const WITNESS: bool>(
 	aut: &Nft,
 	symbols: &[Symbol],
 ) -> (bool, Option<Word>) {
-	let subsumes = |lhs: &Vec<State>, rhs: &Vec<State>| includes(rhs, lhs);
-	if !aut
-		.aut
-		.initial
-		.iter()
-		.any(|state| aut.aut.final_.contains(state))
-	{
+	if are_disjoint(&aut.aut.initial, &aut.aut.final_) {
 		return (false, WITNESS.then(Vec::new));
 	}
-	let mut initial = aut.aut.initial.as_slice().to_vec();
-	initial.sort_unstable();
-	let has_transitions = !aut.aut.delta.is_empty();
-	let mut worklist = vec![initial.clone()];
-	let mut processed = vec![initial.clone()];
-	let mut paths = WITNESS.then(|| {
-		let mut paths: std::collections::HashMap<Vec<State>, UnwoundPredecessor> =
-			std::collections::HashMap::default();
-		paths.insert(initial.clone(), UnwoundPredecessor::None);
-		paths
-	});
-	while let Some(state) = worklist.pop() {
+	let mut search = UniversalSearch::<WITNESS>::new(&aut.aut.initial, aut.levels.num_levels);
+	let mut states = Vec::new();
+	while let Some((node, _)) = search.pop(&mut states) {
 		for &symbol in symbols {
-			let succ = if has_transitions {
-				post(aut, &state, symbol)
-			} else {
-				Vec::new()
-			};
+			let succ = post(aut, &states, symbol);
+			let segment = Segment::letter(symbol);
 			// An empty macrostate rejects every continuation; otherwise only a round boundary must accept.
-			if succ.is_empty()
-				|| (aut.levels.get(succ[0]) == 0
-					&& !succ.iter().any(|&state| aut.aut.final_.contains(state)))
-			{
-				let witness = WITNESS.then(|| {
-					let mut trav = state;
-					let mut word = vec![symbol];
-					while let Some((predecessor, label)) =
-						paths.as_mut().expect("witness paths")[&trav].clone()
-					{
-						word.push(label);
-						trav = predecessor;
-					}
-					finish_witness(word, aut.levels.num_levels, symbols[0])
-				});
-				return (false, witness);
-			}
-			if processed
-				.iter()
-				.any(|anti_state| subsumes(anti_state, &succ))
-			{
-				continue;
-			}
-			insert_minimal(&mut processed, &mut worklist, succ.clone(), subsumes);
-			if WITNESS {
-				paths
-					.as_mut()
-					.expect("witness paths")
-					.insert(succ, Some((state.clone(), symbol)));
+			let level = succ.first().map(|&state| aut.levels.get(state));
+			match level {
+				Some(level)
+					if level != 0 || succ.iter().any(|&state| aut.aut.final_.contains(state)) =>
+				{
+					search.add(node, segment, level, succ);
+				}
+				_ => return (false, search.rejected_word(node, segment, symbols[0])),
 			}
 		}
 	}
@@ -460,35 +514,17 @@ fn is_universal_unwound<const WITNESS: bool>(
 /// cursors reading it; any other word, which exists for two symbols and two levels, keeps only the wildcard
 /// cursors, a subset of what every word keeps, so that subset alone decides universality from there.
 fn is_universal_jumps<const WITNESS: bool>(nft: &Nft, symbols: &[Symbol]) -> (bool, Option<Word>) {
-	type Node = (Level, Vec<State>);
-	type Segment = (Symbol, Symbol, usize);
-	let subsumes = |lhs: &Node, rhs: &Node| lhs.0 == rhs.0 && includes(&rhs.1, &lhs.1);
-
-	if !nft
-		.aut
-		.initial
-		.iter()
-		.any(|state| nft.aut.final_.contains(state))
-	{
+	if are_disjoint(&nft.aut.initial, &nft.aut.final_) {
 		return (false, WITNESS.then(Vec::new));
 	}
 	let num_levels = nft.levels.num_levels as Level;
 	let mut subsets = JumpSubsets::new(nft, symbols);
-	let mut initial = nft.aut.initial.as_slice().to_vec();
-	initial.sort_unstable();
-	let initial: Node = (0, initial);
-	let mut worklist = vec![initial.clone()];
-	let mut processed = vec![initial.clone()];
-	let mut paths = WITNESS.then(|| {
-		let mut paths = std::collections::HashMap::<Node, Option<(Node, Segment)>>::new();
-		paths.insert(initial, Option::<(Node, Segment)>::None);
-		paths
-	});
+	let mut search = UniversalSearch::<WITNESS>::new(&nft.aut.initial, nft.levels.num_levels);
+	let mut places = Vec::new();
 	let mut successors: Successors = Vec::new();
-	let mut steps: Vec<(Segment, Node)> = Vec::new();
-	while let Some(ref node @ (level, ref places)) = worklist.pop() {
-		steps.clear();
-		let event_level = subsets.next_event_level(places, level);
+	let mut steps: Vec<(Segment, Vec<State>)> = Vec::new();
+	while let Some((node, level)) = search.pop(&mut places) {
+		let event_level = subsets.next_event_level(&places, level);
 		let length = (event_level - level) as usize;
 		let reached_level = if event_level == num_levels {
 			0
@@ -496,63 +532,36 @@ fn is_universal_jumps<const WITNESS: bool>(nft: &Nft, symbols: &[Symbol]) -> (bo
 			event_level
 		};
 		if length > 1 && symbols.len() > 1 {
-			steps.push((
-				(symbols[1], symbols[0], length),
-				(reached_level, subsets.follow_wildcards(places, event_level)),
-			));
+			let segment = Segment {
+				first: symbols[1],
+				rest: symbols[0],
+				length,
+			};
+			steps.push((segment, subsets.follow_wildcards(&places, event_level)));
 		} else if length > 1 {
 			for &symbol in symbols {
-				steps.push((
-					(symbol, symbol, length),
-					(reached_level, subsets.follow(places, event_level, symbol)),
-				));
+				let segment = Segment {
+					first: symbol,
+					rest: symbol,
+					length,
+				};
+				steps.push((segment, subsets.follow(&places, event_level, symbol)));
 			}
 		} else {
-			subsets.successors(places, level, true, &mut successors);
+			subsets.successors(&places, level, true, &mut successors);
 			steps.extend(
 				successors
 					.drain(..)
-					.map(|(symbol, targets)| ((symbol, symbol, 1), (reached_level, targets))),
+					.map(|(symbol, targets)| (Segment::letter(symbol), targets)),
 			);
 		}
 
 		for (segment, succ) in steps.drain(..) {
 			// An empty subset rejects every continuation; otherwise only a round boundary must accept.
-			if succ.1.is_empty() || (succ.0 == 0 && !subsets.has_final(&succ.1)) {
-				let witness = WITNESS.then(|| {
-					let mut trav = node.clone();
-					let mut word = Word::new();
-					let mut step = segment;
-					loop {
-						let (first, rest, length) = step;
-						word.resize(word.len() + length - 1, rest);
-						word.push(first);
-						let Some(Some((predecessor, segment))) =
-							paths.as_mut().expect("witness paths").remove(&trav)
-						else {
-							break;
-						};
-						step = segment;
-						trav = predecessor;
-					}
-					word.reverse();
-					while !word.len().is_multiple_of(nft.levels.num_levels) {
-						word.push(symbols[0]);
-					}
-					word
-				});
-				return (false, witness);
+			if succ.is_empty() || (reached_level == 0 && !subsets.has_final(&succ)) {
+				return (false, search.rejected_word(node, segment, symbols[0]));
 			}
-			if processed.iter().any(|anti_node| subsumes(anti_node, &succ)) {
-				continue;
-			}
-			insert_minimal(&mut processed, &mut worklist, succ.clone(), subsumes);
-			if WITNESS {
-				paths
-					.as_mut()
-					.expect("witness paths")
-					.insert(succ, Some((node.clone(), segment)));
-			}
+			search.add(node, segment, reached_level, succ);
 		}
 	}
 	(true, None)
@@ -634,6 +643,18 @@ mod tests {
 		nft.aut.delta.add(0, 2, 2);
 		nft.aut.delta.add(2, 1, 0);
 		assert_witness(&nft, &[1, 2], &[1, 2]);
+	}
+
+	#[test]
+	fn universality_explores_a_macrostate_dominated_by_its_successor() {
+		// {0} over 1 dominates {0, 1}, which still has to read 2.
+		let mut nft = Nft::with_states(2, 1);
+		for state in [0, 1] {
+			nft.aut.initial.insert(state);
+			nft.aut.final_.insert(state);
+			nft.aut.delta.add(state, 1 + state, state);
+		}
+		assert_witness(&nft, &[1, 2], &[2, 1]);
 	}
 
 	#[test]

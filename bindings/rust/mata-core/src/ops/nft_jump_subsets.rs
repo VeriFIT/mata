@@ -27,6 +27,17 @@ fn to_set(mut targets: Vec<State>) -> Vec<State> {
 	targets
 }
 
+/// What a subset construction has to do about the jumps and [`DONT_CARE`] of a transducer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Unwinding {
+	/// Every transition spans one level and no [`DONT_CARE`] is spelled out: the unwinding is a plain copy.
+	Nothing,
+	/// The subsets of [`JumpSubsets`] read the transducer exactly as its unwinding does.
+	Subsets,
+	/// The levels break an invariant, which the unwinding reports.
+	Unchecked,
+}
+
 /// The subsets of states of a transducer as the subset construction over its unwinding sees them.
 #[derive(Debug)]
 pub(super) struct JumpSubsets<'a> {
@@ -49,18 +60,17 @@ pub(super) struct JumpSubsets<'a> {
 }
 
 impl<'a> JumpSubsets<'a> {
-	/// Whether the subsets read `nft` exactly as the subset construction over its unwinding does, and the
-	/// unwinding has something to spell out (libmata's `JumpSubsets::applies`). `symbols` are letters: a
-	/// [`DONT_CARE`] among them is the only one.
+	/// What the unwinding of `nft` over `symbols` has to do (libmata's `JumpSubsets::applies` is
+	/// [`Unwinding::Subsets`]). `symbols` are letters: a [`DONT_CARE`] among them is the only one.
 	#[must_use]
-	pub(super) fn applies(nft: &Nft, symbols: &[Symbol]) -> bool {
+	pub(super) fn unwinding(nft: &Nft, symbols: &[Symbol]) -> Unwinding {
 		let num_levels = nft.levels.num_levels;
 		if num_levels == 0 {
-			return false;
+			return Unwinding::Unchecked;
 		}
 		let num_states = nft.num_states();
 		if (0..num_states as State).any(|state| level_of(nft, state) as usize >= num_levels) {
-			return false;
+			return Unwinding::Unchecked;
 		}
 		if nft
 			.aut
@@ -69,9 +79,8 @@ impl<'a> JumpSubsets<'a> {
 			.any(|state| level_of(nft, state) != 0)
 			|| nft.aut.final_.iter().any(|state| level_of(nft, state) != 0)
 		{
-			return false;
+			return Unwinding::Unchecked;
 		}
-		// Without a jump or a DONT_CARE to spell out, the unwinding changes nothing.
 		let wildcard = symbols != [DONT_CARE];
 		let mut unwinds = false;
 		for (source, post) in nft.aut.delta.posts().iter().enumerate() {
@@ -81,7 +90,7 @@ impl<'a> JumpSubsets<'a> {
 				for &target in &symbol_post.targets {
 					let target_level = level_of(nft, target);
 					if target_level != 0 && target_level <= source_level {
-						return false;
+						return Unwinding::Unchecked;
 					}
 					let reached = if target_level == 0 {
 						num_levels
@@ -92,10 +101,14 @@ impl<'a> JumpSubsets<'a> {
 				}
 			}
 		}
-		unwinds
+		if unwinds {
+			Unwinding::Subsets
+		} else {
+			Unwinding::Nothing
+		}
 	}
 
-	/// The subsets of `nft` over `symbols`; requires [`JumpSubsets::applies`].
+	/// The subsets of `nft` over `symbols`; requires [`Unwinding::Subsets`].
 	#[must_use]
 	pub(super) fn new(nft: &'a Nft, symbols: &'a [Symbol]) -> Self {
 		let num_original_states = nft.num_states();
