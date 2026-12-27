@@ -640,6 +640,23 @@ TEST_CASE("mata::nfa::reduce() is the quotient by the simulation of large cyclic
 		CHECK_FALSE(mata::simulation::pair_fw_direct_simulation(nfa).has_value());
 		CHECK(check_quotient() == 1);
 	}
+	SECTION("dense automata use the simulation engine directly") {
+		constexpr State dense_states{256};
+		Nfa dense{dense_states};
+		for (State p{0}; p < dense_states; ++p) {
+			if (p % 2 == 0) { dense.final.insert(p); }
+			for (State q{0}; q < dense_states; ++q) { dense.delta.add(p, 'a', q); }
+		}
+		CHECK_FALSE(mata::simulation::pair_fw_direct_simulation(dense).has_value());
+	}
+	SECTION("dense root candidates use the simulation engine directly") {
+		constexpr State dense_states{64};
+		Nfa dense{dense_states};
+		for (State p{0}; p < dense_states; ++p) {
+			for (State q{0}; q < dense_states; ++q) { dense.delta.add(p, 'a', q); }
+		}
+		CHECK_FALSE(mata::simulation::pair_fw_direct_simulation(dense).has_value());
+	}
 }
 
 TEST_CASE("mata::nfa::internal::reduce_bisimulation()") {

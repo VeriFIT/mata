@@ -35,6 +35,8 @@ constexpr size_t MAX_GROUP_PAIRS_PER_ELEMENT{3};
 constexpr size_t MAX_DISTANCE_GROUP_PAIRS_PER_ELEMENT{2};
 /// Bounds the memory: a new pair is charged as this many tests.
 constexpr std::ptrdiff_t WORK_PER_NEW_PAIR{4};
+/// Bound dense root construction before its memory and time reach the later expansion work limit.
+constexpr size_t MAX_ROOT_CANDIDATES_PER_ELEMENT{2};
 /// Smaller sets of targets are scanned, larger ones are indexed.
 constexpr size_t MIN_INDEXED_TARGETS{64};
 constexpr size_t MAX_INTERSECTED_ROWS{8};
@@ -267,18 +269,26 @@ class PairSimulation {
 			if (num_of_group_pairs > MAX_DISTANCE_GROUP_PAIRS_PER_ELEMENT * num_of_elements_) { return std::nullopt; }
 		}
 		work_left_ -= static_cast<std::ptrdiff_t>(num_of_group_pairs);
+		size_t num_of_root_candidates{0};
+		const size_t max_root_candidates{MAX_ROOT_CANDIDATES_PER_ELEMENT * num_of_elements_};
+		const auto root = [&](const State p, const State q) {
+			++num_of_root_candidates;
+			if (p != q && may_simulate(p, q)) { add_root(p, q); }
+		};
 		for (const auto group : groups_) {
 			for (const State p : group) {
-				for (const State q : group) {
-					if (p != q && may_simulate(p, q)) { add_root(p, q); }
-				}
+				for (const State q : group) { root(p, q); }
 			}
 		}
 		for (State state{0}; state < aut_.num_of_states(); ++state) {
 			for (const auto& symbol_post : aut_.delta[state]) {
 				if (symbol_post.targets.size() == 1) { continue; }
 				for (const State p : symbol_post.targets) {
-					for_each_candidate(p, symbol_post.targets, [&](const State q) { add_root(p, q); });
+					for_each_candidate(p, symbol_post.targets, [&](const State q) {
+						++num_of_root_candidates;
+						add_root(p, q);
+					});
+					if (num_of_root_candidates > max_root_candidates) { return std::nullopt; }
 					if (work_left_ < 0) { return std::nullopt; }
 				}
 			}
