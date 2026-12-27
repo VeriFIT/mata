@@ -2187,6 +2187,25 @@ Nft minimize(
 );
 
 /**
+ * @brief Move common tape prefixes toward the initial states without changing the accepted relation.
+ *
+ * Jumps are unwound under @p jump_mode. Every tape is normalized independently on the shared transition graph: a token
+ * moves only where all accepting continuations agree and the existing slots on that tape can hold it. @c DONT_CARE is
+ * an opaque token. Padding-only rounds are removed and the result is trimmed. Unlike @c minimize(), this operation does
+ * not determinize or minimize the flattened language.
+ *
+ * @p epsilon_markers lists retained epsilon annotations. They remain tokens during prefix pushing; marker blocks in
+ * acyclic single-entry/single-exit corridors are then sorted by symbol value, independently of the order the markers
+ * were supplied in. Branching and cyclic marker blocks are left unchanged. Supplying markers asserts that their order
+ * is not part of the caller's relation semantics.
+ *
+ * @throw std::invalid_argument when the NFT levels are invalid or a marker is @c EPSILON or @c DONT_CARE.
+ */
+Nft normalize_prefixes(
+	const Nft& aut, JumpMode jump_mode = JumpMode::RepeatSymbol, const utils::OrdVector<Symbol>& epsilon_markers = {}
+);
+
+/**
  * @brief Determinize automaton.
  *
  * @param[in] nft Automaton to determinize.
