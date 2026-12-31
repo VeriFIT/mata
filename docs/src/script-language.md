@@ -703,7 +703,7 @@ The namespace tells where the function lives:
 | `alphabet:`     | The member functions of `mata::Alphabet`                                 |
 | `intermediate:` | `mata::parser`, `mata::IntermediateAut` and `mata::Mintermization`       |
 | `list:`         | No library counterpart                                                   |
-| `lazy:`         | `mata::lazy` of the Rust bindings; see [below](@ref the-lazy-namespace)  |
+| `lazy:`         | `mata::lazy` of the Rust library; see [below](@ref the-lazy-namespace)   |
 
 ### Arguments {#arguments}
 
@@ -1002,7 +1002,7 @@ when the script runs. Operands of different kinds are an error; convert explicit
 
 The `lazy:` operations decide properties of Boolean and relational combinations of automata and transducers without
 building the combination: products pair states and complements build subsets on the fly, and a query explores only
-the macrostates it needs. They run `mata::lazy`, the `mata-lazy` crate of the Rust bindings, which has no C++
+the macrostates it needs. They run `mata::lazy`, the `mata-lazy` crate of the Rust library, which has no C++
 counterpart. A script that uses them says so with `:requires (lazy)`.
 
 Builders combine values of the sort `Term` and do no automata work. A query checks one term, which is one call of the

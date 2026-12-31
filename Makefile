@@ -22,8 +22,6 @@ MATA_BUILD_EXAMPLES ?= ON
 MATA_ENABLE_IPO ?= OFF
 MATA_ARCH_NATIVE ?= OFF
 MATA_USE_MIMALLOC ?= ON
-# Default backend of `Delta`'s heap blocks, `std` or `pool`; the environment variable overrides it at run time.
-MATA_DELTA_ALLOCATOR ?= std
 # `off`, `generate` or `use`; see `just cpp::pgo` and BENCHMARKING.md.
 MATA_PGO ?= off
 # Compiles through ccache when it is installed.
@@ -43,7 +41,6 @@ CMAKE_TOGGLES = \
 	-DMATA_ENABLE_IPO:BOOL=$(MATA_ENABLE_IPO) \
 	-DMATA_ARCH_NATIVE:BOOL=$(MATA_ARCH_NATIVE) \
 	-DMATA_USE_MIMALLOC:BOOL=$(MATA_USE_MIMALLOC) \
-	-DMATA_DELTA_ALLOCATOR:STRING=$(MATA_DELTA_ALLOCATOR) \
 	-DMATA_PGO:STRING=$(MATA_PGO) \
 	-DMATA_USE_CCACHE:BOOL=$(MATA_USE_CCACHE) \
 	-DMATA_SANITIZE:STRING=$(MATA_SANITIZE) \

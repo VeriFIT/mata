@@ -14,7 +14,7 @@ SCRIPT_TARGET := BUILD_ROOT / "wasm-script"
 SCRIPT_RELEASE := SCRIPT_TARGET / "wasm32-unknown-emscripten" / "release"
 
 # Serve the current checkout under VERSION at http://localhost:PORT, with the documentation once `just docs`,
-# `just bindings python docs` and `just bindings rust docs` have built it. The pages are linked rather than copied, so
+# `just bindings python docs` and `just rust docs` have built it. The pages are linked rather than copied, so
 # edits show on reload. The playground needs `just site playground`.
 [default]
 serve PORT="8000" VERSION="master":
@@ -46,10 +46,10 @@ serve PORT="8000" VERSION="master":
 	else
 		echo "The Python reference is not built; run 'just bindings python docs' first."
 	fi
-	if [ -d '{{ ROOT }}/bindings/rust/target/doc' ]; then
-		ln -s '{{ ROOT }}/bindings/rust/target/doc' "$docs/rust"
+	if [ -d '{{ ROOT }}/target/doc' ]; then
+		ln -s '{{ ROOT }}/target/doc' "$docs/rust"
 	else
-		echo "The Rust reference is not built; run 'just bindings rust docs' first."
+		echo "The Rust reference is not built; run 'just rust docs' first."
 	fi
 	python3 '{{ ROOT }}/site/serve.py' "$root" '{{ PORT }}'
 
@@ -68,7 +68,7 @@ wasm:
 # Emscripten (`emcc` on PATH, and Rust's standard library for wasm32-unknown-emscripten), and test the build and the
 # script examples of the playground under Node.
 script:
-	cd '{{ ROOT }}/bindings/rust' && cargo build --release --locked --target wasm32-unknown-emscripten \
+	cd '{{ ROOT }}' && cargo build --release --locked --target wasm32-unknown-emscripten \
 		--package mata-cli --features web --bin mata-playground-script --target-dir '{{ SCRIPT_TARGET }}'
 	node '{{ ROOT }}/bindings/wasm/script-smoke-test.mjs' '{{ SCRIPT_RELEASE }}/mata-playground-script.js'
 	cp '{{ SCRIPT_RELEASE }}/mata-playground-script.js' '{{ SCRIPT_RELEASE }}/mata_playground_script.wasm' playground/

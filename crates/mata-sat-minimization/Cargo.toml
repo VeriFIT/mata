@@ -1,0 +1,36 @@
+[package]
+name = "mata-sat-minimization"
+version = "0.1.0"
+description = "Automata with the fewest states by SAT and QBF solvers, for the automata library Mata"
+readme = "README.md"
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+keywords = ["automata", "nfa", "minimization", "sat", "qbf"]
+categories = ["algorithms", "mathematics"]
+
+[features]
+## States are 64-bit numbers, for automata with more states than 32 bits can number. It needs a target with 64 bits.
+state64 = ["mata-core/state64"]
+
+[dependencies]
+mata-core.workspace = true
+mata-types.workspace = true
+thiserror.workspace = true
+
+# External solvers.
+[target.'cfg(all(unix, not(target_os = "emscripten")))'.dependencies]
+memchr.workspace = true
+rustix.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+rand.workspace = true
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[lints]
+workspace = true

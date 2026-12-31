@@ -4,6 +4,8 @@ Records of experiments, mostly performance and design ideas, that did not make i
 nobody spends a week repeating an experiment that has already been run, and so that the conditions under which an
 idea becomes worth revisiting are written down.
 
+Records from before the Rust crates name C++ sources that are gone.
+
 Before starting a performance or design change, check here whether it has been tried. Smaller ideas without a record of
 their own are in [ideas.tsv](ideas.tsv), one row each with the measured result and the reason, e.g.
 `grep -iE 'bitmap|bit.?row' docs/experiments/ideas.tsv`. Their ratios are candidate / base time, on the code of

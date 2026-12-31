@@ -95,3 +95,6 @@ site/playground/mata-playground.wasm
 site/playground/mata-playground-script.js
 site/playground/mata_playground_script.wasm
 site/playground/vendor/
+
+# Builds of the Rust crates
+/target

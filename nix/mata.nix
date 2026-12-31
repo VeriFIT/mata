@@ -15,9 +15,8 @@
       };
       mata = mataGcc;
 
-      # Both linkages are published: the static archive for C++ executables (the basis of the tests, examples, the
-      # Rust bindings, and `find_package(mata)`), and the shared library for the Python modules, which must share
-      # one libmata between them so that its process-wide state (e.g. MATA_DELTA_ALLOCATOR) really is process-wide.
+      # Both linkages are published: the static archive for C++ executables (the basis of the tests, examples, and
+      # `find_package(mata)`), and the shared library for the Python modules, which must share one libmata between them.
       # Pick the one you consume: `mataStatic` and `mataShared` diverge only in BUILD_SHARED_LIBS.
       mataStatic = pkgs.callPackage ./mata-cpp.nix {
         inherit version;
@@ -38,9 +37,7 @@
       };
       mataPy = mataPyGcc;
 
-      mataRust = pkgs.callPackage ./mata-rust.nix {
-        inherit version mata;
-      };
+      mataRust = pkgs.callPackage ./mata-rust.nix { inherit version; };
       mataCli = pkgs.callPackage ./mata-cli.nix { inherit mataRust; };
 
       mataConsumer = pkgs.callPackage ./mata-consumer.nix { inherit mata; };

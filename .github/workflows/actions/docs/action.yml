@@ -6,10 +6,11 @@ runs:
     # Before configuring: CMake defines the `docs` target only when it finds Doxygen.
     - uses: ssciwr/doxygen-install@v1
     # Doxygen reads only the sources: build the `docs` target alone and leave the tests and examples unconfigured.
-    # Nothing is compiled, so the default compiler of the runner is enough to configure, and mimalloc is not needed.
+    # Nothing is compiled, so the default compiler of the runner is enough to configure, and neither Rust nor mimalloc
+    # is needed.
     - name: Compile the documentation
       shell: bash
       run: |
         cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=OFF -DMATA_BUILD_EXAMPLES=OFF \
-          -DMATA_USE_MIMALLOC=OFF
+          -DMATA_USE_MIMALLOC=OFF -DMATA_BUNDLE_RUST=OFF
         cmake --build build --target docs

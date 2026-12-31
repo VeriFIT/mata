@@ -5,6 +5,9 @@ covers the binding’s structure, basic steps for extending or fixing it, more a
 like working with shared pointers or C/C++ features, and troubleshooting tips for common issues that
 may arise during development.
 
+The binding wraps the C++ interface. The operations behind it are written in Rust, so a new one starts with
+[the steps for the Rust part](../../CONTRIBUTING.md#the-rust-part).
+
 <!-- TOC -->
 
 - [Basic info](#basic-info)

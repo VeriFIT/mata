@@ -1,7 +1,7 @@
 { mataRust }:
-# The `mata` command-line interface: the same Cargo workspace and C++ library as the Rust bindings, built for the
-#  `mata-cli` crate. Its documentation is in `mata.doc` (`docs/src/cli.md`); the `man` output has the manual pages
-#  generated from the same clap definition as `--help`.
+# The `mata` command-line interface: the same Cargo workspace as the Rust library, built for the `mata-cli` crate. Its
+#  documentation is in `mata.doc` (`docs/src/cli.md`); the `man` output has the manual pages generated from the same clap
+#  definition as `--help`.
 mataRust.overrideAttrs (prev: {
   pname = "mata-cli";
 

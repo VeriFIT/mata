@@ -55,7 +55,7 @@ cdef extern from "mata/nfa/nfa.hh" namespace "mata::nfa":
     cdef const State CMAX_STATE "mata::nfa::Limits::max_state"
 
     cdef cppclass CStatePost "mata::nfa::StatePost":
-        # Its own iterator, not OrdVector[SymbolPost]'s: StatePost stores its symbol posts with Mata's Delta allocator.
+        # Its own iterator, since StatePost is no OrdVector.
         cppclass const_iterator:
             bool operator==(const_iterator&)
             bool operator!=(const_iterator&)

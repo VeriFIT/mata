@@ -1236,19 +1236,21 @@ def _nth_symbol_from_the_end_nfa(n):
 
 # On macOS the shorter input sometimes completes before the observing thread is scheduled.
 GIL_OBSERVATION_NFA_STATES = 16
+# The reduction takes less than a millisecond on the automaton that is large enough for the other operations.
+GIL_OBSERVATION_REDUCED_STATES = 4800
 
 
 @pytest.mark.parametrize(
-    "operation",
+    ("operation", "num_states"),
     [
-        lambda aut, other, large, alphabet: mata_nfa.determinize(aut),
-        lambda aut, other, large, alphabet: mata_nfa.determinize_with_subset_map(aut),
-        lambda aut, other, large, alphabet: mata_nfa.determinize_four_russians(aut),
-        lambda aut, other, large, alphabet: mata_nfa.minimize(aut),
-        lambda aut, other, large, alphabet: mata_nfa.complement(aut, alphabet),
-        lambda aut, other, large, alphabet: mata_nfa.reduce(large),
-        lambda aut, other, large, alphabet: mata_nfa.compute_relation(other),
-        lambda aut, other, large, alphabet: mata_nfa.intersection(other, other),
+        (lambda aut, other, alphabet: mata_nfa.determinize(aut), 600),
+        (lambda aut, other, alphabet: mata_nfa.determinize_with_subset_map(aut), 600),
+        (lambda aut, other, alphabet: mata_nfa.determinize_four_russians(aut), 600),
+        (lambda aut, other, alphabet: mata_nfa.minimize(aut), 600),
+        (lambda aut, other, alphabet: mata_nfa.complement(aut, alphabet), 600),
+        (lambda aut, other, alphabet: mata_nfa.reduce(other), GIL_OBSERVATION_REDUCED_STATES),
+        (lambda aut, other, alphabet: mata_nfa.compute_relation(other), 600),
+        (lambda aut, other, alphabet: mata_nfa.intersection(other, other), 600),
     ],
     ids=[
         "determinize",
@@ -1261,15 +1263,13 @@ GIL_OBSERVATION_NFA_STATES = 16
         "intersection",
     ],
 )
-def test_heavy_operations_let_other_threads_run(operation, runs_without_the_gil):
+def test_heavy_operations_let_other_threads_run(operation, num_states, runs_without_the_gil):
     aut = _nth_symbol_from_the_end_nfa(GIL_OBSERVATION_NFA_STATES)
-    other = _build_threaded_nfa(num_states=600, num_transitions=2400)
-    # The reduction of `other` takes about 1 ms, so it can finish before the observing thread is scheduled.
-    large = _build_threaded_nfa(num_states=3600, num_transitions=14400)
+    other = _build_threaded_nfa(num_states=num_states, num_transitions=4 * num_states)
     alphabet = alphabets.OnTheFlyAlphabet()
     alphabet.translate_symbol("a")
     alphabet.translate_symbol("b")
-    assert runs_without_the_gil(lambda: operation(aut, other, large, alphabet))
+    assert runs_without_the_gil(lambda: operation(aut, other, alphabet))
 
 
 def test_gil_observation_has_a_negative_control(runs_without_the_gil):

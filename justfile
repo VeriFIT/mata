@@ -8,17 +8,18 @@ import 'just/common.just'
 
 mod bench 'tests-integration/tests-integration.just'
 mod bindings 'bindings/bindings.just'
-mod cpp 'src/cpp.just'
+mod cpp 'bindings/cpp/cpp.just'
 mod docs 'docs/docs.just'
 mod examples 'examples/examples.just'
 mod nix 'nix/nix.just'
+mod rust 'crates/rust.just'
 mod site 'site/site.just'
-mod tests-cpp 'tests/tests.just'
+mod tests-cpp 'bindings/cpp/tests/tests.just'
 
 alias t := test
 alias tc := tests-cpp
 alias tp := bindings::python
-alias tr := bindings::rust
+alias tr := rust
 alias ti := bench::performance
 alias b := cpp::build
 alias w := tests-cpp::wip
@@ -33,16 +34,17 @@ alias c := clean
 alias h := help
 
 # 'tests-cpp::check' runs through the root justfile, as a dependency would join ARGS into a single argument.
-# Run the whole test suite: C++ unit tests in debug and release mode, Python and Rust bindings, and notebooks.
+# Run the whole test suite: C++ unit tests in debug and release mode, the Python bindings, the Rust crates, and notebooks.
 [default]
 [positional-arguments]
 test *ARGS:
 	{{ JUST }} tests-cpp::check "$@"
 	{{ JUST }} bindings::test
+	{{ JUST }} rust::check
 	{{ JUST }} examples::notebooks::run
 
-# Build everything: the C++ project, all language bindings, and the documentation. MODE is 'debug', 'release', or 'release-debuginfo'.
-build MODE=BUILD_MODE: (cpp::build MODE) bindings::build docs::build
+# Build everything: the C++ project, the Rust crates, all language bindings, and the documentation. MODE is 'debug', 'release', or 'release-debuginfo'.
+build MODE=BUILD_MODE: (cpp::build MODE) rust::build bindings::build docs::build
 
 # Build the whole project in release mode.
 release: (cpp::build "release")
@@ -54,7 +56,7 @@ release-debuginfo: (cpp::build "release-debuginfo")
 lint *ARGS: (cpp::lint BUILD_MODE ARGS)
 
 # Remove the build artifacts of the project, the bindings, and the documentation.
-clean: cpp::clean bindings::clean docs::clean site::clean
+clean: cpp::clean rust::clean bindings::clean docs::clean site::clean
 
 # Create a workspace with its own working copy and builds in '.workspaces/NAME' of the main checkout, starting at BASE.
 # It is a jj workspace when the main checkout uses jj, and a Git worktree with a detached HEAD otherwise.

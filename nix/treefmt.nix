@@ -35,7 +35,6 @@
         projectRootFile = ".treefmt.toml";
         settings = {
           excludes = [
-            "3rdparty/*"
             "tests-integration/pycobench/*"
           ];
           allow-missing-formatter = true;

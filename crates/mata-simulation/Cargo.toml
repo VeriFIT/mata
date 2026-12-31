@@ -1,0 +1,29 @@
+[package]
+name = "mata-simulation"
+version = "0.1.0"
+description = "Simulations of labelled transition systems, for the automata library Mata"
+readme = "README.md"
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+keywords = ["simulation", "automata", "transition-system", "lts", "preorder"]
+categories = ["algorithms", "mathematics"]
+
+[features]
+## States are 64-bit numbers, for systems with more states than 32 bits can number. It needs a target with 64 bits.
+state64 = ["mata-types/state64"]
+
+[dependencies]
+fixedbitset.workspace = true
+indexmap.workspace = true
+mata-types.workspace = true
+rand.workspace = true
+rustc-hash.workspace = true
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[lints]
+workspace = true

@@ -266,15 +266,16 @@ For proper benchmarking, prefer [VeriFIT/automata-lib-bench](https://github.com/
 
 ### Additional benchmarking options {#additional-benchmarking-options}
 
-- Use the [Catch2 micro-benchmarking](https://github.com/catchorg/Catch2/blob/devel/docs/benchmarks.md) options through VeriFIT/mata `./tests/`
+- Use the [Catch2 micro-benchmarking](https://github.com/catchorg/Catch2/blob/devel/docs/benchmarks.md) options through VeriFIT/mata `./bindings/cpp/tests/`
 
 - Use the [`hyperfine`](https://github.com/sharkdp/hyperfine) tool to manually measure the run time of a binary.
 
 ## Optional optimization settings {#optional-optimization-settings}
 
-A Release build uses `-O3 -DNDEBUG` and nothing else. The following switches are off by default and
-have to be enabled explicitly; always report a measurement together with the configuration,
-compiler and compiler version it was taken with.
+A Release build compiles the C++ code with `-O3 -DNDEBUG`, and the Rust crates as one unit with
+link-time optimization. The following switches are off by default and have to be enabled explicitly;
+always report a measurement together with the configuration, compiler and compiler version it was
+taken with.
 
 | Option             | Values                                 | Effect                                                                                                |
 | ------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -282,6 +283,9 @@ compiler and compiler version it was taken with.
 | `MATA_ARCH_NATIVE` | `ON`/`OFF` (default `OFF`)             | `-march=native`, for local measurements only                                                          |
 | `MATA_PGO`         | `off`/`generate`/`use` (default `off`) | Profile-guided optimization stage                                                                     |
 | `MATA_USE_CCACHE`  | `ON`/`OFF` (default `ON`)              | Use `ccache` as the compiler launcher when it is installed; turn it off to measure cold compile times |
+
+`MATA_ENABLE_IPO` and `MATA_PGO` change only the C++ code. The operations are written in Rust, so
+expect little of these two. `MATA_ARCH_NATIVE` covers both languages.
 
 Each is a `make` variable as well, so a build directory keeps a predictable configuration:
 
@@ -294,10 +298,7 @@ make release MATA_ARCH_NATIVE=ON
 an installed Mata never inherits it. A binary built with it may crash on an older CPU, so released
 packages must not use it.
 
-`MATA_DELTA_ALLOCATOR` (`std` or `pool`) is not a compiler switch: the CMake option only sets the default of the
-environment variable of the same name, which selects the backend of `Delta`'s heap blocks per process. An A/B
-comparison of the two backends therefore needs one build, run with `MATA_DELTA_ALLOCATOR=std` and
-`MATA_DELTA_ALLOCATOR=pool`. Compare global allocators by `LD_PRELOAD` of the same binaries.
+Compare global allocators by `LD_PRELOAD` of the same binaries.
 
 `MATA_ENABLE_IPO` adds `-ffat-lto-objects` on GCC. Without it, CMake's `-fno-fat-lto-objects` would
 leave `libmata.a` holding compiler bytecode only, and every consumer — the Python extension, an
@@ -358,8 +359,9 @@ added, so it reaches the benchmarks as well: with `-DMATA_ENABLE_COVERAGE=ON
 -DMATA_BENCH_PROFILING=OFF`, the `compile_commands.json` entry of
 `tests-integration/src/unary-operations.cc` carries `--coverage`. Use it whenever the library, the
 unit tests and the benchmarks should all produce `.gcda` data. Note that `make test-coverage`
-itself reports _library_ coverage only: `gcovr.cfg` filters the sources to `src/` and `include/`
-and scans just `$(BUILD_DIR)/src` and `$(BUILD_DIR)/tests`, so the benchmark sources under
+itself reports the coverage of the C++ code of the library only, not that of the Rust crates or of
+the benchmarks: `gcovr.cfg` filters the sources to `bindings/cpp/src/` and `bindings/cpp/include/` and scans just
+`$(BUILD_DIR)/src` and `$(BUILD_DIR)/tests`, so the benchmark sources under
 `tests-integration/src/` are instrumented but never summarized. A report over the benchmark
 sources would need its own gcovr invocation over `$(BUILD_DIR)/tests-integration`, which the
 Makefile does not provide.

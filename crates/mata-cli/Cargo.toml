@@ -1,0 +1,52 @@
+[package]
+name = "mata-cli"
+version = "0.1.0"
+description = "Mata Script interpreter and Mata automata command-line interface"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories = ["command-line-utilities"]
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+## `mata_cli::web` and the `mata-playground-script` binary: the WebAssembly module of the website
+## playground's Script mode, built for `wasm32-unknown-emscripten` (`just site script`).
+web = []
+
+[dependencies]
+# The command line: its parser, help, shell completions (`mata completions`), and manual pages
+#  (`mata generate-manpages`) come from one definition.
+clap = { version = "4.6.7", features = ["derive", "string", "wrap_help"] }
+clap_complete = "4"
+clap_mangen = "0.3.4"
+indexmap.workspace = true
+mata.workspace = true
+# The `lazy:view`, `lazy:plan`, and `:plan` script interface reads and writes JSON plans.
+mata-lazy = { workspace = true, features = ["serde"] }
+num-traits.workspace = true
+# The seeds of random automata.
+rand = { workspace = true, features = ["thread_rng"] }
+
+# Emscripten has its own allocator.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+mimalloc.workspace = true
+
+[[bin]]
+name = "mata"
+path = "src/main.rs"
+# Its docs would overwrite those of the `mata` library at `target/doc/mata` (rust-lang/cargo#6313); `mata-cli`'s
+# library holds the documented code.
+doc = false
+
+[[bin]]
+name = "mata-playground-script"
+path = "src/bin/mata-playground-script.rs"
+required-features = ["web"]
+# It has no tests, and its link options (build.rs) keep a test harness from running.
+test = false

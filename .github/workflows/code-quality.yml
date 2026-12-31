@@ -9,6 +9,9 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.run_attempt > 1 && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.run_attempt == 1 }}
+env:
+  # All features of the Rust crates that leave the states at 32 bits.
+  RUST_FEATURES: --features mata/serde,mata-cli/web,mata-lazy/regex,mata-lazy/rustfst
 jobs:
   warnings-base:
     runs-on: ${{ matrix.os }}
@@ -116,7 +119,10 @@ jobs:
         with:
           msystem: UCRT64
           install: >-
-            git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+            git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-rust
+      - name: Set up Rust (MSVC)
+        if: matrix.toolchain == 'msvc'
+        uses: dtolnay/rust-toolchain@stable
       # External SAT and QBF solvers are not supported on Windows; their tests skip.
       - name: Configure
         run: cmake -B build -S . ${{ matrix.toolchain == 'mingw' && '-G Ninja' || '' }} -DCMAKE_BUILD_TYPE=Release
@@ -176,73 +182,58 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
-    defaults:
-      run:
-        working-directory: bindings/rust
     steps:
       - uses: actions/checkout@v6
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: ./.github/workflows/actions/setup
-        with:
-          os: ${{ matrix.os }}
-      # Rust links the C++ runtime itself, so it has to be pointed at Homebrew's libc++ as well.
-      - name: Link against Homebrew's libc++ (macOS)
-        if: ${{ matrix.os == 'macos-latest' }}
-        shell: sh
-        run: |
-          LLVM_PREFIX="$(brew --prefix llvm)"
-          echo "RUSTFLAGS=-L $LLVM_PREFIX/lib/c++ -C link-arg=-Wl,-rpath,$LLVM_PREFIX/lib/c++" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: bindings/rust
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - name: Check the formatting of the Rust bindings
+      - name: Check the formatting of the Rust crates
         run: cargo fmt --all --check
-      - name: Lint the Rust bindings
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-      - name: Test the Rust bindings
-        run: cargo test --workspace --all-features
-      - name: Build the documentation of the Rust bindings
-        run: cargo doc --workspace --all-features --no-deps
+      # All features give states 64 bits, and the default ones 32 bits.
+      - name: Lint the Rust crates
+        run: |
+          cargo clippy --workspace --all-targets --all-features -- -D warnings
+          cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test the Rust crates
+        run: |
+          cargo test --workspace $RUST_FEATURES
+          cargo test --workspace --all-features
+      - name: Build the documentation of the Rust crates
+        run: |
+          cargo doc --workspace --all-features --no-deps
+          cargo doc --workspace --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
   check-msrv-rust:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: bindings/rust
     steps:
       - uses: actions/checkout@v6
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: ./.github/workflows/actions/setup
-        with:
-          os: ubuntu-latest
       - name: Read the minimum supported Rust version
         run: echo "MSRV=$(sed -n 's/^rust-version *= *\"\(.*\)\"/\1/p' Cargo.toml)" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.MSRV }}
-      - name: Check the Rust bindings on the minimum supported Rust version
-        run: cargo check --workspace --all-targets --all-features
+      - name: Check the Rust crates on the minimum supported Rust version
+        run: |
+          cargo check --workspace --all-targets --all-features
+          cargo check --workspace --all-targets
   run-tests-rust-wasm:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # Pinned to the release the bindings are tested with (mata-sys/README.md); 'latest' is a
-      # moving target that may not match Rust's prebuilt standard library for the target.
+      # Pinned to the release the crates are tested with; 'latest' is a moving target that may not match Rust's
+      #  prebuilt standard library for the target.
       EMSCRIPTEN_VERSION: 6.0.13
-    defaults:
-      run:
-        working-directory: bindings/rust
     steps:
       - uses: actions/checkout@v6
         with:
@@ -252,18 +243,17 @@ jobs:
         with:
           targets: wasm32-unknown-emscripten
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: bindings/rust
       - name: Install Emscripten
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
           "$HOME/emsdk/emsdk" install "$EMSCRIPTEN_VERSION"
           "$HOME/emsdk/emsdk" activate "$EMSCRIPTEN_VERSION"
-      # Runs the tests under Node (bindings/rust/.cargo/config.toml).
-      - name: Test the Rust bindings on WebAssembly
+      # Runs the tests under Node (.cargo/config.toml). A target with 32 bits has no 64-bit states, and
+      #  `mata-cpp` links only together with libmata.
+      - name: Test the Rust crates on WebAssembly
         run: |
           source "$HOME/emsdk/emsdk_env.sh"
-          cargo test --workspace --all-features --target wasm32-unknown-emscripten
+          cargo test --workspace --exclude mata-cpp $RUST_FEATURES --target wasm32-unknown-emscripten
   # run-test-performance-base:
   #   runs-on: ${{ matrix.os }}
   #   strategy:
@@ -415,8 +405,7 @@ jobs:
       # A plain `diff` of the two logs reports every warning whose line number moved, and misses a
       #  new warning that happens to land on the line an old one left. Compare sets of
       #  `<file>: warning: <message>` instead: line and column numbers are dropped, the checkout
-      #  path is stripped so the two runners' absolute paths cannot differ, warnings from the
-      #  vendored `3rdparty/` sources are not this repository's to fix, and parallel builds may
+      #  path is stripped so the two runners' absolute paths cannot differ, and parallel builds may
       #  order the logs differently, so both sides are sorted.
       - name: Collect the warnings of both versions
         run: |
@@ -424,7 +413,6 @@ jobs:
             grep -E 'warning:' "$1" \
               | sed -E 's/:[0-9]+:[0-9]+:/:/' \
               | sed -E "s#^$PWD/##; s#^.*/mata/mata/##" \
-              | grep -v '^3rdparty/' \
               | sort -u
           }
           collect base_build_log > base_warnings
@@ -543,8 +531,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The unit tests in two halves, and the Rust bindings.
-        part: [tests-1, tests-2, rust]
+        # The unit tests in two halves.
+        part: [tests-1, tests-2]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -567,36 +555,13 @@ jobs:
       # One example comes along to prove that a target linking the instrumented `libmata.a`
       #  still links: the sanitizer runtime has to reach dependents, not just the library.
       - name: Build unit tests and one example
-        if: matrix.part != 'rust'
         run: cmake --build build --target tests example01-simple --parallel 4
       - name: Run half of the unit tests under sanitizers
-        if: matrix.part != 'rust'
         env:
           ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         # Every second test, starting with the first or the second one.
         run: ctest --test-dir build -j 4 --output-on-failure --no-tests=error -I ${{ matrix.part == 'tests-1' && 1 || 2 }},,2
-      # The Rust bindings against the instrumented library: the FFI gets ASan/UBSan coverage too.
-      - name: Build and install the instrumented Mata for the Rust bindings
-        if: matrix.part == 'rust'
-        run: |
-          cmake --build build --target libmata --parallel 4
-          cmake --install build --prefix "$PWD/mata-install"
-      # `libmata.a` is instrumented but the Rust binaries are not, so the sanitizer runtimes are linked
-      #  explicitly, and ASan, which has to come first, is preloaded into the test binaries only (`--target`
-      #  keeps the build scripts, which cargo runs itself, out of it). Doctests get the same flags.
-      - name: Run the Rust bindings under sanitizers
-        if: matrix.part == 'rust'
-        working-directory: bindings/rust
-        env:
-          MATA_DIR: ${{ github.workspace }}/mata-install
-          RUSTFLAGS: -C link-arg=-Wl,--no-as-needed -C link-arg=-lasan -C link-arg=-lubsan
-          RUSTDOCFLAGS: -C link-arg=-Wl,--no-as-needed -C link-arg=-lasan -C link-arg=-lubsan
-          ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
-          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-        run: |
-          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="env LD_PRELOAD=$("$CXX" -print-file-name=libasan.so)"
-          cargo test --workspace --all-features --target x86_64-unknown-linux-gnu
   # The default build has 32-bit states; the 64-bit escape hatch has to keep building and passing too.
   state-bits-64:
     if: ${{ !github.event.pull_request.draft }}

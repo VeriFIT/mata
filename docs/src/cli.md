@@ -3,7 +3,7 @@
 **Status: implemented, with named gaps.** The `mata-cli` crate of the Rust workspace builds this command, a binary named
 `mata` that runs [Mata Script](@ref script-language) scripts and performs one-off automata operations without writing a
 script. The command is implemented in Rust on top of the
-[Rust bindings](https://mata.pages.fit.vutbr.cz/rust/mata/); see [Why Rust](@ref why-rust). This page stays the
+[Rust library](https://mata.pages.fit.vutbr.cz/rust/mata/); see [Why Rust](@ref why-rust). This page stays the
 specification: where the current interpreter does not reach it, the gap is named under
 [implementation notes](@ref implementation-notes) and reported by the command itself, never approximated.
 
@@ -400,13 +400,13 @@ error, so a piped session reports every error, and its status shows that one hap
 ## Versions {#versions}
 
 `mata version` prints three lines: the version of the command, the version of the Mata Script language it runs, and the
-version of the `libmata` it is linked with.
+version of the library, which is that of the Rust crate `mata`.
 
 ```console
 $ mata version
 mata 0.1.0
 Mata Script 0.1.0
-libmata 1.32.45
+libmata 0.1.0
 ```
 
 A script declares the language version it is written for in its `mata-script` header; see
@@ -416,34 +416,20 @@ without one.
 
 ## Why Rust {#why-rust}
 
-The command is implemented in Rust on top of the existing Rust bindings because:
+The operations of Mata are written in Rust, so a command in Rust calls them directly. The interpreter keeps automata,
+transducers and alphabets as plain values of the crate `mata`. The same implementation serves the interactive session
+and the website playground, where safe memory handling matters most.
 
-- The bridge cost is irrelevant at the granularity of an operation. A call across the CXX bridge that only asks for
-  the number of states of a 7-state automaton costs about `9` ns, against about `2` ns for a C++ call that is not
-  inlined; determinizing that automaton takes about `24` µs either way, so the bridge is not measurable where the
-  library works.
-- The bindings already cover the operations a first Mata Script interpreter needs: construction from regular
-  expressions and words, `.mata` parsing with a shared alphabet, the NFA algebra, determinization, minimization,
-  reduction, decisions, witnesses, DOT output, a substantial part of the NFT API and the string-solving constructions
-  for identity and reluctant replacement.
-- A command-line program in Rust needs no new binding surface and no new dependency: the standard library is enough
-  for the parser and the argument handling. A C++ implementation would have to add a lexer, a parser and argument
-  parsing beside a build that has no command-line executable today, and would duplicate the safe API the Rust crate
-  already offers.
-- The same implementation serves the interactive session and the website playground, where safe memory handling and
-  a library published as a crate matter more than the last nanosecond of call overhead.
-
-The coverage that the current interpreter cannot reach from the existing crates is reported, not hidden. The
-`mata-sys` bridge is the place to add a library call the script language needs; an operation the interpreter does not
-have is rejected by its exact name, and never approximated or served by a placeholder. The operations that the script
-language page specifies but this build does not have are listed in the
+The coverage that the current interpreter cannot reach from the existing crates is reported, not hidden. An operation
+that the interpreter does not have is rejected by its exact name, and never approximated or served by a placeholder. The
+operations that the script language page specifies but this build does not have are listed in the
 [implementation notes](@ref implementation-notes).
 
 ## Implementation notes {#implementation-notes}
 
-- The executable lives in `bindings/rust/mata-cli`, a binary crate named `mata` in the existing Rust workspace, so
-  `cargo build --release --package mata-cli` builds it against the same Mata build as the bindings. It uses no crates
-  outside the Rust workspace.
+- The executable lives in `crates/mata-cli`, a binary crate named `mata` in the existing Rust workspace, so
+  `cargo build --release --package mata-cli` builds it. Its memory comes from
+  [mimalloc](https://github.com/microsoft/mimalloc), so the build needs a C compiler.
 - The command tree is one module per subcommand; the script lexer, parser, checker and evaluator are one module each,
   used by all of `run`, `check` and `repl`.
 - The evaluator keeps one alphabet for the whole run and maps every symbol name through it, as the script language
@@ -458,7 +444,7 @@ language page specifies but this build does not have are listed in the
   version its header declares, and the names of all of them are reserved, so an operation added later can never clash
   with a name a script defined.
 - The interpreter implements 188 operations: the portable core of the language, the script forms that a direct command
-  needs, the NFA, NFT, string-solving, automaton and intermediate-automaton operations `bindings/rust/mata` covers,
+  needs, the NFA, NFT, string-solving, automaton and intermediate-automaton operations `crates/mata` covers,
   and the 15 [`lazy:` operations](@ref the-lazy-namespace) of `mata::lazy` (with the special form `lazy:stats`),
   so every operation of the [script language](@ref script-language) page runs. An operation outside that table is rejected
   by name and never approximated: a script reports `unknown name 'nft:minimize'` and a direct command reports

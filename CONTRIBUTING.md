@@ -183,6 +183,19 @@ const auto xyz_end{ xyz.end() };
 for (auto it{ xyz.begin() }; it < xyz_end ; ++it) // Note: Using prefix is more performant. Use whenever possible.
 ```
 
+### The Rust part {#the-rust-part}
+
+The operations of Mata are written in Rust. [`crates/README.md`](https://github.com/VeriFIT/mata/blob/devel/crates/README.md#crates) lists the crates. The C++ code in `bindings/cpp/src` calls them through the crate `mata-cpp`, whose documentation in [`bindings/cpp/mata-cpp/src/lib.rs`](https://github.com/VeriFIT/mata/blob/devel/bindings/cpp/mata-cpp/src/lib.rs) explains how a call gets to Rust and back.
+
+To add an operation or a parameter:
+
+1. Write the algorithm in `mata-core` or in a crate around it, and test it in the folder `tests` of that crate. Where this folder has a subfolder with a `main.rs`, a new file needs a line there, or it never runs.
+2. Add a function to a bridge in `bindings/cpp/mata-cpp/src`. Most operations need one for automata over symbols and one for automata over intervals. A new module needs a line in `lib.rs`.
+3. Run `just rust bridges` and commit the C++ code that it writes to `bindings/cpp/src/ffi/bridge`. A build with old files can succeed and pass wrong arguments. The tests of `mata-cpp` find such files, but those of the C++ library do not.
+4. Declare and document the C++ function in `bindings/cpp/include/mata`, define it in `bindings/cpp/src`, and test it in `bindings/cpp/tests`.
+5. If Python should have it too, follow [the guide of the binding](https://github.com/VeriFIT/mata/blob/devel/bindings/python/CONTRIBUTING.md).
+6. Run `just rust lint`, `just rust` and `just tests-cpp`. The first two cover states with 32 and with 64 bits. For the C++ tests with 64 bits, run `make release MATA_STATE_BITS=64 BUILD_DIR=build-64` and `make test BUILD_DIR=build-64`.
+
 ### Testing {#testing}
 
 - Write unit tests for multiple cases, including edge cases.
@@ -201,9 +214,9 @@ for (auto it{ xyz.begin() }; it < xyz_end ; ++it) // Note: Using prefix is more 
   a working copy with changes.
 - Run commands that keep several CPUs busy for long, such as the whole test suite, with `just heavy <slots> <command>`,
   so that they share the CPUs with the other builds on the machine.
-- The main entry point is `include/mata/nfa/nfa.hh`, `include/mata/nft/nft.hh`, etc.
+- The main entry point is `bindings/cpp/include/mata/nfa/nfa.hh`, `bindings/cpp/include/mata/nft/nft.hh`, etc. For the algorithms, it is `crates/mata-core/src/lib.rs`.
 - While editing C++ code, `just cpp syntax` checks that the changed sources and headers compile without building them.
-  It also takes the files to check: `just cpp syntax src/nfa/operations.cc`. Build and run the tests before committing.
+  It also takes the files to check: `just cpp syntax bindings/cpp/src/nfa/operations.cc`. Build and run the tests before committing.
 
 <!-- TODO: - Set `DEBUG=1` environment variable for printing debug messages to `debug.log` file -->
 

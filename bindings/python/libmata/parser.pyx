@@ -12,7 +12,7 @@ from libmata.alphabets import IntAlphabet
 def from_regex(regex, encoding='utf-8', bool reduce=True, bool trim=True, bool keep_epsilon=False, long long max_mem=0):
     """Creates automaton from the regular expression
 
-    The format of the regex conforms to google RE2 regular expression library.
+    The regex is in the syntax of the regular expression library RE2.
     By default, the automaton has no epsilon transitions, is trimmed and reduced.
 
     :param str regex: regular expression
@@ -20,8 +20,8 @@ def from_regex(regex, encoding='utf-8', bool reduce=True, bool trim=True, bool k
     :param bool reduce: whether to reduce the automaton using simulation reduction; costly for large regexes
     :param bool trim: whether to trim the automaton
     :param bool keep_epsilon: whether to keep epsilon transitions (labelled with EPSILON) in the automaton
-    :param int max_mem: approximate RE2 program memory budget in bytes. Non-positive values use RE2's default budget.
-                        Applies to compilation, not to trimming or reduction.
+    :param int max_mem: approximate memory budget in bytes for compiling the regex. Non-positive values use the default
+                        budget of 8 MiB. Does not apply to trimming or reduction.
     :return: Nfa automaton
     """
     cdef parser.CRe2Options options

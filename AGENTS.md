@@ -16,7 +16,11 @@ truth. Read the linked file before doing the related task, and follow it as if y
   have already been tried and rejected.
 - For the automata file format (`.mata`), read [AUTOMATAFORMAT.md](AUTOMATAFORMAT.md).
 - For the Python binding, read [bindings/python/README.md](bindings/python/README.md).
-- For the Rust binding, read [bindings/rust/README.md](bindings/rust/README.md).
+- For the operations of the library, which are written in Rust, read the section on the Rust part in
+  [CONTRIBUTING.md](CONTRIBUTING.md#the-rust-part) and the documentation in
+  [bindings/cpp/mata-cpp/src/lib.rs](bindings/cpp/mata-cpp/src/lib.rs).
+- For the Rust crates, read [crates/README.md](crates/README.md).
 - For building to WebAssembly, read [README-WASM.md](README-WASM.md).
 - For building the documentation, read [docs/docs.just](docs/docs.just).
-- For the API, start from the headers `include/mata/nfa/nfa.hh`, `include/mata/nft/nft.hh`, etc.
+- For the API, start from the headers `bindings/cpp/include/mata/nfa/nfa.hh`, `bindings/cpp/include/mata/nft/nft.hh`,
+  etc.

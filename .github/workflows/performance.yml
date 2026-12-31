@@ -51,6 +51,7 @@ jobs:
         with:
           # pycobench needs Python 3.14 or newer.
           python-version: "3.14"
+      - uses: dtolnay/rust-toolchain@stable
       - name: Install build dependencies
         run: |
           sudo apt-get update

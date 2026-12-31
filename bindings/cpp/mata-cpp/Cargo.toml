@@ -1,0 +1,56 @@
+[package]
+name = "mata-cpp"
+version = "0.1.0"
+description = "The interface of the automata library Mata for C++, through which the C++ library calls the Rust crates"
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["external-ffi-bindings"]
+# The test compares files of the repository.
+exclude = ["/tests"]
+
+[features]
+## States are 64-bit numbers. The build of libmata sets it for `MATA_STATE_BITS=64`.
+state64 = [
+  "mata-core/state64",
+  "mata-regex/state64",
+  "mata-sat-minimization/state64",
+  "mata-simulation/state64",
+  "mata-strings/state64",
+  "mata-syntax/state64",
+  "mata-tree/state64",
+  "mata-types/state64",
+]
+
+[dependencies]
+ascii = { version = "1.1", default-features = false }
+mata-core.workspace = true
+mata-regex.workspace = true
+mata-sat-minimization.workspace = true
+mata-simulation.workspace = true
+mata-strings.workspace = true
+mata-syntax.workspace = true
+mata-tree.workspace = true
+mata-types.workspace = true
+# The test `bridges` makes the C++ code with `cxx-gen`, so both need the same last number.
+cxx = "=1.0.206"
+ref-cast.workspace = true
+
+[dev-dependencies]
+cxx-gen = "=0.7.206"
+
+# The workspace lints without `unreachable_pub`, since the types and functions of a bridge are always public.
+[lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"

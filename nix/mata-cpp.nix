@@ -36,7 +36,17 @@ stdenv.mkDerivation {
   nativeBuildInputs = with pkgs; [
     cmake
     doxygen
+
+    # The Rust part of the library.
+    cargo
+    rustc
+    rustPlatform.cargoSetupHook
   ];
+
+  # Its dependencies, as Cargo cannot download them here.
+  cargoDeps = pkgs.rustPlatform.importCargoLock {
+    lockFile = ./../Cargo.lock;
+  };
 
   cmakeFlags = [
     "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"

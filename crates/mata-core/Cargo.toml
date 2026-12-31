@@ -1,0 +1,50 @@
+[package]
+name = "mata-core"
+version = "0.1.0"
+description = "The finite automata library Mata, in Rust"
+readme = "README.md"
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+keywords = ["automata", "nfa", "dfa", "transducer", "verification"]
+categories = ["algorithms", "data-structures", "mathematics"]
+autotests = false
+
+[features]
+## States are 64-bit numbers, for automata with more states than 32 bits can number. It needs a target with 64 bits.
+state64 = [
+  "mata-simulation/state64",
+  "mata-syntax/state64",
+  "mata-types/state64",
+]
+## Serialize and deserialize automata, their states, symbols and intervals, and alphabets with serde.
+serde = ["dep:serde", "mata-types/serde"]
+
+[dependencies]
+fixedbitset.workspace = true
+hashbrown.workspace = true
+indexmap.workspace = true
+mata-simulation.workspace = true
+mata-syntax.workspace = true
+mata-types.workspace = true
+rand.workspace = true
+rustc-hash.workspace = true
+serde = { workspace = true, optional = true }
+thin-vec.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[package.metadata.docs.rs]
+features = ["serde"]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[lints]
+workspace = true

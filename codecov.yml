@@ -1,5 +1,4 @@
 ignore:
-  - 3rdparty
   - tests-integration
-  - tests
-  - examples
+  - bindings/cpp/tests
+  - bindings/cpp/examples

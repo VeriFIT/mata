@@ -91,7 +91,7 @@ run to standard output. It uses only Python's standard library and accepts any i
 ```sh
 python3 examples/rmc/benchmark.py --model rtl --runs 3
 python3 examples/rmc/benchmark.py --model burns-broken --runs 3 \
-  --mata bindings/rust/target/debug/mata
+  --mata target/debug/mata
 ```
 
 Each JSON line contains the model, zero-based run number, process status, wall-clock seconds, verdict, standard error,
@@ -133,5 +133,5 @@ collapse.
 
 [`inductive-invariant.matasc`](inductive-invariant.matasc) is the proof rule of regular abstraction frameworks
 (_Computing Inductive Invariants of Regular Abstraction Frameworks_, CONCUR 2024) on the example of
-`bindings/rust/mata/examples/lazy_model_checking.rs`, as one lazy formula with no loop. It prints
+`crates/mata/examples/lazy_model_checking.rs`, as one lazy formula with no loop. It prints
 `no reachable 0: true`.

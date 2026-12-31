@@ -2,7 +2,7 @@
  * Benchmark of the regex conversion and of its post-processing steps, each with its own timer.
  *
  * For every regex, times the direct epsilon-free conversion and the explicit epsilon translation (both including
- *  parsing and compiling the regex with RE2), then remove_epsilon() of the explicit translation, trim() of the direct
+ *  parsing and compiling the regex), then remove_epsilon() of the explicit translation, trim() of the direct
  *  conversion, and simulation reduction of the trimmed direct conversion. Pass regexes as arguments, or run without
  *  arguments for a built-in set of epsilon-rich, literal-heavy and optional-heavy regexes.
  */

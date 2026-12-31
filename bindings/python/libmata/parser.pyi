@@ -13,7 +13,7 @@ def from_regex(
 ) -> mata_nfa.Nfa:
     """Creates automaton from the regular expression
 
-    The format of the regex conforms to google RE2 regular expression library.
+    The regex is in the syntax of the regular expression library RE2.
     By default, the automaton has no epsilon transitions, is trimmed and reduced.
 
     :param str regex: regular expression

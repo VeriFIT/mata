@@ -819,13 +819,13 @@ cdef class Nft:
         return list(result)
 
     def get_words(self, max_length = None, jump_mode = JumpMode.RepeatSymbol) -> set[tuple[int, ...]]:
-        """Get the set of all words in the language of the NFT whose length is <= `max_length`."""
+        """Get the set of all words that the NFT accepts by runs of at most `max_length` transitions."""
         cdef size_t c_max_length = max_length if max_length is not None else <size_t>(-1)
         cdef cset[vector[Symbol]] result = self.thisptr.get().get_words(c_max_length, _c_jump_mode(jump_mode))
         return {tuple(word) for word in result}
 
     def get_words_lazy(self, max_length = None, jump_mode = JumpMode.RepeatSymbol):
-        """Lazily enumerate the words in the language of the NFT whose length is <= `max_length`.
+        """Lazily enumerate the words that the NFT accepts by runs of at most `max_length` transitions.
 
         Unlike `get_words()`, this does not compute the whole set before returning anything: words are
         produced one at a time, so the caller can stop early, or work with a language that would otherwise

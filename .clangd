@@ -6,7 +6,7 @@
 # the editor sees, and it matches what 'just lint' analysed.
 CompileFlags:
   CompilationDatabase: ./build/
-  Add: ["--include-directory=./include/"]
+  Add: ["--include-directory=./bindings/cpp/include/"]
 # Diagnostics:
 #   MissingIncludes: Strict
 #   UnusedIncludes: Strict

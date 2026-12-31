@@ -52,7 +52,6 @@
                   UV_NO_SYNC = "1";
                   UV_PYTHON = pkgs.python3.interpreter;
                   UV_PYTHON_DOWNLOADS = "never";
-                  MIMALLOC_LIB_DIR = "${pkgs.mimalloc}/lib";
                   CMAKE_PREFIX_PATH = "${pkgs.mimalloc.dev}";
                   # Used for new build directories; the existing ones keep their generator.
                   CMAKE_GENERATOR = "Ninja";
@@ -119,9 +118,11 @@
                   mata
                 ];
 
-                # Ahead of `buildInputs` on PATH, whose tools bring their own bare `python3`.
+                # Ahead of `buildInputs` on PATH, whose tools bring their own bare `python3`, and of the inputs of
+                #  `mata`, which bring the Rust of nixpkgs.
                 packages = with inputs.self.packages.${pkgs.stdenv.hostPlatform.system}; [
                   pythonEnv
+                  rustToolchain
                   # mata
                   # mataPy
                 ];
@@ -144,9 +145,6 @@
                     # gnumake
                     pkgs.gcc
                     pkgs.clang
-
-                    # Rust bindings.
-                    rustToolchain
 
                     # TODO: Enable building documentation through Nix.
                     sphinxygen

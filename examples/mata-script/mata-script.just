@@ -3,11 +3,11 @@
 import '../../just/common.just'
 
 # The `mata` command the recipes build and run.
-MATA := ROOT / "bindings/rust/target/release/mata"
+MATA := ROOT / "target/release/mata"
 
 # Build the `mata` command in release mode.
 build:
-	cargo build --manifest-path '{{ ROOT }}/bindings/rust/Cargo.toml' --release --package mata-cli --jobs '{{ JOBS }}'
+	cargo build --manifest-path '{{ ROOT }}/Cargo.toml' --release --package mata-cli --jobs '{{ JOBS }}'
 
 # Run every example, or the given SCRIPTS, and compare their outputs with the .out files.
 [default]

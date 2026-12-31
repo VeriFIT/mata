@@ -7,7 +7,7 @@
     <title>Mata: a fast and simple finite automata library</title>
     <meta
       name="description"
-      content="Mata is an open-source C++ library for finite automata with Python and Rust bindings. It builds automata from regular expressions, determinizes, minimizes and reduces them, combines them, and decides emptiness, inclusion and equivalence."
+      content="Mata is an open-source library for finite automata in C++, Rust and Python. It builds automata from regular expressions, determinizes, minimizes and reduces them, combines them, and decides emptiness, inclusion and equivalence."
     />
     <link rel="canonical" href="https://verifit.github.io/mata/master/" />
     <meta
@@ -29,7 +29,7 @@
     />
     <meta
       property="og:description"
-      content="An open-source C++ library for finite automata, with Python and Rust bindings and a playground that runs in your browser."
+      content="An open-source library for finite automata in C++, Rust and Python, with a playground that runs in your browser."
     />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link
@@ -200,7 +200,7 @@
           <div class="capability">
             <dt>Build</dt>
             <dd>
-              Create automata from regular expressions (parsed by
+              Create automata from regular expressions (in the syntax of
               <a href="https://github.com/google/re2">RE2</a>), from the textual
               <a href="docs/cpp/automata-format.html"
                 ><code>.mata</code> format</a
@@ -302,7 +302,8 @@
                 <h3>Add Mata to your CMake project</h3>
                 <p>
                   Use an installed Mata, or let CMake fetch and build it. Mata
-                  needs CMake 3.23 and a C++23 compiler (GCC 14 or Clang 18).
+                  needs CMake 3.23, a C++23 compiler (GCC 14 or Clang 18) and a
+                  recent Rust.
                 </p>
                 <pre class="code"><code>include(FetchContent)
 find_package(mata QUIET)
@@ -350,8 +351,8 @@ int main() {
                 <h3>Install the <code>libmata</code> package</h3>
                 <p>
                   The package is on PyPI and needs Python 3.13 or newer.
-                  Installing it compiles Mata, which needs CMake 3.23 and a
-                  C++23 compiler (GCC 14 or Clang 18).
+                  Installing it compiles Mata, which needs CMake 3.23, a C++23
+                  compiler (GCC 14 or Clang 18) and a recent Rust.
                 </p>
                 <pre class="code"><code>pip install libmata
 # or, with uv:
@@ -390,33 +391,34 @@ print(aut.to_dot_str())</code></pre>
             <div class="steps">
               <div class="step">
                 <h3>Add the <code>mata</code> crate</h3>
-                <p>
-                  The crate needs Rust 1.95 or newer. Its companion crate
-                  <code>mata-sys</code> compiles Mata, which needs CMake 3.23
-                  and a C++23 compiler (GCC 14 or Clang 18).
-                </p>
-                <pre class="code"><code>cargo add mata</code></pre>
+                <p>The crate needs a recent Rust and nothing else.</p>
+                <pre
+                  class="code"
+                ><code>cargo add mata --git https://github.com/VeriFIT/mata</code></pre>
               </div>
               <div class="step">
                 <h3>Write and run</h3>
-                <pre class="code"><code>use mata::{Error, Nfa, State, Symbol};
+                <pre class="code"><code>use mata::Nfa;
+use mata::alphabet::Numbers;
+use mata::nfa::{DotOptions, PrintError};
 
-fn main() -&gt; Result&lt;(), Error&gt; {
-    let mut aut = Nfa::with_states(4);
+fn main() -&gt; Result&lt;(), PrintError&gt; {
+    let nfa = Nfa {
+        delta: [(0, 0_u32, 2), (1, 1, 3)].into(),
+        initial: [0, 1].into(),
+        finals: [2, 3].into(),
+    };
 
-    aut.add_initial(State::new(0))?;
-    aut.add_initial(State::new(1))?;
-    aut.add_final(State::new(2))?;
-    aut.add_final(State::new(3))?;
-    aut.add_transition(State::new(0), Symbol::new(0), State::new(2))?;
-    aut.add_transition(State::new(1), Symbol::new(1), State::new(3))?;
+    let mut dot = String::new();
+    nfa.write_dot(&amp;Numbers, DotOptions::default(), &amp;mut dot)?;
+    println!("{dot}");
 
-    println!("{}", aut.dot());
     Ok(())
 }</code></pre>
                 <p class="aside">
-                  The API reference is on
-                  <a href="https://docs.rs/mata">docs.rs</a>.
+                  The
+                  <a href="docs/rust/mata/">reference of the crates</a> starts
+                  with a map of the library.
                 </p>
               </div>
             </div>
@@ -500,8 +502,8 @@ fn main() -&gt; Result&lt;(), Error&gt; {
             <a href="docs/">Documentation</a>
             <span
               >The C++ library with its guides and the
-              <code>.mata</code> format, and the references of the Python and
-              Rust bindings.</span
+              <code>.mata</code> format, and the references of the Python
+              bindings and the Rust crates.</span
             >
           </li>
           <li>

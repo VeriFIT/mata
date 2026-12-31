@@ -1,3 +1,0 @@
-# The C++ sources of the repository use tabs; the Rust bindings follow them.
-hard_tabs = true
-tab_spaces = 4

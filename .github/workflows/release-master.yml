@@ -228,7 +228,10 @@ jobs:
           CIBW_BUILD: "cp313-* cp314-*"
           # The musllinux (Alpine) images are not validated; the manylinux images all carry yum.
           CIBW_SKIP: "*-musllinux_*"
-          CIBW_BEFORE_ALL_LINUX: "yum install -y cmake make gcc-c++"
+          # The packages of the images may have an older Rust than Mata needs.
+          CIBW_BEFORE_ALL_LINUX: >-
+            yum install -y cmake make gcc-c++ && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          CIBW_ENVIRONMENT_LINUX: 'PATH="$HOME/.cargo/bin:$PATH"'
           # No extras: the wheel must import without any optional dependency.
           CIBW_TEST_COMMAND: python -c "import libmata.nfa.nfa as nfa; nfa.Nfa(1)"
       - uses: actions/upload-artifact@v7

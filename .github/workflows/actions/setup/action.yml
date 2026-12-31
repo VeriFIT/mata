@@ -12,6 +12,9 @@ inputs:
 runs:
   using: "composite"
   steps:
+    # The operations of libmata are written in Rust.
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
     - name: Install mimalloc (Linux)
       if: ${{ inputs.os == 'ubuntu-latest' }}
       shell: sh

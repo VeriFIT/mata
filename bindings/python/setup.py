@@ -31,22 +31,15 @@ src_dir = sdist_dir if os.path.exists(sdist_dir) else project_dir
 mata_build_dir = "build"
 
 # Build stuff
-project_library_dirs = [
-    os.path.join(src_dir, mata_build_dir, "src"),
-    os.path.join(src_dir, mata_build_dir, "3rdparty", "simlib"),
-    os.path.join(src_dir, mata_build_dir, "3rdparty", "re2"),
-]
+project_library_dirs = [os.path.join(src_dir, mata_build_dir, "src")]
 
 with open(os.path.join(src_dir, "README.md")) as readme_handle:
     README_MD = readme_handle.read()
 
 project_includes = [
-    os.path.join(src_dir, "include"),
+    os.path.join(src_dir, "bindings", "cpp", "include"),
     # The generated `mata/config.hh`.
     os.path.join(src_dir, mata_build_dir, "include"),
-    os.path.join(src_dir, "3rdparty"),
-    os.path.join(src_dir, "3rdparty", "re2"),
-    os.path.join(src_dir, "3rdparty", "simlib", "include"),
 ]
 
 extra_compile_args = ["-std=c++23"]
@@ -57,8 +50,7 @@ if platform.system() == "Darwin":
 def _runtime_path_args(module: str) -> list[str]:
     """Linker arguments that find the shared libmata in the `libmata` package directory from the module's directory.
 
-    All modules share one libmata, so they share its state too (e.g. the selected allocator of `Delta`), and an
-    automaton made by one module is safe to change and free in another.
+    All modules share one libmata, so an automaton made by one module is safe to change and free in another.
 
     Assumes the library lives in the `libmata` package root (where `_copy_libmata` stages it), and every named
     module sits at `libmata.<...>`: one rpath `..` hop for `libmata.<pkg>` (depth 0), two for `libmata.<sub>.<pkg>`
@@ -121,13 +113,20 @@ def _copy_sources():
     shutil.copy(os.path.join(project_dir, "README.md"), sdist_dir)
     shutil.copy(os.path.join(project_dir, "Makefile"), sdist_dir)
     shutil.copy(os.path.join(project_dir, "CMakeLists.txt"), sdist_dir)
-    shutil.copy(os.path.join(project_dir, "Doxyfile.in"), sdist_dir)
-    shutil.copy(os.path.join(project_dir, "cmake_uninstall.cmake.in"), sdist_dir)
-    for mata_dir in ("src", "include", "3rdparty", "cmake"):
-        shutil.copytree(
-            os.path.join(project_dir, mata_dir),
-            os.path.join(sdist_dir, mata_dir),
-        )
+    # The C++ library with the crate that connects it with the Rust crates.
+    shutil.copytree(
+        os.path.join(project_dir, "bindings", "cpp"),
+        os.path.join(sdist_dir, "bindings", "cpp"),
+        ignore=shutil.ignore_patterns("tests", "examples"),
+    )
+    # The Rust crates of libmata, in the workspace that they inherit from.
+    shutil.copy(os.path.join(project_dir, "Cargo.toml"), sdist_dir)
+    shutil.copy(os.path.join(project_dir, "Cargo.lock"), sdist_dir)
+    shutil.copytree(
+        os.path.join(project_dir, "crates"),
+        os.path.join(sdist_dir, "crates"),
+        ignore=shutil.ignore_patterns("target"),
+    )
     if version_file_was_created:
         os.remove(version_file)
 
@@ -237,8 +236,8 @@ def get_version():
 def _build_mata():
     """Builds mata library.
 
-    Building from an sdist needs `make` and `cmake` on the machine: `cmake` is declared in
-    `build-system.requires`, `make` cannot come from PyPI. Installing a wheel needs neither.
+    Building from an sdist needs `make`, `cmake` and Rust on the machine: `cmake` is declared in
+    `build-system.requires`, `make` and Rust cannot come from PyPI. Installing a wheel needs none of them.
     """
     with subprocess.Popen(
         shlex.split(f"make release-lib BUILD_DIR={mata_build_dir} BUILD_SHARED_LIBS=ON MATA_USE_MIMALLOC=OFF"),

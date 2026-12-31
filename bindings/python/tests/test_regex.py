@@ -40,15 +40,13 @@ def test_optional_reduction():
         reduced = parser.from_regex(regex)
         assert mata_nfa.equivalence_check(plain, reduced)
         assert reduced.num_of_states() <= plain.num_of_states()
-    assert (
-        parser.from_regex("a*b|c(de)*").num_of_states() < parser.from_regex("a*b|c(de)*", reduce=False).num_of_states()
-    )
+    assert parser.from_regex("ab*|cb*").num_of_states() < parser.from_regex("ab*|cb*", reduce=False).num_of_states()
 
 
 def test_post_processing_options():
-    with_epsilon = parser.from_regex("(a)(b)", reduce=False, keep_epsilon=True)
+    with_epsilon = parser.from_regex("a*b|c", reduce=False, keep_epsilon=True)
     assert mata_nfa.epsilon() in with_epsilon.get_symbols()
-    without_epsilon = parser.from_regex("(a)(b)", reduce=False)
+    without_epsilon = parser.from_regex("a*b|c", reduce=False)
     assert mata_nfa.epsilon() not in without_epsilon.get_symbols()
     with_epsilon.remove_epsilon_inplace()
     assert mata_nfa.equivalence_check(with_epsilon, without_epsilon)

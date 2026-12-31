@@ -1,12 +1,9 @@
 {
   pkgs,
   lib,
-  symlinkJoin,
-  mata,
   version ? "dev",
 }:
-# The Rust bindings (the `mata` crate and its `mata-sys` FFI layer), linked against the `mata` package instead of a
-#  second build of the C++ library: `out` has the examples of the `mata` crate, `doc` the API reference of the crates.
+# The library in Rust: `out` has the examples of the crates, `doc` their API reference.
 pkgs.rustPlatform.buildRustPackage {
   pname = "mata-rust";
   inherit version;
@@ -26,19 +23,15 @@ pkgs.rustPlatform.buildRustPackage {
       fileset = gitTracked root;
     };
 
-  # `cargoRoot` is where the vendoring hook finds Cargo.lock; `buildAndTestSubdir` is where cargo runs.
-  cargoRoot = "bindings/rust";
-  buildAndTestSubdir = "bindings/rust";
-
-  # A library workspace installs nothing by itself; the examples give the package its binaries, and
-  # exercise the whole stack (cxx bridge, C++ library, safe layer) at build time.
+  # A library workspace installs nothing by itself; the examples give the package its binaries.
   cargoBuildFlags = [ "--examples" ];
 
-  cargoLock.lockFile = ./../bindings/rust/Cargo.lock;
+  cargoLock.lockFile = ./../Cargo.lock;
 
-  # The same command as `just bindings::rust::docs`; `DOCS_RS` builds no native code.
+  # The same command as `just rust::docs`.
   postBuild = ''
-    (cd bindings/rust && DOCS_RS=1 cargo doc --workspace --no-deps --all-features --offline)
+    cargo doc --workspace --no-deps --offline \
+      --features mata/serde,mata-cli/web,mata-lazy/regex,mata-lazy/rustfst
   '';
 
   postInstall = ''
@@ -53,24 +46,8 @@ pkgs.rustPlatform.buildRustPackage {
   # The crate's own test suite runs in CI with the working tree it expects.
   doCheck = false;
 
-  # `mata-sys/build.rs` consumes `MATA_DIR` directly (no cmake); the package exports mimic `libmata`'s deps.
-  buildInputs = [ pkgs.mimalloc ];
-  env = {
-    # `mata-sys/build.rs` takes an installed Mata from one prefix; the package splits it into `out` and `dev`.
-    MATA_DIR = symlinkJoin {
-      name = "mata-prefix-${mata.version}";
-      paths = [
-        mata.out
-        mata.dev
-      ];
-    };
-    MATA_VERSION = version;
-    # Upstream's `mata-sys` links the static mimalloc used by the installed static `libmata.a`.
-    MIMALLOC_LIB_DIR = "${pkgs.mimalloc}/lib";
-  };
-
   meta = {
-    description = "Rust bindings for the Mata automata library";
+    description = "The automata library Mata in Rust";
     homepage = "https://github.com/VeriFIT/mata";
     license = lib.licenses.mit;
     platforms = lib.platforms.unix;

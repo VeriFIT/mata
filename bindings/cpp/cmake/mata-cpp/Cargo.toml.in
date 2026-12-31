@@ -1,0 +1,32 @@
+# The Rust part of libmata as one static library. As a workspace of its own, it needs only the dependencies of its crates,
+# not those of all Rust crates.
+[workspace]
+
+[package]
+name = "mata-cpp-bundle"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+name = "mata_cpp_bundle"
+path = "@MATA_CPP_TEMPLATE_DIR@/lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+mata-cpp.path = "@MATA_CPP_DIR@/mata-cpp"
+
+# One optimized unit holds only what the interface needs, also of the standard library.
+[profile.cpp]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+# The interface catches panics before they reach C++.
+panic = "unwind"
+
+# The same for the build type Debug, with the debug assertions.
+[profile.cpp-debug]
+inherits = "dev"
+opt-level = 1
+lto = "fat"
+codegen-units = 1
+panic = "unwind"

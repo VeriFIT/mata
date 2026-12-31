@@ -1,0 +1,40 @@
+file (GLOB_RECURSE MATA_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cc")
+
+# Every public header has to compile on its own.
+#  A header that leans on another being included first fails here
+#  rather than at a user who includes them in a different order.
+file (
+	GLOB_RECURSE MATA_PUBLIC_HEADERS
+	RELATIVE "${MATA_CPP_DIR}/include"
+	CONFIGURE_DEPENDS "${MATA_CPP_DIR}/include/mata/*.hh"
+)
+foreach (header IN LISTS MATA_PUBLIC_HEADERS)
+	set (header_check "${CMAKE_CURRENT_BINARY_DIR}/header-check/${header}.cc")
+	# Rewritten whenever its content changes, so an existing build directory follows edits of this list.
+	file (CONFIGURE OUTPUT "${header_check}" CONTENT "#include \"${header}\"\n")
+	list (APPEND MATA_TEST_SOURCES "${header_check}")
+endforeach ()
+
+add_executable (tests ${MATA_TEST_SOURCES})
+
+# Catch2 reads its arguments in the ANSI code page, so ctest's non-ASCII test names (`ε`, `—`) match no test case.
+#  The manifest makes UTF-8 the code page of the process.
+if (MSVC)
+	target_sources (tests PRIVATE utf8.manifest)
+elseif (WIN32)
+	target_sources (tests PRIVATE utf8.rc)
+endif ()
+
+target_link_libraries (tests PRIVATE libmata Catch2::Catch2WithMain)
+
+# The tests read the example fixtures from the source tree, so they run from any build or working directory.
+target_compile_definitions (tests PRIVATE MATA_RMC_EXAMPLES_DIR="${MATA_REPOSITORY_DIR}/examples/rmc")
+
+# Add Mata's compile warnings.
+mata_add_warnings (tests)
+
+# The unit tests are the default PGO training workload, so they follow the same optimization
+#  settings as the library.
+mata_add_optimizations (tests)
+
+catch_discover_tests (tests)

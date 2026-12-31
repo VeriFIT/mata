@@ -34,7 +34,7 @@ on:
       - site/**
       - bindings/wasm/**
       - bindings/python/docs/**
-      - bindings/rust/mata-cli/**
+      - crates/mata-cli/**
       - .github/workflows/website.yml
 permissions:
   contents: read
@@ -43,7 +43,7 @@ env:
   MATA_WEBSITE_URL: https://verifit.github.io/mata/${{ inputs.version || 'master' }}/
   # Releases and pull requests build their triggering revision; manual runs build the selected branch.
   WEBSITE_SOURCE_REF: ${{ inputs.ref || github.event.pull_request.head.sha || (github.event_name == 'workflow_dispatch' && inputs.version) || github.sha }}
-  # The same release of Emscripten as the WebAssembly tests of the Rust bindings in code-quality.yml.
+  # The same release of Emscripten as the WebAssembly tests of the Rust crates in code-quality.yml.
   EMSCRIPTEN_VERSION: 6.0.13
   # Viz.js, the build of Graphviz that draws automata in the playground.
   VIZ_VERSION: 3.31.0
@@ -87,14 +87,14 @@ jobs:
         with:
           ref: ${{ env.WEBSITE_SOURCE_REF }}
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build the reference of the Rust bindings
-        working-directory: bindings/rust
-        # DOCS_RS skips building the C++ library, as on docs.rs.
-        run: DOCS_RS=1 cargo doc --workspace --no-deps --all-features
+      - name: Build the reference of the Rust crates
+        # All features that leave the states at 32 bits.
+        run: |
+          cargo doc --workspace --no-deps --features mata/serde,mata-cli/web,mata-lazy/regex,mata-lazy/rustfst
       - uses: actions/upload-artifact@v7
         with:
           name: docs-rust
-          path: bindings/rust/target/doc
+          path: target/doc
   playground:
     runs-on: ubuntu-latest
     steps:
@@ -103,7 +103,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ env.WEBSITE_SOURCE_REF }}
       # The Mata Script interpreter of the Script mode is mata-cli, built for the same target as the WebAssembly
-      #  tests of the Rust bindings in code-quality.yml.
+      #  tests of the Rust crates in code-quality.yml.
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-emscripten
@@ -122,7 +122,6 @@ jobs:
           source "$HOME/emsdk/emsdk_env.sh"
           node bindings/wasm/smoke-test.mjs build-wasm/mata-playground.js
       - name: Build the Mata Script interpreter for the playground
-        working-directory: bindings/rust
         run: |
           source "$HOME/emsdk/emsdk_env.sh"
           cargo build --release --locked --target wasm32-unknown-emscripten \

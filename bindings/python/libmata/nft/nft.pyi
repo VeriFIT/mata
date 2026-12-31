@@ -308,11 +308,11 @@ class Nft:
     def get_words(
         self, max_length: int | None = None, jump_mode: JumpMode = JumpMode.RepeatSymbol
     ) -> set[tuple[Symbol, ...]]:
-        """Get the set of all words in the language of the NFT whose length is <= `max_length`."""
+        """Get the set of all words that the NFT accepts by runs of at most `max_length` transitions."""
     def get_words_lazy(
         self, max_length: int | None = None, jump_mode: JumpMode = JumpMode.RepeatSymbol
     ) -> Iterator[tuple[Symbol, ...]]:
-        """Lazily enumerate the words in the language of the NFT whose length is <= `max_length`."""
+        """Lazily enumerate the words that the NFT accepts by runs of at most `max_length` transitions."""
     def apply(
         self,
         nfa_or_word: mata_nfa.Nfa | list[Symbol],

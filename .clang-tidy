@@ -1,5 +1,4 @@
 HeaderFilterRegex: ".*/include/mata/.*"
-ExcludeHeaderFilterRegex: ".*/3rdparty/.*"
 FormatStyle: file
 
 # Notes on the disabled checks:
@@ -82,6 +81,7 @@ CheckOptions:
   readability-identifier-naming.TypeTemplateParameterCase: CamelCase
   readability-identifier-naming.ValueTemplateParameterCase: CamelCase
   readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.NamespaceIgnoredRegexp: "(Simlib|Util)"
   readability-identifier-naming.FunctionCase: lower_case
   # 'Ordering::Minimal' and 'Ordering::Next' are comparator constants passed as values, hence CamelCase.
   readability-identifier-naming.MethodCase: lower_case

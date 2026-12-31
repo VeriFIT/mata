@@ -762,7 +762,8 @@ def replace_reluctant_regex(
 ) -> mata_nft.Nft:
     """Create an NFT modelling a reluctant leftmost replace of `regex_or_aut` with `replacement`.
 
-    :param regex_or_aut: Either a regex string, or a deterministic `mata_nfa.Nfa` representing the regex to replace.
+    :param regex_or_aut: Either a regex string, or a `mata_nfa.Nfa` for the words to replace. The automaton need not be
+        deterministic, and its transitions under epsilon read nothing.
     :param replacement: The word (list of symbols) to replace with.
     :param alph.Alphabet alphabet: Alphabet over which to create the NFT.
     :param replace_mode: Whether to replace all, or just the leftmost, occurrence of `regex_or_aut`.

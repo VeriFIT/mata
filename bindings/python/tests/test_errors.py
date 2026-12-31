@@ -122,7 +122,7 @@ SURVIVING_CASES = [
     pytest.param(
         "aut = parser.from_regex('(?:ab|cd){1000}' * 200, trim=False, reduce=False, max_mem=(1 << 63) - 1)\n"
         "if not aut.is_in_lang([ord('a'), ord('b')] * 200000):\n"
-        "    raise SystemExit('raised RE2 budget did not compile the oversized regex')\n"
+        "    raise SystemExit('raised memory budget did not compile the oversized regex')\n"
         "print('ok')",
         id="from-regex-raised-memory-budget",
     ),

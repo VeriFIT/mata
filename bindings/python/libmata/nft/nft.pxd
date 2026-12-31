@@ -56,8 +56,8 @@ cdef extern from "mata/nft/types.hh" namespace "mata::nft":
         void push_back(Level)
         void resize(size_t)
         void clear()
-        vector[Level].iterator begin()
-        vector[Level].iterator end()
+        Level* begin()
+        Level* end()
 
         CLevels& set(State, Level) except +
         CLevels& set(vector[Level]&) except +

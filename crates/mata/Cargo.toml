@@ -1,0 +1,73 @@
+[package]
+name = "mata"
+version = "0.1.0"
+description = "Finite automata and transducers for verification and string solving, the library Mata"
+readme = "README.md"
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["algorithms", "mathematics", "text-processing"]
+
+[features]
+default = ["lazy", "logic"]
+## `mata::lazy`: lazy emptiness checking of combinations of automata and transducers (the `mata-lazy` crate).
+lazy = ["dep:mata-lazy"]
+## `mata::logic`: decision procedures for logics encoded in automata, on `mata::lazy` (the `mata-logic` crate).
+logic = ["lazy", "dep:mata-logic"]
+## Serialize and deserialize automata, alphabets and the types in them with serde.
+serde = ["mata-core/serde", "mata-lazy?/serde"]
+## States are 64-bit numbers, for automata with more states than 32 bits can number. It needs a target with 64 bits.
+state64 = [
+  "mata-core/state64",
+  "mata-regex/state64",
+  "mata-sat-minimization/state64",
+  "mata-strings/state64",
+  "mata-tree/state64",
+]
+
+[dependencies]
+mata-core.workspace = true
+mata-lazy = { workspace = true, features = ["mata-core"], optional = true }
+mata-logic = { workspace = true, optional = true }
+mata-regex.workspace = true
+mata-sat-minimization.workspace = true
+mata-strings.workspace = true
+mata-tree.workspace = true
+
+[package.metadata.docs.rs]
+features = ["serde"]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[dev-dependencies]
+# The regex and rustfst leaves of `mata::lazy`, for the tests and examples that mix backends.
+mata-lazy = { workspace = true, features = ["regex", "rustfst"] }
+proptest.workspace = true
+rand = { workspace = true, features = ["std_rng"] }
+rustfst.workspace = true
+
+[lints]
+workspace = true
+
+[[example]]
+name = "lazy_inclusion"
+required-features = ["lazy"]
+
+[[example]]
+name = "lazy_model_checking"
+required-features = ["lazy"]
+
+[[example]]
+name = "lazy_sat_solver"
+required-features = ["lazy"]
+
+[[example]]
+name = "lazy_mixed_backends"
+required-features = ["lazy"]
+
+[[test]]
+name = "lazy"
+path = "tests/lazy/main.rs"
+required-features = ["lazy"]

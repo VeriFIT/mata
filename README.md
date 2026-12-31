@@ -7,9 +7,9 @@
 
 Mata is an open source automata library that offers interface for different kinds of automata, e.g. (non-)deterministic finite automata (NFAs), (non-)deterministic finite transducers, etc. Currently, Mata offers three interfaces:
 
-1. An efficient library implemented in C/C++,
+1. An efficient library for C++, implemented in Rust and C++,
 2. A flexible wrapper implemented in Python that uses the efficient library, and
-3. Rust bindings with a safe API over the efficient library.
+3. The crate `mata` for Rust, with the same algorithms.
 
 The [website of Mata](https://verifit.github.io/mata/) gives an overview of the library, its documentation
 ([C++](https://verifit.github.io/mata/master/docs/cpp/), [Python](https://verifit.github.io/mata/master/docs/python/),
@@ -33,7 +33,7 @@ This repo also provides a flake (maintained by [@Adda0](https://github.com/Adda0
 nix build github:VeriFIT/mata
 ```
 
-The flake also packages the Rust bindings with their examples (`mataRust`) and the `mata` command-line interface
+The flake also packages the Rust library with its examples (`mataRust`) and the `mata` command-line interface
 (`mataCli`):
 
 ```shell
@@ -51,9 +51,8 @@ The packages have these outputs:
 | `mataRust`   | `out` (the examples), `doc` (rustdoc)                                       |
 | `mataCli`    | `out` (the `mata` program and its bash completion), `man` (`man mata`, …)   |
 
-`mata` (also `mataStatic`) is the static library, which C++ executables, the Rust bindings, and `mataCli` link.
-`mataShared` is the shared library, which the Python modules load as one copy. `mataRust` and `mataCli` link the
-C++ library of the `mata` package instead of building their own.
+`mata` (also `mataStatic`) is the static library, which C++ executables link. `mataShared` is the shared library, which
+the Python modules load as one copy. `mataRust` and `mataCli` are built from the Rust crates alone.
 
 For development:
 
@@ -86,13 +85,9 @@ You can download pre-built binaries from the [releases](https://github.com/VeriF
 
 ### Building and installing from sources {#building-and-installing-from-sources}
 
-For a successful installation of Mata, `cmake` of version `3.23.0` (or higher) and a C++ compiler with a support of C++-20 standard is required.
+For a successful installation of Mata, `cmake` of version `3.23.0` (or higher) and a compiler for C++23 (GCC 14 or newer, or Clang 18 or newer) are required.
+Building Mata from sources also needs [Rust](https://rustup.rs) 1.98 or newer, because the operations of the library are written in Rust. Cargo downloads the crates that they use on the first build. Programs that use an installed Mata do not need Rust.
 From optional requirements, `doxygen` is required for a generation of the documentation and `catch2` is required for the unit testing (Mata can still be compiled without these optional dependencies).
-
-The Mata library further depends on the following libraries, included in the `./3rdparty/` directory:
-
-- `re2` for regular expression parsing and the corresponding automata construction, and
-- `simlib` for a simulation computation.
 
 The experimental reduction of automata to automata with the minimum number of states (`reduce()` with the `"sat"` or `"qbf"` algorithm) runs an external SAT or QBF solver.
 Mata finds the solver in `PATH` (CaDiCaL, Kissat, CryptoMiniSat, or PicoSAT; DepQBF or CAQE), or uses the command in the environment variable `MATA_SAT_SOLVER` or `MATA_QBF_SOLVER`.
@@ -116,33 +111,24 @@ make release MATA_USE_MIMALLOC=OFF
 ```
 
 A build that cannot fetch (`FETCHCONTENT_FULLY_DISCONNECTED=ON`, as in Nix) needs mimalloc installed or the option
-off. The allocator applies to the final executable, so consumers linking `libmata.a` without the exported CMake target
-must also link mimalloc themselves. The Rust bindings link it themselves: statically when mimalloc's static library is
-installed, shared otherwise.
+off. The crates that the Rust code uses then have to be in the folder of Cargo, for example after `cargo fetch` in
+`crates`.
+
+The allocator applies to the final executable, so consumers linking `libmata.a` without the exported CMake target must
+also link mimalloc themselves.
 A measurement over Mata operations on the automata-lib-bench TACAS'24 experiments and selected NFT programs reduced total runtime by 26.6%; the effect varies by workload.
 
-Independently of the global allocator, Mata chooses how it allocates the heap blocks of `Delta` (the transitions of
-automata), with `MATA_DELTA_ALLOCATOR`:
+mimalloc replaces the allocator of the whole process, so it is chosen when the executable is linked (the default,
+`MATA_USE_MIMALLOC=ON`) or started (`LD_PRELOAD=/path/to/libmimalloc.so ./my-program`), never while it runs. When the
+memory runs out during an operation, the process ends with either allocator, because Rust code cannot report it. The C++
+code of Mata throws `std::bad_alloc` with the system allocator, while mimalloc may abort the process there too.
 
-- `std` (the default) takes them from the global `operator new`/`delete`, i.e., whatever allocator the executable uses.
-- `pool` carves them from thread-local 1 MiB chunks in allocation order, so a `Delta` built state by state lies in
-  consecutive memory. It is faster on composition-heavy workloads. The chunks are reused, but never returned to the
-  operating system before the process exits.
+These options of CMake concern the Rust code. `make` passes on only the first one.
 
-Select it per process with the environment variable, without rebuilding:
-
-```shell
-MATA_DELTA_ALLOCATOR=pool ./my-program
-```
-
-The variable is read on the first allocation and fixed for the rest of the process; an unknown value throws
-`std::invalid_argument`. The CMake option of the same name sets the default used when the variable is unset:
-`make release MATA_DELTA_ALLOCATOR=pool`.
-
-mimalloc, in contrast, replaces the allocator of the whole process, so it is chosen when the executable is linked
-(the default, `MATA_USE_MIMALLOC=ON`) or started (`LD_PRELOAD=/path/to/libmimalloc.so ./my-program`), never while it
-runs. The two combine freely. When the memory runs out, the system allocator makes Mata throw `std::bad_alloc`, while
-mimalloc may abort the process instead.
+- `MATA_STATE_BITS=64` numbers states with 64 bits instead of 32, in the C++ interface as well.
+- `MATA_CARGO_EXECUTABLE` is the Cargo to use, for example if the one in `PATH` is too old.
+- `MATA_RUST_TARGET` is the target triple of Rust, which a cross build needs, for example `aarch64-unknown-linux-gnu`.
+- `MATA_BUNDLE_RUST=OFF` leaves the Rust code out of a static library. This is for the documentation, which then builds without Rust, and for a Rust program that links the library and has the crate `mata-cpp` itself.
 
 In order to install the library, you can run
 
@@ -156,6 +142,9 @@ In order to verify the functionality of the library, you can run the test suite:
 make test
 ```
 
+This tests the C++ interface. `just rust` runs the tests of the Rust crates, see
+[`crates/README.md`](https://github.com/VeriFIT/mata/blob/devel/crates/README.md).
+
 On Windows, build with CMake directly, using MinGW-w64 GCC (e.g., from MSYS2 UCRT64) or MSVC from Visual Studio 2022
 17.14 or newer:
 
@@ -164,6 +153,9 @@ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ctest --test-dir build --build-config Release
 ```
+
+With MinGW-w64, Rust also needs the standard library for this target, for example by
+`rustup target add x86_64-pc-windows-gnu`.
 
 Only the static library is supported on Windows. mimalloc is off by default there, and the reduction with external SAT
 and QBF solvers is unavailable. The Python binding is not supported on Windows yet.
@@ -225,7 +217,8 @@ sudo apt -qq install -y graphviz graphviz-dev
 `make init` installs the `dev` dependency group (Cython, setuptools and CMake for the in-place build, pytest, and the
 packages the tests import) and the bindings with the `pandas` and `plotting` extras. `pip install libmata` alone
 installs no runtime dependencies; building it from the sdist when no wheel fits still pulls its build dependencies into
-an isolated environment.
+an isolated environment. Every build of the binding compiles Mata, so it also needs a C++23 compiler (GCC 14 or Clang 18,
+or newer) and Rust 1.98 or newer.
 
 Now, you can install the library.
 
@@ -240,37 +233,20 @@ make -C bindings/python test
 ```
 
 The build compiles Mata as a shared library and ships it inside the `libmata` package, where all extension modules load
-the same copy. They therefore share Mata's process-wide state, such as the `MATA_DELTA_ALLOCATOR` selection.
+the same copy.
 
-## Rust binding {#rust-binding}
+## Rust library {#rust-library}
 
-Mata offers bindings of its library to Rust in
-[`bindings/rust`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/): the crate
-[`mata`](https://crates.io/crates/mata) with a safe API, and the crate [`mata-sys`](https://crates.io/crates/mata-sys),
-which builds the library. They need Rust 1.95 or newer besides the requirements of the library. The module `mata::lazy`
-(the crate [`mata-lazy`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/mata-lazy/)) checks combinations of
-NFAs and NFTs for emptiness lazily, and the module `mata::logic` (the crate
-[`mata-logic`](https://github.com/VeriFIT/mata/tree/devel/bindings/rust/mata-logic/)) decides formulas encoded in
-automata on top of it. The same workspace builds the [`mata` command](https://mata.pages.fit.vutbr.cz/), the
-command-line interpreter of Mata Script; see
-[`bindings/rust/README.md`](https://github.com/VeriFIT/mata/blob/devel/bindings/rust/README.md).
-
-### Installation from crates.io {#installation-from-cratesio}
-
-To add the latest version to a Cargo project, run:
+The library for Rust is the crate [`mata`](https://github.com/VeriFIT/mata/tree/devel/crates/mata/). It needs Rust 1.98 or newer.
 
 ```shell
-cargo add mata
+cargo add mata --git https://github.com/VeriFIT/mata
 ```
 
-### Building from sources (Rust) {#building-from-sources-rust}
-
-To build the bindings and run their tests:
-
-```shell
-cd bindings/rust
-cargo test --workspace --all-features
-```
+- [Example](#using-the-rust-library)
+- [API documentation](https://verifit.github.io/mata/devel/docs/rust/mata/)
+- [All crates, and how to build and test them](https://github.com/VeriFIT/mata/blob/devel/crates/README.md)
+- [The `mata` command](https://mata.pages.fit.vutbr.cz/), which runs programs in Mata Script
 
 ## Getting started {#readme-getting-started}
 
@@ -302,9 +278,7 @@ jupyter notebook
 
 The library can be used directly in the C/C++ code. The result of compilation is a static library `libmata.a` by
 default, or a shared library `libmata.so` when configured with `-DBUILD_SHARED_LIBS=ON` (not supported on Windows). The
-3rd party libraries it depends on (`re2` and `simlib`) are included in the repository and built into
-`libmata` itself. The shared library does not export the bundled `re2`, and its soname carries the major and minor
-version, because the ABI changes between minor releases.
+soname of the shared library carries the major and minor version, because the ABI changes between minor releases.
 
 First import the library in your code. If the library is properly installed, you can use
 the standard include.
@@ -355,7 +329,7 @@ Provided the Mata is installed in the system directories, the `CMakeLists.txt` f
 ```cmake
 cmake_minimum_required (VERSION 3.23.0)
 project (my-project)
-set (CMAKE_CXX_STANDARD 20)
+set (CMAKE_CXX_STANDARD 23)
 
 # Find an installed Mata, or, if Mata is not installed, fetch the latest version, build it, and make it available in {#find-an-installed-mata-or-if-mata-is-not-installed-fetch-the-latest-version-build-it-and-make-it-available-in}
 #  your project. {#your-project}
@@ -409,27 +383,31 @@ The usage of the binding copies (to certain levels) the usage of the C++ library
 
 You can either run your scripts directly using `python` or compile it using the `cython` project.
 
-### Using the Rust binding {#using-the-rust-binding}
+### Using the Rust library {#using-the-rust-library}
 
-The API documentation of the Rust binding is on [docs.rs](https://docs.rs/mata). Its usage follows the C++ library:
+The same example in Rust, after `cargo add mata --git https://github.com/VeriFIT/mata`:
 
 ```rust
-use mata::{Error, Nfa, State, Symbol};
+use mata::Nfa;
+use mata::alphabet::Numbers;
+use mata::nfa::{DotOptions, PrintError};
 
-fn main() -> Result<(), Error> {
-    let mut aut = Nfa::with_states(4);
+fn main() -> Result<(), PrintError> {
+    let nfa = Nfa {
+        delta: [(0, 0_u32, 2), (1, 1, 3)].into(),
+        initial: [0, 1].into(),
+        finals: [2, 3].into(),
+    };
 
-    aut.add_initial(State::new(0))?;
-    aut.add_initial(State::new(1))?;
-    aut.add_final(State::new(2))?;
-    aut.add_final(State::new(3))?;
-    aut.add_transition(State::new(0), Symbol::new(0), State::new(2))?;
-    aut.add_transition(State::new(1), Symbol::new(1), State::new(3))?;
+    let mut dot = String::new();
+    nfa.write_dot(&Numbers, DotOptions::default(), &mut dot)?;
+    println!("{dot}");
 
-    println!("{}", aut.dot());
     Ok(())
 }
 ```
+
+All types and functions are in the [API documentation](https://verifit.github.io/mata/devel/docs/rust/mata/).
 
 ### Benchmarking, profiling {#benchmarking-profiling}
 
@@ -441,10 +419,10 @@ While we try to keep the provided library interface stable, Mata is still a proj
 Hence, the interface is subject to change.
 For further information, see section [Versioning](@ref versioning).
 
-Mata currently supports (non-)deterministic finite automata (NFAs), defined in `include/mata/nfa/`.
+Mata currently supports (non-)deterministic finite automata (NFAs), defined in `bindings/cpp/include/mata/nfa/`.
 
 > [!WARNING]
-> Mata provides an experimental (unstable) support for (non-)deterministic finite transducers (NFTs), defined in `include/mata/nft/`.
+> Mata provides an experimental (unstable) support for (non-)deterministic finite transducers (NFTs), defined in `bindings/cpp/include/mata/nft/`.
 > The provided interface may change.
 
 ## Versioning {#versioning}
@@ -490,8 +468,6 @@ formal methods, verification and many more:
 ## Licensing {#licensing}
 
 The code of Mata is licensed under MIT licence. See [LICENSE](LICENSE).
-
-The folder [`3rdparty/`](3rdparty) contains 3rd party applications licensed under their own licences, included with the code.
 
 ## Contacts {#contacts}
 

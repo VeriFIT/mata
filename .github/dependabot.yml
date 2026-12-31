@@ -26,7 +26,7 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: "cargo"
-    directory: "/bindings/rust"
+    directory: "/"
     versioning-strategy: "lockfile-only"
     patterns: ["*"]
     multi-ecosystem-group: "deps"

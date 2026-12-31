@@ -9,7 +9,7 @@ stdenv.mkDerivation {
   pname = "mata-consumer";
   inherit (mata) version;
 
-  src = ./../examples/example01-simple.cc;
+  src = ./../bindings/cpp/examples/example01-simple.cc;
   dontUnpack = true;
 
   nativeBuildInputs = [ cmake ];

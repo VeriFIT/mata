@@ -16,6 +16,7 @@
   - `@` opens the line with a section name and is used in transducer alphabet tokens of the form `x@a1`, `y@[10-55]`,...
   - `%` opens a key-value line.
   - `"` strings containing white spaces and special characters can be written in between `"`. The special characters lose their special meaning. The characters `"` and `\` inside a string must be escaped, i.e. `\"` and `\\`.
+    A line break inside a string is written `\n`. A `\` before any other character is a part of the string.
   - `\` for escaping characters. `\` is also used to concatenate lines.
   - `a`,`q`,`n`,`t`,`f` are token type specifiers (alphabet, state, node, attribute, formula).
   - `#` starts a comment line.
@@ -113,7 +114,8 @@ q [a-z] s
 ### NFA over intervals {#nfa-over-intervals}
 
 `@NFA-intervals` sections are read as `mata::nfaintv::NfaIntv` by `nfaintv::builder::parse_from_mata()` and written by
-`nfaintv::print_to_mata()`. Their body has `%Initial` and `%Final` lists and transitions `source label target`; a
+`nfaintv::print_to_mata()`. `%Initial` is a list of states, and `%Final` is a list or a disjunction of states, a
+conjunction of negated states such as `!q1 & !q2`, `\true`, or `\false`. The transitions are `source label target`; a
 transition may also have labels `label | label | ...`. A label is a character class, a single letter, or `<eps>` for an
 epsilon transition. A class contains a union of letters and inclusive ranges, such as `[ab0-9a-z]`, and `[^...]` is its
 complement from `\min` to `\max`. A label of one interval is the transition, not all symbols of its class independently.
@@ -128,8 +130,8 @@ reader: states and labels are known by their positions.
 
 > [!WARNING]
 > The Mata library supports transducers only as NFTs in `@NFT-explicit` sections, where `%Levels q0:0 q1:1 ...`
-> assigns the states to levels and `%LevelsNum` gives the number of levels. Tracks, as described below, are not
-> supported.
+> assigns the states to levels, each state to one, and `%LevelsNum` gives the number of levels. Tracks, as described
+> below, are not supported.
 
 A transducer has named tracks, and it has a key-value line starting with `%Tracks`. We use `<lit>@x` to say that the `<lit>` belongs to the track `x`. We may also specify their names by a type-identifier or enumeration. An example:
 
@@ -173,13 +175,7 @@ We want to assign attributes to states, symbols, nodes, transducer tracks, trans
 
 ## How the Mata library reads the format {#how-the-mata-library-reads-the-format}
 
-The loaders of the Mata library (`mata::nfa::builder::parse_from_mata()`, `mata::nft::builder::parse_from_mata()`,
-and the loaders of the Python and Rust bindings) give each section to a fast reader when the section stays within the
-subset the reader covers, and to the general reader otherwise. Both read the same automaton, up to the numbering of
-states and of the minterms of bitvector alphabets. The general reader parses the section with
-`mata::parser::parse_mf()`. For NFAs, `mata::IntermediateAut` then parses the formulas of the section and
-`construct()` builds the automaton from it. For NFTs, `construct()` builds the transducer from the parsed section
-directly, as its `mata::IntermediateAut` overload ignores `%Levels` and `%LevelsNum`.
+The loaders of the Mata library (`mata::nfa::builder::parse_from_mata()`, `mata::nft::builder::parse_from_mata()`, the loaders of the Python bindings, and the readers of the Rust library) give each section to a fast reader when the section stays within the subset the reader covers, and to the general reader otherwise. Both read the same automaton, up to the numbering of states and of the minterms of bitvector alphabets. The general reader parses the section with `mata::parser::parse_mf()`. For NFAs, `mata::IntermediateAut` then parses the formulas of the section and `construct()` builds the automaton from it. For NFTs, `construct()` builds the transducer from the parsed section directly, where every name of a state is taken as it is.
 
 - **Explicit reader** (`mata::nfa::builder::parse_explicit_from_mata()`, and its counterpart for NFTs): a single
   `@NFA` or `@NFA-explicit` section (`@NFT` or `@NFT-explicit` for NFTs) in which
@@ -198,5 +194,21 @@ directly, as its `mata::IntermediateAut` overload ignores `%Levels` and `%Levels
   The other `@NFA-bits` sections, such as those with states in transition formulas, a disjunction in `%Initial`, or
   quoted names, are read by the general reader inside the bitvector reader, still over the shared minterms.
 
+  Sections whose formulas or minterms need more than 2^24 nodes of binary decision diagrams are an error.
+
 - **General reader**: everything else, such as other section types, Boolean formulas in explicit sections,
   enumerated namings (`%States-enum`, `%Alphabet-enum`), and malformed inputs, which it reports.
+
+The readers of `@NFA` and `@NFT` sections know the keys `%Initial` and `%Final`, the keys `%Alphabet`, `%States`, and
+`%Nodes`, alone or followed by `-` and one of the schemes `auto`, `enum`, `marked`, `chars`, and `utf`, and, in `@NFT`
+sections only, `%Levels` and `%LevelsNum`. Keys are treated as follows:
+
+- A known key has to be written exactly as above.
+- A key that starts with a known one but has a wrong ending, such as `%Initial-x`, `%FinalStates`, or `%Alphabet-foo`,
+  is an error. Such a key is most likely misspelled, and ignoring it would silently change the automaton.
+- The readers do not support the schemes `utf-8`, `numbers`, and `bits` of `%Alphabet`. They are an error in an `@NFA`
+  section and are ignored in an `@NFT` section.
+- The states and symbols of an `@NFT` section are told apart by their position on the line, so its namings may leave
+  out some of them.
+- Any other key is ignored, such as `%Epsilon`, `%Attribute`, `%Alias`, and `%Tracks`, or `%Levels` in an `@NFA`
+  section.

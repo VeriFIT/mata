@@ -41,9 +41,9 @@ jobs:
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
 
-            You are reviewing a pull request to Mata, a C++20 library for finite automata and transducers (NFAs, NFTs)
-            with Cython bindings for Python in `bindings/python`. Mata is used in performance-critical settings, such as
-            the Z3-Noodler string solver.
+            You are reviewing a pull request to Mata, a C++23 library for finite automata and transducers (NFAs, NFTs)
+            with Cython bindings for Python in `bindings/python`. Its operations are written in Rust, in the folder
+            `crates`. Mata is used in performance-critical settings, such as the Z3-Noodler string solver.
 
             Review the changes in this pull request (`gh pr diff`), reading the surrounding code as needed. Focus on, in
             this order:
@@ -52,10 +52,10 @@ jobs:
                bugs, and exception safety.
             2. Performance on hot paths: asymptotic blow-ups, needless copies of automata or `Delta`, and avoidable
                allocations in inner loops.
-            3. API consistency: changes to the public headers in `include/mata` should be reflected in the Python
-               bindings and in the documentation comments.
-            4. Tests: missing tests for new behaviour or fixed bugs (`tests/` uses Catch2, `bindings/python/tests`
-               uses pytest).
+            3. API consistency: changes to the public headers in `bindings/cpp/include/mata` should be reflected in the
+               Python bindings and in the documentation comments.
+            4. Tests: missing tests for new behaviour or fixed bugs (`bindings/cpp/tests/` uses Catch2,
+               `bindings/python/tests` uses pytest).
             Follow the conventions in `CONTRIBUTING.md`. Do not comment on formatting, which clang-format handles, or
             on style nits. Only report issues you are confident about.
 
